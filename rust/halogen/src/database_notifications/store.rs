@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use laravel::container::Registrar;
 use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
+use laravel::queue::BatchId;
 use serde::Serialize;
 
 use super::NotifiableKey;
+use crate::action::QueuedRun;
 use crate::boot::short_name;
 use crate::icon_nodes;
 use crate::resource::BoxFuture;
@@ -24,6 +26,18 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
         user: NotifiableKey,
         notification: schema::Notification,
     ) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Queues a queued action's `run` as a batch of the store's own jobs, which carry `user` and
+    /// tell them how it went (see [`QueuedActions`](crate::action::QueuedActions)), and answers the
+    /// batch's ID. The derive writes it; a store of its own queues no run.
+    fn queue_run(user: &U, run: QueuedRun) -> impl Future<Output = laravel::Result<BatchId>> + Send {
+        let _ = (user, run);
+        async {
+            Err(laravel::Error::msg(
+                "the panel's notification store queues no run: derive `halogen::DatabaseNotificationStore` on it",
+            ))
+        }
+    }
 
     /// How many of the user's notifications are unread.
     fn unread_count(user: &U) -> impl Future<Output = laravel::Result<u64>> + Send;
@@ -134,6 +148,8 @@ pub(crate) trait UserNotifications<U>: Send + Sync {
     fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
 
     fn has_table(&self) -> BoxFuture<'static, bool>;
+
+    fn queue_run<'a>(&self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId>;
 }
 
 impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
@@ -175,6 +191,10 @@ impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static>
 
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
+    }
+
+    fn queue_run<'a>(&self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
+        Box::pin(S::queue_run(user, run))
     }
 }
 

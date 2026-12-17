@@ -71,11 +71,14 @@ type runPlace struct {
 	// Whether the panel's transaction holds its run.
 	transacts bool
 	ran       func(panel, action, actor string) writeEvent
+	// What a queued run of it runs on, with the path of the page whose header holds it, "" for the panel's own.
+	queued queuedKind
+	page   string
 }
 
 func onResource(slug, action string) runPlace {
 	return runPlace{
-		scope: slug + "|" + action, target: files.ResourceActionTarget(slug, action),
+		scope: slug + "|" + action, target: files.ResourceActionTarget(slug, action), queued: queuedRecordLess,
 		ran: func(panel, action, actor string) writeEvent {
 			return ResourceActionRan{Panel: panel, Resource: slug, Action: action, Actor: actor}
 		},
@@ -86,6 +89,7 @@ func onResource(slug, action string) runPlace {
 func onPage(path string, action *bind.Action, sent string) runPlace {
 	return runPlace{
 		scope: path + "|" + action.Schema.Name, target: files.PageActionTarget(path, sent), transacts: true,
+		queued: queuedPage, page: path,
 		ran: func(panel, action, actor string) writeEvent {
 			return PageActionRan{Panel: panel, Page: path, Action: action, Actor: actor}
 		},
@@ -141,6 +145,9 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	}
 	if err != nil {
 		return web.Fail(err)
+	}
+	if isQueued(action) && place.queued != "" {
+		return pg.queueAlone(r, run, place)
 	}
 	result, err := pg.runAlone(r, run, place)
 	if err != nil {

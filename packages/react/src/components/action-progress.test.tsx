@@ -92,15 +92,25 @@ describe('ActionProgress', () => {
     });
 
     it('says that a run ended once, as it ends, and nothing of one that had ended', () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const { rerender } = show([run()]);
         expect(announce).not.toHaveBeenCalled();
         page.props = { ...page.props, queuedRuns: [run({ progress: 100, isFinished: true })] };
         rerender(<ActionProgress />);
         expect(announce).toHaveBeenCalledExactlyOnceWith('Unsubscribe on 250 records: Done');
+        // The page shows what the run changed, and the run until the next visit.
+        expect(reload).toHaveBeenCalledExactlyOnceWith({ except: ['queuedRuns'] });
         cleanup();
         announce.mockClear();
+        reload.mockClear();
         show([run({ isCancelled: true })]);
         expect(announce).not.toHaveBeenCalled();
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('titles a run on no record with its label alone', () => {
+        show([run({ label: 'Back up now', records: 0 })]);
+        expect(screen.getByRole('progressbar', { name: 'Back up now' })).toBeTruthy();
     });
 
     it('polls while a run goes on in a panel that does not broadcast', () => {

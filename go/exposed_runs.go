@@ -372,7 +372,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 
 	return readyRun{keys: []string{key}, run: func() (ranAction, error) {
 		if isQueued(action) {
-			label, batch, err := pg.enqueue(r, asked, queuedRecord, []string{key})
+			label, batch, err := pg.enqueue(r, asked, queuedRecord, []string{key}, "")
 			return ranAction{batch: batch, label: label, records: 1}, err
 		}
 		var result *bind.Result
@@ -428,6 +428,10 @@ func (pg *resourcePages) prepareProgram(ctx context.Context, action *bind.Action
 
 func (pg *resourcePages) readyAlone(r *web.Request, run actionRun, place runPlace) readyRun {
 	return readyRun{run: func() (ranAction, error) {
+		if isQueued(run.action) && place.queued != "" {
+			label, batch, err := pg.enqueue(r, run, place.queued, nil, place.page)
+			return ranAction{batch: batch, label: label}, err
+		}
 		result, err := pg.runAlone(r, run, place)
 		if err != nil {
 			return ranAction{}, under("input", err)
@@ -465,7 +469,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
 		if isQueued(action) {
-			label, batch, err := pg.enqueue(r, asked, queuedBulk, keys)
+			label, batch, err := pg.enqueue(r, asked, queuedBulk, keys, "")
 			return ranAction{batch: batch, label: label, records: len(keys)}, err
 		}
 		ctx, tell := gather(r.Context())

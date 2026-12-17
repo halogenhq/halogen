@@ -33,7 +33,7 @@ pub struct ActionResult {
     pub(super) redirect: Option<Redirect>,
     download: Option<Download>,
     pending_download: Option<Map<String, Value>>,
-    pending_queue: Option<(Map<String, Value>, String)>,
+    pending_queue: Option<PendingQueue>,
     partial: Option<Partial>,
     data: Option<Result<Value, String>>,
     undo: Option<&'static str>,
@@ -285,9 +285,9 @@ impl ActionResult {
         self.pending_download.take()
     }
 
-    pub(super) fn pending_queue(input: Map<String, Value>, label: String) -> Self {
+    pub(super) fn pending_queue(pending: PendingQueue) -> Self {
         Self {
-            pending_queue: Some((input, label)),
+            pending_queue: Some(pending),
             ..Self::none()
         }
     }
@@ -298,7 +298,7 @@ impl ActionResult {
         self.pending_queue.is_some()
     }
 
-    pub(crate) fn take_pending_queue(&mut self) -> Option<(Map<String, Value>, String)> {
+    pub(crate) fn take_pending_queue(&mut self) -> Option<PendingQueue> {
         self.pending_queue.take()
     }
 
@@ -443,6 +443,14 @@ pub(crate) fn start_download() {
 
 pub(super) fn is_downloading() -> bool {
     laravel::context::Context::current().is_some() && laravel::context::get_hidden::<bool>(DOWNLOADING) == Some(true)
+}
+
+/// A queued action's run that its request checked, which its job runs with.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct PendingQueue {
+    pub(crate) input: Map<String, Value>,
+    pub(crate) label: String,
+    pub(crate) options: super::queued::RunOptions,
 }
 
 #[cfg(test)]

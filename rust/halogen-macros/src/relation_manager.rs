@@ -1462,7 +1462,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_manager_queues_a_run_of_its_queued_actions_as_its_own_jobs() {
+    fn a_manager_names_its_queued_actions_and_leaves_their_jobs_to_the_notification_store() {
         let manager = quote!(
             impl halogen::RelationManagerHooks for PostsRelationManager {
                 fn form(form: Form<Post>) -> Form<Post> {
@@ -1475,19 +1475,7 @@ mod tests {
             }
         );
         let expanded = expand(quote!(relationship = User::posts), manager).unwrap().to_string();
-        assert!(
-            expanded.contains("pub struct PostsRelationManagerQueuedRun"),
-            "{expanded}"
-        );
-        assert!(
-            expanded.contains("pub struct PostsRelationManagerQueuedRunFinished"),
-            "{expanded}"
-        );
-        assert!(expanded.contains("fn queue_run"), "{expanded}");
-        assert!(
-            expanded.contains("impl :: halogen :: action :: QueuedActions for PostsRelationManager"),
-            "`halogen::testing` finds the manager's jobs through it: {expanded}"
-        );
+        assert!(!expanded.contains("QueuedRun"), "{expanded}");
         assert!(
             expanded.contains("fn queued_actions (& self)"),
             "the boot asks the manager for its queued actions: {expanded}"

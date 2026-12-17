@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use laravel::prelude::*;
+use laravel::queue::BatchId;
 use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -133,8 +134,8 @@ async fn run<U: PanelUser>(
             .await?;
         let slug = resource.identity().slug();
         let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
-        resource.actions().queue_run(user, queued).await?;
-        return queued_response(panel, &definition.label, request.header("referer"));
+        let queued = resource.actions().queue_run(user, queued).await;
+        return queued_response(panel, &definition.label, request.header("referer"), queued);
     }
     let actions = resource.actions();
     let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, run.input)).await?;
@@ -178,17 +179,23 @@ pub(super) async fn bulk_undo<U: PanelUser>(
     })
 }
 
+// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
 pub(super) fn queued_response<U: PanelUser>(
     panel: &AnyPanel<U>,
     label: &str,
     referer: Option<&str>,
+    queued: laravel::Result<BatchId>,
 ) -> laravel::Result<Response> {
-    ActionResult::notify(
-        Notification::new(panel.trans("actions.queued.started", &[("label", &label)]))
+    let toast = match queued {
+        Ok(_) => Notification::new(panel.trans("actions.queued.started", &[("label", &label)]))
             .body(panel.trans("actions.queued.started_body", &[]))
             .status(Status::Info),
-    )
-    .respond(panel, referer)
+        Err(error) if error.status() == StatusCode::CONFLICT => {
+            Notification::new(laravel::errors::public_message(&error)).status(Status::Warning)
+        }
+        Err(error) => return Err(error),
+    };
+    ActionResult::notify(toast).respond(panel, referer)
 }
 
 pub(super) fn refuses_all<U: PanelUser>(

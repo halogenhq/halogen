@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -49,6 +50,10 @@ type queuedKind string
 const (
 	queuedRecord queuedKind = "record"
 	queuedBulk   queuedKind = "bulk"
+	// An action of a resource's header, on no record.
+	queuedRecordLess queuedKind = "recordLess"
+	// An action of a page's header, on no record: the origin's resource is the page's path.
+	queuedPage queuedKind = "page"
 )
 
 // The records' keys and versions and the modal's input stay as the request froze them.
@@ -73,6 +78,16 @@ type queuedRun struct {
 	// WithoutTitles keeps the records' titles from the program that started
 	// the run, whose access keeps fields out.
 	WithoutTitles bool `json:"withoutTitles,omitzero"`
+	// Queue and Timeout are the action's, which each job takes as its own.
+	Queue   string        `json:"queue,omitzero"`
+	Timeout time.Duration `json:"timeout,omitzero"`
+	// Lock is what a run without overlapping holds until its batch ends.
+	Lock *heldLock `json:"lock,omitzero"`
+}
+
+type heldLock struct {
+	Name  string `json:"name"`
+	Owner string `json:"owner"`
 }
 
 func (run *queuedRun) chunks() int {
@@ -123,20 +138,38 @@ func queuedProblem(action *bind.Action) string {
 }
 
 func (pg *resourcePages) queue(r *web.Request, run actionRun, kind queuedKind, keys []string) *web.Response {
-	label, _, err := pg.enqueue(r, run, kind, keys)
-	if err != nil {
+	label, _, err := pg.enqueue(r, run, kind, keys, "")
+
+	return pg.queued(r, label, err)
+}
+
+// queueAlone queues the run of an action on no record of a resource's or a page's header.
+func (pg *resourcePages) queueAlone(r *web.Request, run actionRun, place runPlace) *web.Response {
+	label, _, err := pg.enqueue(r, run, place.queued, nil, place.page)
+
+	return pg.queued(r, label, err)
+}
+
+// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
+func (pg *resourcePages) queued(r *web.Request, label string, err error) *web.Response {
+	switch {
+	case err == nil:
+		NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": label})).
+			Body(pg.panel.trans(r, "actions.queued.started_body", nil)).
+			Status(schema.StatusInfo).
+			send(r)
+	case web.StatusOf(err) == http.StatusConflict:
+		NewNotification(web.PublicMessage(r, err)).Status(schema.StatusWarning).send(r)
+	default:
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": label})).
-		Body(pg.panel.trans(r, "actions.queued.started_body", nil)).
-		Status(schema.StatusInfo).
-		send(r)
 
 	return web.Back()
 }
 
-// enqueue dispatches the run's batch, which its user follows, and answers the run's label and the batch.
-func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKind, keys []string) (string, string, error) {
+// enqueue dispatches the run's batch, which its user follows, and answers the run's label and the batch. A page's run
+// names the page's path, and runs on no resource.
+func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKind, keys []string, page string) (string, string, error) {
 	action := asked.action
 	input, err := json.Marshal(asked.values)
 	if err != nil {
@@ -144,7 +177,7 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	}
 	run := queuedRun{
 		ID:           str.ULID(),
-		Origin:       pg.resource.originAt(r, pg.panel),
+		Origin:       originOf(r, pg.panel, page),
 		Action:       action.Schema.Name,
 		Label:        pg.panel.actionLabel(r, action),
 		SuccessTitle: action.Text(r.Context(), "successTitle", action.SuccessTitle),
@@ -154,27 +187,38 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		Versions:     asked.versions,
 		Input:        input,
 		Chunk:        chunkOf(action, len(keys)),
-
-		WithoutTitles: pg.resource.keptOut(r) != nil,
+		Queue:        action.Queue,
+		Timeout:      action.Timeout,
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
 	}
-	if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
-		run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
+	if kind != queuedPage {
+		run.Origin, run.WithoutTitles = pg.resource.originAt(r, pg.panel), pg.resource.keptOut(r) != nil
+		if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
+			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
+		}
+	}
+	if action.WithoutOverlapping {
+		if run.Lock, err = pg.panel.claimRun(r, &run); err != nil {
+			return "", "", err
+		}
 	}
 	user := pg.panel.users.Current(r)
 	chunks := make([]any, run.chunks())
 	for chunk := range chunks {
 		chunks[chunk] = pg.panel.jobs.runChunk(run.part(chunk), chunk, user)
 	}
-	batch, err := queue.NewBatch(chunks...).
+	pending := queue.NewBatch(chunks...).
 		Name(run.Origin.batchName("action", run.Action)).
 		AllowFailures().
-		Finally(pg.panel.jobs.runFinished(run, user)).
-		Dispatch(r)
+		Finally(pg.panel.jobs.runFinished(run, user))
+	if run.Queue != "" {
+		pending = pending.OnQueue(run.Queue)
+	}
+	batch, err := pending.Dispatch(r)
 	if err != nil {
-		return "", "", err
+		return "", "", errors.Join(err, run.release(r))
 	}
 	if err := followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
 		return "", "", err
@@ -185,6 +229,32 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	}
 
 	return run.Label, string(batch), nil
+}
+
+// claimRun takes the lock of the run's action in its panel and tenant, which expires with the run should its batch
+// never end, and refuses the run with a 409 while another run holds it.
+func (p *panel) claimRun(ctx context.Context, run *queuedRun) (*heldLock, error) {
+	name := names.CacheKey("halogen.queued-run.lock", run.Origin.workplace(), run.Origin.batchName("action", run.Action))
+	lock := cache.Lock(name, queuedRunLifetime)
+	held, err := lock.Acquire(ctx)
+	switch {
+	case err != nil:
+		return nil, err
+	case !held:
+		return nil, web.Errorf(http.StatusConflict, "%s", p.trans(ctx, "actions.queued.overlapping", map[string]string{"label": run.Label}))
+	}
+
+	return &heldLock{Name: name, Owner: lock.Owner()}, nil
+}
+
+// release lets the next run of an action without overlapping start.
+func (run *queuedRun) release(ctx context.Context) error {
+	if run.Lock == nil {
+		return nil
+	}
+	_, err := cache.RestoreLock(run.Lock.Name, run.Lock.Owner).Release(ctx)
+
+	return err
 }
 
 // startedRun is what a program that started a run reads of it by its batch, as the user who started it, in the panel
@@ -277,7 +347,12 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	gathered, tell := gather(req)
 	defer tell()
 	outcomes, err := pg.runQueued(req.WithContext(gathered), run)
-	if err != nil {
+	// The worker stopped the job at its timeout, so its records fail as out of time.
+	_, timedOut := errors.AsType[*queue.TimeoutError](context.Cause(ctx))
+	switch {
+	case err != nil && timedOut:
+		outcomes, req = run.outOfTime(req, pg.panel), req.WithContext(context.WithoutCancel(req))
+	case err != nil:
 		return jobError(err)
 	}
 	if err := cache.Put(req, run.outcomeKey(chunk), outcomes, queuedRunLifetime); err != nil {
@@ -285,7 +360,24 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	}
 	pg.panel.progressed(req, user, string(queue.AttemptOf(ctx).Batch()))
 
-	return nil
+	return err
+}
+
+// The job's run holds its chunk's keys alone, which failed, and a toast says that a run on no record or on one
+// didn't finish.
+func (run *queuedRun) outOfTime(ctx context.Context, p *panel) queuedOutcomes {
+	reason := p.trans(ctx, "actions.queued.out_of_time", nil)
+	outcomes := queuedOutcomes{Records: []schema.RecordOutcome{}}
+	for _, key := range run.Keys {
+		outcomes.Records = append(outcomes.Records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeFailed, Reason: &reason})
+	}
+	if run.Kind != queuedBulk {
+		outcomes.Toast = &NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
+			Body(reason).
+			Status(schema.StatusDanger).toast
+	}
+
+	return outcomes
 }
 
 func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*resourcePages, *web.Request, error) {
@@ -298,6 +390,9 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 		return nil, nil, err
 	}
 	req = req.WithContext(log.WithHidden(admitted, queuedMarker, true))
+	if run.Kind == queuedPage {
+		return &resourcePages{panel: p}, req, nil
+	}
 	pages := &resourcePages{panel: p, resource: p.resourceBySlug(run.Origin.Resource)}
 	if run.Parent != "" {
 		parent := p.resourceBySlug(run.Parent)
@@ -334,11 +429,27 @@ func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun) (queuedOut
 	}
 	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true}
 	var ok bool
-	if queued.Kind == queuedRecord {
+	switch queued.Kind {
+	case queuedRecord:
 		if run.action, ok = pg.recordAction(queued.Action); !ok {
 			return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		return pg.runQueuedRecord(r, run, queued.Keys[0])
+	case queuedRecordLess:
+		if run.action, ok = pg.recordLessAction(queued.Action); !ok {
+			return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		return pg.runQueuedAlone(r, run, onResource(pg.resource.Labels().Slug, queued.Action))
+	case queuedPage:
+		action, allows, place, ok := pg.panel.headerAction(queued.Origin.Resource, queued.Action)
+		if !ok {
+			return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		if err := allows(r); err != nil {
+			return queuedOutcomes{}, err
+		}
+		run.action = action
+		return pg.runQueuedAlone(r, run, place)
 	}
 	if run.action, ok = findAction(pg.placed(placeToolbar), queued.Action); !ok || run.action.Kind != bind.ActionBulk {
 		return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
@@ -369,10 +480,39 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key stri
 		return pg.runAction(r, run, key, record)
 	}()
 	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
-	var toast *schema.Notification
+	toast, reason, err := pg.ranOnce(r, result, err)
+	if err != nil {
+		return queuedOutcomes{}, err
+	}
+	if reason != nil {
+		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason
+	}
+
+	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast}, nil
+}
+
+// runQueuedAlone runs an action on no record of a resource's or a page's header, as the request would have.
+func (pg *resourcePages) runQueuedAlone(r *web.Request, run actionRun, place runPlace) (queuedOutcomes, error) {
+	result, err := func() (*bind.Result, error) {
+		err := pg.offers(r, run.action, nil)
+		if err == nil {
+			run, err = pg.prepare(r, run)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return pg.runAlone(r, run, place)
+	}()
+	toast, _, err := pg.ranOnce(r, result, err)
+
+	return queuedOutcomes{Records: []schema.RecordOutcome{}, Toast: toast}, err
+}
+
+// A refusal is the run's outcome, as its toast during the request would say, with its reason.
+func (pg *resourcePages) ranOnce(r *web.Request, result *bind.Result, err error) (*schema.Notification, *string, error) {
 	switch status := web.StatusOf(err); {
 	case err == nil:
-		toast = pg.queuedToast(r, result)
+		return pg.queuedToast(r, result), nil, nil
 	case status >= 400 && status < 500, isDenial(err):
 		reason := web.PublicMessage(r, err)
 		// Stored and read later, so it holds what production shows, which APP_DEBUG doesn't change.
@@ -384,13 +524,10 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key stri
 				reason = message
 			}
 		}
-		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, &reason
-		toast = &NewNotification(reason).Status(schema.StatusDanger).toast
-	default:
-		return queuedOutcomes{}, err
+		return &NewNotification(reason).Status(schema.StatusDanger).toast, &reason, nil
 	}
 
-	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast}, nil
+	return nil, nil, err
 }
 
 func (pg *resourcePages) queuedToast(ctx context.Context, result *bind.Result) *schema.Notification {
@@ -427,6 +564,9 @@ func (run *queuedRun) finish(ctx context.Context, batch string, cancelled bool, 
 	if err := p.notifyQueued(req, notification); err != nil {
 		return err
 	}
+	if err := run.release(req); err != nil {
+		return err
+	}
 	for chunk := range run.chunks() {
 		if err := cache.Forget(req, run.outcomeKey(chunk)); err != nil {
 			return err
@@ -445,16 +585,16 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 	}
 	records := []schema.RecordOutcome{}
 	var toast *schema.Notification
-	unprocessed := 0
+	missing := false
 	for chunk := range run.chunks() {
 		outcomes, ok, err := cache.Get[queuedOutcomes](ctx, run.outcomeKey(chunk))
 		if err != nil {
 			return nil, nil, err
 		}
 		if !ok {
+			missing = true
 			for _, key := range run.chunkKeys(chunk) {
 				records = append(records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &notRun})
-				unprocessed++
 			}
 			continue
 		}
@@ -466,13 +606,17 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 	switch {
 	case toast != nil:
 		return &Notification{toast: *toast}, records, nil
-	case run.Kind == queuedRecord && unprocessed > 0:
+	case run.Kind == queuedBulk:
+		return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), records, nil
+	case missing:
 		return NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
 			Body(notRun).
 			Status(schema.StatusDanger), records, nil
 	}
 
-	return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), records, nil
+	// An action that ran without a toast of its own.
+	return NewNotification(p.trans(ctx, "actions.queued.finished", map[string]string{"label": run.Label})).
+		Status(schema.StatusSuccess), records, nil
 }
 
 func (p *panel) progressed(ctx context.Context, user auth.Authenticatable, id string) {
@@ -673,6 +817,37 @@ func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	}
 
 	return web.Back()
+}
+
+// queuedPageProblems names the queued actions of the pages' headers, which tell their users how they went in a
+// database notification, in a panel that keeps none.
+func (p *panel) queuedPageProblems() []error {
+	if p.notifications.store != nil {
+		return nil
+	}
+	var problems []error
+	check := func(page string, bound []bind.ActionItem) {
+		for _, action := range bind.Actions(bound) {
+			if isQueued(action) {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s's %s action runs on the queue and tells its user how it went in a database notification: add DatabaseNotifications to the panel", p.id, page, action.Schema.Name))
+			}
+		}
+	}
+	for _, page := range p.pages {
+		check(page.path()+" page", page.boundHeader)
+	}
+	for _, page := range p.customPages {
+		check(page.slug+" page", page.bound)
+	}
+	for _, dashboard := range p.dashboards {
+		name := "home dashboard"
+		if !dashboard.isHome() {
+			name = dashboard.slug + " dashboard"
+		}
+		check(name, dashboard.boundActions)
+	}
+
+	return problems
 }
 
 func (r *resource) queuedActions() []string {

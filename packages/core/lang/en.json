@@ -424,10 +424,12 @@
 
     "actions.queued.started": ":label is running in the background.",
     "actions.queued.started_body": "You'll get a notification when it's done.",
+    "actions.queued.overlapping": ":label is running already.",
     "actions.queued.out_of_time": "out of time",
     "actions.queued.cancelled": "the run was cancelled",
     "actions.queued.not_run": "their job didn't run",
     "actions.queued.not_finished": ":label didn't finish.",
+    "actions.queued.finished": ":label finished.",
     "actions.queued.running": "Running in the background",
     "actions.queued.records.one": ":label on :count record",
     "actions.queued.records.other": ":label on :count records",

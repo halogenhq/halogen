@@ -17,7 +17,7 @@ use crate::action::queued::TimeBudget;
 use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
-    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
+    DeleteAction, DeleteBulkAction, EditAction, QueuedRun, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
 use crate::activity_log::timeline::opened_pages;
 use crate::activity_log::{ActivityReach, key_text};
@@ -2046,9 +2046,15 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             action.throttle(user, self.slug()).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
             let result = trace.write(action.run(user, input, Some(&uploads))).await?;
-            ran_on_resource(user, self.slug(), action.name()).await?;
+            if !result.is_pending_queue() {
+                ran_on_resource(user, self.slug(), action.name()).await?;
+            }
             Ok(result)
         })
+    }
+
+    fn queue_run<'a>(&'a self, user: &'a R::User, run: QueuedRun) -> BoxFuture<'a, laravel::queue::BatchId> {
+        Box::pin(crate::action::queued::queue(user, run, &self.parts().toolbar_actions))
     }
 
     fn run_bulk_action<'a>(

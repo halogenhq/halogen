@@ -109,6 +109,12 @@ func (j queuedRunChunk[U]) Resource() string { return j.Run.Origin.Resource }
 // JobName names the job for the panel's user type.
 func (queuedRunChunk[U]) JobName() string { return jobName[U]("halogen.actions.queued") }
 
+// JobOptions runs the job once, since a second try would run its records
+// again, for the action's timeout, a minute by default.
+func (j queuedRunChunk[U]) JobOptions() queue.Options {
+	return queue.Options{Tries: 1, Timeout: j.Run.Timeout}
+}
+
 // Outcomes reads this job's results before the finishing job clears them.
 func (j queuedRunChunk[U]) Outcomes(ctx context.Context) ([]schema.RecordOutcome, error) {
 	outcomes, _, err := cache.Get[queuedOutcomes](ctx, j.Run.outcomeKey(j.Chunk))
