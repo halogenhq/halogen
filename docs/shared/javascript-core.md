@@ -289,6 +289,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for column mapping |
 | `./table` | Run a list's query with `createListSession` and its selection with `createSelection`, and read its sorts, groups, pages, saved views, summaries and lazy columns |
+| `./action-run`, `./action-link` | Run actions with `createActionRun` and `postRun`, tell what opens a modal, and read the action that an address names |
 | `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
 | `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
 | `./tenant-menu` | Search tenants |
