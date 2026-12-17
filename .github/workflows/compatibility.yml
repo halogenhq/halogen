@@ -1,0 +1,31 @@
+name: compatibility
+
+# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
+# Halogen release that an edition allows boots the plugin, which passes its conformance check on each renderer.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Red until Halogen 0.5.0 is on crates.io: it checks the published releases, and 0.4.1 lacks what the crate needs.
+  rust:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    with:
+      edition: rust
+      package: halogen-settings
+      plugin: halogen_settings::SettingsPlugin
+
+  go:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    with:
+      edition: go
+      package: github.com/halogenhq/halogen-settings/go
+      plugin: settings.New[settings.CheckUser]
