@@ -44,7 +44,9 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // The Website cluster groups Redirects and Check a link under one sidebar item.
+    // The Website cluster groups Redirects and Check a link under one sidebar item, and the Operations cluster the
+    // queue's pages. A resource's item leads the desk's pages, as Backups does, and a cluster's item takes its place
+    // among them where its first member registers.
     assert_eq!(
         sidebar(&page),
         json!([
@@ -62,7 +64,16 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",
-                ["Staff", "Website", "Health", "Analytics", "Activity", "Search Console"]
+                [
+                    "Staff",
+                    "Backups",
+                    "Website",
+                    "Health",
+                    "Operations",
+                    "Analytics",
+                    "Activity",
+                    "Search Console"
+                ]
             ],
         ])
     );
@@ -97,14 +108,17 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             "http://localhost/admin/forge/posts/create",
         )
         .missing("panel.navigation.0.items.2.openUrlInNewTab")
-        .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
-        .equals("panel.navigation.3.items.1.icon", "globe")
-        .equals("panel.navigation.3.items.2.url", "/admin/forge/health")
-        .equals("panel.navigation.3.items.3.url", "https://analytics.google.com/")
-        .equals("panel.navigation.3.items.3.icon", "chart-line")
-        .equals("panel.navigation.3.items.3.openUrlInNewTab", true)
-        .equals("panel.navigation.3.items.4.url", "/admin/forge/activity")
-        .equals("panel.navigation.3.items.4.icon", "activity");
+        .equals("panel.navigation.3.items.1.url", "/admin/forge/backups")
+        .equals("panel.navigation.3.items.2.url", "/admin/forge/website")
+        .equals("panel.navigation.3.items.2.icon", "globe")
+        .equals("panel.navigation.3.items.3.url", "/admin/forge/health")
+        .equals("panel.navigation.3.items.4.url", "/admin/forge/operations")
+        .equals("panel.navigation.3.items.4.icon", "server-cog")
+        .equals("panel.navigation.3.items.5.url", "https://analytics.google.com/")
+        .equals("panel.navigation.3.items.5.icon", "chart-line")
+        .equals("panel.navigation.3.items.5.openUrlInNewTab", true)
+        .equals("panel.navigation.3.items.6.url", "/admin/forge/activity")
+        .equals("panel.navigation.3.items.6.icon", "activity");
     Ok(())
 }
 

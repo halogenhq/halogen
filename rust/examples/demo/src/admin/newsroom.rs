@@ -18,6 +18,8 @@ pub enum Newsroom {
     AdministrationDesk,
     #[key("desks.website")]
     Website,
+    #[key("desks.operations")]
+    Operations,
     #[key("desks.overview")]
     Overview,
     #[key("desks.new_post")]
