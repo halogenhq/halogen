@@ -166,6 +166,10 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]()), "backup", schemas)
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]().NavigationGroup("Administration").Queue("backups")), "backup", schemas)
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]().Cluster(halogen.NewCluster("Support"))), "backup", schemas)
+	checked := halogen.NewPanel("admin", func() auth.Ability[backup.CheckUser] {
+		return func(context.Context, *backup.CheckUser) error { return nil }
+	}).Renderer(react.New()).Plugins(backup.New[backup.CheckUser]())
+	halogentest.AssertPluginConforms(t, checked, "backup", schemas)
 }
 
 func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T) {
