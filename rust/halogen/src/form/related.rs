@@ -52,6 +52,14 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         async { Ok(()) }
     }
 
+    /// What of `value` versions the record's edit page, which a save from that page compares with what the save
+    /// reads: the value's JSON by default. A value whose [`load`](Self::load) gives what changes on each read, such as
+    /// a signed URL that expires, versions what changes with its rows alone, such as their keys and their order, or a
+    /// save a few seconds later would be taken for one that another save overtook.
+    fn version(&self, value: &Self::Value) -> Value {
+        serde_json::to_value(value).unwrap_or_default()
+    }
+
     /// What the value can't work with, which the panel's boot reports with the resource and the field, such
     /// as a model whose key isn't an integer, which a plugin's table can't hold. None by default.
     fn problems(&self) -> Vec<String> {

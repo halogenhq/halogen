@@ -40,6 +40,11 @@ pub(crate) trait RelatedValue: Send + Sync {
         false
     }
 
+    /// What of `value`, the field's value as the edit page holds it, the page's version hashes.
+    fn versioned(&self, value: Value) -> Value {
+        value
+    }
+
     /// Checks what `input` writes beside the field's own rules, against `record`, the record that an edit changes,
     /// and `stored`, its values, with `files`, the uploads that the save may take.
     fn check<'a>(

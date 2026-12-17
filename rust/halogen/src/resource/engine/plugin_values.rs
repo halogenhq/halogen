@@ -58,6 +58,14 @@ where
         self.value.problems()
     }
 
+    // A field that formats its state otherwise holds what its value doesn't read, which versions as it is.
+    fn versioned(&self, value: Value) -> Value {
+        match serde_json::from_value::<R::Value>(value.clone()) {
+            Ok(typed) => self.value.version(&typed),
+            Err(_) => value,
+        }
+    }
+
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;

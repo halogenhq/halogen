@@ -145,6 +145,59 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
     assert_eq!(entry.entries()[0].entry.base().name(), "title");
 }
 
+/// Each post's scans, whose URLs carry a signature that each read signs again.
+struct Scans;
+
+impl RelatedValue<Post> for Scans {
+    type Value = Vec<String>;
+
+    async fn load(&self, records: &[&Post], _read: &crate::form::Read) -> laravel::Result<Vec<Vec<String>>> {
+        Ok(records.iter().map(|_| Vec::new()).collect())
+    }
+
+    fn version(&self, urls: &Vec<String>) -> Value {
+        json!(urls.iter().map(|url| url.split('?').next()).collect::<Vec<_>>())
+    }
+
+    async fn save(
+        &self,
+        _record: &Post,
+        _value: Vec<String>,
+        _save: &crate::form::Save<'_>,
+    ) -> laravel::Result<Option<crate::form::Change>> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn a_related_value_versions_what_its_version_gives() {
+    let scans = Box::new(Labels::related::<Post, _>("scans", (), Scans)).into_spec();
+    let scans = scans.fields()[0].related_value().expect("a related value");
+    let signed = |urls: Value| scans.versioned(urls);
+    assert_eq!(
+        signed(json!(["a.png?signature=1"])),
+        signed(json!(["a.png?signature=2"])),
+        "a signature that each read changes moves no version"
+    );
+    assert_ne!(
+        signed(json!(["a.png?signature=1"])),
+        signed(json!(["b.png?signature=1"]))
+    );
+    assert_eq!(
+        signed(json!({ "a": 1 })),
+        json!({ "a": 1 }),
+        "a value that it doesn't read versions as it is"
+    );
+
+    let labels = Box::new(Labels::related::<Post, _>("labels", (), Labels)).into_spec();
+    let labels = labels.fields()[0].related_value().expect("a related value");
+    assert_eq!(
+        labels.versioned(json!(["news"])),
+        json!(["news"]),
+        "a value versions its JSON by default"
+    );
+}
+
 #[test]
 fn a_custom_entry_of_a_related_value_is_named_after_its_field() {
     struct LabelList;

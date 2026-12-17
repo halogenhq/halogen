@@ -1,7 +1,9 @@
 //! A plugin's field whose value names rows that belong to the record, as a media
 //! collection names its files: an edit's check reads the record that the edit changes, a
-//! test names the field by its path to upload for it, and the View page shows the value in
-//! a custom entry.
+//! test names the field by its path to upload for it, the View page shows the value in a
+//! custom entry, and the edit page's version holds what the value versions alone.
+
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use app::models::{Customer, CustomerPolicy, Order, User};
 use app::policies::AdminPolicy;
@@ -15,11 +17,12 @@ use halogen::testing::prelude::*;
 use halogen::testing::{EntryName, FieldPath};
 use halogen::{AssetModule, CustomElements, Panel};
 use halogen_react::React;
+use laravel::db::{self, col, values};
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// The field of the order that a customer pins, by its key.
 struct OrderPicker;
@@ -155,6 +158,69 @@ impl RelatedValue<Customer> for Receipts {
     }
 }
 
+/// The field of a customer's phone card, which a plugin draws.
+struct PhoneCardField;
+
+impl CustomField for PhoneCardField {
+    const COMPONENT: &'static str = "PhoneCard";
+    type Props = ();
+    type Value = Value;
+}
+
+static SIGNATURES: AtomicU64 = AtomicU64::new(0);
+
+/// A customer's phone with a link to call it, which each read signs again, as a media
+/// collection's URLs are.
+struct PhoneCards;
+
+impl RelatedValue<Customer> for PhoneCards {
+    type Value = Value;
+
+    async fn load(
+        &self,
+        customers: &[&Customer],
+        _read: &Read,
+    ) -> laravel::Result<Vec<Value>> {
+        Ok(customers
+            .iter()
+            .map(|customer| {
+                let signature = SIGNATURES.fetch_add(1, Ordering::Relaxed);
+                json!({
+                    "phone": customer.phone,
+                    "link": format!("/phones/{}?signature={signature}", customer.id),
+                })
+            })
+            .collect())
+    }
+
+    fn version(&self, card: &Value) -> Value {
+        card["phone"].clone()
+    }
+
+    async fn save(
+        &self,
+        _customer: &Customer,
+        _card: Value,
+        _save: &Save<'_>,
+    ) -> laravel::Result<Option<Change>> {
+        Ok(None)
+    }
+}
+
+#[halogen::resource(model = Customer, policy = CustomerPolicy, user = User)]
+impl halogen::ResourceHooks for ContactResource {
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            TextInput::new(Customer::name).required(),
+            PhoneCardField::related("phone_card", (), PhoneCards),
+        ))
+    }
+
+    fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((TextColumn::new(Customer::name),))
+    }
+}
+
 #[halogen::resource(model = Customer, policy = CustomerPolicy, user = User)]
 impl halogen::ResourceHooks for CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
@@ -183,9 +249,15 @@ fn customers() -> Application {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<CustomerResource>()
+            .resource::<ContactResource>()
             .asset_module(
                 AssetModule::new(CustomElements, "/build/fixtures/elements.js")
-                    .components(["OrderPicker", "ReceiptsInput", "PinnedOrderCard"]),
+                    .components([
+                        "OrderPicker",
+                        "ReceiptsInput",
+                        "PinnedOrderCard",
+                        "PhoneCard",
+                    ]),
             ),
     )
 }
@@ -290,5 +362,56 @@ async fn a_custom_entry_shows_what_a_related_values_field_loads(
         .resource::<CustomerResource>()
         .assert_infolist_entry_exists(EntryName::related_value("pinned_order"))
         .assert_infolist_entry_state(EntryName::related_value("pinned_order"), order.id);
+    Ok(())
+}
+
+/// The version that the contact's edit page opens with.
+async fn opened(app: &Application, staff: &User, customer: i64) -> Value {
+    app.halogen()
+        .edit::<ContactResource>(customer)
+        .acting_as(staff)
+        .await
+        .assert_halogen()
+        .prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version")
+}
+
+#[laravel::test(app = customers)]
+async fn the_edit_pages_version_holds_what_a_related_value_versions(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    let customer = Customer::factory().create().await?;
+    let edit = app.halogen().edit_url::<ContactResource>(customer.id);
+    let save = |name: &str, version: Value| {
+        FormData::new().set(Customer::name, name).version(version)
+    };
+
+    // The save reads the card again, with a link that it signs again.
+    let version = opened(&app, &staff, customer.id).await;
+    app.halogen()
+        .update::<ContactResource>(customer.id, save("Ada", version))
+        .acting_as(&staff)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .missing_flash("conflict");
+
+    let version = opened(&app, &staff, customer.id).await;
+    db::table("customers")
+        .filter(col("id").eq(customer.id))
+        .update(values! { phone: "+1 555 0100" })
+        .await?;
+    app.halogen()
+        .update::<ContactResource>(customer.id, save("Bea", version))
+        .acting_as(&staff)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.phone_card.phone", "+1 555 0100");
+    assert_eq!(Customer::find_or_fail(customer.id).await?.name, "Ada");
     Ok(())
 }
