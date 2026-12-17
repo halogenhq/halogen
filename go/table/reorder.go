@@ -38,9 +38,12 @@ func (t *Table) ReorderDirection(direction SortDirection) *Table {
 	return t
 }
 
-// Position is the type of a column that keeps a reorderable table's order.
+// Position is the type of a column that keeps a reorderable table's order:
+// an integer, or a pointer to one for a nullable column, which a reorder
+// fills, as Spatie's order_column.
 type Position interface {
-	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64
+	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
+		*int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64
 }
 
 func (o reorder) bind(probe *bind.Probe, table *bind.Table, defaultSort []*Sort) error {
