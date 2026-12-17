@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
 - In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
+- In Go, the label of a record that a relationship select or filter holds comes from the records that it offers the user, in its resource's scope and to a user who may list them, as in Rust. A list's filter, a dashboard's and an edit page named any record by its key, and a dashboard filtered by a record that its select never offers.
+- In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 
 ### Added
 
@@ -83,10 +85,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
 - In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
-### Security
-- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
-- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
-- In Go, the label of a record that a relationship select or filter holds comes from the records that it offers the user, in its resource's scope and to a user who may list them, as in Rust. A list's filter, a dashboard's and an edit page named any record by its key, and a dashboard filtered by a record that its select never offers.
 
 ## [0.4.1] - 2026-12-17
 

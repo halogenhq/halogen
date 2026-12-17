@@ -657,7 +657,7 @@ func (e exposed) readyDelete(r *web.Request, record any, version string) (func()
 			}
 			record = current
 		}
-		return pg.deleteLocked(tx, writes, record)
+		return pg.deleteLocked(tx, writes, action, record)
 	}
 
 	return func() error {

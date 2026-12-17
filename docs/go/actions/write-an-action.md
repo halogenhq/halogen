@@ -74,7 +74,9 @@ A run is a `POST` to the record's URL with `/actions/cancel-order` after it. The
 3. It validates the modal's input, with `422` for invalid input.
 4. A `RateLimit` on the definition refuses a run over the limit with `429`, and a toast that tells when to try again.
 
-The handler runs in the panel's write transaction when the panel sets `DatabaseTransactions` and the resource doesn't opt out with `WithoutDatabaseTransactions`. An action whose definition sets `RequiresVersion` always runs in a transaction. When the request sends the version that the page showed, the panel reads the record again with its row locked, compares the versions, and checks visibility and authorization again on the locked row. A record that changed since returns `409`, with a toast that says so.
+The panel then reads the record again with its row locked and repeats the second check on it, since another run may have come first. The handler receives that record. When the panel sets `DatabaseTransactions` and the resource doesn't opt out with `WithoutDatabaseTransactions`, all of it runs in one transaction, which holds the lock until it commits, so two runs on one record take turns.
+
+An action whose definition sets `RequiresVersion` always runs in a transaction. When the request sends the version that the page showed, the panel compares it with the locked row's. A record that changed since returns `409`, with a toast that says so.
 
 Return an error from `Handle` and the transaction rolls back. An error with a client status of your own, such as `web.Errorf(http.StatusConflict, …)`, shows as a danger toast on the page the run came from. A `403`, `404`, `422`, `429` or `423` keeps its status, and any other error is a server error.
 
