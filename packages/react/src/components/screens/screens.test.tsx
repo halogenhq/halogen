@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SavedScreen, ScreenPartData, ScreenView as View, TableWidgetData } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenActions } from '@/components/screens/screen-actions';
