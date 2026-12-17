@@ -7,7 +7,7 @@ import {
     type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
-import { gridColumns, gridItem } from '@halogenhq/core/grid';
+import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -63,10 +63,12 @@ export const Widgets = memo(function Widgets({
 }) {
     if (widgets.length === 0) return null;
     const tracks = gridColumns(columns);
+    // A widget that a row would hold alone takes the row, rather than leave half of it empty.
+    const spans = fillingSpans(tracks, widgets, 1);
     return (
         <GridLayout columns={tracks} className="gap-sections">
-            {widgets.map((widget) => {
-                const span = gridItem(tracks, widget, 1);
+            {widgets.map((widget, index) => {
+                const span = gridItem(tracks, { ...widget, columnSpan: spans[index] }, 1);
                 return (
                     <div
                         key={widget.name}

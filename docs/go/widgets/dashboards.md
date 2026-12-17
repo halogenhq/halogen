@@ -30,7 +30,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Arrange the grid
 
-The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column. Set the maximum with `Columns`, or the counts by container size with `ResponsiveColumns`.
+The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column, or the whole row where no other widget shares it. Set the maximum with `Columns`, or the counts by container size with `ResponsiveColumns`.
 
 ::include[../../../go/examples/shop/docs/widgets/dashboards/columns/dashboard.go#widgets/dashboards/2]{meta='title="admin/dashboard.go"'}
 

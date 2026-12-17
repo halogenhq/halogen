@@ -85,6 +85,24 @@ describe('Widgets', () => {
         expect(container.querySelector('.\\@max-3xl\\:hidden')).not.toBeNull();
     });
 
+    it('gives a row to a widget that it would hold alone, as the last of three on a page', () => {
+        const { container } = render(
+            <Widgets
+                widgets={['first', 'second', 'third'].map((name) => ({ name, component: 'StatsOverviewWidget' }))}
+            />,
+        );
+        const cells = [...container.querySelectorAll<HTMLElement>('[data-halogen-widget]')].map(
+            (widget) => widget.parentElement!,
+        );
+        // From md, two to a row; the third spans its row as at the default size, so it takes no md column of its own.
+        expect(cells.map((cell) => cell.style.getPropertyValue('--grid-column-md'))).toEqual([
+            'span 1 / span 1',
+            'span 1 / span 1',
+            '',
+        ]);
+        expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
+    });
+
     it('holds the height that a widget sets for its placeholder while its data loads', () => {
         render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }]} />);
         const status = screen.getByRole('status');

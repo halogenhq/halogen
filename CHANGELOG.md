@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A widget that its row would hold alone, as the last of three in two columns, takes the whole row, on a dashboard and among a page's header and footer widgets. `fillingSpans` in `@halogenhq/core/grid` holds the rule.
 - A select column that the user can't change reads as its chosen label, where it drew a disabled select with a chevron.
 - A boolean icon column or entry draws false as a gray cross by default, where it took the danger color, which made every draft look like an error. `false_color` in Rust and `FalseColor` in Go choose another, and the contract's `falseColor` defaults to gray.
 - A list without rows shows its empty state without the columns' header, which widened the table past its card, and the button under a search or a filter that found nothing reads "Clear search and filters".
