@@ -6,6 +6,7 @@ import {
     type Infolist,
     type RecordView as View,
 } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -71,7 +72,14 @@ function RecordInfolist({
 
 function ReadOnlyForm({ resource, record, optionLabels, fileUrls, downloadUrls, entryUrls, fillsPage }: View & Place) {
     const panel = usePanel();
-    const store = useFormStore({ components: resource.form.components, operation: 'view', record });
+    const { url } = usePage();
+    const store = useFormStore({
+        components: resource.form.components,
+        operation: 'view',
+        record,
+        locales: resource.form.locales,
+        address: url,
+    });
     return (
         <FormRenderer
             store={store}
