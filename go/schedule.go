@@ -83,7 +83,7 @@ func (ScheduledTasks[U]) Records(ctx context.Context, query halogen.SourceQuery,
 }
 
 func schedulePage[U User]() *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](catalog.Label(textScheduleTitle), View[U]).
+	return halogen.NewPage[struct{}](Catalog.Label(textScheduleTitle), View[U]).
 		AccessAbility("OperationsPolicy::view_any").
 		Slug("schedule").
 		NavigationIcon(schema.IconCalendarClock).
@@ -93,8 +93,8 @@ func schedulePage[U User]() *halogen.Page[struct{}, U] {
 			func(t *ScheduledTask) *string { return &t.Name },
 			func(t *ScheduledTask) *table.Table {
 				return table.New(
-					table.NewTextColumn(&t.Name).Label(catalog.Label(textScheduleTask)),
-					table.NewTextColumn(&t.Health).Label(catalog.Label(textScheduleHealth)).Badge().
+					table.NewTextColumn(&t.Name).Label(Catalog.Label(textScheduleTask)),
+					table.NewTextColumn(&t.Health).Label(Catalog.Label(textScheduleHealth)).Badge().
 						Labels(
 							table.ValueLabel(TaskHealthHealthy, word(textScheduleHealthy)),
 							table.ValueLabel(TaskHealthRunning, word(textScheduleRunning)),
@@ -109,14 +109,14 @@ func schedulePage[U User]() *halogen.Page[struct{}, U] {
 							table.ValueColor(TaskHealthLate, schema.ColorDanger),
 							table.ValueColor(TaskHealthNotSynced, schema.ColorWarning),
 						),
-					table.NewTextColumn(&t.Expression).Label(catalog.Label(textScheduleRuns)),
-					table.NewTextColumn(&t.LastFinishedAt).Label(catalog.Label(textScheduleLastFinished)).Since().DateTimeTooltip().
-						Placeholder(catalog.Label(textScheduleNever)),
-					table.NewTextColumn(&t.NextDueAt).Label(catalog.Label(textScheduleNextDue)).DateTime().
-						Placeholder(catalog.Label(textScheduleSync)),
+					table.NewTextColumn(&t.Expression).Label(Catalog.Label(textScheduleRuns)),
+					table.NewTextColumn(&t.LastFinishedAt).Label(Catalog.Label(textScheduleLastFinished)).Since().DateTimeTooltip().
+						Placeholder(Catalog.Label(textScheduleNever)),
+					table.NewTextColumn(&t.NextDueAt).Label(Catalog.Label(textScheduleNextDue)).DateTime().
+						Placeholder(Catalog.Label(textScheduleSync)),
 				).
-					EmptyStateHeading(catalog.Label(textScheduleEmptyHeading)).
-					EmptyStateDescription(catalog.Label(textScheduleEmptyDescription)).
+					EmptyStateHeading(Catalog.Label(textScheduleEmptyHeading)).
+					EmptyStateDescription(Catalog.Label(textScheduleEmptyDescription)).
 					EmptyStateIcon(schema.IconCalendarClock).
 					Paginated(25, 50, 100)
 			},

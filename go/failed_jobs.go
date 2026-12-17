@@ -151,10 +151,10 @@ type RetryJob[U User] struct{}
 
 // Definition labels the action.
 func (RetryJob[U]) Definition(d *action.Definition[FailedJob, struct{}]) *action.Definition[FailedJob, struct{}] {
-	return d.Label(catalog.Label(textActionsRetry)).
+	return d.Label(Catalog.Label(textActionsRetry)).
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textFailedJobsRetryDescription))
+		ModalDescription(Catalog.Label(textFailedJobsRetryDescription))
 }
 
 // Authorize lets the users who change the queued work retry the job.
@@ -166,14 +166,14 @@ func (RetryJob[U]) Authorize(ctx context.Context, user *U, _ *FailedJob) error {
 func (RetryJob[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}) (*action.Result, error) {
 	switch err := retryJob(ctx, job); {
 	case errors.Is(err, errGone):
-		return action.Danger(catalog.Message(ctx, textFailedJobsRetryGone)), nil
+		return action.Danger(Catalog.Message(ctx, textFailedJobsRetryGone)), nil
 	case errors.Is(err, errKept):
-		return action.Danger(catalog.Message(ctx, textFailedJobsRetryRefused)), nil
+		return action.Danger(Catalog.Message(ctx, textFailedJobsRetryRefused)), nil
 	case err != nil:
 		return nil, err
 	}
 
-	return action.Success(catalog.Message(ctx, textFailedJobsRetryDone)), nil
+	return action.Success(Catalog.Message(ctx, textFailedJobsRetryDone)), nil
 }
 
 var (
@@ -203,10 +203,10 @@ type RetryJobs[U User] struct{}
 
 // Definition labels the action.
 func (RetryJobs[U]) Definition(d *action.Definition[FailedJob, struct{}]) *action.Definition[FailedJob, struct{}] {
-	return d.Label(catalog.Label(textActionsRetry)).
+	return d.Label(Catalog.Label(textActionsRetry)).
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textFailedJobsRetrySelection))
+		ModalDescription(Catalog.Label(textFailedJobsRetrySelection))
 }
 
 // Authorize lets the users who change the queued work retry the jobs.
@@ -220,9 +220,9 @@ func (RetryJobs[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}
 	err := retryJob(ctx, job)
 	switch {
 	case errors.Is(err, errGone):
-		return action.Skip(catalog.Message(ctx, textFailedJobsRetrySkipped))
+		return action.Skip(Catalog.Message(ctx, textFailedJobsRetrySkipped))
 	case errors.Is(err, errKept):
-		return action.Fail(catalog.Message(ctx, textFailedJobsRetryFailed))
+		return action.Fail(Catalog.Message(ctx, textFailedJobsRetryFailed))
 	}
 
 	return err
@@ -233,9 +233,9 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 
 	return halogen.NewStoreResource(FailedJobs[U]{}, func(j *FailedJob) *string { return &j.JobID }).
 		Policy(policy[FailedJob, U]()).
-		ModelLabel(catalog.Label(textFailedJobsModel)).
-		PluralModelLabel(catalog.Label(textFailedJobsModels)).
-		NavigationLabel(catalog.Label(textFailedJobsNavigation)).
+		ModelLabel(Catalog.Label(textFailedJobsModel)).
+		PluralModelLabel(Catalog.Label(textFailedJobsModels)).
+		NavigationLabel(Catalog.Label(textFailedJobsNavigation)).
 		NavigationIcon(schema.IconCircleX).
 		NavigationSort(2).
 		NavigationBadgeFunc(failedJobsBadge[U]).
@@ -244,25 +244,25 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 		WithoutEditPage().
 		Table(func(j *FailedJob) *table.Table {
 			return table.New(
-				table.NewTextColumn(&j.Job).Label(catalog.Label(textFailedJobsJob)).Placeholder(catalog.Label(textFailedJobsUnknown)),
-				table.NewTextColumn(&j.Queue).Label(catalog.Label(textFailedJobsQueue)).Badge().Searchable(),
-				table.NewTextColumn(&j.Connection).Label(catalog.Label(textFailedJobsConnection)),
-				table.NewTextColumn(&j.FailedAt).Label(catalog.Label(textFailedJobsFailedAt)).Since().DateTimeTooltip().Sortable(),
+				table.NewTextColumn(&j.Job).Label(Catalog.Label(textFailedJobsJob)).Placeholder(Catalog.Label(textFailedJobsUnknown)),
+				table.NewTextColumn(&j.Queue).Label(Catalog.Label(textFailedJobsQueue)).Badge().Searchable(),
+				table.NewTextColumn(&j.Connection).Label(Catalog.Label(textFailedJobsConnection)),
+				table.NewTextColumn(&j.FailedAt).Label(Catalog.Label(textFailedJobsFailedAt)).Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&j.FailedAt, table.SortDirectionDesc).
-				SearchPlaceholder(catalog.Label(textFailedJobsSearch)).
-				EmptyStateHeading(catalog.Label(textFailedJobsEmptyHeading)).
-				EmptyStateDescription(catalog.Label(textFailedJobsEmptyDescription)).
+				SearchPlaceholder(Catalog.Label(textFailedJobsSearch)).
+				EmptyStateHeading(Catalog.Label(textFailedJobsEmptyHeading)).
+				EmptyStateDescription(Catalog.Label(textFailedJobsEmptyDescription)).
 				EmptyStateIcon(schema.IconCircleCheck).
 				Paginated(25, 50, 100)
 		}).
 		Infolist(func(j *FailedJob) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&j.Job).Label(catalog.Label(textFailedJobsJob)).Placeholder(catalog.Label(textFailedJobsUnknown)),
-				entries.NewTextEntry(&j.Queue).Label(catalog.Label(textFailedJobsQueue)),
-				entries.NewTextEntry(&j.Connection).Label(catalog.Label(textFailedJobsConnection)),
-				entries.NewTextEntry(&j.FailedAt).Label(catalog.Label(textFailedJobsFailedAt)).DateTime(),
-				entries.NewTextEntry(&j.Error).Label(catalog.Label(textFailedJobsError)).ColumnSpanFull(),
+				entries.NewTextEntry(&j.Job).Label(Catalog.Label(textFailedJobsJob)).Placeholder(Catalog.Label(textFailedJobsUnknown)),
+				entries.NewTextEntry(&j.Queue).Label(Catalog.Label(textFailedJobsQueue)),
+				entries.NewTextEntry(&j.Connection).Label(Catalog.Label(textFailedJobsConnection)),
+				entries.NewTextEntry(&j.FailedAt).Label(Catalog.Label(textFailedJobsFailedAt)).DateTime(),
+				entries.NewTextEntry(&j.Error).Label(Catalog.Label(textFailedJobsError)).ColumnSpanFull(),
 			)
 		}).
 		RecordActions(action.NewViewAction(), retry(), action.NewDeleteAction()).

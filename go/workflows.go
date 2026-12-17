@@ -245,10 +245,10 @@ type RetryRun[U User] struct{}
 
 // Definition labels the action.
 func (RetryRun[U]) Definition(d *action.Definition[WorkflowRun, struct{}]) *action.Definition[WorkflowRun, struct{}] {
-	return d.Label(catalog.Label(textActionsRetry)).
+	return d.Label(Catalog.Label(textActionsRetry)).
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textRunsRetryDescription)).
+		ModalDescription(Catalog.Label(textRunsRetryDescription)).
 		VisibleFunc(func(r *WorkflowRun) bool { return r.Status == RunStatusFailed && !r.IsImport })
 }
 
@@ -264,11 +264,11 @@ func (RetryRun[U]) Handle(ctx context.Context, run *WorkflowRun, _ *U, _ struct{
 		return nil, err
 	}
 	if !retried {
-		return action.Danger(catalog.Message(ctx, textRunsRetryRefused)), nil
+		return action.Danger(Catalog.Message(ctx, textRunsRetryRefused)), nil
 	}
 	run.Status = RunStatusPending
 
-	return action.Success(catalog.Message(ctx, textRunsRetryDone)), nil
+	return action.Success(Catalog.Message(ctx, textRunsRetryDone)), nil
 }
 
 // CancelRun stops a run that hasn't ended.
@@ -276,12 +276,12 @@ type CancelRun[U User] struct{}
 
 // Definition labels the action.
 func (CancelRun[U]) Definition(d *action.Definition[WorkflowRun, struct{}]) *action.Definition[WorkflowRun, struct{}] {
-	return d.Label(catalog.Label(textActionsCancel)).
+	return d.Label(Catalog.Label(textActionsCancel)).
 		Icon(schema.IconBan).
 		Color(schema.ColorDanger).
 		Destructive().
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textRunsCancelDescription)).
+		ModalDescription(Catalog.Label(textRunsCancelDescription)).
 		VisibleFunc(func(r *WorkflowRun) bool { return r.goesOn() && !r.IsImport })
 }
 
@@ -297,11 +297,11 @@ func (CancelRun[U]) Handle(ctx context.Context, run *WorkflowRun, _ *U, _ struct
 		return nil, err
 	}
 	if !cancelled {
-		return action.Danger(catalog.Message(ctx, textRunsCancelRefused)), nil
+		return action.Danger(Catalog.Message(ctx, textRunsCancelRefused)), nil
 	}
 	run.Status = RunStatusCancelled
 
-	return action.Success(catalog.Message(ctx, textRunsCancelDone)), nil
+	return action.Success(Catalog.Message(ctx, textRunsCancelDone)), nil
 }
 
 func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
@@ -310,9 +310,9 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 
 	return halogen.NewStoreResource(WorkflowRuns[U]{}, func(r *WorkflowRun) *string { return &r.ID }).
 		Policy(policy[WorkflowRun, U]()).
-		ModelLabel(catalog.Label(textRunsModel)).
-		PluralModelLabel(catalog.Label(textRunsModels)).
-		NavigationLabel(catalog.Label(textRunsNavigation)).
+		ModelLabel(Catalog.Label(textRunsModel)).
+		PluralModelLabel(Catalog.Label(textRunsModels)).
+		NavigationLabel(Catalog.Label(textRunsNavigation)).
 		NavigationIcon(schema.IconWorkflow).
 		NavigationSort(4).
 		RecordTitleAttribute(func(r *WorkflowRun) *string { return &r.Workflow }).
@@ -320,56 +320,56 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 		WithoutEditPage().
 		Table(func(r *WorkflowRun) *table.Table {
 			return table.New(
-				table.NewTextColumn(&r.Workflow).Label(catalog.Label(textRunsWorkflow)),
-				table.NewTextColumn(&r.Status).Label(catalog.Label(textRunsStatus)).Badge().
+				table.NewTextColumn(&r.Workflow).Label(Catalog.Label(textRunsWorkflow)),
+				table.NewTextColumn(&r.Status).Label(Catalog.Label(textRunsStatus)).Badge().
 					Labels(runStatusLabels()...).Colors(runStatusColors...),
-				table.NewTextColumn(&r.CreatedAt).Label(catalog.Label(textRunsStarted)).Since().DateTimeTooltip(),
-				table.NewTextColumn(&r.FinishedAt).Label(catalog.Label(textRunsEnded)).Since().DateTimeTooltip().
-					Placeholder(catalog.Label(textPlaceholdersNotYet)),
+				table.NewTextColumn(&r.CreatedAt).Label(Catalog.Label(textRunsStarted)).Since().DateTimeTooltip(),
+				table.NewTextColumn(&r.FinishedAt).Label(Catalog.Label(textRunsEnded)).Since().DateTimeTooltip().
+					Placeholder(Catalog.Label(textPlaceholdersNotYet)),
 			).
-				Description(catalog.Label(textRunsDescription)).
-				Filters(table.NewSelectFilter(&r.Status).Label(catalog.Label(textRunsStatus)).EnumOptions(runStatuses...)).
+				Description(Catalog.Label(textRunsDescription)).
+				Filters(table.NewSelectFilter(&r.Status).Label(Catalog.Label(textRunsStatus)).EnumOptions(runStatuses...)).
 				DefaultSort(&r.ID, table.SortDirectionDesc).
 				Poll(10*time.Second).
-				EmptyStateHeading(catalog.Label(textRunsEmptyHeading)).
+				EmptyStateHeading(Catalog.Label(textRunsEmptyHeading)).
 				EmptyStateIcon(schema.IconWorkflow).
 				Paginated(25, 50, 100)
 		}).
 		Infolist(func(r *WorkflowRun) *entries.Infolist {
 			return entries.New(
 				entries.NewComputedTextEntry("resumed_by", func(ctx context.Context, _ *WorkflowRun) string {
-					return catalog.Message(ctx, textRunsImportDescription)
+					return Catalog.Message(ctx, textRunsImportDescription)
 				}).
-					Label(catalog.Label(textRunsImportHeading)).
+					Label(Catalog.Label(textRunsImportHeading)).
 					Icon(schema.IconInfo).
 					ColumnSpanFull().
 					VisibleFunc(func(r *WorkflowRun) bool { return r.IsImport }),
-				entries.NewTextEntry(&r.Workflow).Label(catalog.Label(textRunsWorkflow)),
-				entries.NewTextEntry(&r.Status).Label(catalog.Label(textRunsStatus)).Badge().
+				entries.NewTextEntry(&r.Workflow).Label(Catalog.Label(textRunsWorkflow)),
+				entries.NewTextEntry(&r.Status).Label(Catalog.Label(textRunsStatus)).Badge().
 					Labels(runStatusLabels()...).Colors(runStatusColors...),
-				entries.NewTextEntry(&r.CreatedAt).Label(catalog.Label(textRunsStarted)).DateTime(),
-				entries.NewTextEntry(&r.FinishedAt).Label(catalog.Label(textRunsEnded)).DateTime().
-					Placeholder(catalog.Label(textPlaceholdersNotYet)),
-				entries.NewTextEntry(&r.WakeAt).Label(catalog.Label(textRunsWakes)).DateTime().
-					Placeholder(catalog.Label(textRunsNothingScheduled)),
-				entries.NewKeyValueEntry(&r.Attributes).Label(catalog.Label(textRunsAttributes)),
-				entries.NewTextEntry(&r.Error).Label(catalog.Label(textRunsError)).ColumnSpanFull().
-					Placeholder(catalog.Label(textRunsNoError)),
+				entries.NewTextEntry(&r.CreatedAt).Label(Catalog.Label(textRunsStarted)).DateTime(),
+				entries.NewTextEntry(&r.FinishedAt).Label(Catalog.Label(textRunsEnded)).DateTime().
+					Placeholder(Catalog.Label(textPlaceholdersNotYet)),
+				entries.NewTextEntry(&r.WakeAt).Label(Catalog.Label(textRunsWakes)).DateTime().
+					Placeholder(Catalog.Label(textRunsNothingScheduled)),
+				entries.NewKeyValueEntry(&r.Attributes).Label(Catalog.Label(textRunsAttributes)),
+				entries.NewTextEntry(&r.Error).Label(Catalog.Label(textRunsError)).ColumnSpanFull().
+					Placeholder(Catalog.Label(textRunsNoError)),
 				entries.NewRepeatableEntry(&r.Steps).
-					Label(catalog.Label(textRunsSteps)).
+					Label(Catalog.Label(textRunsSteps)).
 					ColumnSpanFull().
 					Table(
-						entries.NewTableColumn(catalog.Label(textRunsStep)),
-						entries.NewTableColumn(catalog.Label(textRunsStatus)),
-						entries.NewTableColumn(catalog.Label(textRunsTries)),
-						entries.NewTableColumn(catalog.Label(textRunsError)),
+						entries.NewTableColumn(Catalog.Label(textRunsStep)),
+						entries.NewTableColumn(Catalog.Label(textRunsStatus)),
+						entries.NewTableColumn(Catalog.Label(textRunsTries)),
+						entries.NewTableColumn(Catalog.Label(textRunsError)),
 					).
 					Schema(func(s *Step) []form.Component {
 						return []form.Component{
 							entries.NewTextEntry(&s.Name),
 							entries.NewTextEntry(&s.Status).Badge().Labels(stepStatusLabels()...).Colors(stepStatusColors...),
 							entries.NewTextEntry(&s.Tries),
-							entries.NewTextEntry(&s.Error).Placeholder(catalog.Label(textPlaceholdersNone)),
+							entries.NewTextEntry(&s.Error).Placeholder(Catalog.Label(textPlaceholdersNone)),
 						}
 					}),
 			)

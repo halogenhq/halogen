@@ -17,7 +17,7 @@ import (
 )
 
 func queuesPage[U User](queues []Queue) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](catalog.Label(textQueuesTitle), View[U]).
+	return halogen.NewPage[struct{}](Catalog.Label(textQueuesTitle), View[U]).
 		AccessAbility("OperationsPolicy::view_any").
 		Slug("queues").
 		NavigationIcon(schema.IconLayers).
@@ -37,7 +37,7 @@ func (w QueueSizes[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 	connections := config.From(ctx).Queue
 	var cards []*widgets.Stat
 	for _, watched := range watchedQueues(connections, w.queues) {
-		label := catalog.MessageWith(ctx, textQueuesLabel, map[string]string{"queue": watched.Name, "connection": watched.Connection})
+		label := Catalog.MessageWith(ctx, textQueuesLabel, map[string]string{"queue": watched.Name, "connection": watched.Connection})
 		sizes, counted, err := queue.From(ctx).Sizes(ctx, watched.Connection, watched.Name)
 		switch {
 		case err != nil:
@@ -45,21 +45,21 @@ func (w QueueSizes[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 			if err := reportOnce(ctx, watched, err); err != nil {
 				return nil, err
 			}
-			cards = append(cards, widgets.NewStat(label, catalog.Message(ctx, textQueuesNoAnswer)).
-				Description(catalog.Label(textQueuesNoAnswerDescription)).
+			cards = append(cards, widgets.NewStat(label, Catalog.Message(ctx, textQueuesNoAnswer)).
+				Description(Catalog.Label(textQueuesNoAnswerDescription)).
 				Icon(schema.IconCircleX).
 				Color(schema.ColorDanger))
 		case !counted:
-			cards = append(cards, widgets.NewStat(label, catalog.Message(ctx, textQueuesNotCounted)).
-				Description(catalog.Label(textQueuesNotCountedDescription)))
+			cards = append(cards, widgets.NewStat(label, Catalog.Message(ctx, textQueuesNotCounted)).
+				Description(Catalog.Label(textQueuesNotCountedDescription)))
 		default:
 			cards = append(cards, queueCard(ctx, label, sizes, connections.Connections[watched.Connection].Driver == "sqs"))
 		}
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState(catalog.Label(textQueuesEmptyHeading)).
-			Description(catalog.Label(textQueuesEmptyDescription)).
+		widgets.NewEmptyState(Catalog.Label(textQueuesEmptyHeading)).
+			Description(Catalog.Label(textQueuesEmptyDescription)).
 			Icon(schema.IconLayers),
 	), nil
 }
@@ -94,9 +94,9 @@ func reportOnce(ctx context.Context, watched Queue, failure error) error {
 // SQS counts its messages approximately.
 func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate bool) *widgets.Stat {
 	counts := map[string]string{"delayed": strconv.FormatInt(sizes.Delayed, 10), "running": strconv.FormatInt(sizes.Reserved, 10)}
-	description := catalog.MessageWith(ctx, textQueuesSizes, counts)
+	description := Catalog.MessageWith(ctx, textQueuesSizes, counts)
 	if approximate {
-		description = catalog.MessageWith(ctx, textQueuesEstimated, counts)
+		description = Catalog.MessageWith(ctx, textQueuesEstimated, counts)
 	}
 
 	card := widgets.NewStat(label, sizes.Pending).Icon(schema.IconLayers)
@@ -104,6 +104,6 @@ func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate
 		return card.Description(description)
 	}
 
-	return card.Description(description+" "+catalog.Message(ctx, textQueuesOldest)).
+	return card.Description(description+" "+Catalog.Message(ctx, textQueuesOldest)).
 		DescriptionValue("oldest", widgets.Since(sizes.OldestPending))
 }

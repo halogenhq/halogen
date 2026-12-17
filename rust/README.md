@@ -45,6 +45,10 @@ The pages read the tables that your application has: the failed jobs and the bat
 | `queues([("redis", "mail")])` | Counts the jobs of these queues too, each with its connection, beside the default connection's own |
 | `schedule_monitor(monitor)` | Adds the Schedule page |
 
+## Languages
+
+The plugin speaks English, from `lang/en.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+
 ## The Schedule page
 
 Build one monitor, give it to the plugin and register your tasks with it, as [its documentation](https://spatie.be/docs/laravel-schedule-monitor-rust) describes:

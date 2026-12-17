@@ -124,7 +124,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
-var catalog = i18n.NewCatalog("operations",
+// Catalog is what the plugin says, in English. An application gives it the
+// messages of its panel's other locales with the panel's CatalogTranslations.
+var Catalog = i18n.NewCatalog("operations",
 	textOperations, textDeniedView, textDeniedManage, textActionsCancel, textActionsRetry, textPlaceholdersNotYet,
 	textPlaceholdersNone, textUnitsPercent, textQueuesTitle, textQueuesLabel, textQueuesSizes, textQueuesEstimated,
 	textQueuesOldest, textQueuesNotCounted, textQueuesNotCountedDescription, textQueuesNoAnswer,
@@ -153,4 +155,4 @@ var catalog = i18n.NewCatalog("operations",
 // The words of a value that a table or an entry labels when it's built, with
 // no request to read the locale of, until Halogen takes a catalog's label for
 // a value.
-func word(key text) string { return catalog.Message(context.Background(), key) }
+func word(key text) string { return Catalog.Message(context.Background(), key) }

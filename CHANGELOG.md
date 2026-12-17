@@ -10,4 +10,4 @@ All notable changes to `halogen-operations` are documented in this file. The for
 - Forgetting a failed job or a selection of them, cancelling a batch or a run and retrying a run, for the users who manage the queued work. In Go, retrying a failed job, a selection of them and a batch's.
 - A Schedule page for an application with a schedule monitor.
 - The number of failed jobs, and of scheduled tasks that failed, are late or aren't synced, in the sidebar.
-- Every word from one catalog, `lang/en.json`, in each edition.
+- Every word from one catalog, `lang/en.json`, in each edition, which a Go application translates with `CatalogTranslations`.

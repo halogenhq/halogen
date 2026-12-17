@@ -36,7 +36,7 @@ type Plugin[U User] struct {
 // and no Schedule page.
 func New[U User]() *Plugin[U] {
 	p := &Plugin[U]{}
-	p.placement.NavigationGroup(catalog.Label(textOperations))
+	p.placement.NavigationGroup(Catalog.Label(textOperations))
 
 	return p
 }
@@ -101,7 +101,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	for _, page := range pages {
 		panel.Pages(page.Placement(&p.placement))
 	}
-	panel.Catalog(catalog).Resources(
+	panel.Catalog(Catalog).Resources(
 		failedJobsResource[U]().Placement(&p.placement),
 		batchesResource[U]().Placement(&p.placement),
 		workflowRunsResource[U]().Placement(&p.placement),

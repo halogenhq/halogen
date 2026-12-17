@@ -26,7 +26,7 @@ type User interface {
 func View[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanViewOperations() {
-			return auth.Deny(catalog.Message(ctx, textDeniedView))
+			return auth.Deny(Catalog.Message(ctx, textDeniedView))
 		}
 
 		return nil
@@ -37,7 +37,7 @@ func View[U User]() auth.Ability[U] {
 func Manage[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanManageOperations() {
-			return auth.Deny(catalog.Message(ctx, textDeniedManage))
+			return auth.Deny(Catalog.Message(ctx, textDeniedManage))
 		}
 
 		return nil

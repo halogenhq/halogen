@@ -39,6 +39,17 @@ The pages read the tables that your application has: the failed jobs and the bat
 | `Queues(operations.Queue{Connection: "redis", Name: "mail"})` | Counts the jobs of these queues too, beside the default connection's own |
 | `ScheduleMonitor(configure)` | Adds the Schedule page |
 
+## Languages
+
+The plugin speaks English, from `lang/en.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-operations/<locale>.json`, with the same keys:
+
+```go
+//go:embed lang/vendor/halogen-operations/vi.json
+var operationsVi []byte
+
+panel.CatalogTranslations(operations.Catalog, "vi", operationsVi)
+```
+
 ## The Schedule page
 
 `ScheduleMonitor()` installs [laravel-schedule-monitor-go](https://github.com/spatie/laravel-schedule-monitor-go), with its commands and its tables, so your application doesn't list the package. It follows every named task of your `Options.Schedule`, Halogen's own among them. Run `laravel migrate`, and `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.

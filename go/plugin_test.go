@@ -473,17 +473,19 @@ func TestOnlyAUserWhoManagesTheWorkRetriesAFailedJob(t *testing.T) {
 
 func TestABatchsFailedJobsAreQueuedAgain(t *testing.T) {
 	client := newQueuedApp(t)
-	id, err := queue.NewBatch(sendReset{Token: "s3cret"}).Name("Password resets").AllowFailures().OnConnection("database").OnQueue("default").Dispatch(client.Context())
+	resets := queue.NewBatch(sendReset{Token: "s3cret"}, sendReset{Token: "s3cret"}).Name("Password resets").AllowFailures()
+	id, err := resets.OnConnection("database").OnQueue("default").Dispatch(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	work(t, client, "default")
 	work(t, client, "default")
 	batch := "/admin/batches/" + string(id)
 
 	client.ActingAs(&viewer).Get(batch).AssertOK().AssertProp("record.state", "failing")
 	halogentest.CallAction(client.ActingAs(&viewer).Client, batch, "retry-batch", nil).AssertForbidden()
 	ran := halogentest.CallAction(client.ActingAs(&manager).From("/admin/batches").Client, batch, "retry-batch", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The batch's failed jobs are queued again.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The batch's 2 failed jobs are queued again.")
 	if left := count(t, client.Context(), "failed_jobs"); left != 0 {
 		t.Errorf("%d failed jobs are left", left)
 	}
