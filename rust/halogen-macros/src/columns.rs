@@ -665,4 +665,24 @@ mod tests {
         assert_eq!(keys, ["category__name", "user__name"]);
         assert!(shown.columns.is_empty());
     }
+
+    #[test]
+    fn a_polymorphic_relations_select_binds_its_two_columns_and_no_title_of_its_types() {
+        let model: Path = syn::parse_quote!(Comment);
+        let form: syn::ImplItemFn = syn::parse_quote!(
+            fn form(form: Form<Comment>) -> Form<Comment> {
+                form.components((MorphToSelect::new(
+                    Comment::commentable_type,
+                    Comment::commentable_id,
+                    (
+                        MorphToSelectType::new(Post::title),
+                        MorphToSelectType::new(Comment::body).label("Reply"),
+                    ),
+                ),))
+            }
+        );
+        let bound = bound_columns(&model, &form);
+        assert_eq!(bound.columns, ["commentable_type", "commentable_id"]);
+        assert!(bound.relationships.is_empty());
+    }
 }

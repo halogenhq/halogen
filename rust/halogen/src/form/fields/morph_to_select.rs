@@ -498,6 +498,7 @@ mod tests {
 
     use super::*;
     use crate::form::Form;
+    use crate::form::fields::repeater::{ItemsAre, check_item_form};
 
     #[model]
     pub struct Article {
@@ -669,6 +670,13 @@ mod tests {
         assert_eq!(written(json!({ "lead_type": null }), stored()), "invalid");
         assert_eq!(written(json!({ "lead_id": 3 }), None), "invalid");
         assert_eq!(written(json!({ "lead_type": "article" }), None), "invalid");
+    }
+
+    #[test]
+    #[should_panic(expected = "the `lead_id` field of the `links` repeater's items can't be a `MorphToSelect`'s")]
+    fn a_lists_items_dont_hold_one() {
+        let form = Form::<Newsletter>::new().components((lead(),));
+        check_item_form(&form.spec, "`links` repeater's items", ItemsAre::Record);
     }
 
     #[test]

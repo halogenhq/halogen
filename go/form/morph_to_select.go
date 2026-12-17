@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
@@ -107,6 +108,17 @@ func (m *MorphToSelect) RequiredWhen(expression *Expression) *MorphToSelect {
 func (m *MorphToSelect) ReadOnly() *MorphToSelect {
 	for _, s := range m.selects() {
 		s.ReadOnly()
+	}
+
+	return m
+}
+
+// EditableFor lets only the users whom ability allows change the
+// relationship, a policy's function without a record. Any other user sees
+// its record read-only, and the panel neither validates nor writes it.
+func (m *MorphToSelect) EditableFor[U any](ability func() auth.Ability[U]) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.EditableFor(ability)
 	}
 
 	return m

@@ -572,7 +572,13 @@ describe('SelectField that searches the options of another field', () => {
             const [parent, setParent] = useState<FormDataConvertible>('post');
             set = setParent;
             return (
-                <SelectField component={lead} optionsUrl={url} parentValue={parent} optionLabel="Rust 1.92" {...props} />
+                <SelectField
+                    component={lead}
+                    optionsUrl={url}
+                    parentValue={parent}
+                    optionLabel="Rust 1.92"
+                    {...props}
+                />
             );
         }
         const { onChange } = controlled('7', (props) => <Lead {...props} />);

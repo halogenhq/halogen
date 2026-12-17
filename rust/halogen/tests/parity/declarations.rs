@@ -53,7 +53,6 @@ use halogen::{
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
 use laravel::hash::PasswordHash;
-use laravel::model::{MorphTo, MorphType, model, morph};
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -2813,45 +2812,51 @@ fn select_search_results() -> Vec<Built> {
     )]
 }
 
-#[model]
-pub struct Article {
-    pub id: i64,
-    pub title: String,
-}
+mod morphs {
+    use laravel::model::{MorphTo, MorphType, model, morph};
 
-#[model]
-pub struct Meetup {
-    pub id: i64,
-    pub title: String,
-}
+    #[model]
+    pub struct Article {
+        pub id: i64,
+        pub title: String,
+    }
 
-#[morph]
-pub enum Leadable {
-    Article(Article),
-    Meetup(Meetup),
-}
+    #[model]
+    pub struct Meetup {
+        pub id: i64,
+        pub title: String,
+    }
 
-#[model]
-pub struct Newsletter {
-    pub id: i64,
-    pub lead_type: Option<MorphType<Leadable>>,
-    pub lead_id: Option<i64>,
+    #[morph]
+    pub enum Leadable {
+        Article(Article),
+        Meetup(Meetup),
+    }
 
-    #[morph_to]
-    pub lead: MorphTo<Option<Leadable>>,
-}
+    #[model]
+    pub struct Newsletter {
+        pub id: i64,
+        pub lead_type: Option<MorphType<Leadable>>,
+        pub lead_id: Option<i64>,
 
-#[model]
-pub struct Banner {
-    pub id: i64,
-    pub target_type: MorphType<Leadable>,
-    pub target_id: i64,
+        #[morph_to]
+        pub lead: MorphTo<Option<Leadable>>,
+    }
 
-    #[morph_to]
-    pub target: MorphTo<Leadable>,
+    #[model]
+    pub struct Banner {
+        pub id: i64,
+        pub target_type: MorphType<Leadable>,
+        pub target_id: i64,
+
+        #[morph_to]
+        pub target: MorphTo<Leadable>,
+    }
 }
 
 fn morph_to_select() -> Vec<Built> {
+    use morphs::{Article, Banner, Meetup, Newsletter};
+
     vec![
         Built::form(
             Form::<Newsletter>::new()
