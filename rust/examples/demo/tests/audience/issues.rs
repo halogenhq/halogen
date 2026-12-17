@@ -590,7 +590,7 @@ async fn an_issue_opens_its_email_with_the_post_or_the_meetup_it_leads_with(app:
                     .set(Issue::lead_id, lead_id),
             )
             .acting_as_past_challenge(&editor)
-            .from(&edit)
+            .submitted_from(&edit)
     };
 
     // A meetup that was called off leads nothing.
