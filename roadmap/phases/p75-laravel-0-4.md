@@ -67,7 +67,7 @@
 
 **T75.11, queued work.**
 - A queued run, an import and a reorder send one event per 100 records. A single write sends its own at once, since a request that its browser leaves runs no finish callback. An open list reloads at most once per interval.
-- "Try again" on a failed import goes through `workflow::retry`, for the run's owner, in its panel and tenant, while its files are kept. P66 T66.10 starts from the same calls.
+- "Try again" on a failed import goes through `workflow::retry`, for the run's owner, in its panel and tenant, while its files are kept. P66 T66.8 starts from the same calls.
 - A short lock per user, resource and query stops a second click on Export.
 
 **T75.15, what goes back with the tags.** The patch in `rust/Cargo.toml` and `allow-git` in `deny.toml` go, CI's `cargo package` verifies again (without `--no-verify`, with `--features laravel-rust/database-postgres`), `model_that_is_not_a_model.stderr` gets the registry's path, and `full.yml`'s `skeleton-rust` and `plugin-template` lose the step that copies `laravel-rust-0.x.toml`. Both skeletons' jobs take the tag `v0.4.0`.
