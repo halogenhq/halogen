@@ -16,7 +16,8 @@
     },
     {
       "page": "testing/assistant",
-      "phase": "P56"
+      "phase": "P56",
+      "reason": "halogentest's assistant kit lacks Rust's replies, sharing helpers and assertions, which T56.7 brings"
     }
   ]
 }
