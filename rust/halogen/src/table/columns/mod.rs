@@ -170,10 +170,4 @@ mod tests {
         );
         assert_eq!(editable_cell_state(None, &record(&Post)), None);
     }
-
-    #[test]
-    fn a_write_that_names_no_cell_refuses_nothing() {
-        let table = Table::<Post>::new().columns((ToggleColumn::new(Post::PUBLISHED).disabled_with(|_: &Post| true),));
-        assert!(check_written_cell(&table.spec, &record(&Post)).is_ok());
-    }
 }

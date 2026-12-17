@@ -666,26 +666,27 @@ impl FormInput {
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
     /// its value in `record`, the JSON of the record being edited. An edit that writes a part of the
     /// form, as a section's save does, leaves the other fields out. A field that the page shows
-    /// disabled or read-only, that `user` may not see or change, or that an
-    /// expression hides or disables, submits nothing: it is neither validated nor written, whatever
-    /// the input holds, and the other fields' expressions read it as `null`. `required_when`
-    /// requires a value. A blank
+    /// disabled or read-only, that `user` may not see or change, or that an expression hides or
+    /// disables, submits nothing: it is neither validated nor written, whatever the input holds, and
+    /// the other fields' expressions read it as `null`. `required_when` requires a value. A blank
     /// value of a field that is only written when filled, such as a password, isn't written, and
-    /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
+    /// every other value is the one its field writes (see
+    /// [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
     ///
     /// The rules are `rules`, then those of every field the page shows, labelled as the form labels
     /// the field, and each item of a repeater is validated with its own fields' (see
     /// [`Repeater`](crate::form::Repeater)). `unique` builds the `unique` rule of a column, such as
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`, which the resource builds over its
-    /// model's typed column. On create, a field whose column is in
-    /// `required_on_create` is also required, because the insert would fail without it. A row of an
-    /// import writes its columns even where the page shows them disabled or read-only (see
-    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a select whose options depend on other fields must choose among those of their
-    /// values (see [`Select::options_with`](crate::form::Select::options_with)), and one whose
-    /// options the server finds as the user types, values that it labels (see
-    /// [`Select::search_results_with`](crate::form::Select::search_results_with)). The errors
-    /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
-    /// JSON request with the errors.
+    /// model's typed column. On create, a field whose column is in `required_on_create` is also
+    /// required, because the insert would fail without it. A row of an import writes its columns even
+    /// where the page shows them disabled or read-only (see
+    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a select whose options depend
+    /// on other fields must choose among those of their values (see
+    /// [`Select::options_with`](crate::form::Select::options_with)), and one whose options the server
+    /// finds as the user types, values that it labels (see
+    /// [`Select::search_results_with`](crate::form::Select::search_results_with)). The errors are the
+    /// usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a JSON
+    /// request with the errors.
     ///
     /// A Precognition request validates only the fields it names, and keeps only those (see
     /// [`stop_precognition`](Self::stop_precognition)). A create also writes the value that each
@@ -1171,6 +1172,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormState, Step, TextInput, Wizard};
     use crate::model_column::fixtures::Post;
+    use crate::resource::WriteKind;
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
@@ -1247,6 +1249,45 @@ mod tests {
         let error = after_validation(json!({ "title": "draft" }), &["title"]).unwrap_err();
         assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(error.to_string(), "Give the post its real title.");
+    }
+
+    #[test]
+    fn each_write_takes_what_its_kind_says_and_leaves_nothing_to_the_next() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            TextInput::new(Post::BODY).read_only(),
+            TextInput::new(Post::VIEWS),
+        ));
+        let Value::Object(record) = json!({ "title": "A", "body": null, "views": 1 }) else {
+            unreachable!()
+        };
+        let written = |kind: WriteKind, values: Value| {
+            let Value::Object(values) = values else { unreachable!() };
+            ready(FormInput::validate(
+                &form.spec,
+                Operation::Edit,
+                &Editor,
+                Write::new(kind, values, None),
+                Some(&record),
+                Rules::new(),
+                &[],
+                |_| -> Rule { unreachable!("no field is unique") },
+            ))
+            .map(|form| form.values.keys().cloned().collect::<Vec<_>>())
+            .map_err(|error| {
+                let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
+                invalid.errors().keys().cloned().collect::<Vec<_>>()
+            })
+        };
+        let views = || json!({ "views": 2 });
+        assert_eq!(written(WriteKind::Section, views()), Ok(vec!["views".to_owned()]));
+        assert_eq!(written(WriteKind::Form, views()), Err(vec!["title".to_owned()]));
+        let body = || json!({ "title": "B", "body": "Sent" });
+        assert_eq!(
+            written(WriteKind::Import, body()),
+            Ok(vec!["title".to_owned(), "body".to_owned()])
+        );
+        assert_eq!(written(WriteKind::Program, body()), Ok(vec!["title".to_owned()]));
     }
 
     #[test]
