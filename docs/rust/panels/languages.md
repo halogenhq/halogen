@@ -98,6 +98,8 @@ In the widget module, bring `ShopText` and the `Catalog` trait into scope. `low_
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
 
+`Label::count` and `Label::with` give the same messages as a `Label`, for a setter that shows words, which reads them in the locale of each request that renders it.
+
 ## Register every used catalog
 
 Import the same `ShopText` enum into each panel that uses its labels. Chain `catalog::<ShopText>()` alongside the Spanish interface translations.
