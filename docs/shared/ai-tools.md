@@ -24,7 +24,7 @@ A panel has eight tools, which work on the records of the resources that it open
 | `search-records` | `read` | `query` | None |
 | `create-record` | `write` | `resource`, `values` | `parent` |
 | `update-record` | `write` | `resource`, `key`, `version`, `values` | `parent` |
-| `delete-record` | `delete` | `resource`, `key` | `parent` |
+| `delete-record` | `delete` | `resource`, `key` | `parent`, `version` |
 | `run-action` | `actions` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions` |
 
 `resource` is a resource's slug, and `parent` the key of the parent record of a nested one. A tool refuses an argument that its input schema doesn't have, with the error `invalid`.
@@ -96,7 +96,7 @@ A date is ISO 8601, and an option may hold its `value` with its `label`. Text pa
 
 ## Writes and actions
 
-`values` holds the fields' values, where a relationship takes the key of a record that the user could select. `update-record` sends the `version` that `get-record` gave. If someone saved the record since, the error `stale` holds the `current` values and their `version`, to compare before a retry.
+`values` holds the fields' values, where a relationship takes the key of a record that the user could select. `update-record` sends the `version` that `get-record` gave. If someone saved the record since, the error `stale` holds the `current` values and their `version`, to compare before a retry. `delete-record` takes that `version` too, and deletes nothing with the error `stale` when the record changed since.
 
 | `run-action` on | Takes |
 |---|---|
@@ -141,7 +141,7 @@ The state is encrypted, lasts five minutes and serves one acceptance. It binds t
 
 With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself or about more records.
 
-The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records and each change. The model's arguments, keys and versions are frozen with it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
+The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records and each change. The model's arguments, keys and versions are frozen with it: a bulk run's keys are those that the card names, whether the model sent a selection or keys, and a delete runs at the version that the record had when the card showed it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
 
 ## Tasks
 
