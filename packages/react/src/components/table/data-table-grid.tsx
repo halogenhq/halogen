@@ -10,7 +10,7 @@ import type {
     TableLayout,
     VerticalAlignment,
 } from '@halogenhq/core';
-import { groupId, type GroupedRows } from '@halogenhq/core/table';
+import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
 import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
 import {
     Fragment,
@@ -172,8 +172,10 @@ export function DataTableGrid({
             style: cellStyle(column),
         },
     }));
+    // A summary row with no column of its own in view would show its heading alone.
+    const summarizes = summaryCells.some((cell) => summarizers(schemaColumns.get(cell.id)).length > 0);
     const groupSummaries = (group: RecordGroup | null) =>
-        group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+        summarizes && group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
             <Suspense>
                 <DataTableSummaryRow
                     cells={summaryCells}
@@ -380,7 +382,7 @@ export function DataTableGrid({
                 ) : (
                     recordRows
                 )}
-                {table.getRowModel().rows.length > 0 && (
+                {summarizes && table.getRowModel().rows.length > 0 && (
                     <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
                 )}
             </Table>

@@ -148,6 +148,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     Y6 P56 the assistant and its screens, in both editions, before Y4's P66 (D80): T56.1 ─▶ T56.2 on main before 0.5.0,
        then the branch p56, which ships whole in a 0.5.x
     C  P76 one engine and a smaller surface, beside Y6: T76.4–T76.6 before 0.5.0 ─▶ T76.2 ─▶ T76.1
+    A  P77 the UI audit, beside Y6: T77.1 ─▶ T77.2 ─▶ T77.3 ─▶ T77.4, and T77.5 with T77.6 once P56 has merged
     Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
 M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
@@ -185,6 +186,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **The official plugins and additional renderers gate v1 (D79).** The maintainer held them on 2026-12-13 and made v1 wait for both on 2026-12-16: P66 follows P65 in Y4, with G11's plugins, and P71 runs last in Y7, with G13's renderers.
   - **A break lands before its minor is cut (D75, D79).** 0.4.0 waits for P74 T74.21's capability restructure and P65's breaking tasks (T65.30, T65.34–T65.37), since 0.4's patches can't break a host.
   - **C runs P76 beside Y6,** from the audit of 2026-12-17: what breaks a host lands before 0.5.0, and the engine's own changes after it, in any 0.5 patch.
+  - **A runs P77 beside Y6,** from the UI audit of 2026-12-18, a round per severity with its shots, before 0.5.0. The assistant's round waits for P56 to merge.
   - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
   - **Z runs last,** so the coverage map, the docs and the frozen corpus describe what ships, P56's screens, P59's API and P71's renderers included.
 - **Upstream dependencies.** T14.8 (U14), T45.3 on SQLite (U23), T51.6 (U20) and T42.1 (an Inertia option) run in the first wave after their dependencies ship. Before the gate the maintainer decides whether each outstanding gap ships as a documented limitation (D38). U41 has a separate release rule (D60).
@@ -283,6 +285,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P74](phases/p74-performance.md) | Performance: data, code and icons that a page needs loaded at once, renders limited to what changed, reads that take no session lock, server rendering as an opt-in, searches, sorts and counts that read indexes, and each language's engine compiled once | M6 (E1 to E5) | P73; E5 after P75's L2 | in progress |
 | [P75](phases/p75-laravel-0-4.md) | Laravel 0.4 in both editions: what it changes, what it lets Halogen delete, and what it lets Halogen do better, with the newest release of every tool; released as 0.4.0 | M6 (L0 to L3) | P74 E1 to E4; Laravel 0.4.0 for the release alone | in progress |
 | [P76](phases/p76-engine-and-surface.md) | One engine under the pages, the programs and the record stores of each edition, writes as values, one public door to a resource in Rust, Go's exported names before its first tag, and the list's and the actions' logic in core | M6 (C) | P73; T76.4–T76.6 before 0.5.0 | in progress |
+| [P77](phases/p77-ui-audit-polish.md) | The UI audit before 0.5.0: lists that fit a laptop, a palette that finds what a user types, one locked look with its reason, plain words in both languages, and the assistant's states, in five rounds with before and after shots | M6 (beside Y6) | P72; T77.5 and T77.6 after P56's #762 | in progress |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | in progress |
 | [P21](phases/p21-launch.md) | Launch: the gate's ledger, the release candidate on CI, security, performance and accessibility audits, the Rust edition's docs complete, 0.3.0 and 1.0 through the release workflow, the changelog and upgrade guide, the website and the demo at 1.0, the announcements' drafts | Launch | every must-v1 phase (the gate); T21.5, the 0.3.0 release, runs first | todo |
 | [P70](phases/p70-go-parity.md) | Go parity: every v1 phase ported to Go in thirteen waves on the Rust edition's order (G1–G13), The Forge and Shop in Go on the same domain and seed, the Go edition of the docs with Go Shop's samples, every conformance case in Go, and the module's first `go/vX.Y.Z` tag | Go parity | P69; beside P21 | in progress |

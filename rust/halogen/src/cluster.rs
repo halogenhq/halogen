@@ -235,6 +235,17 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
         &()
     }
 
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: serde_json::Map<String, serde_json::Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, crate::ActionResult> {
+        let _ = (user, action, input, transactions);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     fn upload_rules<'a>(&'a self, _user: &'a U, _action: Option<&'a str>, _path: &'a str) -> BoxFuture<'a, FileRules> {
         Box::pin(async { Err(laravel::abort(404)) })
     }

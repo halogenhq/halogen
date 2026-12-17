@@ -218,6 +218,12 @@ impl FormActionEntry {
             A::NAME,
         );
         definition.assert_no_transaction_to_leave(A::NAME);
+        assert!(
+            !definition.queued && definition.run == super::queued::RunOptions::default(),
+            "the form action `{}` runs beside a field, as the form changes: only an action of a resource's rows, \
+             toolbar or header, or of a page's header, runs on the queue",
+            A::NAME,
+        );
         let action = definition.to_schema(A::NAME);
         let words = definition.words();
         assert!(

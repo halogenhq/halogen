@@ -15,7 +15,8 @@ const POLLING_INTERVAL = 3000;
 const PROP = 'queuedRuns';
 
 // The runs stay until a run's notification sums them up. In a panel that broadcasts, the prop is live and each chunk's
-// job refreshes it; otherwise the runs reload alone while one of them goes on.
+// job refreshes it; otherwise the runs reload alone while one of them goes on. The page reloads what it shows once a
+// run ends, all but the runs, which keep the one that ended until the next visit.
 export function ActionProgress() {
     const t = useTranslator();
     const panel = usePanel();
@@ -48,12 +49,16 @@ function Run({ run }: { run: QueuedRun }) {
         : run.isFinished
           ? t('actions.queued.done')
           : t('actions.queued.progress', { progress: run.progress });
-    const title = t('actions.queued.records', { label: run.label, count: run.records });
+    // An action on no record, such as a page's, runs on none.
+    const title = run.records > 0 ? t('actions.queued.records', { label: run.label, count: run.records }) : run.label;
     // A run that ends or stops while the page shows it says so; one that had ended before says nothing.
     const went = useRef(going);
-    const announceState = useEffectEvent(() => announce(`${title}: ${state}`));
+    const ended = useEffectEvent(() => {
+        announce(`${title}: ${state}`);
+        router.reload({ except: [PROP] });
+    });
     useEffect(() => {
-        if (went.current && !going) announceState();
+        if (went.current && !going) ended();
         went.current = going;
     }, [going]);
 

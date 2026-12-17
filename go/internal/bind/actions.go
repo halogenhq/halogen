@@ -209,6 +209,15 @@ type Action struct {
 	// Atomic is whether a bulk run runs on every selected record or on
 	// none, in one transaction.
 	Atomic bool
+	// Queue is the queue that a queued run's jobs go on, "" for the
+	// connection's default.
+	Queue string
+	// Timeout is how long each job of a queued run may take, 0 for the
+	// queue's minute.
+	Timeout time.Duration
+	// WithoutOverlapping is whether a queued run waits for no other run of
+	// the action in its panel and tenant, which refuses one meanwhile.
+	WithoutOverlapping bool
 	// WithoutTransactions is whether a run leaves the transaction that the
 	// panel's or the resource's writes run in.
 	WithoutTransactions bool

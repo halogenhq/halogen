@@ -4,7 +4,9 @@
 
 use app::admin::actions::SendIssue;
 use app::admin::resources::IssueResource;
-use app::models::{HeadingBlock, Issue, IssueSection, IssueStatus, Role, Subscriber, SubscriberStatus};
+use app::models::{
+    DatabaseNotification, HeadingBlock, Issue, IssueSection, IssueStatus, Role, Subscriber, SubscriberStatus,
+};
 use halogen::ai::Scope;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
@@ -57,7 +59,7 @@ async fn the_scheduler_follows_the_send_it_started_at_its_run_url(app: Applicati
         .await
         .assert_problem_status(404);
 
-    let (jobs, finished) = queue.queued_run::<IssueResource, _>();
+    let (jobs, finished) = queue.queued_run::<IssueResource, DatabaseNotification, _>();
     for job in jobs {
         app.job(job).await.assert_succeeded();
     }
