@@ -12,10 +12,10 @@ use serde_json::{Map, Value};
 
 use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
-use crate::form::{format_states, save_alone};
+use crate::form::format_states;
 use crate::i18n;
 use crate::panel::AnyPanel;
-use crate::resource::Update;
+use crate::resource::{Update, Write, WriteKind};
 use crate::schema::Status;
 use crate::table::option_text;
 use crate::{Notification, NotificationAction, PanelUser, Resource};
@@ -30,7 +30,7 @@ const WRITES: &str = "halogen.undo.writes";
 const VERSIONS: &str = "halogen.undo.versions";
 
 #[derive(Serialize, Deserialize)]
-struct Write {
+struct Written {
     resource: String,
     key: Value,
     changes: Vec<FieldChange>,
@@ -114,8 +114,8 @@ fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
     if !is_collecting() {
         return;
     }
-    let mut writes: Vec<Write> = context::get_hidden(WRITES).unwrap_or_default();
-    writes.push(Write {
+    let mut writes: Vec<Written> = context::get_hidden(WRITES).unwrap_or_default();
+    writes.push(Written {
         resource: resource.to_owned(),
         key: key.clone(),
         changes: changes.to_vec(),
@@ -133,7 +133,7 @@ pub(crate) async fn offer<U: PanelUser>(
     if !is_collecting() {
         return Ok(None);
     }
-    let writes: Vec<Write> = context::get_hidden(WRITES).unwrap_or_default();
+    let writes: Vec<Written> = context::get_hidden(WRITES).unwrap_or_default();
     let versions: Vec<Left> = context::get_hidden(VERSIONS).unwrap_or_default();
     context::forget_hidden(COLLECTING);
     context::forget_hidden(WRITES);
@@ -238,14 +238,11 @@ pub(crate) async fn restore<U: PanelUser>(
 ) -> laravel::Result<()> {
     let writes = resource.writes().ok_or_else(|| laravel::abort(404))?;
     for record in pending.records {
-        save_alone(record.previous.keys().cloned().collect());
-        let mut input = record.previous;
+        let mut values = record.previous;
         // The form takes its own values back, not its columns'.
-        format_states(resource.schema().form_fields(), &mut input)?;
-        if !record.version.is_null() {
-            input.insert("version".into(), record.version);
-        }
-        match writes.update(user, &record.key, input, related).await {
+        format_states(resource.schema().form_fields(), &mut values)?;
+        let write = Write::new(WriteKind::Undo, values, Some(record.version));
+        match writes.update(user, &record.key, write, related).await {
             Ok(Update::Saved(_)) => undone.restored += 1,
             Ok(Update::Conflict(_)) => undone.kept += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
@@ -301,7 +298,7 @@ impl Undone {
     }
 }
 
-fn version_left(versions: &[Left], write: &Write) -> Option<Value> {
+fn version_left(versions: &[Left], write: &Written) -> Option<Value> {
     versions
         .iter()
         .rev()
@@ -350,7 +347,7 @@ mod tests {
 
     #[test]
     fn an_undo_keeps_the_version_that_the_run_left_inside_its_transaction() {
-        let write = Write {
+        let write = Written {
             resource: "comments".into(),
             key: Value::from(7),
             changes: Vec::new(),

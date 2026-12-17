@@ -1,0 +1,225 @@
+// @vitest-environment jsdom
+import { router, type VisitOptions } from '@inertiajs/core';
+import { announce } from '@ui-sdk/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Records, Resource, Table, TableQuery } from './contract.gen';
+import type { Translator } from './i18n';
+import { ANNOUNCE_DELAY, createListSession, shownTab, type ListSessionOptions } from './list-session';
+import { rememberedQuery, rememberQuery } from './remembered-query';
+
+vi.mock('@ui-sdk/core', () => ({ announce: vi.fn() }));
+
+const query: TableQuery = {
+    search: null,
+    searchColumns: {},
+    sort: [],
+    group: null,
+    page: 1,
+    cursor: null,
+    perPage: 10,
+    filters: {},
+    tab: null,
+};
+const owner = { auth: { user: { id: 7 } }, panel: {} };
+const records = (total: number) =>
+    ({ data: [{ id: 1 }], total, from: 1, to: 1, current_page: 1, last_page: 1, per_page: 10 }) as unknown as Records;
+const tableOf = (table: object) =>
+    ({ slug: 'posts', table: { columns: [], filters: [], ...table } }) as unknown as Resource;
+
+const get = vi.spyOn(router, 'get');
+const visit = vi.spyOn(router, 'visit');
+const replace = vi.spyOn(router, 'replace');
+let stop = () => {};
+
+function list(options: Partial<ListSessionOptions> = {}) {
+    let all: ListSessionOptions = {
+        resource: tableOf({}),
+        base: '/admin/posts',
+        query,
+        records: records(3),
+        searchCapped: false,
+        hasDefaultView: false,
+        queryProps: [],
+        owner,
+        t: ((key: string, params?: object) => `${key} ${JSON.stringify(params ?? {})}`) as unknown as Translator,
+        ...options,
+    };
+    const session = createListSession(all);
+    return {
+        session,
+        // As the page's next props do.
+        show: (next: Partial<ListSessionOptions>) => {
+            all = { ...all, ...next };
+            session.setOptions(all);
+        },
+    };
+}
+
+const asked = () => get.mock.lastCall as unknown as [string, Record<string, unknown>, VisitOptions];
+const remembered = () => rememberedQuery('list', owner, '/admin/posts');
+
+beforeEach(() => {
+    for (const method of [get, visit, replace]) method.mockImplementation(() => {});
+    window.history.replaceState(null, '', '/admin/posts');
+    localStorage.clear();
+});
+
+afterEach(() => {
+    stop();
+    stop = () => {};
+    vi.clearAllMocks();
+    vi.useRealTimers();
+});
+
+describe('createListSession', () => {
+    it('visits the list with its query and each change, for the props that follow it', () => {
+        const { session } = list({
+            query: { ...query, search: 'rust', filters: { status: 'draft' }, page: 3 },
+            queryProps: ['headerWidgets'],
+        });
+        session.sort('-title');
+        const [url, data, options] = asked();
+        expect(url).toBe('/admin/posts');
+        expect(data).toEqual({ search: 'rust', sort: '-title', per_page: 10, 'filter[status]': 'draft' });
+        expect(options.only).toEqual(expect.arrayContaining(['records', 'query', 'headerWidgets']));
+
+        session.visit({ page: 4 });
+        expect(asked()[1]).toMatchObject({ search: 'rust', page: 4 });
+        session.changeFilter('author', '2');
+        expect(asked()[1]).toMatchObject({ 'filter[status]': 'draft', 'filter[author]': '2' });
+        session.changeFilter('status', undefined);
+        expect(asked()[1]).not.toHaveProperty('filter[status]');
+        session.reset();
+        expect(asked()[1]).toEqual({ per_page: 10 });
+        session.open('/admin/posts?tab=drafts');
+        expect(visit).toHaveBeenCalledWith('/admin/posts?tab=drafts', expect.objectContaining({ replace: true }));
+    });
+
+    it('tells while a visit loads', () => {
+        const { session } = list();
+        const listener = vi.fn();
+        session.subscribe(listener);
+        session.showTab('drafts');
+        asked()[2].onStart?.({} as never);
+        expect(session.getSnapshot().loading).toBe(true);
+        asked()[2].onFinish?.({} as never);
+        expect(session.getSnapshot().loading).toBe(false);
+        expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('searches once for what the inputs hold, which start again only as something else moves the searches', () => {
+        const { session, show } = list();
+        const { searched } = session.getSnapshot();
+        session.search({ '': 'rust' });
+        session.search({ '': 'rust' });
+        expect(get).toHaveBeenCalledOnce();
+        expect(asked()[1]).toMatchObject({ search: 'rust' });
+
+        // The list renders again before the search's page comes, and then with it.
+        show({});
+        show({ query: { ...query, search: 'rust' } });
+        expect(session.getSnapshot().searched, 'the inputs keep what the user types').toBe(searched);
+        show({ query: { ...query, search: 'go' } });
+        expect(session.getSnapshot().searched, "the browser's history went back").toEqual({ '': 'go' });
+        session.reset();
+        expect(session.getSnapshot().searched).toEqual({ '': '' });
+    });
+
+    it('shows the query of a table that sorts and searches in the browser in the address alone', () => {
+        const { session } = list({ resource: tableOf({ clientSide: true }) });
+        session.sort('-title');
+        const shown = replace.mock.lastCall![0] as { url: string; props: (current: object) => object };
+        expect(shown.url).toBe('/admin/posts?sort=-title&page=1&per_page=10');
+        expect(shown.props({ records: 1, query })).toEqual({
+            records: 1,
+            query: { ...query, sort: [{ name: 'title', descending: true }] },
+        });
+        session.search({ '': 'rust', email: '' });
+        expect((replace.mock.lastCall![0] as typeof shown).props({ query })).toEqual({
+            query: { ...query, search: 'rust', searchColumns: {} },
+        });
+        expect(get).not.toHaveBeenCalled();
+    });
+
+    it("keeps an embedded table's query in its namespace of the page's address", () => {
+        window.history.replaceState(null, '', '/admin/posts/7/edit?tab=seo&comments[page]=2');
+        const { session } = list({ embedded: { namespace: 'comments', prop: 'relationManager:comments' } });
+        stop = session.start();
+        session.sort('title');
+        const [url, data, options] = asked();
+        expect(url).toBe('/admin/posts/7/edit?tab=seo');
+        expect(data).toEqual({ 'comments[sort]': 'title', 'comments[per_page]': 10 });
+        expect(options.only).toEqual(['relationManager:comments']);
+        expect(remembered(), "its page's address holds it").toBe('');
+    });
+
+    it('hands each change to what opened the table, when that loads it', () => {
+        const load = vi.fn();
+        const { session } = list({ embedded: { namespace: 'select', prop: '' }, load });
+        session.visit({ page: 2 });
+        expect(load).toHaveBeenCalledExactlyOnceWith({ page: 2, per_page: 10 });
+        expect(get).not.toHaveBeenCalled();
+    });
+
+    it("announces the summary of the last of its visits' records, and of no other's", () => {
+        vi.useFakeTimers();
+        const { session, show } = list();
+        stop = session.start();
+        show({ records: records(4) });
+        vi.advanceTimersByTime(ANNOUNCE_DELAY);
+        expect(announce, 'a poll').not.toHaveBeenCalled();
+
+        session.visit({ page: 2 });
+        show({ records: records(5) });
+        vi.advanceTimersByTime(ANNOUNCE_DELAY - 1);
+        session.visit({ page: 3 });
+        show({ records: records(6) });
+        vi.advanceTimersByTime(ANNOUNCE_DELAY - 1);
+        expect(announce).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(announce).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('6'));
+
+        session.visit({ page: 4 });
+        show({ records: records(7) });
+        stop();
+        vi.advanceTimersByTime(ANNOUNCE_DELAY);
+        expect(announce, 'the user left the list').toHaveBeenCalledOnce();
+    });
+
+    it('remembers the query that the list shows, and brings it back once after a redirect to the bare list', () => {
+        window.history.replaceState(null, '', '/admin/posts?search=rust');
+        const first = list({ query: { ...query, search: 'rust' } });
+        stop = first.session.start();
+        expect(remembered()).toBe('search=rust');
+        stop();
+
+        window.history.replaceState(null, '', '/admin/posts');
+        const { session, show } = list();
+        stop = session.start();
+        expect(visit).toHaveBeenCalledExactlyOnceWith('/admin/posts?search=rust', expect.anything());
+        show({ query: { ...query } });
+        expect(remembered(), 'the user cleared it').toBe('');
+        expect(visit).toHaveBeenCalledOnce();
+    });
+
+    it('remembers no query of a table that keeps none, nor of one with a default view', () => {
+        window.history.replaceState(null, '', '/admin/posts?search=rust');
+        rememberQuery('list', owner, '/admin/posts', 'search=go');
+        stop = list({ resource: tableOf({ withoutQueryPersistence: true }) }).session.start();
+        expect(remembered()).toBe('');
+        stop();
+        stop = list({ hasDefaultView: true }).session.start();
+        expect(remembered()).toBe('');
+        expect(visit).not.toHaveBeenCalled();
+    });
+});
+
+describe('shownTab', () => {
+    it("is the query's, the table's default or its first", () => {
+        const table = { tabs: [{ name: 'all' }, { name: 'drafts' }] } as unknown as Table;
+        expect(shownTab(table, query)).toBe('all');
+        expect(shownTab({ ...table, defaultTab: 'drafts' }, query)).toBe('drafts');
+        expect(shownTab(table, { ...query, tab: 'trash' })).toBe('trash');
+        expect(shownTab({ ...table, tabs: [] }, query)).toBeUndefined();
+    });
+});
