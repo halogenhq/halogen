@@ -19,6 +19,7 @@ import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { RequiredMark } from '@/components/fields/field-label';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
 import { Section } from '@/components/patterns/section';
 import { SubmitButton } from '@/components/submit-button';
 import {
@@ -46,7 +47,7 @@ import {
     FieldSet,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -104,10 +105,11 @@ function useDate() {
     return (text: string) => formatDate(text, { format: 'date', locale, timeZone })?.text ?? text;
 }
 
-function grantText(t: Translator, grant: AiGrantSummary) {
-    const scopes = grant.scopes.map((scope) => scopeText(t, scope)).join(', ');
-    const resources = grant.resources ? grant.resources.join(', ') : t('ai.all_resources');
-    return { scopes, resources };
+function grantText(t: Translator, { scopes, resources, tenants }: AiGrantSummary) {
+    const reach = resources ? resources.join(', ') : t('ai.all_resources');
+    return [scopes.map((scope) => scopeText(t, scope)).join(', '), reach, tenants?.join(', ')]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }) {
@@ -161,32 +163,27 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                 <p className="text-sm text-muted-foreground">{t('ai.tokens.empty')}</p>
             ) : (
                 <ul className="flex flex-col gap-2">
-                    {state.tokens.map((token) => {
-                        const { scopes, resources } = grantText(t, token.grant);
-                        return (
-                            <Item
-                                key={token.id}
-                                icon={<KeyRoundIcon className="size-4" />}
-                                title={token.name}
-                                badge={token.isExpired ? t('ai.tokens.expired') : undefined}
-                                lines={[
-                                    `${scopes} · ${resources}`,
-                                    [
-                                        t('ai.created_at', { date: date(token.createdAt) }),
-                                        token.lastUsedAt
-                                            ? t('ai.last_used_at', { date: date(token.lastUsedAt) })
-                                            : t('ai.never_used'),
-                                        token.isExpired
-                                            ? null
-                                            : t('ai.tokens.expires_at', { date: date(token.expiresAt) }),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · '),
-                                ]}
-                                onRevoke={() => setRevoking(token)}
-                            />
-                        );
-                    })}
+                    {state.tokens.map((token) => (
+                        <Item
+                            key={token.id}
+                            icon={<KeyRoundIcon className="size-4" />}
+                            title={token.name}
+                            badge={token.isExpired ? t('ai.tokens.expired') : undefined}
+                            lines={[
+                                grantText(t, token.grant),
+                                [
+                                    t('ai.created_at', { date: date(token.createdAt) }),
+                                    token.lastUsedAt
+                                        ? t('ai.last_used_at', { date: date(token.lastUsedAt) })
+                                        : t('ai.never_used'),
+                                    token.isExpired ? null : t('ai.tokens.expires_at', { date: date(token.expiresAt) }),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                            ]}
+                            onRevoke={() => setRevoking(token)}
+                        />
+                    ))}
                 </ul>
             )}
             {state.newToken && (
@@ -226,38 +223,33 @@ function Clients({ state, url }: { state: AiAccessState; url: string }) {
                 <p className="text-sm text-muted-foreground">{t('ai.clients.empty')}</p>
             ) : (
                 <ul className="flex flex-col gap-2">
-                    {state.clients.map((client) => {
-                        const { scopes, resources } = grantText(t, client.grant);
-                        return (
-                            <Item
-                                key={client.id}
-                                icon={
-                                    client.logoUrl ? (
-                                        <img src={client.logoUrl} alt="" className="size-4 rounded-sm" />
-                                    ) : (
-                                        <BotIcon className="size-4" />
-                                    )
-                                }
-                                title={client.name}
-                                badge={
-                                    client.issuer ? t('ai.clients.managed_by', { issuer: client.issuer }) : undefined
-                                }
-                                lines={[
-                                    `${scopes} · ${resources}`,
-                                    [
-                                        client.host,
-                                        t('ai.clients.connected_at', { date: date(client.connectedAt) }),
-                                        client.lastUsedAt
-                                            ? t('ai.last_used_at', { date: date(client.lastUsedAt) })
-                                            : t('ai.never_used'),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · '),
-                                ]}
-                                onRevoke={() => setRevoking(client)}
-                            />
-                        );
-                    })}
+                    {state.clients.map((client) => (
+                        <Item
+                            key={client.id}
+                            icon={
+                                client.logoUrl ? (
+                                    <img src={client.logoUrl} alt="" className="size-4 rounded-sm" />
+                                ) : (
+                                    <BotIcon className="size-4" />
+                                )
+                            }
+                            title={client.name}
+                            badge={client.issuer ? t('ai.clients.managed_by', { issuer: client.issuer }) : undefined}
+                            lines={[
+                                grantText(t, client.grant),
+                                [
+                                    client.host,
+                                    t('ai.clients.connected_at', { date: date(client.connectedAt) }),
+                                    client.lastUsedAt
+                                        ? t('ai.last_used_at', { date: date(client.lastUsedAt) })
+                                        : t('ai.never_used'),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                            ]}
+                            onRevoke={() => setRevoking(client)}
+                        />
+                    ))}
                 </ul>
             )}
             <Revoke
@@ -333,7 +325,9 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
     const id = useId();
     const [name, setName] = useState('');
     const [scopes, setScopes] = useState<string[]>(options.scopes.includes('read') ? ['read'] : []);
-    const [chosen, setChosen] = useState<string[] | null>(null);
+    // The slugs and the keys that the user picks, or `null` for all of them.
+    const [resources, setResources] = useState<string[] | null>(null);
+    const [tenants, setTenants] = useState<string[] | null>(null);
     const [days, setDays] = useState(String(options.defaultExpiresInDays));
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [pending, setPending] = useState(false);
@@ -341,12 +335,12 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
 
     if (created) return <CreatedToken created={created} onDone={onDone} />;
 
-    const toggle = (list: string[], value: string, on: boolean) =>
-        on ? [...list, value] : list.filter((item) => item !== value);
-
     const submit = async () => {
-        if (chosen?.length === 0) {
-            setErrors({ resources: t('ai.tokens.resources_required') });
+        if (resources?.length === 0 || tenants?.length === 0) {
+            setErrors({
+                ...(resources?.length === 0 && { resources: t('ai.tokens.resources_required') }),
+                ...(tenants?.length === 0 && { tenants: t('ai.tokens.tenants_required') }),
+            });
             return;
         }
         setPending(true);
@@ -357,7 +351,13 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                 await requestJson<CreatedAccessToken>({
                     method: 'post',
                     url,
-                    data: { name, scopes, resources: chosen ?? [], expiresInDays: Number(days) },
+                    data: {
+                        name,
+                        scopes,
+                        resources: resources ?? [],
+                        tenants: tenants ?? [],
+                        expiresInDays: Number(days),
+                    },
                 }),
             );
             // The list shows the new token behind the modal, which keeps its plain text out of the page's props.
@@ -420,7 +420,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                                 <Checkbox
                                     id={`${id}-scope-${scope}`}
                                     checked={scopes.includes(scope)}
-                                    onCheckedChange={(on) => setScopes(toggle(scopes, scope, on === true))}
+                                    onCheckedChange={(on) => setScopes(toggled(scopes, scope, on === true))}
                                     aria-describedby={`${id}-scope-${scope}-description`}
                                 />
                                 <FieldContent>
@@ -435,41 +435,28 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                         ))}
                         <FieldError>{errors.scopes}</FieldError>
                     </FieldSet>
-                    <FieldSet data-invalid={!!errors.resources}>
-                        <FieldLegend variant="label" id={`${id}-resources`}>
-                            {t('ai.tokens.resources')}
-                        </FieldLegend>
-                        <RadioGroup
-                            value={chosen ? 'chosen' : 'all'}
-                            onValueChange={(value) => setChosen(value === 'chosen' ? [] : null)}
-                            aria-labelledby={`${id}-resources`}
-                        >
-                            <Choice id={`${id}-all`} value="all" label={t('ai.all_resources')} />
-                            <Choice id={`${id}-chosen`} value="chosen" label={t('ai.tokens.chosen_resources')} />
-                        </RadioGroup>
-                        {chosen && (
-                            <div className="flex flex-col gap-2 ps-6" role="group" aria-labelledby={`${id}-chosen`}>
-                                {options.resources.map((resource) => (
-                                    <Field key={resource.value} orientation="horizontal">
-                                        <Checkbox
-                                            id={`${id}-resource-${resource.value}`}
-                                            checked={chosen.includes(resource.value)}
-                                            onCheckedChange={(on) =>
-                                                setChosen(toggle(chosen, resource.value, on === true))
-                                            }
-                                        />
-                                        <FieldLabel
-                                            htmlFor={`${id}-resource-${resource.value}`}
-                                            className="font-normal"
-                                        >
-                                            {resource.label}
-                                        </FieldLabel>
-                                    </Field>
-                                ))}
-                            </div>
-                        )}
-                        <FieldError>{errors.resources}</FieldError>
-                    </FieldSet>
+                    <Narrowing
+                        id={`${id}-resource`}
+                        legend={t('ai.tokens.resources')}
+                        all={t('ai.all_resources')}
+                        some={t('ai.tokens.chosen_resources')}
+                        options={options.resources}
+                        chosen={resources}
+                        onChosen={setResources}
+                        error={errors.resources}
+                    />
+                    {!!options.tenants?.length && (
+                        <Narrowing
+                            id={`${id}-tenant`}
+                            legend={t('ai.tokens.tenants')}
+                            all={t('ai.tokens.all_tenants')}
+                            some={t('ai.tokens.chosen_tenants')}
+                            options={options.tenants}
+                            chosen={tenants}
+                            onChosen={setTenants}
+                            error={errors.tenants}
+                        />
+                    )}
                     <FieldSet data-invalid={!!errors.expiresInDays}>
                         <FieldLegend variant="label" id={`${id}-expiry`}>
                             {t('ai.tokens.expiry')}
@@ -481,7 +468,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                             className="flex flex-wrap gap-x-6 gap-y-3"
                         >
                             {options.expiresInDays.map((count) => (
-                                <Choice
+                                <RadioChoice
                                     key={count}
                                     id={`${id}-days-${count}`}
                                     value={String(count)}
@@ -509,17 +496,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                 </FieldGroup>
             </form>
         </>
-    );
-}
-
-function Choice({ id, value, label }: { id: string; value: string; label: string }) {
-    return (
-        <Field orientation="horizontal" className="w-auto">
-            <RadioGroupItem id={id} value={value} />
-            <FieldLabel htmlFor={id} className="font-normal">
-                {label}
-            </FieldLabel>
-        </Field>
     );
 }
 

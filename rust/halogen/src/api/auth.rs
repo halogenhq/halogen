@@ -50,16 +50,11 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
         laravel::context::add_hidden(PANEL, panel.path.clone());
         panel.enter_as(&request, &caller.user);
         panel.layout.form_defaults.share();
-        if let Some(members) = panel.tenancy.members() {
-            panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
-            let has_tenant = request
-                .current_route()
-                .is_some_and(|route| route.param("tenant").is_some());
-            if has_tenant {
-                members
-                    .identify(&mut request, &caller.user, panel.tenancy.attribute())
-                    .await?;
+        if let Err(error) = resource_server::enter_tenant(panel, &caller, &mut request).await {
+            if error.status() == StatusCode::FORBIDDEN {
+                dispatch_security(denied()).await;
             }
+            return Err(error);
         }
         if let Some(api) = &panel.ai.api {
             let writes = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);

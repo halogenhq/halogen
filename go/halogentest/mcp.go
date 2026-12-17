@@ -66,6 +66,15 @@ func (m *MCP) Only(resources ...string) *MCP {
 	return m
 }
 
+// OnlyTenants limits the client's token to tenants, as ai.Grant.OnlyTenants
+// does: pointers to records of the panel's tenant model, such as &forge.
+func (m *MCP) OnlyTenants[T any](tenants ...*T) *MCP {
+	m.api.t.Helper()
+	m.api.OnlyTenants(tenants...)
+
+	return m
+}
+
 // Token calls the server with token, such as an OAuth access token that the
 // test obtained, rather than a personal access token of its own.
 func (m *MCP) Token(token string) *MCP {
