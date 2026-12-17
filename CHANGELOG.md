@@ -139,6 +139,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a phone the top bar's search is an icon without a field's box, as the bell beside it is.
 - The tenant menu leads with the current tenant, checked, above the others to switch to.
 - The command palette hints Escape as "Esc", where Apple's platforms drew the ⎋ glyph.
 - In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
