@@ -94,7 +94,13 @@ impl FormSpec {
     /// Whether the form's `disabled_when` holds over `record`, the stored record that the edit page
     /// opens.
     pub fn is_disabled_for(&self, record: &Map<String, Value>) -> bool {
-        self.disabled_when.as_ref().is_some_and(|expr| expr.evaluate(record))
+        let Some(expr) = &self.disabled_when else {
+            return false;
+        };
+        match super::translatable::expression_values(self.fields(), record) {
+            Some(values) => expr.evaluate(&values),
+            None => expr.evaluate(record),
+        }
     }
 
     /// Every field of the form, in order, including those inside layouts.
@@ -283,7 +289,7 @@ impl FormSpec {
             max_width: self.max_width,
             table_of_contents: self.table_of_contents,
             locked: false,
-            locales: None,
+            locales: self.has_translatable().then(super::translatable::current).flatten(),
             components: self
                 .components
                 .iter()

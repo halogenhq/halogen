@@ -147,6 +147,8 @@ function DraftedForm({
         draft,
         draftKey,
         autosave: delay === undefined ? undefined : { delay, except: shared },
+        locales: resource.form.locales,
+        address: page.url,
     });
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const fields = useFormSelector(store, (form) => form.fields);

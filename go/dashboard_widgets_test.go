@@ -10,6 +10,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -42,5 +43,32 @@ func TestACachedWidgetOnAListKeepsItsDataForEachOfTheListsQueries(t *testing.T) 
 	}
 	if got := data("go"); got != "go" {
 		t.Errorf("the widget shows %q for a search of go, the data of another search", got)
+	}
+}
+
+func TestACachedWidgetKeepsItsDataForEachLocale(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{})
+	ctx := client.Context()
+	panel := &panel{id: "admin"}
+	widget := bind.Widget{Name: "searched", Type: reflect.TypeFor[searched](), Fresh: time.Minute, Stale: time.Hour,
+		Content: func(ctx context.Context, _ bind.WidgetRun) (any, error) { return i18n.Locale(ctx), nil }}
+	data := func(locale string) string {
+		t.Helper()
+		encoded, err := panel.widgetData(i18n.WithLocale(ctx, locale), widget, bind.WidgetRun{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found string
+		if err := json.Unmarshal(encoded, &found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+
+	if got := data("en"); got != "en" {
+		t.Errorf("the widget shows %q in en", got)
+	}
+	if got := data("vi"); got != "vi" {
+		t.Errorf("the widget shows %q in vi, the words of another locale", got)
 	}
 }

@@ -9,6 +9,8 @@ mod validate;
 pub use self::check::SchemaError;
 pub(crate) use self::field_rules::{FieldRules, IpVersion};
 pub(crate) use self::modifiers::{date_rules, text_rules};
+#[cfg(test)]
+pub(crate) use self::validate::locale_rules_in;
 
 /// A rule that a field's modifiers add, whose message [`validation_message`] replaces, as in
 /// `validation_message(RuleKind::Unique, "This slug is taken.")`. A rule added with `rule(..)` has

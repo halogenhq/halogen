@@ -10,6 +10,7 @@ import (
 	"strings"
 	"uuid"
 
+	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -23,12 +24,13 @@ import (
 
 // Scalar is the type of a column that a [TextInput] edits: text, a
 // [Secret], a number, a decimal, a UUID or an IP address, or a pointer to one
-// for a nullable column.
+// for a nullable column, or the JSON column of a field that is Translatable.
 type Scalar interface {
 	~string | ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
 		~float32 | ~float64 | Secret | numeric.Decimal | uuid.UUID | netip.Addr |
 		*string | *int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64 |
-		*float32 | *float64 | *Secret | *numeric.Decimal | *uuid.UUID | *netip.Addr
+		*float32 | *float64 | *Secret | *numeric.Decimal | *uuid.UUID | *netip.Addr |
+		db.JSON[any] | *db.JSON[any]
 }
 
 // Filament's pattern of a phone number.
@@ -87,6 +89,7 @@ type TextInput struct {
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
+	t.localeMap = isLocaleMap(reflect.TypeFor[V]())
 	t.textCleaning = textCleaning[*TextInput]{self: t}
 	t.textRules = textRules[*TextInput]{self: t}
 	// An empty number input sends null, which a column that isn't a pointer can't take.

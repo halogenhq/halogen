@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 
@@ -91,6 +92,11 @@ type field[F any] struct {
 	problems          []error
 	// The column takes no empty value, as a number that isn't a pointer, so a write without a default requires it.
 	needsValue bool
+
+	translatable    bool
+	requiredLocales []string
+	// A text field over a JSON column keeps a value for each content locale, which only Translatable writes.
+	localeMap bool
 }
 
 func newField[F any](self F, ptr any) field[F] {
@@ -121,6 +127,36 @@ func (f *field[F]) Required() F {
 //	form.NewTextInput(&c.Email).Email().RequiredOn(schema.OperationCreate)
 func (f *field[F]) RequiredOn(operations ...schema.Operation) F {
 	f.requiredOn = appendNew(f.requiredOn, operations...)
+
+	return f.self
+}
+
+// Translatable keeps a value for each of the panel's content locales, which
+// a switcher at the top of the form shows one at a time, in a JSON column
+// that maps each locale to its value, such as {"en": "Hello", "vi": "Xin
+// chào"}, a db.JSON[any] field of the model:
+//
+//	form.NewTextInput(&m.Title).Translatable().Required()
+//
+// Each locale is validated on every save, with its errors under title.vi, a
+// blank value removes its locale, and a locale that the panel doesn't list
+// keeps its value. An expression reads the panel's first locale's value. The
+// panel's TranslationDriver reads and writes the column, and the panel fails
+// to boot without one, when the driver doesn't translate the column, and when
+// the field's column isn't a db.JSON[any].
+func (f *field[F]) Translatable() F {
+	f.translatable = true
+
+	return f.self
+}
+
+// RequiredLocales requires a value in each of locales on every page the
+// field is on, where Required requires one in the panel's first content
+// locale alone. The panel fails to boot when one isn't a content locale of
+// the panel.
+func (f *field[F]) RequiredLocales(locales ...string) F {
+	f.requiredLocales = locales
+	f.required = true
 
 	return f.self
 }
@@ -490,6 +526,11 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if !required {
 		base.RequiredOn = requiredOn
 	}
+	if f.translatable {
+		base.Translatable = new(true)
+		base.RequiredLocales = f.requiredLocales
+	}
+	problems = append(problems, f.translationProblems(column)...)
 	if disabled {
 		base.Disabled = new(true)
 	} else {
@@ -620,9 +661,30 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		StateUpdated: stateUpdated(probe, f.afterStateUpdated),
 		// A Secret is a password whichever field holds it.
 		Password: isSecret(column.Type),
+
+		Translatable:    f.translatable,
+		RequiredLocales: f.requiredLocales,
 	}
 
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
+}
+
+func (f *field[F]) translationProblems(column bind.Field) []error {
+	var problems []error
+	switch {
+	case f.translatable && !isLocaleMap(column.Type):
+		problems = append(problems, fmt.Errorf("the %s field is Translatable, which keeps a value for each content locale in a JSON column: make its field a db.JSON[any], or drop Translatable", column.Column))
+	case f.localeMap && !f.translatable:
+		problems = append(problems, fmt.Errorf("the %s field writes text to a JSON column, which keeps a value for each content locale: add Translatable", column.Column))
+	case f.translatable && f.unique:
+		problems = append(problems, fmt.Errorf("the %s field is Translatable, and Unique can't compare a value across its locales: drop it, and check the locale that must be unique with a rule over its JSON path", column.Column))
+	}
+
+	return problems
+}
+
+func isLocaleMap(t reflect.Type) bool {
+	return valueType(t) == reflect.TypeFor[db.JSON[any]]()
 }
 
 func (f *field[F]) hiddenOnAll() []schema.Operation {
