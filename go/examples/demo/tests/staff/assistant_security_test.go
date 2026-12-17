@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -138,14 +140,18 @@ func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
 	conversation := forgeAssistant + "/assistant/conversations/" + id
 	foreign := tests.AsUser(client, editor).WithHeader("Sec-Fetch-Site", "cross-site")
 
-	const expired = 419
-	foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
-	foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
-	foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}).AssertStatus(expired)
-	foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
-	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
-	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
-	tests.AsUser(client, editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+	for _, refused := range []*webtest.Response{
+		foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}),
+		foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}),
+		foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}),
+		foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}),
+		foreign.DeleteJSON(conversation+"/run", nil),
+		foreign.DeleteJSON(conversation, nil),
+	} {
+		refused.AssertForbidden().AssertHeader("X-Csrf-Error", "token-mismatch")
+	}
+	tests.AsUser(client, editor).GetJSON(conversation).AssertOK().
+		AssertJSONPath("conversation.title", "Remember the deadline.").AssertJSONCount("messages", 2)
 }
 
 func TestAnUpdateWaitsForTheUserWithItsChangesAndWritesOnceApproved(t *testing.T) {
@@ -196,5 +202,35 @@ func TestAnActionThatAsksNothingOnThePanelStillWaitsForTheUser(t *testing.T) {
 
 	if after := pending(); after != before {
 		t.Errorf("the action ran before the moderator approved it: %d pending comments, not %d", after, before)
+	}
+}
+
+func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.TextReply("Approved."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
+	asked := staff.Send("Approve the pending comments").AssertProposed("run-action")
+	late := models.Comment{PostID: posts[0], AuthorName: "Late Reader", AuthorEmail: "late@readers.test", Body: "Posted after the proposal.", Status: models.CommentStatusPending}
+	if err := model.Create(ctx, &late); err != nil {
+		t.Fatal(err)
+	}
+
+	staff.Approve(asked).AssertText("Approved.")
+
+	pending, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "pending").Pluck[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0] != late.ID {
+		t.Errorf("the approval ran on what the selection matches now: %v stay pending, not the late comment %d alone", pending, late.ID)
 	}
 }
