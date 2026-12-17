@@ -12,6 +12,7 @@ import { shownFields, type FormField } from './components';
 import { nestedForms } from './form-item';
 import { keepEdits, keepLater, mergeConflict, mergeSaved, type FieldConflict } from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
+import { isTranslatable, startingLocale, withLocaleValue } from './form-locales';
 import { fieldReader, type AutosaveStatus, type FormSnapshot, type FormStore } from './form-store';
 import {
     copyNotification,
@@ -44,6 +45,7 @@ import type {
     Flash,
     FormAction,
     FormActionResult,
+    FormLocales,
     FormStatePatch,
     Notification,
     Operation,
@@ -83,6 +85,11 @@ export type FormSessionOptions = {
     draftKey?: string;
     // Saves the edit page `delay` milliseconds after the last change, but one to the fields `except`.
     autosave?: { delay: number; except?: ReadonlySet<string> };
+    // The content locales of a form with translatable fields, the form's `locales`, and the page's address, whose
+    // `?locale=` names the one that the form opens in. The page's, so that the server draws the locale that the browser
+    // takes over.
+    locales?: FormLocales;
+    address?: string;
     t: Translator;
     notify: (notification: Notification) => void;
 };
@@ -149,6 +156,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let followed = values;
     let draftTimer: ReturnType<typeof setTimeout> | undefined;
     let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+    // The content locale that the translatable fields show, which a switch changes without a request.
+    let locale = startingLocale(options.locales, options.address ?? '');
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
@@ -248,7 +257,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const resolve = keepLast(resolveForm);
-    const resolved = () => resolve(fieldsOf(), values, options.operation, patches);
+    const resolved = () =>
+        resolve(fieldsOf(), values, options.operation, patches, options.locales?.available[0]?.code ?? '');
 
     const replaceErrors = (next: Record<string, string>) => {
         errors = next;
@@ -361,12 +371,21 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    const setValue = (name: string, value: FormDataConvertible) => {
+    const setValue = (name: string, given: FormDataConvertible) => {
+        const field = fieldsOf().find((candidate) => candidate.name === name);
+        const value =
+            locale !== null && field && isTranslatable(field) ? withLocaleValue(values[name], locale, given) : given;
         following.delete(name);
         const derived = derivedValues(fieldsOf(), following, name, { ...values, [name]: value });
         const edit = ++edits.count;
         for (const edited of [name, ...Object.keys(derived)]) edits.last.set(edited, edit);
         values = { ...values, ...derived, [name]: value };
+        emit();
+    };
+
+    const setLocale = (next: string) => {
+        if (next === locale || !options.locales?.available.some(({ code }) => code === next)) return;
+        locale = next;
         emit();
     };
 
@@ -707,6 +726,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             conflicts,
             recordConflicts,
             runningAction,
+            locales: options.locales,
+            locale,
         };
     };
 
@@ -739,17 +760,22 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const setOptions = (next: FormSessionOptions) => {
-        const shows = ({ components, operation, record, errors, endpoint, actions, t }: FormSessionOptions) => [
+        const shows = ({
             components,
             operation,
             record,
             errors,
-            !!endpoint,
-            actions?.states,
+            endpoint,
+            actions,
+            locales,
             t,
-        ];
+        }: FormSessionOptions) => [components, operation, record, errors, !!endpoint, actions?.states, locales, t];
         const isShown = !sameItems(shows(options), shows(next));
         options = next;
+        // A reload that no longer offers the locale shown starts again from the one that the page opens in.
+        if (locale === null || !next.locales?.available.some(({ code }) => code === locale)) {
+            locale = startingLocale(next.locales, next.address ?? '');
+        }
         if (isShown) publish();
     };
 
@@ -762,6 +788,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             () => options,
         ),
         setValue,
+        setLocale,
         setErrors: replaceErrors,
         submit,
         saveAlone,
