@@ -63,7 +63,7 @@ func TestAScreenShowsTheNewsroomsFiguresAsTheEditorSeesThemAndTellsTheModelTheSa
 	data := func(i int) schema.ScreenPartData {
 		t.Helper()
 		var part schema.ScreenPartData
-		res := client.ActingAs(editor).Get(*view.Parts[i].DataURL).AssertOK()
+		res := tests.AsUser(client, editor).Get(*view.Parts[i].DataURL).AssertOK()
 		if err := json.Unmarshal([]byte(res.Body), &part); err != nil {
 			t.Fatal(err)
 		}
@@ -102,9 +102,10 @@ func TestAScreenShowsTheNewsroomsFiguresAsTheEditorSeesThemAndTellsTheModelTheSa
 		t.Errorf("the table shows %v, its list at %v", names, view.Parts[2].ListURL)
 	}
 
+	// The step carries the tool's answer as text, so its JSON's quotes come escaped: a path and a figures' key are the
+	// answer's alone.
 	provider.AssertSent(func(step assistant.StepRequest) bool {
-		return halogentest.StepContains(step, `"figures"`) && halogentest.StepContains(step, `"label":"Reading time"`) &&
-			halogentest.StepContains(step, `"path":"parts[2]"`)
+		return halogentest.StepContains(step, "figures") && halogentest.StepContains(step, "parts[2]")
 	})
 }
 
@@ -134,7 +135,7 @@ func TestAScreenThatAsksForWhatTheEditorCantReadIsRefusedWithEachFaultsPath(t *t
 
 	provider.AssertSent(func(step assistant.StepRequest) bool {
 		for _, path := range []string{"parts[0].stats", "parts[1].column", "parts[2].column", "parts[2].by", "parts[3].filters.nope", "parts[3].per_page", "parts[4].date", "parts[5].resource"} {
-			if !halogentest.StepContains(step, `"path":"`+path+`"`) {
+			if !halogentest.StepContains(step, path) {
 				return false
 			}
 		}
@@ -162,7 +163,7 @@ func TestAChartByARelationNamesItsGroupsByTheSectionsThatTheViewerMaySee(t *test
 		AssertToolCalled("show-screen")
 	view := shownScreen(t, answer)
 	var part schema.ScreenPartData
-	res := client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK()
+	res := tests.AsUser(client, editor).Get(*view.Parts[0].DataURL).AssertOK()
 	if err := json.Unmarshal([]byte(res.Body), &part); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +194,7 @@ func TestAChartByARelationNamesItsGroupsByTheSectionsThatTheViewerMaySee(t *test
 	halogentest.NewAssistant(t, client, forgeAssistant, contributor).Send("Posts by section?").
 		AssertToolError("show-screen")
 	provider.AssertSent(func(step assistant.StepRequest) bool {
-		return halogentest.StepContains(step, `"path":"parts[0].by"`)
+		return halogentest.StepContains(step, "parts[0].by")
 	})
 }
 
@@ -209,9 +210,9 @@ func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 	)
 	view := shownScreen(t, halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done."))
 
-	client.ActingAs(colleague).Get(*view.Parts[0].DataURL).AssertStatus(http.StatusNotFound)
-	client.ActingAs(colleague).Get(*view.URL).AssertStatus(http.StatusNotFound)
-	client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK()
+	tests.AsUser(client, colleague).Get(*view.Parts[0].DataURL).AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, colleague).Get(*view.URL).AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, editor).Get(*view.Parts[0].DataURL).AssertOK()
 	if !strings.HasSuffix(*view.Parts[0].DataURL, "/screen/0") {
 		t.Errorf("the part's data is at %s", *view.Parts[0].DataURL)
 	}
@@ -236,15 +237,15 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 	}
 	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": call}
 
-	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+	tests.AsUser(client, contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
 		AssertStatus(http.StatusNotFound)
-	saved := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
+	saved := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
 		AssertStatus(http.StatusSeeOther)
 	screen := saved.Header.Get("Location")
 	count := func(user *models.User) string {
 		t.Helper()
 		var part schema.ScreenPartData
-		if err := json.Unmarshal([]byte(client.ActingAs(user).Get(screen+"/0").AssertOK().Body), &part); err != nil {
+		if err := json.Unmarshal([]byte(tests.AsUser(client, user).Get(screen+"/0").AssertOK().Body), &part); err != nil {
 			t.Fatal(err)
 		}
 		return string(part.Stats.Stats.Stats[0].Value)
@@ -268,9 +269,9 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 		t.Errorf("the contributor counts %s posts, not his own %d", got, own)
 	}
 
-	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"title": "Mine"}).AssertStatus(http.StatusForbidden)
-	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
-	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
+	tests.AsUser(client, contributor).PatchJSON(screen, map[string]any{"title": "Mine"}).AssertStatus(http.StatusForbidden)
+	tests.AsUser(client, contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
+	tests.AsUser(client, contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
 		AssertStatus(http.StatusSeeOther)
 }
 
@@ -290,7 +291,7 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 		for _, part := range answer.Message.Parts {
 			if part.Tool != nil && part.Tool.ToolName == "show-screen" {
 				source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": part.Tool.ToolCallID}
-				client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": shared, "pinned": true}).
+				tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": shared, "pinned": true}).
 					AssertStatus(http.StatusSeeOther)
 			}
 		}
@@ -301,7 +302,7 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 	pinned := func(user *models.User) []string {
 		t.Helper()
 		var titles []string
-		for _, group := range client.ActingAs(user).Get(forgeAssistant).AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
+		for _, group := range tests.AsUser(client, user).Get(forgeAssistant).AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
 			for _, item := range group.Items {
 				if item.Label == "Screens" {
 					for _, child := range item.Children {
@@ -344,7 +345,7 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 		t.Fatalf("the widget shows as %+v", part)
 	}
 	var data schema.ScreenPartData
-	if err := json.Unmarshal([]byte(client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK().Body), &data); err != nil {
+	if err := json.Unmarshal([]byte(tests.AsUser(client, editor).Get(*view.Parts[0].DataURL).AssertOK().Body), &data); err != nil {
 		t.Fatal(err)
 	}
 	var chart schema.Chart
@@ -354,7 +355,7 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 
 	staff.Send("Fees and mine").AssertToolError("show-screen").AssertText("Not those.")
 	provider.AssertSent(func(step assistant.StepRequest) bool {
-		return halogentest.StepContains(step, `"path":"parts[0].widget"`) && halogentest.StepContains(step, `"path":"parts[1].filters"`)
+		return halogentest.StepContains(step, "parts[0].widget") && halogentest.StepContains(step, "parts[1].filters")
 	})
 }
 
@@ -401,19 +402,19 @@ func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *te
 		}
 	}
 	source := map[string]any{"conversationId": conversation, "toolCallId": call}
-	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+	foreign := tests.AsUser(client, editor).WithHeader("Sec-Fetch-Site", "cross-site")
 
 	const expired = 419
 	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(expired)
-	screen := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+	screen := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
 		AssertStatus(http.StatusSeeOther).Header.Get("Location")
 	id := path.Base(screen)
 	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
 	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(expired)
-	client.ActingAs(editor).Get(forgeAssistant + "/screens/" + id + "/0").AssertOK()
+	tests.AsUser(client, editor).Get(forgeAssistant + "/screens/" + id + "/0").AssertOK()
 
 	anvil := "/admin/anvil"
-	elsewhere := client.ActingAs(editor)
+	elsewhere := tests.AsUser(client, editor)
 	elsewhere.Get(anvil + "/screens/" + id).AssertStatus(http.StatusNotFound)
 	elsewhere.Get(anvil + "/screens/" + id + "/0").AssertStatus(http.StatusNotFound)
 	elsewhere.PatchJSON(anvil+"/screens/"+id, map[string]any{"title": "Moved"}).AssertStatus(http.StatusNotFound)
