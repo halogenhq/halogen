@@ -1,6 +1,7 @@
 import {
     offerContext,
     recordKey,
+    recordTitle,
     type RecordKey,
     type Resource,
     type ResourceRecord,
@@ -18,10 +19,11 @@ export function usePageOffer() {
     const { resource, record, saved: screen } = props;
     const key: RecordKey | undefined = resource && record ? recordKey(resource, record) : undefined;
     const slug = resource?.slug;
+    // A chip names what it shares as the page does: the list by its navigation label, a record by its title.
     const label = resource
         ? component === 'Halogen/Resources/Index'
-            ? resource.pluralModelLabel
-            : resource.modelLabel
+            ? resource.navigationLabel
+            : record && recordTitle(resource, record)
         : screen?.title;
     useEffect(() => {
         if (!label) return;
