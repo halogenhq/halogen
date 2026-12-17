@@ -152,22 +152,22 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 }
 
 func TestAChoicesDetailsMayComeBeforeItsOptions(t *testing.T) {
-	bound := mustBindIssue(t, func(i *issue) *form.Form {
-		return form.New(
-			form.NewRadio(&i.Status).
-				Descriptions(map[string]string{"sent": "Gone to the readers."}).
-				Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")),
-			form.NewToggleButtons(&i.Status).
-				HiddenButtonLabels().
-				Icons(map[string]schema.Icon{"draft": "pencil", "sent": "send"}).
-				Tooltips(map[string]string{"draft": "Not sent yet", "sent": "Gone to the readers"}).
-				Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")),
-		)
+	radio := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewRadio(&i.Status).
+			Descriptions(map[string]string{"sent": "Gone to the readers."}).
+			Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")))
 	})
-	descriptions, _ := component(t, bound, 0)["descriptions"].(map[string]any)
+	descriptions, _ := component(t, radio, 0)["descriptions"].(map[string]any)
 	if descriptions["sent"] != "Gone to the readers." {
 		t.Errorf("the radio's descriptions are %v", descriptions)
 	}
+	mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewToggleButtons(&i.Status).
+			HiddenButtonLabels().
+			Icons(map[string]schema.Icon{"draft": "pencil", "sent": "send"}).
+			Tooltips(map[string]string{"draft": "Not sent yet", "sent": "Gone to the readers"}).
+			Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")))
+	})
 }
 
 func TestASwitchOrACheckboxIsntBothAcceptedAndDeclined(t *testing.T) {
