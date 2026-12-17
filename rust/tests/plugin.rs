@@ -276,7 +276,8 @@ async fn only_a_user_who_manages_the_work_forgets_a_selection_of_failed_jobs(app
         app.halogen::<Member>()
             .call_bulk_action::<FailedJobResource<Member>, DeleteBulkAction>(["job-1", "job-2"], ())
     };
-    forget().acting_as(&bao()).await.assert_forbidden();
+    // A bulk run skips each record that its user may not change, and forgets none of them.
+    forget().acting_as(&bao()).await.assert_redirect();
     assert_eq!(db::table("failed_jobs").count().await?, 3);
     forget().acting_as(&ada()).await.assert_redirect();
     assert_eq!(db::table("failed_jobs").count().await?, 1);
