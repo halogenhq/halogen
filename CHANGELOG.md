@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
+- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
+
 ### Added
 
 - Go: the panel's MCP server, which `MCP(mcp.New())` serves at `{panel}/mcp` to personal access tokens and OAuth clients, with the tools of the Rust edition. Its reads, writes and actions pass the checks of the panel's pages, its user confirms what can't be undone, and a queued action is a task that the client follows. A resource's `MCP` function opens more than its reads.
@@ -50,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
 - Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
@@ -71,11 +77,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
 - In Go, an entry's `VisibleFunc` on the View page reads the relationships that the infolist shows, as in Rust. It ran before they loaded.
-
-### Security
-
-- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
-- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
+- The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
+- In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
+- In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 
 ## [0.4.1] - 2026-12-17
 

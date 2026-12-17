@@ -330,6 +330,16 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	if err := pg.resource.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
+	// The form takes its own values back, not its columns'.
+	var changed []bind.Input
+	for _, input := range recordInputs(pg.resource.inputs) {
+		if _, ok := patch.Previous[input.Field.Column]; ok {
+			changed = append(changed, input)
+		}
+	}
+	if err := formatStates(changed, patch.Previous); err != nil {
+		return err
+	}
 	body, err := json.Marshal(patch.Previous)
 	if err != nil {
 		return err
