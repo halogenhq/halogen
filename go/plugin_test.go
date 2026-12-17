@@ -106,7 +106,8 @@ func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 
 // newScheduledApp returns the application of newApp with a Schedule page.
 // laravel-schedule-monitor-go's migration names a foreign key longer than the
-// 64 characters that MySQL and MariaDB allow, so it doesn't install there.
+// 64 characters that MySQL and MariaDB allow, so it doesn't install there
+// (spatie/laravel-schedule-monitor-go#2).
 func newScheduledApp(t testing.TB) *laraveltest.Client {
 	t.Helper()
 	if url := os.Getenv("DATABASE_URL"); strings.HasPrefix(url, "mysql:") || strings.HasPrefix(url, "mariadb:") {

@@ -40,7 +40,8 @@ A card counts the jobs that wait, those delayed and those running, for the defau
 | A failed job | Shows its `queue:retry` command, until Laravel for Rust has [a public retry](https://github.com/laravel/rust-framework/issues/1235) | Retry, one or a selection |
 | A batch's failed jobs | Shows the batch's `queue:retry-batch` command | Retry failed jobs |
 | A batch's progress | As laravel-rust rounds it, 0% for an empty batch | As Laravel for Go truncates it, 100% for an empty batch |
-| The scheduled tasks | Until `schedule-monitor:sync` has synced every task, every task is "Not synced", since laravel-schedule-monitor answers for none while one is missing | Each task by itself |
+| The scheduled tasks | Until `schedule-monitor:sync` has synced every task, every task is "Not synced", since laravel-schedule-monitor answers for none while one is missing ([spatie/laravel-schedule-monitor-rust#18](https://github.com/spatie/laravel-schedule-monitor-rust/issues/18)) | Each task by itself |
+| The schedule on MySQL and MariaDB | Installs | laravel-schedule-monitor-go's migration fails there ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)), and the [Go README](go/README.md#the-schedule-page) has the way around it |
 | The tasks that the monitor follows | The ones that the application gives its `ScheduleMonitor` | Every named task of the application's schedule, Halogen's own among them |
 
 After an outage, hundreds of jobs fail at once, so Go retries a selection of them. A selection isn't forgotten at once in either edition, since a forgotten job can't be retried.

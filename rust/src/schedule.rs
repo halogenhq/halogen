@@ -53,7 +53,8 @@ pub struct ScheduledTask {
     pub next_due_at: Option<Timestamp>,
 }
 
-// The monitor answers for no task while one isn't synced, so until the sync every task is "Not synced".
+// The monitor answers for no task while one isn't synced (spatie/laravel-schedule-monitor-rust#18), so until the sync
+// every task is "Not synced".
 async fn tasks() -> laravel::Result<Vec<ScheduledTask>> {
     let monitor = laravel::resolve::<ScheduleMonitor>().await?;
     let states = monitor.tasks().await?;
