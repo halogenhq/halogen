@@ -1162,5 +1162,7 @@
     "screens.failed": "Không thay đổi được màn hình. Hãy thử lại.",
     "screens.open_list": "Mở danh sách",
     "screens.deleted": "Đã xóa màn hình",
+    "screens.written_by": "Do :name viết, lưu ngày :date. Các số liệu là những gì bạn được xem.",
+    "screens.former_user": "một người dùng cũ",
     "screens.part.unavailable": "Phần này không dành cho bạn."
 }
