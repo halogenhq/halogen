@@ -6,17 +6,17 @@ use rmcp::model::{ClientCapabilities, InputResponses, JsonObject, ProtocolVersio
 use crate::ai::Tool;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Elicitation {
+pub(crate) enum Elicitation {
     Form,
     Url,
     None,
 }
 
 #[derive(Debug, Clone, Default)]
-pub(super) struct Round {
-    pub(super) input_responses: InputResponses,
-    pub(super) request_state: Option<String>,
-    pub(super) arguments: JsonObject,
+pub(crate) struct Round {
+    pub(crate) input_responses: InputResponses,
+    pub(crate) request_state: Option<String>,
+    pub(crate) arguments: JsonObject,
     capabilities: Option<ClientCapabilities>,
     protocol: Option<ProtocolVersion>,
 }
@@ -39,12 +39,12 @@ impl<S> FromContextPart<ToolCallContext<'_, S>> for Round {
 }
 
 impl Round {
-    pub(super) fn takes_input_requests(&self) -> bool {
+    pub(crate) fn takes_input_requests(&self) -> bool {
         self.protocol.as_ref().is_some_and(|version| !version.has_initialize())
     }
 
     // MCP reads elicitation without a mode as forms alone.
-    pub(super) fn elicitation(&self) -> Elicitation {
+    pub(crate) fn elicitation(&self) -> Elicitation {
         let Some(elicitation) = self.capabilities.as_ref().and_then(|caps| caps.elicitation.as_ref()) else {
             return Elicitation::None;
         };
@@ -54,7 +54,7 @@ impl Round {
         }
     }
 
-    pub(super) fn has_tasks(&self) -> bool {
+    pub(crate) fn has_tasks(&self) -> bool {
         self.capabilities
             .as_ref()
             .is_some_and(ClientCapabilities::supports_tasks)

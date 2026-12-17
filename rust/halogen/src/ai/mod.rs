@@ -24,6 +24,7 @@ pub mod resource_server;
 mod scope;
 pub(crate) mod tokens;
 mod tool;
+pub(crate) mod tools;
 
 use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
