@@ -161,7 +161,7 @@ The registration functions come from `@halogenhq/core/registry`. A `Loader<C>` r
 | `registerHalogenComponent(name, load)` | `registeredComponent` | A field, column, entry, filter, layout, widget or render hook |
 | `registerHalogenPage(name, load)` | `registeredPage` | An application's page |
 | `registerHalogenElement(name, tag, load)` | `registeredElement` | A [custom element](element-contract.md) with a module that defines its tag |
-| `registerHalogenIcon(name, iconNode)` | `registeredIcon` | An `IconNode` array of SVG tags paired with their attributes |
+| `registerHalogenIcon(name, iconNode)` | `registeredIcon` | A custom icon that only the browser names: an `IconNode` array of SVG tags paired with their attributes |
 | `registerHalogenEditorExtensions(name, load)` | `registeredEditorExtensions` | A rich editor plugin's list of extensions |
 
 Components, pages and elements share one namespace, and a registration throws an error that names the conflict. Choose a name outside the built-in components, columns and filters, with your own prefix in place of `Halogen/`. When another module registered the name, remove the duplicate, or rename the component in both its declaration and its registration. Icons and editor extensions each have a namespace of their own.
@@ -173,7 +173,7 @@ Components, pages and elements share one namespace, and a registration throws an
 | Root exports | Purpose |
 |---|---|
 | `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [page's messages](#the-pages-messages), replace values, select plurals and show a locale's own name |
-| `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for a Lucide name, or `undefined` |
+| `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for an icon, a Lucide name or an icon set's `custom:` one, or `undefined` |
 | [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary, or split it into trimmed items |
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
