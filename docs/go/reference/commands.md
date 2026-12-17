@@ -244,7 +244,7 @@ laravel make:halogen-theme
 | Flag | Does |
 |---|---|
 | `[NAME]` | With `--module`, the theme, such as `Soft` |
-| `--module` | Makes the theme a repository under `packages/`, with its Go module in `go/`, its npm package in `ui/` and its CI and release workflows |
+| `--module` | Makes the theme a repository under `packages/`, with its Go module in `go/`, its npm package in `ui/` and its CI, release and compatibility workflows |
 | `--repository <STRING>` | With `--module`, the URL of the theme's repository, whose `go/` directory the module path names |
 | `--vendor <STRING>` | With `--module`, the vendor of a community theme, which names it `<vendor>-halogen-<name>-theme` |
 
@@ -280,7 +280,7 @@ laravel make:halogen-plugin StockAlerts --element
 | Flag | Does |
 |---|---|
 | `--element` | Writes the plugin's asset module as custom elements, which every renderer hosts, with a render hook's notice |
-| `--module` | Makes the plugin a repository under `packages/`, with its Go module in `go/`, its frontend in `ui/` and its CI and release workflows |
+| `--module` | Makes the plugin a repository under `packages/`, with its Go module in `go/`, its frontend in `ui/` and its CI, release and compatibility workflows |
 | `--repository <STRING>` | With `--module`, the URL of the plugin's repository |
 | `--vendor <STRING>` | With `--module`, the vendor of a community plugin, which names it `<vendor>-halogen-<name>` |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |

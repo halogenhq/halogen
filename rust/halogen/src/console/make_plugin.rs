@@ -30,7 +30,7 @@ pub(super) async fn make_plugin(
     /// The plugin, such as `Redirects`.
     name: String,
     /// Make the plugin a repository under `packages/`, with its crate in `rust/`, its frontend in `ui/` and
-    /// its CI and release workflows, for other applications to install.
+    /// its CI, release and compatibility workflows, for other applications to install.
     #[arg(long = "crate")]
     as_crate: bool,
     /// With `--crate`, the vendor of a community plugin, which names the crate

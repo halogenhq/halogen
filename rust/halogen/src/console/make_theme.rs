@@ -31,7 +31,7 @@ pub(super) async fn make_theme(
     #[arg(requires = "as_crate")]
     name: Option<String>,
     /// Make the theme a repository under `packages/`, with its crate in `rust/`, its npm package in `ui/` and
-    /// its CI and release workflows, for other applications to install.
+    /// its CI, release and compatibility workflows, for other applications to install.
     #[arg(long = "crate", requires = "name")]
     as_crate: bool,
     /// With `--crate`, the vendor of a community theme, which names the crate
@@ -136,6 +136,10 @@ fn make_crate(
         (path("ui/src/theme.css"), "plugin/theme.css.stub"),
         (path(".github/workflows/rust.yml"), "theme.crate.ci.yml.stub"),
         (path(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"),
+        (
+            path(".github/workflows/compatibility.yml"),
+            "plugin/compatibility.yml.stub",
+        ),
     ]);
     for (file, _) in &files {
         project.refuse_existing(file, force)?;
@@ -154,6 +158,8 @@ fn make_crate(
     let unreleased = Unreleased::of(project.base, renderer_crate);
     let values = [
         ("theme", theme.as_str()),
+        // The compatibility check names the theme's type as it does a plugin's.
+        ("plugin", theme.as_str()),
         ("title", &title),
         ("id", id),
         ("contract", &contract),
@@ -171,6 +177,9 @@ fn make_crate(
         ("renderer", renderer.path),
         ("renderer_name", last_segment(renderer.path)),
         ("stylesheet", renderer.stylesheet),
+        // The check runs on every renderer's stylesheet.
+        ("renderers", ""),
+        ("mode", "\n      mode: theme"),
     ];
     let both = |crate_stub: &str, package_stub: &str, separator: &str| {
         format!(
@@ -186,6 +195,10 @@ fn make_crate(
         ),
         ("frontend", part(&project, "plugin/readme.theme.md.stub", &values)),
         ("dependabot_editions", dependabot_with_ui(&project, &values)),
+        (
+            "compatibility_editions",
+            part(&project, "plugin.crate.compatibility.yml.stub", &values),
+        ),
         (
             "release_checks",
             both(
@@ -389,6 +402,15 @@ mod tests {
                 .read(&format!("{root}/.github/workflows/rust.yml"))
                 .contains("cargo package --list --locked | grep -qx dist/theme.css")
         );
+        // The directory's check of a theme, against its contract on each Halogen release that the crate allows.
+        let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
+        assert!(
+            compatibility.ends_with(
+                "      package: halogen-soft-theme\n      plugin: halogen_soft_theme::Soft\n      mode: theme\n"
+            ),
+            "{compatibility}"
+        );
+        assert!(compatibility.contains("checks the theme as the directory's own runs do"));
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         for line in [
             "rust/Cargo.toml is at $version",

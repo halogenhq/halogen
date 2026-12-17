@@ -212,7 +212,7 @@ laravel make:halogen-action MarkAsShipped --resource OrderResource
 laravel make:halogen-theme
 ```
 
-Supply a name and `--crate` for a reusable theme, a repository under `packages/` with its crate in `rust/`, its npm package in `ui/` and its workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
+Supply a name and `--crate` for a reusable theme, a repository under `packages/` with its crate in `rust/`, its npm package in `ui/` and its CI, release and compatibility workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
 
 ## Icon set generation [#makehalogen-icon-set]
 

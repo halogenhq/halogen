@@ -56,7 +56,7 @@ func (*makePluginCommand) Arguments() []laravel.Argument {
 // its --vendor, --repository and --migration, and --element.
 func (m *makePluginCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, whose plugins package holds the plugin, and the ID of the panel whose renderer its module is built for")
-	flags.BoolVar(&m.module, "module", false, "Make the plugin a repository under packages/, with its Go module in go/, its frontend in ui/ and its CI and release workflows, for other applications to install")
+	flags.BoolVar(&m.module, "module", false, "Make the plugin a repository under packages/, with its Go module in go/, its frontend in ui/ and its CI, release and compatibility workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community plugin, which names it <vendor>-halogen-<name> rather than halogen-<name>")
 	flags.StringVar(&m.repository, "repository", "", "With --module, the URL of the plugin's repository, whose go/ directory the module path names")
 	flags.BoolVar(&m.migration, "migration", false, "With --module, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB")
