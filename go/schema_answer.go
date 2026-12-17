@@ -86,15 +86,26 @@ type declaration struct {
 	inputs                        []bind.Input
 	export                        *bind.Exporter
 	imports                       *bind.Importer
-	// What shows in the request's content locale: the table's translatable columns, the infolist's translatable
-	// entries, and the filters whose options are the content locales.
-	translatedTable, translatedInfolist bool
-	localeFilters                       []string
+	// What shows in the request's content locale, or names its content locales: the table's translatable columns,
+	// which an export writes for each locale too, the infolist's translatable entries, the filters whose options are
+	// the content locales, and the import's translatable columns.
+	translatedColumns                    []string
+	translatedInfolist, translatedImport bool
+	localeFilters                        []string
 }
 
 // Whether a part of the schema names the panel's content locales.
 func (d declaration) namesLocales() bool {
-	return d.translatedTable || d.translatedInfolist || len(d.localeFilters) > 0
+	return len(d.translatedColumns) > 0 || d.translatedInfolist || d.translatedImport || len(d.localeFilters) > 0
+}
+
+// The content locales of the request that locales names, if any.
+func available(locales *schema.FormLocales) []schema.ContentLocale {
+	if locales == nil {
+		return nil
+	}
+
+	return locales.Available
 }
 
 // The parts of the schema that name the content locales name those of the request.
@@ -102,7 +113,7 @@ func (d declaration) inLocales(declared schema.Resource, locales *schema.FormLoc
 	if locales == nil {
 		return declared, nil
 	}
-	if d.translatedTable {
+	if len(d.translatedColumns) > 0 {
 		declared.Table.Locales = locales
 	}
 	if d.translatedInfolist && declared.Infolist != nil {
@@ -330,7 +341,7 @@ func (a *schemaAnswer) transfers(ctx context.Context, d declaration) (err error)
 		}
 	}
 	if d.imports != nil {
-		a.ImportLabels = d.imports.Labels(ctx)
+		a.ImportLabels = d.imports.InLocales(available(a.Locales)).Labels(ctx)
 		a.ImportOptions, err = answerOptions(ctx, d.imports.Options)
 	}
 
@@ -394,13 +405,14 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 		declared.Table = readOnlyTable(declared.Table)
 	}
 	if d.export != nil {
-		declared.Table.Exporter = new(d.export.Schema(d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)))
+		sheet := d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)
+		declared.Table.Exporter = new(d.export.Schema(sheet.InLocales(d.translatedColumns, available(answer.Locales))))
 		if declared.Table.Exporter.Options, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
 			return schema.Resource{}, err
 		}
 	}
 	if d.imports != nil {
-		declared.Table.Importer = new(d.imports.Schema(answer.ImportLabels))
+		declared.Table.Importer = new(d.imports.InLocales(available(answer.Locales)).Schema(answer.ImportLabels))
 		if declared.Table.Importer.Options, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
 			return schema.Resource{}, err
 		}
@@ -599,8 +611,9 @@ func (r *resource) declaration() declaration {
 		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
 		tableAdjustments: r.list.Adjustments, unshownSearch: r.list.UnshownSearch, adjustments: r.adjustments, inputs: r.inputs,
 		export: r.export, imports: r.imports,
-		translatedTable: len(r.list.Translatable) > 0, localeFilters: r.list.LocaleFilters(),
+		translatedColumns: r.list.Translatable, localeFilters: r.list.LocaleFilters(),
 		translatedInfolist: r.entries.infolist != nil && len(r.entries.infolist.Translatable()) > 0,
+		translatedImport:   r.imports != nil && slices.ContainsFunc(r.imports.Columns, func(column bind.ImportColumn) bool { return column.Translatable }),
 	}
 }
 
