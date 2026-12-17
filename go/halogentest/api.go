@@ -226,7 +226,7 @@ func (a *API) send(method, target string, body any) *webtest.Response {
 func (a *API) credential() string {
 	a.t.Helper()
 	if *a.token == "" {
-		*a.token = CreateAccessToken(a.t, a.client, a.panel, a.user, ai.NewAccessToken{Name: a.name, Grant: a.grant})
+		*a.token = CreateAccessToken(a.t, a.client, a.panel, a.user, ai.TokenOptions{Name: a.name, Grant: a.grant})
 	}
 
 	return *a.token

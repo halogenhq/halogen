@@ -60,7 +60,7 @@ Keep a `laravel::queue::fake()` handle alive during `Tool::RunAction`. Give the 
 }
 ```
 
-After confirmation, `assert_task_started::<A>(&queue)` checks the recorded action and returns its task ID. Read the status with `get_task(&id)` or cancel pending jobs with `cancel_task(&id)`. Without the extension, look for `queued: true` and a batch handle in `run`.
+After confirmation, `assert_task_started::<A>(&queue)` checks the recorded action and returns its task ID. Read the status with `task(&id)` or cancel pending jobs with `cancel_task(&id)`. Without the extension, look for `queued: true` and a batch handle in `run`.
 
 ## See also
 

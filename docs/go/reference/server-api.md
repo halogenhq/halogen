@@ -37,7 +37,7 @@ Each path below is relative to the module. Application code imports these public
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
-| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
+| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
 | `doctor` | The report returned by a panel checkup |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |

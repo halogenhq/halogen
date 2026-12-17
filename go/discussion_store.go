@@ -13,7 +13,7 @@ import (
 
 // discussionStore is a DiscussionStore whose users the engine holds.
 type discussionStore interface {
-	Post(ctx context.Context, message discussions.NewMessage) (string, error)
+	Post(ctx context.Context, message discussions.Message) (string, error)
 	Edit(ctx context.Context, id, body string, mentions []jsontext.Value) error
 	Delete(ctx context.Context, id string) error
 	Latest(ctx context.Context, context discussions.ContextRef) (string, error)
