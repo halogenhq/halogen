@@ -93,9 +93,9 @@ func TestAForgedApprovalIsRefused(t *testing.T) {
 		}
 	}
 
-	client.ActingAs(colleague).PostJSON(approvals, map[string]any{"answers": []map[string]any{{"id": proposal, "approved": true}}}).
+	tests.AsUser(client, colleague).PostJSON(approvals, map[string]any{"answers": []map[string]any{{"id": proposal, "approved": true}}}).
 		AssertStatus(http.StatusNotFound)
-	client.ActingAs(editor).PostJSON(approvals, map[string]any{
+	tests.AsUser(client, editor).PostJSON(approvals, map[string]any{
 		"answers": []map[string]any{{"id": proposal, "approved": true, "arguments": map[string]any{"resource": "posts", "key": 1}}},
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	if !commentExists(t, ctx, comment) {
@@ -108,7 +108,9 @@ func TestTheAssistantIsOffWhileAnAdminActsAsSomeoneElse(t *testing.T) {
 	ctx := client.Context()
 	admin, editor := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleEditor)
 
-	halogentest.ImpersonatedBy(client.ActingAs(editor), "/admin", admin, editor).
+	halogentest.ImpersonatedBy(client.WithContext(func(ctx context.Context) context.Context {
+		return halogentest.WithMultiFactorChallengePassed(ctx, editor)
+	}), "/admin", admin, editor).
 		Get(forgeAssistant + "/assistant/conversations").AssertStatus(http.StatusNotFound)
 }
 
@@ -133,7 +135,7 @@ func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
 	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted."))
 	id := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Remember the deadline.").Message.Metadata.ConversationID
 	conversation := forgeAssistant + "/assistant/conversations/" + id
-	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+	foreign := tests.AsUser(client, editor).WithHeader("Sec-Fetch-Site", "cross-site")
 
 	const expired = 419
 	foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
@@ -142,5 +144,5 @@ func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
 	foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
 	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
 	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
-	client.ActingAs(editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+	tests.AsUser(client, editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
 }

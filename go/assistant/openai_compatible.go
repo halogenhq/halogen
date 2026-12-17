@@ -248,7 +248,7 @@ func (s *chatStream) finish() ([]StepEvent, error) {
 }
 
 func (s *chatStream) ended() ([]StepEvent, error) {
-	return nil, unended
+	return nil, errUnended
 }
 
 // String shows the provider without its key.
