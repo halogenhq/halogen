@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -33,7 +34,7 @@ type aggregation struct {
 	days     int
 	interval schema.Interval
 	last     int
-	// A column whose values name a group each.
+	// A column whose values name a group each, or a relation to one record, whose records name them.
 	by string
 }
 
@@ -52,7 +53,10 @@ type aggregated struct {
 // aggregating checks asked against the list's query, query, for the user on r, by the names of the columns that the
 // list shows them, but those that the exposure keeps out. It answers what computes it, or each fault of the query, then
 // each name that the list doesn't show the user or whose type the aggregate can't read, under column, date or by.
-func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation) (func(r *web.Request) (aggregated, error), validation.Errors, error) {
+//
+// A relation's groups are named by the related records that the user may see, which relate reaches through the gates of
+// get-record.
+func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation, relate func(r *web.Request, model reflect.Type) (exposed, error)) (func(r *web.Request) (aggregated, error), validation.Errors, error) {
 	list, query := e.listFor(query)
 	res := list.resource
 	if res.records != nil {
@@ -70,6 +74,15 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 		return nil, nil, err
 	}
 	a, groups, format := res.aggregationOf(seen.list, asked, &invalid)
+	var related exposed
+	if groups.relation != nil {
+		related, err = relate(r, groups.relation.Related)
+		if refusal, ok := errors.AsType[*toolError](err); ok {
+			invalid.Add("by", refusal.message)
+		} else if err != nil {
+			return nil, nil, err
+		}
+	}
 	if len(invalid) > 0 {
 		return nil, invalid, nil
 	}
@@ -85,6 +98,32 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 		}
 		calendar := rows.Calendar{Interval: asked.interval, WeekStart: time.Monday}
 		switch {
+		case groups.relation != nil:
+			read, err := rows.KeyGroups(r, a, matching, groups.relation.ForeignKey)
+			if err != nil {
+				return aggregated{}, err
+			}
+			top, rest := rows.Ranked(a, read)
+			keys := make([]string, len(top))
+			for i, group := range top {
+				keys[i] = *group.Key
+			}
+			titles, err := related.viewableTitles(r, keys)
+			if err != nil {
+				return aggregated{}, err
+			}
+			values := make([]widgets.PartitionValue, 0, len(top)+1)
+			for i, group := range top {
+				if titles[i] == nil {
+					rest = append(rest, group)
+					continue
+				}
+				values = append(values, widgets.PartitionValue{Label: *titles[i], Aggregate: group.Value(a)})
+			}
+			if other := rows.Other(a, rest); other != nil {
+				values = append(values, widgets.PartitionValue{Label: e.panel.trans(r, "widgets.chart.other", nil), Aggregate: *other})
+			}
+			return aggregated{groups: values, format: format}, nil
 		case asked.by != "":
 			named := groups.named(r, e.panel)
 			grouped, err := rows.Groups(r, a, matching, asked.by, named, groups.boolean)
@@ -118,10 +157,12 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 	}, nil, nil
 }
 
-// valueGroups are the values of a column that name a partition's groups: true and false, or its options.
+// valueGroups are the values of a column that name a partition's groups: true and false, or its options, or a relation
+// to one record, whose foreign key groups the rows.
 type valueGroups struct {
-	boolean bool
-	options []schema.ValueLabel
+	boolean  bool
+	options  []schema.ValueLabel
+	relation *bind.Relation
 }
 
 func (g valueGroups) named(r *web.Request, p *panel) []rows.Named {
@@ -170,7 +211,9 @@ func (r *resource) aggregationOf(list *bind.Table, asked aggregation, invalid *v
 		}
 	}
 	var groups valueGroups
-	if asked.by != "" {
+	if relation, ok := r.shownRelation(list, asked.by); ok {
+		groups.relation = &relation
+	} else if asked.by != "" {
 		column, typ, ok := r.shownColumn(list, asked.by)
 		switch {
 		case !ok:
@@ -180,7 +223,7 @@ func (r *resource) aggregationOf(list *bind.Table, asked aggregation, invalid *v
 		default:
 			groups.options = labelledValues(column)
 			if len(groups.options) == 0 {
-				invalid.Add("by", fmt.Sprintf("`%s` has neither options nor `true` and `false`.", asked.by))
+				invalid.Add("by", fmt.Sprintf("`%s` has neither options nor `true` and `false`, and relates no record.", asked.by))
 			}
 		}
 	}
@@ -209,6 +252,79 @@ func (r *resource) shownColumn(list *bind.Table, name string) (schema.Column, re
 	}
 
 	return schema.Column{}, nil, false
+}
+
+// shownRelation returns the model's belongs-to relationship named name, when list shows the user its foreign key or a
+// column of its related record.
+func (r *resource) shownRelation(list *bind.Table, name string) (bind.Relation, bool) {
+	if name == "" {
+		return bind.Relation{}, false
+	}
+	for relation := range bind.BelongsTo(r.modelType()) {
+		if relation.Name != name {
+			continue
+		}
+		for _, column := range list.Schema.Columns {
+			var named string
+			if json.Unmarshal(column.Props["name"], &named) == nil && (named == relation.ForeignKey || strings.HasPrefix(named, name+".")) {
+				return relation, true
+			}
+		}
+	}
+
+	return bind.Relation{}, false
+}
+
+// viewableTitles names each of keys, the resource's keys as the database gives them, by the title of its record that the
+// user may view, nil for one that they may not or that isn't there, which one query reads.
+func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error) {
+	titles := make([]*string, len(keys))
+	res := e.resource
+	var keyType reflect.Type
+	for _, field := range db.Fields(res.modelType()) {
+		if field.Column == res.keyColumn {
+			keyType = res.modelType().FieldByIndex(field.Index).Type
+		}
+	}
+	var typed []any
+	for _, key := range keys {
+		if value, err := bind.ParseKey(key, keyType); keyType != nil && err == nil {
+			typed = append(typed, value)
+		}
+	}
+	if len(typed) == 0 {
+		return titles, nil
+	}
+	records, err := res.scoped(r).WhereIn(res.keyColumn, typed).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	named := make(map[string]string, len(records))
+	for _, record := range records {
+		allowed, err := isAllowed(e.authorizeView(r, record))
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			continue
+		}
+		key, err := columnValue(record, res.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		title, err := e.title(record)
+		if err != nil {
+			return nil, err
+		}
+		named[keyText(reflect.ValueOf(key))] = title
+	}
+	for i, key := range keys {
+		if title, ok := named[key]; ok {
+			titles[i] = &title
+		}
+	}
+
+	return titles, nil
 }
 
 // The values that a column labels, in their order: a text column's labels, or a select column's options.

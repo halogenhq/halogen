@@ -143,6 +143,60 @@ func TestAScreenThatAsksForWhatTheEditorCantReadIsRefusedWithEachFaultsPath(t *t
 	})
 }
 
+func TestAChartByARelationNamesItsGroupsByTheSectionsThatTheViewerMaySee(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := map[string]any{"title": "By section", "parts": []any{
+		map[string]any{"type": "chart", "chart": "bar", "resource": "posts", "aggregate": "count", "by": "category"},
+	}}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", screen),
+		halogentest.TextReply("Here are the sections."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Posts by section?").
+		AssertToolCalled("show-screen")
+	view := shownScreen(t, answer)
+	var part schema.ScreenPartData
+	res := client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK()
+	if err := json.Unmarshal([]byte(res.Body), &part); err != nil {
+		t.Fatal(err)
+	}
+	chart := part.Chart.Chart
+	for i, label := range chart.Labels {
+		section, err := model.Query[models.Category]().WhereEq("publication_id", forge.ID).WhereEq("name", label).First(ctx)
+		if err != nil {
+			continue // "Other": the posts without a section.
+		}
+		posts, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("category_id", section.ID).Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if chart.Datasets[0].Data[i] != float64(posts) {
+			t.Errorf("%s counts %v posts, not %d", label, chart.Datasets[0].Data[i], posts)
+		}
+	}
+	if len(chart.Labels) == 0 {
+		t.Fatal("the chart has no section")
+	}
+
+	// A contributor reads no section, so their names stay out of the screen.
+	contributor := tests.Staff(t, ctx, models.RoleContributor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", screen),
+		halogentest.TextReply("That screen can't be shown."),
+	)
+	halogentest.NewAssistant(t, client, forgeAssistant, contributor).Send("Posts by section?").
+		AssertToolError("show-screen")
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, `"path":"parts[0].by"`)
+	})
+}
+
 func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

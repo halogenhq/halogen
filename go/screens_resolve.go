@@ -157,6 +157,17 @@ func (b *toolbox) reached(r *web.Request, slug string, parent *schema.RecordKey,
 	return e, faults
 }
 
+// relatedResource is the resource of the related model's records as get-record reaches it, whose records that the user may see
+// name a chart's groups by a relation.
+func (b *toolbox) relatedResource(r *web.Request, model reflect.Type) (exposed, error) {
+	res, ok := b.panel.resourceOf(model)
+	if !ok || res.parent() != nil {
+		return exposed{}, newToolError("invalid", "These records relate none that you may read.")
+	}
+
+	return b.target(r, res.labels.Slug, nil, bind.OperationRead, "")
+}
+
 // screenQuery is a part's query as list-records takes it.
 func screenQuery(read, search *string, filters map[string]jsontext.Value, sort, group *string, perPage *int) url.Values {
 	return listArguments{Read: read, Search: search, Filters: filters, Sort: sort, Group: group, PerPage: perPage}.query()
@@ -292,7 +303,7 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 				resolved.faults.Add(at+".date", "`days` counts back from a date column: name it in `date`.")
 			}
 		}
-		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked)
+		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked, b.relatedResource)
 		if err != nil {
 			resolved.faults.Add(at+".resource", err.Error())
 			continue
@@ -355,7 +366,7 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 			asked.last = *part.Last
 		}
 	}
-	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked)
+	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
 	if err != nil {
 		resolved.faults.Add("resource", err.Error())
 	}
