@@ -190,6 +190,9 @@ type Product struct {
 	// đã giặt"}.
 	Summary *db.JSON[any] `json:"summary"`
 	//#endregion forms/translatable-fields/model
+	// ReorderBelow is the product's own reorder point, which the Stock alerts
+	// plugin keeps in its own table, nil for the deployment's threshold.
+	ReorderBelow *int `json:"reorder_below" db:"-"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`

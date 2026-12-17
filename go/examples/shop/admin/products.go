@@ -2,12 +2,14 @@ package admin
 
 import (
 	"go.laravel.com/model"
+	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"shop/admin/plugins"
 	"shop/models"
 	"shop/policies"
 )
@@ -77,8 +79,15 @@ func Products() *Resource[models.Product] {
 						form.NewTextInput(&p.Stock).
 							MinValue(0).
 							Default(0).
-							Suffix("units").
-							HelperText("Reordered below 10 units."),
+							Suffix("units"),
+						//#region plugins/build/reorder-point-field
+						form.NewRelatedCustomField[models.Product](&p.ReorderBelow, "StockAlertsReorderPoint", plugins.ReorderPoints{}).
+							Label("Reorder below").
+							HelperText("Units. Empty for the shop's threshold.").
+							Rules(rule.Min(1)).
+							VisibleFor(policies.CreateProduct).
+							DisabledWhen(form.Field(&p.Status).Eq(models.ProductStatusArchived)),
+						//#endregion plugins/build/reorder-point-field
 					),
 					form.NewSection("Media").Schema(
 						form.NewFileUpload(&p.Images).
@@ -160,6 +169,11 @@ func Products() *Resource[models.Product] {
 					Placeholder("Not set").
 					VisibleFor(policies.ViewProductCost),
 				entries.NewTextEntry(&p.Stock).Numeric(0).Suffix(" units"),
+				entries.NewRelatedTextEntry(&p.ReorderBelow).
+					Label("Reorder below").
+					Suffix(" units").
+					Placeholder("The shop's threshold").
+					VisibleFor(policies.CreateProduct),
 				entries.NewColorEntry(&p.Colors).Placeholder("One color only").Wrap(),
 				entries.NewTextEntry(&p.Description).
 					HTML().
@@ -196,6 +210,10 @@ func Products() *Resource[models.Product] {
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 				table.NewTextInputColumn(&p.Stock).Suffix("units").Width("8rem").Sortable(),
+				table.NewRelatedTextColumn[models.Product, *int]("reorder_below", plugins.ReorderPoints{}).
+					Label("Reorder below").
+					Placeholder("Default").
+					VisibleFor(policies.CreateProduct),
 				table.NewColorColumn(&p.Colors).Label("Comes in").Copyable().Wrap(),
 				table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...).Sortable(),
 				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconStar).OnColor(schema.ColorWarning),

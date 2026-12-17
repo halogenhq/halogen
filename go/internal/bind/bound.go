@@ -198,6 +198,9 @@ type Input struct {
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
+	// RelatedValue, when set, makes the field load and write a plugin's
+	// related value, in rows of the plugin's own, in place of a column.
+	RelatedValue RelatedValue
 	// TreeNode, when set, makes a tree select of the form's own model leave
 	// the record being edited out: it reads the record whose key is key, as
 	// [TreeNode] returns it, so that a save refuses a parent that is the
@@ -998,4 +1001,21 @@ type Summary struct {
 type ClickAction struct {
 	Column string
 	Type   reflect.Type
+}
+
+// RelatedValue is a plugin's related value, which a field over a field of
+// the model that no column holds loads and writes in rows of its own.
+type RelatedValue interface {
+	// Load returns the value of each of records, pointers to the model, in
+	// their order.
+	Load(ctx context.Context, records []any) ([]any, error)
+	// Save writes value, which the request sent, beside record, a pointer to
+	// the model that the save created when created, and returns the value's
+	// change, nil when it stayed as it was.
+	Save(ctx context.Context, record, value any, created bool) (*RelatedChange, error)
+}
+
+// RelatedChange is a related value's change, in what a reader recognizes.
+type RelatedChange struct {
+	Old, New any
 }

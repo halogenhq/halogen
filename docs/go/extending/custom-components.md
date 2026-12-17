@@ -1,6 +1,6 @@
 ---
 title: Integrate custom fields, columns and entries
-description: Draw a field, column, entry, filter or layout with your own component, typed in Go and registered in an asset module.
+description: Draw a field, column, entry, filter or layout with your own component, typed in Go, and keep a field's related value in your own tables.
 type: how-to
 related:
   - extending/asset-modules
@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom fields
 ---
 
-Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) support a range filter and a shelf tag around the price inputs. See [Draw custom components](../../shared/custom-components.md) for the browser code.
+Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) support a range filter and a shelf tag around the price inputs, and a field whose value lives in tables of your own. See [Draw custom components](../../shared/custom-components.md) for the browser code.
 
 ## Generate the component
 
@@ -139,6 +139,52 @@ Return a `form.CustomLayout` to frame the price and sale price as a shelf tag. `
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/shelf_tag.go#extending/custom-components/13]{meta='title="admin/products.go"'}
 
 The tag takes one grid column and hides on View. Use `ColumnStart` and `ColumnOrder` to position it. The fields inherit `HiddenOn`, `VisibleWhen`, `HiddenWhen` and `VisibleFor`. The resource skips denied fields during validation and writes. A layout can hold entries in an infolist too.
+
+## Keep a related value in your own tables
+
+A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does. The model needs no column for it. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin, and lists what the server does with the value.
+
+The model carries the value in a field that no column holds, tagged `db:"-"`, with a json name, as Shop's ``ReorderBelow *int `json:"reorder_below" db:"-"` ``. The json name is the value's key in the form's state, the input and the record's attributes. Implement [`form.RelatedValue[M, V]`](https://pkg.go.dev/halogenhq.dev/halogen/form#RelatedValue) over the resource's model `M` and the field's type `V`:
+
+| Method | Of | Signature and role |
+|---|---|---|
+| `Load` | `form.RelatedValue[M, V]` | `func(ctx context.Context, records []*M) ([]V, error)`, the value of each record, in their order |
+| `Save` | `form.RelatedValue[M, V]` | `func(ctx context.Context, record *M, value V, save *form.Save) (*form.Change, error)`, which writes the value beside the record and returns its change for the activity log, nil when it didn't change |
+| `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
+| `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
+| `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
+
+`form.Save` holds `Created`, whether the save created the record, and the context carries the user who saves. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
+
+### Give a field, a column and an entry the value
+
+| Constructor | Takes | Gives |
+|---|---|---|
+| `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads and saves through the value |
+| `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
+| `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |
+
+The field's rules, visibility and conditions decide what reaches `Save`, and a user who doesn't see the field reads no value on the form or the View page. The column loads the values itself, so give it the field's `VisibleFor`. Its type arguments are written out, since Go infers none from a value's methods.
+
+### Offer options to search
+
+Implement `form.RelatedSearcher` too for a value that the user picks, such as a type of tags. The field's options route, `GET {resource}/fields/{field}/options` with `search`, answers with `Search`, behind the field's visibility and the user's ability to change it. `Search` takes `%` and `_` as letters.
+
+The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `Save`, with a `*web.InputError` on the field.
+
+### Checks at boot
+
+`Register` refuses a field that a column holds:
+
+```text
+a related value's field of Product is a column: give it a field of its own that no column holds, tagged db:"-"
+```
+
+It refuses a field that the model's JSON leaves out with `json:"-"` too, and returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`. An [import](../resources/imports.md) can't write the field either, since a file's text can't give its value:
+
+```text
+its import writes reorder_below, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+```
 
 ## Check props and registration
 

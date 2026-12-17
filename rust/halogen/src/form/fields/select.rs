@@ -949,8 +949,8 @@ impl fmt::Debug for OptionsFrom {
     }
 }
 
-type SearchFn = dyn Fn(String) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
-type LabelsFn = dyn Fn(Vec<String>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+pub(crate) type SearchFn = dyn Fn(String) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+pub(crate) type LabelsFn = dyn Fn(Vec<String>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
 
 #[derive(Clone)]
 pub(crate) struct SearchOptions {
@@ -959,6 +959,13 @@ pub(crate) struct SearchOptions {
 }
 
 impl SearchOptions {
+    pub(crate) fn new(search: Arc<SearchFn>, labels: Arc<LabelsFn>) -> Self {
+        Self {
+            search,
+            labels: Some(labels),
+        }
+    }
+
     pub(crate) fn is_labelled(&self) -> bool {
         self.labels.is_some()
     }
@@ -1041,7 +1048,8 @@ impl FormSpec {
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
-        for field in self.fields() {
+        // A related value checks its own value, whose new items no search finds yet.
+        for field in self.fields().filter(|field| field.related_value().is_none()) {
             let (Some(options), Some(value)) = (field.search_options(), input.get(field.name())) else {
                 continue;
             };

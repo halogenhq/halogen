@@ -125,7 +125,6 @@
                   {
                     "component": "TextInput",
                     "default": 0,
-                    "helperText": "Reordered below 10 units.",
                     "inputMode": "numeric",
                     "label": "Stock",
                     "minValue": 0,
@@ -133,6 +132,21 @@
                     "required": false,
                     "suffix": "units",
                     "type": "number"
+                  },
+                  {
+                    "component": "StockAlertsReorderPoint",
+                    "custom": "field",
+                    "disabledWhen": {
+                      "field": "status",
+                      "op": "eq",
+                      "value": "archived"
+                    },
+                    "helperText": "Units. Empty for the shop's threshold.",
+                    "label": "Reorder below",
+                    "name": "reorder_below",
+                    "props": {},
+                    "required": false,
+                    "visibleTo": true
                   }
                 ],
                 "columns": {
@@ -462,6 +476,13 @@
         "suffix": " units"
       },
       {
+        "component": "TextEntry",
+        "label": "Reorder below",
+        "name": "reorder_below",
+        "placeholder": "The shop's threshold",
+        "suffix": " units"
+      },
+      {
         "component": "ColorEntry",
         "label": "Colors",
         "name": "colors",
@@ -574,6 +595,16 @@
         "toggleable": false,
         "type": "number",
         "width": "8rem"
+      },
+      {
+        "component": "TextColumn",
+        "label": "Reorder below",
+        "lazy": true,
+        "name": "reorder_below",
+        "placeholder": "Default",
+        "searchable": false,
+        "sortable": false,
+        "toggleable": false
       },
       {
         "component": "ColorColumn",

@@ -1,6 +1,6 @@
 ---
 title: Integrate custom fields, columns and entries
-description: Draw a field, column, entry, filter or layout with your own component, typed in Rust and registered in an asset module.
+description: Draw a field, column, entry, filter or layout with your own component, typed in Rust, and keep a field's related value in your own tables.
 type: how-to
 related:
   - extending/asset-modules
@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom fields
 ---
 
-Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) support a range filter and a shelf tag around the price inputs. See [Draw custom components](../../shared/custom-components.md) for the browser code.
+Give Shop a stock stepper on the product form and a stock bar on the list and View pages. The same [schema and renderer](../concepts/schema-and-renderers.md) support a range filter and a shelf tag around the price inputs, and a field whose value lives in tables of your own. See [Draw custom components](../../shared/custom-components.md) for the browser code.
 
 ## Generate the component
 
@@ -137,6 +137,55 @@ Implement `CustomLayout` to frame the price and sale price as a shelf tag. `Shel
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/13]{meta='title="src/admin/resources/products.rs"'}
 
 The tag takes one grid column and hides on View. Use `column_start` and `column_order` to position it. The fields inherit `hidden_on`, `visible_when`, `hidden_when` and `visible_for`. The resource skips denied fields during validation and writes. A layout can hold entries in an infolist too.
+
+## Keep a related value in your own tables
+
+A field can keep its value in rows outside the record's own, as a plugin's media collection, type of tags or reorder point does. The model needs no column for it. [Keep a product's reorder point](../plugins/build.md#keep-a-products-reorder-point) builds one for Shop's Stock alerts plugin, and lists what the server does with the value.
+
+Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.RelatedValue.html) over the resource's model. Only `Value`, `load` and `save` have no default.
+
+| Item | Signature | Does |
+|---|---|---|
+| `Value` | `Serialize + DeserializeOwned + JsonSchema` | The value's type. The form's state, the input and the record's attributes hold its JSON under the field's name, and the HTTP API and the MCP server describe it with its JSON Schema. |
+| `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
+| `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
+| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request. Every value passes by default. |
+| `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
+| `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
+| `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
+| `labels` | `async fn(&self, &[String], &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the labels of the keys that the form holds outside the page that it searched. |
+
+`Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
+
+### Give a field, a column and an entry the value
+
+| Constructor | Takes | Gives |
+|---|---|---|
+| `CustomField::related` | The field's name, the component's props and the related value | A field of the component that loads, checks and saves through the value. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
+| `TextColumn::related` | The column's name and the related value | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
+| `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |
+
+The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. The column loads the values itself, so give it the field's `visible_for`.
+
+### Offer options to search
+
+Set `SEARCHES` to `true` for a value that the user picks, such as a type of tags. The field's options route, `GET {resource}/fields/{field}/options` with `search`, answers with `search`, behind the field's visibility and the user's ability to change it. `search` takes `%` and `_` as letters.
+
+The server doesn't hold a saved key to the search's results, since the value may hold an item that the save creates, such as a tag. Refuse a key that the field doesn't keep in `check`, with an [`InvalidInput`](https://laravel.com/rust/docs/0.x/validation#adding-errors-after-validation) that names the item by its place, such as `tags.2`, as a repeater's errors do.
+
+### Checks at boot
+
+The boot refuses a field named like a column or a relation of the model:
+
+```text
+ProductResource's field `stock` keeps a related value in rows of its own under the name of a column or a relation of Product: name the field apart from them
+```
+
+It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. An [import](../resources/imports.md) can't write the field either, since a file's text can't give its value:
+
+```text
+the import writes `reorder_below`, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+```
 
 ## Check props and registration
 
