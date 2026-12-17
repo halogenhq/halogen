@@ -43,7 +43,7 @@ function Owner({ keys, description }: { keys: string; description?: string }) {
     usePageOffer();
     return side.portal(
         <Suspense>
-            <Assistant />
+            <Assistant tools={side.tools} />
         </Suspense>,
     );
 }
