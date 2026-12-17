@@ -20,12 +20,6 @@ use crate::widgets::{
     ChartWidget, Function, GroupRow, OTHER, PartitionValue, TableDefaults, other, ranked, table_page,
 };
 
-/// The most parts that a screen holds.
-pub const MAX_PARTS: usize = 12;
-
-/// The most figures that a stats part holds.
-pub const MAX_FIGURES: usize = 6;
-
 /// A screen's part as its viewer sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Resolved {
@@ -97,9 +91,8 @@ pub(crate) async fn resolve<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     screen: &Screen,
 ) -> laravel::Result<(Vec<Option<Resolved>>, Faults)> {
-    let mut faults = Faults::default();
-    if screen.parts.len() > MAX_PARTS {
-        faults.add("parts", format!("A screen holds {MAX_PARTS} parts at most."));
+    let mut faults = super::bounds::faults(screen);
+    if !faults.is_empty() {
         return Ok((Vec::new(), faults));
     }
     let mut parts = Vec::with_capacity(screen.parts.len());
@@ -116,7 +109,11 @@ pub(crate) async fn resolve_part<U: PanelUser>(
     index: usize,
     query: &str,
 ) -> laravel::Result<Option<Resolved>> {
-    let Some(part) = screen.parts.get(index).filter(|_| screen.parts.len() <= MAX_PARTS) else {
+    let Some(part) = screen
+        .parts
+        .get(index)
+        .filter(|_| super::bounds::faults(screen).is_empty())
+    else {
         return Ok(None);
     };
     let mut faults = Faults::default();
@@ -148,13 +145,6 @@ async fn stats<U: PanelUser>(
     path: &str,
     faults: &mut Faults,
 ) -> laravel::Result<Option<Resolved>> {
-    if part.stats.is_empty() || part.stats.len() > MAX_FIGURES {
-        faults.add(
-            format!("{path}.stats"),
-            format!("A stats part holds 1 to {MAX_FIGURES} figures."),
-        );
-        return Ok(None);
-    }
     let (mut stats, mut figures) = (Vec::new(), Vec::new());
     for (index, stat) in part.stats.iter().enumerate() {
         let at = format!("{path}.stats[{index}]");
