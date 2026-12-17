@@ -44,8 +44,9 @@ type script struct {
 			} `json:"calls"`
 		} `json:"steps"`
 	} `json:"questions"`
-	Otherwise string `json:"otherwise"`
-	Failed    string `json:"failed"`
+	Otherwise     string `json:"otherwise"`
+	OtherwiseNone string `json:"otherwiseNone"`
+	Failed        string `json:"failed"`
 }
 
 // Scripted is the demo's provider: it answers the questions of its script
@@ -53,6 +54,8 @@ type script struct {
 // that the public demo runs without a key.
 type Scripted struct {
 	script script
+	// role is the user's, whose questions the script's fallback lists.
+	role models.Role
 }
 
 // NewScripted returns the provider of the script that the demo embeds.
@@ -180,25 +183,40 @@ func Screen(title string) (jsontext.Value, bool) {
 }
 
 func (s *Scripted) otherwise() string {
-	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(s.Questions(), ", "))
-}
-
-// Questions are the questions that the script answers.
-func (s *Scripted) Questions() []string {
-	asks := make([]string, len(s.script.Questions))
-	for i, question := range s.script.Questions {
-		asks[i] = question.Ask
+	asks := s.questionsOf(s.role)
+	if len(asks) == 0 {
+		return s.script.OtherwiseNone
 	}
 
-	return asks
+	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
+}
+
+// For is the provider that answers user, whose fallback lists the questions
+// that their role may ask.
+func (s *Scripted) For(user *models.User) *Scripted {
+	answering := *s
+	answering.role = ""
+	if user != nil {
+		answering.role = user.Role
+	}
+
+	return &answering
 }
 
 // QuestionsFor are the questions that an empty conversation suggests to
 // user, those that their role may run.
 func (s *Scripted) QuestionsFor(user *models.User) []string {
+	if user == nil {
+		return nil
+	}
+
+	return s.questionsOf(user.Role)
+}
+
+func (s *Scripted) questionsOf(role models.Role) []string {
 	var asks []string
 	for _, question := range s.script.Questions {
-		if user != nil && slices.Contains(question.Roles, user.Role) {
+		if slices.Contains(question.Roles, role) {
 			asks = append(asks, question.Ask)
 		}
 	}
