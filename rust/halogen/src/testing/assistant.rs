@@ -270,9 +270,14 @@ impl TextProvider for Scripted {
         };
         let held = reply.held;
         let text = reply.text;
+        let usage = reply.usage;
         Ok(Box::pin(laravel::stream::stream! {
             if !text.is_empty() {
                 yield laravel::Result::Ok(StepEvent::TextDelta { delta: text });
+            }
+            // The tokens count before the step ends, as a provider counts them while it writes.
+            if usage != Usage::default() {
+                yield laravel::Result::Ok(StepEvent::Usage(usage));
             }
             if held {
                 script.released.notified().await;

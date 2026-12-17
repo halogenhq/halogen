@@ -154,6 +154,37 @@ async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Applicat
     Ok(())
 }
 
+// The tokens that a provider counted before the user stopped its step count against their day, so that stopping each
+// answer spares nothing.
+#[laravel::test]
+async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::text("Ask away."),
+        Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant
+        .send("Are you there?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    let (stopped_answer, stopped) = tokio::join!(assistant.send("Write it all"), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assistant.stop().await
+    });
+    stopped.assert_no_content();
+    stopped_answer.assert_status(MessageStatus::Stopped);
+
+    assistant
+        .request_to(Method::POST, "")
+        .json(json!({ "text": "And more" }))
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
 #[laravel::test]
 async fn two_messages_at_once_give_one_run_and_a_conflict(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;

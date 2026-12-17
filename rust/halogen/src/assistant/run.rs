@@ -16,7 +16,7 @@ use super::calls::{Called, Calls};
 use super::conversation::{MessageState, metadata};
 use super::provider::{
     BoxTextProvider, ContentPart, Message, ProviderError, Role, StepEvent, StepRequest, StepResponse, TextProvider,
-    ToolCall, ToolResult,
+    ToolCall, ToolResult, Usage,
 };
 use super::steps::{Frozen, Steps};
 use super::store::{Conversations, MessageRow};
@@ -118,6 +118,8 @@ struct Working<U> {
     steps: Steps,
     saved_at: Instant,
     started: Instant,
+    // The tokens of the step that streams, as its provider last counted them.
+    going: Usage,
 }
 
 impl<U: PanelUser> Run<U> {
@@ -137,6 +139,7 @@ impl<U: PanelUser> Run<U> {
                 steps,
                 saved_at: Instant::now(),
                 started: Instant::now(),
+                going: Usage::default(),
             };
             working.replay(&parts);
             let end = match working.work(answers).await {
@@ -300,7 +303,14 @@ impl<U: PanelUser> Working<U> {
             tools = request.tools.len(),
             calls = tracing::field::Empty,
         );
-        let response = match self.stream(&request).instrument(span.clone()).await? {
+        let streamed = self.stream(&request).instrument(span.clone()).await?;
+        // A step that ends before its response spent what the provider counted of it so far, so that stopping each
+        // answer doesn't spare the budget.
+        if !matches!(streamed, Streamed::Answered(_)) {
+            let going = std::mem::take(&mut self.going);
+            self.spend(going).await?;
+        }
+        let response = match streamed {
             Streamed::Answered(response) => response,
             Streamed::Halted => return Ok(Some(self.halted().await?)),
             Streamed::TimedOut => return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[])))),
@@ -310,13 +320,7 @@ impl<U: PanelUser> Working<U> {
             }
         };
         span.record("calls", response.tool_calls.len());
-        let usage = response.usage;
-        let read = usage.input_tokens
-            + usage.cache_read_input_tokens.unwrap_or_default()
-            + usage.cache_write_input_tokens.unwrap_or_default();
-        self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, read);
-        self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
-        self.run.store.spend(&self.run.user, read + usage.output_tokens).await?;
+        self.spend(response.usage).await?;
         let calls = self.name_calls(&response.tool_calls);
         let mut content = Vec::new();
         if !response.text.is_empty() {
@@ -363,6 +367,7 @@ impl<U: PanelUser> Working<U> {
     // One call of the model, its text going out as it arrives. The step starts once the provider answers. The run's
     // time holds within the step, which a provider that keeps writing would otherwise outlast.
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
+        self.going = Usage::default();
         let beat = self.beat();
         let answering = task::timeout(self.time_left(), self.run.provider.stream_step(request));
         let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
@@ -400,14 +405,27 @@ impl<U: PanelUser> Working<U> {
                     let chunks = self.transcript.text(&delta);
                     self.emit(chunks);
                 }
+                Some(Ok(StepEvent::Usage(usage))) => self.going = usage,
                 // A call shows once the step ends, with the calls that run.
-                Some(Ok(StepEvent::ToolCall(_) | StepEvent::Usage(_))) => {}
+                Some(Ok(StepEvent::ToolCall(_))) => {}
                 Some(Ok(StepEvent::Finish(response))) => return Ok(Streamed::Answered(response)),
             }
             if !self.save(false).await? {
                 return Ok(Streamed::Halted);
             }
         }
+    }
+
+    // Counts a step's tokens on the answer's row and on the user's day. Its `input_tokens` holds every token that it
+    // read, those of a prompt cache included.
+    async fn spend(&mut self, usage: Usage) -> laravel::Result<()> {
+        self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, usage.input_tokens);
+        self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
+        let tokens = usage.input_tokens.saturating_add(usage.output_tokens);
+        if tokens == 0 {
+            return Ok(());
+        }
+        self.run.store.spend(&self.run.user, tokens).await
     }
 
     fn time_left(&self) -> Duration {
