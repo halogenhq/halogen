@@ -36,7 +36,6 @@ members = [
     "examples/shop/docs/tenancy",
     "examples/shop/docs/testing",
     "examples/shop/docs/tutorial",
-    "examples/shop/docs/upgrade",
     "examples/shop/docs/users-and-access",
     "examples/shop/docs/widgets",
 ]

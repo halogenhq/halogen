@@ -2475,16 +2475,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halogen-shop-docs-upgrade"
-version = "0.4.1"
-dependencies = [
- "halogen",
- "halogen-shop",
- "laravel-rust",
- "serde",
-]
-
-[[package]]
 name = "halogen-shop-docs-users-and-access"
 version = "0.4.1"
 dependencies = [
