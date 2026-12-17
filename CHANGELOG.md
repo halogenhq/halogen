@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A relation manager with a `join_row_form` in Rust or a `JoinRowForm` in Go edits the join row in its Edit and View modals, beside the related record's own fields. One save writes both, and the record's version covers the join row.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
