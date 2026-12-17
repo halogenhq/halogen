@@ -44,7 +44,12 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
     }
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        comment.update().status(CommentStatus::Approved).await?;
+        let lock_version = comment.lock_version + 1;
+        comment
+            .update()
+            .status(CommentStatus::Approved)
+            .lock_version(lock_version)
+            .await?;
         Ok(ActionResult::success("Comment approved."))
     }
 }
@@ -71,6 +76,11 @@ impl BulkAction<CommentResource> for ApproveSelected {
     }
 
     async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
-        comment.update().status(CommentStatus::Approved).await
+        let lock_version = comment.lock_version + 1;
+        comment
+            .update()
+            .status(CommentStatus::Approved)
+            .lock_version(lock_version)
+            .await
     }
 }

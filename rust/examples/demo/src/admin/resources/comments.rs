@@ -35,7 +35,9 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, Us
     navigation_group = Desk::Newsroom,
     navigation_sort = 2,
     record_title_attribute = Comment::author_name,
-    soft_deletes = Comment::deleted_at
+    soft_deletes = Comment::deleted_at,
+    // Two moderators work the queue at once, and an edit never undoes a colleague's decision.
+    version = Comment::lock_version
 )]
 impl halogen::ResourceHooks for CommentResource {
     /// A comment reads with its post, which its title names.
