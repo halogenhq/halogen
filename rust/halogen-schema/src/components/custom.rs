@@ -37,6 +37,29 @@ pub struct CustomField {
     pub custom: Custom,
     /// The host's own props, as the field's `Props` serializes them.
     pub props: Value,
+    /// The checks of the files that the field uploads through the panel's upload route, with the
+    /// `upload` that the renderer hands its component. None for a field that uploads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload: Option<CustomFieldUpload>,
+}
+
+/// What a host's field takes of each file that it uploads. The value names an upload by the token
+/// that the route answers, and the field's own code takes the file as the record saves.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CustomFieldUpload {
+    /// The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`,
+    /// that the file picker offers. The server checks each upload's content against them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accepted_file_types: Vec<String>,
+    /// Whether the files are images.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub image: bool,
+    /// The largest file the field takes, in kilobytes of 1,024 bytes.
+    pub max_size: Option<u32>,
+    /// The smallest file the field takes, in kilobytes of 1,024 bytes.
+    pub min_size: Option<u32>,
 }
 
 /// An entry that a component of the host's asset module renders, as [`CustomField`] is a field.

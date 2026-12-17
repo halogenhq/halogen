@@ -30,6 +30,7 @@ import {
     type UploadTarget,
 } from '@halogenhq/core';
 import type { PerSize } from '@halogenhq/core/grid';
+import { fieldUpload } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useMemo, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
@@ -44,6 +45,7 @@ import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
 
 // `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
@@ -376,9 +378,16 @@ export function HostField({
     field: FieldSnapshot;
     context: FormContext;
 }) {
+    const panel = usePanel();
     const path = (context.fieldPath ?? '') + component.name;
     const options = useMemo(() => fieldOptions(context.optionsUrl, path), [context.optionsUrl, path]);
-    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true), options };
+    const target = context.files?.target;
+    const track = context.store.trackUpload;
+    const upload = useMemo(
+        () => fieldUpload({ panelPath: panel.path, target, field: path, track }),
+        [panel.path, target, path, track],
+    );
+    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true), options, upload };
     return (
         <Field data-invalid={!!props.error}>
             <FieldHeading component={component} id={props.id} />
