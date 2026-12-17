@@ -778,6 +778,18 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
 
+    /// For each of `keys`, JSON values of the model's key, its record of `user`'s query scope when
+    /// the policy's `view` allows it, or `update` for a policy without `view`, which one `in (..)`
+    /// query reads. None for a record that they may not view, and by default.
+    fn viewable_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+        let _ = user;
+        Box::pin(async move { Ok(keys.iter().map(|_| None).collect()) })
+    }
+
     /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
     /// under the one whose key their column `parent` holds: its route key and its parent's key, read
     /// with the row locked until the write's transaction ends, so that no other save moves it while a

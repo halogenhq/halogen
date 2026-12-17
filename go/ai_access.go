@@ -27,6 +27,8 @@ type panelAI struct {
 	// none.
 	provider assistant.TextProvider
 	screens  ScreenStore
+	// The assistant's widgets, which its screens show.
+	widgets  []bind.Widget
 	tokens   *ai.AccessTokens
 	declared *ai.OAuthServer
 	oauth    *oauth.Server

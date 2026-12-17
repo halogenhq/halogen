@@ -1189,22 +1189,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         })
     }
 
-    // The title of each record of `keys` that the user may view, `None` for one that they may not, or that isn't there.
-    pub(crate) async fn viewable_titles(&self, keys: &[String]) -> Result<Vec<Option<String>>, ResourceError> {
-        let mut titles = Vec::with_capacity(keys.len());
-        for key in keys {
-            match self
-                .resource()
-                .authorization()
-                .owner(self.user, ResourcePage::View(key))
-                .await
-            {
-                Ok(owner) => titles.push(Some(self.title_of(&owner)?)),
-                Err(error) if matches!(error.status().as_u16(), 403 | 404) => titles.push(None),
-                Err(error) => return Err(error.into()),
-            }
-        }
-        Ok(titles)
+    // The title of each record of `keys`, JSON values of the model's key, that the user may view, `None` for one that they
+    // may not, or that isn't there. One query reads them.
+    pub(crate) async fn viewable_titles(&self, keys: &[Value]) -> Result<Vec<Option<String>>, ResourceError> {
+        let records = self.resource().reads().viewable_records(self.user, keys).await?;
+        Ok(records
+            .iter()
+            .map(|record| record.as_ref().map(|record| self.title_of(record)).transpose())
+            .collect::<laravel::Result<_>>()?)
     }
 
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {

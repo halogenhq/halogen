@@ -1,12 +1,14 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -126,9 +128,7 @@ func (b *toolbox) resolvePart(r *web.Request, part schema.ScreenPart) resolvedPa
 	case part.Record != nil:
 		return b.resolveRecord(r, *part.Record)
 	case part.Widget != nil:
-		var faults validation.Errors
-		faults.Add("widget", fmt.Sprintf("No widget `%s` is offered to you.", part.Widget.Widget))
-		return resolvedPart{view: schema.ScreenPartView{Type: schema.ScreenPartKindWidget, Heading: part.Widget.Heading, Width: part.Widget.Width}, faults: faults}
+		return b.resolveWidget(r, *part.Widget)
 	}
 	var faults validation.Errors
 	faults.Add("type", "A part is a table, stats, a chart, a record, a widget or a text.")
@@ -155,6 +155,17 @@ func (b *toolbox) reached(r *web.Request, slug string, parent *schema.RecordKey,
 	}
 
 	return e, faults
+}
+
+// relatedResource is the resource of the related model's records as get-record reaches it, whose records that the user may see
+// name a chart's groups by a relation.
+func (b *toolbox) relatedResource(r *web.Request, model reflect.Type) (exposed, error) {
+	res, ok := b.panel.resourceOf(model)
+	if !ok || res.parent() != nil {
+		return exposed{}, newToolError("invalid", "These records relate none that you may read.")
+	}
+
+	return b.target(r, res.labels.Slug, nil, bind.OperationRead, "")
 }
 
 // screenQuery is a part's query as list-records takes it.
@@ -292,7 +303,7 @@ func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolved
 				resolved.faults.Add(at+".date", "`days` counts back from a date column: name it in `date`.")
 			}
 		}
-		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked)
+		compute, faults, err := e.aggregating(r, screenQuery(stat.Read, stat.Search, stat.Filters, nil, nil, nil), asked, b.relatedResource)
 		if err != nil {
 			resolved.faults.Add(at+".resource", err.Error())
 			continue
@@ -355,7 +366,7 @@ func (b *toolbox) resolveChart(r *web.Request, part schema.ScreenChart) resolved
 			asked.last = *part.Last
 		}
 	}
-	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked)
+	compute, faults, err := e.aggregating(r, screenQuery(part.Read, part.Search, part.Filters, nil, nil, nil), asked, b.relatedResource)
 	if err != nil {
 		resolved.faults.Add("resource", err.Error())
 	}
@@ -425,4 +436,71 @@ func (b *toolbox) resolveRecord(r *web.Request, part schema.ScreenRecord) resolv
 	}
 
 	return resolved
+}
+
+// resolveWidget is a widget that the assistant offers, which the user sees, with the values of its own filters.
+func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolvedPart {
+	p := b.panel
+	resolved := resolvedPart{view: schema.ScreenPartView{Type: schema.ScreenPartKindWidget, Heading: part.Heading, Width: part.Width}}
+	index := slices.IndexFunc(p.ai.widgets, func(widget bind.Widget) bool { return widget.Name == part.Widget })
+	visible := false
+	if index >= 0 {
+		var err error
+		if visible, err = p.canViewWidget(r, p.ai.widgets[index]); err != nil && web.StatusOf(err) >= http.StatusInternalServerError {
+			r.Report(err)
+		}
+	}
+	if !visible {
+		resolved.faults.Add("widget", fmt.Sprintf("No widget `%s` is offered to you.", part.Widget))
+		return resolved
+	}
+	widget := p.ai.widgets[index]
+	filters, fault := widgetFilters(widget, part.Filters)
+	if fault != "" {
+		resolved.faults.Add("filters", fault)
+		return resolved
+	}
+	run := bind.WidgetRun{Filters: filters, Query: url.Values{}, Scope: p.scopeWidgetQuery}
+	resolved.view.Component = new(widget.Component)
+	if resolved.view.Heading == nil {
+		if heading := widget.Heading(r, run); heading != "" {
+			resolved.view.Heading = &heading
+		}
+	}
+	resolved.data = func(r *web.Request) (schema.ScreenPartData, error) {
+		run := run
+		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
+			return p.tableData(r.WithContext(ctx), model, defaults)
+		}
+		data, err := p.widgetData(r, widget, run)
+		if err != nil {
+			return schema.ScreenPartData{}, err
+		}
+		return schema.ScreenPartData{Widget: &schema.ScreenWidgetData{Data: data}}, nil
+	}
+
+	return resolved
+}
+
+// widgetFilters are filters as the widget reads them, a pointer to its own type, or nil for a widget that reads none,
+// or the fault that keeps it from them.
+func widgetFilters(widget bind.Widget, filters map[string]jsontext.Value) (any, string) {
+	if widget.Filters == nil || widget.Filters == reflect.TypeFor[struct{}]() {
+		if len(filters) > 0 {
+			return nil, fmt.Sprintf("The widget `%s` takes no filters.", widget.Name)
+		}
+		return nil, ""
+	}
+	read := reflect.New(widget.Filters)
+	if len(filters) > 0 {
+		encoded, err := json.Marshal(filters)
+		if err == nil {
+			err = json.Unmarshal(encoded, read.Interface(), json.RejectUnknownMembers(true))
+		}
+		if err != nil {
+			return nil, fmt.Sprintf("The widget `%s` reads none of these filters, or not of these values.", widget.Name)
+		}
+	}
+
+	return read.Interface(), ""
 }

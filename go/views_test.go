@@ -78,6 +78,8 @@ func TestTheFirstPagePrefetchesThePanelsOtherPages(t *testing.T) {
 		"assets/Resources-View.js",
 		"assets/Resources-Related.js",
 		"assets/Activity-Index.js",
+		"assets/Screens-Index.js",
+		"assets/Screens-Show.js",
 	}
 	if got := linked(body, `rel="prefetch" as="script"`); !slices.Equal(got, want) {
 		t.Errorf("the login page prefetches %v, not %v", got, want)

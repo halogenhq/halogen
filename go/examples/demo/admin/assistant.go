@@ -18,6 +18,10 @@ import (
 // assistant.
 var Conversations = assistant.NewConversations("halogen_conversations")
 
+// Screens keeps the screens that the staff save from the assistant's
+// answers, which editors share with the newsroom.
+var Screens = assistant.NewScreens("halogen_screens")
+
 // The questions that the public demo's assistant answers without a model, a
 // copy of conformance/assistant/script.json, which both Forges answer alike.
 //
