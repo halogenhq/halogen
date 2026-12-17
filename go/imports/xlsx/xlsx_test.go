@@ -1,4 +1,4 @@
-package imports
+package xlsx
 
 import (
 	"errors"
@@ -14,7 +14,9 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-var uncapped = caps{rows: math.MaxInt, columns: math.MaxInt, cellBytes: math.MaxInt}
+func uncapped(unpacked int64) bind.ImportLimits {
+	return bind.ImportLimits{Rows: math.MaxInt, Columns: math.MaxInt, CellBytes: math.MaxInt, Unpacked: unpacked}
+}
 
 // write fills the first of two sheets.
 func workbook(t *testing.T, write func(file *excelize.File, sheet string)) []byte {
@@ -72,7 +74,7 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 		set(t, file, sheet, "B4", 2.5)
 		set(t, file, sheet, "D4", true)
 	})
-	got, err := readWorkbook(data, uncapped, math.MaxInt64)
+	got, err := Reader{}.ReadWorkbook(data, uncapped(math.MaxInt64))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,14 +85,14 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 }
 
 func TestASheetIsRefusedAtTheFirstCapThatItReaches(t *testing.T) {
-	limits := caps{rows: 1, columns: 2, cellBytes: 4}
+	limits := bind.ImportLimits{Rows: 1, Columns: 2, CellBytes: 4, Unpacked: math.MaxInt64}
 	wide := workbook(t, func(file *excelize.File, sheet string) { set(t, file, sheet, "C1", "C") })
-	_, err := readWorkbook(wide, limits, math.MaxInt64)
+	_, err := Reader{}.ReadWorkbook(wide, limits)
 	if got := refusalOf(t, err); got.Reason != "too_many_columns" {
 		t.Errorf("a wide sheet is refused as %s", got.Reason)
 	}
 	long := workbook(t, func(file *excelize.File, sheet string) { set(t, file, sheet, "A1", "Email") })
-	_, err = readWorkbook(long, limits, math.MaxInt64)
+	_, err = Reader{}.ReadWorkbook(long, limits)
 	if got := refusalOf(t, err); got.Reason != "cell_too_long" || got.Row != 1 {
 		t.Errorf("a long cell is refused as %s in row %d", got.Reason, got.Row)
 	}
@@ -98,11 +100,11 @@ func TestASheetIsRefusedAtTheFirstCapThatItReaches(t *testing.T) {
 		set(t, file, sheet, "A1", "A")
 		set(t, file, sheet, "A2", "B")
 	})
-	_, err = readWorkbook(tall, limits, math.MaxInt64)
+	_, err = Reader{}.ReadWorkbook(tall, limits)
 	if got := refusalOf(t, err); got.Reason != "too_many_rows" {
 		t.Errorf("a tall sheet is refused as %s", got.Reason)
 	}
-	_, err = readWorkbook([]byte("not a workbook"), limits, math.MaxInt64)
+	_, err = Reader{}.ReadWorkbook([]byte("not a workbook"), limits)
 	if got := refusalOf(t, err); got.Reason != "unreadable" {
 		t.Errorf("a file that isn't a workbook is refused as %s", got.Reason)
 	}
@@ -117,28 +119,12 @@ func TestAWorkbookWhoseSharedStringsUnpackPastTheCapIsRefusedBeforeTheyAreRead(t
 	if len(data) >= 64<<10 {
 		t.Fatalf("the workbook packs %d bytes", len(data))
 	}
-	_, err := readWorkbook(data, uncapped, 128<<10)
+	_, err := Reader{}.ReadWorkbook(data, uncapped(128<<10))
 	if got := refusalOf(t, err); got.Reason != "too_large_unpacked" {
 		t.Errorf("the workbook is refused as %s", got.Reason)
 	}
-	rows, err := readWorkbook(data, uncapped, math.MaxInt64)
+	rows, err := Reader{}.ReadWorkbook(data, uncapped(math.MaxInt64))
 	if err != nil || len(rows) != 8 {
 		t.Errorf("the workbook reads %d rows, %v", len(rows), err)
-	}
-}
-
-func TestAWorkbookIsReadPastItsHeaderOffsetWithinTheImportsBytes(t *testing.T) {
-	data := workbook(t, func(file *excelize.File, sheet string) {
-		set(t, file, sheet, "A1", "Meetup sign-ups")
-		set(t, file, sheet, "A2", "Email")
-		set(t, file, sheet, "A3", "mai@example.com")
-	})
-	got, err := read(data, 1, uncapped, maxBytes)
-	if want := [][]string{{"Email"}, {"mai@example.com"}}; err != nil || !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("rows = %q, %v, want %q", got, err, want)
-	}
-	_, err = read(data, 0, uncapped, int64(len(data)-1))
-	if got := refusalOf(t, err); got.Reason != "too_large" {
-		t.Errorf("a workbook past the import's bytes is refused as %s", got.Reason)
 	}
 }
