@@ -22,7 +22,7 @@ type parcel struct {
 	Carrier *carrier       `json:"carrier,omitzero"`
 	Stops   []carrier      `json:"stops,omitzero"`
 	Agents  []*carrier     `json:"agents,omitempty"`
-	Quoted  string         `json:"'the \"size\"',omitzero"`
+	Escaped string         `json:"the\tsize,omitzero"`
 }
 
 func sent() *parcel {
@@ -146,8 +146,8 @@ func TestTheColumnsOfOneRelationshipReadTogetherAndBesideTheWholeOfIt(t *testing
 	}
 }
 
-func TestAnAttributeWhoseNameHoldsQuotesReadsByIt(t *testing.T) {
-	if got, err := wire.NewWriter().Attribute(&parcel{Quoted: "S"}, `the "size"`); err != nil || string(got) != `"S"` {
+func TestAnAttributeWhoseNameIsEscapedReadsByIt(t *testing.T) {
+	if got, err := wire.NewWriter().Attribute(&parcel{Escaped: "S"}, "the\tsize"); err != nil || string(got) != `"S"` {
 		t.Errorf("the size is %s, %v", got, err)
 	}
 }
