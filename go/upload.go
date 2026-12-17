@@ -418,19 +418,34 @@ func (pg *resourcePages) storeModalFiles(r *web.Request, action *bind.Action, in
 	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
-func (r *resource) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
-	if len(r.list.Images) == 0 {
+// A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.
+func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.Records) error {
+	if len(pg.resource.list.Images) == 0 {
 		return nil
 	}
-	rows := recordRows(*records)
+	readable := map[string]bool{}
 	for _, row := range rows {
-		mayView := slices.Contains(can[keyOf(row[r.routeKey])], schema.RecordAbilityView)
+		key, err := pg.resource.routeKeyOf(row)
+		if err != nil {
+			return err
+		}
+		if readable[key], err = isAllowed(pg.authorize(r, schema.RecordAbilityView, row)); err != nil {
+			return err
+		}
+	}
+
+	return pg.resource.imageURLs(r, records, readable)
+}
+
+func (r *resource) imageURLs(ctx context.Context, records *schema.Records, readable map[string]bool) error {
+	for _, row := range recordRows(*records) {
+		mayRead := readable[keyOf(row[r.routeKey])]
 		for _, image := range r.list.Images {
 			value, ok := row[image.Name]
 			if !ok {
 				continue
 			}
-			if !image.Storage.IsPublic() && !mayView {
+			if !image.Storage.IsPublic() && !mayRead {
 				row[image.Name] = jsontext.Value("null")
 				continue
 			}
@@ -461,8 +476,4 @@ func (r *resource) imageURLs(ctx context.Context, records *schema.Records, can s
 	}
 
 	return nil
-}
-
-func (pg *resourcePages) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
-	return pg.resource.imageURLs(ctx, records, can)
 }

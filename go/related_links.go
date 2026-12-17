@@ -18,7 +18,7 @@ import (
 func (r *resource) openURL(ctx context.Context, record any) (string, error) {
 	verb := "edit"
 	if r.policy.view != nil && !r.simple {
-		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
+		allowed, err := isAllowed(r.authorizeViewPage(ctx, record))
 		if err != nil {
 			return "", err
 		}
