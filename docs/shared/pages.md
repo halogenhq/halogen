@@ -36,13 +36,13 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
 | `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `tenantOptions`, `selectedTenants`, `isStepUp` |
 | `Halogen/Screens/Index` | `screens` |
-| `Halogen/Screens/Show` | `view` |
+| `Halogen/Screens/Show` | `view`, and `saved` or `source` |
 
 ## Shared props
 
 `panel` and `auth` are required on a full shared-props object. `auth.user` is required and nullable. A guest receives `{"user": null}`; a member's user has required `id`, `name`, `email` and `avatarUrl`. Email and avatar URL are nullable. The object contains no other model attributes.
 
-The panel includes required `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
+The panel includes required `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape. `assistant` is present when the user may open the panel's assistant, with its `conversationsUrl`, the `screensUrl` of a panel that keeps screens, whether the user may share them, and the empty conversation's description, suggestions and key bindings: the [assistant protocol](assistant-protocol.md) uses them. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
 
 A member's `navigation`, `creatableResources` and `userMenu` are once props, each under a key that hashes its contents. The browser keeps them across visits, and a visit from a page that has one leaves it out until what it holds changes, as with another role, tenant or locale. Every instance of a deploy gives the same contents the same key. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
 
@@ -351,6 +351,20 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `selectedTenants` | Optional | The keys of the tenants that the user limited the client to before, which the page starts with, or none for a client that works wherever the user does. |
 | `tenantOptions` | Optional | The user's tenants, which the client works in all of, and in those that the user joins later, unless the user picks some. None in a panel without tenants. |
 | `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources, tenants }`. |
+
+### Screens Index
+
+| Prop | Presence | Meaning |
+|---|---|---|
+| `screens` | Required | The screens of the panel and tenant that the user may open: their own first, then those that others share, each in title order. Each `SavedScreen` names its `id`, `title`, `url` and `updatedAt`, and its `description`, `isOwn`, `owner`, `pinned` and `shared`. |
+
+### Screens Show
+
+| Prop | Presence | Meaning |
+|---|---|---|
+| `view` | Required | The screen as the viewer sees it: its `title`, `description` and `url`, and its parts in order. Each part has its `type` and `width`, and a `heading`, a `dataUrl` that answers its `ScreenPartData`, a table's `listUrl`, a host widget's `component`, or the `text` of a text or of a `notice` that stands in for a part that the viewer can't read. |
+| `saved` | Optional | What the panel keeps of a saved screen, as `SavedScreen`. Absent for a screen of a conversation. |
+| `source` | Optional | The conversation and the call that composed a screen that nobody saved, which a save names. Absent for a saved one. |
 
 ### Record view
 
