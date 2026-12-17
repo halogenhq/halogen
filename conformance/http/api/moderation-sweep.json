@@ -1,0 +1,144 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's hourly script approves two pending comments in one call on her personal access token, and hears what it did with each. The queue keeps its pending comments under a tab, so a selection that filters by status names what it doesn't take by its JSON Pointer, as does a tab that the list lacks. Her token that reads alone runs nothing, whatever she may do in the panel, and the comments that it names stay as they are.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Hourly sweep",
+                    "scopes": ["read", "actions"],
+                    "resources": ["comments"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "sweep" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Comment report", "scopes": ["read"], "resources": ["comments"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "report" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": { "read": "pending" },
+                "headers": { "authorization": "Bearer {report}" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "cache-control": "private, no-cache" },
+                "json": { "data": "$any", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "query": { "read": "archive" },
+                "headers": { "authorization": "Bearer {report}" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {report}" },
+                "json": { "selection": { "keys": ["1", "2"] } }
+            },
+            "response": { "status": 403, "headers": { "content-type": "application/problem+json", "www-authenticate": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "filters": { "status": "pending" } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/filters/status" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 40, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "keys": ["1", "2"] } }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": null,
+                    "records": [
+                        { "key": "1", "outcome": "succeeded", "$etc": true },
+                        { "key": "2", "outcome": "succeeded", "$etc": true }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 38, "spam": 10 }, "$etc": true }
+            }
+        }
+    ]
+}

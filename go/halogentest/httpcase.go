@@ -373,7 +373,7 @@ func (r *request) build(root string, last *page, renderer string, captured map[s
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
-	target := atRoot(root, strings.ReplaceAll(r.Path, "{renderer}", renderer))
+	target := atRoot(root, strings.ReplaceAll(filled(r.Path, captured), "{renderer}", renderer))
 	if len(r.Query) > 0 {
 		query := url.Values{}
 		for key, value := range r.Query {
@@ -385,7 +385,12 @@ func (r *request) build(root string, last *page, renderer string, captured map[s
 	contentType := ""
 	switch {
 	case r.JSON != nil:
-		body.Write(r.JSON)
+		kept := make(map[string]string, len(captured))
+		for name, text := range captured {
+			inQuotes := encode(text)
+			kept[name] = inQuotes[1 : len(inQuotes)-1]
+		}
+		body.WriteString(filled(string(r.JSON), kept))
 		contentType = "application/json"
 	case len(r.Files) > 0:
 		form := multipart.NewWriter(&body)
@@ -460,10 +465,7 @@ func (r *request) build(root string, last *page, renderer string, captured map[s
 		}
 	}
 	for name, value := range r.Headers {
-		for kept, text := range captured {
-			value = strings.ReplaceAll(value, "{"+kept+"}", text)
-		}
-		request.Header.Set(name, value)
+		request.Header.Set(name, filled(value, captured))
 	}
 
 	return request, nil
@@ -552,6 +554,7 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			problems = append(problems, fmt.Sprintf("the header %s is missing", name))
 		default:
 			match(want, response.Header.Get(name), name, &problems)
+			capture(want, response.Header.Get(name), captured)
 		}
 	}
 	if e.Redirect != nil {

@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
 - Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
 - Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
+- `halogen::testing::HttpCases` and `halogentest.HTTPCases` keep a response's header with `$capture`, and send a captured text in a step's path and JSON body too.
 
 ### Changed
 
