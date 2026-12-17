@@ -603,11 +603,11 @@ func (c *SelectConstraint) Label[T i18n.Words](label T) *SelectConstraint {
 	return c
 }
 
-// Options sets the choices, in the order they show. Only these values
-// constrain the list.
-func (c *SelectConstraint) Options(options ...schema.SelectOption) *SelectConstraint {
-	c.options = options
-	c.optionKeys = nil
+// Options sets the choices, in the order they show, as
+// form.Option("draft", "Draft") gives each. Only these values constrain the
+// list.
+func (c *SelectConstraint) Options(options ...form.SelectOption) *SelectConstraint {
+	c.options, c.optionKeys = shownOptions(options)
 
 	return c
 }
@@ -616,9 +616,7 @@ func (c *SelectConstraint) Options(options ...schema.SelectOption) *SelectConstr
 // labelled by their Label method: words, or a catalog's label, which reads
 // in the request's locale, as a select filter's EnumOptions does.
 func (c *SelectConstraint) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
-	c.options, c.optionKeys = enumOptions[E, T](values)
-
-	return c
+	return c.Options(enumOptions[E, T](values)...)
 }
 
 func (c *SelectConstraint) requestOptions() messages.Labels { return c.optionKeys }

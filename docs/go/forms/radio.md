@@ -28,7 +28,7 @@ Shop shows delivery times below the names of the shipping methods.
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.Options) | `...schema.SelectOption` | List values and labels. |
+| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.Options) | `...form.SelectOption` | List values and labels. |
 | [Enum choices](#enum_options) | [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.EnumOptions) | `...E` | Read labels from typed values. |
 | [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.Boolean) | None | Offer Yes and No. |
 | [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#Radio.Default) | A value of the column's type | Start a create with a fixed value. |

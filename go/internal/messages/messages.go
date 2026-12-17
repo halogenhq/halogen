@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/lang"
 	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/schema"
 )
 
 var pluralCategories = []string{"zero", "one", "two", "few", "many", "other"}
@@ -222,6 +223,12 @@ func (l *Labels) Add(value string, label i18n.Label) string {
 	(*l)[value] = label
 
 	return label.Message(context.Background())
+}
+
+// Option returns the option that writes value and shows label as it reads
+// at boot, and keeps label when a catalog gives it.
+func (l *Labels) Option(value string, label i18n.Label) schema.SelectOption {
+	return schema.SelectOption{Value: value, Label: l.Add(value, label)}
 }
 
 // Messages returns the function that reads each label in a request's

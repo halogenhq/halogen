@@ -53,8 +53,8 @@ func (t *ToggleButtons) Multiple() *ToggleButtons {
 }
 
 // Options sets the options, in the order the buttons show them.
-func (t *ToggleButtons) Options(options ...schema.SelectOption) *ToggleButtons {
-	t.options = append(t.options, options...)
+func (t *ToggleButtons) Options(options ...SelectOption) *ToggleButtons {
+	t.options = append(t.options, shownOptions(options, &t.optionKeys)...)
 
 	return t
 }

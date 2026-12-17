@@ -348,11 +348,11 @@ func (c channel) Label() i18n.Label {
 	return channels.Label(c)
 }
 
-func TestEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
 			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]string{"sms": "To a phone."}),
-			form.NewCheckboxList(&i.Channels).EnumOptions(channelEmail, channelSMS),
+			form.NewCheckboxList(&i.Channels).Options(form.Option("email", channels.Label(channelEmail)), form.Option("sms", channels.Label(channelSMS))),
 		)
 	})
 	labels := func(at bind.Form, i int) []string {

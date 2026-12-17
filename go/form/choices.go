@@ -35,9 +35,7 @@ type choices struct {
 // label, and keeps a catalog's label in keys for each request to read in its
 // locale.
 func enumOption[E Labeled[T], T i18n.Words](value E, keys *messages.Labels) schema.SelectOption {
-	text := fmt.Sprint(value)
-
-	return Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
+	return keys.Option(fmt.Sprint(value), i18n.LabelOf(value.Label()))
 }
 
 func (c *choices) optionLabels() messages.Labels {

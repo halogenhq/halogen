@@ -227,7 +227,7 @@ func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, k
 		if label == "" {
 			label = bind.Field{Column: of.Name}.Label()
 		}
-		morph.Types, options = append(morph.Types, of), append(options, Option(of.Name, label))
+		morph.Types, options = append(morph.Types, of), append(options, schema.SelectOption{Value: of.Name, Label: label})
 	}
 
 	return morph, options, errors.Join(problems...)

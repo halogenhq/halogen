@@ -544,10 +544,13 @@ func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
-func TestASelectConstraintsEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+func TestASelectConstraintsOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
-			table.NewQueryBuilder().Constraints(table.NewSelectConstraint(&s.Status).EnumOptions(stageDraft, stageReview)),
+			table.NewQueryBuilder().Constraints(
+				table.NewSelectConstraint(&s.Status).EnumOptions(stageDraft),
+				table.NewSelectConstraint(&s.Title).Options(form.Option("review", stageReview.Label()), form.Option("live", "Live")),
+			),
 		)
 	})
 	if err != nil {
@@ -563,15 +566,17 @@ func TestASelectConstraintsEnumOptionsFromACatalogReadInEachRequest(t *testing.T
 			t.Fatal(err)
 		}
 		var words []string
-		for _, option := range constraints[0].Options {
-			words = append(words, option.Value+": "+option.Label)
+		for _, constraint := range constraints {
+			for _, option := range constraint.Options {
+				words = append(words, option.Value+": "+option.Label)
+			}
 		}
 		return words
 	}
-	if got := options("vi"); !slices.Equal(got, []string{"draft: Bản nháp", "review: Đang duyệt"}) {
+	if got := options("vi"); !slices.Equal(got, []string{"draft: Bản nháp", "review: Đang duyệt", "live: Live"}) {
 		t.Errorf("the options in vi are %q", got)
 	}
-	if got := options("en"); !slices.Equal(got, []string{"draft: Draft", "review: In review"}) {
+	if got := options("en"); !slices.Equal(got, []string{"draft: Draft", "review: In review", "live: Live"}) {
 		t.Errorf("the options in en are %q", got)
 	}
 }

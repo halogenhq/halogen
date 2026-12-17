@@ -32,13 +32,14 @@ use crate::models::{
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
-const LANGUAGES: [(&str, &str); 6] = [
-    ("vi", "Vietnamese"),
-    ("en", "English"),
-    ("zh", "Chinese"),
-    ("ja", "Japanese"),
-    ("ko", "Korean"),
-    ("fr", "French"),
+/// The languages that meetups are held in, by their codes, named from the staff's catalog.
+const LANGUAGES: [(&str, Records); 6] = [
+    ("vi", Records::Vietnamese),
+    ("en", Records::English),
+    ("zh", Records::Chinese),
+    ("ja", Records::Japanese),
+    ("ko", Records::Korean),
+    ("fr", Records::French),
 ];
 
 /// The "Near a place" filter's form: a pin on the map, and how far around it the organizer looks.

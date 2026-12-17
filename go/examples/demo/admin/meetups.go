@@ -24,13 +24,19 @@ import (
 // Meetups run on Hanoi time, whatever the organiser's own zone.
 const meetupZone = "Asia/Ho_Chi_Minh"
 
-var meetupLanguages = []schema.SelectOption{
-	form.Option("vi", "Vietnamese"),
-	form.Option("en", "English"),
-	form.Option("zh", "Chinese"),
-	form.Option("ja", "Japanese"),
-	form.Option("ko", "Korean"),
-	form.Option("fr", "French"),
+// The languages that meetups are held in, by their codes, named from the
+// staff's catalog.
+var meetupLanguages = []form.SelectOption{
+	languageOption("vi"),
+	languageOption("en"),
+	languageOption("zh"),
+	languageOption("ja"),
+	languageOption("ko"),
+	languageOption("fr"),
+}
+
+func languageOption(code string) form.SelectOption {
+	return form.Option(code, models.Records.Label("meetups.languages."+code))
 }
 
 // Meetups is the magazine's talks, workshops and socials, at a venue or

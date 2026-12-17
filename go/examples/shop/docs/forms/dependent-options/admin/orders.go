@@ -35,7 +35,7 @@ func shippingMethods(_ context.Context, parents []string) ([]schema.SelectOption
 	}
 	options := make([]schema.SelectOption, len(methods))
 	for i, method := range methods {
-		options[i] = form.Option(string(method), method.Label())
+		options[i] = schema.SelectOption{Value: string(method), Label: method.Label()}
 	}
 
 	return options, nil

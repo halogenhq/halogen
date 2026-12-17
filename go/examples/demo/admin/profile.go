@@ -55,7 +55,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
 					form.NewRadio(&p.Locale).
 						Label("Language").
-						Options(schema.SelectOption{Value: "en", Label: "English"}, schema.SelectOption{Value: "vi", Label: "Tiếng Việt"}).
+						Options(form.Option("en", "English"), form.Option("vi", "Tiếng Việt")).
 						Required().
 						Inline(),
 				),

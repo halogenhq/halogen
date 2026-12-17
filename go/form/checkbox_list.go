@@ -63,8 +63,8 @@ func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *Che
 }
 
 // Options sets the options, in the order the list shows them.
-func (c *CheckboxList) Options(options ...schema.SelectOption) *CheckboxList {
-	c.options = append(c.options, options...)
+func (c *CheckboxList) Options(options ...SelectOption) *CheckboxList {
+	c.options = append(c.options, shownOptions(options, &c.optionKeys)...)
 
 	return c
 }

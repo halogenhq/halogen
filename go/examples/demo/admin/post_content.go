@@ -64,7 +64,7 @@ func renderMeetupCard(ctx context.Context, card *MeetupCard) (string, error) {
 	return string(html), err
 }
 
-func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
+func upcomingMeetups(ctx context.Context) ([]form.SelectOption, error) {
 	meetups, err := model.Query[models.Meetup]().
 		WhereGe("starts_at", time.Now()).
 		WhereNull("cancelled_at").
@@ -73,9 +73,9 @@ func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
 	if err != nil {
 		return nil, err
 	}
-	options := make([]schema.SelectOption, 0, len(meetups))
+	options := make([]form.SelectOption, 0, len(meetups))
 	for _, meetup := range meetups {
-		options = append(options, schema.SelectOption{Value: strconv.FormatInt(meetup.ID, 10), Label: meetup.Title})
+		options = append(options, form.Option(strconv.FormatInt(meetup.ID, 10), meetup.Title))
 	}
 
 	return options, nil

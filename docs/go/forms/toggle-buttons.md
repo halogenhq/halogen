@@ -28,7 +28,7 @@ Shop joins the product states into a single control. Color and icon identify the
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...schema.SelectOption`, or `...E` | Supply ordered choices. |
+| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...form.SelectOption`, or `...E` | Supply ordered choices. |
 | [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Boolean) | None | Offer Yes and No. |
 | [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Default) | A value of the column's type | Start a create with a fixed value. |
 | [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DefaultFunc) | `func(context.Context) (V, error)` | Choose a value for the request. |
@@ -52,7 +52,7 @@ Choose values that match the column or the items of its list. Each button sends 
 
 ### Declared choices [#options-1]
 
-`Options` takes `form.Option` pairs, and `EnumOptions` values that implement `form.Labeled`. The boot refuses duplicate values and values that the column can't hold.
+`Options` takes `form.Option` pairs, whose label is words or a catalog's label, and `EnumOptions` values that implement `form.Labeled`. The boot refuses duplicate values and values that the column can't hold.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/3]{meta='title="admin/products.go"'}
 

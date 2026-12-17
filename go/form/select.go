@@ -20,9 +20,33 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Option returns a select's option, which writes value and shows label.
-func Option(value, label string) schema.SelectOption {
-	return schema.SelectOption{Value: value, Label: label}
+// SelectOption is an option that a choice field, a select column, a select
+// filter or a select constraint offers, as Option gives it. A function that
+// finds options for a request, such as OptionsFunc's, returns a
+// schema.SelectOption, whose words it reads in the request's locale itself.
+type SelectOption struct {
+	// Value is the text that the option writes.
+	Value string
+	// Label is what the option shows: words, or a catalog's label, which
+	// reads in the request's locale.
+	Label i18n.Label
+}
+
+// Option returns the option that writes value and shows label, words or a
+// catalog's label, which reads in the request's locale.
+func Option[T i18n.Words](value string, label T) SelectOption {
+	return SelectOption{Value: value, Label: i18n.LabelOf(label)}
+}
+
+// shownOptions returns options as they read at boot, and keeps a catalog's
+// labels in keys for each request to read in its locale.
+func shownOptions(options []SelectOption, keys *messages.Labels) []schema.SelectOption {
+	shown := make([]schema.SelectOption, len(options))
+	for i, option := range options {
+		shown[i] = keys.Option(option.Value, option.Label)
+	}
+
+	return shown
 }
 
 // OptionGroup is a group of a select's options under a heading, which
@@ -37,8 +61,11 @@ type OptionGroup struct {
 // which reads in the request's locale:
 //
 //	form.NewOptionGroup(catalog.Label("levels.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate)
-func NewOptionGroup[T i18n.Words](label T, options ...schema.SelectOption) *OptionGroup {
-	return &OptionGroup{label: i18n.LabelOf(label), options: slices.Clone(options)}
+func NewOptionGroup[T i18n.Words](label T, options ...SelectOption) *OptionGroup {
+	g := &OptionGroup{label: i18n.LabelOf(label)}
+	g.options = shownOptions(options, &g.keys)
+
+	return g
 }
 
 // EnumOptions adds values, such as constants of an enum type, labelled by
@@ -160,8 +187,8 @@ func NewSelect[V any](field *V) *Select {
 }
 
 // Options sets the options, in the order the select shows them.
-func (s *Select) Options(options ...schema.SelectOption) *Select {
-	s.options = append(s.options, options...)
+func (s *Select) Options(options ...SelectOption) *Select {
+	s.options = append(s.options, shownOptions(options, &s.optionKeys)...)
 
 	return s
 }

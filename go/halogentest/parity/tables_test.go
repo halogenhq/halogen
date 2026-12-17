@@ -139,7 +139,7 @@ func filters(t testing.TB) []conformance.Parts {
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			rust := func(context.Context, string) ([]schema.SelectOption, error) {
-				return []schema.SelectOption{form.Option("rust", "Rust")}, nil
+				return []schema.SelectOption{{Value: "rust", Label: "Rust"}}, nil
 			}
 			return table.New(table.NewTextColumn(&p.Title)).
 				Filters(

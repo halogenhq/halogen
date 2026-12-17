@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The kinds and levels of meetups, the headings that group the levels and where readers subscribed read the magazine's catalog, so a moderator who reads Vietnamese finds them in it, in the form, the infolist, the table and the segment's rules, and an administrator in English. The values stay the same ones, in the same order.",
+    "description": "The kinds, levels and languages of meetups, the headings that group the levels and where readers subscribed read the magazine's catalog, so a moderator who reads Vietnamese finds them in it, in the form, the infolist, the table and the segment's rules, and an administrator in English. The values stay the same ones, in the same order.",
     "persona": "moderator",
     "steps": [
         {
@@ -42,6 +42,19 @@
                                                     { "value": "masterclass", "label": "Lớp chuyên gia" }
                                                 ]
                                             }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "languages",
+                                        "component": "Select",
+                                        "options": [
+                                            { "value": "vi", "label": "Tiếng Việt" },
+                                            { "value": "en", "label": "Tiếng Anh" },
+                                            { "value": "zh", "label": "Tiếng Trung" },
+                                            { "value": "ja", "label": "Tiếng Nhật" },
+                                            { "value": "ko", "label": "Tiếng Hàn" },
+                                            { "value": "fr", "label": "Tiếng Pháp" }
                                         ],
                                         "$etc": true
                                     }
@@ -195,6 +208,19 @@
                                                     { "value": "masterclass", "label": "Masterclass" }
                                                 ]
                                             }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "languages",
+                                        "component": "Select",
+                                        "options": [
+                                            { "value": "vi", "label": "Vietnamese" },
+                                            { "value": "en", "label": "English" },
+                                            { "value": "zh", "label": "Chinese" },
+                                            { "value": "ja", "label": "Japanese" },
+                                            { "value": "ko", "label": "Korean" },
+                                            { "value": "fr", "label": "French" }
                                         ],
                                         "$etc": true
                                     }

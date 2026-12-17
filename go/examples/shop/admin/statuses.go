@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -13,15 +12,6 @@ type status interface {
 	Label() string
 	Color() schema.Color
 	Icon() schema.Icon
-}
-
-func statusOptions[S status](statuses []S) []schema.SelectOption {
-	options := make([]schema.SelectOption, 0, len(statuses))
-	for _, s := range statuses {
-		options = append(options, form.Option(string(s), s.Label()))
-	}
-
-	return options
 }
 
 func statusLabels[S status](statuses []S) []i18n.ValueLabel {

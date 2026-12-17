@@ -37,8 +37,8 @@ func NewRadio[V any](field *V) *Radio {
 }
 
 // Options sets the options, in the order the radio shows them.
-func (r *Radio) Options(options ...schema.SelectOption) *Radio {
-	r.options = append(r.options, options...)
+func (r *Radio) Options(options ...SelectOption) *Radio {
+	r.options = append(r.options, shownOptions(options, &r.optionKeys)...)
 
 	return r
 }

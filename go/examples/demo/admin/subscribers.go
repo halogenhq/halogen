@@ -153,9 +153,7 @@ func Subscribers() *Resource[models.Subscriber] {
 						table.NewTextConstraint(&s.FirstName),
 						table.NewTextConstraint(&s.LastName),
 						table.NewSelectConstraint(&s.Status).Options(subscriberStatuses...),
-						table.NewSelectConstraint(&s.Locale).Label("Language").Options(
-							schema.SelectOption{Value: "en", Label: "English"}, schema.SelectOption{Value: "vi", Label: "Vietnamese"},
-						),
+						table.NewSelectConstraint(&s.Locale).Label("Language").Options(locales...),
 						table.NewSelectConstraint(&s.Source).Label("Subscribed from").EnumOptions(models.SubscriberSources...),
 						table.NewDateConstraint(&s.CreatedAt).Label("Subscribed"),
 						table.NewDateConstraint(&s.ConfirmedAt).Label("Confirmed"),
@@ -301,17 +299,17 @@ func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscr
 }
 
 // In the order of the double opt-in.
-var subscriberStatuses = []schema.SelectOption{
+var subscriberStatuses = []form.SelectOption{
 	form.Option(string(models.SubscriberStatusPending), "Pending"),
 	form.Option(string(models.SubscriberStatusSubscribed), "Subscribed"),
 	form.Option(string(models.SubscriberStatusUnsubscribed), "Unsubscribed"),
 	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
 }
 
-var locales = []schema.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
+var locales = []form.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
 
-func editions() []schema.SelectOption {
-	options := make([]schema.SelectOption, len(models.Editions))
+func editions() []form.SelectOption {
+	options := make([]form.SelectOption, len(models.Editions))
 	for i, edition := range models.Editions {
 		options[i] = form.Option(edition.Key, edition.Label)
 	}

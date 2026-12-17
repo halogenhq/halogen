@@ -222,7 +222,7 @@ func Products() *Resource[models.Product] {
 				table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...).Sortable(),
 				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconStar).OnColor(schema.ColorWarning),
 			).Groups(table.NewRelationshipGroup(&p.Category, "name").Collapsible()).Filters(
-				table.NewSelectFilter(&p.Status).Options(statusOptions(models.ProductStatuses)...),
+				table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
 				// The products to reorder, below 10 units.
 				table.NewQueryFilter("low_stock").
