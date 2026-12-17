@@ -36,5 +36,5 @@ features = ["database-sqlite"]
 
 # The crate requires Halogen 0.5.0, which is on main until its release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen" }
-halogen-react = { git = "https://github.com/halogenhq/halogen" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }

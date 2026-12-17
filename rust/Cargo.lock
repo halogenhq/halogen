@@ -1634,6 +1634,7 @@ dependencies = [
 [[package]]
 name = "halogen"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "aide",
  "ammonia",
@@ -1679,6 +1680,7 @@ dependencies = [
 [[package]]
 name = "halogen-macros"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1704,6 +1706,7 @@ dependencies = [
 [[package]]
 name = "halogen-react"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1712,6 +1715,7 @@ dependencies = [
 [[package]]
 name = "halogen-schema"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "pluralizer",
  "serde",
@@ -2139,9 +2143,9 @@ dependencies = [
 
 [[package]]
 name = "inventory"
-version = "0.3.26"
+version = "0.3.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f6a34cdc93c0207f6866c9d06c997c5d1dba66f39aac2866d351f5911f67da1"
+checksum = "5e1441be27a32db5bbd5cc938e6f105fb6b3b89a00b89640c85faed43d1287fe"
 dependencies = [
  "rustversion",
 ]
@@ -3956,7 +3960,6 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "rand",
- "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",
@@ -3970,19 +3973,6 @@ dependencies = [
  "unicode-general-category",
  "unicode-normalization",
  "uuid",
-]
-
-[[package]]
-name = "rmcp-macros"
-version = "3.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2db4246be2b9c4c8bfd529716053cdd6de80d682c3b0a9bd5624d74022d05d7b"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]
