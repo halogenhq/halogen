@@ -17,9 +17,9 @@ One declaration rules both of the panel's AI interfaces: the in-panel assistant 
 
 A resource opens its reads to AI unless its `AI` function says otherwise, so review each one before you turn on either interface. `ai.NewAccess()` opens nothing: it keeps a resource out of discovery and refuses every tool on it.
 
-A resource declares its access with `AI`, beside `Form` and `Table`, and one over a [record store](../resources/record-stores.md) has the same setter. These are the orders:
+A resource declares its access with `AI`, beside `Form` and `Table`, and one over a [record store](../resources/record-stores.md) has the same setter. These are Shop's orders:
 
-::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/orders.go#integrations/resource-access/orders]{meta='title="admin/orders.go"'}
+::include[../../../go/examples/shop/admin/orders.go#integrations/resource-access/orders]{meta='title="admin/orders.go"'}
 
 The assistant and MCP clients read the orders, delete them and run both shipping actions. `WithoutFields(&o.Notes)` keeps the orders' notes from all of them, an admin's included.
 

@@ -4,8 +4,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/laraveltest"
-
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -15,7 +13,7 @@ import (
 )
 
 func TestTheAssistantReadsTheOrderThatThePageShares(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAssistant))
+	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	client.Create(factories.Order, func(o *models.Order) {
 		o.Number = "87204"

@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"go.laravel.com/laraveltest"
-
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -15,7 +13,7 @@ import (
 )
 
 func TestTheEleventhMessageInAMinuteWaits(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAssistant))
+	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	replies := make([]halogentest.Reply, 10)
 	for i := range replies {
@@ -35,7 +33,7 @@ func TestTheEleventhMessageInAMinuteWaits(t *testing.T) {
 }
 
 func TestAProviderOutageFailsTheAnswer(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAssistant))
+	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	halogentest.FakeAssistant(t, client).Script(halogentest.FailureReply("The provider is overloaded."))
 
