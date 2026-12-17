@@ -305,7 +305,8 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 		var titles []string
 		for _, group := range tests.AsUser(client, user).Get(forgeAssistant).AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
 			for _, item := range group.Items {
-				if item.Label == "Screens" {
+				// The label follows the user's language, which is Vietnamese for the editor.
+				if strings.HasSuffix(item.URL, "/screens") {
 					for _, child := range item.Children {
 						titles = append(titles, child.Label)
 					}
