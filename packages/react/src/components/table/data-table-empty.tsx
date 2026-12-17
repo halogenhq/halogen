@@ -5,8 +5,8 @@ import {
     type RenderHookProps,
     type Resource,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { InboxIcon, SearchXIcon } from 'lucide-react';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { controlSurface } from '@/components/fields/control-state';
