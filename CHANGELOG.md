@@ -32,6 +32,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Breaking:** a resource declares what AI clients reach in `fn ai` with `halogen::ai::AiAccess` in Rust, in place of `fn mcp` with `halogen::mcp::McpAccess`, and in `Resource.AI` with `ai.Access` in Go, in place of `Resource.MCP` with `mcp.Access`. `ResourceSchema::mcp_access` is `ai_access`, `Exposure::allows` takes the place of the trait `ai::AiAccess`, and the development server says `aiAccess` in place of `mcpAccess`.
+- **Breaking:** `halogen::mcp::Tool` is `halogen::ai::Tool`, and the module `halogen::mcp` is gone.
+- **Breaking:** the catalog's `mcp.confirmation.run`, `.record` and `.records` are `ai.proposals.run`, `.record` and `.records`.
+- **Breaking:** `Origin::Assistant` holds the `conversation` in which the user approved the write, as `Origin.Conversation` does in Go and `ActivityOrigin.conversation` in the contract.
+- **Breaking:** `PageComponent` is `#[non_exhaustive]` in Rust, so a patch may add a page.
+- **Breaking:** no resource and no page takes the slug `assistant` or `screens`.
 - **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
 - **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.

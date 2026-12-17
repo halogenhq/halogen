@@ -29,9 +29,9 @@ A panel built with `Panel::without_ui` can serve MCP, the API or both without br
 
 ## Independent access declarations
 
-Suppose the assistant should ship one order at a time while the warehouse script ships a selection. In `OrderResource`, `fn mcp` can return `McpAccess::read().action::<MarkAsShipped>()`. Its `fn api` can return `ApiAccess::read().bulk_action::<MarkSelectedAsShipped>()`.
+Suppose the assistant should ship one order at a time while the warehouse script ships a selection. In `OrderResource`, `fn ai` can return `AiAccess::read().action::<MarkAsShipped>()`. Its `fn api` can return `ApiAccess::read().bulk_action::<MarkSelectedAsShipped>()`.
 
-That gives the assistant the record action and the script the bulk action. Each action must already belong to the resource. The panel checks registration at boot. A separate declaration lets you close a resource to assistants with `McpAccess::none()` while keeping the script working.
+That gives the assistant the record action and the script the bulk action. Each action must already belong to the resource. The panel checks registration at boot. A separate declaration lets you close a resource to assistants with `AiAccess::none()` while keeping the script working.
 
 ## Effective permissions
 

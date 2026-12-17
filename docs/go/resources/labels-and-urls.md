@@ -144,7 +144,7 @@ These first segments are taken, in any case.
 |---|---|
 | Account | `login`, `register`, `forgot-password`, `reset-password`, `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
 | Panel endpoints | `new`, `manifest.webmanifest`, `uploads`, `database-notifications`, `queued-runs`, `global-search`, `activity`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
-| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients` |
+| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens` |
 
 The same check covers custom pages. [`tenancy.IsReservedSlug`](../tenancy/tenant-pages.md#register-a-store) checks a store's slug against the reserved segments.
 
