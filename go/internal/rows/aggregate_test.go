@@ -156,3 +156,35 @@ func equal(got, want []float64) bool {
 
 	return true
 }
+
+func keyGroup(key *string, count int64) KeyGroup {
+	return KeyGroup{Key: key, value: numeric.FromInt(count), count: count}
+}
+
+func TestRelatedRecordsRankByValueThenKeyAndTheRestCountUnderOther(t *testing.T) {
+	count := Aggregate{Function: FunctionCount}
+	var groups []KeyGroup
+	for key := 1; key <= 60; key++ {
+		groups = append(groups, keyGroup(new(strconv.Itoa(key)), 1))
+	}
+	groups = append(groups, keyGroup(new("70"), 5), keyGroup(nil, 3))
+	top, rest := Ranked(count, groups)
+	if len(top) != MaxGroups-1 || *top[0].Key != "70" || *top[1].Key != "1" || *top[48].Key != "48" {
+		t.Errorf("the keys rank as %v", keysOf(top))
+	}
+	if other := Other(count, rest); len(rest) != 13 || other == nil || *other != 15 {
+		t.Errorf("%d groups under other, at %v, not 13 at 15", len(rest), other)
+	}
+	if Other(count, nil) != nil {
+		t.Error("no rest shows an other")
+	}
+}
+
+func keysOf(groups []KeyGroup) []string {
+	keys := make([]string, len(groups))
+	for i, group := range groups {
+		keys[i] = *group.Key
+	}
+
+	return keys
+}
