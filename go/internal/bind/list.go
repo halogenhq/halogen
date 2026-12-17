@@ -373,9 +373,14 @@ type match struct {
 // The records that the index finds, and those that match each word in the columns and the relationships that it
 // doesn't cover.
 func fullTextMatches(ctx context.Context, listed reflect.Type, searched Searched, words []string) ([]match, error) {
+	d := db.From(ctx).Dialect()
 	var branches [][]match
-	if found, ok := indexMatch(db.From(ctx).Dialect(), searched, words); ok {
-		branches = append(branches, []match{found})
+	var indexed []match
+	if found, ok := indexMatch(d, searched, words); ok {
+		indexed = append(indexed, found)
+	}
+	if indexed = append(indexed, unindexedMatches(d, searched, words)...); len(indexed) > 0 {
+		branches = append(branches, indexed)
 	}
 	elsewhere := make([][]match, len(words))
 	for i, word := range words {
@@ -499,7 +504,27 @@ func wordMatches(ctx context.Context, listed reflect.Type, searched Searched, wo
 	return matches, nil
 }
 
-// False when the index holds none of the words, as MySQL's and MariaDB's holds no stop word.
+// The terms that MySQL's and MariaDB's index holds no word of, each in the text of one of its columns.
+func unindexedMatches(d db.Dialect, searched Searched, words []string) []match {
+	if d != db.MySQL && d != db.MariaDB {
+		return nil
+	}
+	_, unindexed := fulltext.MySQL(words)
+	matches := make([]match, len(unindexed))
+	for i, term := range unindexed {
+		clauses := make([]string, len(searched.FullText))
+		for j, name := range searched.FullText {
+			clause, value := dialect.Contains(d, searched.Table+"."+name, term, true)
+			clauses[j] = clause
+			matches[i].args = append(matches[i].args, value)
+		}
+		matches[i].clause = "(" + strings.Join(clauses, " or ") + ")"
+	}
+
+	return matches
+}
+
+// False when the index holds none of the words, as MySQL's and MariaDB's holds no short word.
 func indexMatch(d db.Dialect, searched Searched, words []string) (match, bool) {
 	if d == db.SQLite {
 		fts := d.Quote(fulltext.Table(searched.Table))
@@ -516,7 +541,8 @@ func indexMatch(d db.Dialect, searched Searched, words []string) (match, bool) {
 	}
 	search := db.FullText{Language: searched.Language, Terms: fulltext.Postgres(words), Mode: db.WebSearch}
 	if d != db.Postgres {
-		search.Terms, search.Mode = fulltext.MySQL(words), db.Boolean
+		search.Terms, _ = fulltext.MySQL(words)
+		search.Mode = db.Boolean
 	}
 	for _, name := range searched.FullText {
 		search.Columns = append(search.Columns, searched.Table+"."+name)

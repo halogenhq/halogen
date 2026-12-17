@@ -16,6 +16,7 @@ mod doctor;
 mod enterprise_authorization;
 mod extension_points;
 mod global_search;
+mod health;
 mod history;
 mod i18n;
 mod login;

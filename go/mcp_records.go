@@ -28,7 +28,7 @@ import (
 type listArguments struct {
 	Resource  string                    `json:"resource" jsonschema:"The resource slug from describe-resources."`
 	Parent    *recordKey                `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
-	Read      *string                   `json:"read,omitzero" jsonschema:"A list tab named by describe-resources."`
+	Read      *string                   `json:"read,omitzero" jsonschema:"A read named by describe-resources: one of the list's tabs or lenses."`
 	Search    *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
 	Filters   map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
 	Sort      *string                   `json:"sort,omitzero" jsonschema:"Comma-separated columns. Prefix a column with - for descending order."`
@@ -106,7 +106,8 @@ func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.C
 	if listed.page.Groups != nil {
 		answer.Groups = &listed.page.Groups
 	}
-	if err := answer.page(listed.page.Page, e.resource.list.CountLimit); err != nil {
+	list, _ := e.listFor(reads)
+	if err := answer.page(listed.page.Page, list.resource.list.CountLimit); err != nil {
 		return mcpwire.Result{}, err
 	}
 	following, ok, err := followingPage(listed.page.Page, query)
@@ -120,7 +121,7 @@ func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.C
 		}
 		answer.Next = &cursor
 	}
-	declared, err := e.resource.declaredFor(request)
+	declared, err := list.resource.declaredFor(request)
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
@@ -403,11 +404,7 @@ func (s *mcpServer) getRecord(r *web.Request, asked getArguments, _ mcpwire.Call
 // relations are the relationships of the resource's model that a program may learn the related record's key from, each
 // with the resource that shows the related records to it.
 func (s *mcpServer) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
-	access, err := e.resource.fieldAccess(r)
-	if err != nil {
-		return nil, err
-	}
-	seen, err := e.resource.tableFor(r)
+	access, err := e.resource.hidingAccess(r)
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +412,7 @@ func (s *mcpServer) relations(r *web.Request, e exposed) (map[string]relatedReso
 	relations := map[string]relatedResource{}
 	for relation := range bind.BelongsTo(e.resource.modelType()) {
 		column := relation.ForeignKey
-		if relation.OwnerKey == "" || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) || slices.Contains(seen.hidden, column) {
+		if relation.OwnerKey == "" || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
 			continue
 		}
 		if related, ok := s.panel.linkedResourceOf(relation.Related); ok && slices.Contains(reachable, related) {
@@ -535,7 +532,7 @@ func (e exposed) search(ctx context.Context, text string) ([]searchHit, error) {
 	whole, shown := e.exposure().KeptOut == nil, e.resource.search
 	var hits []searchHit
 	for _, one := range found {
-		if ok, err := isAllowed(e.resource.decide(ctx, schema.RecordAbilityView, one.record)); err != nil {
+		if ok, err := isAllowed(e.resource.authorize(ctx, schema.RecordAbilityView, one.record)); err != nil {
 			return nil, err
 		} else if !ok {
 			continue

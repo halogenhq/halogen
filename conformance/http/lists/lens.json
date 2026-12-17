@@ -1,0 +1,63 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The staff's Top writers lens is another list of the same records, at its own path under theirs: a table of its own under the resource's slug, which its breadcrumbs start with. The list and the lens link to each other. Whoever may list the staff opens it, and a lens that the resource doesn't have is a 404.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "slug": "staff", "lens": "$absent", "$etc": true },
+                    "subNavigation": [
+                        { "label": "Staff", "icon": "users", "url": "$any", "isActive": true },
+                        { "label": "Top writers", "icon": "trophy", "url": "$any" }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/lenses/top-writers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "slug": "staff",
+                        "lens": "top-writers",
+                        "navigationLabel": "Staff",
+                        "breadcrumbs": [{ "title": "Staff", "url": "$any" }],
+                        "table": {
+                            "columns": [
+                                { "name": "avatar", "$etc": true },
+                                { "name": "name", "$etc": true },
+                                { "name": "role", "$etc": true },
+                                { "name": "posts_this_quarter_count", "label": "Posts this quarter", "$etc": true }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "heading": { "title": "Top writers", "breadcrumb": "Top writers" },
+                    "subNavigation": [
+                        { "label": "Staff", "icon": "users", "url": "$any" },
+                        { "label": "Top writers", "icon": "trophy", "url": "$any", "isActive": true }
+                    ],
+                    "headerWidgets": [],
+                    "footerWidgets": [],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/lenses/worst-writers" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/lenses/top-writers", "persona": "moderator" },
+            "response": { "status": 403 }
+        }
+    ]
+}

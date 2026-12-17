@@ -194,3 +194,39 @@ pub mod lazy {
     }
     //#endregion tables/relationship-columns/8
 }
+
+pub mod loaded {
+    //#region tables/relationship-columns/10
+    use std::collections::HashMap;
+
+    use halogen::table::{Table, TextColumn};
+    use laravel::http::client;
+
+    use crate::models::Order;
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            TextColumn::new(Order::number),
+            TextColumn::loaded(
+                "delivery",
+                |order: &Order| order.number.clone(),
+                deliveries,
+            )
+            .placeholder("Not with the carrier"),
+        ))
+    }
+
+    /// Asks the carrier where the orders `numbers` are, in one request, and returns its
+    /// answers by number.
+    async fn deliveries(
+        numbers: Vec<String>,
+    ) -> laravel::Result<HashMap<String, String>> {
+        let answers = client::post("https://api.carrier.example/tracking")
+            .json(numbers)
+            .ensure_successful()
+            .await?
+            .json()?;
+        Ok(answers)
+    }
+    //#endregion tables/relationship-columns/10
+}

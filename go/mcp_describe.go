@@ -21,23 +21,34 @@ type describeOutput struct {
 }
 
 type resourceDescription struct {
-	Resource       string              `json:"resource"`
-	Label          string              `json:"label"`
-	RecordLabel    string              `json:"recordLabel"`
-	Description    *string             `json:"description"`
-	Key            string              `json:"key"`
-	TitleAttribute *string             `json:"titleAttribute"`
-	Parent         *parentDescription  `json:"parent"`
-	Fields         []describedField    `json:"fields"`
-	Reads          []namedLabel        `json:"reads"`
-	Filters        map[string]any      `json:"filters"`
-	Sorts          []string            `json:"sorts"`
-	Groups         []namedLabel        `json:"groups"`
-	Search         searchDescription   `json:"search"`
-	Create         any                 `json:"create"`
-	Update         any                 `json:"update"`
-	Actions        []actionDescription `json:"actions"`
-	Tools          []string            `json:"tools"`
+	Resource       string             `json:"resource"`
+	Label          string             `json:"label"`
+	RecordLabel    string             `json:"recordLabel"`
+	Description    *string            `json:"description"`
+	Key            string             `json:"key"`
+	TitleAttribute *string            `json:"titleAttribute"`
+	Parent         *parentDescription `json:"parent"`
+	Fields         []describedField   `json:"fields"`
+	Reads          []describedRead    `json:"reads"`
+	listDescription
+	Create  any                 `json:"create"`
+	Update  any                 `json:"update"`
+	Actions []actionDescription `json:"actions"`
+	Tools   []string            `json:"tools"`
+}
+
+// describedRead is one of the list's tabs, or a lens, whose list offers a query of its own.
+type describedRead struct {
+	namedLabel
+	*listDescription
+}
+
+// listDescription is what a list offers a client's query.
+type listDescription struct {
+	Filters map[string]any    `json:"filters"`
+	Sorts   []string          `json:"sorts"`
+	Groups  []namedLabel      `json:"groups"`
+	Search  searchDescription `json:"search"`
 }
 
 type parentDescription struct {
@@ -141,7 +152,7 @@ func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, er
 		return resourceDescription{}, err
 	}
 	r = e.within(r)
-	seen, err := e.resource.tableFor(r)
+	list, err := e.describedList(r)
 	if err != nil {
 		return resourceDescription{}, err
 	}
@@ -152,7 +163,7 @@ func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, er
 	labels, kept := e.resource.labels.In(r), e.exposure().KeptOut
 	described := resourceDescription{
 		Resource: labels.Slug, Label: labels.NavigationLabel, RecordLabel: labels.ModelLabel, Key: e.resource.routeKey,
-		Sorts: seen.list.Sortable, Tools: reach.tools, Search: searchOf(seen.list),
+		listDescription: list, Tools: reach.tools,
 	}
 	if text := e.exposure().Description; text != "" {
 		described.Description = &text
@@ -164,13 +175,15 @@ func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, er
 		described.Parent = &parentDescription{Resource: parent.labels.Slug, Required: true}
 	}
 	for _, tab := range shown.Table.Tabs {
-		described.Reads = append(described.Reads, namedLabel{tab.Name, tab.Label})
+		described.Reads = append(described.Reads, describedRead{namedLabel: namedLabel{tab.Name, tab.Label}})
 	}
-	for _, group := range shown.Table.Groups {
-		described.Groups = append(described.Groups, namedLabel{group.Name, group.Label})
-	}
-	if described.Filters, err = e.filterSchemas(r, seen.list, shown.Table.Filters); err != nil {
-		return resourceDescription{}, err
+	for _, listed := range e.resource.lensLists {
+		offered, err := exposed{panel: e.panel, resource: listed, at: e.at}.describedList(r)
+		if err != nil {
+			return resourceDescription{}, err
+		}
+		label := message(r, listed.lens.label, listed.lens.labelKey)
+		described.Reads = append(described.Reads, describedRead{namedLabel{listed.lens.name, label}, &offered})
 	}
 	access, err := e.resource.fieldAccess(r)
 	if err != nil {
@@ -205,6 +218,24 @@ func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, er
 	}
 
 	return described, nil
+}
+
+func (e exposed) describedList(r *web.Request) (listDescription, error) {
+	seen, err := e.resource.tableFor(r)
+	if err != nil {
+		return listDescription{}, err
+	}
+	shown, err := e.resource.declaredFor(r)
+	if err != nil {
+		return listDescription{}, err
+	}
+	described := listDescription{Sorts: seen.list.Sortable, Search: searchOf(seen.list)}
+	for _, group := range shown.Table.Groups {
+		described.Groups = append(described.Groups, namedLabel{group.Name, group.Label})
+	}
+	described.Filters, err = e.filterSchemas(r, seen.list, shown.Table.Filters)
+
+	return described, err
 }
 
 func searchOf(list *bind.Table) searchDescription {

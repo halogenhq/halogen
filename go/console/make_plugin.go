@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"go/token"
+	"maps"
 	"net/url"
 	"path"
 	"path/filepath"
@@ -29,8 +30,8 @@ const elementCasesPackages = "@halogenhq/conformance @halogenhq/core @inertiajs/
 // MakePlugin is make:halogen-plugin, which writes a plugin with its asset
 // module, for the panel's renderer or with --element as custom elements: in
 // the plugins package beside the panel, with the test that a panel with it
-// boots, or with --module, as a Go module of its own under packages/, which
-// other applications install with go get.
+// boots, or with --module, as a repository of its own under packages/, whose
+// Go module other applications install with go get.
 type MakePlugin struct {
 	dir        string
 	module     bool
@@ -55,7 +56,7 @@ func (*MakePlugin) Arguments() []laravel.Argument {
 // its --vendor, --repository and --migration, and --element.
 func (m *MakePlugin) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, whose plugins package holds the plugin, and the ID of the panel whose renderer its module is built for")
-	flags.BoolVar(&m.module, "module", false, "Make the plugin a Go module under packages/, with its tests, CI and release workflows, for other applications to install")
+	flags.BoolVar(&m.module, "module", false, "Make the plugin a repository under packages/, with its Go module in go/, its frontend in ui/ and its CI and release workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community plugin, which names it <vendor>-halogen-<name> rather than halogen-<name>")
 	flags.StringVar(&m.repository, "repository", "", "With --module, the URL of the plugin's repository, whose go/ directory the module path names")
 	flags.BoolVar(&m.migration, "migration", false, "With --module, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB")
@@ -137,7 +138,7 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 		return err
 	}
 	c.Successf("Plugin created at `%s`.", filepath.ToSlash(file))
-	if err := m.writeBundle(c, base, p, p.kebab, bundle, notice, props, "../../../../resources/js/halogen/"+p.kebab+"-notice.schema", renderer); err != nil {
+	if err := m.writeBundle(c, base, p, p.kebab, renderer, bundleFiles{module: bundle, notice: notice, schema: props, types: "../../../../resources/js/halogen/" + p.kebab + "-notice.schema"}); err != nil {
 		return err
 	}
 	if err := write(base, test, "plugin_test.go.stub", data); err != nil {
@@ -152,37 +153,46 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 	return nil
 }
 
-func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, namespace, bundle, notice, props, types string, renderer halogen.Renderer) error {
-	header := fmt.Sprintf("// The %s plugin's asset module, which the plugin embeds with the files it imports, and which the panel serves\n// at `/vendor/%s/`.", p.title, namespace)
-	if !m.element {
-		source := fmt.Sprintf("%s Built for the panel's renderer, %s, it registers each component that the plugin renders\n// with `registerHalogenComponent` from `@halogenhq/core/registry`.\n", header, renderer.Bundle().ID)
-		if err := create(filepath.Join(base, bundle), []byte(source)); err != nil {
-			return err
-		}
-		c.Successf("Created `%s`.", bundle)
-		return nil
+// bundleFiles are where a plugin's asset module goes, with its custom
+// elements' notice, the schema of the notice's props, and the path of the
+// schema's types from the notice.
+type bundleFiles struct {
+	module, notice, schema, types string
+}
+
+func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, id string, renderer halogen.Renderer, files bundleFiles) error {
+	stub := "plugin/module.renderer.js.stub"
+	if m.element {
+		stub = "plugin/module.element.js.stub"
 	}
-	name := p.name + "Notice"
-	source := fmt.Sprintf("%s A plain ES module that imports no framework, so that the plugin runs on\n// whatever renderer draws the panel, which loads each element's module the first time a page shows it.\n"+
-		"import { registerHalogenElement } from '@halogenhq/core/registry';\n\nregisterHalogenElement('%s', '%s-notice', () => import('./%s-notice.js'));\n", header, name, p.kebab, p.kebab)
-	if err := create(filepath.Join(base, bundle), []byte(source)); err != nil {
-		return err
-	}
-	c.Successf("Created `%s`.", bundle)
-	element, err := neutralStub(base, "element.hook.js.stub", map[string]string{
-		"name": name, "tag": p.kebab + "-notice", "types": types, "props": name + "Props", "title": p.title,
+	module, err := neutralStub(base, stub, map[string]string{
+		"plugin": p.name, "title": p.title, "kebab": p.kebab, "id": id, "renderer_id": renderer.Bundle().ID,
 	})
 	if err != nil {
 		return err
 	}
-	if err := create(filepath.Join(base, notice), []byte(element)); err != nil {
+	if err := create(filepath.Join(base, files.module), []byte(module)); err != nil {
 		return err
 	}
-	c.Successf("Created `%s`.", notice)
-	if err := write(base, props, "component.schema.json.stub", map[string]any{"Name": name, "Props": name + "Props"}); err != nil {
+	c.Successf("Created `%s`.", files.module)
+	if !m.element {
+		return nil
+	}
+	name := p.name + "Notice"
+	element, err := neutralStub(base, "element.hook.js.stub", map[string]string{
+		"name": name, "tag": p.kebab + "-notice", "types": files.types, "props": name + "Props", "title": p.title,
+	})
+	if err != nil {
 		return err
 	}
-	c.Successf("Created `%s`.", props)
+	if err := create(filepath.Join(base, files.notice), []byte(element)); err != nil {
+		return err
+	}
+	c.Successf("Created `%s`.", files.notice)
+	if err := write(base, files.schema, "component.schema.json.stub", map[string]any{"Name": name, "Props": name + "Props"}); err != nil {
+		return err
+	}
+	c.Successf("Created `%s`.", files.schema)
 
 	return nil
 }
@@ -223,33 +233,38 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 			[2]string{at("go/migrations/migrations.go"), "plugin.module.migrations.go.stub"},
 			[2]string{at("go/migrations/" + migration + ".go"), "plugin.module.migration.go.stub"})
 	}
-	files := [][2]string{
-		{at("go/go.mod"), "plugin.module.go.mod.stub"},
-		{at("README.md"), "plugin.module.readme.md.stub"},
-		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
-		{at("LICENSE"), "plugin.module.license.stub"},
-		{at(".gitignore"), "plugin.module.gitignore.stub"},
-		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
-		{at(".github/dependabot.yml"), "plugin.module.dependabot.yml.stub"},
-		{at(".github/workflows/ci.yml"), "plugin.module.ci.yml.stub"},
-		{at(".github/workflows/compatibility.yml"), "plugin.module.compatibility.yml.stub"},
-		{at(".github/workflows/release.yml"), "plugin.module.release.yml.stub"},
-		{at("ui/package.json"), "plugin.module.package.json.stub"},
+	files := append(repositoryFiles(root),
+		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
+		[2]string{at("go/README.md"), "plugin.module.readme.md.stub"},
+		[2]string{at(".github/workflows/go.yml"), "plugin.module.ci.yml.stub"},
+		[2]string{at(".github/workflows/ui.yml"), "plugin/ui.yml.stub"},
+		[2]string{at(".github/workflows/compatibility.yml"), "plugin/compatibility.yml.stub"})
+	// The elements in ui, or the build of the renderer's module there, and
+	// the module's copy.
+	bundleIn := func(directory, dist string) bundleFiles {
+		return bundleFiles{
+			module: at(directory + "/" + dist + "/" + p.kebab + ".js"),
+			notice: at(directory + "/" + dist + "/" + p.kebab + "-notice.js"),
+			schema: at(directory + "/resources/js/halogen/" + p.kebab + "-notice.schema.json"),
+			types:  "../resources/js/halogen/" + p.kebab + "-notice.schema",
+		}
 	}
-	if m.element {
-		files = append(files, [2]string{at("ui/tests/elements.test.ts"), "plugin.module.elements.test.ts.stub"})
-	}
-	bundle := at("go/dist/" + p.kebab + ".js")
-	notice, props := at("go/dist/"+p.kebab+"-notice.js"), at("go/resources/js/halogen/"+p.kebab+"-notice.schema.json")
+	source, embedded := bundleIn("ui", "src"), bundleIn("go", "dist")
 	entry, vite := at("ui/src/"+p.kebab+".ts"), at("ui/vite.config.ts")
-	paths := []string{bundle}
+	paths := []string{embedded.module}
+	if m.element {
+		files = append(files,
+			[2]string{at("ui/package.json"), "plugin/package.element.json.stub"},
+			[2]string{at("ui/tests/elements.test.ts"), "plugin/elements.test.ts.stub"})
+		paths = append(paths, embedded.notice, embedded.schema, source.module, source.notice, source.schema)
+	} else {
+		files = append(files,
+			[2]string{at("ui/package.json"), "plugin/package.renderer.json.stub"},
+			[2]string{entry, "plugin/entry.ts.stub"})
+		paths = append(paths, vite)
+	}
 	for _, file := range append(goFiles, files...) {
 		paths = append(paths, file[0])
-	}
-	if m.element {
-		paths = append(paths, notice, props)
-	} else {
-		paths = append(paths, entry, vite)
 	}
 	if err := missing(base, paths...); err != nil {
 		return err
@@ -277,102 +292,90 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		}
 		c.Successf("Created `%s`.", file[0])
 	}
-	version, minor := halogenVersion()
 	values := map[string]string{
 		"name":            name,
+		"kind":            "plugin",
 		"module":          modulePath,
 		"package":         pkg,
 		"plugin":          p.name,
 		"title":           p.title,
 		"snake":           p.snake,
+		"kebab":           p.kebab,
 		"env":             strings.ToUpper(p.snake),
-		"module_file":     p.kebab + ".js",
-		"halogen_minor":   minor,
-		"require":         "",
+		"renderer_id":     renderer.Bundle().ID,
+		"bundle":          "src",
 		"readme_installs": "",
 		"readme_database": "",
 		"readme_engines":  "",
 		"renderers":       "",
 	}
-	if version != "" {
-		values["require"] = "\nrequire " + halogenModule + " " + version + "\n"
-	}
-	testJob := "plugin.module.ci.test.yml.stub"
+	addRequirement(values)
+	testJob, frontend := "plugin.module.ci.test.yml.stub", "plugin/readme.element.md.stub"
 	if m.migration {
 		testJob = "plugin.module.ci.test.engines.yml.stub"
 		values["readme_installs"] = " and its migrations"
 		values["readme_database"] = "\n## Migrations\n\nThe plugin's tables come from its migrations in `go/migrations`, which `Install` adds to the application's, so the application's `migrate` creates them with its own, in the order of their names. They run on the application's engine, whichever it is, and CI runs the tests on SQLite, PostgreSQL, MySQL and MariaDB.\n"
 		values["readme_engines"] = fmt.Sprintf("\nDATABASE_URL=mysql://root@127.0.0.1/%s go test ./...\nDATABASE_URL=mariadb://root@127.0.0.1/%s go test ./...", p.snake, p.snake)
 	}
-	if values["test_job"], err = neutralStub(base, testJob, nil); err != nil {
-		return err
-	}
-	var build string
-	if m.element {
-		values["scripts"] = `        "test": "vitest run"`
-		values["frontend_steps"] = "\n      - name: Check the custom elements against the element contract\n        run: npm test"
-		values["bundle_check"] = "its custom elements pass the element contract's cases"
-		values["readme_frontend"] = "\nThe custom elements in `go/dist` are plain ES modules, which need no build. Their cases run against the element contract with `@halogenhq/conformance`:\n\n```shell\ncd ui\nnpm install\nnpm test\n```\n"
-	} else {
+	if !m.element {
+		frontend = "plugin/readme.renderer.md.stub"
+		values["bundle"] = "dist"
 		// The check runs on every renderer by default, which custom elements take.
 		values["renderers"] = "\n      renderers: " + renderer.Bundle().ID
-		if build, err = viteConfig(base, renderer, moduleBuild{
-			entry:       "src/" + p.kebab + ".ts",
-			outDir:      "../go/dist",
-			fileName:    p.kebab + ".js",
-			buildScript: "build",
-			watchScript: "watch",
-		}); err != nil {
-			return err
-		}
-		values["scripts"] = "        \"build\": \"vite build --config vite.config.ts\",\n        \"watch\": \"vite build --config vite.config.ts --watch\""
-		// The module's zip holds what git tracks under go/, so a file that the build changes, adds or finds ignored is one that an application wouldn't get.
-		values["frontend_steps"] = `
-      - run: npm run build
-      - name: Check that the module carries the bundle that its sources build
-        run: |
-          changed=$(git status --porcelain --ignored --untracked-files=all -- ../go/dist)
-          if [ -n "$changed" ]; then
-            echo "::error::The module's zip holds go/dist as git tracks it, which isn't what its sources build: commit it as the build writes it."
-            echo "$changed"
-            exit 1
-          fi`
-		values["bundle_check"] = "its sources rebuild it as git tracks it, which is what the module's zip holds"
-		values["readme_frontend"] = fmt.Sprintf("\nThe asset module's source is `ui/src/%s.ts`, which Vite builds into `go/dist` with the renderer's configuration, `ui/vite.config.ts`. Rebuild it after each change, and commit `go/dist`, which the module embeds and CI checks against its sources:\n\n```shell\ncd ui\nnpm install\nnpm run build\n```\n", p.kebab)
 	}
-	for _, file := range files {
-		text, err := neutralStub(base, file[1], values)
-		if err != nil {
-			return err
-		}
-		if err := create(filepath.Join(base, file[0]), []byte(text)); err != nil {
-			return err
-		}
-		c.Successf("Created `%s`.", file[0])
+	if err := addParts(base, values, map[string][]string{
+		"test_job":               {testJob},
+		"frontend":               {frontend},
+		"copies":                 {"plugin/package.copy.json.stub"},
+		"compatibility_editions": {"plugin.module.compatibility.yml.stub"},
+		"release_checks":         {"plugin.module.release.check.yml.stub"},
+		"release_jobs":           {"plugin.module.release.yml.stub"},
+	}); err != nil {
+		return err
 	}
-	if err := m.writeBundle(c, base, p, id, bundle, notice, props, "../resources/js/halogen/"+p.kebab+"-notice.schema", renderer); err != nil {
+	if err := writeFiles(c, base, files, values); err != nil {
+		return err
+	}
+	if m.element {
+		if err := m.writeBundle(c, base, p, id, renderer, source); err != nil {
+			return err
+		}
+	}
+	if err := m.writeBundle(c, base, p, id, renderer, embedded); err != nil {
 		return err
 	}
 	if m.element {
 		c.Infof("Install the packages of the element cases, then run them: `cd %s/ui && npm install --save-dev %s && npm test`.", root, elementCasesPackages)
+		c.Infof("Copy the elements into the module after each change: `cd %s/ui && npm run build`.", root)
 	} else {
+		build, err := viteConfig(base, renderer, moduleBuild{
+			entry:       "src/" + p.kebab + ".ts",
+			outDir:      "dist",
+			fileName:    p.kebab + ".js",
+			buildScript: "build",
+			watchScript: "watch",
+		})
+		if err != nil {
+			return err
+		}
 		if err := create(filepath.Join(base, vite), []byte(build)); err != nil {
 			return err
 		}
 		c.Successf("Created `%s`.", vite)
-		source := fmt.Sprintf("// The %s plugin's asset module for %s, which `npm run build` bundles into `go/dist/%s.js`: it\n// registers each component that the plugin renders with `registerHalogenComponent` from `@halogenhq/core/registry`.\nexport {};\n", p.title, renderer.Bundle().ID, p.kebab)
-		if err := create(filepath.Join(base, entry), []byte(source)); err != nil {
-			return err
+		// The copy takes the schemas' directory, which holds none yet.
+		for _, directory := range []string{"ui", "go"} {
+			if err := create(filepath.Join(base, at(directory+"/resources/js/halogen/.gitkeep")), nil); err != nil {
+				return err
+			}
 		}
-		c.Successf("Created `%s`.", entry)
 		packages := append([]string{renderer.Bundle().Package}, importedPackages(build)...)
-		c.Infof("Install the renderer's package and the build's, then build the module: `cd %s/ui && npm install --save-dev %s && npm run build`.", root, strings.Join(packages, " "))
+		c.Infof("Install the renderer's package and the build's, then build the module and copy it into the Go module: `cd %s/ui && npm install --save-dev %s && npm run build`.", root, strings.Join(packages, " "))
 		c.Warnf("Build the plugin's components for %s from `%s`, register each with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.Bundle().ID, entry)
 	}
 	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)
 	c.Infof("List it with `.Plugins(%s.New[models.User]())` on the panel.", pkg)
-	c.Warnf("Publish %s from %s, where its CI and release workflows run, and release it with a tag go/vX.Y.Z at the major and minor version of its other editions.", root, m.repository)
+	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every edition, the Go module by a tag go/vX.Y.Z of its own.", root, m.repository)
 
 	return nil
 }
@@ -390,21 +393,79 @@ func repositoryPath(link string) (string, error) {
 	return strings.TrimSuffix(strings.Trim(at, "/"), ".git"), nil
 }
 
-// A module that a replace directive or a workspace points at a directory records no version.
-func halogenVersion() (version, minor string) {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "", "x.y"
+// repositoryFiles are the files of a repository that a plugin and a theme
+// have the same, whichever editions it holds, but for the parts that each
+// edition adds to them.
+func repositoryFiles(root string) [][2]string {
+	return [][2]string{
+		{root + "/README.md", "plugin/readme.md.stub"},
+		{root + "/CHANGELOG.md", "plugin/changelog.md.stub"},
+		{root + "/LICENSE", "plugin/license.stub"},
+		{root + "/stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"},
+		{root + "/.github/dependabot.yml", "plugin/dependabot.yml.stub"},
+		{root + "/.github/workflows/release.yml", "plugin/release.yml.stub"},
+		{root + "/.github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"},
+		{root + "/ui/.gitignore", "plugin/gitignore.stub"},
 	}
-	modules := append([]*debug.Module{&info.Main}, info.Deps...)
-	for _, module := range modules {
-		if module.Path != halogenModule || module.Replace != nil || !strings.HasPrefix(module.Version, "v") {
-			continue
+}
+
+// addParts fills each key of parts with its stubs, and the keys that a
+// plugin and a theme share with the Go edition's own.
+func addParts(base string, values map[string]string, parts map[string][]string) error {
+	values["edition"] = "go"
+	parts["readme_editions"] = []string{"plugin.module.readme.edition.md.stub"}
+	parts["dependabot_editions"] = []string{"plugin.module.dependabot.yml.stub"}
+	filled := map[string]string{}
+	for key, names := range parts {
+		var texts []string
+		for _, name := range names {
+			text, err := neutralStub(base, name, values)
+			if err != nil {
+				return err
+			}
+			texts = append(texts, strings.TrimSuffix(text, "\n"))
 		}
-		if parts := strings.SplitN(strings.TrimPrefix(module.Version, "v"), ".", 3); len(parts) == 3 {
-			return module.Version, parts[0] + "." + parts[1]
+		separator := "\n"
+		if key == "release_jobs" {
+			separator = "\n\n"
 		}
+		filled[key] = strings.Join(texts, separator)
+	}
+	maps.Copy(values, filled)
+
+	return nil
+}
+
+func writeFiles(c *console.Console, base string, files [][2]string, values map[string]string) error {
+	for _, file := range files {
+		text, err := neutralStub(base, file[1], values)
+		if err != nil {
+			return err
+		}
+		if err := create(filepath.Join(base, file[0]), []byte(text)); err != nil {
+			return err
+		}
+		c.Successf("Created `%s`.", file[0])
 	}
 
-	return "", "x.y"
+	return nil
+}
+
+// addRequirement fills what go.mod requires and the README's table names.
+// A module that a replace directive or a workspace points at a directory
+// records no version.
+func addRequirement(values map[string]string) {
+	values["require"], values["halogen_version"] = "", "vX.Y.Z"
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return
+	}
+	for _, module := range append([]*debug.Module{&info.Main}, info.Deps...) {
+		if module.Path == halogenModule && module.Replace == nil && strings.HasPrefix(module.Version, "v") {
+			values["require"] = "\nrequire " + halogenModule + " " + module.Version + "\n"
+			values["halogen_version"] = module.Version
+
+			return
+		}
+	}
 }

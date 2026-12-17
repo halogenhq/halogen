@@ -15,6 +15,7 @@ use crate::form::FieldAccess;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
+use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -24,21 +25,26 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
     ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 6] = [
+pub(crate) const SECURITY: [(&str, &str); 9] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
     ("authorization_denied", "activity.event.authorization_denied"),
     ("export_downloaded", "activity.event.export_downloaded"),
     ("import_started", "activity.event.import_started"),
+    ("import_finished", "activity.event.import_finished"),
+    ("import_failed", "activity.event.import_failed"),
+    ("import_cancelled", "activity.event.import_cancelled"),
 ];
 
-const DETAILS: [(&str, &str); 5] = [
+const DETAILS: [(&str, &str); 7] = [
     ("ip", "activity.detail.ip"),
     ("method", "activity.detail.method"),
     ("path", "activity.detail.path"),
     ("file", "activity.detail.file"),
     ("rows", "activity.detail.rows"),
+    ("written", "activity.detail.written"),
+    ("refused", "activity.detail.refused"),
 ];
 
 const PER_PAGE: u64 = 20;
@@ -117,6 +123,7 @@ pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
+    withheld: Withheld,
     actions: BTreeMap<String, String>,
 }
 
@@ -149,6 +156,7 @@ impl Narrowing {
             model_label: schema.model_label,
             fields,
             access,
+            withheld: Withheld::of(resource, user).await?,
             actions,
         })
     }
@@ -156,6 +164,7 @@ impl Narrowing {
     fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
         self.fields
             .iter()
+            .filter(|shown| !self.withheld.holds(&shown.name))
             .filter_map(|shown| {
                 let change = changes.iter().find(|change| change.field == shown.name)?;
                 let masked = [&change.old, &change.new]
@@ -165,7 +174,8 @@ impl Narrowing {
                     if masked {
                         Value::Null
                     } else {
-                        self.access.shown_value(&shown.name, value.clone())
+                        let value = self.access.shown_value(&shown.name, value.clone());
+                        self.withheld.left_out_of_field(&shown.name, value)
                     }
                 };
                 Some(schema::ActivityChange {
@@ -319,6 +329,7 @@ mod tests {
             model_label: "post".into(),
             fields,
             access: Arc::default(),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         }
     }
@@ -343,6 +354,21 @@ mod tests {
         assert_eq!(changes[0].label, "Title");
         assert_eq!((&changes[0].old, &changes[0].new), (&json!("Draft"), &json!("Final")));
         assert_eq!(changes[0].component.as_ref().unwrap().component, "TextInput");
+    }
+
+    #[test]
+    fn a_change_to_a_field_that_another_part_of_the_panel_hides_stays_out() {
+        let entries = |names: &[&str]| -> Value { names.iter().map(|name| json!({ "name": name })).collect() };
+        let narrowing = Narrowing {
+            withheld: Withheld::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
+            ..narrowing()
+        };
+        let changes = narrowing.changes(&[
+            change("title", json!("Draft"), json!("Final")),
+            change("password", json!(MASKED), json!(MASKED)),
+        ]);
+        let fields: Vec<_> = changes.iter().map(|change| change.field.as_str()).collect();
+        assert_eq!(fields, ["password"]);
     }
 
     #[test]
@@ -372,6 +398,7 @@ mod tests {
                 &["members", "sections.sponsor"],
                 &["email", "fee"],
             )),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         };
         let changes = narrowing.changes(&[

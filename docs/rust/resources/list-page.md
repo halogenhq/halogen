@@ -41,7 +41,7 @@ Use `Table::tabs` to offer three views of the same list. **All** keeps every acc
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."'}
 
-The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts.
+The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 
@@ -69,7 +69,7 @@ The row action uses View access. Its handler receives the slug and route key thr
 
 The column callback receives the slug, the current page's route keys and an optional user. It looks up [activity entries](activity-log.md) by primary key. This comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 
-Missing values leave empty cells. Added columns support neither sorting nor search.
+A record without a value shows an empty cell, or the column's `placeholder`. Added columns support neither sorting nor search, and exports leave them out.
 
 | Addition | Type | Required access |
 |---|---|---|

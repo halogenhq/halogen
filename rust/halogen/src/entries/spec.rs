@@ -4,7 +4,7 @@ use std::fmt;
 use laravel::auth::Ability;
 use serde_json::{Map, Value};
 
-use super::EntryRelationSpec;
+use super::{EntryRelationSpec, InfolistAccess, InfolistComponentSpec};
 use crate::action::{ActionName, UrlAction, UrlActionSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within};
@@ -31,6 +31,29 @@ pub trait EntrySpec: Send + Sync + 'static {
     /// processes.
     fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
         Ok(self.base().value(record, attributes))
+    }
+
+    /// The components of each item of a repeatable entry, which holds more than one value.
+    fn items(&self) -> &[Box<dyn InfolistComponentSpec>] {
+        &[]
+    }
+
+    /// The entry's schema as one user may see it, by their `access` to its [`items`](Self::items).
+    fn to_builtin_for(&self, access: &InfolistAccess) -> schema::Component {
+        let _ = access;
+        self.to_builtin()
+    }
+
+    /// The entry's [`state`](Self::state) as one user may see it, by their `access` to its
+    /// [`items`](Self::items).
+    fn state_for(
+        &self,
+        record: &ErasedRecord<'_>,
+        attributes: &Map<String, Value>,
+        access: &InfolistAccess,
+    ) -> laravel::Result<Value> {
+        let _ = access;
+        self.state(record, attributes)
     }
 
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
@@ -99,19 +122,19 @@ pub(crate) fn entry_states<'a>(
     operation: Operation,
     record: &ErasedRecord<'_>,
     attributes: &Map<String, Value>,
+    access: &InfolistAccess,
 ) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
     for entry in entries {
-        let base = entry.base();
-        if base.is_hidden_on(operation) {
+        let (base, name) = (entry.base(), entry.base().name());
+        if base.is_hidden_on(operation) || access.is_hidden(name) {
             continue;
         }
         if let Some(url) = base.url(record) {
-            states.urls.insert(base.name().to_owned(), url);
+            states.urls.insert(name.to_owned(), url);
         }
-        states
-            .values
-            .insert(base.name().to_owned(), entry.state(record, attributes)?);
+        let state = entry.state_for(record, attributes, access.items(name))?;
+        states.values.insert(name.to_owned(), state);
     }
     Ok(states)
 }

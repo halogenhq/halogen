@@ -80,10 +80,11 @@ The first word of a template's name is its family:
 | `component` | The Rust declarations of fields, columns, entries, widgets and hooks, and the schemas of their props |
 | `element`, `elements` | The custom elements of each kind, and the module that registers them |
 | `extensions` | The module that registers the components written for your renderer |
-| `plugin` | An application's plugin with its asset module and conformance test, and every file of a plugin crate |
-| `theme` | Every file of a theme crate, and the entry of your own theme, which the renderer provides |
+| `plugin` | An application's plugin with its conformance test, and the files of a plugin's crate, `plugin.crate.*` |
+| `plugin/` | A directory: the asset modules of plugins, and the files of a plugin's or a theme's repository outside its crate |
+| `theme` | The files of a theme's crate, `theme.crate.*`, and the entry of your own theme, which the renderer provides |
 
-A template can be a part that a command adds to another one. `policy.view.rs.stub` is the `view` method that a resource's policy takes with `--view`, and `plugin.crate.ci.element.yml.stub` holds the steps that a crate of custom elements adds to its CI workflow. A part fills a placeholder of the template it joins, such as `{{ view }}` above, so a copy without that placeholder leaves the part out.
+A template can be a part that a command adds to another one. `policy.view.rs.stub` is the `view` method that a resource's policy takes with `--view`, and `plugin.crate.release.yml.stub` holds the job that a crate adds to its repository's release workflow. A part fills a placeholder of the template it joins, such as `{{ view }}` above, so a copy without that placeholder leaves the part out.
 
 A field, a column and an entry bind to a column, so their templates write a value beside the props. It's `type Value = String` in the Rust declaration and `{{ name }}Value` under the `$defs` of `component.value.schema.json.stub`, and the component's template types its value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
 
@@ -91,12 +92,12 @@ A renderer provides six templates by name: `component.field`, `component.column`
 
 ### The asset module's build
 
-`extensions.vite.config` builds an asset module for the panel's renderer. `make:halogen-component` and `make:halogen-page --custom` write from it for the application's module, and `make:halogen-plugin --crate` for a plugin crate's. A copy of yours keeps these placeholders:
+`extensions.vite.config` builds an asset module for the panel's renderer. `make:halogen-component` and `make:halogen-page --custom` write from it for the application's module, and `make:halogen-plugin --crate` for a plugin's, without `--element`. A copy of yours keeps these placeholders:
 
-| Placeholder | The application's module | A plugin crate's module |
+| Placeholder | The application's module | A plugin's module, from `ui/` |
 |---|---|---|
-| `{{ entry }}` | `resources/js/halogen-extensions.ts` | `resources/js/<plugin>.ts` |
-| `{{ out_dir }}` | `public/build/halogen-extensions` | `dist`, the directory that the crate embeds |
+| `{{ entry }}` | `resources/js/halogen-extensions.ts` | `src/<plugin>.ts` |
+| `{{ out_dir }}` | `public/build/halogen-extensions` | `dist`, which the build copies into the crate |
 | `{{ file_name }}` | `extensions.js` | `<plugin>.js` |
 | `{{ build_script }}`, `{{ watch_script }}` | `build:halogen`, `watch:halogen` | `build`, `watch` |
 | `{{ external }}` | The import map's specifiers, which the build leaves to the panel | The same |
@@ -130,7 +131,7 @@ A generator writes its files and then adds what they declare to the panel in `sr
 
 A generator parses the file and edits the code it finds there, keeping your comments and formatting settings. When it can't read the file, or your panel is built in another shape, it leaves the file as it is and prints the line to add.
 
-`make:halogen-plugin --crate` adds nothing to the application. It writes the crate under `packages/`, where it publishes from a repository of its own. It prints the `cargo add --path` and the `.plugin::<..>()` line that install it in the application you develop it in. [Package and publish a plugin](../plugins/publish.md) walks through the crate.
+`make:halogen-plugin --crate` adds nothing to the application. It writes a repository under `packages/`, with the crate in `rust/`. It prints the `cargo add --path` and the `.plugin::<..>()` line that install it in the application you develop it in. [Package and publish a plugin](../plugins/publish.md) walks through it.
 
 A custom component and a custom page also need the asset module that registers them in the browser. The panel declares that module with a manifest, the list of what it registers. The boot check reads the list, and a panel that renders a component that no loaded module lists fails to boot.
 

@@ -186,7 +186,7 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 	if err != nil {
 		return development.PageSchema{}, err
 	}
-	if shown.Schema, err = answer.changed(schemaChanges{Crumb: pg.clusterCrumb(req)}); err != nil {
+	if shown.Schema, err = answer.changed(schemaChanges{Crumbs: pg.crumbs(req)}); err != nil {
 		return development.PageSchema{}, err
 	}
 	p.broadcasting.liveTable(&shown.Schema.Table)
@@ -298,11 +298,8 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
 		return schema.Resource{}, err
 	}
-	if d.export != nil {
-		answer.ExportLabels = d.export.Labels(ctx)
-	}
-	if d.imports != nil {
-		answer.ImportLabels = d.imports.Labels(ctx)
+	if err := answer.transfers(ctx, d); err != nil {
+		return schema.Resource{}, err
 	}
 	if answer.Form.Adjusted, err = bind.ResolveAdjustments(ctx, forEveryone(d.adjustments)); err != nil {
 		return schema.Resource{}, err

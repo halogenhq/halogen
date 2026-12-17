@@ -60,6 +60,7 @@ Use the panel and the actor or login to connect events. Configure [proxy trust](
 | `AuthorizationDenied` | Authenticated `403` or save denial with toast | Actor, method, path without query | `warn` |
 | `ExportDownloaded` | Streamed or queued file downloaded | Actor, resource, queued filename if present | `info` |
 | `ImportStarted` | Import dispatched | Actor, resource, row count | `info` |
+| `ImportEnded` | Import finished, failed or cancelled | Actor, resource, rows written and refused | `info`, or `warn` for a failure |
 
 The panel checks a login's credentials apart from Laravel's guard, so it dispatches Laravel's own events from `laravel::auth::events` as well, each once: `AttemptingLogin` and `LoginFailed` for a login, `LoginThrottled` beside `Lockout`, and `Registered` for a new account. A listener of the application's for them hears the panel's logins too.
 

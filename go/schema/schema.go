@@ -623,6 +623,9 @@ type Exporter struct {
 	// user picks another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's
 	// own.
 	Formats []ExportFormat `json:"formats"`
+	// Options is the components of the options that the dialog asks for under the columns and the
+	// kinds of file, whose values the request sends as `options`.
+	Options []Component `json:"options,omitzero"`
 }
 
 // Expr is a condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen`
@@ -993,6 +996,10 @@ type Importer struct {
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`
 	// MaxRows is the most rows that a file may hold.
 	MaxRows int64 `json:"maxRows"`
+	// Options is the components of the options that the dialog asks for under the file's columns.
+	// The request sends their values as `options`, a JSON object as text, since its body holds the
+	// file.
+	Options []Component `json:"options,omitzero"`
 }
 
 // Infolist is what the View page shows of a record: entries, and layouts that hold them.
@@ -1338,9 +1345,10 @@ type Resource struct {
 	// Autosave is how many milliseconds the edit page waits after the user's last change before it
 	// saves the form on its own, when the resource autosaves.
 	Autosave *int64 `json:"autosave,omitzero"`
-	// Breadcrumbs is the pages above a nested resource's own, which its breadcrumbs start with: its
-	// parent's list and its parent record. A nested resource's `slug` is then its path under the
-	// panel, below its parent record's, such as `meetups/12/agenda-items`.
+	// Breadcrumbs is the pages above the resource's own, which its breadcrumbs start with: the
+	// cluster that it joins, the list and the record of a nested resource's parent, and for a lens
+	// the resource's list. A nested resource's `slug` is its path under the panel, below its parent
+	// record's, such as `meetups/12/agenda-items`.
 	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
 	// Form is the create and edit form.
 	Form Form `json:"form"`
@@ -1352,6 +1360,10 @@ type Resource struct {
 	// Infolist is what the View page shows of a record, when the resource has an infolist, rather than
 	// its form read-only.
 	Infolist *Infolist `json:"infolist,omitzero"`
+	// Lens is the name of the lens whose table the list shows in place of the resource's own, such as
+	// `top-writers`: present on the lens's page alone. What the list asks for goes under
+	// `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
+	Lens string `json:"lens,omitzero"`
 	// MaxContentWidth is how wide the content of the resource's pages is at most, or the panel's
 	// `maxContentWidth`.
 	MaxContentWidth Width `json:"maxContentWidth,omitzero"`

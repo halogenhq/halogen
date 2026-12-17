@@ -44,7 +44,7 @@ func (r *resource) forParent(ctx context.Context, record any) (*resource, error)
 	if owner.IsNil() {
 		return nil, nil
 	}
-	if ok, err := isAllowed(r.nested.parent.decide(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
+	if ok, err := isAllowed(r.nested.parent.authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
 		return nil, err
 	}
 	key, err := r.nested.parent.routeKeyOf(owner.Interface())
@@ -293,7 +293,7 @@ func (r *resource) authorizeActivity(ctx context.Context, record any) error {
 }
 
 func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
-	access, err := r.fieldAccess(ctx)
+	access, err := r.hidingAccess(ctx)
 	if err != nil {
 		return schema.Resource{}, nil, err
 	}
@@ -395,7 +395,7 @@ func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]A
 
 // The policy alone says who reads a record's entries: a resource without a View page has no link for them.
 func (r *resource) reach(ctx context.Context, reached map[string]ActivityReach, key string, record any) error {
-	allowed, err := isAllowed(r.decide(ctx, schema.RecordAbilityView, record))
+	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 	if err != nil || !allowed {
 		return err
 	}

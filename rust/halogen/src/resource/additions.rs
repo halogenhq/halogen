@@ -64,6 +64,7 @@ type ValuesFn<U> =
 pub struct PanelColumn<U> {
     name: &'static str,
     label: Option<Label>,
+    placeholder: Option<Label>,
     toggleable: bool,
     toggled_hidden_by_default: bool,
     values: Arc<ValuesFn<U>>,
@@ -83,6 +84,7 @@ impl<U> Clone for PanelColumn<U> {
         Self {
             name: self.name,
             label: self.label.clone(),
+            placeholder: self.placeholder.clone(),
             toggleable: self.toggleable,
             toggled_hidden_by_default: self.toggled_hidden_by_default,
             values: Arc::clone(&self.values),
@@ -100,6 +102,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
         Self {
             name,
             label: None,
+            placeholder: None,
             toggleable: false,
             toggled_hidden_by_default: false,
             values: Arc::new(move |slug, keys, user| Box::pin(values(slug, keys, user))),
@@ -109,6 +112,12 @@ impl<U: Sync + 'static> PanelColumn<U> {
     /// The header's text, the name in sentence case otherwise.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Shows `text` in the cell of a record without a value.
+    pub fn placeholder(mut self, text: impl Into<Label>) -> Self {
+        self.placeholder = Some(text.into());
         self
     }
 
@@ -138,6 +147,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
                 toggled_hidden_by_default: self.toggled_hidden_by_default,
                 ..schema::ColumnBase::default()
             },
+            placeholder: self.placeholder.as_ref().map(Label::text),
             ..schema::TextColumn::default()
         })
         .into()
@@ -286,6 +296,11 @@ fn additions_problems<U: Send + Sync + 'static>(
         .iter()
         .map(|column| column.name.as_str())
         .collect();
+    for lens in resource.navigation().lenses() {
+        for column in lens.table().iter_columns() {
+            columns.push(column.name());
+        }
+    }
     for column in &additions.columns {
         if columns.contains(&column.name) {
             problems.push(format!(
@@ -329,6 +344,16 @@ impl<U: Send + Sync + 'static> Added<U> {
             .iter()
             .map(AsRef::as_ref)
             .filter(move |action| kind(action.placement))
+    }
+
+    // The additions on `inner`, the resource under a parent record or with a lens.
+    fn around(&self, inner: Arc<dyn Resource<U>>) -> Arc<dyn Resource<U>> {
+        Arc::new(Self {
+            inner,
+            route_key: self.route_key,
+            actions: self.actions.clone(),
+            columns: self.columns.clone(),
+        })
     }
 
     fn find(&self, name: &str, kind: fn(Placement) -> bool) -> Option<&AddedAction<U>> {
@@ -518,14 +543,12 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
         self.inner.development()
     }
 
+    fn lens(&self, name: &str) -> Option<Arc<dyn Resource<U>>> {
+        Some(self.around(self.inner.lens(name)?))
+    }
+
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
-        let inner = Arc::clone(&self.inner).nest(parent)?;
-        Ok(Arc::new(Self {
-            inner,
-            route_key: self.route_key,
-            actions: self.actions.clone(),
-            columns: self.columns.clone(),
-        }))
+        Ok(self.around(Arc::clone(&self.inner).nest(parent)?))
     }
 }
 
@@ -536,6 +559,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn formats_state(&self, name: &str) -> bool {
         self.inner.schema().formats_state(name)
+    }
+
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        self.inner.schema().computed_entries()
     }
 
     fn declared(&self) -> schema::Resource {

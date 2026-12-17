@@ -2,7 +2,10 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -14,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/schema"
 )
 
 // ExportSchema is a resource's export, such as an *export.Exporter, which
@@ -54,6 +58,91 @@ func (r *Resource[M, U]) Import[I ImportSchema](build func(p *M) I) *Resource[M,
 	return r
 }
 
+// ImportWithExtra sets the import of the resource's records as Import does,
+// and hands build the probe of the extra input that FormWithExtra gave the
+// form too, whose fields FillOnCreate and FillOnCreateFunc fill for the
+// write's hooks:
+//
+//	resource.ImportWithExtra(func(s *models.Subscriber, in *SubscriberInput) *imports.Importer {
+//		return imports.New(imports.NewColumn(&s.Email).RequiredMapping()).
+//			FillOnCreateFunc(&in.SendConfirmation, func(options SignUpOptions) bool { return options.Confirm }).
+//			Options(signUpOptions)
+//	})
+func (r *Resource[M, U]) ImportWithExtra[E any, I ImportSchema](build func(p *M, in *E) I) *Resource[M, U] {
+	r.engine.importer = resolvedOver(func(probe *bind.Probe, p *M) (bind.Importer, error) {
+		extra := reflect.TypeFor[E]()
+		if r.engine.newExtra == nil || reflect.TypeOf(r.engine.newExtra()).Elem() != extra {
+			return bind.Importer{}, fmt.Errorf("it takes the extra input %s, which isn't the form's: give the form the same one with FormWithExtra", extra)
+		}
+		in := new(E)
+		probe.WithExtra(bind.ProbeOf(in))
+		return build(p, in).BindImport(probe)
+	})
+
+	return r
+}
+
+// The export as the user's options change it, which encoded holds as Prepare returned them.
+func exportWith(export *bind.Exporter, encoded jsontext.Value) (*bind.Exporter, error) {
+	if export.Options == nil {
+		return export, nil
+	}
+	options, err := export.Options.Decode(encoded)
+	if err != nil {
+		return nil, err
+	}
+
+	return export.With(options), nil
+}
+
+func importWith(importer *bind.Importer, encoded jsontext.Value) (*bind.Importer, error) {
+	if importer.Options == nil {
+		return importer, nil
+	}
+	options, err := importer.Options.Decode(encoded)
+	if err != nil {
+		return nil, err
+	}
+
+	return importer.With(options), nil
+}
+
+// chosenOptions returns the options that the body of r holds, once they are valid, for the transfer's later requests and
+// jobs.
+func chosenOptions(r *web.Request, options *bind.DialogOptions) (jsontext.Value, error) {
+	if options == nil {
+		return nil, nil
+	}
+	chosen, err := options.Prepare(r)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(chosen)
+}
+
+// optionsAsked answers a request that asks about the fields of the options of a dialog, or returns nil for one that starts
+// the transfer.
+func (p *panel) optionsAsked(r *web.Request, options *bind.DialogOptions) *web.Response {
+	question := modalQuestionOf(r)
+	switch {
+	case question == "":
+		return nil
+	case options == nil:
+		return web.Abort(http.StatusNotFound)
+	case question == modalStateQuestion:
+		return answerState(r, options.Inputs, schema.OperationCreate)
+	}
+
+	return p.formOptions(r, options.Inputs)
+}
+
+func optionRoutes(route *routing.Router, transfer string, store web.Handler) {
+	part := reading(route)
+	part.Post("/"+transfer+"/"+formStateSegment, modalState(store)).Name("form-state")
+	part.Get("/"+transfer+"/fields/{field}/options", modalOptions(store)).Name("fields.options")
+}
+
 func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 	var problems []error
 	if r.exporter != nil {
@@ -86,9 +175,23 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 			importer.Columns[i].Type = form.Inputs[at].WireType()
 		}
 	}
+	for _, column := range slices.Sorted(maps.Keys(importer.Fill)) {
+		problems = append(problems, fillProblem(form, column))
+	}
+	for _, column := range slices.Sorted(maps.Keys(importer.FillOptions)) {
+		problems = append(problems, fillProblem(form, column))
+	}
 	r.imports = &importer
 
 	return problems
+}
+
+func fillProblem(form bind.Form, column string) error {
+	if slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == column }) {
+		return nil
+	}
+
+	return fmt.Errorf("its import fills %s through the form, which has no field for it: add one", column)
 }
 
 // Export and Import are checked by the policy, so one of a resource without either is refused at boot.
@@ -157,16 +260,13 @@ func (r *resource) authorizeTransfer(ctx context.Context, builtin bind.Builtin) 
 
 func (p *panel) transferRoutes(route *routing.Router, pages *resourcePages) {
 	handle := pages.transferHandler(false)
-	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle((*resource).storeExport))).Name("store")
-		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
-	})
 	p.recordPageRoutes(route, pages, handle((*resource).downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
 		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
 		p.importRoute(route.Post("/imports", handle((*resource).storeImport)).Name("store"), pages.resource)
 		route.Get("/imports/{import}/failures", handle((*resource).importFailures)).Name("failures")
 		route.Post("/imports/retry/{import}", handle((*resource).retryImport)).Name("retry")
+		optionRoutes(route, importsRoute, handle((*resource).storeImport))
 	})
 }
 
@@ -288,6 +388,7 @@ func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePag
 		route.Post("/exports", handle((*resource).storeExport)).Name("store")
 		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
 		route.Get("/{exports}/{file}", handle((*resource).downloadExport)).Name("show").Where("exports", routing.In("exports"))
+		optionRoutes(route, exportsRoute, handle((*resource).storeExport))
 	})
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
 		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
@@ -305,6 +406,7 @@ func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePag
 		}
 		route.Get("/imports/{import}/failures", handle((*resource).importFailures)).Name("failures")
 		route.Post("/imports/retry/{import}", handle((*resource).retryImport)).Name("retry")
+		optionRoutes(route, importsRoute, handle((*resource).storeImport))
 	})
 }
 

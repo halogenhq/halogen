@@ -111,7 +111,7 @@ func TestMakePluginWritesAPluginWithItsModuleAndItsTest(t *testing.T) {
 		"panel.AssetModules(module)",
 		`"halogenhq.dev/halogen/halogentest"`,
 	)
-	assertHolds(t, read(t, base, "admin/plugins/seo_tools/dist/seo-tools.js"), "at `/vendor/seo-tools/`.", "Built for the panel's renderer, fixture")
+	assertHolds(t, read(t, base, "admin/plugins/seo_tools/dist/seo-tools.js"), "at `/vendor/seo-tools/`.", "Built for the `fixture` renderer")
 	assertHolds(t, read(t, base, "admin/plugins/seo_tools_test.go"),
 		"package plugins_test",
 		`"app/admin/plugins"`,
@@ -175,21 +175,39 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	name := strings.TrimSuffix(filepath.Base(migrations[0]), ".go")
 	assertHolds(t, read(t, base, root+"go/migrations/migrations.go"), `{Name: "`+name+`", Run: createLinkCheckerTable},`)
 	assertHolds(t, read(t, base, root+"go/migrations/"+name+".go"), `schema.Create(ctx, "link_checker", func(table *schema.Blueprint) {`, `name.Collation("utf8mb4_bin")`)
-	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"),
+	assertHolds(t, read(t, base, root+".github/workflows/go.yml"),
+		"    working-directory: go\n",
 		"name: test (${{ matrix.name }})",
 		"url: mariadb://root:password@127.0.0.1:3306/plugin",
 		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
-		"changed=$(git status --porcelain --ignored --untracked-files=all -- ../go/dist)",
+	)
+	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"),
+		"run: npm run build",
+		"changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)",
 		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
 	)
+	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
 		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
 		"      edition: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
 	)
-	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
-	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
-	assertHolds(t, read(t, base, root+"ui/package.json"), `"name": "acme-halogen-link-checker"`, `"build": "vite build --config vite.config.ts"`)
-	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations", "`halogen:doctor --advisories`")
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"),
+		"tags: ['v*']",
+		"  go:\n    needs: check\n",
+		`-f "ref=refs/tags/go/$TAG" -f "sha=$GITHUB_SHA"`,
+		`GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@$TAG"`,
+	)
+	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: 'dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
+	assertHolds(t, read(t, base, root+"ui/package.json"),
+		`"name": "acme-halogen-link-checker"`,
+		`"build": "vite build && npm run copy:rust --if-present && npm run copy:go --if-present"`,
+		`"copy:go": "rm -rf ../go/dist ../go/resources/js && cp -R dist ../go/dist && cp -R resources/js ../go/resources/js"`,
+	)
+	assertHolds(t, read(t, base, root+"README.md"),
+		"| [Laravel for Go](go/README.md) | [`github.com/acme/acme-halogen-link-checker/go`](https://pkg.go.dev/github.com/acme/acme-halogen-link-checker/go) |",
+		"`halogen:doctor --advisories`",
+	)
+	assertHolds(t, read(t, base, root+"go/README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
 	assertHolds(t, read(t, base, root+"LICENSE"), "Copyright (c) The acme-halogen-link-checker contributors")
 
 	client.Command("make:halogen-plugin Redirects --module --element --repository github.com/halogenhq/halogen-redirects").AssertSuccessful()
@@ -200,8 +218,14 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"type NoticeProps struct{}",
 	)
 	assertHolds(t, read(t, base, root+"go/dist/redirects-notice.js"), "import('../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps")
-	assertHolds(t, read(t, base, root+"ui/tests/elements.test.ts"), "load: () => import('../../go/dist/redirects.js'),")
-	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "name: test (${{ matrix.database }})", "run: npm test")
+	for _, file := range []string{"src/redirects.js", "src/redirects-notice.js", "resources/js/halogen/redirects-notice.schema.json"} {
+		if source, embedded := read(t, base, root+"ui/"+file), read(t, base, root+"go/"+strings.Replace(file, "src/", "dist/", 1)); source != embedded {
+			t.Errorf("the module's copy of ui/%s is\n%s\nnot\n%s", file, embedded, source)
+		}
+	}
+	assertHolds(t, read(t, base, root+"ui/tests/elements.test.ts"), "load: () => import('../src/redirects.js'),")
+	assertHolds(t, read(t, base, root+"ui/package.json"), `"test": "vitest run"`, "cp -R src ../go/dist")
+	assertHolds(t, read(t, base, root+".github/workflows/go.yml"), "name: test (${{ matrix.database }})")
 	if compatibility := read(t, base, root+".github/workflows/compatibility.yml"); !strings.HasSuffix(compatibility, "      plugin: redirects.New\n") {
 		t.Errorf("custom elements are checked on every renderer:\n%s", compatibility)
 	}
@@ -224,9 +248,14 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())",
 		"halogentest.AssertThemeConforms(t, softtheme.New(), ")
 	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
-	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
-	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")
-	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "run: npx --yes stylelint@18.2.0 'go/dist/**/*.css'\n")
+	if source, embedded := read(t, base, root+"ui/src/theme.css"), read(t, base, root+"go/dist/theme.css"); source != embedded {
+		t.Errorf("the module's copy of ui/src/theme.css is\n%s\nnot\n%s", embedded, source)
+	}
+	assertHolds(t, read(t, base, root+"ui/package.json"), `"./theme.css": "./src/theme.css"`, `"repository": "https://github.com/halogenhq/halogen-soft-theme"`, `"copy:go": "rm -rf ../go/dist && cp -R src ../go/dist"`)
+	assertHolds(t, read(t, base, root+"ui/README.md"), "@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';")
+	assertHolds(t, read(t, base, root+"go/README.md"), "ThemePreset(softtheme.New())")
+	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
 	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
 	compiles(t, filepath.Join(base, root, "go"))

@@ -64,11 +64,11 @@ pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, ExposedActions, ExposedSchema, FormRecord, FoundRecord,
-    IndexRecords, Labels, Missing, Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader,
+    IndexRecords, Labels, LensSpec, Missing, Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader,
     PageHeaders, Policy, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceFacts,
     ResourceParts, ResourcePolicy, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer,
-    TableQuery, TypedResource, Update, UserMethod, bound_slug, configured_labels, decode_key, edit_attributes,
-    exposed_schema, index_attributes, nested_parent, parse_key, registration_slug, withheld_title,
+    TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses, configured_labels, decode_key,
+    edit_attributes, exposed_schema, nested_parent, parse_key, registration_slug, withheld_title,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::filters::select_filter::option_text;

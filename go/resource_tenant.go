@@ -201,6 +201,9 @@ func (r *resource) ownership() (tenantOwner, bool) {
 func (r *resource) ownThrough(parent *resource) {
 	column := r.ownedBy.relation.OwnerKey
 	r.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
+	for _, list := range r.lensLists {
+		list.parentKeys = r.parentKeys
+	}
 }
 
 func (r *resource) attachTenant(ctx context.Context, record any) error {
@@ -236,7 +239,12 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	}
 	owning := owner.owning()
 	var problems []error
-	for _, input := range r.inputs {
+	inputs := r.inputs
+	if r.lens != nil {
+		// The resource's own, which reports them.
+		inputs = nil
+	}
+	for _, input := range inputs {
 		if input.Field.Column == owning || input.Related == tenants {
 			problems = append(problems, fmt.Errorf("its form field %s writes %s, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field", input.Field.Column, owner.describe()))
 		}

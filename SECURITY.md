@@ -1,15 +1,23 @@
 # Security policy
 
-Halogen's 0.3 release line receives security fixes until the next minor release. Before 1.0, only the latest minor is supported. The Go edition is in progress and untagged until it matches Rust. The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) describes release coverage, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported dependencies.
+## Supported versions
 
-The [security guide](https://halogenhq.dev/rust/docs/0.x/concepts/security) explains what the panel protects and what stays your application's responsibility.
+Before 1.0, only the minor of the [latest release](https://github.com/halogenhq/halogen/releases/latest) receives security fixes. The Go edition has no release yet, so its fixes land on `main`.
+
+The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) lists each release line with its coverage, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the frameworks and databases that Halogen supports.
 
 ## Report a vulnerability
 
-Please report vulnerabilities through [GitHub's private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for this repository. Don't report them in public issues, pull requests or discussions.
+Report it through [GitHub's private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for this repository, never in a public issue, pull request or discussion. Include:
 
-Include the affected crate or package, its version or commit, how to reproduce the problem and what an attacker could gain. Reports can concern any Halogen package, including `halogen`, `halogen-macros`, `halogen-schema` and the frontend packages.
+- The crate, npm package or Go package, with its version or commit
+- How to reproduce the problem
+- What an attacker could gain, and the access they need
 
-The maintainers confirm the report, fix it in every supported version and publish a GitHub security advisory with the release that fixes it. They'll credit you unless you ask them not to.
+The maintainers confirm the report, fix it in the supported versions and publish a GitHub security advisory with the release that carries the fix. They credit you unless you ask them not to.
 
-A vulnerability in Laravel Rust itself belongs to [its project](https://github.com/laravel/rust-framework). Vulnerabilities in Laravel Go or another dependency belong to that project's security process. If you aren't sure where the problem belongs, report it here and the maintainers will pass it on.
+## Other projects and your application
+
+A vulnerability in [Laravel for Rust](https://github.com/laravel/rust-framework), [Laravel for Go](https://github.com/laravel/go-framework) or another dependency belongs to that project. If you aren't sure where it belongs, report it here and the maintainers will pass it on.
+
+The [security guide](https://halogenhq.dev/rust/docs/0.x/concepts/security) explains what the panel protects and what stays your application's responsibility.

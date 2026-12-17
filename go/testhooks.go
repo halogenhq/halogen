@@ -45,13 +45,13 @@ func init() {
 
 		return p.isolationTargets(resource), nil
 	}
-	testhook.ImportRow = func(ctx context.Context, panel, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
+	testhook.ImportRow = func(ctx context.Context, panel, tenant, resource string, user any, headers, cells []string, mapping map[string]string, options any) (bool, string, error) {
 		p, err := registeredPanel(ctx, panel)
 		if err != nil {
 			return false, "", err
 		}
 
-		return p.writeImportRow(ctx, tenant, resource, user, headers, cells, mapping)
+		return p.writeImportRow(ctx, tenant, resource, user, headers, cells, mapping, options)
 	}
 	testhook.CreateAccessToken = func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error) {
 		p, err := registeredPanel(ctx, panel)

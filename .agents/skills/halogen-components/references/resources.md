@@ -34,7 +34,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query` then takes the configuration last.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.
 - **`input`** is a struct for what the form sends beside its model's columns.
-- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each.
+- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each. Its hooks are `StoreHooks`, which the macro hands over as the function pointers of `WrittenHooks`, only those that the `impl` writes. A new hook of a model's resource goes to a store's too, in Rust and in Go's `StoreResource`, unless it reads a model's table: P65 T65.39 lists those that do.
 
 A new argument gets its field, its exclusions with a message that says what to write instead, and a case in `rust/halogen-macros/tests/ui/`.
 
@@ -44,8 +44,9 @@ A new argument gets its field, its exclusions with a message that says what to w
 
 - A hook has one signature. It is `async` when it may do I/O, and a create, save or delete hook runs inside the write's transaction, where an error stops the write.
 - `query` receives an `Option` of the user, since a panel may have guests. Every read and write starts from it.
-- `form`, `table`, `infolist`, `export` and `rules` are read by the macro for the columns and relations that they name. A column that another function adds can't be seen there: name it in the hook, or the boot refuses it.
+- `form`, `table`, `lenses`, `infolist`, `export` and `rules` are read by the macro for the columns and relations that they name. A column that another function adds can't be seen there: name it in the hook, or the boot refuses it.
 - **`page_heading`** heads a page without a record, and **`record_heading`** one with a record.
+- **`lenses`** gives the resource other lists (`resource/lens.rs`, Go's `resource_lenses.go`). Each is the resource again with a table, a query and a schema key of its own, so a handler of the list takes it from `Resource::lens(name)` and reads it as any resource. What a list asks for goes under the lens's path: a new request of the list registers there too, and the renderer builds its URL from core's `listUrl`.
 - **A replaced write** is `create_record`, `save_record` or `delete_record`. Halogen keeps the authorization, the validation, the version, the events and the files around it.
 
 ## Pages

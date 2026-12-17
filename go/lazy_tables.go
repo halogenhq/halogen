@@ -50,7 +50,7 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 	} else {
 		query = table.sorted(query)
 		filtered := r.aggregateQueries(req, list.Aggregates)
-		listing, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
+		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
 		if err != nil {
 			return nil, err
 		}
@@ -63,13 +63,17 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 		}
 		records = found
 	}
+	values, err := list.LazyStates(req, records)
+	if err != nil {
+		return nil, err
+	}
 	states := make(map[string]schema.ResourceRecord, len(records))
-	for _, record := range records {
+	for at, record := range records {
 		key, err := r.routeKeyOf(record)
 		if err != nil {
 			return nil, err
 		}
-		states[key] = list.LazyStates(record)
+		states[key] = values[at]
 	}
 
 	return states, nil

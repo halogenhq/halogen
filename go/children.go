@@ -338,7 +338,7 @@ func (r *resource) updateChild(ctx context.Context, children *bind.Children, rec
 	if len(changed) == 0 {
 		return false, nil
 	}
-	if err := r.decide(ctx, schema.RecordAbilityUpdate, record); err != nil {
+	if err := r.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
 		return false, err
 	}
 	if err := r.model.Update(ctx, record, changed); err != nil {
@@ -368,7 +368,7 @@ func (v childValue) holds(stored reflect.Value) (bool, error) {
 }
 
 func (r *resource) deleteChild(ctx context.Context, path string, children *bind.Children, record any) error {
-	if err := r.decide(ctx, schema.RecordAbilityDelete, record); err != nil {
+	if err := r.authorize(ctx, schema.RecordAbilityDelete, record); err != nil {
 		return err
 	}
 	if children.BeforeDelete != nil {

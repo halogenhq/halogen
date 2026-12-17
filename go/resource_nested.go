@@ -136,7 +136,7 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	if err != nil {
 		return nil, err
 	}
-	if err := parent.decide(ctx, schema.RecordAbilityView, record); err != nil {
+	if err := parent.authorize(ctx, schema.RecordAbilityView, record); err != nil {
 		return nil, err
 	}
 	owner, err := r.nested.owner(record, r.nested.ownerKey)

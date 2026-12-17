@@ -32,7 +32,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
 
-The stores that keep rows in the host's database are packages of their own, behind an interface of the root package: `activitylog`, `collaboration`, `databasenotifications`, `discussions`, `savedviews`. `console.New[U]()` is the package of the commands. It writes the stores' migrations and holds the generators, which write Go from `console/stubs` and a renderer's files from the stubs of its bundle.
+The stores that keep rows in the host's database are packages of their own, behind an interface of the root package: `activitylog`, `collaboration`, `databasenotifications`, `discussions`, `savedviews`. `console.New[U]()` is the package of the commands. It writes the stores' migrations and holds the generators, which write Go from `console/stubs` and a renderer's files from the stubs of its bundle. `console/stubs/plugin` has the files that a plugin's or a theme's repository has the same in both editions, byte for byte those of `rust/halogen/src/console/stubs/plugin`.
 
 Code that two of these share goes to the `internal` package whose comment already describes it. Read the package comments with `go doc` before adding one.
 

@@ -16,6 +16,13 @@ export function recordKey(resource: Resource, record: ResourceRecord) {
     return String(record[resource.recordRouteKeyName]);
 }
 
+// What a list asks for goes under its own address, which a lens's page has another of, while its records stay under
+// the resource's.
+export function listUrl(panelPath: string, resource: Resource) {
+    const url = `${panelPath}/${resource.slug}`;
+    return resource.lens ? `${url}/lenses/${resource.lens}` : url;
+}
+
 // The route key is one path segment however it reads.
 export function recordUrl(base: string, resource: Resource, record: ResourceRecord) {
     return `${base}/${encodeURIComponent(recordKey(resource, record))}`;

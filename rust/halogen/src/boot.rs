@@ -58,9 +58,6 @@ impl BootChecks {
         self.problems.extend_from_slice(resource.identity().problems());
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
-        for event in resource.schema().live_events() {
-            self.live_channels.push((self.owner(name), event.channel()));
-        }
         self.custom_widgets(name, resource.schema().header_widgets());
         self.custom_widgets(name, resource.schema().footer_widgets());
         self.problems.extend(crate::widgets::placement_problems(
@@ -74,9 +71,45 @@ impl BootChecks {
             &schema.table,
             &resource.schema().page_headers(),
         ));
+        self.list(name, resource, &schema.table);
+        for lens in resource.navigation().lenses() {
+            let owner = lens.owner(name);
+            if schema.table.tabs.iter().any(|tab| tab.name == lens.name()) {
+                self.problems.push(format!(
+                    "{owner} has the name of one of the list's tabs, and a client reads both by name: give it another"
+                ));
+            }
+            if let Some(shown) = resource.lens(lens.name()) {
+                self.lens(&owner, &*shown);
+            }
+        }
+        self.problems.extend(crate::action::form_action::problems::<U>(
+            &format!("{name}'s form"),
+            &resource.schema().form_actions(),
+        ));
+    }
+
+    // Its actions and its form are the resource's, which checks them.
+    fn lens<U: 'static>(&mut self, name: &str, lens: &dyn Resource<U>) {
+        let table = lens.schema().declared().table;
+        let own = schema::Table {
+            record_actions: Vec::new(),
+            toolbar_actions: Vec::new(),
+            header_actions: Vec::new(),
+            ..table.clone()
+        };
+        self.custom_components(name, &own);
+        self.unlabeled(name, &unlabeled_table(&own), "Title");
+        self.list(name, lens, &table);
+    }
+
+    fn list<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>, table: &schema::Table) {
+        for event in resource.schema().live_events() {
+            self.live_channels.push((self.owner(name), event.channel()));
+        }
         self.problems.extend(crate::table::action_problems(
             name,
-            &schema.table,
+            table,
             &resource.schema().page_headers(),
         ));
         // A filter that one user can't see stays in the form's layout, which names every filter.
@@ -85,12 +118,8 @@ impl BootChecks {
             .extend(crate::table::filters_form_problems(name, &every_filter));
         self.problems.extend(crate::table::columns::editable_problems(
             name,
-            &schema.table,
+            table,
             &resource.schema().form_fields(),
-        ));
-        self.problems.extend(crate::action::form_action::problems::<U>(
-            &format!("{name}'s form"),
-            &resource.schema().form_actions(),
         ));
     }
 
@@ -567,7 +596,12 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
     for component in &schema.form.components {
         unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
     }
-    let table = &schema.table;
+    unlabeled.extend(unlabeled_table(&schema.table));
+    unlabeled
+}
+
+fn unlabeled_table(table: &schema::Table) -> Vec<String> {
+    let mut unlabeled = Vec::new();
     for column in table.columns.iter().filter(|column| is_blank(&column.label)) {
         unlabeled.push(format!("the column `{}`", column.name));
     }

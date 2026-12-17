@@ -31,7 +31,7 @@ type runArguments struct {
 type selectionArgument struct {
 	Keys    []recordKey               `json:"keys,omitzero"`
 	All     bool                      `json:"all,omitzero"`
-	Read    *string                   `json:"read,omitzero" jsonschema:"A list tab named by describe-resources."`
+	Read    *string                   `json:"read,omitzero" jsonschema:"A read named by describe-resources: one of the list's tabs or lenses."`
 	Search  *string                   `json:"search,omitzero" jsonschema:"Words that each record matches."`
 	Filters map[string]jsontext.Value `json:"filters,omitzero" jsonschema:"Values by filter name, following the schemas in describe-resources."`
 	Except  []recordKey               `json:"except,omitzero"`

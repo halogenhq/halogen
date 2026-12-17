@@ -141,7 +141,6 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 	can := func(ability schema.RecordAbility) (bool, error) {
 		return isAllowed(pg.authorize(r, ability, record))
 	}
-	reads := func() (bool, error) { return isAllowed(pg.authorizeReading(r, record)) }
 	var items []schema.SubNavigationItem
 	for _, sub := range pg.resource.subPages() {
 		var item schema.SubNavigationItem
@@ -149,7 +148,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 		var err error
 		switch {
 		case sub.key == "view":
-			allowed, err = can(schema.RecordAbilityView)
+			allowed, err = isAllowed(pg.authorizeViewPage(r, record))
 			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.view.breadcrumb", nil), Icon: schema.IconEye, URL: base}
 		case sub.key == "edit":
 			allowed, err = can(schema.RecordAbilityUpdate)
@@ -157,7 +156,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 		case sub.relation != nil:
 			tab := sub.relation.tab(r.Context())
 			sub.key = tab.Name
-			if allowed, err = reads(); allowed && err == nil {
+			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())
 				allowed = ok && sub.relation.isVisibleFor(record)
 				if allowed {
@@ -166,13 +165,13 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 			}
 			item = schema.SubNavigationItem{Label: tab.Label, Icon: tab.Icon, URL: base + "/" + tab.Name}
 		case sub.page != nil:
-			if allowed, err = reads(); allowed && err == nil {
+			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				allowed, err = sub.page.allowsOn(r, record)
 			}
 			item = schema.SubNavigationItem{Label: sub.page.navigationLabel(r), Icon: sub.page.navigation.icon, URL: base + "/" + sub.key}
 		case sub.nested != nil:
 			sub.key = sub.nested.Labels().Slug
-			if allowed, err = reads(); allowed && err == nil {
+			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				allowed, err = isAllowed(sub.nested.authorizeViewAny(r))
 			}
 			item = schema.SubNavigationItem{Label: sub.nested.Labels().In(r).NavigationLabel, Icon: sub.nested.navigationItem(r, "").Icon, URL: base + "/" + sub.key}

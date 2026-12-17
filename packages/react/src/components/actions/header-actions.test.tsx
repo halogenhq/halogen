@@ -10,7 +10,7 @@ import {
     type TableQuery,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -133,6 +133,28 @@ describe('ResourceHeaderActions', () => {
             { query: 'search=rust&sort=-title', columns: ['user__name', 'reading_time'], format: 'xlsx' },
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+
+    it("sends the export's options, and shows the error of one under its field", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const options = [{ component: 'TextInput', name: 'campaign', label: 'Campaign', required: false }];
+        const asking = {
+            ...resource,
+            table: { ...resource.table, exporter: { ...exporter, options } },
+        } as unknown as Resource;
+        render(<ResourceHeaderActions resource={asking} actions={[exporting]} states={{ export: {} }} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
+        fireEvent.change(await within(dialog).findByLabelText('Campaign'), { target: { value: 'spring' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/exports',
+            expect.objectContaining({ options: { campaign: 'spring' } }),
+            expect.anything(),
+        );
+        const visit = post.mock.calls[0]![2]!;
+        act(() => visit.onError!({ 'options.campaign': 'The campaign is over.' }));
+        expect(await within(dialog).findByText('The campaign is over.')).toBeTruthy();
     });
 });
 
@@ -356,12 +378,14 @@ describe('DataTableBulkBar', () => {
         allMatching = false,
         narrowed = query,
         allowed = {},
+        lens,
     }: {
         selected: string[];
         table?: Resource['table'];
         allMatching?: boolean;
         narrowed?: TableQuery;
         allowed?: BulkActionNames;
+        lens?: string;
     }) {
         const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
         return (
@@ -369,10 +393,9 @@ describe('DataTableBulkBar', () => {
                 selected={selected}
                 isPageSelected={false}
                 selection={{ allMatching, selectAll: () => {}, except: [], clear: () => {} }}
-                resource={{ ...resource, table }}
+                resource={{ ...resource, table, lens }}
                 records={allMatching ? { ...records, total: 40 } : records}
                 query={narrowed}
-                base="/admin/posts"
                 runner={runner}
                 states={{ 'sync-partner-feed': {} }}
                 versions={{ '1': 3, '2': '2026-12-06 09:00:00' }}
@@ -407,6 +430,37 @@ describe('DataTableBulkBar', () => {
             { query: 'search=rust&sort=-title', columns: ['title', 'user__name'], format: 'csv', keys: ['1', '3'] },
             expect.anything(),
         );
+    });
+
+    // A lens's address is its list's alone, and the resource's actions stay under the resource's.
+    it('runs what the list asks for under the lens that it shows', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const lens = 'top-posts';
+        render(<Toolbar selected={['1']} lens={lens} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Publish selected' }));
+        expect(post).toHaveBeenLastCalledWith(
+            '/admin/posts/lenses/top-posts/bulk-actions/publish-selected',
+            { keys: ['1'], input: {} },
+            expect.anything(),
+        );
+        cleanup();
+
+        render(
+            <Toolbar selected={['1']} table={{ ...resource.table, toolbarActions: [exportSelected] }} lens={lens} />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+        expect(post).toHaveBeenLastCalledWith(
+            '/admin/posts/lenses/top-posts/exports',
+            expect.objectContaining({ keys: ['1'] }),
+            expect.anything(),
+        );
+        cleanup();
+
+        render(<Toolbar selected={[]} lens={lens} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenLastCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
     it('enables the bulk actions once records are selected', () => {

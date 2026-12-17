@@ -11,7 +11,7 @@ pub(crate) mod deletes;
 pub(crate) mod export;
 pub(crate) mod finders;
 #[cfg(test)]
-mod fixtures;
+pub(super) mod fixtures;
 mod full_text;
 pub(crate) mod global_search;
 pub(crate) mod imports;

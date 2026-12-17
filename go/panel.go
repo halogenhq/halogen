@@ -363,8 +363,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 		return err
 	}
 	if p.broadcasting.enabled {
-		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
+		app.Listeners(p.recordListeners()...)
 	}
+	app.Listeners(p.importListeners()...)
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": layout.Of} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
@@ -467,6 +468,7 @@ func (p *panel) problems() []error {
 			owned = append(owned, [2]string{slug, owner})
 		}
 		problems = append(problems, p.ownershipProblems(resource, owner)...)
+		problems = append(problems, p.lensProblems(resource, owner)...)
 	}
 	problems = append(problems, p.wireParentOwners(booted)...)
 	problems = append(problems, p.bindAdditions(booted)...)

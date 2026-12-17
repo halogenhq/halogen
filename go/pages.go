@@ -220,13 +220,11 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	}
 	pg = pg.reading()
 	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordURLs: schema.RecordURLs{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
-	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
 		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return indexRows{}, err
 		}
-		keys = append(keys, key)
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
@@ -254,18 +252,7 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 			read.bulkActions[key] = bulk
 		}
 	}
-	if err := pg.labelCells(r, listing.Records); err != nil {
-		return indexRows{}, err
-	}
-	if err := pg.linkCells(r, listing); err != nil {
-		return indexRows{}, err
-	}
-	if rows := recordRows(listing.Records); len(rows) == len(keys) {
-		if err := pg.addedValues(r, rows, keys); err != nil {
-			return indexRows{}, err
-		}
-	}
-	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
+	if err := pg.completeRows(r, listing); err != nil {
 		return indexRows{}, err
 	}
 	names, err := pg.resource.lazyColumns(r)
@@ -275,6 +262,23 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	withoutLazy(read.listing.Records, names)
 
 	return read, nil
+}
+
+// completeRows adds to the rows of listing what its query doesn't read: the labels of the related records that cells
+// choose, the links to those that cells show, the values of plugins' columns and the URLs of images. Every answer that
+// draws the resource's table takes its rows through it, so that a cell reads the same wherever the table shows.
+func (pg *resourcePages) completeRows(r *web.Request, listing recordList) error {
+	if err := pg.labelCells(r, listing.Records); err != nil {
+		return err
+	}
+	if err := pg.linkCells(r, listing); err != nil {
+		return err
+	}
+	if err := pg.addedValues(r, listing); err != nil {
+		return err
+	}
+
+	return pg.imageURLs(r, listing.Rows, &listing.Records)
 }
 
 // A filter whose related records the user may not list offers none.
@@ -565,7 +569,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	pg = pg.reading()
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -675,7 +679,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
 	}
-	canView := sync.OnceValues(func() (bool, error) {
+	mayRead := sync.OnceValues(func() (bool, error) {
 		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
 	})
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
@@ -697,17 +701,17 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
 		FormActions:              inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return formActions() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
-		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return canView() }),
+		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return isAllowed(pg.authorizeViewPage(r, record)) }),
 		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := canView()
+			viewer, err := mayRead()
 			if err != nil {
 				return nil, err
 			}
 			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
 		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := canView()
+			viewer, err := mayRead()
 			if err != nil {
 				return nil, err
 			}
@@ -855,17 +859,23 @@ func (pg *resourcePages) transaction(r *web.Request, write func(r *web.Request) 
 
 func (pg *resourcePages) schemaProp(r *web.Request) *inertia.Prop {
 	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
-		return schemaChanges{Crumb: pg.clusterCrumb(r)}, nil
+		return schemaChanges{Crumbs: pg.crumbs(r)}, nil
 	})
 }
 
-func (pg *resourcePages) clusterCrumb(r *web.Request) *schema.Breadcrumb {
-	c := clusterOf(pg.resource)
-	if c == nil {
-		return nil
+// The pages above the resource's own: its cluster's, and for a lens the list.
+func (pg *resourcePages) crumbs(r *web.Request) []schema.Breadcrumb {
+	var crumbs []schema.Breadcrumb
+	base := pg.panel.base(r)
+	if c := clusterOf(pg.resource); c != nil {
+		crumbs = append(crumbs, c.crumb(r, base))
+	}
+	if pg.resource.lens != nil {
+		list := pg.resource.navigationItem(r, base)
+		crumbs = append(crumbs, schema.Breadcrumb{Title: list.Label, URL: &list.URL})
 	}
 
-	return new(c.crumb(r, pg.panel.base(r)))
+	return crumbs
 }
 
 func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
@@ -875,10 +885,10 @@ func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigati
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return nil, nil, nil
+		return pg.resource.listItems(r, pg.panel.base(r)), nil, nil
 	}
 
-	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
+	return pg.panel.clusterProps(r, c, pg.resource.listPath())
 }
 
 func (pg *resourcePages) pageSubNavigation(r *web.Request, record any, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
@@ -900,7 +910,7 @@ func (pg *resourcePages) pageSubNavigation(r *web.Request, record any, active st
 func (pg *resourcePages) recordSchemaProp(r *web.Request, record any) *inertia.Prop {
 	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		lock, err := pg.resource.formLock(r, record)
-		return schemaChanges{Crumb: pg.clusterCrumb(r), Lock: lock}, err
+		return schemaChanges{Crumbs: pg.crumbs(r), Lock: lock}, err
 	})
 }
 
@@ -922,6 +932,9 @@ func (pg *resourcePages) canCreate(r *web.Request) (bool, error) {
 func (pg *resourcePages) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
 	abilities := []schema.RecordAbility{}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+		if ability == schema.RecordAbilityView && pg.resource.withoutView {
+			continue
+		}
 		allowed, err := isAllowed(pg.authorize(r, ability, record))
 		if err != nil {
 			return nil, err
@@ -984,7 +997,7 @@ func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) er
 	if title != "" {
 		toast.Body(title)
 	}
-	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {
 		return err
 	}
@@ -1016,7 +1029,7 @@ func (pg *resourcePages) savedRedirect(r *web.Request, record any, created, sect
 	if section {
 		page = RedirectPageEdit
 	}
-	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {
 		return web.Fail(err)
 	}

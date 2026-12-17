@@ -274,8 +274,8 @@ const PageActions = memo(function PageActions({
 });
 
 Index.layout = ({ resource, headerActions, actionStates, canCreate, simple, heading }: Props): PageLayout => {
-    // A nested resource's list is a page of its parent record, under the parent's list and record, and a resource of a
-    // cluster's under the cluster.
+    // A nested resource's list is a page of its parent record, under the parent's list and record, a resource of a
+    // cluster's under the cluster, and a lens under the resource's list.
     const parents = breadcrumbItems(resource.breadcrumbs);
     return [
         AppLayout,

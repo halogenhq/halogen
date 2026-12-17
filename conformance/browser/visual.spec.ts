@@ -39,9 +39,13 @@ const dated = (root: Page | Locator): Locator[] => [
 
 /**
  * Waits for the page's deferred props, its widgets and the parts that load once they scroll into view, such as a View
- * page's activity and relation managers, so that no skeleton shows, and then scrolls back to the top.
+ * page's activity and relation managers, so that no skeleton shows, with the pointer in the window's empty corner, and
+ * then scrolls back to the top.
  */
 async function settle(page: Page) {
+    // A control under the pointer draws its hover, and where the last click left the pointer follows the layout. It moves
+    // first, so that whatever the move has the browser draw again is drawn before the shot.
+    await page.mouse.move(0, 0);
     await page.waitForLoadState('networkidle');
     // What still loads shows a skeleton: a part that is busy, or a widget's status that says it loads.
     await page.evaluate(async () => {
@@ -96,6 +100,8 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
             }
             await settle(page);
+            // The form's action bar rests in a window as tall as the page, and drops its line a frame or more later.
+            await expect(page.locator('[data-sticky-action-bar][data-stuck]')).toHaveCount(0);
             await expect.soft(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
             await page.setViewportSize({ width, height });
         };

@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 func resourceOrigin(r *web.Request, p *panel, res *resource) origin {
@@ -17,7 +19,7 @@ func resourceOrigin(r *web.Request, p *panel, res *resource) origin {
 
 func (p *panel) transferResource(at origin) *resource {
 	if at.Parent == "" {
-		return p.resourceBySlug(at.Resource)
+		return p.listAt(at.Resource)
 	}
 	i := strings.LastIndexByte(at.Resource, '/')
 	if i < 0 {
@@ -57,4 +59,16 @@ func (pg *resourcePages) transferHandler(manager bool) func(transferAction) web.
 			return handler(resource, pg.panel, r)
 		}
 	}
+}
+
+func (r *resource) dialogOptions() []*bind.DialogOptions {
+	var options []*bind.DialogOptions
+	if r.export != nil && r.export.Options != nil {
+		options = append(options, r.export.Options)
+	}
+	if r.imports != nil && r.imports.Options != nil {
+		options = append(options, r.imports.Options)
+	}
+
+	return options
 }

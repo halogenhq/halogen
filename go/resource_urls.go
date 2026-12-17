@@ -46,6 +46,8 @@ func resourcePageURL(route func(slug, verb string, params ...any) (string, error
 		return "", err
 	}
 	switch {
+	case resource.lens != nil && verb == "index":
+		name = resource.listPath()
 	case resource.isSimple() && verb == "create":
 		index, err := route(name, "index", params...)
 		return index + "?create=1", err

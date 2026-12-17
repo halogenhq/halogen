@@ -141,11 +141,11 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
     }
 
     fn relationship_filter_options(&self, relation: &str) -> Option<RecordOptions> {
-        self.parts.table.relationship_options(relation, OPTIONS_LIMIT)
+        self.table().relationship_options(relation, OPTIONS_LIMIT)
     }
 
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
-        self.parts.table.relationship_column_options(column)
+        self.table().relationship_column_options(column)
     }
 
     fn dependent_options<'a>(

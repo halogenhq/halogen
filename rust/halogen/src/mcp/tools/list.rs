@@ -14,7 +14,7 @@ pub(super) struct Arguments {
     resource: String,
     /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
-    /// A list tab named by describe-resources.
+    /// A read named by describe-resources: one of the list's tabs or lenses.
     read: Option<String>,
     /// Words that each record matches.
     #[schemars(length(max = 1000))]

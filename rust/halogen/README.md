@@ -41,7 +41,7 @@ Keep the model's other required fields in its form. The [quickstart](https://hal
 
 ## Releases
 
-Rust 0.4.0 is released. Minor releases before 1.0 may change public APIs: read the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) before you upgrade.
+Rust 0.4.1 is released. Minor releases before 1.0 may change public APIs: read the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) before you upgrade.
 
 ## License
 

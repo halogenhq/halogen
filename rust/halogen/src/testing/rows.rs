@@ -8,6 +8,8 @@ use serde_json::{Map, Value};
 
 use super::TestPanel;
 use super::panel::TableOf;
+use crate::action::Input;
+use crate::dialog_options::choose;
 use crate::export::{Csv, ExportFormat, ExportRequest, ExportedColumn};
 use crate::i18n::Label;
 use crate::import::{self, Caps, Row, csv};
@@ -24,6 +26,7 @@ use crate::{ModelColumn, ModelResource, PanelUser, Resource};
 /// A column that it doesn't map reads the header that is its name or label, ignoring case.
 pub struct ImportMapping<M> {
     headers: Vec<(&'static str, String)>,
+    options: Option<Map<String, Value>>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -38,6 +41,7 @@ impl<M> ImportMapping<M> {
     pub fn new() -> Self {
         Self {
             headers: Vec::new(),
+            options: None,
             model: PhantomData,
         }
     }
@@ -48,8 +52,31 @@ impl<M> ImportMapping<M> {
         self
     }
 
-    pub(super) fn into_pairs(self) -> impl Iterator<Item = (&'static str, String)> {
-        self.headers.into_iter()
+    /// Chooses the options that the dialog asks for (see
+    /// [`ImportAction::options`](crate::import::ImportAction::options)), as
+    /// `SignUpOptions { confirm: true }`.
+    pub fn options<I: Input>(mut self, options: I) -> Self {
+        self.options = Some(values(options));
+        self
+    }
+
+    // The fields of the request's form beside the file.
+    pub(super) fn into_form(self) -> Vec<(String, String)> {
+        let options = self
+            .options
+            .map(|options| ("options".to_owned(), Value::Object(options).to_string()));
+        let headers = self.headers.into_iter();
+        headers
+            .map(|(column, header)| (format!("mapping[{column}]"), header))
+            .chain(options)
+            .collect()
+    }
+}
+
+fn values<I: Input>(options: I) -> Map<String, Value> {
+    match serde_json::to_value(options) {
+        Ok(Value::Object(values)) => values,
+        _ => Map::new(),
     }
 }
 
@@ -187,14 +214,15 @@ impl ExportFormat for FakeExportFormat {
     }
 }
 
-/// What the user picks in an export's dialog: the columns of the file, by name, its kind, and the
-/// selected records, by key, which [`TestPanel::export_with`] and [`TestPanel::export_rows_with`]
+/// What the user picks in an export's dialog: the columns of the file, by name, its kind, its options,
+/// and the selected records, by key, which [`TestPanel::export_with`] and [`TestPanel::export_rows_with`]
 /// send. Each that it leaves out keeps the dialog's default.
 #[derive(Debug, Clone, Default)]
 pub struct ExportChoice {
     columns: Option<Vec<String>>,
     format: Option<String>,
     keys: Option<Vec<String>>,
+    options: Option<Map<String, Value>>,
 }
 
 impl ExportChoice {
@@ -222,6 +250,14 @@ impl ExportChoice {
         self
     }
 
+    /// Chooses the options that the dialog asks for (see
+    /// [`ExportAction::options`](crate::export::ExportAction::options)), as
+    /// `ReportOptions { masked: true }`.
+    pub fn options<I: Input>(mut self, options: I) -> Self {
+        self.options = Some(values(options));
+        self
+    }
+
     pub(super) fn into_body(self) -> Map<String, Value> {
         let mut body = Map::new();
         if let Some(columns) = self.columns {
@@ -232,6 +268,9 @@ impl ExportChoice {
         }
         if let Some(keys) = self.keys {
             body.insert("keys".into(), keys.into());
+        }
+        if let Some(options) = self.options {
+            body.insert("options".into(), options.into());
         }
         body
     }
@@ -291,8 +330,11 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .into_iter()
                 .map(|(header, cell)| (header.to_owned(), cell.to_owned()))
                 .unzip();
+            let options = choose(importer.options_form(), user, mapping.options).await?;
+            let options = importer.decode_options(&options)?;
             let mapping: Map<String, Value> = mapping
-                .into_pairs()
+                .headers
+                .into_iter()
                 .map(|(column, header)| (column.to_owned(), Value::String(header)))
                 .collect();
             let schema = resource.schema().declared().table.importer.unwrap_or_default();
@@ -316,6 +358,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 headers: &headers,
                 mapping: &mapping,
                 cells: &cells,
+                options: options.as_ref(),
             };
             match import::write_row(&panel, resource, importer, &related, user, &row, None).await {
                 Ok(()) => Ok(ImportOutcome::Imported),
@@ -363,7 +406,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// # Errors
     ///
     /// As [`export_rows`](Self::export_rows), and a `422` for a column that the export doesn't
-    /// offer.
+    /// offer or an option that isn't valid.
     pub async fn export_rows_with<R>(&self, user: &U, choice: ExportChoice) -> laravel::Result<Vec<Vec<String>>>
     where
         R: Resource<U> + ModelResource<User = U> + Default,
@@ -372,10 +415,11 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.rule.check(user).await?.authorize()?;
-            let resource = panel.resource_at(user, &self.slug::<R>()).await?;
+            let resource = panel.list_at(user, &self.list_path::<R>()).await?;
             if !resource.authorization().can(user, ResourceAbility::Export).await? {
                 return Err(laravel::abort(403));
             }
+            let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
             let query_string = self.query_string();
             let request = ExportRequest {
                 query: TableQuery::parse(query_string)
@@ -383,11 +427,10 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 columns: choice.columns,
                 format: Some(Csv.id().to_owned()),
                 keys: choice.keys,
+                options: choose(exports.options_form(), user, choice.options).await?,
                 ..ExportRequest::default()
             };
-            let export = resource
-                .exports()
-                .ok_or_else(|| laravel::abort(404))?
+            let export = exports
                 .export(user, request)
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;

@@ -1,17 +1,22 @@
 //! A plugin crate's board of notices, which knows nothing of the host's user but the trait it
-//! declares: its resource, its relation manager and its schema page are generic over the user, its
-//! policy implements laravel-rust's `Ability` for any user of the trait through plain generic
-//! functions, and its plugin adds them for any such user, in any panel. The host implements the
-//! trait for its user and names the plugin.
+//! declares: its resources, over a model and over a record store, its relation manager and its
+//! schema page are generic over the user, its policy implements laravel-rust's `Ability` for any
+//! user of the trait through plain generic functions, and its plugin adds them for any such user, in
+//! any panel. The host implements the trait for its user and names the plugin.
 
 use crate::support::User;
+use halogen::ResourcePage;
 
 mod board {
-    use halogen::action::{Actions, DeleteAction, EditAction};
-    use halogen::form::{Form, TextInput};
+    use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+    use halogen::entries::{Infolist, TextEntry};
+    use halogen::form::{Form, FormData, Rule, Rules, TextInput};
+    use halogen::i18n::Label;
     use halogen::relation_manager::RelationManagers;
-    use halogen::table::{Table, TextColumn};
-    use halogen::{Panel, PanelId, Plugin};
+    use halogen::schema::PageHeading;
+    use halogen::store::{Capability, RecordStore, Stored};
+    use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+    use halogen::{Badge, Panel, PanelId, Plugin, ResourcePage};
     use laravel::auth::Authenticatable;
     use laravel::db::Builder;
     use laravel::model::{BelongsTo, HasMany, model};
@@ -155,6 +160,164 @@ mod board {
         }
     }
 
+    /// A picture on the board, which the plugin keeps on a disk.
+    #[derive(Clone, Serialize, halogen::Row)]
+    pub struct Picture {
+        #[row(key)]
+        pub path: String,
+        pub caption: String,
+    }
+
+    pub struct Pictures;
+
+    impl<U: BoardUser> TableSource<U> for Pictures {
+        type Row = Picture;
+
+        const SORTABLE: &'static [&'static str] = &["path"];
+
+        async fn records(&self, _query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Picture>> {
+            Ok(SourcePage {
+                rows: Vec::new(),
+                total: Some(0),
+            })
+        }
+    }
+
+    impl<U: BoardUser> RecordStore<U> for Pictures {
+        const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update, Capability::Delete];
+
+        async fn find(&self, _key: &str, _user: &U) -> laravel::Result<Option<Picture>> {
+            Ok(None)
+        }
+
+        async fn update(
+            &self,
+            key: &str,
+            _version: Option<&str>,
+            _data: FormData<Picture>,
+            _user: &U,
+        ) -> laravel::Result<Stored<Picture>> {
+            Err(laravel::Error::msg(format!("no picture `{key}`")))
+        }
+
+        async fn delete(&self, _key: &str, _user: &U) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
+    pub struct PicturePolicy;
+
+    impl PicturePolicy {
+        pub fn view_any<U: BoardUser>(_user: &U) -> bool {
+            true
+        }
+
+        pub fn view<U: BoardUser>(_user: &U, _picture: &Picture) -> bool {
+            true
+        }
+
+        pub fn create<U: BoardUser>(_user: &U) -> bool {
+            false
+        }
+
+        pub async fn update<U: BoardUser>(user: &U, _picture: &Picture) -> bool {
+            user.is_board_editor()
+        }
+
+        pub fn delete<U: BoardUser>(user: &U, _picture: &Picture) -> bool {
+            user.is_board_editor()
+        }
+    }
+
+    #[halogen::resource(
+        store = Pictures,
+        policy = PicturePolicy,
+        record_title_attribute = Picture::caption,
+        configuration = PicturePlace,
+        without_create_page
+    )]
+    impl<U: BoardUser> halogen::StoreHooks for PictureResource<U> {
+        fn form(form: Form<Picture>) -> Form<Picture> {
+            form.components((TextInput::new(Picture::caption).required(),))
+        }
+
+        fn table(table: Table<Picture>) -> Table<Picture> {
+            table.columns((TextColumn::new(Picture::path).sortable(),))
+        }
+
+        fn infolist(infolist: Infolist<Picture>) -> Infolist<Picture> {
+            infolist.components((TextEntry::new(Picture::path),))
+        }
+
+        fn rules(_user: &U, _picture: Option<&Picture>) -> Rules<Picture> {
+            Rules::new().field(Picture::caption, [Rule::not_one_of(["."])])
+        }
+
+        fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions.add::<ViewAction>().add::<EditAction>().add::<DeleteAction>()
+        }
+
+        fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+            actions.add::<DeleteBulkAction>()
+        }
+
+        async fn navigation_badge(user: &U) -> laravel::Result<Option<Badge>> {
+            Ok(user.is_board_editor().then(|| Badge::new("New")))
+        }
+
+        async fn record_heading(page: ResourcePage<'_, Picture>, _user: &U) -> laravel::Result<PageHeading> {
+            Ok(PageHeading {
+                heading: page.record().map(|picture| picture.caption.clone()),
+                ..PageHeading::default()
+            })
+        }
+
+        async fn form_locked(_picture: &Picture, user: &U) -> Option<String> {
+            (!user.is_board_editor()).then(|| "Only the editors caption a picture.".to_owned())
+        }
+
+        async fn mutate_before_save(data: &mut FormData<Picture>, _: &Picture, _user: &U) -> laravel::Result<()> {
+            data.insert(Picture::caption, "Untitled".to_owned());
+            Ok(())
+        }
+
+        async fn after_save(_picture: &Picture, _user: &U) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        fn edit_page_redirect(picture: &Picture) -> ResourcePage<'_, Picture> {
+            ResourcePage::View(picture)
+        }
+    }
+
+    /// Where the host files the board's pictures.
+    #[derive(Default)]
+    pub struct PicturePlace {
+        pub navigation_group: Option<String>,
+    }
+
+    impl halogen::ResourceConfiguration for PicturePlace {
+        fn navigation_group(&self) -> Option<Label> {
+            self.navigation_group.clone().map(Label::from)
+        }
+    }
+
+    /// The pictures again, in their list's modals, for a user whose bound the block states in its `where`
+    /// clause.
+    #[halogen::resource(store = Pictures, policy = PicturePolicy, slug = "gallery", simple, without_create_page)]
+    impl<U> halogen::StoreHooks for GalleryResource<U>
+    where
+        U: BoardUser,
+    {
+        fn form(form: Form<Picture>) -> Form<Picture> {
+            form
+        }
+
+        fn table(table: Table<Picture>) -> Table<Picture> {
+            table
+        }
+    }
+
     #[derive(Clone, Default, Serialize, serde::Deserialize, halogen::Input)]
     pub struct BoardSettings {
         pub heading: String,
@@ -198,6 +361,10 @@ mod board {
             panel
                 .resource::<BoardResource<U>>()
                 .resource::<NoticeResource<U>>()
+                .configured_resource(PictureResource::<U>::with_configuration(PicturePlace {
+                    navigation_group: Some("Pictures".to_owned()),
+                }))
+                .resource::<GalleryResource<U>>()
                 .page::<BoardSettingsPage<U>>()
         }
     }
@@ -215,5 +382,7 @@ fn implements<R: halogen::ModelResource<User = User>>() {}
 #[test]
 fn a_plugin_takes_any_user_of_its_trait() {
     implements::<board::BoardResource<User>>();
+    implements::<board::PictureResource<User>>();
+    let _: fn(ResourcePage<'_, str>) -> laravel::Result<String> = board::PictureResource::<User>::url;
     let _ = halogen::Panel::<User>::new(halogen::any_user).plugin::<board::Boards>();
 }

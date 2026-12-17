@@ -4,22 +4,29 @@
 //! holds it, and the boot's refusal of a page or an action that its store can't serve, of an action
 //! that its HTTP API opens and it doesn't run, or of an `ImpersonateAction` in a panel without
 //! impersonation, which it finds by its type rather than by its
-//! name. The stores live in memory here, so that the panel's guarantees are tested apart from a disk
+//! name, and a plugin's resource over a store of its own, for whatever user the application has. The
+//! stores live in memory here, so that the panel's guarantees are tested apart from a disk
 //! or a directory. The Media library's tests in The Forge cover its writes, their version check and
 //! their events.
 
 use std::sync::Mutex;
 
-use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction};
+use halogen::action::{
+    Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction, ViewAction,
+};
 use halogen::api::ApiAccess;
 use halogen::auth::HasImpersonation;
+use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user};
+use halogen::testing::{FixtureUser, assert_panel_boots};
+use halogen::{
+    Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, PanelId, PanelUser, Plugin, Row, Status,
+    any_user, schema,
+};
 use laravel::auth::Access;
 use laravel::event::Event;
 use laravel::http::client::Attachment;
@@ -482,6 +489,127 @@ impl halogen::StoreHooks for TeamResource {
     }
 }
 
+/// What the press kit asks of the application's user.
+pub trait PressUser: PanelUser {
+    /// Whether the user withdraws a handout.
+    fn handles_press(&self) -> bool;
+}
+
+impl PressUser for User {
+    fn handles_press(&self) -> bool {
+        self.is_editor
+    }
+}
+
+impl PressUser for FixtureUser {
+    fn handles_press(&self) -> bool {
+        false
+    }
+}
+
+/// A file that the press may download.
+#[derive(Clone, Serialize, Row)]
+pub struct Handout {
+    #[row(key)]
+    name: String,
+    title: String,
+}
+
+#[derive(Default)]
+pub struct Handouts {
+    handouts: Mutex<Vec<Handout>>,
+}
+
+impl<U: PressUser> TableSource<U> for Handouts {
+    type Row = Handout;
+
+    const SORTABLE: &'static [&'static str] = &["name"];
+
+    async fn records(&self, _query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Handout>> {
+        let rows = self.handouts.lock().unwrap().clone();
+        Ok(SourcePage {
+            total: Some(rows.len() as u64),
+            rows,
+        })
+    }
+}
+
+impl<U: PressUser> RecordStore<U> for Handouts {
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
+
+    async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<Handout>> {
+        Ok(self
+            .handouts
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|handout| handout.name == key)
+            .cloned())
+    }
+
+    async fn delete(&self, key: &str, _user: &U) -> laravel::Result<()> {
+        self.handouts.lock().unwrap().retain(|handout| handout.name != key);
+        Ok(())
+    }
+}
+
+pub struct HandoutPolicy;
+
+impl HandoutPolicy {
+    pub fn view_any<U: PressUser>(_user: &U) -> bool {
+        true
+    }
+
+    pub fn view<U: PressUser>(_user: &U, _handout: &Handout) -> bool {
+        true
+    }
+
+    pub fn create<U: PressUser>(_user: &U) -> bool {
+        false
+    }
+
+    pub fn update<U: PressUser>(_user: &U, _handout: &Handout) -> bool {
+        false
+    }
+
+    pub fn delete<U: PressUser>(user: &U, _handout: &Handout) -> bool {
+        user.handles_press()
+    }
+}
+
+#[halogen::resource(store = Handouts, policy = HandoutPolicy, without_create_page, without_edit_page)]
+impl<U: PressUser> halogen::StoreHooks for HandoutResource<U> {
+    fn form(form: Form<Handout>) -> Form<Handout> {
+        form
+    }
+
+    fn table(table: Table<Handout>) -> Table<Handout> {
+        table.columns((TextColumn::new(Handout::title),))
+    }
+
+    fn infolist(infolist: Infolist<Handout>) -> Infolist<Handout> {
+        infolist.components((TextEntry::new(Handout::title),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ViewAction>().add::<DeleteAction>()
+    }
+}
+
+/// A plugin as a crate of its own ships it, which knows the application's user by its trait alone.
+#[derive(Default)]
+pub struct PressKit;
+
+impl<U: PressUser, P: PanelId> Plugin<U, P> for PressKit {
+    const ID: &'static str = "press-kit";
+    const SCHEMA: u32 = schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        panel.resource::<HandoutResource<U>>()
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -553,6 +681,58 @@ fn a_hosts_own_action_named_impersonate_boots_without_impersonation() {
         &Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .resource::<TeamResource>(),
+    );
+}
+
+fn with_the_press_kit() -> Application {
+    support::configure(Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<PressKit>())
+        .with_services(|app| {
+            app.instance(Handouts {
+                handouts: Mutex::new(vec![Handout {
+                    name: "logo".to_owned(),
+                    title: "The logo".to_owned(),
+                }]),
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = with_the_press_kit)]
+async fn a_plugins_store_resource_serves_the_applications_user_under_the_plugins_policy(app: Application) {
+    app.get("/admin/handouts")
+        .acting_as(&WRITER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .equals("records.data.0.title", "The logo")
+        .equals("can.logo", json!(["view"]));
+    app.halogen()
+        .show::<HandoutResource<User>>("logo")
+        .acting_as(&WRITER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Resources/View")
+        .equals("record.title", "The logo");
+
+    let delete = || {
+        app.halogen::<User>()
+            .call_action::<HandoutResource<User>, DeleteAction>("logo", ())
+    };
+    delete().acting_as(&WRITER).await.assert_forbidden();
+    let handouts = app.resolve::<Handouts>().await;
+    assert_eq!(handouts.handouts.lock().unwrap().len(), 1);
+    delete().acting_as(&EDITOR).await.assert_redirect();
+    assert!(handouts.handouts.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_plugins_store_resource_boots_for_each_user_type_of_its_trait() {
+    assert_panel_boots(
+        &Panel::new(any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .plugin::<PressKit>(),
     );
 }
 

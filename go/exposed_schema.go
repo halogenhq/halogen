@@ -312,8 +312,11 @@ func (r *resource) describedRecords(exposure bind.Exposure) (row, record map[str
 		properties[name] = described
 	}
 	row, record = map[string]any{}, map[string]any{}
-	for _, name := range indexColumns(r.routeKey, r.titleColumn, r.declared.Table) {
-		describe(row, name, r.columnSchema(name))
+	// A lens's rows hold the attributes of its own columns.
+	for _, list := range append([]*resource{r}, r.lensLists...) {
+		for _, name := range list.indexColumns {
+			describe(row, name, list.columnSchema(name))
+		}
 	}
 	for _, name := range r.namingColumns() {
 		describe(record, name, r.columnSchema(name))

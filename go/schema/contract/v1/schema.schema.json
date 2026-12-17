@@ -3990,6 +3990,13 @@
                         "$ref": "#/$defs/ExportFormat"
                     },
                     "type": "array"
+                },
+                "options": {
+                    "description": "The components of the options that the dialog asks for under the columns and the kinds of file,\nwhose values the request sends as `options`.",
+                    "items": {
+                        "$ref": "#/$defs/Component"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -5875,6 +5882,13 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
+                },
+                "options": {
+                    "description": "The components of the options that the dialog asks for under the file's columns. The request\nsends their values as `options`, a JSON object as text, since its body holds the file.",
+                    "items": {
+                        "$ref": "#/$defs/Component"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -7518,7 +7532,7 @@
                     "type": "integer"
                 },
                 "breadcrumbs": {
-                    "description": "The pages above a nested resource's own, which its breadcrumbs start with: its parent's list\nand its parent record. A nested resource's `slug` is then its path under the panel, below its\nparent record's, such as `meetups/12/agenda-items`.",
+                    "description": "The pages above the resource's own, which its breadcrumbs start with: the cluster that it\njoins, the list and the record of a nested resource's parent, and for a lens the resource's\nlist. A nested resource's `slug` is its path under the panel, below its parent record's, such\nas `meetups/12/agenda-items`.",
                     "items": {
                         "$ref": "#/$defs/Breadcrumb"
                     },
@@ -7539,6 +7553,10 @@
                 "infolist": {
                     "$ref": "#/$defs/Infolist",
                     "description": "What the View page shows of a record, when the resource has an infolist, rather than its\nform read-only."
+                },
+                "lens": {
+                    "description": "The name of the lens whose table the list shows in place of the resource's own, such as\n`top-writers`: present on the lens's page alone. What the list asks for goes under\n`{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.",
+                    "type": "string"
                 },
                 "maxContentWidth": {
                     "$ref": "#/$defs/Width",

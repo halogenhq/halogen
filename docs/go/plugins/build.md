@@ -28,7 +28,7 @@ The generator writes these files, then prints the line that lists the plugin on 
 - The notice's props schema, in `resources/js/halogen/stock-alerts-notice.schema.json`.
 - A conformance test.
 
-`--element` draws the notice as a custom element, which every renderer hosts. `--module` writes a Go module of its own under `packages/`, which [Package and publish a plugin](publish.md) covers. `--dir` names the panel's package, which is `admin` when you leave it out.
+`--element` draws the notice as a custom element, which every renderer hosts. `--module` writes a repository with a Go module of its own under `packages/`, which [Package and publish a plugin](publish.md) covers. `--dir` names the panel's package, which is `admin` when you leave it out.
 
 The generated declaration gives the plugin its ID and its schema version:
 

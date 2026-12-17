@@ -45,7 +45,7 @@ Use `Table.Tabs` to offer three views of the same list. **All** keeps every acce
 
 ::include[../../../go/examples/shop/docs/resources/list-page/tabs/orders.go#resources/list-page/3]{meta='title="admin/orders.go"'}
 
-`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts.
+`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 
@@ -73,7 +73,7 @@ Use `Panel.ResourcesFunc` to add **Flag for an admin** and a toggleable **Change
 
 The column's function receives the slug, the route keys of the current page and the user, `nil` for a guest, and returns the values by key. It counts the [activity log's](activity-log.md) entries, which key each record by its ID. That comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 
-Missing values leave empty cells. Added columns support neither sorting nor search, and exports leave them out.
+A record without a value shows an empty cell, or the column's `Placeholder`. Added columns support neither sorting nor search, and exports leave them out.
 
 | Addition | Built with | Required access |
 |---|---|---|

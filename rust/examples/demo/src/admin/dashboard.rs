@@ -5,6 +5,7 @@ use halogen::form::{DateRangePicker, Form, Select};
 use halogen::i18n::Label;
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
+use halogen_health::HealthSummary;
 use laravel::auth::Access;
 use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
@@ -89,6 +90,8 @@ impl Dashboard for AdminDashboard {
             // place as it loads. Where no Reverb server reaches the panel, it polls instead.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
             .add::<NextMeetup>()
+            // The home page is the editor-in-chief's morning. The sidebar's Health item tells the admins what fails.
+            .without::<HealthSummary<User>>()
     }
 }
 
@@ -104,7 +107,7 @@ impl PanelPage for AudienceDashboard {
     const NAVIGATION_SORT: Option<i32> = Some(0);
 
     fn title() -> Label {
-        "Audience".into()
+        Desk::Audience.into()
     }
 
     fn navigation_group() -> Option<Label> {
@@ -113,7 +116,7 @@ impl PanelPage for AudienceDashboard {
 
     // The item leads its desk, whose name it would repeat.
     fn navigation_label() -> Label {
-        "Overview".into()
+        Newsroom::Overview.into()
     }
 }
 

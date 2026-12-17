@@ -63,6 +63,17 @@ func (r *resource) originAt(req *web.Request, p *panel) origin {
 	return at
 }
 
+// The place of what the list itself writes, such as an export of a lens, while what runs on its records is the
+// resource's.
+func (r *resource) listOrigin(req *web.Request, p *panel) origin {
+	at := r.originAt(req, p)
+	if r.lens != nil {
+		at.Resource = r.listPath()
+	}
+
+	return at
+}
+
 // Two requests of one place may differ in their locale.
 func (o origin) withoutLocale() origin {
 	o.Locale, o.Timezone, o.FormattingLocale = "", "", ""
@@ -125,15 +136,12 @@ func isPanelDirectory(name, id string) bool {
 	return err == nil && strings.HasPrefix(string(decoded), id+" ")
 }
 
-func (o origin) fileName(slug string) string {
+func (o origin) fileName() string {
 	if o.Relation != "" {
 		return o.Relation
 	}
-	if o.Parent != "" {
-		return path.Base(slug)
-	}
 
-	return slug
+	return path.Base(o.Resource)
 }
 
 // The tenant is the origin's, since a user whom it no longer admits is still told how their import went.

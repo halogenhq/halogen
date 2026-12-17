@@ -109,7 +109,7 @@ pub struct ValueColor {
 }
 
 /// The text shown for the cells whose value is `value`, the column's value as the record carries it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ValueLabel {
     /// The value, as the record carries it.
     pub value: Value,

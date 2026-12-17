@@ -2,11 +2,16 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
 
+use laravel::pagination::Paginator;
 use serde::Serialize;
+use serde_json::{Map, Value, json};
 
-use super::{FilterValue, SortDirection, Table, TableSpec};
+use super::columns::image_column::resolve_image_urls;
+use super::{FilterValue, LazyStates, SortDirection, Table, TableSpec};
 use crate::model_column::ModelColumn;
-use crate::resource::TableQuery;
+use crate::resource::attributes::attributes_of;
+use crate::resource::{Abilities, ErasedRecord, TableQuery, UserTable, index_attributes};
+use crate::schema;
 
 /// A row of a table that a [`TableSource`] fills, which `#[derive(halogen::Row)]` implements.
 pub trait Row: Serialize + Send + Sync + 'static {
@@ -175,6 +180,54 @@ pub struct SourcePage<R> {
     /// The number of rows on every page, which the pagination counts its pages from. Without it, the
     /// pagination offers the next page while this one is full.
     pub total: Option<u64>,
+}
+
+/// The page of `page`'s rows that `asked` read, as `table`, the one that the user sees of the table
+/// `resource`, draws it: each row holds its key and what the table's columns show of it, their
+/// computed values and cells among them, with HTML sanitized and each image's URL in place of its
+/// path. `page_name` is the query string's name of the page, `can` what the user may do to each row,
+/// by key, and `title` the row's own title, which a store's resource may give it.
+pub(crate) async fn records_of<R: Row>(
+    table: &UserTable,
+    resource: &schema::Resource,
+    page: &SourcePage<R>,
+    asked: &SourceQuery,
+    page_name: &str,
+    can: &BTreeMap<String, Abilities>,
+    title: Option<fn(&R) -> String>,
+) -> laravel::Result<Value> {
+    let shown = index_attributes(resource);
+    let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+    let mut rows = Vec::with_capacity(page.rows.len());
+    for row in &page.rows {
+        let mut values = attributes_of(row, &shown, Map::new())?;
+        values.extend(table.computed_states(&ErasedRecord::new(&resource.slug, row), LazyStates::Inline));
+        if let Some(title) = title {
+            values.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(row)));
+        }
+        rows.push(values);
+    }
+    let mut records = match page.total {
+        Some(total) => serde_json::to_value(Paginator::new(rows, total, asked.per_page, asked.page))?,
+        // laravel-rust's `SimplePaginator` has no public constructor, so its JSON is written here.
+        None => {
+            let full = rows.len() as u64 >= asked.per_page;
+            let from = (!rows.is_empty()).then(|| asked.offset() + 1);
+            let to = from.map(|from| from + rows.len() as u64 - 1);
+            json!({
+                "current_page": asked.page,
+                "data": rows,
+                "from": from,
+                "to": to,
+                "per_page": asked.per_page,
+                "next_page_url": full.then(|| format!("?{page_name}={}", asked.page + 1)),
+                "prev_page_url": (asked.page > 1).then(|| format!("?{page_name}={}", asked.page - 1)),
+            })
+        }
+    };
+    resolve_image_urls(table, &mut records, R::KEY, can).await?;
+    table.render_values(&mut records);
+    Ok(records)
 }
 
 /// What `table`, a table of `owner` filled by the source `S`, claims that `S` can't do, each as a

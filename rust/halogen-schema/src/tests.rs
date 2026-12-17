@@ -23,6 +23,7 @@ pub(crate) fn resource() -> Resource {
     Resource {
         v: Version,
         slug: "users".into(),
+        lens: None,
         model_label: "user".into(),
         plural_model_label: "users".into(),
         navigation_label: "Users".into(),
@@ -95,7 +96,7 @@ pub(crate) fn resource() -> Resource {
                     ..ImportColumn::default()
                 }],
                 max_rows: 10_000,
-                header_offset: 0,
+                ..Importer::default()
             }),
             exporter: None,
             pagination_page_options: vec![10, 25, 50],

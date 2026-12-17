@@ -138,7 +138,7 @@ func TestASortComparesAnEnumAsTheDatabaseStoresIt(t *testing.T) {
 }
 
 func TestOnlyAFullTextSearchReadsScores(t *testing.T) {
-	search, optional := "rust", "the of"
+	search, unindexed := "rust", "the of"
 	table := dispatches()
 	reads := func(d db.Dialect, search string) bool {
 		_, scores := joined(db.Table("dispatches"), table.order(d, schema.TableQuery{Search: &search}, "id", nil))
@@ -147,8 +147,8 @@ func TestOnlyAFullTextSearchReadsScores(t *testing.T) {
 	if !reads(db.Postgres, search) {
 		t.Error("a full-text search reads no scores")
 	}
-	if !reads(db.MySQL, optional) {
-		t.Error("a search of words that MySQL's index may hold reads no scores")
+	if !reads(db.MySQL, search) || reads(db.MySQL, unindexed) {
+		t.Error("a search on MySQL reads scores where its index holds a word, and only there")
 	}
 	table.SearchMode = schema.SearchModeContains
 	if reads(db.Postgres, search) {

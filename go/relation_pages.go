@@ -58,11 +58,12 @@ func (pg *resourcePages) owner(r *web.Request, key string, page ownerPage) (any,
 	if err != nil {
 		return nil, err
 	}
+	ability := schema.RecordAbilityUpdate
 	if page == recordView {
-		return record, pg.authorizeReading(r, record)
+		ability = schema.RecordAbilityView
 	}
 
-	return record, pg.authorize(r, schema.RecordAbilityUpdate, record)
+	return record, pg.authorize(r, ability, record)
 }
 
 func (pg *resourcePages) relatedOf(r *web.Request, manager *relationManager) (*resource, error) {
@@ -254,12 +255,6 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
-	if err := mp.labelCells(r, listing.Records); err != nil {
-		return schema.RelationManagerTable{}, err
-	}
-	if err := mp.linkCells(r, listing); err != nil {
-		return schema.RelationManagerTable{}, err
-	}
 	labels := schema.OptionLabels{}
 	if !readOnly {
 		if labels, err = resource.defaultLabels(r, nil); err != nil {
@@ -322,7 +317,7 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 			table.BulkActions[key] = bulk
 		}
 	}
-	if err := mp.imageURLs(r, &table.Records, table.Can); err != nil {
+	if err := reading.completeRows(r, listing); err != nil {
 		return schema.RelationManagerTable{}, err
 	}
 	table.RecordIconNodes = recordIconNodes(listing.CellIcons, table.RecordActions)
@@ -484,9 +479,9 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 
 func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	viewing := r.URL.Query().Get("operation") == string(schema.OperationView)
-	page, name, ability := recordEdit, bind.BuiltinEdit, schema.RecordAbilityUpdate
+	page, name := recordEdit, bind.BuiltinEdit
 	if viewing {
-		page, name, ability = recordView, bind.BuiltinView, schema.RecordAbilityView
+		page, name = recordView, bind.BuiltinView
 	}
 	mp, err := pg.bindManager(r, page)
 	if err != nil {
@@ -499,7 +494,12 @@ func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := mp.resource.authorize(r, ability, record); err != nil {
+	if viewing {
+		err = mp.resource.authorizeViewPage(r, record)
+	} else {
+		err = mp.resource.authorize(r, schema.RecordAbilityUpdate, record)
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 	attributes, err := mp.resource.attributes(r, record)

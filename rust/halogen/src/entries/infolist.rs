@@ -1,6 +1,7 @@
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::LazyLock;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -12,7 +13,7 @@ use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
 use crate::model_column::RelationValue;
-use crate::resource::{ErasedRecord, RecordFn};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -120,7 +121,7 @@ impl<E: EntrySpec> InfolistComponentSpec for E {
         if access.is_hidden(name) {
             return None;
         }
-        let mut component = self.to_builtin();
+        let mut component = self.to_builtin_for(access.items(name));
         if let Some(action) = access.actions.get(name) {
             let action = serde_json::to_value(action).unwrap_or(Value::Null);
             component.props.insert("suffixAction".into(), action);
@@ -209,6 +210,9 @@ pub struct InfolistAccess {
     actions: BTreeMap<&'static str, schema::EntryAction>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     header_actions: BTreeMap<String, schema::EntryAction>,
+    // What the user may see of each repeatable entry's items, by the entry's name, where it hides some of it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    items: BTreeMap<&'static str, InfolistAccess>,
 }
 
 impl InfolistAccess {
@@ -232,9 +236,98 @@ impl InfolistAccess {
         self.header_actions.get(action)
     }
 
+    pub(crate) fn items(&self, entry: &str) -> &Self {
+        static ANYTHING: LazyLock<InfolistAccess> = LazyLock::new(InfolistAccess::default);
+        self.items.get(entry).unwrap_or(&ANYTHING)
+    }
+
+    // Hides what the `visible_with` of `components` hides on `record`.
+    pub(crate) fn reject(&mut self, components: &[Box<dyn InfolistComponentSpec>], record: &ErasedRecord<'_>) {
+        for (position, layout) in layouts_of(components).enumerate() {
+            let Some(check) = &layout.shown.visible_with else {
+                continue;
+            };
+            if !self.hides(layout.shown) && !check.call(record) {
+                self.rejected.push((position, check.clone()));
+                self.hide(&layout);
+            }
+        }
+        for shown in entries_of(components) {
+            let base = shown.entry.base();
+            if !self.is_hidden(base.name()) && !base.is_visible_on(record) {
+                self.hidden.push(base.name());
+            }
+        }
+    }
+
     fn hide(&mut self, layout: &InfolistLayout<'_>) {
         self.hidden.extend(&layout.entries);
     }
+
+    // Two repeatable entries of one name share their states, so each hides what the other does.
+    fn join(&mut self, other: Self) {
+        self.hidden.extend(other.hidden);
+        self.denied.extend(other.denied);
+        for (name, items) in other.items {
+            self.items.entry(name).or_default().join(items);
+        }
+    }
+}
+
+fn entries_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistEntry<'_>> {
+    components.iter().flat_map(|component| component.entries())
+}
+
+fn layouts_of(components: &[Box<dyn InfolistComponentSpec>]) -> impl Iterator<Item = InfolistLayout<'_>> {
+    components.iter().flat_map(|component| component.layouts())
+}
+
+fn computed_paths_of(components: &[Box<dyn InfolistComponentSpec>]) -> Vec<Vec<&'static str>> {
+    let mut paths = Vec::new();
+    for shown in entries_of(components) {
+        let name = shown.entry.base().name();
+        if shown.entry.computes(name) {
+            paths.push(vec![name]);
+        }
+        for mut path in computed_paths_of(shown.entry.items()) {
+            path.insert(0, name);
+            paths.push(path);
+        }
+    }
+    paths
+}
+
+fn access_of<'a>(
+    components: &'a [Box<dyn InfolistComponentSpec>],
+    user: Option<&'a (dyn Any + Send + Sync)>,
+) -> BoxFuture<'a, InfolistAccess> {
+    Box::pin(async move {
+        let mut access = InfolistAccess::default();
+        for (position, layout) in layouts_of(components).enumerate() {
+            let Some(ability) = &layout.shown.visible_for else {
+                continue;
+            };
+            if !ability.allows(user).await? {
+                access.denied.push((position, ability.clone()));
+                access.hide(&layout);
+            }
+        }
+        for shown in entries_of(components) {
+            let name = shown.entry.base().name();
+            if access.is_hidden(name) {
+                continue;
+            }
+            if !shown.entry.base().is_visible_for(user).await? {
+                access.hidden.push(name);
+                continue;
+            }
+            let items = access_of(shown.entry.items(), user).await?;
+            if items != InfolistAccess::default() {
+                access.items.entry(name).or_default().join(items);
+            }
+        }
+        Ok(access)
+    })
 }
 
 impl<M: 'static> Infolist<M> {
@@ -324,23 +417,7 @@ impl InfolistSpec {
     /// When a policy method fails, or checks another user type than the panel's.
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<InfolistAccess> {
         let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
-        let mut access = InfolistAccess::default();
-        for (position, layout) in self.all_layouts().enumerate() {
-            let Some(ability) = &layout.shown.visible_for else {
-                continue;
-            };
-            if !ability.allows(user).await? {
-                access.denied.push((position, ability.clone()));
-                access.hide(&layout);
-            }
-        }
-        for shown in self.all_entries() {
-            let name = shown.entry.base().name();
-            if !access.is_hidden(name) && !shown.entry.base().is_visible_for(user).await? {
-                access.hidden.push(name);
-            }
-        }
-        Ok(access)
+        access_of(&self.components, user).await
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on `record`: the entries
@@ -357,20 +434,7 @@ impl InfolistSpec {
         record: &ErasedRecord<'_>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access(user).await?;
-        for (position, layout) in self.all_layouts().enumerate() {
-            let Some(check) = &layout.shown.visible_with else {
-                continue;
-            };
-            if !access.hides(layout.shown) && !check.call(record) {
-                access.rejected.push((position, check.clone()));
-                access.hide(&layout);
-            }
-        }
-        for shown in self.all_entries() {
-            if !access.is_hidden(shown.entry.base().name()) && !shown.entry.base().is_visible_on(record) {
-                access.hidden.push(shown.entry.base().name());
-            }
-        }
+        access.reject(&self.components, record);
         Ok(access)
     }
 
@@ -497,12 +561,18 @@ impl InfolistSpec {
             .collect()
     }
 
+    // The names that the entries compute, each behind those of the repeatable entries that hold it, as in
+    // `["speakers", "email"]`.
+    pub(crate) fn computed_paths(&self) -> Vec<Vec<&'static str>> {
+        computed_paths_of(&self.components)
+    }
+
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
-        self.components.iter().flat_map(|component| component.entries())
+        entries_of(&self.components)
     }
 
     fn all_layouts(&self) -> impl Iterator<Item = InfolistLayout<'_>> {
-        self.components.iter().flat_map(|component| component.layouts())
+        layouts_of(&self.components)
     }
 
     async fn states_of(
@@ -514,10 +584,10 @@ impl InfolistSpec {
     ) -> laravel::Result<schema::EntryStates> {
         let entries: Vec<_> = self
             .all_entries()
-            .filter(|shown| shown.lazy == lazy && !access.is_hidden(shown.entry.base().name()))
+            .filter(|shown| shown.lazy == lazy)
             .map(|shown| shown.entry)
             .collect();
-        let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes)?;
+        let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         resolve_states(entries, &mut states).await?;
         Ok(states)
     }

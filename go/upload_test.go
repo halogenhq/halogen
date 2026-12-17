@@ -27,7 +27,7 @@ func TestAListKeepsAMissingImageAsItIsStored(t *testing.T) {
 	}
 	records := &schema.Records{Simple: &schema.SimplePaginator{Data: rows}}
 
-	if err := r.imageURLs(context.Background(), records, schema.RecordAbilities{}); err != nil {
+	if err := r.imageURLs(context.Background(), records, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +44,7 @@ func TestAListReadsTheAbilitiesOfARecordWithALargeKey(t *testing.T) {
 	row := schema.ResourceRecord{"id": jsontext.Value(`1234567`), "cover": jsontext.Value(`""`)}
 	records := &schema.Records{Simple: &schema.SimplePaginator{Data: []schema.ResourceRecord{row}}}
 
-	if err := r.imageURLs(context.Background(), records, schema.RecordAbilities{"1234567": {schema.RecordAbilityView}}); err != nil {
+	if err := r.imageURLs(context.Background(), records, map[string]bool{"1234567": true}); err != nil {
 		t.Fatal(err)
 	}
 

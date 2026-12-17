@@ -18,7 +18,7 @@ use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, lens_items};
 use crate::schema::{self, Icon};
 use crate::{Panel, PanelUser};
 
@@ -346,7 +346,13 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 ) -> laravel::Result<Vec<schema::SubNavigationItem>> {
     let mut items = Vec::new();
     for member in Member::of(panel, slug) {
-        items.extend(member.item(panel, user, active).await?);
+        let Some((sort, item)) = member.item(panel, user, active).await? else {
+            continue;
+        };
+        items.push((sort, item));
+        if let Member::Resource(resource) = member {
+            items.extend(lens_items(panel, resource, active).map(|item| (sort, item)));
+        }
     }
     items.sort_by_key(|(sort, _)| (sort.is_none(), *sort));
     Ok(items.into_iter().map(|(_, item)| item).collect())

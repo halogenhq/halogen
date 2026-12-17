@@ -21,13 +21,7 @@ fn list(
 ) -> syn::Result<TokenStream> {
     match declaration.function(name) {
         Some(actions) if declaration.args.simple && matches!(name, "create_header_actions" | "edit_header_actions") => {
-            Err(syn::Error::new_spanned(
-                &actions.sig.ident,
-                format!(
-                    "a simple resource creates and edits its records in its list's modals, which have no header, so it \
-                     has no `{name}`: remove it, or remove `simple` to give the records their own pages"
-                ),
-            ))
+            Err(simple_header(actions, name))
         }
         Some(actions) => {
             let call = declaration.call(actions);
@@ -36,6 +30,16 @@ fn list(
         }
         None => Ok(default),
     }
+}
+
+pub(crate) fn simple_header(actions: &syn::ImplItemFn, name: &str) -> syn::Error {
+    syn::Error::new_spanned(
+        &actions.sig.ident,
+        format!(
+            "a simple resource creates and edits its records in its list's modals, which have no header, so it has no \
+             `{name}`: remove it, or remove `simple` to give the records their own pages"
+        ),
+    )
 }
 
 fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {

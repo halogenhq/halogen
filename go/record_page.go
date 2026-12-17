@@ -245,7 +245,7 @@ func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 		return nil, err
 	}
 	r = onRecord(r, locked)
-	if err := frame.resource.decide(r, schema.RecordAbilityView, locked); err != nil {
+	if err := frame.resource.authorize(r, schema.RecordAbilityView, locked); err != nil {
 		return nil, err
 	}
 	if err := rp.allows(r); err != nil {
@@ -306,7 +306,7 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.authorizeReading(r, found); err != nil {
+	if err := pg.authorize(r, schema.RecordAbilityView, found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))
@@ -331,14 +331,20 @@ func (pg *resourcePages) recordPageAt(slug string) *recordPage {
 	return nil
 }
 
+// Without a View page, the crumb of a record has nowhere to lead.
+func (r *resource) recordCrumb(title, viewPage string) schema.Breadcrumb {
+	if r.withoutView {
+		return schema.Breadcrumb{Title: title}
+	}
+
+	return schema.Breadcrumb{Title: title, URL: &viewPage}
+}
+
 func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
 	labels := pg.resource.Labels().In(r)
 	path := labels.Slug + "/" + url.PathEscape(key)
-	crumbs := slices.Clone(pg.resource.declaration().schema.Breadcrumbs)
-	if crumb := pg.clusterCrumb(r); crumb != nil {
-		crumbs = append([]schema.Breadcrumb{*crumb}, crumbs...)
-	}
+	crumbs := slices.Concat(pg.crumbs(r), pg.resource.declaration().schema.Breadcrumbs)
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
 	recordTitle, err := pg.resource.recordTitle(record)
 	if err != nil {
@@ -354,14 +360,6 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 	}
 
 	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
-}
-
-func (r *resource) recordCrumb(title, url string) schema.Breadcrumb {
-	if r.withoutView {
-		return schema.Breadcrumb{Title: title}
-	}
-
-	return schema.Breadcrumb{Title: title, URL: &url}
 }
 
 // The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.

@@ -72,7 +72,7 @@ func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (s
 }
 
 func (r *resource) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
-	matched, _, err := bind.Searches(ctx, r.trashScope(ctx, query), list, query)
+	matched, _, err := bind.Searches(ctx, r.listScope(ctx, query), list, query)
 	if err != nil {
 		return nil, err
 	}

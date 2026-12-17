@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
@@ -352,5 +353,45 @@ func TestASelectOfEveryActionsModalAndOfARecordPageAnswersItsOptionsAsItsFormIsA
 		member.PostJSON(url, nowhere).
 			AssertInvalidMessage("city", "The selected city is invalid.").
 			AssertInvalidMessage("zone", "The selected zone is invalid.")
+	}
+}
+
+func TestAnExportsDialogAsksForItsOptionsUnderItsListOrItsLens(t *testing.T) {
+	unused := func() *halogen.Lens[tag, staffer] {
+		return halogen.For[staffer]().NewLens[tag]("unused").
+			Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+	stamped := lister("stamped", admin).Lenses(unused()).Export(func(p *tag) *export.Exporter {
+		return export.New(export.NewColumn(&p.Name)).Options(stampFields)
+	})
+	redirected := lister("redirected", admin).Lenses(unused()).Export(func(p *tag) *export.Exporter {
+		return export.New(export.NewColumn(&p.Name)).Options(destinationFields)
+	})
+	plain := lister("plain", anyone).Lenses(unused()).Export(func(p *tag) *export.Exporter {
+		return export.New(export.NewColumn(&p.Name))
+	})
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", everyone).
+			Renderer(halogentest.NewFixtureRenderer()).
+			Resources(stamped, redirected, plain).
+			Pages(halogen.NewPage[greeting]("Greetings", everyone).
+				Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) })),
+	}})
+	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
+	// The page that opens a dialog starts the session, whose cookies a first request gets.
+	member.Get("/admin/greetings").AssertOK()
+
+	for _, list := range []string{"", "/lenses/unused"} {
+		change := func(slug string) *halogentest.FormState {
+			return halogentest.ActionFormState("/admin/"+slug+list+"/exports", map[string]any{"number": ""}).Set("carrier", "VNP")
+		}
+		change("stamped").Send(t, member).AssertSet("number", "VNP-1").Response.AssertHeaderMissing("Set-Cookie")
+		change("stamped").Send(t, other).Response.AssertForbidden()
+		change("plain").Send(t, member).Response.AssertNotFound()
+
+		member.GetJSON("/admin/redirected"+list+"/exports/fields/city/options?parent=vn").AssertOK().
+			AssertJSONPath("0.value", "han").AssertJSONPath("1.value", "hue")
+		other.GetJSON("/admin/redirected" + list + "/exports/fields/city/options?parent=vn").AssertForbidden()
 	}
 }

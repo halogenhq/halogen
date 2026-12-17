@@ -21,7 +21,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-var events = []string{"created", "updated", "deleted", "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started"}
+var events = []string{"created", "updated", "deleted", "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
 
 type timeline struct {
 	schema.ActivityPage

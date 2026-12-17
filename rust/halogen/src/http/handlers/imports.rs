@@ -8,6 +8,7 @@ use laravel::workflow::Status as RunStatus;
 use serde_json::{Map, Value};
 
 use crate::action::queued::follow_import;
+use crate::dialog_options::choose;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
 use crate::http::handlers::exports::files::is_id;
@@ -32,6 +33,8 @@ pub(crate) struct StoreImport {
     #[validate(required, file, extensions("csv", "txt", "xlsx"))]
     file: UploadedFile,
     mapping: Option<Map<String, Value>>,
+    // As JSON, since a form's body would send each value as text.
+    options: Option<String>,
 }
 
 // The route's middleware, which asks the policy and counts the start before the body, so that a user whom the import
@@ -125,6 +128,9 @@ async fn start<U: PanelUser>(
         Refused::TooManyColumns => invalid("imports.file.too_many_columns", &[("max", &MAX_COLUMNS)]),
         Refused::CellTooLong(row) => invalid("imports.file.cell_too_long", &[("row", &row)]),
     };
+    let options = input.options.as_deref().map(serde_json::from_str).transpose();
+    let options = options.map_err(|_| laravel::abort_with(400, "The import's options aren't a JSON object."))?;
+    let options = choose(importer.options_form(), user, options).await?;
     if input.file.size() > max_bytes {
         return Err(refused(Refused::TooLarge));
     }
@@ -155,6 +161,7 @@ async fn start<U: PanelUser>(
     let resource_place = place(slug, manager.as_ref());
     let import = QueuedImport::new(slug, user, importer, files_disk, headers, mapping, count as u64)
         .within(manager, imports.imported_rows_connection())
+        .choosing(options)
         .keep(rows)
         .await?;
     let id = import.id().to_owned();

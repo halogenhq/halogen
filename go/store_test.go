@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // The stores of these tests are fixtures: a list of clippings kept in
@@ -400,6 +402,32 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 		AssertProp("heading.breadcrumb", "Seen")
 }
 
+// The columns that the list sorts by, above the list.
+type clippingOrder struct{}
+
+func (clippingOrder) Content(_ context.Context, c *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
+	query, ok := c.TableQuery()
+	if !ok {
+		return widgets.NewStatsOverview(), nil
+	}
+
+	return widgets.NewStatsOverview(widgets.NewStat("Sorted by", len(query.Sort))), nil
+}
+
+func TestAWidgetAboveAStoresListReadsTheListsQuery(t *testing.T) {
+	store := clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().WithoutViewPage().RecordActions().
+			HeaderWidgets(widgets.New(clippingOrder{})))
+	editor := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	sorted := halogentest.StatsOverviewData[clippingOrder](t, editor.Get("/admin/clippings?sort=-name").AssertOK())
+	if len(sorted.Stats) != 1 || sorted.Stats[0].Label != "Sorted by" || fmt.Sprint(sorted.Stats[0].Value) != "1" {
+		t.Errorf("the widget above the list has %+v", sorted.Stats)
+	}
+}
+
 type clippingNote struct {
 	Note string `json:"note"`
 }
@@ -456,46 +484,54 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	}
 }
 
-// WithoutViewPage leaves out one page. The policy's View still opens the record's own pages, as it does over the API.
-func TestARecordsOwnPagesAnswerWithoutItsViewPage(t *testing.T) {
+func TestARecordsOwnPageAndItsFilesNeedItsViewAbilityAndNoViewPage(t *testing.T) {
 	store := editableClippings{
-		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
-		versions:  map[string]string{"hanoi.png": "7:1024"},
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png"}, {Name: "hue.png"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:512"},
+	}
+	policy := clippingPolicy()
+	policy.View = func(c *clipping) auth.Ability[staffer] {
+		return func(context.Context, *staffer) error { return auth.Allow(c.Name == "hanoi.png") }
+	}
+	policy.Update = func(*clipping) auth.Ability[staffer] {
+		return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
 	}
 	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").
 		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
-		SubmitFunc(func(_ context.Context, _ *staffer, _ *clipping, data clippingNote) (*halogen.Notification, error) {
-			store.rows[0].Note = data.Note
-			return nil, nil
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
+			return &clippingNote{Note: c.Note}, nil
 		})
-	policy := clippingPolicy()
-	policy.View = func(*clipping) auth.Ability[staffer] { return stamps }
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).
-		Resources(clippingResource(store).Policy(policy).RecordTitleAttribute(func(c *clipping) *string { return &c.Name }).
-			WithoutCreatePage().WithoutViewPage().RecordActions(action.NewEditAction()).EditHeaderActions().
-			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().View().Edit().Page(note)))
+		Resources(clippingResource(store).Policy(policy).WithoutCreatePage().WithoutViewPage().
+			RecordTitleAttribute(func(c *clipping) *string { return &c.Name }).
+			Table(func(c *clipping) *table.Table {
+				return table.New(table.NewTextColumn(&c.Name), table.NewImageColumn(&c.Note).Disk("local").Decorative())
+			}).
+			RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().Edit().Page(note)))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
-	member, other := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
-	const page = "/admin/clippings/hanoi.png/note"
+	reader, editor := client.ActingAs(&staffer{ID: 2}).Client, client.ActingAs(&staffer{ID: 1}).Client
 
-	member.Get("/admin/clippings/hanoi.png").AssertNotFound()
-	read := member.Get(page).AssertOK().
-		AssertProp("breadcrumbs.1.title", "hanoi.png").
-		AssertPropMissing("breadcrumbs.1.url")
-	var urls []string
-	for _, item := range read.Prop[[]schema.SubNavigationItem]("subNavigation") {
-		urls = append(urls, item.URL)
+	page := reader.Get("/admin/clippings/hanoi.png/note").AssertOK()
+	crumbs := page.Prop[[]schema.Breadcrumb]("breadcrumbs")
+	if at := slices.IndexFunc(crumbs, func(crumb schema.Breadcrumb) bool { return crumb.Title == "hanoi.png" }); at < 0 || crumbs[at].URL != nil {
+		t.Errorf("the page's breadcrumbs are %+v, want hanoi.png's without a link", crumbs)
 	}
-	if want := []string{"/admin/clippings/hanoi.png/edit", page}; !slices.Equal(urls, want) {
-		t.Errorf("the record's pages are %v, not %v", urls, want)
-	}
-	other.Get(page).AssertForbidden()
+	reader.Get("/admin/clippings/hue.png/note").AssertForbidden()
 
-	other.From(page).PatchJSON(page, map[string]any{"note": "Not theirs", "version": "7:1024"}).AssertForbidden()
-	member.From(page).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"})
-	if store.rows[0].Note != "Hoàn Kiếm" {
-		t.Errorf("the page saved %q", store.rows[0].Note)
+	editor.Get("/admin/clippings/hanoi.png").AssertNotFound()
+	editor.GetJSON("/admin/clippings/hanoi.png/record-view").AssertNotFound()
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().AssertProp("canView", false)
+	list := editor.Get("/admin/clippings").AssertOK()
+	if can := list.Prop[schema.RecordAbilities]("can")["hanoi.png"]; slices.Contains(can, schema.RecordAbilityView) || !slices.Contains(can, schema.RecordAbilityUpdate) {
+		t.Errorf("the list lets its editor %v hanoi.png, which has an edit page and no View page", can)
+	}
+	// A private image is withheld as null from who may not read its record, where a missing one stays as it is stored.
+	for at, want := range []any{"", nil} {
+		if got := list.Prop[[]map[string]any]("records.data")[at]["note"]; got != want {
+			t.Errorf("row %d's image reads %v, want %v", at, got, want)
+		}
 	}
 }
 

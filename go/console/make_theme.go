@@ -26,8 +26,8 @@ const (
 // MakeTheme is make:halogen-theme, which writes the panel's theme: the
 // Tailwind entry that compiles the renderer's stylesheet with the
 // application's components' utilities, which the panel loads in place of
-// its own with Theme, or with --module NAME, a theme module under
-// packages/, which any application's panel layers over its renderer.
+// its own with Theme, or with --module NAME, a theme's repository under
+// packages/, whose module any application's panel layers over its renderer.
 type MakeTheme struct {
 	dir        string
 	module     bool
@@ -50,7 +50,7 @@ func (*MakeTheme) Arguments() []laravel.Argument {
 // compiles, and --module with its --vendor and --repository.
 func (m *MakeTheme) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The ID of the panel whose renderer's stylesheet the theme compiles")
-	flags.BoolVar(&m.module, "module", false, "Make the theme a Go module under packages/, with its tests, CI and release workflows and its npm package, for other applications to install")
+	flags.BoolVar(&m.module, "module", false, "Make the theme a repository under packages/, with its Go module in go/, its npm package in ui/ and its CI and release workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community theme, which names it <vendor>-halogen-<name>-theme rather than halogen-<name>-theme")
 	flags.StringVar(&m.repository, "repository", "", "With --module, the URL of the theme's repository, whose go/ directory the module path names")
 }
@@ -117,19 +117,15 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name string, renderer h
 	root := path.Join("packages", module)
 	at := func(file string) string { return path.Join(root, file) }
 	goFiles := [][2]string{{at("go/theme.go"), "theme.module.go.stub"}, {at("go/theme_test.go"), "theme.module_test.go.stub"}}
-	files := [][2]string{
-		{at("go/go.mod"), "plugin.module.go.mod.stub"},
-		{at("go/dist/theme.css"), "theme.module.css.stub"},
-		{at("package.json"), "theme.module.package.json.stub"},
-		{at("README.md"), "theme.module.readme.md.stub"},
-		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
-		{at("LICENSE"), "plugin.module.license.stub"},
-		{at(".gitignore"), "theme.module.gitignore.stub"},
-		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
-		{at(".github/dependabot.yml"), "theme.module.dependabot.yml.stub"},
-		{at(".github/workflows/ci.yml"), "theme.module.ci.yml.stub"},
-		{at(".github/workflows/release.yml"), "plugin.module.release.yml.stub"},
-	}
+	files := append(repositoryFiles(root),
+		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
+		[2]string{at("go/README.md"), "theme.module.readme.md.stub"},
+		[2]string{at("go/dist/theme.css"), "plugin/theme.css.stub"},
+		[2]string{at("ui/package.json"), "plugin/theme.package.json.stub"},
+		[2]string{at("ui/README.md"), "plugin/theme.package.readme.md.stub"},
+		[2]string{at("ui/src/theme.css"), "plugin/theme.css.stub"},
+		[2]string{at(".github/workflows/go.yml"), "theme.module.ci.yml.stub"},
+		[2]string{at(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"})
 	var paths []string
 	for _, file := range append(goFiles, files...) {
 		paths = append(paths, file[0])
@@ -152,34 +148,31 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name string, renderer h
 		}
 		c.Successf("Created `%s`.", file[0])
 	}
-	version, minor := halogenVersion()
 	values := map[string]string{
-		"name":          module,
-		"module":        modulePath,
-		"package":       pkg,
-		"id":            strings.TrimPrefix(module, "halogen-"),
-		"title":         str.Headline(theme),
-		"repository":    m.repository,
-		"stylesheet":    renderer.Bundle().Stylesheet,
-		"halogen_minor": minor,
-		"require":       "",
+		"name":            module,
+		"kind":            "theme",
+		"module":          modulePath,
+		"package":         pkg,
+		"id":              strings.TrimPrefix(module, "halogen-"),
+		"title":           str.Headline(theme),
+		"repository_json": "\n    \"repository\": \"" + m.repository + "\",",
+		"stylesheet":      renderer.Bundle().Stylesheet,
 	}
-	if version != "" {
-		values["require"] = "\nrequire " + halogenModule + " " + version + "\n"
+	addRequirement(values)
+	if err := addParts(base, values, map[string][]string{
+		"frontend":       {"plugin/readme.theme.md.stub"},
+		"copies":         {"plugin/theme.package.copy.json.stub"},
+		"release_checks": {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
+		"release_jobs":   {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
+	}); err != nil {
+		return err
 	}
-	for _, file := range files {
-		text, err := neutralStub(base, file[1], values)
-		if err != nil {
-			return err
-		}
-		if err := create(filepath.Join(base, file[0]), []byte(text)); err != nil {
-			return err
-		}
-		c.Successf("Created `%s`.", file[0])
+	if err := writeFiles(c, base, files, values); err != nil {
+		return err
 	}
 	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)
-	c.Warnf("Publish %s from %s, where its CI and release workflows run, and release it with a tag go/vX.Y.Z, which the Go module proxy fetches, with the npm package at the same version.", root, m.repository)
+	c.Warnf("Publish %s from %s, where its workflows run. A tag vX.Y.Z there releases every edition, the Go module by a tag go/vX.Y.Z of its own, and the npm package, whose first version goes out by hand.", root, m.repository)
 
 	return nil
 }

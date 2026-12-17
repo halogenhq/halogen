@@ -20,7 +20,7 @@ use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
 use crate::resource::decisions::reading_erased;
-use crate::schema::{PageComponent, Status, SubNavigationItem};
+use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
@@ -31,6 +31,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
+    if let Some(lens) = panel.lens(&slug, &key, &page) {
+        return resources::list(&panel, user, lens, &request, Props::new(), IconNodes::new()).await;
+    }
     let resource = panel.resource_at(&user, &slug).await?;
     for sub_page in resource.navigation().sub_navigation() {
         match sub_page.kind() {

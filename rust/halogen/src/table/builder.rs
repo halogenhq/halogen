@@ -15,7 +15,7 @@ use super::{ColumnSpec, IntoColumns, IntoFilters, RecordUrl, Table, TableAccess,
 use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
-use crate::entries::Infolist;
+use crate::entries::{Infolist, InfolistSpec};
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
@@ -605,6 +605,10 @@ impl TableSpec {
         }
     }
 
+    pub(crate) fn expansion(&self) -> Option<&InfolistSpec> {
+        self.expansion.as_deref()
+    }
+
     pub(crate) fn is_expandable(&self) -> bool {
         self.expansion.is_some()
     }
@@ -635,7 +639,7 @@ impl TableSpec {
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<TableAccess> {
         let mut hidden = Vec::new();
         if !self.visibility_checked {
-            for (position, column) in self.columns.iter().enumerate() {
+            for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {
                 if !column.column().is_visible_for(user).await? {
                     hidden.push(position);
                 }
@@ -676,10 +680,10 @@ impl TableSpec {
             expansion_access: access.expansion.clone(),
             ..self.clone()
         };
-        for (position, column) in self.columns.iter().enumerate() {
+        for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {
             if access.hidden.contains(&position) {
                 table.withheld.push(column.column().name());
-            } else {
+            } else if position < self.columns.len() {
                 table.columns.push(Arc::clone(column));
             }
         }
@@ -693,6 +697,20 @@ impl TableSpec {
             })
             .collect();
         table
+    }
+
+    /// Withholds from each user the columns that `own`, the table of the lens's resource, withholds from
+    /// them, but for those that the lens declares itself.
+    pub(crate) fn withhold_as(&mut self, own: &Self) {
+        let is_declared = |name: &str| {
+            self.withheld.contains(&name) || self.columns.iter().any(|column| column.column().name() == name)
+        };
+        let checked = own
+            .columns
+            .iter()
+            .filter(|column| column.column().has_visibility_check());
+        let unshown = checked.filter(|column| !is_declared(column.column().name()));
+        self.unshown = unshown.cloned().collect();
     }
 
     /// The table without the model columns `columns` at all, as a client outside the panel's pages

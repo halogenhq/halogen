@@ -56,6 +56,9 @@ func (p *panel) createFormProblems(booted map[*resource]bool) []error {
 			}
 			r.createForms[input.Field.Column] = creates
 		}
+		for _, list := range r.lensLists {
+			list.createForms = r.createForms
+		}
 	}
 
 	return problems

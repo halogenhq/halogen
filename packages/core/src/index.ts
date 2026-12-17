@@ -72,7 +72,7 @@ export {
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
 export { initials, slug } from './derive';
-export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
+export { describeError, errorDescription, errorsUnder, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
 export { showsRequiredMark, characterCount, hasError, descriptionId, hintId, errorId } from './field-text';
 export { type FieldConflict } from './form-merge';
@@ -108,7 +108,7 @@ export {
     navigationItems,
     mostUrgentBadge,
 } from './navigation';
-export { recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
+export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';
 export { watchSlowVisits } from './slow-visits';

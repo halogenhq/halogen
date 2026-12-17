@@ -127,10 +127,10 @@ func (d declaration) revision() (string, error) {
 		RecordActions: neutralActions(d.recordActions), ToolbarActions: neutralActions(d.toolbarActions),
 	}
 	if d.export != nil {
-		neutral.ExportLabels = make([]string, len(d.export.Columns))
+		neutral.ExportLabels, neutral.ExportOptions = make([]string, len(d.export.Columns)), new(actionAnswer)
 	}
 	if d.imports != nil {
-		neutral.ImportLabels = make([]string, len(d.imports.Columns))
+		neutral.ImportLabels, neutral.ImportOptions = make([]string, len(d.imports.Columns)), new(actionAnswer)
 	}
 	declared, err := d.build(&neutral)
 	if err != nil {
@@ -194,6 +194,8 @@ type schemaAnswer struct {
 	Added          shownAdditions      `json:"added"`
 	ExportLabels   []string            `json:"exportLabels,omitempty"`
 	ImportLabels   []string            `json:"importLabels,omitempty"`
+	ExportOptions  *actionAnswer       `json:"exportOptions,omitempty"`
+	ImportOptions  *actionAnswer       `json:"importOptions,omitempty"`
 	Form           formAnswer          `json:"form"`
 
 	declaration declaration
@@ -216,6 +218,34 @@ type accessView struct {
 // What the fields' VisibleFor and EditableFor leave the viewer, asked once per request.
 var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (bind.Access, error) {
 	return bind.ResolveAccess(ctx, view.resource.formInputs())
+})
+
+// What the form, the View page or a row's expansion hides from the viewer, asked once per request. Each of them hides a
+// name that it declares and shows none of.
+var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (bind.Access, error) {
+	fields, err := view.resource.fieldAccess(ctx)
+	if err != nil {
+		return bind.Access{}, err
+	}
+	// The form shows a name that an entry has beside a field as the field's own ability has it.
+	form := slices.DeleteFunc(slices.Clone(view.resource.entries.form), func(entry bind.Entry) bool {
+		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
+	})
+	parts := [][]bind.Entry{form}
+	for _, infolist := range []*bind.Infolist{view.resource.entries.infolist, view.resource.list.Expansion} {
+		if infolist != nil {
+			parts = append(parts, infolist.Entries)
+		}
+	}
+	for _, entries := range parts {
+		hidden, err := bind.ResolveEntryAccess(ctx, entries)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		fields = fields.Hiding(hidden)
+	}
+
+	return fields, nil
 })
 
 type schemaView struct {
@@ -263,16 +293,46 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
 		return nil, err
 	}
-	if d.export != nil {
-		answer.ExportLabels = d.export.Labels(ctx)
-	}
-	if d.imports != nil {
-		answer.ImportLabels = d.imports.Labels(ctx)
+	if err := answer.transfers(ctx, d); err != nil {
+		return nil, err
 	}
 	answer.Form, err = answerForm(ctx, view.resource)
 
 	return answer, err
 })
+
+func (a *schemaAnswer) transfers(ctx context.Context, d declaration) (err error) {
+	if d.export != nil {
+		a.ExportLabels = d.export.Labels(ctx)
+		if a.ExportOptions, err = answerOptions(ctx, d.export.Options); err != nil {
+			return err
+		}
+	}
+	if d.imports != nil {
+		a.ImportLabels = d.imports.Labels(ctx)
+		a.ImportOptions, err = answerOptions(ctx, d.imports.Options)
+	}
+
+	return err
+}
+
+func answerOptions(ctx context.Context, options *bind.DialogOptions) (*actionAnswer, error) {
+	if options == nil {
+		return nil, nil
+	}
+	answer, err := answerAction(ctx, options.Action)
+
+	return &answer, err
+}
+
+func shownOptions(options *bind.DialogOptions, answer *actionAnswer) ([]schema.Component, error) {
+	if options == nil || answer == nil {
+		return nil, nil
+	}
+	shown, err := answer.action(options.Action)
+
+	return shown.Schema, err
+}
 
 func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	declared := *d.schema
@@ -311,9 +371,15 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	}
 	if d.export != nil {
 		declared.Table.Exporter = new(d.export.Schema(d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)))
+		if declared.Table.Exporter.Options, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
+			return schema.Resource{}, err
+		}
 	}
 	if d.imports != nil {
 		declared.Table.Importer = new(d.imports.Schema(answer.ImportLabels))
+		if declared.Table.Importer.Options, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
+			return schema.Resource{}, err
+		}
 	}
 	declared.Form, err = answer.Form.form(declared.Form)
 
@@ -418,8 +484,8 @@ func (l formLock) form(declared schema.Form) (schema.Form, error) {
 
 // What a page changes of the resource's schema, each part under the key with the answer.
 type schemaChanges struct {
-	// The cluster's, before the resource's own.
-	Crumb *schema.Breadcrumb `json:"crumb,omitzero"`
+	// The pages above the resource's own.
+	Crumbs []schema.Breadcrumb `json:"crumbs,omitempty"`
 	// What the create page's URL fills its fields with.
 	Fill map[string]jsontext.Value `json:"fill,omitempty"`
 	Lock *formLock                 `json:"lock,omitzero"`
@@ -433,9 +499,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	if changes.Crumb != nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{*changes.Crumb}, declared.Breadcrumbs...)
-	}
+	declared.Breadcrumbs = slices.Concat(changes.Crumbs, declared.Breadcrumbs)
 	declared.Form = bind.Fill(declared.Form, changes.Fill)
 	if changes.Infolist != nil {
 		declared.Infolist = changes.Infolist
@@ -518,6 +582,21 @@ func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {
 	return formAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
+}
+
+// hidingAccess hides from a record what any part of the panel hides from the viewer, the table among them: a program
+// and the timeline read more of a record than the part that shows it.
+func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
+	access, err := hidingAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
+	if err != nil {
+		return bind.Access{}, err
+	}
+	seen, err := r.tableFor(ctx)
+	if err != nil {
+		return bind.Access{}, err
+	}
+
+	return access.Hiding(bind.HidingNames(seen.hidden)), nil
 }
 
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {

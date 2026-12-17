@@ -1,23 +1,23 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
-use syn::{ImplItem, ItemImpl};
+use syn::{ImplItem, ImplItemFn, ItemImpl};
 
 use crate::args::StoreArgs;
 use crate::resource::labels::Names;
-use crate::resource::{navigation, self_type};
+use crate::resource::{declared_user, generic_self_type, navigation};
 
 pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
-    let resource = self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?.clone();
+    let (resource, user_parameter) = generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?;
+    let resource = resource.clone();
+    let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
             _ => None,
         })
     };
-    let StoreArgs {
-        store, policy, user, ..
-    } = &args;
+    let StoreArgs { store, policy, .. } = &args;
     let built = |name: &str, kind: TokenStream, required: bool| -> syn::Result<Option<TokenStream>> {
         match function(name) {
             Some(function) => {
@@ -107,7 +107,34 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     );
     // The derived slug comes from the store's row type, which the macro can't see, so the boot checks it.
     crate::resource::labels::check_slug(args.slug.as_ref(), None)?;
-    let labels = labels(&args);
+    let Registration {
+        labels,
+        constructor,
+        urls,
+        registration,
+    } = registration(&args, &cluster);
+    if args.simple {
+        for name in ["create_header_actions", "edit_header_actions"] {
+            if let Some(actions) = function(name) {
+                return Err(crate::resource::simple_header(actions, name));
+            }
+        }
+    }
+    let index_header_actions = optional(built(
+        "index_header_actions",
+        quote!(::halogen::action::Actions),
+        false,
+    )?);
+    let create_header_actions = optional(built(
+        "create_header_actions",
+        quote!(::halogen::action::Actions),
+        false,
+    )?);
+    let record_sub_navigation = optional(built("record_sub_navigation", quote!(::halogen::SubNavigation), false)?);
+    let header_widgets = optional(built("header_widgets", quote!(::halogen::widgets::Widgets), false)?);
+    let footer_widgets = optional(built("footer_widgets", quote!(::halogen::widgets::Widgets), false)?);
+    let hooks = written_hooks(&function)?;
+    let simple = args.simple;
 
     // Spanned at the policy, so that a policy that lacks a method is one error there.
     let policy_check = |method: &str, takes_record: bool| {
@@ -137,9 +164,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
         crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
 
-    Ok(quote! {
-        #block
-
+    let declared = quote! {
         pub struct #resource {
             parts: ::halogen::store::StoreParts<#resource>,
         }
@@ -149,191 +174,338 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 Self::new()
             }
         }
+    };
+    let items = quote! {
+        // A generic resource gives the alias its user, whose bounds an alias states without effect.
+        #[allow(type_alias_bounds)]
+        type ResourceModel = #store_spanned;
+
+        impl #resource {
+            /// Builds the form, the table and the action lists, and notes what keeps the resource
+            /// from booting, which the panel reports: a page or an action that its store can't
+            /// serve, and a table that sorts, searches or filters as the store doesn't.
+            #constructor {
+                Self {
+                    parts: ::halogen::store::StoreParts::with(::halogen::store::StoreDeclaration {
+                        name: #name,
+                        form: #form,
+                        table: #table,
+                        infolist: #infolist,
+                        record_actions: #record_actions,
+                        toolbar_actions: #toolbar_actions,
+                        edit_header_actions: #edit_header_actions,
+                        view_header_actions: #view_header_actions,
+                        rules: #rules,
+                        navigation_icon: #navigation_icon,
+                        navigation_group: #navigation_group,
+                        navigation_sort: #navigation_sort,
+                        navigation_parent_item: #navigation_parent_item,
+                        navigation_active_icon: #navigation_active_icon,
+                        navigation: #navigation,
+                        record_title_attribute: #record_title_attribute,
+                        max_content_width: #max_content_width,
+                        form_actions_are_sticky: #form_actions_are_sticky,
+                        autosave: #autosave,
+                        version_check: #version_check,
+                        activity_log: #activity_log,
+                        requires_tenant_subscription: #requires_tenant_subscription,
+                        cluster: #cluster,
+                        pages: ::halogen::store::StorePages {
+                            create: #create_page,
+                            edit: #edit_page,
+                            view: #view_page,
+                        },
+                        mcp: <::halogen::Exposure as ::core::convert::From<::halogen::mcp::McpAccess<Self>>>::from(
+                            <Self as ::halogen::StoreHooks>::mcp(),
+                        ),
+                        api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
+                            <Self as ::halogen::StoreHooks>::api(),
+                        ),
+                    }, ::halogen::store::StoreAdditions {
+                        index_header_actions: #index_header_actions,
+                        create_header_actions: #create_header_actions,
+                        record_sub_navigation: #record_sub_navigation,
+                        header_widgets: #header_widgets,
+                        footer_widgets: #footer_widgets,
+                        registration: #registration,
+                    }),
+                }
+            }
+
+            /// The URL of one of the resource's pages in the panel `Admin`, as in
+            /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
+            pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::url::<Self, ::halogen::Admin>(page)
+            }
+
+            /// The URL of one of the resource's pages in the panel `W`, as in
+            /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
+            pub fn url_in<W: ::halogen::PanelId>(
+                page: ::halogen::ResourcePage<'_, str>,
+            ) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::url::<Self, W>(page)
+            }
+
+            #urls
+        }
+
+        impl ::halogen::ModelResource for #resource {
+            type Model = ResourceModel;
+            type User = #user;
+
+            async fn check(
+                user: &#user,
+                record: &ResourceModel,
+                ability: ::halogen::RecordAbility,
+            ) -> ::laravel::Result<::laravel::auth::Access> {
+                let ability = answering(::core::marker::PhantomData::<#user>, ability);
+                let ask = async move {
+                    match ability {
+                        ::halogen::RecordAbility::View => #view.await,
+                        ::halogen::RecordAbility::Update => #update.await,
+                        ::halogen::RecordAbility::Delete => #delete.await,
+                        // A store deletes its records for good.
+                        ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
+                            ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                        }
+                    }
+                };
+                ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
+                    .await
+            }
+
+            async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                #create.await
+            }
+
+            fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::page_url::<Self>(page)
+            }
+
+            async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                ::halogen::store::delete_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+            }
+        }
+
+        impl ::halogen::store::StoreResource for #resource {
+            type Store = #store;
+
+            const SIMPLE: bool = #simple;
+
+            fn hooks() -> ::halogen::store::WrittenHooks<Self> {
+                ::halogen::store::WrittenHooks {
+                    #(#hooks)*
+                    ..::core::default::Default::default()
+                }
+            }
+
+            fn labels() -> ::halogen::macro_support::Labels {
+                #labels
+            }
+
+            fn parts(&self) -> &::halogen::store::StoreParts<Self> {
+                &self.parts
+            }
+
+            async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                #view_any.await
+            }
+
+            #development
+        }
+
+        /// The name of the record's field `field`, which a column of another type doesn't compile as.
+        fn field_name<M, C: ::halogen::ModelColumn<M>>(field: C) -> &'static str {
+            field.name()
+        }
+
+        // A method that the policy lacks resolves to its namesake here, whose bound fails with a
+        // message that names the policy's methods, rather than a list of unrelated traits.
+        mod policy_fallback {
+            #[allow(dead_code)]
+            pub trait PolicyFallback<U, R> {
+                fn view_any(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn create(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn update(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+            }
+        }
+
+        impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
+
+        /// Runs a policy method that takes no record, such as `create`.
+        fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
+            ability: A,
+            user: &'a #user,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+        }
+
+        /// Runs a policy method that takes the record, such as `update`.
+        fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
+            ability: A,
+            user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
+            record: &'a ResourceModel,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(user.into(), record))
+        }
+
+        #view_items
+    };
+    let (declared, items) = match &user_parameter {
+        None => (declared, items),
+        Some(user) => (
+            user.declared_names(user.forward(&[&resource], declared)?),
+            user.forward(&[&resource], items)?,
+        ),
+    };
+    Ok(quote! {
+        #block
+
+        #declared
 
         const _: () = {
-            type ResourceModel = #store_spanned;
-
-            impl #resource {
-                /// Builds the form, the table and the action lists, and notes what keeps the resource
-                /// from booting, which the panel reports: a page or an action that its store can't
-                /// serve, and a table that sorts, searches or filters as the store doesn't.
-                pub fn new() -> Self {
-                    Self {
-                        parts: ::halogen::store::StoreParts::new(::halogen::store::StoreDeclaration {
-                            name: #name,
-                            form: #form,
-                            table: #table,
-                            infolist: #infolist,
-                            record_actions: #record_actions,
-                            toolbar_actions: #toolbar_actions,
-                            edit_header_actions: #edit_header_actions,
-                            view_header_actions: #view_header_actions,
-                            rules: #rules,
-                            navigation_icon: #navigation_icon,
-                            navigation_group: #navigation_group,
-                            navigation_sort: #navigation_sort,
-                            navigation_parent_item: #navigation_parent_item,
-                            navigation_active_icon: #navigation_active_icon,
-                            navigation: #navigation,
-                            record_title_attribute: #record_title_attribute,
-                            max_content_width: #max_content_width,
-                            form_actions_are_sticky: #form_actions_are_sticky,
-                            autosave: #autosave,
-                            version_check: #version_check,
-                            activity_log: #activity_log,
-                            requires_tenant_subscription: #requires_tenant_subscription,
-                            cluster: #cluster,
-                            pages: ::halogen::store::StorePages {
-                                create: #create_page,
-                                edit: #edit_page,
-                                view: #view_page,
-                            },
-                            mcp: <::halogen::Exposure as ::core::convert::From<::halogen::mcp::McpAccess<Self>>>::from(
-                                <Self as ::halogen::StoreHooks>::mcp(),
-                            ),
-                            api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
-                                <Self as ::halogen::StoreHooks>::api(),
-                            ),
-                        }),
-                    }
-                }
-
-                /// The URL of one of the resource's pages in the panel `Admin`, as in
-                /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
-                pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self, ::halogen::Admin>(page)
-                }
-
-                /// The URL of one of the resource's pages in the panel `W`, as in
-                /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
-                pub fn url_in<W: ::halogen::PanelId>(
-                    page: ::halogen::ResourcePage<'_, str>,
-                ) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self, W>(page)
-                }
-            }
-
-            impl ::halogen::ModelResource for #resource {
-                type Model = ResourceModel;
-                type User = #user;
-
-                async fn check(
-                    user: &#user,
-                    record: &ResourceModel,
-                    ability: ::halogen::RecordAbility,
-                ) -> ::laravel::Result<::laravel::auth::Access> {
-                    let ability = answering(::core::marker::PhantomData::<#user>, ability);
-                    let ask = async move {
-                        match ability {
-                            ::halogen::RecordAbility::View => #view.await,
-                            ::halogen::RecordAbility::Update => #update.await,
-                            ::halogen::RecordAbility::Delete => #delete.await,
-                            // A store deletes its records for good.
-                            ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                                ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
-                            }
-                        }
-                    };
-                    ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
-                        .await
-                }
-
-                async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                    #create.await
-                }
-
-                fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::page_url::<Self>(page)
-                }
-
-                async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                    ::halogen::store::delete_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
-                }
-            }
-
-            impl ::halogen::store::StoreResource for #resource {
-                type Store = #store;
-
-                fn labels() -> ::halogen::macro_support::Labels {
-                    #labels
-                }
-
-                fn parts(&self) -> &::halogen::store::StoreParts<Self> {
-                    &self.parts
-                }
-
-                async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                    #view_any.await
-                }
-
-                #development
-            }
-
-            /// The name of the record's field `field`, which a column of another type doesn't compile as.
-            fn field_name<M, C: ::halogen::ModelColumn<M>>(field: C) -> &'static str {
-                field.name()
-            }
-
-            // A method that the policy lacks resolves to its namesake here, whose bound fails with a
-            // message that names the policy's methods, rather than a list of unrelated traits.
-            mod policy_fallback {
-                #[allow(dead_code)]
-                pub trait PolicyFallback<U, R> {
-                    fn view_any(_: &U) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn create(_: &U) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn update(_: &U, _: &R) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn delete(_: &U, _: &R) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-                }
-            }
-
-            impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
-
-            /// Runs a policy method that takes no record, such as `create`.
-            fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
-                ability: A,
-                user: &'a #user,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
-            }
-
-            /// Runs a policy method that takes the record, such as `update`.
-            fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
-                ability: A,
-                user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
-                record: &'a ResourceModel,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(user.into(), record))
-            }
-
-            #view_items
+            #items
         };
     })
 }
 
-fn labels(args: &StoreArgs) -> TokenStream {
+// What the registration's configuration decides, beside the resource's own labels, constructor and URLs.
+struct Registration {
+    labels: TokenStream,
+    constructor: TokenStream,
+    urls: TokenStream,
+    registration: TokenStream,
+}
+
+fn registration(args: &StoreArgs, cluster: &TokenStream) -> Registration {
+    let Some(configuration) = &args.configuration else {
+        return Registration {
+            labels: labels(args, args.cluster.as_ref()),
+            constructor: quote!(pub fn new() -> Self),
+            urls: TokenStream::new(),
+            registration: quote!(::core::option::Option::None),
+        };
+    };
+    let declared = labels(args, None);
+    let labels_of = |configuration: TokenStream| {
+        quote_spanned!(configuration.span()=>
+            ::halogen::macro_support::configured_labels(#declared, #configuration, #cluster)
+        )
+    };
+    let [declared_labels, built_labels, linked_labels] = [
+        quote_spanned!(configuration.span()=> &<#configuration as ::core::default::Default>::default()),
+        quote!(&configuration),
+        quote!(configuration),
+    ]
+    .map(labels_of);
+    Registration {
+        labels: declared_labels,
+        constructor: quote! {
+            pub fn new() -> Self {
+                Self::with_configuration(::core::default::Default::default())
+            }
+
+            /// The resource as `configuration` configures this registration of it, which
+            /// `Panel::configured_resource` adds.
+            pub fn with_configuration(configuration: #configuration) -> Self
+        },
+        urls: quote! {
+            /// The URL of one of the pages of the resource's registration that `configuration`
+            /// configures, in the panel `Admin`.
+            pub fn configured_url(
+                configuration: &#configuration,
+                page: ::halogen::ResourcePage<'_, str>,
+            ) -> ::laravel::Result<::std::string::String> {
+                Self::configured_url_in::<::halogen::Admin>(configuration, page)
+            }
+
+            /// The URL of one of the pages of the resource's registration that `configuration`
+            /// configures, in the panel `W`.
+            pub fn configured_url_in<W: ::halogen::PanelId>(
+                configuration: &#configuration,
+                page: ::halogen::ResourcePage<'_, str>,
+            ) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::url_at::<Self, W>(page, &#linked_labels.slug)
+            }
+        },
+        registration: quote!(::core::option::Option::Some(::halogen::store::StoreRegistration::new(
+            &configuration,
+            #built_labels,
+            <Self as ::halogen::store::StoreResource>::labels().slug,
+        ))),
+    }
+}
+
+// The hooks that the block writes, each as the field of `WrittenHooks` that it's named after.
+fn written_hooks<'a>(function: &impl Fn(&str) -> Option<&'a ImplItemFn>) -> syn::Result<Vec<TokenStream>> {
+    if let (Some(_), Some(hook)) = (function("page_heading"), function("record_heading")) {
+        return Err(crate::resource::two_headings(hook));
+    }
+    let hook = |name: &str, parameters: &[&str], call: &dyn Fn(TokenStream) -> TokenStream| {
+        let name = &function(name)?.sig.ident;
+        let parameters: Vec<_> = parameters
+            .iter()
+            .map(|parameter| format_ident!("{parameter}"))
+            .collect();
+        let call = call(quote!(<Self as ::halogen::StoreHooks>::#name(#(#parameters),*)));
+        Some(quote!(#name: ::core::option::Option::Some(|#(#parameters),*| #call),))
+    };
+    let runs = |name: &str, parameters: &[&str]| hook(name, parameters, &|call| quote!(::std::boxed::Box::pin(#call)));
+    let gives = |name: &str| hook(name, &["record"], &|call| call);
+    Ok([
+        runs("navigation_badge", &["user"]),
+        runs("page_heading", &["page", "user"]),
+        runs("record_heading", &["page", "user"]),
+        gives("record_title"),
+        hook(
+            "form_locked",
+            &["record", "user"],
+            &|call| quote!(::std::boxed::Box::pin(async move { ::core::result::Result::Ok(#call.await) })),
+        ),
+        runs("mutate_before_fill", &["data", "record", "user"]),
+        runs("mutate_before_create", &["data", "user"]),
+        runs("mutate_before_save", &["data", "record", "user"]),
+        runs("before_create", &["user"]),
+        runs("after_create", &["record", "user"]),
+        runs("before_save", &["record", "user"]),
+        runs("after_save", &["record", "user"]),
+        runs("before_delete", &["record", "user"]),
+        runs("after_delete", &["record", "user"]),
+        gives("create_page_redirect"),
+        gives("edit_page_redirect"),
+        gives("created_notification"),
+        gives("saved_notification"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect())
+}
+
+fn labels(args: &StoreArgs, cluster: Option<&syn::Path>) -> TokenStream {
     let names = Names {
         model_label: &args.model_label,
         plural_model_label: &args.plural_model_label,
@@ -341,5 +513,62 @@ fn labels(args: &StoreArgs) -> TokenStream {
         slug: Some(&args.slug),
     };
     let base = quote!(::halogen::store::row_labels::<ResourceModel>());
-    crate::resource::labels::labels(base, names, args.cluster.as_ref())
+    crate::resource::labels::labels(base, names, cluster)
+}
+
+#[cfg(test)]
+mod tests {
+    use quote::quote;
+
+    use super::*;
+
+    fn error(args: TokenStream, hooks: TokenStream) -> String {
+        crate::resource::expand(
+            quote!(store = MediaStore, policy = MediaPolicy, #args),
+            quote!(
+                impl halogen::StoreHooks for MediaResource {
+                    fn form(form: Form<Media>) -> Form<Media> {
+                        form
+                    }
+
+                    fn table(table: Table<Media>) -> Table<Media> {
+                        table
+                    }
+
+                    #hooks
+                }
+            ),
+        )
+        .expect_err("refused")
+        .to_string()
+    }
+
+    #[test]
+    fn a_store_resource_words_its_pages_with_one_heading_hook() {
+        let headings = error(
+            TokenStream::new(),
+            quote!(
+                async fn page_heading(page: RecordLessPage, user: &User) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+
+                async fn record_heading(page: ResourcePage<'_, Media>, user: &User) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            ),
+        );
+        assert!(headings.starts_with("`record_heading` words every page"), "{headings}");
+    }
+
+    #[test]
+    fn a_simple_store_resource_refuses_the_headers_of_the_pages_that_it_lacks() {
+        for hook in ["create_header_actions", "edit_header_actions"] {
+            let name = format_ident!("{hook}");
+            let header = error(
+                quote!(simple),
+                quote!(fn #name(actions: Actions<Self>) -> Actions<Self> { actions }),
+            );
+            assert!(header.contains(&format!("it has no `{hook}`")), "{header}");
+        }
+    }
 }

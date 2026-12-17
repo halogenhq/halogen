@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -160,6 +161,45 @@ func NewComputedTextColumn[M, V any](name string, state func(record *M) V) *Text
 	c := newTextColumn(nil)
 	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
 	c.state = func(record any) any { return state(rows.As[M](record)) }
+
+	return c
+}
+
+// NewLoadedTextColumn returns a column named name that shows what load reads
+// at once for the records of a page: values that another service holds, such
+// as a post's page views in an analytics API:
+//
+//	table.NewLoadedTextColumn("page_views", func(p *models.Post) int64 { return p.ID }, analytics.PageViews)
+//
+// load takes the keys that key gives the page's records and returns a map
+// from each key to its value, and a record whose key the map lacks shows
+// nothing.
+//
+// The column is [TextColumn.Lazy]: the cell shows a placeholder until the
+// table shows and asks for its page's values, so the rows don't wait for the
+// service. A relation manager's and a table widget's rows, which carry their
+// lazy values with them, show none. The list can't sort or search it.
+func NewLoadedTextColumn[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextColumn {
+	c := NewComputedTextColumn(name, func(*M) *V { return nil }).Lazy()
+	c.computed = reflect.TypeFor[V]()
+	c.load = func(ctx context.Context, records []any) ([]any, error) {
+		keys := make([]K, len(records))
+		for at, record := range records {
+			keys[at] = key(rows.As[M](record))
+		}
+		found, err := load(ctx, keys)
+		if err != nil {
+			return nil, err
+		}
+		values := make([]any, len(records))
+		for at, key := range keys {
+			if value, ok := found[key]; ok {
+				values[at] = value
+			}
+		}
+
+		return values, nil
+	}
 
 	return c
 }

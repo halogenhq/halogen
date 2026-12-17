@@ -327,7 +327,7 @@ impl QueryOperator {
 /// A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
 /// for its value.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FilterIndicator {
     /// What the chip says.
@@ -378,7 +378,7 @@ pub enum FiltersFormComponent {
 }
 
 /// A grid of a table's filters.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormGrid {
     /// How many columns the filters take at each size of their container.
@@ -389,7 +389,7 @@ pub struct FiltersFormGrid {
 
 /// A section of a table's filters, under a heading.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormSection {
     /// The section's heading.

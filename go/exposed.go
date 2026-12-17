@@ -45,9 +45,8 @@ func (e exposed) pages() *resourcePages {
 	return (&resourcePages{panel: e.panel, resource: e.resource}).reading()
 }
 
-// The policy alone says what a program reads: a resource without a View page has no page for the record.
 func (e exposed) authorizeView(r *web.Request, record any) error {
-	return e.resource.decide(r, schema.RecordAbilityView, record)
+	return e.resource.authorize(r, schema.RecordAbilityView, record)
 }
 
 type keptOutKey struct{}
@@ -96,8 +95,10 @@ func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 
 // uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
 // a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
-// page starts with it before any hook, or what an entry shows of the record's relationships.
-func (e exposed) uncomputed(record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
+// page starts with it before any hook, or what an entry shows of the record's relationships. The record's own value may
+// be more than the page shows: a computed entry may mask the column that has its name, and another part of the panel
+// may hide the name, so it leaves both out, of a list's items too.
+func (e exposed) uncomputed(ctx context.Context, record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if e.exposure().KeptOut == nil {
 		return values, nil
 	}
@@ -109,33 +110,50 @@ func (e exposed) uncomputed(record any, values schema.ResourceRecord) (schema.Re
 	if err != nil {
 		return nil, err
 	}
-	related := e.resource.entries.form
-	if infolist := e.resource.entries.infolist; infolist != nil {
-		related = infolist.Entries
+	access, err := e.resource.hidingAccess(ctx)
+	if err != nil {
+		return nil, err
 	}
-	related = slices.DeleteFunc(slices.Clone(related), func(entry bind.Entry) bool { return len(entry.Relations) == 0 && entry.Aggregate == nil })
+	shown := e.resource.entries.form
+	if infolist := e.resource.entries.infolist; infolist != nil {
+		shown = infolist.Entries
+	}
 	kept := schema.ResourceRecord{}
-	for name, value := range values {
-		if slices.ContainsFunc(related, func(entry bind.Entry) bool { return entry.Name == name }) {
-			kept[name] = value
-		} else if value, ok := own[name]; ok {
+	for name := range values {
+		if value, ok := own[name]; ok {
 			kept[name] = value
 		} else if value, ok := whole[name]; ok {
 			kept[name] = value
+		}
+	}
+	access.Hiding(bind.Masks(shown)).Hide(kept)
+	for _, entry := range shown {
+		if value, ok := values[entry.Name]; ok && (len(entry.Relations) > 0 || entry.Aggregate != nil) {
+			kept[entry.Name] = value
 		}
 	}
 
 	return kept, nil
 }
 
-// listQuery checks a program's query string against the list as the user sees it, where the pages' own drop what they
+// listFor is the list that a program asks for: the resource's, or the lens's that its read names, with what is left of
+// asked, since none of the resource's tabs are the lens's.
+func (e exposed) listFor(asked url.Values) (exposed, url.Values) {
+	list := e.resource.lensNamed(strings.TrimSpace(asked.Get("read")))
+	if list == nil {
+		return e, asked
+	}
+	e.resource = list
+	left := maps.Clone(asked)
+	left.Del("read")
+
+	return e, left
+}
+
+// clientQuery checks what a program asks for against the list as the user sees it, where the pages' own drop what they
 // don't know: a program learns what it asked for that the records don't have. A program reads what it asks for, with
 // none of the tab, the group and the filters that the list opens with. It answers the query and whether the program
 // asked for the summaries.
-func (e exposed) listQuery(r *web.Request, list *bind.Table) (schema.TableQuery, bool, error) {
-	return e.clientQuery(list, r.URL.Query())
-}
-
 func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQuery, bool, error) {
 	text := func(name string) string { return strings.TrimSpace(asked.Get(name)) }
 	var invalid validation.Errors
@@ -144,7 +162,7 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 		if slices.ContainsFunc(list.Tabs, func(tab bind.Tab) bool { return tab.Name == read }) {
 			kept.Set("tab", read)
 		} else {
-			invalid.Add("read", fmt.Sprintf("`%s` isn't a tab of these records' list.", read))
+			invalid.Add("read", fmt.Sprintf("`%s` is neither a tab nor a lens of these records' list.", read))
 		}
 	}
 	// An empty group= and an empty filter[] stand for the list's default group and default filters.
@@ -248,17 +266,18 @@ type exposedList struct {
 	records []any
 }
 
-// list reads a page through the table that within narrowed r to.
+// list reads a page of the list that the query names, through the table that within narrowed r to.
 func (e exposed) list(r *web.Request) (*exposedList, error) {
-	seen, err := e.resource.tableFor(r)
+	list, asked := e.listFor(r.URL.Query())
+	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	query, summaries, err := e.listQuery(r, seen.list)
+	query, summaries, err := list.clientQuery(seen.list, asked)
 	if err != nil {
 		return nil, err
 	}
-	listing, err := e.resource.listRecords(r, query)
+	listing, err := list.resource.listRecords(r, query)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +289,7 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 		return nil, err
 	}
 	if query.Group != nil {
-		groups, err := e.resource.recordGroups(r, query, listing.Rows)
+		groups, err := list.resource.recordGroups(r, query, listing.Rows)
 		if err != nil {
 			return nil, err
 		}
@@ -279,11 +298,11 @@ func (e exposed) list(r *web.Request) (*exposedList, error) {
 		}
 	}
 	if summaries {
-		ofPage, err := e.resource.pageSummaries(r, query, listing)
+		ofPage, err := list.resource.pageSummaries(r, query, listing)
 		if err != nil {
 			return nil, err
 		}
-		all, err := e.resource.allSummaries(r, query)
+		all, err := list.resource.allSummaries(r, query)
 		if err != nil {
 			return nil, err
 		}
@@ -359,7 +378,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if e.exposure().Represent != nil {
 		attributes, err = e.represented(r, record)
 	} else if view, err = e.pages().recordViewOf(r, record); err == nil {
-		attributes, err = e.uncomputed(record, view.Record)
+		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {
 		return exposedRecord{}, err
@@ -389,17 +408,11 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
 		return nil, err
 	}
-	access, err := e.resource.fieldAccess(r)
+	access, err := e.resource.hidingAccess(r)
 	if err != nil {
 		return nil, err
 	}
-	seen, err := e.resource.tableFor(r)
-	if err != nil {
-		return nil, err
-	}
-	maps.DeleteFunc(represented, func(name string, _ jsontext.Value) bool {
-		return access.IsHidden(name) || slices.Contains(seen.hidden, name)
-	})
+	access.Hide(represented)
 
 	return represented, nil
 }

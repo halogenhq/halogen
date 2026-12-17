@@ -592,6 +592,31 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
 }
 
 #[test]
+fn a_lens_withholds_what_its_resources_table_withholds_unless_it_has_the_column() {
+    let mut lens = TableSpec::from(
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .filters((TernaryFilter::new(Post::RATING).name("rated"),)),
+    );
+    lens.withhold_as(&TableSpec::from(rated()));
+    assert!(lens.is_withheld("rating"), "before the user is known");
+    for is_admin in [true, false] {
+        let seen = ready(lens.for_user(Some(&Viewer { is_admin }))).unwrap();
+        assert_eq!(seen.is_withheld("rating"), !is_admin);
+        assert_eq!(seen.to_schema().filters.len(), usize::from(is_admin));
+        assert_eq!(names(&seen.to_schema().columns), [json!("title")]);
+    }
+
+    let mut lens = TableSpec::from(Table::<Post>::new().columns((TextColumn::new(Post::RATING),)));
+    lens.withhold_as(&TableSpec::from(rated()));
+    let writer = ready(lens.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    assert!(
+        !writer.is_withheld("rating"),
+        "the lens shows the column by its own rule"
+    );
+}
+
+#[test]
 fn a_column_that_another_column_shows_isnt_withheld() {
     let table = Table::<Post>::new()
         .columns((
@@ -794,6 +819,22 @@ fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it
     let schema = table.to_schema();
     assert_eq!(schema.columns[1].props["lazy"], json!(true));
     assert!(schema.columns[0].props.get("lazy").is_none());
+}
+
+#[test]
+fn a_loaded_column_shows_nothing_where_no_page_asks_for_it() {
+    let load = async |ids: Vec<i64>| Ok(ids.into_iter().map(|id| (id, 1280)).collect());
+    let table = Table::<Post>::new().columns((TextColumn::loaded("views", |_: &Post| 7_i64, load),));
+    assert_eq!(
+        table.spec.computed_states(&record(&Post), LazyStates::Inline),
+        Map::from_iter([("views".to_owned(), Value::Null)])
+    );
+    assert!(
+        table
+            .spec
+            .computed_states(&record(&Post), LazyStates::Deferred)
+            .is_empty()
+    );
 }
 
 #[test]
