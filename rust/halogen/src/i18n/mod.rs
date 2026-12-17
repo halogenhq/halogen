@@ -304,6 +304,20 @@ pub(crate) fn set_locale(locale: &str) {
     laravel::context::add_hidden(LOCALE, locale);
 }
 
+/// Runs `build` in the fallback locale, for what every request shares whichever request builds it, such as the API's
+/// document.
+pub(crate) fn in_fallback_locale<T>(build: impl FnOnce() -> T) -> T {
+    let locale = hidden(LOCALE);
+    if locale.is_some() {
+        laravel::context::forget_hidden(LOCALE);
+    }
+    let built = build();
+    if let Some(locale) = locale {
+        set_locale(&locale);
+    }
+    built
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -171,6 +171,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 - Go: a write through the MCP server or the API takes the fields as `describe-resources` gives them, with the titles and the choices in the user's language. A choice field's schema lists the options under a select's headings too, and none that the field disables, as in Rust.
+- Rust: the API's OpenAPI document, which every user shares, reads in English whoever asks for it first, as in Go. It took the language of the first user who asked.
 - The command palette matches the panel's pages and actions by the starts of their words, folded as the global search folds them, and lists what a search finds before what it creates. Letters scattered across a label matched before, so "react" put Create comment ahead of the posts about React. `startsWords` in `@halogenhq/core` holds the rule.
 - A list draws its rows of summaries only while a column that summarizes shows. With that column hidden, the rows held their headings alone, which also widened the first column.
 - A select that searches the options of another field says which field to fill first while that field is empty, as "Choose Lead type first", where it showed an empty box.
