@@ -20,7 +20,7 @@ use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
     pub(crate) assistant: Option<Assistant<U>>,
-    pub(crate) conversations: Option<Conversations>,
+    pub(crate) conversations: Option<Conversations<U>>,
     pub(crate) screens: Option<Screens<U>>,
     pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) mcp: Option<Mcp>,

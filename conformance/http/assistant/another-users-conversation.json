@@ -1,0 +1,136 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Another user's conversation is a 404 on every route of the assistant, whatever the request, so its title, its messages and its run stay its owner's.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Is the coffee machine fixed?" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " review?, Publish the ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?."
+                    },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" },
+                "json": { "title": "Mine now" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/messages",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" },
+                "json": { "text": "And the kettle?" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" },
+                "json": { "answers": [{ "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK", "approved": true }] }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}/run",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/assistant/conversations/{conversation}/run",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}/calls/call-1-0",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": { "title": "Is the coffee machine fixed?", "$etc": true },
+                    "messages": "$any"
+                }
+            }
+        }
+    ]
+}

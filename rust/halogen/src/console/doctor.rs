@@ -23,6 +23,7 @@ use serde::Serialize;
 
 use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
+use crate::assistant::Assistant;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
@@ -521,6 +522,9 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             ),
             Err(error) => findings.push(failed("The table of personal access tokens can't be read", &error)),
         }
+    }
+    if let Some(problem) = panel.ai.assistant.as_ref().and_then(Assistant::provider_problem) {
+        findings.push(format!("{problem}."));
     }
     for (has_table, what, why) in [
         (
