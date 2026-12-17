@@ -33,8 +33,11 @@ Declare the supported filters, search and sorts on `TableSource<User>`. The boot
 | `Create` | `create(data, user)` | The created row |
 | `Update` | `update(key, version, data, user)` | `Stored::Saved`, or `Stored::Stale` without a write |
 | `Delete` | `delete(key, user)` | The row that the user reaches, removed |
+| `Exists` | `exists(key)` | Whether the store holds a row with that key, whoever may see it |
 
 A method that the store doesn't support returns an error. `version(record)` supplies an external revision, which `update` compares atomically. Without one, Halogen compares a hash of the Edit values before it calls the store, which can't catch a change during the call.
+
+`find` answers `None` alike for a row that is gone and for one outside the user's reach. The [activity log](activity-log.md#expose-the-activity-page) asks `exists` about each row that `find` doesn't give its reader. A row that is gone shows its entries, its deletion among them, to the readers who may list the resource, under the tenant that wrote them. A row that exists stays hidden. A store without `Exists` keeps every such entry hidden, since the row may be another user's. Every user finds every photo here, so `exists` would make the same lookup as `find`.
 
 ## Register the resource
 
@@ -93,6 +96,7 @@ In the integration test, bring `app::stores` into the crate's root for the `crat
 ## See also
 
 - How-to: [Handle concurrent edits](stale-saves.md)
+- How-to: [Keep an activity log](activity-log.md)
 - How-to: [Serve an MCP server](../integrations/mcp-server.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

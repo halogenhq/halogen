@@ -194,6 +194,14 @@ func (s MediaStore) rename(ctx context.Context, key, version string, data *form.
 	return halogen.Stored[MediaFile]{Record: renamed}, nil
 }
 
+// Exists reports whether the library holds an image named key. Every editor
+// finds every image, so one that Find doesn't give is gone.
+func (MediaStore) Exists(ctx context.Context, key string) (bool, error) {
+	found, err := image(ctx, storage.Use(mediaDisk), key)
+
+	return found != nil, err
+}
+
 // Delete deletes the image named key, with the library locked, so that it
 // never deletes an image that a rename gave the name to meanwhile.
 func (MediaStore) Delete(ctx context.Context, key string, _ *models.User) error {

@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::definition::{self, Words};
 use super::record_less::Runner;
-use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, throttle, validated};
+use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
 use crate::PanelUser;
 use crate::form::FormSpec;
@@ -123,6 +123,10 @@ impl<U: PanelUser> AnyPanelAction<U> {
         &self.schema.name
     }
 
+    pub(crate) fn label(&self) -> String {
+        definition::localized(self.schema.clone(), &self.words).label
+    }
+
     pub(crate) async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::Action>> {
         if !self.is_visible() || !self.runner.authorize(user).await?.allowed() {
             return Ok(None);
@@ -174,7 +178,9 @@ impl<U: PanelUser> AnyPanelAction<U> {
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name())).await?;
         let values = validated(self.form.as_ref(), user, input).await?;
-        self.runner.run(user, values)?.await
+        let result = self.runner.run(user, values)?.await?;
+        ran_on_panel(user, self.name()).await?;
+        Ok(result)
     }
 
     // In the transaction that the panel's writes run in, as a page's actions do.

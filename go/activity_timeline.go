@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -82,9 +83,82 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide}
+	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}}
 	pr.collect(form.Components)
+	actions, err := actionSchema(ctx, pg.boundHeader)
+	pr.labels(actions)
+	return pr, err
+}
+
+// A page without a form has no changes to show, but the runs of its header's actions.
+func actionsProjection(ctx context.Context, title string, header []bind.ActionItem) (*activityProjection, error) {
+	actions, err := actionSchema(ctx, header)
+	if err != nil {
+		return nil, err
+	}
+	pr := &activityProjection{label: title, hide: func(schema.ResourceRecord) {}, actions: map[string]string{}}
+	pr.labels(actions)
 	return pr, nil
+}
+
+// A loggedPage is a page whose saves or header actions the log holds.
+type loggedPage struct {
+	path       string
+	allows     func(ctx context.Context) error
+	projection func(ctx context.Context) (*activityProjection, error)
+}
+
+func (p *panel) loggedPages() []loggedPage {
+	var logged []loggedPage
+	for _, page := range p.pages {
+		if !page.unlogged && (page.submit != nil || len(page.boundHeader) > 0) {
+			logged = append(logged, loggedPage{page.path(), page.allows, page.activityProjection})
+		}
+	}
+	for _, page := range p.customPages {
+		if len(page.bound) > 0 {
+			logged = append(logged, loggedPage{page.slug, page.authorize, func(ctx context.Context) (*activityProjection, error) {
+				return actionsProjection(ctx, page.title(ctx), page.bound)
+			}})
+		}
+	}
+	for _, page := range p.dashboards {
+		if len(page.boundActions) > 0 && !page.isHome() {
+			logged = append(logged, loggedPage{strings.TrimPrefix(page.path(), "/"), page.authorize, func(ctx context.Context) (*activityProjection, error) {
+				return actionsProjection(ctx, message(ctx, page.title, page.titleKey), page.boundActions)
+			}})
+		}
+	}
+
+	return logged
+}
+
+// The actions whose runs name no resource and no page: the menus', the interfaces', the factor providers' and those of
+// the home dashboard, which has no path.
+func (p *panel) ownActionLabels(ctx context.Context) (map[string]string, error) {
+	own := slices.Concat(
+		slices.Collect(maps.Values(p.shell.menuActions)), slices.Collect(maps.Values(p.tenantOptions.menuActions)),
+		p.ai.boundActions, slices.Concat(slices.Collect(maps.Values(p.factorActions))...),
+	)
+	for _, page := range p.dashboards {
+		if page.isHome() {
+			own = append(own, bind.Actions(page.boundActions)...)
+		}
+	}
+	labels := map[string]string{}
+	for _, action := range own {
+		shown, err := shownAction(ctx, action)
+		if err != nil {
+			return nil, err
+		}
+		labels[action.Schema.Name] = shown.Label
+	}
+
+	return labels, nil
+}
+
+func (p *panel) isProfile(path string) bool {
+	return p.profile != nil && p.profile.path() == path
 }
 
 func (pr *activityProjection) labels(items []schema.ActionItem) {
@@ -253,7 +327,8 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		}
 		e.Actor = &actor
 	}
-	if pr != nil && (stored.RecordKey != "" || stored.Event == pageSaved) {
+	isSecurity := stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event)
+	if pr != nil && !isSecurity {
 		e.ResourceLabel = &pr.label
 		e.Changes = pr.changes(stored.Changes)
 	}
@@ -264,7 +339,7 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	case stored.Event == pageSaved:
 		e.Kind = schema.ActivityKindUpdated
 		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
-	case stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event):
+	case isSecurity:
 		e.Kind = schema.ActivityKindSecurity
 		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
 		for _, d := range stored.Changes {

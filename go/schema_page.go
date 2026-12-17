@@ -306,8 +306,9 @@ func (pg *Page[D, U]) VersionFunc(version func(ctx context.Context, user *U) (st
 	return pg
 }
 
-// WithoutActivityLog leaves the page's saves out of the panel's activity log,
-// which otherwise records each with the fields that it changed.
+// WithoutActivityLog leaves the page out of the panel's activity log, which
+// otherwise records each save with the fields that it changed, and each run
+// of a header action.
 func (pg *Page[D, U]) WithoutActivityLog() *Page[D, U] {
 	pg.engine.unlogged = true
 
@@ -412,8 +413,8 @@ func (pg *schemaPage) boot() error {
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
 	}
-	if pg.submit == nil && pg.unlogged {
-		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog", pg.place(pg.slug)))
+	if pg.submit == nil && len(pg.headerActions) == 0 && pg.unlogged {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog", pg.place(pg.slug)))
 	}
 	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
@@ -717,8 +718,9 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// A save that carries the version that the page showed compares it with
-	// the current one, a record's locked until the save ends.
+	// A record page's save holds its record locked until it ends, and asks
+	// about it again there. A save that carries the version that the page
+	// showed compares it with the current one.
 	sent, versioned := "", false
 	if pg.record != nil || pg.version != nil {
 		if sent, versioned, err = versionIn(values); err != nil {
@@ -729,10 +731,11 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
+	locks := pg.record != nil
 	submit := func(r *web.Request) error {
-		if versioned {
+		if versioned || locks {
 			var err error
-			if r, err = pg.keepsVersion(r, sent); err != nil {
+			if r, err = pg.keepsVersion(r, sent, versioned); err != nil {
 				return err
 			}
 		}
@@ -753,7 +756,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		settled.Settle(r, err)
 		return err
 	}
-	if p.databaseTransactions || versioned && (pg.record == nil || isRecordInDatabase(r)) {
+	if p.databaseTransactions || versioned && pg.record == nil || locks && isRecordInDatabase(r) {
 		err = db.Transaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
@@ -792,9 +795,9 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 // What a form's record carries its version under, as a resource's does.
 const versionKey = "version"
 
-func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, error) {
+func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) (*web.Request, error) {
 	if pg.record != nil {
-		return pg.record.lock(r, sent)
+		return pg.record.lock(r, sent, versioned)
 	}
 	version, err := pg.version(r)
 	if err != nil || version == "" || version == sent {

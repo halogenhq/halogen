@@ -366,7 +366,7 @@ func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly, named))
 	for _, want := range []string{
 		"halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc",
-		"halogen: the gateway page has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog",
+		"halogen: the gateway page has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog",
 		"halogen: the billing page has a VersionFunc, whose version its form sends under the name of its field version: rename the field",
 	} {
 		if !strings.Contains(message, want) {

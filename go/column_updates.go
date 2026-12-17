@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -100,8 +101,23 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}, version: version}
+	// The record stays locked from the cell's check to its save, so that a
+	// save that came first and disabled the cell stops this one.
+	save := func(r *web.Request) error {
+		current, err := writes.lockRecord(r, record)
+		if err != nil {
+			return err
+		}
+		if column.Disabled != nil && column.Disabled(current) {
+			return web.Errorf(http.StatusForbidden, "Forbidden")
+		}
+		return writes.update(r, current, sent)
+	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
+		if writes.isStored() {
+			return pg.transaction(r, save)
+		}
+		return db.Transaction(r, func(ctx context.Context) error { return save(r.WithContext(ctx)) })
 	})
 	labels := pg.resource.Labels().In(r)
 	var toast *Notification
