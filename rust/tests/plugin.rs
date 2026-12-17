@@ -228,6 +228,9 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
     assert_eq!(cards.stats[0].value, "Unhealthy");
     let too_old = cards.stats[0].description.as_deref().unwrap_or_default();
     assert!(too_old.contains("older than the monitor allows"), "{too_old}");
+    assert!(too_old.contains("the archives take :size"), "{too_old}");
+    let size = &cards.stats[0].description_values["size"].value;
+    assert_eq!(*size, serde_json::json!(1024 + (1_u64 << 40)));
     assert_eq!(cards.stats[1].value, "Unreachable");
     let unreadable = cards.stats[1].description.as_deref().unwrap_or_default();
     assert!(unreadable.starts_with("The disk can't be read"), "{unreadable}");

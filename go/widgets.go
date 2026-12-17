@@ -33,7 +33,8 @@ func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) 
 	told := ran && run.State == RunStateFailed && !failed.FailedAt.After(run.At)
 	if failed.Failure != "" && !told {
 		cards = append(cards, widgets.NewStat(catalog.Message(ctx, textScheduledRun), catalog.Message(ctx, textRunFailed)).
-			Description(failed.Failure).
+			Description(catalog.MessageWith(ctx, textScheduledFailure, map[string]string{"error": failed.Failure})).
+			DescriptionValue("failed", widgets.Since(failed.FailedAt)).
 			Icon(schema.IconCircleX).
 			Color(schema.ColorDanger))
 	}
@@ -60,6 +61,7 @@ func runCard(ctx context.Context, run Run) *widgets.Stat {
 
 	return widgets.NewStat(catalog.Message(ctx, textBackUpNow), catalog.Message(ctx, value)).
 		Description(description).
+		DescriptionValue("at", widgets.Since(run.At)).
 		Icon(icon).
 		Color(color)
 }
@@ -90,26 +92,47 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 	), nil
 }
 
-func destinationCard(ctx context.Context, status spatie.Status, failed outcome) *widgets.Stat {
-	var problems []string
+// What is wrong with the destination, then how old its newest archive is and
+// how much room the archives take, which the reader's browser writes in their
+// locale and time zone.
+func destinationCard(ctx context.Context, status spatie.Status, last outcome) *widgets.Stat {
+	var lines []string
+	values := map[string]widgets.Formatted{}
 	for _, failure := range status.Failures {
-		problems = append(problems, problem(ctx, status, failure))
+		lines = append(lines, problem(ctx, status, failure))
 	}
-	if failed.Failure != "" {
-		problems = append(problems, catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": failed.Failure}))
+	if last.Failure != "" {
+		lines = append(lines, catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": last.Failure}))
+		values["failed"] = widgets.Since(last.FailedAt)
+	}
+	healthy := status.Healthy() && last.Failure == ""
+	if len(status.Backups) > 0 {
+		var size int64
+		for _, backup := range status.Backups {
+			size += backup.Size
+		}
+		lines = append(lines, catalog.Message(ctx, textUsage))
+		values["newest"], values["size"] = widgets.Since(status.Backups[0].Date), widgets.Bytes(size)
 	}
 	label := catalog.MessageWith(ctx, textDestination, map[string]string{"backup": status.Name, "disk": status.Disk})
 	var card *widgets.Stat
 	switch {
 	case !status.Reachable:
 		card = widgets.NewStat(label, catalog.Message(ctx, textUnreachable)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
-	case len(problems) > 0:
+	case !healthy:
 		card = widgets.NewStat(label, catalog.Message(ctx, textUnhealthy)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
 	default:
-		return widgets.NewStat(label, catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
+		card = widgets.NewStat(label, catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
+	}
+	if len(lines) == 0 {
+		return card
+	}
+	card.Description(strings.Join(lines, " "))
+	for name, value := range values {
+		card.DescriptionValue(name, value)
 	}
 
-	return card.Description(strings.Join(problems, " "))
+	return card
 }
 
 // The names that the port's monitor gives its own checks.

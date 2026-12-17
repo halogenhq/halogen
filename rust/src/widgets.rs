@@ -1,8 +1,9 @@
 use std::marker::PhantomData;
 
 use halogen::i18n::Catalog;
-use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget};
+use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon};
+use laravel::time::Timestamp;
 use spatie_backup::monitor::BackupDestinationStatus;
 
 use crate::destinations::{destinations, id};
@@ -27,10 +28,11 @@ impl<U: BackupUser> Widget for LastRun<U> {
             .filter(|run| matches!(run.state, RunState::Failed(_)))
             .map(|run| run.at);
         let mut stats: Vec<_> = run.iter().map(stat).collect();
-        if let Some((_, error)) = failure.filter(|(at, _)| told.is_none_or(|told| *at > told)) {
+        if let Some((at, error)) = failure.filter(|(at, _)| told.is_none_or(|told| *at > told)) {
             stats.push(
                 Stat::new(BackupText::ScheduledRun.message(), BackupText::RunFailed.message())
-                    .description(error)
+                    .description(BackupText::ScheduledFailure.message_with(&[("error", &error)]))
+                    .description_value("failed", Formatted::since(at))
                     .icon(Icon::CircleX)
                     .color(Color::Danger),
             );
@@ -53,6 +55,7 @@ fn stat(run: &Run) -> Stat {
     };
     Stat::new(BackupText::BackUpNow.message(), value.message())
         .description(description)
+        .description_value("at", Formatted::since(run.at))
         .icon(icon)
         .color(color)
 }
@@ -70,7 +73,7 @@ impl<U: BackupUser> Widget for DestinationCards<U> {
         let mut cards = Vec::new();
         for status in destinations().await? {
             let outcome = Outcome::of(&id(&status)).await?;
-            cards.push(card(&status, &outcome));
+            cards.push(card(&status, &outcome)?);
         }
         Ok(StatsOverviewWidget::new(cards).empty_state(
             EmptyState::new(BackupText::NoDestination)
@@ -80,17 +83,28 @@ impl<U: BackupUser> Widget for DestinationCards<U> {
     }
 }
 
-fn card(status: &BackupDestinationStatus, outcome: &Outcome) -> Stat {
-    let mut problems: Vec<_> = status
+// What is wrong with the destination, then how old its newest archive is and how much room the archives take, which
+// the reader's browser writes in their locale and time zone.
+fn card(status: &BackupDestinationStatus, outcome: &Outcome) -> laravel::Result<Stat> {
+    let mut lines: Vec<_> = status
         .failure_messages
         .iter()
         .map(|failure| problem(status, &failure.check, &failure.message))
         .collect();
-    if let Some((_, error)) = &outcome.failure {
-        problems.push(BackupText::RunFailedOnDisk.message_with(&[("error", error)]));
+    let mut values = Vec::new();
+    if let Some((at, error)) = &outcome.failure {
+        lines.push(BackupText::RunFailedOnDisk.message_with(&[("error", error)]));
+        values.push(("failed", Formatted::since(*at)));
+    }
+    let healthy = status.is_healthy() && outcome.failure.is_none();
+    if let Some(newest) = status.backups.newest() {
+        lines.push(BackupText::Usage.message());
+        let made_at = Timestamp::from_millisecond(newest.date.timestamp_millis())?;
+        values.push(("newest", Formatted::since(made_at)));
+        values.push(("size", Formatted::bytes(status.backups.size())));
     }
     let label = BackupText::Destination.message_with(&[("backup", &status.backup_name), ("disk", &status.disk_name)]);
-    let card = match (status.reachable, problems.is_empty()) {
+    let card = match (status.reachable, healthy) {
         (true, true) => Stat::new(label, BackupText::Healthy.message())
             .icon(Icon::CircleCheck)
             .color(Color::Success),
@@ -101,11 +115,14 @@ fn card(status: &BackupDestinationStatus, outcome: &Outcome) -> Stat {
             .icon(Icon::CircleX)
             .color(Color::Danger),
     };
-    if problems.is_empty() {
-        card
-    } else {
-        card.description(problems.join(" "))
+    if lines.is_empty() {
+        return Ok(card);
     }
+    Ok(values
+        .into_iter()
+        .fold(card.description(lines.join(" ")), |card, (name, value)| {
+            card.description_value(name, value)
+        }))
 }
 
 // laravel-backup's own checks in the reader's words, and the application's own checks in theirs.

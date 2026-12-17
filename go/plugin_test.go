@@ -182,7 +182,11 @@ func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T
 	if len(destinations) != 2 || destinations[0].Label != "shop on backups" {
 		t.Fatalf("the cards are %+v", destinations)
 	}
-	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows")
+	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows", "the archives take :size")
+	var size int64
+	if err := json.Unmarshal(destinations[0].DescriptionValues["size"].Value, &size); err != nil || size != 1024+large {
+		t.Errorf("the archives take %d bytes: %v", size, err)
+	}
 	assertCard(t, destinations[1], "Unreachable", "The disk can't be read")
 }
 

@@ -53,6 +53,8 @@ pub(crate) enum BackupText {
     RunFailedFor,
     #[key("scheduled.label")]
     ScheduledRun,
+    #[key("scheduled.failure")]
+    ScheduledFailure,
     #[key("destination.label")]
     Destination,
     #[key("destination.healthy")]
@@ -61,6 +63,8 @@ pub(crate) enum BackupText {
     Unhealthy,
     #[key("destination.unreachable")]
     Unreachable,
+    #[key("destination.usage")]
+    Usage,
     #[key("problems.unreachable")]
     CantRead,
     #[key("problems.no_archive")]

@@ -38,10 +38,12 @@ const (
 	textRunStartedBy             text = "run.started_by"
 	textRunFailedFor             text = "run.failed_for"
 	textScheduledRun             text = "scheduled.label"
+	textScheduledFailure         text = "scheduled.failure"
 	textDestination              text = "destination.label"
 	textHealthy                  text = "destination.healthy"
 	textUnhealthy                text = "destination.unhealthy"
 	textUnreachable              text = "destination.unreachable"
+	textUsage                    text = "destination.usage"
 	textCantRead                 text = "problems.unreachable"
 	textNoArchive                text = "problems.no_archive"
 	textTooOld                   text = "problems.too_old"
@@ -59,6 +61,7 @@ var catalog = i18n.NewCatalog("backup",
 	textMegabytes, textEmptyHeading, textEmptyDescription, textBackUpNow, textBackUpNowDescription,
 	textBackUpNowQueued, textBackUpNowBusy, textDownload, textCantView, textCantManage, textCantDownload, textNewest,
 	textRunWaiting, textRunRunning, textRunFinished, textRunSkipped, textRunFailed, textRunStartedBy,
-	textRunFailedFor, textScheduledRun, textDestination, textHealthy, textUnhealthy, textUnreachable, textCantRead,
+	textRunFailedFor, textScheduledRun, textScheduledFailure, textDestination, textHealthy, textUnhealthy,
+	textUnreachable, textUsage, textCantRead,
 	textNoArchive, textTooOld, textTooLarge, textRunFailedOnDisk, textNoDestination, textNoDestinationDescription,
 ).Messages("en", english)
