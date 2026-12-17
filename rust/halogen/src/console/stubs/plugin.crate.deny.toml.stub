@@ -3,6 +3,9 @@
 [advisories]
 # A yanked release fails like an advisory: `cargo update -p <crate>` moves off it.
 yanked = "deny"
+# An unmaintained crate fails when the crate names it, and Halogen answers for its own dependencies'. A vulnerability
+# fails at any depth.
+unmaintained = "workspace"
 
 [licenses]
 # What an MIT crate over Halogen may depend on. A crate offered under several licenses needs only one of them.
