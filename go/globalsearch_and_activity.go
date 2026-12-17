@@ -66,10 +66,11 @@ type ActivityLog[U auth.Authenticatable] interface {
 	Prune(context.Context, string, time.Time) error
 }
 
-// ActivityPanel supplies the log with the panel's resources and presentation.
+// ActivityPanel supplies the log with the panel's resources, pages and presentation.
 type ActivityPanel[U auth.Authenticatable] struct {
 	Path      string
 	Resources []ActivityResource
+	Pages     []ActivityPage
 	IsCurrent func(context.Context) bool
 	User      func(*U) (schema.PanelUser, error)
 	Message   func(context.Context, string, map[string]string) string
@@ -161,6 +162,42 @@ type ActivityResource struct {
 	Schema func(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error)
 }
 
+// ActivityPage is a schema page whose form saves, as the activity log reads
+// it.
+type ActivityPage struct {
+	// Path is the page's path under the panel, such as website/settings,
+	// which its entries hold as their resource.
+	Path string
+	// Title returns the page's title for the request on ctx.
+	Title func(ctx context.Context) string
+	// Logged is whether the log records the page's saves, which its
+	// WithoutActivityLog turns off.
+	Logged bool
+	// IsProfile is whether the page is the panel's profile page, which shows
+	// each user their own account alone.
+	IsProfile bool
+	// Authorize checks whether the user on ctx may open the page.
+	Authorize func(ctx context.Context) error
+	// Form returns the page's form as the user on ctx sees it, and the
+	// function that hides from a record the fields they may not see.
+	Form func(ctx context.Context) (schema.Form, func(schema.ResourceRecord), error)
+}
+
+func (pg *schemaPage) activityForm(ctx context.Context) (schema.Form, func(schema.ResourceRecord), error) {
+	access, err := bind.ResolveAccess(ctx, pg.inputs)
+	if err != nil {
+		return schema.Form{}, nil, err
+	}
+	entries, err := bind.ResolveEntryAccess(ctx, pg.entries)
+	if err != nil {
+		return schema.Form{}, nil, err
+	}
+	access = access.Hiding(entries)
+	form, err := bind.Adjust(ctx, pg.adjustments, pg.declared)
+
+	return access.Form(form), access.Hide, err
+}
+
 func activityResourceOf(resource *resource) ActivityResource {
 	return ActivityResource{
 		Labels:           resource.Labels(),
@@ -177,7 +214,17 @@ func activityPanelOf[U auth.Authenticatable](p *panel) ActivityPanel[U] {
 		resources[i] = activityResourceOf(resource)
 	}
 
-	return ActivityPanel[U]{Path: p.path, Resources: resources, User: func(user *U) (schema.PanelUser, error) { return p.panelUser(users.Held(user)) }, Message: p.trans, Choice: p.transChoice,
+	var pages []ActivityPage
+	for _, page := range p.pages {
+		if page.submit != nil {
+			pages = append(pages, ActivityPage{
+				Path: page.path(), Title: page.pageTitle, Logged: !page.unlogged, IsProfile: page == p.profile,
+				Authorize: page.allows, Form: page.activityForm,
+			})
+		}
+	}
+
+	return ActivityPanel[U]{Path: p.path, Resources: resources, Pages: pages, User: func(user *U) (schema.PanelUser, error) { return p.panelUser(users.Held(user)) }, Message: p.trans, Choice: p.transChoice,
 		IsCurrent: func(ctx context.Context) bool { return ctx.Value(panelKey{}) == p }}
 }
 

@@ -49,6 +49,14 @@ A run outside the resource scope returns `404`. The server checks authorization,
 
 With write transactions enabled, Halogen reloads and locks the order, then checks access again before calling the handler. Propagate failures so the transaction can roll back. Changes to resource form columns on a successful record action produce `ActionRan`.
 
+## Call a service outside the transaction [#call-a-service]
+
+A handler that calls a payment gateway, a mail server or another remote API shouldn't hold a transaction open. The order's row stays locked for the length of the call, the connection serves nobody else, and a rollback can't take the call back. Add `without_database_transactions()` to the definition. The handler then runs without one, right after the same checks. Open a transaction with `laravel::db::transaction` around the writes that belong together, after the service answered.
+
+The setting also serves a handler that queries the database from a task or a thread of its own, which can't join the transaction. When the user needs no answer from the service, [queue the action](queued-actions.md) instead.
+
+Registration refuses the setting on an `atomic` bulk action, on a built-in action, and on an action that runs in no transaction, such as a resource's on no record.
+
 ## Serve several resources of one model
 
 To share the implementation, bind `R` to `ModelResource<Model = Order, User = User>`. This variant keeps the open-order check and returns a fixed message. Add `requires_confirmation` to its definition if you want the same review step.

@@ -27,13 +27,13 @@ pub struct Flash {
     pub recovery_codes: Option<Vec<String>>,
 }
 
-/// A save that another user's save overtook: nothing was written, and the form merges the record's
-/// current values, field by field.
+/// A save that another user's save overtook: nothing was written, and the form merges the current
+/// values of the record, or of the page, field by field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Conflict {
-    /// The record's current values of the fields the form shows, by column.
+    /// The current values of the fields that the form shows, by column.
     pub theirs: Map<String, Value>,
-    /// The record's current version, which the next save sends back.
+    /// The current version, which the next save sends back.
     pub version: Value,
 }
 

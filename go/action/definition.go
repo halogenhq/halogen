@@ -58,6 +58,7 @@ type Definition[M, I any] struct {
 	optimistic           func(p *M) *RowPatch
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
+	withoutTransactions  bool
 	selected             func(*I) any
 	undoable             bool
 	queued               bool
@@ -267,6 +268,8 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
+	case d.withoutTransactions:
+		return "runs in no transaction already: remove its WithoutDatabaseTransactions"
 	case d.downloads:
 		return "downloads no file: only a record action downloads"
 	case d.optimistic != nil || d.optimisticFunc != nil:
@@ -349,13 +352,17 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			InModal:                        optional.Of(d.inModal),
 			RequiresVersion:                optional.Of(d.requiresVersion),
 		},
-		Denied:      d.denied,
-		Destructive: d.destructive,
-		Downloads:   d.downloads,
-		Atomic:      d.atomic,
-		Undoable:    d.undoable,
+		Denied:              d.denied,
+		Destructive:         d.destructive,
+		Downloads:           d.downloads,
+		Atomic:              d.atomic,
+		WithoutTransactions: d.withoutTransactions,
+		Undoable:            d.undoable,
 	}
 	var problems []error
+	if d.atomic && d.withoutTransactions {
+		problems = append(problems, fmt.Errorf("the %s action is Atomic, so it runs in a transaction: remove its WithoutDatabaseTransactions", name))
+	}
 	if d.rateLimit != nil {
 		action.RateLimit = &bind.RateLimit{Limit: *d.rateLimit}
 		if notification := d.rateLimited; notification != nil {

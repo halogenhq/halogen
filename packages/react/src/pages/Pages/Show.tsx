@@ -36,6 +36,7 @@ import type { PageLayout } from '@/types';
 
 type Props = PagesShowProps;
 
+const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 const AiAccessContent = lazyExport(controls.AiAccess, 'AiAccessContent');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
@@ -73,6 +74,7 @@ export default function Show({
     const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const processing = useFormSelector(store, (form) => form.processing);
+    const conflicts = useFormSelector(store, (form) => form.conflicts);
     useUnsavedChanges(!!endpoint && isDirty);
 
     const submit = (label?: string) =>
@@ -112,6 +114,15 @@ export default function Show({
                 <RenderHook hook="formEnd" />
                 {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
             </FieldGroup>
+            <Suspense>
+                {conflicts.length > 0 && (
+                    <ConflictDialog
+                        conflicts={conflicts}
+                        onResolve={store.resolveConflicts}
+                        onDismiss={store.dismissConflicts}
+                    />
+                )}
+            </Suspense>
         </form>
     );
 

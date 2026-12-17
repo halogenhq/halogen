@@ -188,12 +188,16 @@ impl<P: PanelPage> PageActions<P> {
         path: &str,
         name: &str,
         input: Map<String, Value>,
+        transactions: bool,
     ) -> laravel::Result<ActionResult> {
         let action = self.find(name)?;
-        action.authorize(user).await?;
-        action.throttle(user, &format!("page:{}", P::SLUG)).await?;
-        let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
-        action.run(user, input, Some(&uploads)).await
+        let run = async {
+            action.authorize(user).await?;
+            action.throttle(user, &format!("page:{}", P::SLUG)).await?;
+            let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
+            action.run(user, input, Some(&uploads)).await
+        };
+        crate::page::transaction(transactions && !action.leaves_transactions(), Box::pin(run)).await
     }
 
     pub(crate) fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {

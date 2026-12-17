@@ -31,7 +31,7 @@ Without a counter, the version is the record's `updated_at`, when the model has 
 
 Edit sends the version that it received. A versioned update runs in a transaction that reads the record again with its row locked, compares the version and holds the lock until the write commits. A mismatch leaves the values and relationships intact, emits no write event and flashes the other save's values as `conflict.theirs`, without the fields that the user may not see.
 
-The form merges changes that don't overlap. For a field that both editors changed, **Someone else saved this record** offers **Keep mine** and **Take theirs**. **Keep editing** returns to the form. A retry sends the refreshed version and can conflict again.
+The form merges changes that don't overlap. For a field that both editors changed, **Someone else saved changes first** offers **Keep mine** and **Take theirs**. **Keep editing** returns to the form. A retry sends the refreshed version and can conflict again.
 
 A request without the version skips this check, and so does a Precognition request, since validating isn't saving. A custom client must send the version to get the check.
 

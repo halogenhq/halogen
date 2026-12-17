@@ -26,6 +26,12 @@ func TestACollectionRunsOnceAndCannotRunAtomicallyPerRecord(t *testing.T) {
 	}
 }
 
+func TestAnAtomicActionKeepsItsTransaction(t *testing.T) {
+	if _, err := newDefinition[comment, struct{}]().Atomic().WithoutDatabaseTransactions().bind("approve"); err == nil || !strings.Contains(err.Error(), "remove its WithoutDatabaseTransactions") {
+		t.Errorf("the atomic action left its transaction: %v", err)
+	}
+}
+
 func TestARecordActionReceivesItsModelsRouteKeys(t *testing.T) {
 	type selection struct {
 		Keys []string `json:"keys"`

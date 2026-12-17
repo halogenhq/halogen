@@ -21,6 +21,7 @@ Use `halogen::events` to observe [panel writes](../concepts/writes.md) and acces
 | `RecordDeleted` | Values before deletion or trashing. Each resulting value is null. |
 | `ActionRan` | Form columns changed by a record action. |
 | `BulkActionRan` | One record in a bulk run. Skipped records and rolled-back writes leave no committed event. |
+| `PageSaved` | Fields of a [schema page](../pages/schema-pages.md) that a save changed from what its `mount` gave. An unchanged save emits none. |
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -31,6 +32,8 @@ Use `halogen::events` to observe [panel writes](../concepts/writes.md) and acces
 | `origin` | `Origin` | Interface through which the user acted |
 | `action` | `String` | Wire name such as `mark-as-shipped`, on the two action events only |
 | `changes` | `Vec<FieldChange>` | Changed fields with their values before and after the write |
+
+`PageSaved` has `page`, the page's slug under its cluster's, such as `website/settings`, in place of `resource` and `key`. Its `password` fields are redacted, and the user's current password isn't among them.
 
 Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values appear as `[redacted]` unless null. Many-to-many changes use related keys as strings.
 
