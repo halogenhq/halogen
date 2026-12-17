@@ -26,7 +26,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
@@ -515,9 +514,8 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	if err := pg.refuseReadOnly(r, action.Schema.Name, runNoRecord); err != nil {
 		return web.Fail(err)
 	}
-	slug := pg.resource.Labels().Slug
 
-	return pg.answerAlone(r, action, slug+"|"+action.Schema.Name, files.ResourceActionTarget(slug, action.Schema.Name), false)
+	return pg.answerAlone(r, action, onResource(pg.resource.Labels().Slug, action.Schema.Name))
 }
 
 func (pg *resourcePages) delete(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
@@ -1220,12 +1218,30 @@ func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	result, err := pg.panel.runFormAction(r, action, reach, state)
+	if err == nil {
+		err = pg.formActionRan(r, name, record)
+	}
 	if err != nil {
 		// The browser reads the answer itself, and shows a failure's message as a toast.
 		return web.Fail(err)
 	}
 
 	return web.JSON(result)
+}
+
+// What a form action sets reaches the record with the save, so its run's event has no changes: on the edit page's
+// record, or on the resource from a create page.
+func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) error {
+	slug := pg.resource.Labels().Slug
+	if record == nil {
+		return dispatchWrite(r, onResource(slug, name).ran(panelOf(r), name, auth.ID(r)))
+	}
+	key, err := pg.resource.recordKeyOf(record)
+	if err != nil {
+		return err
+	}
+
+	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: name, Actor: auth.ID(r)})
 }
 
 func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {

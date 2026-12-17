@@ -103,6 +103,6 @@ func (p *panel) runUserMenuAction(r *web.Request) *web.Response {
 	return p.runMenuAction(r, action, "panel|"+action.Schema.Name)
 }
 
-func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {
-	return (&resourcePages{panel: p}).answerAlone(r, action, throttle, "", true)
+func (p *panel) runMenuAction(r *web.Request, action *bind.Action, scope string) *web.Response {
+	return (&resourcePages{panel: p}).answerAlone(r, action, onPanel(scope))
 }

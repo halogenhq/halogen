@@ -54,6 +54,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::json` | The JSON types that generated code names, so your crate needn't depend on `serde_json`. |
 | `halogen::macro_support` | What the macros' generated code calls, outside the versions' promise. Your code never names it. |
 | `halogen::mail` | The emails the panel sends, such as the sign-in code. |
+| `halogen::records` | A resource's records as one user reaches them, for the application's own code. See [below](#modules-of-halogen). |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
 | `halogen::store` | Every store's trait: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
@@ -61,6 +62,24 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::tenancy` | Tenants, their ownership and the request's tenant. See [Multi-tenancy](../tenancy/index.md). |
 | `halogen::testing` | Request helpers and assertions for feature tests. See [`halogen::testing`](../testing/reference.md). |
 | `halogen::widgets` | Stats, chart, table and custom widgets, the `Widget` derive, trends and partitions. See [Dashboards and widgets](../widgets/index.md). |
+
+`halogen::panel::<User>()` gives the request's panel, and its `records` opens a resource's records for a user. A job, a webhook or a custom page then reads, writes and runs actions through the resource's policy, query scope, form, hooks and events, as the panel's pages do. In this sample a courier's webhook ships an order, and the order's action decides whether the member of staff may:
+
+::include[../../../rust/examples/shop/docs/reference/src/server_api.rs#reference/server-api/1]{meta='title="src/couriers.rs"'}
+
+| `UserRecords` | Does |
+|---|---|
+| `schema()` | Describes the fields, filters, sorts and actions that the user has, with the JSON Schema of each value |
+| `list(ListQuery)` | Reads a page of at most 50 records, with the cursor of the next |
+| `read(key)` | Reads a record as its View page shows it, with its version |
+| `create(values)`, `update(key, version, values)` | Saves values by field name. An update leaves the other fields as they are |
+| `delete(key, version)` | Deletes a record as the `DeleteAction` does |
+| `run(name, RunTarget, input)` | Runs an action on a record, on a selection or on the resource as a whole |
+| `check_delete`, `check_run` | Answer what the call would, and write nothing |
+
+A `version` that the record has moved past stops the write, and `None` skips the comparison. A nested resource's records are those of one parent, as `records(&user, "orders/1042/items")`. On a panel with tenants, the records are those of the request's tenant.
+
+Each refusal is a `ResourceError`, which `?` turns into the response that a page gives: `NotFound`, `Forbidden` with the policy's message, `Invalid` with the messages by field, `Stale` with the current version, `Refused` with a locked form's reason or a hook's, and `Failed` with any other error and its status.
 
 ## The crate root
 
@@ -77,7 +96,7 @@ The root exports the builders, traits and shared enums that most code uses.
 | `record_title(&record)`, `record_key(&record)` | The title and the key of a record |
 | `cluster()`, `is_simple()` | Its place in the panel and its kind |
 
-A plugin reads another's resource through its identity. How the panel reads, writes and draws a resource belongs to the code that the macro generates. To reach a resource's records, query its model from [`scoped_query`](../resources/scoping.md), or add an [action](../resources/list-page.md#add-actions-and-columns-to-every-resource) that runs on them.
+A plugin reads another's resource through its identity. How the panel reads, writes and draws a resource belongs to the code that the macro generates. To reach a resource's records, query its model from [`scoped_query`](../resources/scoping.md), or open them for a user with [`AnyPanel::records`](#modules-of-halogen).
 
 `record_title` and `record_key` take an `ErasedRecord`, which `downcast_ref` reads back as its model. Reading it as another type returns an error that names the resource and both types, which a request answers with a `500`.
 
@@ -85,12 +104,11 @@ The model-column and relation traits cover every model of the framework, with no
 
 | Group | Items |
 |---|---|
-| Panels | `Panel`, `AnyPanel`, `PanelId`, `Admin`, `is_panel`, `PanelUser`, `any_user`, `HalogenServiceProvider`, `is_session_read_only` |
+| Panels | `Panel`, `AnyPanel`, `panel`, `PanelId`, `Admin`, `is_panel`, `PanelUser`, `any_user`, `HalogenServiceProvider`, `is_session_read_only` |
 | Abilities | `PolicyAbility`, `PanelAbility`, `AbilitySubject`, `AuthorizeWith` |
 | Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ModelQuery`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
 | A panel's additions | `ResourceAdditions`, `PanelColumn`, `ColumnValues` |
 | A resource's identity | `Resource`, `ResourceIdentity`, `ErasedRecord` |
-| AI access | `Exposure`, `ExposedSchema`, `ExposedField`, `ExposedAction`, `ActionTarget` |
 | Pages | `PanelPage`, `Page`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationParent`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |

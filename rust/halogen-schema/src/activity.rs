@@ -14,7 +14,7 @@ pub enum ActivityKind {
     Updated,
     /// A record was deleted.
     Deleted,
-    /// An action ran on a record.
+    /// An action ran, on a record, or on none from a resource, a page or the panel.
     Action,
     /// A bulk action ran on a record, among the others of its run, which share its batch.
     BulkAction,
@@ -87,7 +87,8 @@ pub struct ActivityEntry {
     /// Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
     /// actor.
     pub origin: Option<ActivityOrigin>,
-    /// The slug of the record's resource, or of the page whose form was saved, when the entry has one.
+    /// The slug of the resource or of the page that the entry happened on, when it has one: a record's
+    /// resource, a saved page, or the resource or page whose action ran on no record.
     pub resource: Option<String>,
     /// What one record of the resource is called, such as "post", or the title of the page.
     pub resource_label: Option<String>,

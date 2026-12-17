@@ -219,7 +219,7 @@ func (r *resource) refusedEntries(ctx context.Context, all []bind.Entry, record 
 // infolist shows: the user may not list the related resource, or the record names one that they don't reach.
 func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) ([]bool, error) {
 	if listed && r.records == nil {
-		if err := r.loadLinks(ctx, records); err != nil {
+		if err := r.loadRelatedValues(ctx, records); err != nil {
 			return nil, err
 		}
 		if err := loadListedChildren(ctx, r.inputs, records); err != nil {

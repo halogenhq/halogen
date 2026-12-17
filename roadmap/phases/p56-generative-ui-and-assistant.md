@@ -180,7 +180,7 @@ One owner for each concern:
 | Core | `@halogenhq/core/assistant`, `/screens`, `/markdown` | the same | The stream's reader, a message's state, every request | A UI framework |
 | Renderer | `packages/react` | the same | Drawing | The rules |
 
-- **The assistant is a third interface** over the reads, writes and actions that the MCP server and the HTTP API already share (`resource/exposed.rs`, `go/exposed*.go`). It adds no path to a record.
+- **The assistant is a third interface** over the reads, writes and actions that the MCP server and the HTTP API already share (`records/mod.rs`, `go/exposed*.go`). It adds no path to a record.
 - **A screen part is a widget's data.** A table is the table widget's, a stat a `StatsOverview`, a chart a `Chart`, a record a `RecordView`. Nothing in the renderer draws a generated thing differently from a declared one.
 
 ## The provider layer

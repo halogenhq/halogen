@@ -73,6 +73,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | replaced write | The resource or action supplies the write inside the resource's usual write path | override, custom write |
 | version | The record version a write carries to detect a stale save | revision, lock |
 | join row | The row linking two records through a many-to-many relation | pivot, pivot row, link |
+| related value | A field's value that rows outside the record's own hold, which a save writes in its transaction: a belongs-to-many field's links, a has-many repeater's items, a layout's related record, a join row or a plugin's rows | relation field, virtual field, extra input |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
 
 ### Rules and decisions

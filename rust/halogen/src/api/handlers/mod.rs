@@ -22,7 +22,7 @@ use super::problem;
 use crate::ai::resource_server::AiCaller;
 use crate::ai::{self, Operation};
 use crate::panel::AnyPanel;
-use crate::resource::exposed::{Exposed, Interface};
+use crate::records::{Interface, UserRecords};
 use crate::resource::{Exposure, key_segment};
 use crate::{Panel, PanelId, PanelUser, Resource};
 
@@ -167,8 +167,8 @@ impl<'a, U: PanelUser> Call<'a, U> {
         })
     }
 
-    pub(crate) fn exposed(&self) -> Exposed<'_, U> {
-        Exposed::new(self.panel, &self.caller.user, &*self.resource, Interface::Api)
+    pub(crate) fn records(&self) -> UserRecords<'_, U> {
+        UserRecords::through(self.panel, &self.caller.user, &*self.resource, Interface::Api)
     }
 
     pub(crate) fn record_url(&self, place: &Place, params: &RouteParams, key: &str) -> String {
@@ -194,7 +194,7 @@ impl<'a, U: PanelUser> Call<'a, U> {
     }
 
     pub(crate) async fn stale(&self, key: &str) -> laravel::Result<Response> {
-        let record = self.exposed().read(key).await?;
+        let record = self.records().read(key).await?;
         let tag = record.version.as_ref().map(|version| etag(&record.key, version));
         problem::precondition_failed(Value::Object(record.attributes), tag.as_deref())
     }

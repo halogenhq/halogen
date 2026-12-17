@@ -359,8 +359,8 @@ func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 	if got := columns(written); slices.Contains(got, "published_at") {
 		t.Errorf("the save writes %v, with the column of a relationship's links", got)
 	}
-	if len(written.links) != 1 || !slices.Equal(written.links[0].keys, []string{"3", "5"}) {
-		t.Errorf("the save links %+v, not the records 3 and 5", written.links)
+	if len(written.related) != 1 || !slices.Equal(written.related[0].value.([]string), []string{"3", "5"}) {
+		t.Errorf("the save links %+v, not the records 3 and 5", written.related)
 	}
 }
 

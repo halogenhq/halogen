@@ -53,7 +53,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         field,
     } = arguments;
     let resource = toolbox.resource(&slug, parent, Operation::Read).await?;
-    let mut record = toolbox.exposed(&*resource).read(&key.into_text()).await?;
+    let mut record = toolbox.records(&*resource).read(&key.into_text()).await?;
     let about = format!("the record `{}` of `{slug}`", record.key);
     if let Some(field) = field {
         let value = record.attributes.remove(&field).ok_or_else(|| {

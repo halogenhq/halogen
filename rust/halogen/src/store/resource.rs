@@ -14,10 +14,12 @@ use serde_json::{Map, Value};
 use super::hooks::{StoreAdditions, StoreRegistration, WrittenHooks};
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
 use crate::action::queued::TimeBudget;
+use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
     DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
+use crate::activity_log::timeline::opened_pages;
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
@@ -29,6 +31,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
+use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::Sealed;
 use crate::resource::attributes::{attribute_of, attributes_of};
@@ -37,10 +40,10 @@ use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
 use crate::resource::pages::action_page;
 use crate::resource::{
-    Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
-    ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key,
-    edit_attributes, exposed_schema, registration_slug, version_token,
+    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, ModelQuery, Narrowing, PageHeader,
+    PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess,
+    TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key, edit_attributes, registration_slug,
+    version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceIdentity,
@@ -904,7 +907,7 @@ impl<R: StoreResource> crate::resource::ResourceDevelopment<R::User> for R {
 
     fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
         let parts = self.parts();
-        let actions = crate::resource::ExposedActions {
+        let actions = ExposedActions {
             records: &parts.action_lists(),
             toolbar: &parts.toolbar_actions,
         };
@@ -1974,6 +1977,55 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         forms
     }
 
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a R::User,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let (before, after) = (before.downcast_ref::<R::Model>()?, after.downcast_ref::<R::Model>()?);
+            let mut changes = changes(Some(before), Some(after))?;
+            let columns = match to_json(after)? {
+                Value::Object(fields) => fields,
+                _ => Map::new(),
+            };
+            changes.extend(page.into_iter().filter(|change| !columns.contains_key(&change.field)));
+            if changes.is_empty() {
+                return Ok(());
+            }
+            let (panel, actor, origin) = written_by(user)?;
+            dispatch_write(RecordUpdated {
+                panel,
+                resource: self.slug().to_owned(),
+                key: key_value(after)?,
+                actor,
+                origin,
+                changes,
+            })
+            .await
+        })
+    }
+
+    fn ran_without_changes<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match record {
+                Some(record) => {
+                    let key = key_value(record.downcast_ref::<R::Model>()?)?;
+                    ran_on_record(user, self.slug(), action, key, is_bulk).await
+                }
+                None => ran_on_resource(user, self.slug(), action).await,
+            }
+        })
+    }
+
     fn run_record_less_action<'a>(
         &'a self,
         user: &'a R::User,
@@ -1986,7 +2038,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             trace.authorize(action.authorize(user)).await?;
             action.throttle(user, self.slug()).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
-            trace.write(action.run(user, input, Some(&uploads))).await
+            let result = trace.write(action.run(user, input, Some(&uploads))).await?;
+            ran_on_resource(user, self.slug(), action.name()).await?;
+            Ok(result)
         })
     }
 
@@ -2116,14 +2170,18 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
         Box::pin(async move {
             let store = laravel::resolve::<R::Store>().await?;
             let has_view_page = self.parts().declaration.pages.view;
+            let tells_gone = <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&Capability::Exists);
             let mut reach = Vec::with_capacity(keys.len());
             for key in keys {
                 reach.push(match store.find(key, user).await? {
                     Some(record) if R::check(user, &record, RecordAbility::View).await?.allowed() => {
+                        let erased = ErasedRecord::new(self.slug(), &record);
                         ActivityReach::Viewable {
                             route_key: has_view_page.then(|| record_key(&record)).transpose()?,
+                            pages: opened_pages(self, user, &erased).await?,
                         }
                     }
+                    None if tells_gone && !store.exists(key).await? => ActivityReach::Gone,
                     _ => ActivityReach::Hidden,
                 });
             }
