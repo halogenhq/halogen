@@ -31,7 +31,9 @@ use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
 use halogen::testing::FixtureUser;
 use halogen::{Cluster, Panel, PanelId, Plugin};
-use laravel::foundation::Providers;
+use laravel::config::{Config, Env};
+use laravel::container::{Container, Registrar};
+use laravel::foundation::{Providers, ServiceProvider};
 pub use spatie_health;
 use spatie_health::integration::{HealthFactory, service_provider};
 
@@ -95,7 +97,7 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
     type Config = ();
 
     fn providers(&self, providers: &mut Providers) {
-        providers.add(service_provider(self.factory()));
+        providers.add(Spatie(service_provider(self.factory())));
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
@@ -107,6 +109,27 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
                 (None, None) => page,
             })
             .widget_with::<HealthSummary<U, P>>(|widget| widget.visible_for(HealthPolicy::view::<U>))
+    }
+}
+
+// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once.
+struct Spatie<P>(P);
+
+impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
+    fn providers(&self, providers: &mut Providers) {
+        self.0.providers(providers);
+    }
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        self.0.config(config, env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        self.0.register(app);
+    }
+
+    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
+        self.0.boot(app)
     }
 }
 
