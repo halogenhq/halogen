@@ -19,7 +19,7 @@ import (
 func TestStaffListTheOrdersWithAReadToken(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(withMCP))
 	staff := client.Create(factories.User.State(factories.Staff))
-	token := halogentest.CreateAccessToken(t, client, "admin", &staff, ai.NewAccessToken{
+	token := halogentest.CreateAccessToken(t, client, "admin", &staff, ai.TokenOptions{
 		Grant:     ai.NewGrant(ai.ScopeRead).Only("orders"),
 		ExpiresIn: 30 * 24 * time.Hour,
 	})

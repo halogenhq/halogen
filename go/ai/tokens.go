@@ -85,8 +85,8 @@ type AccessToken struct {
 	CreatedAt time.Time
 }
 
-// NewAccessToken is a token to create.
-type NewAccessToken struct {
+// TokenOptions is a token to create.
+type TokenOptions struct {
 	// Name is the token's name.
 	Name string
 	// Grant is what the token lets a client ask for, at least one scope.
@@ -147,7 +147,7 @@ func (t *AccessTokens) HasTable(ctx context.Context) (bool, error) {
 // Create stores token as one of the tokens of the user whose key is user. It
 // refuses a token without a scope, and one that would outlast the longest
 // lifetime, with a 422.
-func (t *AccessTokens) Create(ctx context.Context, user string, token NewAccessToken) (CreatedAccessToken, error) {
+func (t *AccessTokens) Create(ctx context.Context, user string, token TokenOptions) (CreatedAccessToken, error) {
 	if token.Grant.IsEmpty() {
 		return CreatedAccessToken{}, web.Errorf(http.StatusUnprocessableEntity, "An access token needs at least one scope.")
 	}

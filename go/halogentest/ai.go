@@ -24,14 +24,14 @@ type AIEvent interface {
 // confirmation, and returns its plain text, which a request sends as its
 // bearer token:
 //
-//	token := halogentest.CreateAccessToken(t, client, "admin", &editor, ai.NewAccessToken{
+//	token := halogentest.CreateAccessToken(t, client, "admin", &editor, ai.TokenOptions{
 //		Grant: ai.NewGrant(ai.ScopeRead).Only("posts"),
 //	})
 //	client.WithToken(token).PostJSON("/admin/mcp", message)
 //
 // The token is named Test token and holds read over every resource for the
 // panel's longest lifetime, unless token says otherwise.
-func CreateAccessToken(t testing.TB, client *laraveltest.Client, panel string, user auth.Authenticatable, token ai.NewAccessToken) string {
+func CreateAccessToken(t testing.TB, client *laraveltest.Client, panel string, user auth.Authenticatable, token ai.TokenOptions) string {
 	t.Helper()
 	token.Name = cmp.Or(token.Name, "Test token")
 	if token.Grant.IsEmpty() {

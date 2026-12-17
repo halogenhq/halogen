@@ -111,7 +111,7 @@ Halogen logs these [security events](../reference/events.md#security-events) thr
 
 ## Test token authentication
 
-`halogentest.CreateAccessToken(t, client, "admin", &user, ai.NewAccessToken{Grant: ReadOrders()})` creates a token without the confirmation and returns its text, which `client.WithToken` sends. Without a grant, the token reads every resource. `halogentest.ReadAIAccess` gives what the account page lists.
+`halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: ReadOrders()})` creates a token without the confirmation and returns its text, which `client.WithToken` sends. Without a grant, the token reads every resource. `halogentest.ReadAIAccess` gives what the account page lists.
 
 Check that an accepted token and a revoked one differ, then change the user's access and call again. The account page's own request dispatches `ai.AccessTokenCreated`, whose actor `halogentest.AssertSecurityEvent` checks on the event fake. [Test the MCP server](../testing/mcp.md#create-an-access-token) calls the server with a token.
 

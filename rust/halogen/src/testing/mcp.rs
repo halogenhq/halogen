@@ -139,7 +139,7 @@ impl<'a, U: PanelUser, T> TestMcp<'a, U, T> {
     }
 
     /// Reads the task `id`, as a client polls it, `tasks/get`.
-    pub async fn get_task(&self, id: &str) -> McpResponse {
+    pub async fn task(&self, id: &str) -> McpResponse {
         self.call("tasks/get", json!({ "taskId": id })).await
     }
 
