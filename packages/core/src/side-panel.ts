@@ -57,7 +57,6 @@ export const sidePanelHandle = definePrimitive({
         };
         const commit = (width: number) => context.options().onWidthCommit?.(width);
         return {
-            resize: (width: number) => commit(resize(width, { reason: 'handle-key' })),
             keydown: (event: KeyboardEvent, el: Element) => {
                 if (!KEYS.includes(event.key)) return;
                 event.preventDefault();
@@ -105,5 +104,6 @@ export const sidePanelHandle = definePrimitive({
             },
         }),
     }),
-    agent: { actions: ['resize'] },
+    // The agent bridge is left out of the assistant's phase (D54), so no primitive offers it an action.
+    agent: { actions: [] },
 });
