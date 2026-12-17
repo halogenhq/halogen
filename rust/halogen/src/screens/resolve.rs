@@ -12,7 +12,7 @@ use crate::records::{ListQuery, ResourceError};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::schema::{
     self, NumberFormat, Screen, ScreenAggregate, ScreenChart, ScreenChartType, ScreenInterval, ScreenPart,
-    ScreenPartData, ScreenRecord, ScreenStat, ScreenStats, ScreenTable,
+    ScreenPartData, ScreenRecord, ScreenStat, ScreenStats, ScreenTable, ScreenWidget,
 };
 use crate::table::FilterValue;
 use crate::widgets::{ChartWidget, Function, TableDefaults, table_page};
@@ -34,6 +34,8 @@ pub(crate) enum Resolved {
         figures: Vec<Figure>,
         /// The list that a table's **Open the list** leads to, with its query.
         list_url: Option<String>,
+        /// The component that draws a host's widget.
+        component: Option<&'static str>,
     },
 }
 
@@ -125,10 +127,7 @@ async fn part<U: PanelUser>(
         ScreenPart::Chart(chart) => self::chart(toolbox, chart, path, faults).await,
         ScreenPart::Record(record) => self::record(toolbox, record, path, faults).await,
         ScreenPart::Table(table) => self::table(toolbox, table, path, query, faults).await,
-        ScreenPart::Widget(_) => {
-            faults.add(format!("{path}.type"), "This part's type isn't open to screens.");
-            Ok(None)
-        }
+        ScreenPart::Widget(widget) => self::widget(toolbox, widget, path, query, faults).await,
     }
 }
 
@@ -172,6 +171,7 @@ async fn stats<U: PanelUser>(
         data,
         figures,
         list_url: None,
+        component: None,
     }))
 }
 
@@ -307,6 +307,7 @@ async fn chart<U: PanelUser>(
         data,
         figures,
         list_url: None,
+        component: None,
     }))
 }
 
@@ -388,6 +389,7 @@ async fn table<U: PanelUser>(
         data,
         figures,
         list_url,
+        component: None,
     }))
 }
 
@@ -442,6 +444,49 @@ fn over(own: &str, asked: &str) -> String {
     query.finish()
 }
 
+// A widget that the assistant offers, with its typed filters, which its own visibility shows to the user or not.
+async fn widget<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    part: &ScreenWidget,
+    path: &str,
+    query: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Resolved>> {
+    let unknown = format!("No widget `{}` is open to you.", part.widget);
+    let Some(widget) = toolbox
+        .panel
+        .ai
+        .assistant
+        .as_ref()
+        .and_then(|assistant| assistant.offered_widget(&part.widget))
+    else {
+        faults.add(format!("{path}.widget"), unknown);
+        return Ok(None);
+    };
+    let panel = crate::panel::current::<U>().await?;
+    let user = toolbox.user.clone();
+    match widget
+        .lone_data(panel, user, part.filters.clone(), query.to_owned())
+        .await
+    {
+        Ok(Some(data)) => Ok(Some(Resolved::Data {
+            data: ScreenPartData::Widget(schema::ScreenWidgetData { data }),
+            figures: Vec::new(),
+            list_url: None,
+            component: Some(widget.component()),
+        })),
+        Ok(None) => {
+            faults.add(format!("{path}.widget"), unknown);
+            Ok(None)
+        }
+        Err(error) if error.status() == 422 => {
+            faults.add(format!("{path}.filters"), laravel::errors::public_message(&error));
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 // The record as its View page shows it in a modal, past the gates of `get-record`.
 async fn record<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
@@ -465,6 +510,7 @@ async fn record<U: PanelUser>(
                 data,
                 figures: Vec::new(),
                 list_url: None,
+                component: None,
             }))
         }
         Err(error) if matches!(error.status().as_u16(), 403 | 404) => {

@@ -35,8 +35,11 @@ pub(crate) fn view(
                     width,
                     ..ScreenPartView::default()
                 },
-                Some(Resolved::Data { list_url, .. }) => ScreenPartView {
+                Some(Resolved::Data {
+                    list_url, component, ..
+                }) => ScreenPartView {
                     r#type: kind,
+                    component: component.map(str::to_owned),
                     data_url: Some(data_url(index)),
                     heading,
                     list_url: list_url.clone(),
@@ -99,6 +102,7 @@ mod tests {
             data,
             figures: Vec::new(),
             list_url: None,
+            component: None,
         }
     }
 
