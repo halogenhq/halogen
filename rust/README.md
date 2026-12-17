@@ -72,7 +72,7 @@ The panel and the queue's workers have to share the default cache store, such as
 })
 ```
 
-With `--isolated` a scheduled backup and **Back up now** never run at once. The sidebar counts the destinations that `backup:monitor` or the page found unhealthy.
+With `--isolated` a scheduled backup and **Back up now** never run at once. Each user starts five an hour at most. `backup:clean` deletes the old ones, so schedule it wherever people press the button. The sidebar counts the destinations that `backup:monitor` or the page found unhealthy.
 
 ## Who may see them
 

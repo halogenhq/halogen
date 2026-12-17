@@ -8,6 +8,7 @@ use halogen::widgets::Widgets;
 use halogen::{Action, ActionDefinition, ActionResult, Badge, Color, Icon, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::Download;
+use laravel::rate_limit::Limit;
 use laravel::storage::Disk;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
@@ -215,6 +216,7 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
         definition
             .label("Back up now")
             .icon(Icon::DatabaseBackup)
+            .rate_limit(Limit::per_hour(5))
             .requires_confirmation()
             .modal_description("It backs up the databases and the files on the queue, and this page follows it.")
     }

@@ -16,6 +16,7 @@ import (
 
 	spatie "github.com/spatie/laravel-backup-go"
 	"go.laravel.com/queue"
+	"go.laravel.com/rate"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
@@ -163,6 +164,7 @@ type BackUpNow[U User] struct{ queue string }
 func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Back up now").
 		Icon(schema.IconDatabaseBackup).
+		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
 		ModalDescription("It backs up the databases and the files on the queue, and this page follows it.")
 }
