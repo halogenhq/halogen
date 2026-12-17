@@ -128,20 +128,6 @@ impl<U> PageOptions<U> {
         self.cluster.or(cluster)
     }
 
-    // A member of a cluster shows in the cluster's sub-navigation, so a navigation group has no place.
-    pub(crate) fn problem(&self, name: &str) -> Option<String> {
-        let (Some(cluster), Some(Some(group))) = (self.cluster, &self.group) else {
-            return None;
-        };
-        Some(format!(
-            "the page `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
-             cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the \
-             group to the cluster instead",
-            cluster.name(),
-            group.text()
-        ))
-    }
-
     pub(crate) fn title_or(&self, title: fn() -> Label) -> Label {
         self.title.clone().unwrap_or_else(title)
     }
@@ -205,22 +191,6 @@ mod tests {
         assert_eq!(
             PageOptions::<()>::new().path("check-link", Some(website)),
             "website/check-link"
-        );
-        assert!(
-            PageOptions::<()>::new()
-                .cluster(website)
-                .problem("CheckLinkPage")
-                .is_none()
-        );
-        let grouped = PageOptions::<()>::new().cluster(website).navigation_group(Events);
-        assert_eq!(
-            grouped
-                .problem("CheckLinkPage")
-                .as_deref()
-                .map(|problem| problem.split(':').next()),
-            Some(Some(
-                "the page `CheckLinkPage` joins the cluster `Website` and the navigation group `Events` in this panel"
-            ))
         );
     }
 
