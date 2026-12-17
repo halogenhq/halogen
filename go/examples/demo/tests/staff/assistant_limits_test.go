@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -23,12 +24,12 @@ func TestAnApprovedWriteWhoseRecordChangedSinceFailsAndChangesNothing(t *testing
 		halogentest.TextReply("I couldn't."),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
-	asked := staff.Send("Delete that comment").AssertProposed("delete-record")
+	asked := staff.Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
 	if _, err := db.Table("comments").WhereEq("id", comment).Update(ctx, db.Values{"deleted_at": time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 
-	staff.Approve(asked).AssertToolError("delete-record")
+	staff.Approve(asked).AssertToolError("delete-record", "")
 }
 
 func TestAConversationIsItsPlacesAlone(t *testing.T) {
@@ -56,8 +57,8 @@ func TestAUserSendsTenMessagesAMinuteAtMost(t *testing.T) {
 		staff.Send("Once more").AssertText("Noted.")
 	}
 
-	if over := staff.Send("Once more"); over.Status != http.StatusTooManyRequests {
-		t.Errorf("the eleventh message answered %d, not 429", over.Status)
+	if over := staff.Send("Once more"); over.HTTPStatus != http.StatusTooManyRequests {
+		t.Errorf("the eleventh message answered %d, not 429", over.HTTPStatus)
 	}
 	provider.AssertSent(func(assistant.StepRequest) bool { return true })
 }
@@ -74,7 +75,7 @@ func TestASpentBudgetRefusesTheNextMessageUntilTomorrow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if over := staff.Send("And another thing"); over.Status != http.StatusTooManyRequests {
-		t.Errorf("a message past the day's budget answered %d, not 429", over.Status)
+	if over := staff.Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
+		t.Errorf("a message past the day's budget answered %d, not 429", over.HTTPStatus)
 	}
 }
