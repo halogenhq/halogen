@@ -16,6 +16,7 @@ use halogen::{HasIcon, HasOptions, Icon};
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
 use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
@@ -25,6 +26,9 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 #[halogen::resource(
     model = Venue,
     policy = VenuePolicy,
+    model_label = Newsroom::VenuesModel,
+    plural_model_label = Newsroom::VenuesPlural,
+    navigation_label = Newsroom::VenuesNavigation,
     without_tenant_scope,
     navigation_icon = Icon::MapPin,
     navigation_group = Desk::Events,

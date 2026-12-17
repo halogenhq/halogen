@@ -82,6 +82,10 @@ impl ResourceConfiguration for Shelf {
         }
     }
 
+    fn navigation_label(&self) -> Option<Label> {
+        self.plural_model_label()
+    }
+
     fn navigation_icon(&self) -> Option<Icon> {
         match self {
             Self::All => None,
@@ -102,6 +106,9 @@ impl ResourceConfiguration for Shelf {
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
+    model_label = Newsroom::PostsModel,
+    plural_model_label = Newsroom::PostsPlural,
+    navigation_label = Newsroom::PostsNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
     discussions,
@@ -742,10 +749,10 @@ impl halogen::ResourceHooks for PostResource {
                     }),
             ))
             .tabs([
-                Tab::new("all").icon(Icon::List),
+                Tab::new("all").label(Newsroom::PostsTabAll).icon(Icon::List),
                 // The editors' queue: posts in review that no editor took on yet.
                 Tab::new("needs_review")
-                    .label("Needs review")
+                    .label(Newsroom::PostsTabNeedsReview)
                     .icon(Icon::ScanEye)
                     .filter(Post::stage, Stage::InReview)
                     .constraint(Post::reviewer_id, Is::Null)
@@ -753,6 +760,7 @@ impl halogen::ResourceHooks for PostResource {
                     .badge_color(Color::Warning),
                 // A publication time still to come, which no column's value holds.
                 Tab::new("scheduled")
+                    .label(Newsroom::PostsTabScheduled)
                     .icon(Icon::Clock)
                     .query_with(|query: Builder<Post>, _user: &User| {
                         query.filter(Post::published_at.gt(Timestamp::now()))
@@ -770,7 +778,7 @@ impl halogen::ResourceHooks for PostResource {
                     .collapsible(),
             ))
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-            .search_placeholder("Search text, author, slug or ID")
+            .search_placeholder(Newsroom::PostsSearch)
             // Editors combine several of the nine filters at once, in a modal wide enough for them that
             // keeps the weekly chart and the list above the fold: the six choices three to a row, and the
             // review's date, "Has comments" and the reading time's two fields on a row below. A phone

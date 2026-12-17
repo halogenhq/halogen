@@ -109,7 +109,9 @@ func (CalendarPage) Component() string { return "Calendar" }
 func (CalendarPage) Slug() string { return "calendar" }
 
 // Title returns the page's title.
-func (CalendarPage) Title(context.Context) string { return "Calendar" }
+func (CalendarPage) Title(ctx context.Context) string {
+	return newsroomCatalog.Message(ctx, "calendar.title")
+}
 
 // Authorize lets every staff member open the calendar.
 func (CalendarPage) Authorize(ctx context.Context, user *models.User) error {

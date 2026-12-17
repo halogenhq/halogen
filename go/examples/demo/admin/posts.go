@@ -65,6 +65,9 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
+		ModelLabel(newsroomCatalog.Label("posts.model")).
+		PluralModelLabel(newsroomCatalog.Label("posts.plural")).
+		NavigationLabel(newsroomCatalog.Label("posts.navigation")).
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
@@ -321,15 +324,15 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					QueryFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all").Icon(schema.IconList),
+				table.NewTab("all").Label(newsroomCatalog.Label("posts.tab_all")).Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label("Needs review").Icon(schema.IconScanEye).
+				table.NewTab("needs_review").Label(newsroomCatalog.Label("posts.tab_needs_review")).Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Label(newsroomCatalog.Label("posts.tab_scheduled")).Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
 			).
 				// The editors' weekly plan: every stage's posts together, in
 				// the workflow's order, or every section's, when the desk plans
@@ -342,7 +345,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
-				SearchPlaceholder("Search text, author, slug or ID").
+				SearchPlaceholder(newsroomCatalog.Label("posts.search")).
 				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
@@ -909,7 +912,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").
+	return d.Label(newsroomCatalog.Label("posts.sync_feed")).
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

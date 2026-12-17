@@ -68,6 +68,9 @@ fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Buil
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
+    model_label = Newsroom::MeetupsModel,
+    plural_model_label = Newsroom::MeetupsPlural,
+    navigation_label = Newsroom::MeetupsNavigation,
     without_tenant_scope,
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
