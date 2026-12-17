@@ -14063,12 +14063,16 @@ export interface SavedScreen {
     url: string;
 }
 /**
- * The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out.
+ * The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in `source` or a saved screen in `copy`, never both.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "SavedScreenWrite".
  */
 export interface SavedScreenWrite {
+    /**
+     * A saved screen that the viewer may open, whose queries a new one keeps, private to the viewer. Only `POST` takes it.
+     */
+    copy?: string;
     /**
      * Whether the sidebar lists it.
      */
@@ -14078,7 +14082,7 @@ export interface SavedScreenWrite {
      */
     shared?: boolean;
     /**
-     * The screen to keep. A new one needs it, and a change replaces its own with it.
+     * The call whose screen to keep. A change replaces its own with it.
      */
     source?: ScreenSource;
     /**

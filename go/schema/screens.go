@@ -425,13 +425,17 @@ type SavedScreen struct {
 }
 
 // SavedScreenWrite is the JSON body that saves a screen, `POST {panel}/screens`, or changes one of
-// the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out.
+// the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a
+// call's screen in `source` or a saved screen in `copy`, never both.
 type SavedScreenWrite struct {
+	// Copy is a saved screen that the viewer may open, whose queries a new one keeps, private to the
+	// viewer. Only `POST` takes it.
+	Copy *string `json:"copy,omitzero"`
 	// Pinned is whether the sidebar lists it.
 	Pinned *bool `json:"pinned,omitzero"`
 	// Shared is whether the team sees it.
 	Shared *bool `json:"shared,omitzero"`
-	// Source is the screen to keep. A new one needs it, and a change replaces its own with it.
+	// Source is the call whose screen to keep. A change replaces its own with it.
 	Source *ScreenSource `json:"source,omitzero"`
 	// Title is its title, the screen's own unless set.
 	Title *string `json:"title,omitzero"`
