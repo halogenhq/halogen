@@ -5,9 +5,11 @@ use laravel::model::{IntoKeys, JoinItem, ManyToMany, Model};
 use serde_json::{Map, Value};
 
 use super::finders::finds_every_key;
-use super::related_values::{RelatedValue, Taken};
+use super::related_values::{RelatedValue, RelatedWrite, Taken};
 use super::writer::Writer;
+use super::writes::EditForm;
 use crate::events::FieldChange;
+use crate::form::ItemKeys;
 use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
@@ -44,11 +46,23 @@ impl RelatedValue for LinkFact {
         self.name
     }
 
-    fn load<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Value> {
+    fn load<'a>(
+        &'a self,
+        edit: &'a EditForm<'a>,
+        record: &'a ErasedRecord<'a>,
+        _: bool,
+    ) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
+            if !edit.form.fields().any(|field| field.name() == self.name) {
+                return Ok(None);
+            }
             let keys = self.link.linked(record).await?;
-            Ok(Value::Array(keys.into_iter().map(Value::String).collect()))
+            Ok(Some(Value::Array(keys.into_iter().map(Value::String).collect())))
         })
+    }
+
+    fn moves_version(&self) -> bool {
+        true
     }
 
     fn check<'a>(
@@ -71,21 +85,16 @@ impl RelatedValue for LinkFact {
         })
     }
 
-    fn take(&self, form: &mut FormInput) -> Option<Taken> {
+    fn take(&self, _: &EditForm<'_>, form: &mut FormInput, _: &ItemKeys) -> Option<Taken> {
         form.take::<RelatedKeys>(self.name).map(|keys| Box::new(keys) as Taken)
     }
 
-    fn write<'a>(
-        &'a self,
-        record: &'a ErasedRecord<'a>,
-        taken: Taken,
-        created: bool,
-    ) -> BoxFuture<'a, Option<FieldChange>> {
+    fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>> {
         Box::pin(async move {
             let keys = *taken
                 .downcast::<Vec<String>>()
                 .map_err(|_| laravel::Error::msg("a link takes the keys of its records"))?;
-            self.link.sync(self.name, record, keys, created).await
+            self.link.sync(self.name, write.record, keys, write.created).await
         })
     }
 }
