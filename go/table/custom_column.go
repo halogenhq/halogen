@@ -17,7 +17,8 @@ import (
 // module draws, registered under its component's name, with the host's own
 // props, which the component's <name>.schema.json describes and
 // halogentest.AssertCustomProps checks. Each cell receives the record's
-// value of the column as it encodes to JSON.
+// value of the column, or of the related value that the column loads, as it
+// encodes to JSON.
 type CustomColumn struct {
 	column[*CustomColumn]
 
@@ -50,9 +51,9 @@ func NewCustomColumn[V any](field *V, component string) *CustomColumn {
 // The column is lazy, as [NewRelatedTextColumn]'s is: the cell shows a
 // placeholder until the table shows and asks for its page's values, which
 // one Load reads. A relation manager's and a table widget's rows, which
-// carry their lazy values with them, show none. The list can't sort or
-// search it. The column loads the values itself, so give it the field's
-// VisibleFor.
+// carry their lazy values with them, show none. Sortable or Searchable on
+// it keeps the panel from booting. The column loads the values itself, so
+// give it the field's VisibleFor.
 func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoader[M, V]) *CustomColumn {
 	c := &CustomColumn{component: component}
 	c.column = newColumn(c, nil)
