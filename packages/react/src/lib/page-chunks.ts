@@ -12,6 +12,8 @@ export const chunks = {
     headerActions: () => import('@/components/actions/page-header-actions'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
+    // A record's discussion, which only a page that has one starts as it loads.
+    discussionButton: () => import('@/components/discussions/discussion-button'),
 };
 
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
@@ -30,8 +32,9 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         void chunks.dashboardFilters();
         startForm(dashboard.filters);
     },
-    'Halogen/Pages/Show': ({ page, record, table, headerWidgets, footerWidgets }) => {
+    'Halogen/Pages/Show': ({ page, record, table, headerWidgets, footerWidgets, discussion }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        if (discussion) void chunks.discussionButton();
         startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
         if (table) void chunks.tableWidget();
     },
@@ -45,13 +48,15 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
         if (types.has('table')) void chunks.screenTable();
     },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
-    'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets }) => {
+    'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets, discussion }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        if (discussion) void chunks.discussionButton();
         startForm(resource?.form, 'edit');
         if (relationManagers.length > 0) void chunks.relationManager();
     },
-    'Halogen/Resources/View': ({ resource, relationManagers, headerWidgets, footerWidgets, aiAccess }) => {
+    'Halogen/Resources/View': ({ resource, relationManagers, headerWidgets, footerWidgets, aiAccess, discussion }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        if (discussion) void chunks.discussionButton();
         startForm(resource?.infolist ?? resource?.form, 'view');
         if (relationManagers.length > 0) void chunks.relationManager();
         if (aiAccess) void controls.AiAccess();

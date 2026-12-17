@@ -26,7 +26,6 @@ import { UpdatePasswordForm } from '@/components/update-password-form';
 import { Widgets } from '@/components/widgets/widget';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { DiscussionButton } from '@/components/discussions/discussion-button';
 import AppLayout from '@/layouts/app-layout';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
@@ -39,6 +38,7 @@ type Props = PagesShowProps;
 const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 const AiAccessContent = lazyExport(controls.AiAccess, 'AiAccessContent');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
+const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton');
 
 // A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
 // A page without a submit handler shows its form read-only, as does one that the user may not submit, under the reason.
@@ -172,7 +172,13 @@ Show.layout = (props: Props & SharedProps): PageLayout => [
                 <PageHeaderActions
                     actions={props.page.headerActions ?? []}
                     states={props.actionStates ?? {}}
-                    controls={props.discussion && <DiscussionButton discussion={props.discussion} />}
+                    controls={
+                        props.discussion && (
+                            <Suspense fallback={null}>
+                                <DiscussionButton discussion={props.discussion} />
+                            </Suspense>
+                        )
+                    }
                 />
             ) : undefined,
         maxContentWidth: props.page.maxContentWidth,

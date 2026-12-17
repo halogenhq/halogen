@@ -2223,6 +2223,7 @@ dependencies = [
  "halogen-shop",
  "laravel-rust",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

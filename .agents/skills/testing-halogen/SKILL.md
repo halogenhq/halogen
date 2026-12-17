@@ -132,7 +132,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 
-- The Forge runs every area but `smoke/`, which each Shop runs.
+- The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs `samples/` in a target of its own, and Go Shop in `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
 - The Go Forge's `known-missing.json` lists `{case, phase}`. A listed case that passes fails the run.
 - A new resource of The Forge brings its walk.

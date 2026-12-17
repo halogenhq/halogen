@@ -9,3 +9,4 @@ mod drafts_and_autosave;
 mod field_basics;
 mod form_actions;
 mod live_fields;
+mod translatable_fields;

@@ -61,6 +61,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 	{Name: "2026_12_10_020000_create_halogen_oauth_tables", Run: createOAuthTables},
 	{Name: "2026_12_10_020001_create_halogen_access_tokens_table", Run: createAccessTokensTable},
+	{Name: "2026_12_17_090000_add_summary_to_products_table", Run: addSummaryToProductsTable},
 }
 
 //#region deployment/workers/3
@@ -374,6 +375,13 @@ func addContactChannelsToCustomersTable(ctx context.Context) error {
 func addCostToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.Decimal("cost", 10, 2).Nullable()
+	})
+}
+
+// The line under a product's name on the store page, in each of the shop's languages.
+func addSummaryToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.JSON("summary").Nullable()
 	})
 }
 
