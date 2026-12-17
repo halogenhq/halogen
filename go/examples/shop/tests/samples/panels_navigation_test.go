@@ -78,7 +78,7 @@ func TestTheCategoriesShowUnderTheProducts(t *testing.T) {
 	declared := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		Resources(products, parent.Categories(products), shop.Tags())
 	assertHolds(t, sidebar(t, declared, false), `"activeIcon":"folder-open"`, `"children"`)
-	assertHolds(t, sidebar(t, parentitem.Panel(), false), `"children"`)
+	assertHolds(t, sidebar(t, shop.ForProducts(parentitem.Panel()), false), `"children"`)
 }
 
 func TestTheStaffGetTheirOwnNavigation(t *testing.T) {
