@@ -11,10 +11,10 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -52,8 +52,8 @@ func Comments() *Resource[models.Comment] {
 		// A moderator clears the pending queue with an AI client, approving
 		// and flagging comments a page at a time, and deleting the spam once
 		// they confirm. A reader's email stays with the moderators.
-		MCP(func(c *models.Comment) *mcp.Access {
-			return mcp.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().WithoutFields(&c.AuthorEmail)
+		AI(func(c *models.Comment) *ai.Access {
+			return ai.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().WithoutFields(&c.AuthorEmail)
 		}).
 		// A moderator's hourly script, on her personal access token, approves
 		// the pending comments of trusted readers in one call and flags the

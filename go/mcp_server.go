@@ -355,7 +355,7 @@ func (s *mcpServer) reachable(ctx context.Context) []*resource {
 }
 
 func (s *mcpServer) can(r *web.Request, res *resource, kind bind.OperationKind, action string) (bool, error) {
-	decided, err := can(r, s.caller, res, through(bind.InterfaceMCP, kind, action), nil)
+	decided, err := can(r, s.caller, res, through(bind.InterfaceAI, kind, action), nil)
 
 	return decided.kind == allowed, err
 }
@@ -388,8 +388,8 @@ func (s *mcpServer) target(r *web.Request, slug string, parent *recordKey, kind 
 		return exposed{}, unknownResource(slug)
 	}
 	res := resources[index]
-	operation := through(bind.InterfaceMCP, kind, action)
-	if !res.exposures[bind.InterfaceMCP].Allows(operation.Operation) {
+	operation := through(bind.InterfaceAI, kind, action)
+	if !res.exposures[bind.InterfaceAI].Allows(operation.Operation) {
 		return exposed{}, unknownResource(slug)
 	}
 	owner := res.parent()
@@ -410,5 +410,5 @@ func (s *mcpServer) target(r *web.Request, slug string, parent *recordKey, kind 
 		err = decidedOn(decided, slug)
 	}
 
-	return exposed{panel: s.panel, resource: res, at: bind.InterfaceMCP}, err
+	return exposed{panel: s.panel, resource: res, at: bind.InterfaceAI}, err
 }

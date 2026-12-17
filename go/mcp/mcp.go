@@ -1,10 +1,9 @@
 // Package mcp declares a panel's MCP server, through which AI clients such as
-// Claude and ChatGPT read and write its records as one of its users: the
-// server's settings, and what each resource opens to it.
+// Claude and ChatGPT read and write its records as one of its users.
 //
 // A call goes through the pages' own policies, tenants, hidden fields,
-// validation and hooks. What a client may do is what the resource opens, the
-// credential grants and the user's policies allow, all three.
+// validation and hooks. What a client may do is what the resource's AI function
+// opens, the credential grants and the user's policies allow, all three.
 package mcp
 
 import (

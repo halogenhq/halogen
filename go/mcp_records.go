@@ -489,7 +489,7 @@ func (s *mcpServer) related(r *web.Request, e exposed, record any) ([]relatedRec
 			return nil, err
 		}
 		for _, one := range found {
-			decided, err := can(r, s.caller, of.resource, through(bind.InterfaceMCP, bind.OperationRead, ""), one)
+			decided, err := can(r, s.caller, of.resource, through(bind.InterfaceAI, bind.OperationRead, ""), one)
 			if err != nil {
 				return nil, err
 			}
@@ -539,7 +539,7 @@ func (s *mcpServer) searchRecords(r *web.Request, asked searchArguments, _ mcpwi
 			return mcpwire.Result{}, err
 		}
 		if open {
-			e := exposed{panel: s.panel, resource: res, at: bind.InterfaceMCP}
+			e := exposed{panel: s.panel, resource: res, at: bind.InterfaceAI}
 			searches = append(searches, search[[]searchHit]{"resource", res.labels.Slug, func(ctx context.Context) ([]searchHit, error) {
 				return e.search(e.narrowed(ctx), asked.Query)
 			}})
@@ -647,7 +647,7 @@ func (s *mcpServer) updateRecord(r *web.Request, asked updateArguments, _ mcpwir
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	decided, err := can(r, s.caller, e.resource, through(bind.InterfaceMCP, bind.OperationUpdate, ""), record)
+	decided, err := can(r, s.caller, e.resource, through(bind.InterfaceAI, bind.OperationUpdate, ""), record)
 	if err == nil {
 		err = decidedOn(decided, asked.Resource)
 	}
@@ -737,7 +737,7 @@ func (s *mcpServer) deleteRecord(r *web.Request, asked deleteArguments, call mcp
 		if err != nil {
 			return mcpwire.Result{}, err
 		}
-		message := s.panel.trans(r, "mcp.confirmation.record", map[string]string{
+		message := s.panel.trans(r, "ai.proposals.record", map[string]string{
 			"action": s.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
 		})
 		page := ""

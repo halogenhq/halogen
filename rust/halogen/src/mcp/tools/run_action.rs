@@ -5,9 +5,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, Key, Tool, ToolError, can, has_every_action};
+use super::{Answer, Call, Failure, Key, ToolError, can, has_every_action};
 use crate::action::version_text;
-use crate::ai::{Operation, ResourceScope, Scope};
+use crate::ai::{Operation, ResourceScope, Scope, Tool};
 use crate::http::precognition;
 use crate::mcp::confirmation::{self, Ask};
 use crate::mcp::server::Caller;
@@ -202,7 +202,7 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
     if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
         precognition::check(open.run(call.panel, user, &name, arguments.input.clone())).await?;
         let ask = Ask {
-            message: call.panel.trans("mcp.confirmation.run", &[("action", &action.label)]),
+            message: call.panel.trans("ai.proposals.run", &[("action", &action.label)]),
             deep_link: None,
         };
         return Err(confirmation::ask(call, Tool::RunAction, ask));
@@ -282,7 +282,7 @@ pub(super) async fn reached<U: PanelUser>(
     caller: &Caller<U>,
     resource: &dyn Resource<U>,
 ) -> laravel::Result<Vec<ExposedAction>> {
-    let exposure = Interface::Mcp.exposure(resource);
+    let exposure = Interface::Ai.exposure(resource);
     let mut allowed = Vec::new();
     for &name in exposure.actions() {
         if can(caller, resource, Operation::Action(name)).await?.is_allowed() {
@@ -297,7 +297,7 @@ pub(super) async fn reached<U: PanelUser>(
     if allowed.is_empty() {
         return Ok(Vec::new());
     }
-    let schema = Exposed::new(panel, &caller.ai.user, resource, Interface::Mcp)
+    let schema = Exposed::new(panel, &caller.ai.user, resource, Interface::Ai)
         .schema()
         .await?;
     Ok(schema
@@ -338,7 +338,7 @@ fn is_record_action<U: PanelUser>(call: &Call<'_, U>, slug: &str, name: &str) ->
         .resources()
         .find(|resource| resource.identity().slug() == slug)
         .is_some_and(|resource| {
-            let exposure = Interface::Mcp.exposure(resource);
+            let exposure = Interface::Ai.exposure(resource);
             exposure.actions().contains(&name) || !exposure.bulk_actions().contains(&name)
         })
 }
@@ -353,9 +353,9 @@ fn message<U: PanelUser>(
     let panel = call.panel;
     let quoted: Vec<String> = titles.iter().map(|title| format!("“{title}”")).collect();
     match (action.target, keys.len()) {
-        (ActionTarget::Resource, _) | (_, 0) => panel.trans("mcp.confirmation.run", &[("action", &action.label)]),
+        (ActionTarget::Resource, _) | (_, 0) => panel.trans("ai.proposals.run", &[("action", &action.label)]),
         (ActionTarget::Record, _) | (_, 1) => panel.trans(
-            "mcp.confirmation.record",
+            "ai.proposals.record",
             &[("action", &action.label), ("record", &quoted.join(", "))],
         ),
         (ActionTarget::Records, count) => {
@@ -372,7 +372,7 @@ fn message<U: PanelUser>(
                 _ => labels.plural_model_label.text(),
             };
             crate::i18n::replace(
-                &panel.trans_choice("mcp.confirmation.records", count),
+                &panel.trans_choice("ai.proposals.records", count),
                 &[("action", &action.label), ("label", &label), ("records", &records)],
             )
         }

@@ -1,10 +1,10 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Call, Failure, Key, Tool};
+use super::{Answer, Call, Failure, Key};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
-use crate::ai::Operation;
+use crate::ai::{Operation, Tool};
 use crate::mcp::confirmation::{self, Ask};
 use crate::schema::ActionItem;
 
@@ -40,7 +40,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
         let title = exposed.titles(std::slice::from_ref(&key), 1).await?.join("");
         let label = call.panel.trans("actions.delete", &[]);
         let message = call.panel.trans(
-            "mcp.confirmation.record",
+            "ai.proposals.record",
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
         let declared = resource.schema().declared();

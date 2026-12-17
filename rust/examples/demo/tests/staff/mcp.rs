@@ -2,8 +2,8 @@
 //! staff member who connected it, within the same scope, policy and projection as the Staff pages.
 
 use app::models::{Role, User};
+use halogen::ai::Tool;
 use halogen::events::{AuthorizationDenied, Origin};
-use halogen::mcp::Tool;
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::event;

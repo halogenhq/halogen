@@ -6,13 +6,13 @@ use laravel::db::Builder;
 use laravel::routing::RouteModel;
 
 use crate::action::{Actions, BulkActions, Input, UrlAction};
+use crate::ai::AiAccess;
 use crate::api::ApiAccess;
 use crate::entries::Infolist;
 use crate::export::ExportAction;
 use crate::form::{Form, FormData, Rules};
 use crate::i18n::Label;
 use crate::import::ImportAction;
-use crate::mcp::McpAccess;
 use crate::navigation::Badge;
 use crate::notification::Notification;
 use crate::relation_manager::{HeaderActions, RelationManagers};
@@ -170,9 +170,10 @@ pub trait ResourceHooks: ModelResource + Sized {
         widgets
     }
 
-    /// What the resource opens to the panel's MCP server: its reads under the policies by default.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    /// What the resource opens to AI, such as the clients of the panel's MCP server: its reads under
+    /// the policies by default.
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 
     /// What the resource opens to the panel's HTTP API: nothing by default.
@@ -733,9 +734,10 @@ pub trait StoreHooks: StoreResource {
         widgets
     }
 
-    /// What the resource opens to the panel's MCP server: its reads under the policies by default.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    /// What the resource opens to AI, such as the clients of the panel's MCP server: its reads under
+    /// the policies by default.
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 
     /// What the resource opens to the panel's HTTP API: nothing by default.

@@ -3,7 +3,7 @@ use rmcp::handler::server::common::FromContextPart;
 use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{ClientCapabilities, InputResponses, JsonObject, ProtocolVersion};
 
-use super::Tool;
+use crate::ai::Tool;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Elicitation {

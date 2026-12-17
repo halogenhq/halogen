@@ -8,11 +8,11 @@
 use app::admin;
 use app::admin::profile::ProfilePage;
 use app::models::{OauthClient, Role, User};
+use halogen::ai::Tool;
 use halogen::ai::oauth::enterprise::{
     AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
-use halogen::mcp::Tool;
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event};

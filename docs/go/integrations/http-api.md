@@ -48,7 +48,7 @@ Scripts read the orders, correct them and ship them, and never learn who on the 
 | `WithoutFields(&o.UserID)` | Keeps the columns from every user's script |
 | `Description(text)` | Describes the resource in the OpenAPI document |
 
-A resource declares its MCP access apart, so opening one interface opens nothing in the other. The panel refuses to boot an access that opens an action, a delete or a relation manager that the resource doesn't run. It also refuses an open resource whose slug is `actions`, `runs` or `search`, the API's own paths.
+What AI clients reach is declared apart, with [`AI`](mcp-server.md#choose-what-each-resource-opens), so opening one interface opens nothing in the other. The panel refuses to boot an access that opens an action, a delete or a relation manager that the resource doesn't run. It also refuses an open resource whose slug is `actions`, `runs` or `search`, the API's own paths.
 
 A token needs `read` to read, `write` to create, update and link, `delete` to delete and `actions` to run an action. A missing scope answers `403` with `error="insufficient_scope"`. The user's policy then decides on each record.
 

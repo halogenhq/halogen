@@ -4,7 +4,7 @@
 use app::admin::resources::StaffResource;
 use app::models::{Post, Publication, Role, User};
 use halogen::action::DeleteBulkAction;
-use halogen::mcp::Tool;
+use halogen::ai::Tool;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
