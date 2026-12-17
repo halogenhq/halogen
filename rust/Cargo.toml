@@ -40,5 +40,5 @@ laravel-rust = "laravel"
 
 # Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
