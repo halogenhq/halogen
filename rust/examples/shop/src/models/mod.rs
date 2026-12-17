@@ -2,6 +2,8 @@ mod access_token;
 mod activity_entry;
 mod category;
 mod collaboration_draft;
+mod conversation;
+mod conversation_message;
 mod coupon;
 mod customer;
 mod database_notification;
@@ -27,6 +29,8 @@ pub use category::{
     TextBlock, keeps_catalog,
 };
 pub use collaboration_draft::CollaborationDraft;
+pub use conversation::Conversation;
+pub use conversation_message::ConversationMessage;
 pub use coupon::{Coupon, CouponFactory};
 pub use customer::{
     Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter,
