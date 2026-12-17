@@ -25,11 +25,11 @@ The store takes the name of its table, which the generated migration creates:
 
 ::include[../../../go/examples/shop/database/migrations/ai_access.go#integrations/access/2]{meta='title="database/migrations/create_access_tokens_table.go"'}
 
-A row holds a ULID, its owner, a name, the secret's SHA-256 hash and the scopes. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
+A row holds a ULID, its owner, a name, the secret's SHA-256 hash and the grant, in `scopes`. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
 
 Two panels may share the table when they have the same user type. A second panel of another type fails to boot, since a token names its user by the key alone.
 
-An MCP server needs a credential to accept. Without `AccessTokens` or [`OAuth`](oauth.md), the panel's `Register` returns an error:
+An MCP server needs a credential to accept. Without `AccessTokens` or [`OAuth`](oauth.md), the panel's `Register` returns an error, and an [HTTP API](http-api.md) without either fails the same way:
 
 ```text
 halogen: the admin panel: its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))
@@ -52,7 +52,7 @@ The grant holds `read:orders` and `read:products`. A bare `read` covers every re
 
 ## Limit a token to some tenants
 
-In a [panel with tenants](../tenancy/index.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead, and in code `grant.OnlyTenants(&northShop)` does.
+In a [panel with tenants](../tenancy/index.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead. In code, `ReadOrders().OnlyTenants(&northShop)` returns such a grant, with an error for a tenant model whose key it can't read.
 
 | URL | Answer to a token limited to North Shop |
 |---|---|
@@ -60,21 +60,23 @@ In a [panel with tenants](../tenancy/index.md), a token works in every tenant of
 | Another tenant's | `404`, as for a tenant that the user doesn't belong to |
 | The MCP server outside the tenants, `/admin/mcp` | `403`, whose message says that the credential is limited |
 
-The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the grant that the token's `scopes` column holds.
+The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the `ai.Grant` that the token's `scopes` column holds, so a store that keeps the grant keeps the limit.
 
 ## How a grant meets the policies
 
-A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token. A call needs the resource to open the operation to AI clients, the grant to cover it and the user's policy to allow it, and the resource's and the tenant's scopes bound the records that it reaches.
+A grant belongs to one user, who chooses it within what the panel offers them. Each call checks what the resource's `AI` opens first, then the grant, then the user's policy. Its answer tells a closed operation, a missing scope and a policy's denial apart.
+
+The resource's and the tenant's scopes bound the records that a client reaches, and the policy checks the requested record too: Shop's staff can't delete an order, even with `ai.ScopeDelete`.
 
 Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../users-and-access/policies.md#resource-abilities), which denies it when left out.
 
 ## Offer tokens on the account page [#let-users-create-tokens]
 
-Place `form.NewAIAccess()` after the inputs of the [profile page](../users-and-access/profile.md):
+The profile generator includes `form.NewAIAccess()`. On your [profile page](../users-and-access/profile.md), place it after the inputs:
 
 ::include[../../../go/examples/shop/admin/profile.go#integrations/access/4]{meta='title="admin/profile.go"'}
 
-The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
+The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an HTTP API or both.
 
 To create a token, the user enters a name and chooses its scopes, resources, tenants and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open, and the tenants that the user belongs to. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
@@ -96,7 +98,7 @@ A missing, expired or revoked token gets a `401` challenge, which names the meta
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
 ```
 
-The panel asks its access rule about the token's user on each request, so a token whose user lost their access to the panel gets a `403`. A wider grant takes another token, and an OAuth client asks for more consent: see [Connect clients](../../shared/connect-clients.md).
+A scope that the token lacks gets a `403` with `insufficient_scope`, which names the one scope to add. The panel also asks its access rule about the token's user on each request, so a token whose user lost their access to the panel gets a `403`. A wider grant takes another token, and an OAuth client asks for more consent: see [Connect clients](../../shared/connect-clients.md).
 
 ## Revoke a token
 
@@ -104,7 +106,7 @@ The panel asks its access rule about the token's user on each request, so a toke
 
 ::include[../../../go/examples/shop/docs/integrations/access/policies/users.go#integrations/access/7]{meta='title="policies/users.go"'}
 
-The member's View page offers revocation alone, under the reserved slugs `access-tokens` and `ai-clients`. Pruning deletes credentials a day after they expire or are revoked, [every hour on the schedule](../deployment/workers.md#schedule-halogenprune).
+The member's View page lists their tokens and clients with **Revoke** alone, under the reserved slugs `access-tokens` and `ai-clients`. Pruning deletes credentials a day after they expire or are revoked, [every hour on the schedule](../deployment/workers.md#schedule-halogenprune).
 
 ## Follow token and client events
 
@@ -123,9 +125,9 @@ Halogen logs these [security events](../reference/events.md#security-events) thr
 
 ## Test token authentication
 
-`halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: ReadOrders()})` creates a token without the confirmation and returns its text, which `client.WithToken` sends. Without a grant, the token reads every resource. `halogentest.ReadAIAccess` gives what the account page lists.
+`halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: ReadOrders()})` creates a token without the password confirmation and returns its plain text, which `client.WithToken` sends. It holds `ai.ScopeRead` over every resource for the longest lifetime unless the options say otherwise. It dispatches no event. `halogentest.ReadAIAccess` reads what the account page lists.
 
-Check that an accepted token and a revoked one differ, then change the user's access and call again. The account page's own request dispatches `ai.AccessTokenCreated`, whose actor `halogentest.AssertSecurityEvent` checks on the event fake. [Test the MCP server](../testing/mcp.md#create-an-access-token) calls the server with a token.
+Check that an accepted token and a revoked one differ, then change the user's access and call again, which the policy still decides. The account page's own request dispatches `ai.AccessTokenCreated`, whose actor `halogentest.AssertSecurityEvent` checks on the event fake. [Test the MCP server](../testing/mcp.md#create-an-access-token) calls the server with a token.
 
 ## See also
 
