@@ -21,7 +21,7 @@ func TestAnOrderShipsOnceTheStaffMemberApproves(t *testing.T) {
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order, func(o *models.Order) { o.Number = "87202" })
 	halogentest.FakeAssistant(t, client).Script(
-		halogentest.CallReply("run-action", map[string]any{"resource": "orders", "action": "mark-as-shipped", "key": "87202"}),
+		halogentest.CallReply("run-action", map[string]any{"resource": "orders", "action": "mark-as-shipped", "keys": []string{"87202"}}),
 		halogentest.TextReply("Order #87202 is with the carrier."),
 	)
 	assistant := halogentest.NewAssistant(t, client, "/admin", &staff)
