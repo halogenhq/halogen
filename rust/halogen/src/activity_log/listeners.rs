@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use super::BATCH;
 use super::store::{NewActivity, UserActivity, key_text};
 use crate::events::{
-    ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportStarted, LoggedIn, LoggedOut,
-    Origin, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
+    ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
+    ImportStarted, LoggedIn, LoggedOut, Origin, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
 };
 use crate::panel::AnyPanel;
 
@@ -83,7 +83,7 @@ pub(crate) fn listen<U: 'static>(
     }
 
     macro_rules! security {
-        ($($event:ty => $name:literal, |$e:ident| $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen(move |$e: Event<$event>| {
@@ -111,15 +111,25 @@ pub(crate) fn listen<U: 'static>(
         };
     }
     security! {
-        LoggedIn => "logged_in", |event| None, Origin::Panel, [detail("ip", json!(event.ip))];
-        LoggedOut => "logged_out", |event| None, Origin::Panel, [];
-        PasswordReset => "password_reset", |event| None, Origin::Panel, [detail("ip", json!(event.ip))];
-        AuthorizationDenied => "authorization_denied", |event| None, event.origin.clone(),
+        LoggedIn => |event| "logged_in", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        LoggedOut => |event| "logged_out", None, Origin::Panel, [];
+        PasswordReset => |event| "password_reset", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        AuthorizationDenied => |event| "authorization_denied", None, event.origin.clone(),
             [detail("method", json!(event.method)), detail("path", json!(event.path))];
-        ExportDownloaded => "export_downloaded", |event| Some(event.resource.clone()), Origin::current(),
+        ExportDownloaded => |event| "export_downloaded", Some(event.resource.clone()), Origin::current(),
             [detail("file", json!(event.file))];
-        ImportStarted => "import_started", |event| Some(event.resource.clone()), Origin::current(),
+        ImportStarted => |event| "import_started", Some(event.resource.clone()), Origin::current(),
             [detail("rows", json!(event.rows))];
+        ImportEnded => |event| ended(event.end), Some(event.resource.clone()), Origin::current(),
+            [detail("written", json!(event.written)), detail("refused", json!(event.refused))];
+    }
+}
+
+fn ended(end: ImportEnd) -> &'static str {
+    match end {
+        ImportEnd::Finished => "import_finished",
+        ImportEnd::Failed => "import_failed",
+        ImportEnd::Cancelled => "import_cancelled",
     }
 }
 

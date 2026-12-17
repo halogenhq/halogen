@@ -2,7 +2,7 @@
 
 The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
 
-It is The Forge's plugin, the crate of the demo's workspace that shows how a plugin crate is laid out: `make:halogen-plugin --crate --migration` writes the same layout. Halogen's release publishes only the crates that Halogen ships, so this one is `publish = false`, and everything else about it is ready to publish.
+It is The Forge's plugin, a crate of the demo's workspace that shows how a plugin crate with models of its own is laid out. A plugin that `make:halogen-plugin --crate` writes is a repository, which holds such a crate in `rust/` and its frontend in `ui/`. This one is a part of Halogen's repository, so its frontend sits in the crate. Halogen's release publishes only the crates that Halogen ships, so it is `publish = false`.
 
 ## What it adds
 

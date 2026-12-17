@@ -48,7 +48,7 @@ Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the 
 
 ## Security events
 
-These types live in the root package too, and each carries `Panel`. Halogen logs failures, lockouts and refused access at warning level, and the other operations below at info level. Keep the logs that hold logins, email addresses and IP addresses private.
+These types live in the root package too, and each carries `Panel`. Halogen logs failures, a failed import's included, lockouts and refused access at warning level, and the other operations below at info level. Keep the logs that hold logins, email addresses and IP addresses private.
 
 | Event | When it fires | Other fields |
 |---|---|---|
@@ -61,6 +61,7 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 | `AuthorizationDenied` | A member's operation is refused, on a page or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` without the query string |
 | `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File`, empty for a streamed export |
 | `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` as an integer |
+| `ImportEnded` | An import finishes, fails or is cancelled, and once more after each try again | `Resource`, `Actor`, `End`, such as `halogen.ImportEndFailed`, and the rows `Written` and `Refused` by then |
 
 The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
 

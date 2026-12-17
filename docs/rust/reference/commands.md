@@ -212,7 +212,7 @@ laravel make:halogen-action MarkAsShipped --resource OrderResource
 laravel make:halogen-theme
 ```
 
-Supply a name and `--crate` for a reusable theme under `packages/` with its npm package, tests and workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
+Supply a name and `--crate` for a reusable theme, a repository under `packages/` with its crate in `rust/`, its npm package in `ui/` and its workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
 
 ## Plugin generation [#makehalogen-plugin]
 
@@ -224,7 +224,7 @@ laravel make:halogen-plugin Reviews
 
 | Flag | Effect |
 |---|---|
-| `--crate` | Create `packages/halogen-<name>` with manifests, library, assets, tests, documentation, licenses and workflows. The command prints application setup steps. |
+| `--crate` | Create the repository `packages/halogen-<name>` with its crate in `rust/`, its frontend in `ui/`, documentation, license and workflows. The command prints application setup steps. |
 | `--vendor <VENDOR>` | Name the crate `<vendor>-halogen-<name>`. |
 | `--repository <URL>` | Record the repository URL in the crate manifest. |
 | `--migration` | Include the plugin's migration and database checks in CI. |

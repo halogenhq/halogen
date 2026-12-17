@@ -87,17 +87,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	}
 	// The related resource is the panel's, of its users.
 	pg := (&resourcePages{panel: p, resource: related}).reading()
-	can := schema.RecordAbilities{}
-	for _, row := range listing.Rows {
-		key, err := related.routeKeyOf(row)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if can[key], err = pg.abilities(r, row); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if err := pg.imageURLs(r, &listing.Records, can); err != nil {
+	if err := pg.imageURLs(r, listing.Rows, &listing.Records); err != nil {
 		return web.Fail(err)
 	}
 	declared.IconNodes = icons.Of(declared)

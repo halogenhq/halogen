@@ -17,7 +17,7 @@ import (
 )
 
 // user is the user of the tests' panel.
-type user struct{}
+type user struct{ ID int64 }
 
 func (user) AuthIdentifier() string    { return "1" }
 func (user) AuthPassword() string      { return "" }

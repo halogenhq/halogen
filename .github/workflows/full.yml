@@ -387,6 +387,9 @@ jobs:
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
           -p halogen-schema -p halogen-macros -p halogen -p halogen-react
 
+  # The repositories that each edition's `make:halogen-plugin` writes from its Shop's console, outside both, on this
+  # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
+  # each writes what the other does, but for its lines in the files that name every edition.
   plugin-template:
     needs: copies
     runs-on: ubuntu-latest
@@ -397,6 +400,7 @@ jobs:
       DB_CONNECTION: sqlite
       DATABASE_URL: 'sqlite::memory:'
       PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
+      REPOSITORY: https://github.com/halogenhq/halogen-example
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -407,52 +411,56 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: plugin-template
+      - uses: ./.github/actions/setup-go
       - working-directory: rust/examples/shop
         run: |
           cp .env.example .env
           cargo run --locked --no-default-features --features sqlite -- key:generate
-          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
-          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
-      # The generator formats the crate with the settings of the application it runs in, Shop's.
-      - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
-      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
-        working-directory: plugin-template
-      - run: cargo fmt --all --check
-        working-directory: plugin-template
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
-        working-directory: plugin-template
-      - run: cargo test --config "$PATCH"
-        working-directory: plugin-template
-
-  # The Go module that `make:halogen-plugin --module --migration --element` writes from Go Shop's console, outside
-  # Shop, on this commit's module: what `halogenhq/plugin-template`'s `go/` holds for a fixed name.
-  go-plugin-template:
-    needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    env:
-      DATABASE_URL: 'sqlite::memory:'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: full-copies
-      - uses: ./.github/actions/setup-go
+          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element --repository "$REPOSITORY"
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-rust"
       - working-directory: go/examples/shop
         run: |
-          go run . make:halogen-plugin Example --module --migration --element --repository github.com/halogenhq/halogen-example
-          mv packages/halogen-example "$GITHUB_WORKSPACE/go-plugin-template"
-      - working-directory: go-plugin-template/go
+          go run . make:halogen-plugin Example --module --migration --element --repository "$REPOSITORY"
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-go"
+      - name: Check that the editions write the same files
+        run: |
+          diff -r -x rust.yml -x go.yml -x rust -x go -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
+          diff -r plugin-rust/rust/dist plugin-go/go/dist
+          diff -r plugin-rust/rust/resources plugin-go/go/resources
+      - name: Check that the build copies what the generators wrote
+        run: |
+          for edition in rust go; do
+            cp -R "plugin-$edition/$edition" "written-$edition"
+            npm run build --prefix "plugin-$edition/ui"
+            diff -r "written-$edition" "plugin-$edition/$edition"
+          done
+      - uses: ./.github/actions/setup-node
+      # The workspace resolves the packages to their sources, so only the tarballs show what an author installs.
+      - name: Run the element cases on the packages that npm gets
+        run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what an author resolves
+          npm ci
+          npm run build --workspace @halogenhq/core
+          npm run build --workspace @halogenhq/conformance
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/conformance --pack-destination "$RUNNER_TEMP"
+          cd plugin-rust/ui
+          npm install --save-dev "$RUNNER_TEMP"/halogenhq-*.tgz @inertiajs/core vitest @testing-library/dom axe-core jsdom
+          npm test
+      - run: cp rust/rust-toolchain.toml plugin-rust/rust/
+      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
+        working-directory: plugin-rust/rust
+      - run: cargo fmt --all --check
+        working-directory: plugin-rust/rust
+      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
+        working-directory: plugin-rust/rust
+      - run: cargo test --config "$PATCH"
+        working-directory: plugin-rust/rust
+      - working-directory: plugin-go/go
         run: |
           go mod edit -replace "halogenhq.dev/halogen=$GITHUB_WORKSPACE/go"
           go mod tidy
       - run: test -z "$(gofmt -l .)"
-        working-directory: go-plugin-template/go
+        working-directory: plugin-go/go
       - run: go vet ./...
-        working-directory: go-plugin-template/go
+        working-directory: plugin-go/go
       - run: go test ./...
-        working-directory: go-plugin-template/go
+        working-directory: plugin-go/go

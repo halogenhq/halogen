@@ -102,7 +102,7 @@ func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
 //#region plugins/publish/directory-check
 
 // CheckUser is the user whom the plugin directory's check signs in.
-type CheckUser struct{}
+type CheckUser struct{ ID int64 }
 
 // AuthIdentifier returns the user's key.
 func (CheckUser) AuthIdentifier() string { return "1" }

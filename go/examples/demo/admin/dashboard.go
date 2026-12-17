@@ -36,7 +36,7 @@ var (
 )
 
 // The keys of the Rust edition's that the Go edition's pages show.
-var newsroomCatalog = i18n.NewCatalog("newsroom", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup").Messages("en", newsroomEn).Messages("vi", newsroomVi)
+var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup").Messages("en", newsroomEn).Messages("vi", newsroomVi)
 
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))
@@ -69,8 +69,8 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 			}}),
 		)
 	audience := panels.NewDashboard[widgets.DashboardFilters]("audience").
-		Title("Audience").
-		NavigationLabel("Overview").
+		Title(deskAudience).
+		NavigationLabel(newsroomCatalog.Label("desks.overview")).
 		NavigationIcon(schema.IconChartLine).
 		NavigationGroup(deskAudience).
 		NavigationSort(0).

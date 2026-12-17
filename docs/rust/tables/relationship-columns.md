@@ -22,7 +22,7 @@ In `OrderResource::table`, write the relation and column paths directly in each 
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customerâ€™s name, its count of lines and its sum of units."'}
 
-**Binds to:** a relation of the table model and, where needed, a column of the related model. A computed column takes a closure over the table model.
+**Binds to:** a relation of the table model and, where needed, a column of the related model. A computed column takes a closure over the table model, and a loaded one a function over a page's keys.
 
 **Compiles only on:** matching relation and column types. Sums and averages require numeric inputs. Computed results must implement `Serialize`.
 
@@ -37,6 +37,7 @@ In `OrderResource::table`, write the relation and column paths directly in each 
 | [Related value average](#textcolumnavg) | `TextColumn::avg` | Relation and numeric column | Finds their mean. |
 | [Computed values](#textcolumncomputed) | `TextColumn::computed` | Name and `Fn(&M) -> V` | Derives a value from the record. |
 | [Values loaded after the rows](#lazy) | `lazy` | Nothing | Defers computation until the table appears. |
+| [Values from another service](#textcolumnloaded) | `TextColumn::loaded` | Name, `Fn(&M) -> K` and an async `Fn(Vec<K>)` | Reads a page's values in one call, once the table appears. |
 
 See [Column basics](column-basics.md) for placement, visibility and links.
 
@@ -111,6 +112,16 @@ The initial rows omit the result. A placeholder announces **Loading Fraud riskâ€
 Each incoming row gets its own calculation. That includes rows added by scrolling or replaced by a page change, search, poll, live update or cell write. [Relation managers](../resources/relation-managers.md) and table widgets compute the value with their rows.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.lazy)
+
+### Values from another service [#textcolumnloaded]
+
+A computed column runs once for each record, so a value that a service holds would cost a request a row. `TextColumn::loaded` takes a name, a closure that gives each record's key, and an async function that receives the keys of the page's records and returns a `HashMap` of their values. These orders show where the carrier has each:
+
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/10]{meta='title="src/admin/resources/orders.rs"'}
+
+The column is lazy. The rows show first, and one request to the carrier fills the cells. An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, as any of a page's does, so return an empty map when the list should show without the carrier's answers. The list can't sort or search the column, and it stays empty in relation managers and table widgets.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.loaded)
 
 ## Testing
 

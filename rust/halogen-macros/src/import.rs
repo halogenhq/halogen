@@ -103,6 +103,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         #[::laravel::queue::callback]
         impl #batch_finished {
             async fn finally(self) -> ::laravel::Result<()> {
+                self.import.tell_cancelled::<#user>(self.run).await?;
                 self.import.finish_batch(self.run, self.batch).await
             }
         }

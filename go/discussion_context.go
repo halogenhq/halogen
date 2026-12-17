@@ -83,6 +83,8 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 	if err != nil {
 		return nil, err
 	}
+	// The thread shows on the View page and the edit page, so a reader who can open neither has none.
+	canView = canView && !r.withoutView
 	if !canView {
 		if canUpdate, err := isAllowed(may(schema.RecordAbilityUpdate)); !canUpdate || err != nil {
 			return nil, err
