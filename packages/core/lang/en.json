@@ -1140,6 +1140,7 @@
     "screens.pinned": "Pinned",
     "screens.refresh": "Refresh",
     "screens.save": "Save",
+    "screens.copy": "Save a copy",
     "screens.saved": "Screen saved",
     "screens.replace": "Replace :title",
     "screens.replaced": "Screen replaced",

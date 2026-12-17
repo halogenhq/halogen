@@ -206,7 +206,7 @@ describe("a screen's page", () => {
         });
     });
 
-    it("gives its owner the share, the pin, the title and the delete, and another user's none", async () => {
+    it("gives its owner the share, the pin, the title and the delete, and another user's a copy of it", async () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const { unmount } = render(<ScreenActions saved={saved} />);
         fireEvent.click(screen.getByRole('button', { name: 'More' }));
@@ -219,10 +219,13 @@ describe("a screen's page", () => {
         });
         unmount();
 
-        render(<ScreenActions saved={{ ...saved, isOwn: false, owner: { id: 2, name: 'Grace' } }} />);
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(<ScreenActions saved={{ ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } }} />);
         expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+        expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
     });
 });
 
