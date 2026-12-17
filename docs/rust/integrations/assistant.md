@@ -72,7 +72,7 @@ The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, 
 | `rate_limit` | 10 messages a minute, per user | The message answers `429` with `Retry-After` |
 | `daily_token_budget` | 1,000,000 tokens a day, per user | The message answers `429` until the next day, and a run ends before its next step |
 | `max_steps` | 10 calls of the model per answer, at most 50 | The answer ends with what it wrote |
-| Calls of the tools | 8 a step, 20 an answer | The calls past them fail, and the model reads why |
+| Calls of the tools | 8 a step, 20 an answer | The calls past them don't run and don't show, and the model reads why |
 | An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
 | `retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
 
