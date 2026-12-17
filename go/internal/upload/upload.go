@@ -355,11 +355,11 @@ func DeleteAll(ctx context.Context, all []File) {
 // written then holds it. items are the validated items of the lists of
 // related records by column: a save writes each record in part, so the files
 // of what it leaves as it is stay.
-func StoreForm(req *web.Request, target files.Target, written []bind.Input, names func(column string) (bind.Input, bool), scratch reflect.Value, stored schema.ResourceRecord, items map[string][]any) (*Stored, []bind.Input, error) {
+func StoreForm(ctx context.Context, session string, target files.Target, written []bind.Input, names func(column string) (bind.Input, bool), scratch reflect.Value, stored schema.ResourceRecord, items map[string][]any) (*Stored, []bind.Input, error) {
 	if !slices.ContainsFunc(written, TakesUploads) {
 		return nil, written, nil
 	}
-	s := newSettling(req, target)
+	s := newSettling(ctx, session, target)
 	values := map[string]any{}
 	var lists []bind.Input
 	for _, input := range written {
@@ -376,7 +376,7 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 			lists = append(lists, input)
 			continue
 		}
-		base, err := attachmentBase(req, input)
+		base, err := attachmentBase(ctx, input)
 		if err != nil {
 			return nil, written, err
 		}
@@ -400,10 +400,10 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 		for _, list := range lists {
 			storedValues[list.Field.Column] = decoded(stored[list.Field.Column])
 		}
-		if err := holdItems(req, held, lists, storedValues, ""); err != nil {
+		if err := holdItems(ctx, held, lists, storedValues, ""); err != nil {
 			return nil, written, err
 		}
-		if err := keepUnwritten(req, kept, lists, storedValues, items, ""); err != nil {
+		if err := keepUnwritten(ctx, kept, lists, storedValues, items, ""); err != nil {
 			return nil, written, err
 		}
 	}
@@ -424,7 +424,7 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 		input, ok := InputAt(written, column, schema.OperationCreate)
 		if !ok {
 			if input, ok = names(column); !ok {
-				DeleteAll(req, settled.stored)
+				DeleteAll(ctx, settled.stored)
 				return nil, written, fmt.Errorf("halogen: the file names column %s has no field in its form", column)
 			}
 			written = append(written, input)
@@ -432,7 +432,7 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 		field := scratch.Elem().FieldByIndex(input.Field.Index)
 		submitted := reflect.ValueOf(field.Interface())
 		if err := setPlain(field, value); err != nil {
-			DeleteAll(req, settled.stored)
+			DeleteAll(ctx, settled.stored)
 			return nil, written, err
 		}
 		if input.Children != nil {
@@ -490,7 +490,7 @@ func setPlain(field reflect.Value, value any) error {
 }
 
 type settling struct {
-	req      *web.Request
+	ctx      context.Context
 	target   files.Target
 	session  string
 	now      int64
@@ -507,22 +507,26 @@ type pendingCopy struct {
 	destination string
 }
 
-// None outside a session, whose CSRF token names its uploads.
-func newSettling(req *web.Request, target files.Target) *settling {
-	session := ""
-	if req.HasSession() {
-		session = req.Session().Token()
+// SessionOf returns what names the uploads of the request's session, its
+// CSRF token, or nothing outside a session.
+func SessionOf(r *web.Request) string {
+	if !r.HasSession() {
+		return ""
 	}
 
-	attached, _ := AttachedOf(req)
+	return r.Session().Token()
+}
 
-	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix(), attached: attached}
+func newSettling(ctx context.Context, session string, target files.Target) *settling {
+	attached, _ := AttachedOf(ctx)
+
+	return &settling{ctx: ctx, target: target, session: session, now: date.Now(ctx).Unix(), attached: attached}
 }
 
 func (s *settling) field(input bind.Input, path, key string, value any, stored []string, kept map[string]bool) (any, map[string]string, error) {
 	upload := input.Upload
-	attribute := input.AttributeIn(s.req)
-	base, err := attachmentBase(s.req, input)
+	attribute := input.AttributeIn(s.ctx)
+	base, err := attachmentBase(s.ctx, input)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -557,7 +561,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 		urls := map[string]string{}
 		if upload.Storage.IsPublic() {
 			for _, path := range settled {
-				url, err := upload.Storage.URL(s.req, path)
+				url, err := upload.Storage.URL(s.ctx, path)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -589,7 +593,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 // A token that the save takes twice is stored once.
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
 	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
-	token, ok := files.Read(s.req, id)
+	token, ok := files.Read(s.ctx, id)
 	if !ok || token.Binding != binding || !s.holds(token) || token.Expires < s.now {
 		return "", rejected, nil
 	}
@@ -599,11 +603,11 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 		}
 	}
 	waiting := files.Storage{Disk: token.Disk}
-	exists, err := waiting.Use(s.req).Exists(s.req, token.Path)
+	exists, err := waiting.Use(s.ctx).Exists(s.ctx, token.Path)
 	if err != nil || !exists {
 		return "", rejected, err
 	}
-	problem, err := upload.Rules.Problem(s.req, waiting.Use(s.req), token.Path, attribute)
+	problem, err := upload.Rules.Problem(s.ctx, waiting.Use(s.ctx), token.Path, attribute)
 	if err != nil || problem != "" {
 		return "", problem, err
 	}
@@ -670,8 +674,8 @@ func (s *settling) copy() (*Stored, error) {
 	settled := &Stored{replaced: s.replaced}
 	for _, pending := range s.pending {
 		waiting := files.Storage{Disk: pending.token.Disk}
-		if err := waiting.Use(s.req).CopyToDisk(s.req, pending.token.Path, pending.storage.Use(s.req), pending.destination); err != nil {
-			DeleteAll(s.req, settled.stored)
+		if err := waiting.Use(s.ctx).CopyToDisk(s.ctx, pending.token.Path, pending.storage.Use(s.ctx), pending.destination); err != nil {
+			DeleteAll(s.ctx, settled.stored)
 			return nil, err
 		}
 		upload := File{Storage: waiting, Path: pending.token.Path}
@@ -920,12 +924,12 @@ func (s *settling) holds(token files.Token) bool {
 }
 
 func (s *settling) attach(upload *files.Upload, path, id, destination string) {
-	token, ok := files.Read(s.req, id)
+	token, ok := files.Read(s.ctx, id)
 	if !ok || token.Document == "" || s.attached == nil || token.Document != s.attached.Key {
 		return
 	}
 	stored := Attachment{Path: destination}
-	if url, err := upload.Storage.URL(s.req, destination); err == nil {
+	if url, err := upload.Storage.URL(s.ctx, destination); err == nil {
 		stored.URL = url
 	}
 	if s.attached.Documents == nil {

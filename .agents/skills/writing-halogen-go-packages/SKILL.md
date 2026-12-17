@@ -19,7 +19,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
 | What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page; `user_decisions.go`, what it says of the user alone |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go` and `internal/wire`, which write the rows, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
-| Its writes | `writes.go`, `children.go`, the related records of a has-many repeater, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
+| Its writes | `write.go`, what a writer hands over, `writes.go`, `children.go`, the related records of a has-many repeater, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
 | Actions | `actions.go` places them, `action_runs.go` and `selection.go` run them, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
 | Relation managers | `relation_manager.go`, `relation_pages.go` |
 | Pages of the panel's own | `schema_page.go`, `record_page.go`, `custom_page.go`, `dashboard.go`, `cluster.go` |
@@ -132,18 +132,18 @@ A resource over records outside a table takes a `TableSource` and a key. What it
 
 ## Validation and writes
 
-Each field that the operation writes becomes a rule over a scratch `new(M)`, with what `RulesFunc` adds, and the framework's `ValidateInto` binds, checks and answers a failure. The write copies the validated fields to the record and nothing else, so a column that no field shows never changes.
+A write is a value (`write.go`): the form's values as JSON by field, the version that the writer read, and a kind. A page, a section, a cell, a program, an import's row, an undo and Replicate each build one, and hand it to the resource's `store` or `update`. The kind alone decides what sets one apart, such as whether an update writes only the fields that it holds, so a rule of one writer is a method of `writeKind` and never a key on the context or a request built for the purpose. A page's door reads its values with `sentWrite`, and a program's from the body that it was sent, so that a number keeps every digit.
+
+`validate.Check` is the one validation, of a resource's form and of one that writes no model: an action's modal, a schema page's, a guest page's. Each field cleans its value, the abilities and the expressions say which fields submit, and those pass their rules over a scratch struct of the fields' types, then their choices. The framework binds and validates a request's body alone, so `requestOf`, in that package, builds the one request that it needs. `validate.Query` does the same for the values of a query string. The write copies the validated fields to the record and nothing else, so a column that no field shows never changes.
 
 A create validates, stores the files, fills what `FillOnCreateFunc` sets, then runs `MutateBeforeCreate`, `BeforeCreate`, the insert or `CreateRecordFunc`, the links, the related records, `AfterCreate` and the event. A save checks `FormLockedFunc`, validates and stores the files, then runs `MutateBeforeSave`, `BeforeSave`, the links, the update or `SaveRecordFunc`, the related records, `AfterSave` and the event. A delete runs `BeforeDelete`, the delete or `DeleteRecordFunc`, `AfterDelete` and the event, wherever it starts. An error from a hook stops the write, and a precognitive request stops before any of them.
 
 - `FormData.Set` reaches only a column that a field of the form writes.
 - A form of `FormWithExtra` binds its extra fields through a second probe (`Probe.WithExtra`), with the column of their JSON name and `Extra` set. `written` keeps their values apart from the record's, and `written.hooked` puts them on the context of the hooks, where `form.Extra` reads them. Whatever walks a form's inputs to read or write the record skips them.
 - A save that carries a version, or whose form may lock, opens a transaction, reads the record again with its row locked, authorizes it again, and compares the version: the `Version` column, or `updated_at`, or a hash of the edit record. The version of a form with a has-many repeater covers the related records, which it reads and locks with the record. An overtaken save returns a `*conflictError` and writes nothing. No error type of Halogen's is exported, since no application's code gets one back: each door of the panel turns it into its own answer.
-- Files end as the write does. A create or save with file fields runs in `db.Transaction` whatever the panel sets. `stored.Hold(ctx)` marks where the write may name the files, and `defer func() { stored.Settle(req, err) }()` ends them by the transaction's outcome once the request finishes: a commit deletes the uploads and the replaced files, a rollback the copies, and an unknown outcome keeps them all. Outside a transaction, a write that fails after `Hold` keeps them all too.
+- Files end as the write does. A create or save with file fields runs in `db.Transaction` whatever the panel sets. `stored.Hold(ctx)` marks where the write may name the files, and `defer func() { stored.Settle(ctx, err) }()` ends them by the transaction's outcome once the request finishes: a commit deletes the uploads and the replaced files, a rollback the copies, and an unknown outcome keeps them all. Outside a transaction, a write that fails after `Hold` keeps them all too.
 - A write's event goes through `dispatchWrite`. Outside a transaction the record is saved already, so a listener's error is reported and the write answers as saved, as `db.Transaction` does for a listener that fails after its commit.
 - A relation manager's writes are its own: its form, rules, hooks and toasts, never the related resource's. A rule that both must keep goes in both.
-
-An action's modal, a query filter's form and a page's form write no model. `validate.Input` takes them through the same steps, from cleaning and access to defaults, and leaves out any member that no field declares.
 
 ## Uploads
 
@@ -221,7 +221,7 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 An application links the SDK for its panel's server once it imports package `mcp`, whose `New` hands the panel `internal/mcpserver`:
 
 - `internal/mcpserver` is the transport and the only code of the server that imports the SDK. `internal/mcpwire` is what passes between it and the panel: a call, its answers and a task.
-- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the pages' own handlers, with a request of their shape. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
+- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the resource's own `store` and `update`. It runs an action through the pages' handler, with a request of their shape. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
 - A refusal that the client's model can act on is a `toolError`, and the tools' names, schemas and codes are `docs/shared/mcp-tools.md`'s, the same in Rust.
 - `halogentest.NewMCP` calls the server through the panel's routes.
 

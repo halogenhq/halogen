@@ -674,7 +674,11 @@ func (m *relationManager) readJoinRows(ctx context.Context, owner any, row refle
 // What the attach modal's join-row fields hold, by their columns.
 func (m *relationManager) joinValues(r *web.Request) (db.Values, error) {
 	row := reflect.New(m.joinRow)
-	written, err := validate.FillWritten(r, "", m.joinFields.Inputs, schema.OperationCreate, row.Interface(), nil)
+	sent, err := validate.Values(r)
+	if err != nil {
+		return nil, err
+	}
+	written, err := validate.Fill(r, sent, m.joinFields.Inputs, schema.OperationCreate, row.Interface(), nil)
 	if err != nil {
 		return nil, err
 	}

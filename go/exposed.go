@@ -480,18 +480,19 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 // writeBody reads a write's body as the form's values: through the exposure's input, or as it is. A value that the
 // write doesn't take is refused by its name, whether the body sent it or the input's function set it, so an input
 // writes no field that the access leaves out or that the user may not write.
-func (e exposed) writeBody(r *web.Request, takes map[string]any) (map[string]any, error) {
-	body, err := requestJSON(r)
-	if err != nil {
-		return nil, err
-	}
-	var values map[string]any
+func (e exposed) writeBody(body jsontext.Value, takes map[string]any) (map[string]jsontext.Value, error) {
+	var values map[string]jsontext.Value
 	if input := e.exposure().Input; input != nil {
 		filled, err := input(body, e.resource.inputFor)
 		if err != nil {
 			return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body isn't the input that this write takes: " + err.Error()}}}}
 		}
-		values = filled
+		values = make(map[string]jsontext.Value, len(filled))
+		for name, value := range filled {
+			if values[name], err = json.Marshal(value); err != nil {
+				return nil, err
+			}
+		}
 	} else if err := json.Unmarshal(body, &values); err != nil || values == nil {
 		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body must be a JSON object."}}}}
 	}
@@ -546,17 +547,17 @@ func uncreatable(requires []string) string {
 	return fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))
 }
 
-// create writes a record through the create page's path, and answers it.
-func (e exposed) create(r *web.Request) (any, error) {
+// create writes a record of body through the create page's path, and answers it.
+func (e exposed) create(r *web.Request, body jsontext.Value) (any, error) {
 	r = e.within(r)
-	write, requires, err := e.writeSchema(r, schema.OperationCreate)
+	takes, requires, err := e.writeSchema(r, schema.OperationCreate)
 	if err != nil {
 		return nil, err
 	}
 	if len(requires) > 0 {
 		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{uncreatable(requires)}}}}
 	}
-	values, err := e.writeBody(r, write.properties)
+	values, err := e.writeBody(body, takes.properties)
 	if err != nil {
 		return nil, err
 	}
@@ -565,45 +566,36 @@ func (e exposed) create(r *web.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	written, err := programRequest(r.Context(), r, http.MethodPost, values, nil)
-	if err != nil {
-		return nil, err
-	}
 	var record any
-	err = pg.transaction(written, func(written *web.Request) error {
-		record, err = writes.store(written)
+	err = pg.transaction(r, func(r *web.Request) error {
+		record, err = writes.store(r, write{kind: writeProgram, values: values})
 		return err
 	})
 
 	return record, err
 }
 
-// update saves the fields that the program sent alone, as a section of the edit page saves, over version, which the
-// save compares with the record that it locks.
-func (e exposed) update(r *web.Request, record any, version string) error {
+// update saves the fields of body alone, as a section of the edit page saves, over version, which the save compares with
+// the record that it locks.
+func (e exposed) update(r *web.Request, record any, body jsontext.Value, version string) error {
 	r = e.within(r)
-	write, _, err := e.writeSchema(r, schema.OperationEdit)
+	takes, _, err := e.writeSchema(r, schema.OperationEdit)
 	if err != nil {
 		return err
 	}
-	values, err := e.writeBody(r, write.properties)
+	values, err := e.writeBody(body, takes.properties)
 	if err != nil {
 		return err
-	}
-	if version != "" {
-		values["version"] = version
 	}
 	pg := e.pages()
 	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
 	if err != nil {
 		return err
 	}
-	written, err := programRequest(context.WithValue(r.Context(), sectionKey{}, true), r, http.MethodPatch, values, nil)
-	if err != nil {
-		return err
-	}
 
-	return pg.transaction(written, func(written *web.Request) error { return writes.update(written, record) })
+	return pg.transaction(r, func(r *web.Request) error {
+		return writes.update(r, record, write{kind: writeProgram, values: values, version: version})
+	})
 }
 
 // errStale is a write whose record changed since the version that the program read.
@@ -641,7 +633,6 @@ func (e exposed) readyDelete(r *web.Request, record any, version string) (func()
 	if err != nil {
 		return nil, err
 	}
-	r = replacingWrite(r, replacedWrite{delete: action.Delete})
 	locked := func(tx *web.Request) error {
 		if version != "" {
 			current, err := e.resource.lockRecord(tx, record)

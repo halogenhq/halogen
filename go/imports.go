@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -449,51 +448,38 @@ func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.I
 			input[column] = encoded
 		}
 	}
-	method := http.MethodPost
-	if record != nil {
-		method = http.MethodPatch
-	}
-	posted, err := jsonRequest(ctx, method, input)
-	if err != nil {
-		return false, "", err
-	}
-	write := func(ctx context.Context) error {
-		ctx = context.WithValue(ctx, importedKey{}, slices.Collect(maps.Keys(input)))
-		if record != nil {
-			// The update writes the file's columns alone, and the record
-			// keeps the rest.
-			ctx = context.WithValue(ctx, sectionKey{}, true)
-		}
-		req := posted.WithContext(ctx)
+	imported := write{kind: writeImport, values: input}
+	save := func(ctx context.Context) error {
 		if record == nil {
-			if err := r.authorizeCreate(req); err != nil {
+			if err := r.authorizeCreate(ctx); err != nil {
 				return err
 			}
-			_, err := r.store(req)
+			_, err := r.store(ctx, imported)
 			return err
 		}
-		if err := r.authorize(req, schema.RecordAbilityUpdate, record); err != nil {
+		if err := r.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
 			return err
 		}
-		return r.update(req, record)
+		return r.update(ctx, record, imported)
 	}
+	var err error
 	switch {
 	case row != nil:
 		err = db.Transaction(ctx, func(ctx context.Context) error {
-			if err := write(ctx); err != nil {
+			if err := save(ctx); err != nil {
 				return err
 			}
 			return db.Table(importedRowsTable).Insert(ctx, db.Values{"import_id": row.importID, "line": row.line})
 		})
 	case r.databaseTransactions(p.databaseTransactions):
-		err = db.Transaction(ctx, write)
+		err = db.Transaction(ctx, save)
 	default:
-		err = write(ctx)
+		err = save(ctx)
 	}
 	if err == nil {
 		return true, "", nil
 	}
-	if reason, ok := r.rowReason(posted, p, err); ok {
+	if reason, ok := r.rowReason(ctx, p, err); ok {
 		return false, reason, nil
 	}
 
@@ -529,25 +515,6 @@ func (r *resource) writtenValue(ctx context.Context, column string, value jsonte
 	}
 
 	return written.Interface(), nil
-}
-
-// The context key of the columns that an import's row writes.
-type importedKey struct{}
-
-// An import writes its columns even where the page locks their fields, as one that only an import sets.
-func imported(ctx context.Context, fields []bind.Input) []bind.Input {
-	columns, ok := ctx.Value(importedKey{}).([]string)
-	if !ok {
-		return fields
-	}
-	fields = slices.Clone(fields)
-	for i, field := range fields {
-		if slices.Contains(columns, field.Field.Column) {
-			fields[i].Unwritten = slices.Clone(field.HiddenOn)
-		}
-	}
-
-	return fields
 }
 
 func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
@@ -592,7 +559,7 @@ func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([
 	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck(ctx, key)
 }
 
-func (r *resource) rowReason(req *web.Request, p *panel, err error) (string, bool) {
+func (r *resource) rowReason(ctx context.Context, p *panel, err error) (string, bool) {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		var messages []string
 		for _, field := range invalid.Fields {
@@ -604,17 +571,19 @@ func (r *resource) rowReason(req *web.Request, p *panel, err error) (string, boo
 	denial, denied := errors.AsType[*auth.Denial](err)
 	switch {
 	case status == http.StatusNotFound:
-		return p.trans(req, "imports.row.not_found", nil), true
+		return p.trans(ctx, "imports.row.not_found", nil), true
 	case denied:
 		if message, ok := denialMessage(denial); ok {
 			return message, true
 		}
-		return p.trans(req, "imports.row.forbidden", nil), true
+		return p.trans(ctx, "imports.row.forbidden", nil), true
 	case status >= 400 && status < 500:
-		return web.PublicMessage(req, err), true
+		if request, failed := jsonRequest(ctx, http.MethodPost, nil); failed == nil {
+			return web.PublicMessage(request, err), true
+		}
 	}
 
-	return p.trans(req, "imports.row.failed", nil), false
+	return p.trans(ctx, "imports.row.failed", nil), false
 }
 
 // A retry after the notification does nothing.

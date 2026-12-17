@@ -75,8 +75,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
+- `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
 - The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
+- Go: the HTTP API and the MCP server write a number past 2^53 - 1 as the client sent it. It lost its last digits.
+- Go: the Delete of a relation manager's row runs its own `DeleteFunc`, as in Rust. It ran the related resource's delete and said nothing.
+- Go: a wizard step's `AfterValidation` in a bulk action's modal reads the fields of its step. It read none.
 - A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
 - Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
