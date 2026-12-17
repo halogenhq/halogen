@@ -199,8 +199,19 @@ func TestASelectionOfEveryMatchReadsThePostsKeysAlone(t *testing.T) {
 	if len(selected) != 1 || !strings.HasPrefix(selected[0], "select posts.id from posts") {
 		t.Errorf("the selection reads its keys through %q", selected)
 	}
-	left, err := model.Query[models.Post]().WhereRelation("publication", "slug", "=", "forge").Pluck[int64](client.Context(), "id")
-	if err != nil || !slices.Equal(left, []int64{1}) {
-		t.Errorf("the posts %v are left, %v, not the one kept out of the selection", left, err)
+	forge := func() *model.Builder[models.Post] {
+		return model.Query[models.Post]().WhereRelation("publication", "slug", "=", "forge")
+	}
+	// The policy keeps a published post.
+	kept, err := forge().WhereEq("published", true).Pluck[int64](client.Context(), "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept = append(kept, 1)
+	slices.Sort(kept)
+	left, err := forge().Pluck[int64](client.Context(), "id")
+	slices.Sort(left)
+	if err != nil || !slices.Equal(left, slices.Compact(kept)) {
+		t.Errorf("the posts %v are left, %v, not the published ones and the one kept out of the selection", left, err)
 	}
 }

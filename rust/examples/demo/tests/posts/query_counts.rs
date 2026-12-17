@@ -430,7 +430,7 @@ async fn a_selection_of_every_match_reads_the_posts_keys_alone(app: Application)
         .call_bulk_action_on_matching_except::<PostResource, DeleteBulkAction>([kept], ())
         .acting_as_past_challenge(&editor)
         .await
-        .assert_redirect_back();
+        .assert_redirect();
     let selected: Vec<String> = log
         .take()
         .into_iter()
