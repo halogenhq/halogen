@@ -42,6 +42,8 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
 
     const desk = await ask(panel, vi, 'What waits for a review?');
     await expect(desk).toContainText(closing('What waits for a review?'));
+    // The step says what it did, and the screen's own title heads its card alone.
+    await expect(desk.getByText(vi['assistant.did.showed'], { exact: true })).toBeVisible();
     const screen = desk.getByRole('region', { name: 'Review desk', exact: true });
     const table = screen.getByRole('table');
     await expect(records(table).first(), 'the seed has posts in review').toBeVisible();

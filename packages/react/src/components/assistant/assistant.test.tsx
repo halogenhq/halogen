@@ -217,6 +217,35 @@ describe('a message', () => {
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
 
+    it("says that a call showed a screen, whose own title heads the screen's card", () => {
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'show-screen',
+                    input: {},
+                    state: 'output-available',
+                    title: 'Show a screen',
+                    output: { screen: { title: 'Review desk', url: '/admin/screens/s1', parts: [] } },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation={undefined}
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: /Showed a screen/ })).toBeTruthy();
+        expect(screen.queryByText('Review desk')).toBeNull();
+    });
+
     it('shows the text as it comes, and as Markdown once it ends or its reading stops', () => {
         const message = (state: 'streaming' | 'done'): ConversationMessage => ({
             id: 'm1',

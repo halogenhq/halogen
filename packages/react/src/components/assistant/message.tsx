@@ -132,9 +132,10 @@ function Step({
     const output = part.output;
     const summary = output && 'summary' in output ? output : undefined;
     const actions = summary?.notification?.actions ?? [];
+    // A done step says what it did, as "Read 8 records of posts", and a screen's own title heads its card below.
     const line =
         (output && 'summary' in output && output.summary) ||
-        (output && 'screen' in output && output.screen.title) ||
+        (output && 'screen' in output && t('assistant.did.showed')) ||
         part.title ||
         part.toolName;
     const working = part.state === 'input-available' || part.state === 'approval-responded';
