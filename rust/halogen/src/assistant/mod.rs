@@ -2,16 +2,27 @@
 //! writes and actions, and asks before each write. [`Panel::assistant`](crate::Panel::assistant)
 //! turns it on, and [`Panel::conversations`](crate::Panel::conversations) keeps what each user asked.
 
+mod provider;
+mod providers;
+mod settings;
 mod store;
 
 use std::fmt;
+use std::future::Future;
+use std::sync::Arc;
 
 use laravel::auth::Ability;
 
+pub use self::provider::{
+    BoxTextProvider, ContentPart, FinishReason, Message, ReplayBlock, Role, StepEvent, StepRequest, StepResponse,
+    StepStream, TextProvider, ToolCall, ToolDefinition, ToolResult, Usage,
+};
+pub use self::providers::{Anthropic, OpenAi, OpenAiCompatible};
+pub use self::settings::Settings;
 pub use self::store::ConversationStore;
 pub(crate) use self::store::{Conversations, of};
 use crate::i18n::Label;
-use crate::resource::BoxAbility;
+use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
 
 /// The panel's assistant: who may open it, and what an empty conversation offers.
@@ -30,6 +41,47 @@ pub struct Assistant<U> {
     description: Option<Label>,
     suggestions: Vec<Label>,
     key_bindings: Vec<KeyBinding>,
+    provider: Option<Source<U>>,
+}
+
+type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, BoxTextProvider> + Send + Sync>;
+
+enum Source<U> {
+    Fixed(BoxTextProvider),
+    PerUser(BoxProviderWith<U>),
+}
+
+impl<U> Clone for Source<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Fixed(provider) => Self::Fixed(provider.clone()),
+            Self::PerUser(provider) => Self::PerUser(Arc::clone(provider)),
+        }
+    }
+}
+
+/// A callback that gives a user's provider: an `async fn` or an async closure that takes the user and
+/// returns a [`TextProvider`].
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a callback that gives a `{U}`'s provider",
+    label = "expected an async closure or function that takes `&{U}`",
+    note = "write it as `async |user: &{U}| Ok(Anthropic::with_api_key(..))`; its future must be `Send`"
+)]
+pub trait ProviderWith<'a, U: 'a>: Fn(&'a U) -> Self::Future {
+    /// The provider that it gives.
+    type Provider: TextProvider;
+    /// The callback's future.
+    type Future: Future<Output = laravel::Result<Self::Provider>> + Send + 'a;
+}
+
+impl<'a, U: 'a, F, Fut, P> ProviderWith<'a, U> for F
+where
+    F: Fn(&'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<P>> + Send + 'a,
+    P: TextProvider,
+{
+    type Provider = P;
+    type Future = Fut;
 }
 
 /// The most suggestions that an empty conversation shows.
@@ -43,6 +95,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             description: None,
             suggestions: Vec::new(),
             key_bindings: vec![KeyBinding::primary(Key::J)],
+            provider: None,
         }
     }
 
@@ -81,6 +134,50 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     pub fn key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
         self.key_bindings = bindings.into_iter().collect();
         self
+    }
+
+    /// Answers with `provider` in place of the one that the environment names, such as an endpoint
+    /// that `AI_PROVIDER` doesn't list:
+    ///
+    /// ```ignore
+    /// assistant.provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))
+    /// ```
+    #[must_use]
+    pub fn provider(mut self, provider: impl TextProvider) -> Self {
+        self.provider = Some(Source::Fixed(BoxTextProvider::new(provider)));
+        self
+    }
+
+    /// Answers each user with the provider that `provider` gives, such as their tenant's own key. A
+    /// callback whose users differ in the wire returns a [`BoxTextProvider`].
+    ///
+    /// ```ignore
+    /// assistant.provider_with(async |_: &User| Ok(Anthropic::with_api_key(publication().await?.ai_key)))
+    /// ```
+    #[must_use]
+    pub fn provider_with<F>(mut self, provider: F) -> Self
+    where
+        F: for<'a> ProviderWith<'a, U> + Send + Sync + 'static,
+    {
+        self.provider = Some(Source::PerUser(Arc::new(move |user| {
+            let provider = provider(user);
+            Box::pin(async move { Ok(BoxTextProvider::new(provider.await?)) })
+        })));
+        self
+    }
+
+    /// The provider that answers `user`: [`provider_with`](Self::provider_with)'s, the one that
+    /// [`provider`](Self::provider) sets, or the environment's, which may be none.
+    #[expect(dead_code, reason = "the run, T56.6's, calls it")]
+    pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<BoxTextProvider>> {
+        match &self.provider {
+            Some(Source::PerUser(provider)) => Ok(Some(provider(user).await?)),
+            Some(Source::Fixed(provider)) => Ok(Some(provider.clone())),
+            None => laravel::config()
+                .section::<Settings>()
+                .provider()
+                .map_err(laravel::Error::msg),
+        }
     }
 
     pub(crate) fn problems(&self) -> Vec<String> {
@@ -132,6 +229,7 @@ impl<U> Clone for Assistant<U> {
             description: self.description.clone(),
             suggestions: self.suggestions.clone(),
             key_bindings: self.key_bindings.clone(),
+            provider: self.provider.clone(),
         }
     }
 }
@@ -143,6 +241,7 @@ impl<U> fmt::Debug for Assistant<U> {
             .field("description", &self.description)
             .field("suggestions", &self.suggestions)
             .field("key_bindings", &self.key_bindings)
+            .field("has_provider", &self.provider.is_some())
             .finish()
     }
 }
