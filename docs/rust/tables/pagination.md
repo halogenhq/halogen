@@ -20,7 +20,7 @@ In `OrderResource`'s `table`, `Table::paginated` offers 25, 50 and 100 orders a 
 
 ::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."'}
 
-Without `paginated`, a list offers 10, 25, 50 and 100. The first size is the default, unless `default_pagination_page_option` names another of the sizes. A default outside them leaves the first. A `per_page` in the URL that the table doesn't offer gets the default.
+Without `paginated`, a list offers 10, 25, 50 and 100. The first size is the default, unless `default_pagination_page_option` names another of the sizes. A default outside them fails the boot. A `per_page` in the URL that the table doesn't offer gets the default.
 
 `max_selectable_records` caps a page at 1,000 records unless set, and a larger size fails the boot. `all_pagination_page_option` adds **All**, a page of as many records as that cap, and the later records stay a page away.
 

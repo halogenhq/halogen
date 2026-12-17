@@ -29,6 +29,21 @@ describe('Icon', () => {
         expect(loaded).not.toHaveBeenCalled();
     });
 
+    it("draws an icon set's drawing in the first render, with SVG's attributes", () => {
+        keepIconNodes({
+            iconNodes: {
+                'custom:forge-icons-anvil': [
+                    ['path', { d: 'M4 9h16l-4 6H8z', 'fill-rule': 'evenodd', 'stroke-width': '1.5' }],
+                ],
+            },
+        });
+        const { container } = render(<Icon name="custom:forge-icons-anvil" className="size-4" />);
+        const svg = container.querySelector('svg')!;
+        expect(svg.getAttribute('aria-hidden')).toBe('true');
+        expect(svg.classList.contains('size-4')).toBe(true);
+        expect(svg.innerHTML).toBe('<path d="M4 9h16l-4 6H8z" fill-rule="evenodd" stroke-width="1.5"></path>');
+    });
+
     it('loads a name that no response carried the drawing of', async () => {
         const { container } = render(<Icon name="anchor" />);
         await vi.waitFor(() => expect(container.querySelector('[data-dynamic="anchor"]')).not.toBeNull());

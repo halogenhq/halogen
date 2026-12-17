@@ -18,7 +18,7 @@ pub(crate) async fn serve<U: PanelUser>(
     request: Request,
     resource: String,
 ) -> laravel::Result<Response> {
-    let origin = origin(&panel, &caller).await?;
+    let origin = origin(&caller.credential);
     origin.enter();
     let caller = Caller { ai: caller, origin };
     let server = Arc::new(McpServer::new(Arc::clone(&panel), caller));
@@ -44,26 +44,15 @@ pub(crate) async fn serve<U: PanelUser>(
     })
 }
 
-async fn origin<U: PanelUser>(panel: &AnyPanel<U>, caller: &AiCaller<U>) -> laravel::Result<Origin> {
-    Ok(match &caller.credential {
+fn origin(credential: &Credential) -> Origin {
+    match credential {
         Credential::AccessToken { id, name } => Origin::Mcp {
             client: name.clone(),
             token: id.clone(),
         },
-        Credential::Oauth { token, client } => {
-            let name = match &panel.ai.oauth {
-                Some(oauth) => oauth
-                    .connected_clients(&caller.user)
-                    .await?
-                    .into_iter()
-                    .find(|connected| connected.client.id == *client)
-                    .map(|connected| connected.client.name),
-                None => None,
-            };
-            Origin::Mcp {
-                client: name.unwrap_or_else(|| client.clone()),
-                token: token.clone(),
-            }
-        }
-    })
+        Credential::Oauth { token, name, .. } => Origin::Mcp {
+            client: name.clone(),
+            token: token.clone(),
+        },
+    }
 }

@@ -105,7 +105,7 @@ export function SearchInput({
                 onBlur={choice.onBlur}
                 aria-invalid={choice.invalid}
                 aria-describedby={choice.describedBy}
-                placeholder={isLocked(choice) ? undefined : placeholder}
+                placeholder={isLocked(choice) && !choice.waiting ? undefined : placeholder}
                 render={<InputGroupInput className={groupControlState(choice)} />}
             />
             {!isLocked(choice) && (
@@ -163,7 +163,7 @@ export function Chips({
                 onBlur={choice.onBlur}
                 aria-invalid={choice.invalid}
                 aria-describedby={choice.describedBy}
-                placeholder={locked ? undefined : placeholder}
+                placeholder={locked && !choice.waiting ? undefined : placeholder}
                 className="bg-transparent placeholder:text-muted-foreground max-md:text-base"
             />
             {!locked && actions}

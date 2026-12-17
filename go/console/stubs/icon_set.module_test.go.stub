@@ -1,0 +1,52 @@
+package {{.Package}}_test
+
+import (
+	"context"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+	"{{.RendererImport}}"
+
+	{{.Package}} "{{.ModulePath}}"
+)
+
+// user is the user of the tests' panel.
+type user struct{ ID int64 }
+
+func (user) AuthIdentifier() string    { return "1" }
+func (user) AuthPassword() string      { return "" }
+func (user) AuthRememberToken() string { return "" }
+
+// everyone lets every user into the panel.
+func everyone() auth.Ability[user] {
+	return func(context.Context, *user) error { return nil }
+}
+
+func TestTheIconSetConforms(t *testing.T) {
+	halogentest.AssertIconSetConforms(t, {{.Package}}.New())
+}
+
+func TestThePanelDrawsTheSetsIcons(t *testing.T) {
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer({{.Renderer}}).
+		IconSet({{.Package}}.New())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	page := client.Get("/admin/login").AssertOK()
+	icons := page.Prop[map[schema.IconAlias]schema.Icon]("panel.icons")
+	drawn := page.Prop[schema.IconNodes]("panel.iconNodes")
+	if len(icons) == 0 {
+		t.Fatal("the panel shows none of the set's icons")
+	}
+	for alias, icon := range icons {
+		if _, ok := drawn[icon]; !ok {
+			t.Errorf("the page doesn't draw %s, the icon of %s", icon, alias)
+		}
+	}
+}

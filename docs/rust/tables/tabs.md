@@ -22,7 +22,7 @@ Put named order queues above the [orders list](index.md), and give the queues th
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
 
-The first tab is open until the user opens another. `?tab=pending` opens the pending queue, which narrows the list together with the search and the filters. A name in the URL that no tab has opens the default tab. The `tab` key belongs to the tabs, so a filter named `tab` reads `filter[tab]`.
+The first tab is open until the user opens another. `?tab=pending` opens the pending queue, which narrows the list together with the search and the filters. A name in the URL that no tab has opens the default tab. The `tab` key belongs to the tabs, so a filter named `tab` reads `filter[tab]`. Two tabs of one name fail the boot with ``OrderResource's table has two tabs named `pending`: keep one``.
 
 ## Count each tab's records
 

@@ -222,7 +222,7 @@ func (p *Panel[U]) Dashboards(dashboards ...DashboardPage[U]) *Panel[U] {
 	for _, dashboard := range dashboards {
 		engine := dashboard.panelDashboard(p)
 		p.engine.dashboards = append(p.engine.dashboards, engine)
-		p.engine.shell.pages = append(p.engine.shell.pages, engine)
+		p.engine.shell.registered = append(p.engine.shell.registered, engine)
 	}
 
 	return p
@@ -605,11 +605,16 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	place := onPage(strings.TrimPrefix(d.path(), "/"), action, r.PathValue("action"))
-	place.scope, place.target = "dashboards/"+d.slug+"|"+action.Schema.Name, files.PageActionTarget(d.slug, r.PathValue("action"))
+	return (&resourcePages{panel: panel}).answerAlone(r, action, d.actionPlace(action, r.PathValue("action")))
+}
+
+// A dashboard's run counts under its slug and holds no transaction of the panel's.
+func (d *dashboard) actionPlace(action *bind.Action, sent string) runPlace {
+	place := onPage(strings.TrimPrefix(d.path(), "/"), action, sent)
+	place.scope, place.target = "dashboards/"+d.slug+"|"+action.Schema.Name, files.PageActionTarget(d.slug, sent)
 	place.transacts = false
 
-	return (&resourcePages{panel: panel}).answerAlone(r, action, place)
+	return place
 }
 
 func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {

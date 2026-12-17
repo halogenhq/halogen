@@ -15,7 +15,7 @@ use crate::form::options::{
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::http::precognition::Precognition;
-use crate::http::routes::RECORD_SEGMENTS;
+use crate::http::routes::is_record_segment;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -437,7 +437,7 @@ where
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
         problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
-        if RECORD_SEGMENTS.contains(&P::SLUG) {
+        if is_record_segment(P::SLUG) {
             problems.push(format!(
                 "{name} takes the path of one of the record's own routes: give it another slug"
             ));
