@@ -108,6 +108,11 @@
             "types": "./dist/screens.d.ts",
             "import": "./dist/screens.js"
         },
+        "./side-panel": {
+            "@halogenhq/source": "./src/side-panel.ts",
+            "types": "./dist/side-panel.d.ts",
+            "import": "./dist/side-panel.js"
+        },
         "./sortable": {
             "@halogenhq/source": "./src/sortable.ts",
             "types": "./dist/sortable.d.ts",

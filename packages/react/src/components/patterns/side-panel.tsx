@@ -1,3 +1,4 @@
+import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { XIcon } from 'lucide-react';
 import {
@@ -14,10 +15,13 @@ import {
     type SetStateAction,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 // What the panel's header shows of its owner.
 type Heading = { title: string; description?: string };
@@ -34,10 +38,17 @@ type Place = {
 
 const SidePanelContext = createContext<Place | null>(null);
 
+// The handle that sizes a docked panel comes with the first panel that opens.
+const SidePanelHandle = lazyExport(() => import('@/components/patterns/side-panel-handle'), 'SidePanelHandle');
+
+// In pixels, until the user drags the panel to another width, which the browser keeps.
+const WIDTH = 448;
+
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
-// page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the breakpoint it covers the page, without a backdrop, so that it stays a
-// non-modal dialog. The panel lives in the persistent layout, so it stays open from page to page while its owner does.
+// page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
+// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog. The panel lives in the
+// persistent layout, so it stays open from page to page while its owner does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -52,6 +63,10 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     const { overPage } = useShellSidebar();
     const isOpen = opened !== null;
     const close = () => setOpened(null);
+    const owner = { auth: useAuth(), panel: usePanel() };
+    const widthKey = userStorageKey('side-panel-width', owner, owner.panel.path);
+    const [width, setWidth] = useState(() => readJson<number>(widthKey) ?? WIDTH);
+    const panelId = useId();
     const titleId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
     const openedId = opened?.id;
@@ -117,9 +132,19 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 <div className="flex min-w-0 flex-1 flex-col">{children}</div>
                 {!overPage && isOpen && (
                     <section
+                        id={panelId}
                         aria-labelledby={titleId}
-                        className="sticky top-topbar flex h-[calc(100svh-var(--topbar-height))] w-md shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
+                        style={{ width }}
+                        className="sticky top-topbar flex h-[calc(100svh-var(--topbar-height))] max-w-[50%] shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
                     >
+                        <Suspense>
+                            <SidePanelHandle
+                                width={width}
+                                panel={panelId}
+                                onWidthChange={setWidth}
+                                onWidthCommit={(next) => writeJson(widthKey, next)}
+                            />
+                        </Suspense>
                         {content(false)}
                     </section>
                 )}
