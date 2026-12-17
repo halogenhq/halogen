@@ -83,7 +83,8 @@ const groups = [
     // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
     { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
     // What a guest page and the panel's layout both draw with: UI SDK's kernel, the primitives, and the icons of the form,
-    // which the panel's pages draw too.
+    // which the panel's pages draw too. The textarea is one, which a form's textarea and the assistant's and a
+    // discussion's composers load without the form's group.
     {
         name: 'base',
         test: modules(
@@ -93,7 +94,7 @@ const groups = [
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
             '/react/src/components/(brand-logo|icon|fields/grid|form/field-placeholder)\\.tsx$',
             '/react/src/components/fields/control-state\\.ts$',
-            '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|separator|skeleton|tooltip)\\.tsx$',
+            '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|separator|skeleton|textarea|tooltip)\\.tsx$',
             '/react/src/hooks/use-snapshot\\.ts$',
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
@@ -102,8 +103,6 @@ const groups = [
     // imports the rest, each as a chunk of its own, which `DynamicIcon` loads for a name that no response carries the
     // drawing of.
     { name: 'icons', test: modules('/lucide-react/dist/esm/icons/'), minShareCount: 2 },
-    // The registry's textarea, which a form's textarea, the assistant's composer and a discussion's load on use.
-    { name: 'textarea', test: modules('/react/src/components/ui/textarea\\.tsx$') },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
         name: 'form',
@@ -125,15 +124,16 @@ const groups = [
             '/react/src/layouts/app-layout\\.tsx$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows and the
-    // form's width, which the relation managers under it take. A modal, a confirmation and a discussion, which a page
-    // opens on intent, stay out of every group, in chunks of their own.
+    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows, the form's
+    // width and the relation managers' tabs under it, which are smaller than a request of their own. A modal, a
+    // confirmation and a discussion, which a page opens on intent, stay out of every group, in chunks of their own.
     {
         name: 'records',
         test: modules(
             '/core/src/(heading|rows|table-pagination)\\.ts$',
             '/react/src/components/(create-link|actions/header-actions)\\.tsx$',
             '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
+            '/react/src/components/relation-managers/relation-managers\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
             '/react/src/lib/form-width\\.ts$',
@@ -143,8 +143,6 @@ const groups = [
     { name: 'lists', test: modules('/react/src/components/ui/select\\.tsx$') },
     // Create and Edit: the resource's form, with its live record and the assistant's suggestions.
     { name: 'record-form', test: modules('/react/src/components/form/resource-form\\.tsx$') },
-    // Edit and View.
-    { name: 'relations', test: modules('/react/src/components/relation-managers/relation-managers\\.tsx$') },
     // View: the record's entries and its activity.
     { name: 'record', test: modules('/react/src/components/(activity-timeline|record-view)\\.tsx$') },
     // The list, which a widget and a relation manager load on use.
