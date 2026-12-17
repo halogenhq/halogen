@@ -12,7 +12,7 @@ use halogen::form::{Form, Repeater, TextInput};
 use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, Panel};
+use halogen::{Action, ActionDefinition, ActionResult, Lens, Panel};
 use laravel::auth::Access;
 use laravel::foundation::Providers;
 use laravel::http::Method;
@@ -83,8 +83,8 @@ impl Action<LineUpResource> for Announce {
     }
 }
 
-/// The admins alone see the price, the seats, the capacity and a speaker's email and GitHub account, each hidden in
-/// another part of the panel. The form shows the capacity to everyone who opens it.
+/// The admins alone see the price, the seats, the capacity, the keywords and a speaker's email and GitHub account, each
+/// hidden in another part of the panel. The form shows the capacity to everyone who opens it.
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "evenings")]
 impl halogen::ResourceHooks for EveningResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
@@ -114,6 +114,15 @@ impl halogen::ResourceHooks for EveningResource {
             )))
     }
 
+    fn lenses() -> Vec<Lens<Meetup>> {
+        vec![Lens::new("by-keyword").table(|table| {
+            table.columns((
+                TextColumn::new(Meetup::title),
+                TextColumn::new(Meetup::keywords).visible_for(PostPolicy::view_fee),
+            ))
+        })]
+    }
+
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
         infolist.components((
             TextEntry::new(Meetup::title),
@@ -137,6 +146,7 @@ struct Evening {
     price: Option<i64>,
     capacity: Option<i32>,
     reserved_seats: i32,
+    keywords: Option<String>,
     speakers: Vec<Speaker>,
 }
 
@@ -148,6 +158,7 @@ impl From<&Meetup> for Evening {
             price: meetup.price,
             capacity: meetup.capacity,
             reserved_seats: meetup.reserved_seats,
+            keywords: meetup.keywords.clone(),
             speakers: meetup.speakers.to_vec(),
         }
     }
@@ -268,6 +279,7 @@ async fn line_up() -> laravel::Result<Meetup> {
         .price(Some(150_000))
         .capacity(Some(80))
         .reserved_seats(8)
+        .keywords(Some("rust, hanoi".to_owned()))
         .speakers(vec![
             speaker("Lan Phan", "lan.phan@example.net", "lanphan", true),
             speaker("Marco Rossi", "marco.rossi@example.net", "marcorossi", false),
@@ -408,7 +420,7 @@ async fn a_representation_leaves_out_what_each_part_of_the_panel_hides_from_its_
 ) -> laravel::Result<()> {
     let forge = forge().await?;
     let evening = line_up().await?;
-    let private = ["price", "capacity", "reserved_seats"];
+    let private = ["price", "capacity", "reserved_seats", "keywords"];
     for (role, expected) in [
         (
             Role::Admin,
@@ -416,6 +428,7 @@ async fn a_representation_leaves_out_what_each_part_of_the_panel_hides_from_its_
                 "price",
                 "capacity",
                 "reserved_seats",
+                "keywords",
                 "speakers.email",
                 "speakers.github",
             ],
@@ -426,17 +439,17 @@ async fn a_representation_leaves_out_what_each_part_of_the_panel_hides_from_its_
         let api = app.halogen().tenant(&forge).api(&reader);
         let read = api.get::<EveningResource>(evening.id).await;
         read.assert_ok();
-        let listed = api.request(Method::GET, "/evenings").await;
-        listed.assert_ok();
-        let page: Value = listed.json();
-        let of_the_list = page["data"]
-            .as_array()
-            .expect("the page's evenings")
-            .iter()
-            .find(|listed| listed["id"] == evening.id)
-            .expect("the evening is on the page");
+        let mut places = vec![("the record", read.json())];
+        for (place, path) in [("the list", "/evenings"), ("the lens", "/evenings?read=by-keyword")] {
+            let listed = api.request(Method::GET, path).await;
+            listed.assert_ok();
+            let page: Value = listed.json();
+            let evenings = page["data"].as_array().expect("the page's evenings");
+            let listed = evenings.iter().find(|listed| listed["id"] == evening.id);
+            places.push((place, listed.expect("the evening is on the page").clone()));
+        }
 
-        for (place, shown) in [("the record", &read.json()), ("the list", of_the_list)] {
+        for (place, shown) in &places {
             let speaker = &shown["speakers"][0];
             assert_eq!(
                 (&shown["title"], &speaker["name"]),
