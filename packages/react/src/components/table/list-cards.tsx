@@ -6,7 +6,6 @@ import { Suspense } from '@/components/suspense';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { SelectionTable } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
@@ -21,7 +20,6 @@ const DataTableGroupHeading = lazyExport(
 
 type Props = {
     resource: Resource;
-    table: SelectionTable;
     stateOf: RowStateOf;
     runs: GroupedRows<Row<ListFeatures, ResourceRecord>>[];
     isEmpty: boolean;
@@ -42,7 +40,6 @@ type Props = {
 // A list's records as cards, in place of the table's rows.
 export function ListCards({
     resource,
-    table,
     stateOf,
     runs,
     isEmpty,
@@ -59,7 +56,7 @@ export function ListCards({
     if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
     return (
         <Suspense fallback={placeholder}>
-            {selectable && <SelectCardsPage table={table} />}
+            {selectable && <SelectCardsPage />}
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}

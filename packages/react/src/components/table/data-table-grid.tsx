@@ -11,14 +11,7 @@ import type {
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
-import {
-    FlexRender,
-    Subscribe,
-    type Cell,
-    type Header,
-    type Column as TanStackColumn,
-    type Row,
-} from '@tanstack/react-table';
+import { FlexRender, type Cell, type Header, type Column as TanStackColumn, type Row } from '@tanstack/react-table';
 import {
     Fragment,
     memo,
@@ -53,7 +46,7 @@ import { SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { isSelected } from '@/hooks/use-bulk-selection';
+import { WithSnapshot } from '@/hooks/use-snapshot';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -330,7 +323,7 @@ export function DataTableGrid({
                     // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
                     <RecordRows
                         className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                        onRowToggle={rows.toggleRow}
+                        onRowToggle={rows.selection.toggleRow}
                     >
                         {table.getRowModel().rows.length ? (
                             runs.map((run, runIndex) => (
@@ -512,7 +505,7 @@ const RecordTableRow = memo(
         const cells = rowCells(row.getVisibleCells(), tint, cellLayout);
         return (
             <RowContext value={state}>
-                <Subscribe source={rows.selection} selector={(selection) => isSelected(selection, state.key)}>
+                <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
                     {(selected) => (
                         <RecordRow
                             value={state.key}
@@ -536,7 +529,7 @@ const RecordTableRow = memo(
                             {cells}
                         </RecordRow>
                     )}
-                </Subscribe>
+                </WithSnapshot>
                 {expansion && (
                     <TableRow className="hover:bg-transparent">
                         <TableCell colSpan={cellLayout.columns.length} className="p-0">
