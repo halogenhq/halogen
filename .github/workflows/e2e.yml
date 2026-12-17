@@ -1,9 +1,9 @@
 name: e2e
 
 # The browser suite, conformance/browser, against each Forge on PostgreSQL: ci.yml calls it for a pull request labelled
-# `e2e`, full.yml with WebKit, snapshots.yml to retake the screenshot baselines, and trace.yml for the trace alone. It
-# runs in Playwright's Linux image on arm64, whose build rendered the baselines, as an Apple silicon Mac does. The
-# feature tests hold the other engines (full.yml): nothing that a browser adds depends on one.
+# `e2e`, full.yml with WebKit, and snapshots.yml to retake the screenshot baselines. It runs in Playwright's Linux image
+# on arm64, whose build rendered the baselines, as an Apple silicon Mac does. The feature tests hold the other engines
+# (full.yml): nothing that a browser adds depends on one.
 
 on:
   workflow_call:
@@ -18,10 +18,6 @@ on:
         default: false
       update-snapshots:
         description: Retake the screenshots that differ, on the Rust Forge, and upload the baselines.
-        type: boolean
-        default: false
-      trace-only:
-        description: Run the trace without the scenarios.
         type: boolean
         default: false
 
@@ -72,7 +68,6 @@ jobs:
   scenarios:
     name: ${{ matrix.backend }} (shard ${{ matrix.shard }})
     needs: forge
-    if: ${{ !inputs.trace-only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     permissions:
@@ -85,9 +80,9 @@ jobs:
       matrix:
         backend: ${{ fromJSON(inputs.update-snapshots && '["rust"]' || '["rust", "go"]') }}
         shard: ${{ fromJSON(inputs.update-snapshots && '[1]' || '[1, 2, 3, 4]') }}
+    # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
+    # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
     services: &services
-      # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
-      # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
       postgres:
         image: public.ecr.aws/docker/library/postgres:19
         env:
@@ -180,7 +175,7 @@ jobs:
   # One HTML report of every shard, each test tagged with its backend.
   report:
     needs: scenarios
-    if: ${{ !cancelled() && !inputs.update-snapshots && !inputs.trace-only }}
+    if: ${{ !cancelled() && !inputs.update-snapshots }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

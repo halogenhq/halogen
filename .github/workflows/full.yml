@@ -1,9 +1,8 @@
 name: full
 
-# The whole matrix, which nightly.yml runs on main each day and ci.yml on each push to a release branch (D73): both
-# Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each
-# framework's latest patch, the browser suite on every engine with WebKit, each edition's first install in a new
-# application, and the web's links in the docs. laravel-next.yml runs the frameworks' 0.x branches.
+# What ci.yml adds to its own jobs each night on main and on a release branch (D73): both Forges, Rust Shop, Go Shop's
+# smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each framework's latest patch, the
+# browser suite with WebKit, each edition's first install in a new application, and the web's links in the docs.
 
 on:
   workflow_call:

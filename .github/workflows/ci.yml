@@ -1,8 +1,9 @@
 name: ci
 
 # The checks of every pull request and of every push to main and to a release branch, reported by the `ci` job, the
-# only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all, and a release
-# branch's push adds the full matrix (full.yml), which `craft publish` waits for through `ci`.
+# only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all. Each night on
+# main, each push to a release branch and a dispatch with `full` add the full matrix (full.yml), so a night tests what a
+# release waits for through `ci`, on one commit.
 
 on:
   pull_request:
@@ -10,13 +11,20 @@ on:
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main, 'release/**']
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full matrix too
+        type: boolean
+        default: false
 
 permissions: {}
 
 # Pushes to main share a group, so the run in progress ends and the newest one waits in place of those between.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -379,7 +387,7 @@ jobs:
       copies: copies
 
   full:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    if: github.event_name == 'schedule' || inputs.full || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/'))
     permissions:
       contents: read
     uses: ./.github/workflows/full.yml
