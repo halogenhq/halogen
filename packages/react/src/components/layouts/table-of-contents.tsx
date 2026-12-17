@@ -1,18 +1,13 @@
-import { slug } from '@halogenhq/core';
 import { useEffect, useState } from 'react';
+import { sectionId } from '@/components/fields/section';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-export function sectionId(heading: string) {
-    return `section-${slug(heading)}`;
-}
 
 // `--section-links-height` high, which the page's sticky offset adds while the table of contents shows, so that the
 // next sticky layer sticks under it and the focus scrolls clear of it.
 export function TableOfContents({ headings }: { headings: string[] }) {
     const t = useTranslator();
     const current = useSectionInView(headings.map(sectionId));
-    if (headings.length === 0) return null;
     return (
         <nav
             aria-label={t('forms.table_of_contents')}

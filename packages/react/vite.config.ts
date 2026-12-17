@@ -99,6 +99,8 @@ const groups = [
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
     },
+    // The registry's textarea, which a form's textarea, the assistant's composer and a discussion's load on use.
+    { name: 'textarea', test: modules('/react/src/components/ui/textarea\\.tsx$') },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
         name: 'form',
@@ -118,9 +120,9 @@ const groups = [
             '/react/src/layouts/app-layout\\.tsx$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, and a table's rows. A
-    // modal, a confirmation and a discussion, which a page opens on intent, stay out of every group, in chunks of
-    // their own.
+    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows and the
+    // form's width, which the relation managers under it take. A modal, a confirmation and a discussion, which a page
+    // opens on intent, stay out of every group, in chunks of their own.
     {
         name: 'records',
         test: modules(
@@ -129,17 +131,17 @@ const groups = [
             '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
+            '/react/src/lib/form-width\\.ts$',
         ),
     },
     // UI SDK's list box, behind the select and each combobox.
     { name: 'lists', test: modules('/react/src/components/ui/select\\.tsx$') },
-    // Create, Edit and View.
-    {
-        name: 'record',
-        test: modules(
-            '/react/src/components/(activity-timeline|record-view|form/resource-form|relation-managers/relation-managers)\\.tsx$',
-        ),
-    },
+    // Create and Edit: the resource's form, with its live record and the assistant's suggestions.
+    { name: 'record-form', test: modules('/react/src/components/form/resource-form\\.tsx$') },
+    // Edit and View.
+    { name: 'relations', test: modules('/react/src/components/relation-managers/relation-managers\\.tsx$') },
+    // View: the record's entries and its activity.
+    { name: 'record', test: modules('/react/src/components/(activity-timeline|record-view)\\.tsx$') },
     // The list, which a widget and a relation manager load on use.
     { name: 'table', test: modules('/react/src/components/table/data-table\\.tsx$') },
 ];
