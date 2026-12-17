@@ -221,9 +221,13 @@ func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
 	if err != nil {
 		return related.failed(r, err)
 	}
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var record any
 	err = related.transaction(r, func(r *web.Request) error {
-		record, err = writes.store(r)
+		record, err = writes.store(r, sent)
 		return err
 	})
 	if err != nil {
@@ -312,7 +316,11 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return related.failed(r, err)
 	}
-	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if _, ok := errors.AsType[*conflictError](err); ok {
 		return web.Abort(http.StatusConflict)
 	}
