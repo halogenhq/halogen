@@ -27,7 +27,7 @@ pub enum BatchState {
     #[label(OperationsText::BatchesFinished)]
     #[color(Success)]
     Finished,
-    /// A job that failed for good keeps a batch open until a retry of it succeeds.
+    /// A job failed for good, and a retry of it hasn't succeeded yet.
     #[label(OperationsText::BatchesFailing)]
     #[color(Danger)]
     Failing,
@@ -37,11 +37,12 @@ pub enum BatchState {
 }
 
 impl BatchState {
+    // A batch that lets its jobs fail may finish with failed jobs, which still wait for a retry.
     fn of(cancelled: bool, finished: bool, failed_jobs: u64) -> Self {
-        match (cancelled, finished, failed_jobs) {
+        match (cancelled, failed_jobs, finished) {
             (true, ..) => Self::Cancelled,
-            (_, true, _) => Self::Finished,
-            (_, _, 1..) => Self::Failing,
+            (_, 1.., _) => Self::Failing,
+            (_, _, true) => Self::Finished,
             _ => Self::Running,
         }
     }
@@ -327,6 +328,7 @@ mod tests {
         assert_eq!(failing.state, BatchState::Failing);
         assert_eq!(failing.retry.as_deref(), Some("queue:retry-batch a"));
         assert_eq!(batch(0, 0, false, true).state, BatchState::Finished);
+        assert_eq!(batch(0, 1, false, true).state, BatchState::Failing);
         let cancelled = batch(2, 2, true, true);
         assert_eq!((cancelled.state, cancelled.retry), (BatchState::Cancelled, None));
     }

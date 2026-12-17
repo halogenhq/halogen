@@ -20,8 +20,8 @@ import (
 // BatchState is how far a batch has come.
 type BatchState string
 
-// The states of a batch. A job that failed for good keeps a batch Failing
-// until a retry of it succeeds.
+// The states of a batch. A batch is Failing while a job that failed for good
+// hasn't succeeded on a retry, finished or not.
 const (
 	BatchStateRunning   BatchState = "running"
 	BatchStateFinished  BatchState = "finished"
@@ -64,13 +64,15 @@ func batchOf(found *queue.Batch) Batch {
 		ID: string(found.ID), Name: textOf(found.Name), State: BatchStateRunning, Progress: found.Progress(),
 		TotalJobs: found.TotalJobs, FailedJobs: found.FailedJobs, CreatedAt: found.CreatedAt, FinishedAt: found.FinishedAt,
 	}
+	// A batch that lets its jobs fail may finish with failed jobs, which still
+	// wait for a retry.
 	switch {
 	case found.Cancelled():
 		batch.State = BatchStateCancelled
-	case found.Finished():
-		batch.State = BatchStateFinished
 	case found.FailedJobs > 0:
 		batch.State = BatchStateFailing
+	case found.Finished():
+		batch.State = BatchStateFinished
 	}
 
 	return batch
