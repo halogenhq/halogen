@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
@@ -27,7 +28,7 @@ use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
     FormRecord, IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, RecordLessPage, RecordOptions, SavedRecord,
-    TableQuery, Update,
+    TableQuery, Update, lens_items,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
@@ -98,6 +99,13 @@ pub(super) async fn list<U: PanelUser>(
     } else {
         let (resource, user) = (Arc::clone(&resource), user.clone());
         inertia::defer(async move || resource.reads().tab_counts(Some(&user), counted).await)
+    };
+    let (sub_navigation, sub_navigation_icon_nodes) = match list_navigation(panel, &*resource) {
+        Some(items) => {
+            let nodes = icon_nodes::of(&items);
+            (Props::new().with("subNavigation", items), nodes)
+        }
+        None => (sub_navigation, sub_navigation_icon_nodes),
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &table);
@@ -212,6 +220,29 @@ pub(super) async fn list<U: PanelUser>(
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
+// The list and its lenses, which a cluster's sub-navigation has among its own items.
+fn list_navigation<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    resource: &dyn Resource<U>,
+) -> Option<Vec<schema::SubNavigationItem>> {
+    let (identity, navigation) = (resource.identity(), resource.navigation());
+    if navigation.lenses().is_empty() || identity.cluster().is_some() {
+        return None;
+    }
+    let list = schema::SubNavigationItem {
+        label: navigation.navigation_label(),
+        icon: navigation.navigation_icon(),
+        url: panel.url(&format!("/{}", identity.slug())),
+        is_active: identity.lens().is_none(),
+    };
+    let active = identity.list_path();
+    Some(
+        iter::once(list)
+            .chain(lens_items(panel, resource, Some(&active)))
+            .collect(),
+    )
+}
+
 // Listing the records fails with the policy's denial and its message.
 async fn authorize_list<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
@@ -321,7 +352,7 @@ fn records<U: PanelUser>(
         row.map(str::to_owned),
     );
     memo::once(
-        resource.identity().slug().to_owned(),
+        resource.identity().list_path().into_owned(),
         inputs,
         |(resource, user, query, row)| async move {
             let narrowing = match row {
@@ -456,7 +487,7 @@ pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let user = request.user::<U>().await?;
     let resource = match &user {
-        Some(user) => panel.resource_at(user, &slug).await?,
+        Some(user) => panel.list_at(user, &slug).await?,
         None if panel.auth.guest_access => Arc::clone(panel.find(&slug)?),
         None => return Err(laravel::abort(401)),
     };
@@ -517,7 +548,12 @@ fn icon_nodes_prop<U: PanelUser>(
     nodes: IconNodes,
 ) -> Prop {
     let header = header(resource, user, page);
-    let cluster = cluster::icon_nodes(panel, user, free_cluster(resource, free), resource.identity().slug());
+    let cluster = cluster::icon_nodes(
+        panel,
+        user,
+        free_cluster(resource, free),
+        &resource.identity().list_path(),
+    );
     icon_nodes::prop(nodes, async move {
         let header = header.await?;
         let mut nodes = icon_nodes::of(&(&header.actions, &header.states));
@@ -549,7 +585,7 @@ async fn cluster_navigation_props<U: PanelUser>(
         return Ok(None);
     };
     Ok(Some(
-        member_props(panel, user, cluster, resource.identity().slug()).await?,
+        member_props(panel, user, cluster, &resource.identity().list_path()).await?,
     ))
 }
 

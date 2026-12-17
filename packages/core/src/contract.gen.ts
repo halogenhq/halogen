@@ -3472,7 +3472,8 @@ export type ResourcesIndexProps = SharedProps & {
     simple?: boolean;
     /**
      * The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
-     * or the cluster's that the resource joins.
+     * the cluster's that the resource joins, with its members' lenses, or else the list itself and the
+     * resource's lenses, when it has any.
      */
     subNavigation?: SubNavigationItem[];
     /**
@@ -12285,9 +12286,10 @@ export interface Resource {
      */
     autosave?: number;
     /**
-     * The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
-     * and its parent record. A nested resource's `slug` is then its path under the panel, below its
-     * parent record's, such as `meetups/12/agenda-items`.
+     * The pages above the resource's own, which its breadcrumbs start with: the cluster that it
+     * joins, the list and the record of a nested resource's parent, and for a lens the resource's
+     * list. A nested resource's `slug` is its path under the panel, below its parent record's, such
+     * as `meetups/12/agenda-items`.
      */
     breadcrumbs?: Breadcrumb[];
     /**
@@ -12308,6 +12310,12 @@ export interface Resource {
      * form read-only.
      */
     infolist?: Infolist;
+    /**
+     * The name of the lens whose table the list shows in place of the resource's own, such as
+     * `top-writers`: present on the lens's page alone. What the list asks for goes under
+     * `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
+     */
+    lens?: string;
     /**
      * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
      */

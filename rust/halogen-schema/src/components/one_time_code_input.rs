@@ -4,7 +4,7 @@ use super::{FieldBase, is_false};
 
 /// A one-time code of digits, one box per digit, which takes a pasted or autofilled code whole: a
 /// sign-in code from an authenticator app or an email.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OneTimeCodeInput {
     /// The props every field has.

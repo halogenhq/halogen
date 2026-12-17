@@ -82,15 +82,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
-    let resource = &panel.resource_at(&user, &slug).await?;
-    boxed(|| run(&panel, &user, resource, &slug, &action, input)).await
+    let resource = &panel.list_at(&user, &slug).await?;
+    boxed(|| run(&panel, &user, resource, &action, input)).await
 }
 
 async fn run<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    slug: &str,
     action: &str,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
@@ -134,6 +133,7 @@ async fn run<U: PanelUser>(
             .actions()
             .run_bulk_action(user, action, &[], BTreeMap::new(), run.input.clone())
             .await?;
+        let slug = resource.identity().slug();
         let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
         resource.actions().queue_run(user, queued).await?;
         return queued_response(panel, &definition.label, request.header("referer"));

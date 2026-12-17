@@ -41,7 +41,7 @@ Use `Table::tabs` to offer three views of the same list. **All** keeps every acc
 
 ::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."'}
 
-The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts.
+The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 

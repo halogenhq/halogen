@@ -147,6 +147,9 @@ type resource struct {
 	stepHooks          []bind.StepHook
 	managers           []registeredManager
 	combineManagers    bool
+	lenses             []*lens
+	// Set on the resource as one of its lenses lists it.
+	lens *lens
 	// What a create and a save show and lead to.
 	createRedirect           func(record any) RedirectPage
 	editRedirect             func(record any) RedirectPage
@@ -203,6 +206,7 @@ type resource struct {
 	// createForms are, by a select's column, the related resources that
 	// create its records through the select's CreateOptionFormWith.
 	createForms map[string]*resource
+	lensLists   []*resource
 }
 
 type columnRules struct {
@@ -241,7 +245,7 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone := *r.engine
 	clone.source = r.engine.registered()
-	clone.booted, clone.bootErr = false, nil
+	clone.booted, clone.bootErr, clone.lensLists = false, nil, nil
 	clone.managers = slices.Clip(clone.managers)
 	clone.rules = slices.Clip(clone.rules)
 
@@ -933,19 +937,28 @@ func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] 
 //		return table.New(table.NewTextColumn(&p.Name).Searchable().Sortable())
 //	})
 func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U] {
-	r.engine.table = func(probe *bind.Probe, title string) (bind.Table, error) {
-		return build(rows.As[M](probe.Value())).BindTable(probe, title)
-	}
+	r.engine.table = tableOver(build)
 
 	return r
+}
+
+func tableOver[M any, T TableSchema](build func(p *M) T) func(probe *bind.Probe, title string) (bind.Table, error) {
+	return func(probe *bind.Probe, title string) (bind.Table, error) {
+		return build(rows.As[M](probe.Value())).BindTable(probe, title)
+	}
 }
 
 func (r *resource) boot() error {
 	if r.booted {
 		return r.bootErr
 	}
+	declared := *r
 	r.booted = true
-	r.bootErr = errors.Join(r.bootProblems()...)
+	problems := r.bootProblems()
+	if len(problems) == 0 {
+		problems = r.bootLenses(declared)
+	}
+	r.bootErr = errors.Join(problems...)
 
 	return r.bootErr
 }
@@ -1094,6 +1107,9 @@ func (r *resource) bootProblems() []error {
 		Form:               form.Schema,
 		Table:              table.Schema,
 		MaxContentWidth:    r.maxContentWidth,
+	}
+	if r.lens != nil {
+		r.declared.Lens = r.lens.name
 	}
 	if !r.withoutStickyFormActions {
 		r.declared.FormActionsAreSticky = new(true)
@@ -1382,7 +1398,7 @@ func (r *resource) listRecords(req *web.Request, query schema.TableQuery) (recor
 		return r.storedListing(req, query)
 	}
 
-	return r.index(req, r.trashScope(req, query), query, 0)
+	return r.index(req, r.listScope(req, query), query, 0)
 }
 
 func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQuery, limit int) (recordList, error) {
@@ -1497,7 +1513,7 @@ func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
 			continue
 		}
 		names = append(names, tab.Name)
-		kept = append(kept, bind.Constrain(ctx, r.scoped(ctx), tab.Constraints).Reorder().Select(key))
+		kept = append(kept, bind.Constrain(ctx, r.listScope(ctx, schema.TableQuery{}), tab.Constraints).Reorder().Select(key))
 	}
 	counts, err := bind.Counts(ctx, kept, r.list.CountLimit)
 	if err != nil {
@@ -1516,7 +1532,7 @@ func (r *resource) matching(ctx context.Context, query schema.TableQuery) (rows.
 	if err != nil {
 		return nil, err
 	}
-	builder, _, err := bind.Searches(ctx, r.trashScope(ctx, query), table.list, query)
+	builder, _, err := bind.Searches(ctx, r.listScope(ctx, query), table.list, query)
 	if err != nil {
 		return nil, err
 	}

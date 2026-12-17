@@ -73,7 +73,7 @@ impl QueryClosure {
     }
 }
 
-/// A filter's, a tab's or the search's query closure with what it is given bound, which a list
+/// A filter's, a tab's, a lens's or the search's query closure with what it is given bound, which a list
 /// applies to its model's query for the user who lists the records, as a
 /// [`Constraint::Query`](super::Constraint::Query) carries it.
 #[derive(Clone)]
@@ -84,7 +84,7 @@ pub struct QueryCallback {
 }
 
 impl QueryCallback {
-    /// The name of the filter or the tab whose closure it is, or `search` for the table's search.
+    /// The name of the filter, the tab or the lens whose closure it is, or `search` for the table's search.
     pub fn owner(&self) -> &'static str {
         self.owner
     }

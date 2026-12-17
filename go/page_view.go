@@ -415,7 +415,7 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 		return nil
 	}
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
-		return schemaChanges{Crumb: pg.clusterCrumb(r), Infolist: shown.infolist}, nil
+		return schemaChanges{Crumbs: pg.crumbs(r), Infolist: shown.infolist}, nil
 	})
 	kept := project(page.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
@@ -493,9 +493,7 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
 			return view, err
 		}
-		if crumb := pg.clusterCrumb(r); crumb != nil {
-			view.Resource.Breadcrumbs = append([]schema.Breadcrumb{*crumb}, view.Resource.Breadcrumbs...)
-		}
+		view.Resource.Breadcrumbs = slices.Concat(pg.crumbs(r), view.Resource.Breadcrumbs)
 		view.OptionLabels, err = pg.optionLabels(r, record)
 	}
 	if err != nil {
@@ -515,9 +513,7 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 		return view, err
 	}
 	declared.Infolist = shown.infolist
-	if crumb := pg.clusterCrumb(r); crumb != nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{*crumb}, declared.Breadcrumbs...)
-	}
+	declared.Breadcrumbs = slices.Concat(pg.crumbs(r), declared.Breadcrumbs)
 	kept := project(view.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
 	view.Resource, view.Record = declared, kept

@@ -20,7 +20,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     Params(Segments((slug, filter))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
-    let resource = &panel.resource_at(&user, &slug).await?;
+    let resource = &panel.list_at(&user, &slug).await?;
     if !resource.authorization().can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }

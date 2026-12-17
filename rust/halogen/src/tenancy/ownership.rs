@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::form::FormSpec;
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, LensSpec};
 use crate::table::TableSpec;
 
 /// Whose a resource's records are in a panel with tenants, as `#[halogen::resource]` declares it.
@@ -179,6 +179,7 @@ pub fn tenant_problems(
     owning: &[&str],
     form: &FormSpec,
     table: &TableSpec,
+    lenses: &[LensSpec],
 ) -> Vec<String> {
     let TenantOwnership::Owned { by, .. } = ownership else {
         return Vec::new();
@@ -211,13 +212,22 @@ pub fn tenant_problems(
             field.name(),
         ));
     }
+    problems.extend(table_problems(resource, &what, owning, table));
+    for lens in lenses {
+        problems.extend(table_problems(&lens.owner(resource), &what, owning, lens.table()));
+    }
+    problems
+}
+
+fn table_problems(owner: &str, what: &str, owning: &[&str], table: &TableSpec) -> Vec<String> {
+    let mut problems = Vec::new();
     for column in table.iter_columns() {
         let writes = column.is_editable() && owning.contains(&column.name());
         let searches = (column.is_searchable() || column.is_searchable_individually())
             && column.search_columns().iter().any(|name| owning.contains(name));
         if writes || searches {
             problems.push(format!(
-                "{resource}'s column `{}` {} {what}, which holds the record's tenant: the list already keeps to the \
+                "{owner}'s column `{}` {} {what}, which holds the record's tenant: the list already keeps to the \
                  request's tenant, so drop the column's {}",
                 column.name(),
                 if writes { "writes" } else { "searches" },
@@ -243,7 +253,7 @@ pub fn tenant_problems(
             || constraints.into_iter().any(|name| owning.contains(&name));
         if filters {
             problems.push(format!(
-                "{resource}'s filter `{}` filters by {what}, which holds the record's tenant: the list already keeps \
+                "{owner}'s filter `{}` filters by {what}, which holds the record's tenant: the list already keeps \
                  to the request's tenant, so remove the filter",
                 filter.name,
             ));
@@ -441,13 +451,22 @@ mod tests {
             &["title"],
             &form.spec,
             &table,
+            &[],
         );
         assert_eq!(problems.len(), 3, "{problems:?}");
         assert!(problems[0].starts_with("PostResource's form field `title` writes the column"));
         assert!(problems[1].starts_with("PostResource's column `title` searches"));
         assert!(problems[2].starts_with("PostResource's filter `title` filters"));
         assert!(
-            tenant_problems("PostResource", TenantOwnership::Shared, &["title"], &form.spec, &table).is_empty(),
+            tenant_problems(
+                "PostResource",
+                TenantOwnership::Shared,
+                &["title"],
+                &form.spec,
+                &table,
+                &[]
+            )
+            .is_empty(),
             "a shared resource's columns are its own"
         );
     }
@@ -457,7 +476,7 @@ mod tests {
         // `title` stands for the parent's foreign key, which the form writes.
         let form = Form::<Post>::new().components((TextInput::new(Post::BODY).unique(), TextInput::new(Post::TITLE)));
         let table: TableSpec = Table::<Post>::new().into();
-        let problems = tenant_problems("CommentResource", through_post(), &["title"], &form.spec, &table);
+        let problems = tenant_problems("CommentResource", through_post(), &["title"], &form.spec, &table, &[]);
         assert_eq!(
             problems.len(),
             1,
@@ -470,6 +489,7 @@ mod tests {
             &[],
             &Form::<Post>::new().spec,
             &table,
+            &[],
         );
         assert_eq!(unrelated.len(), 1);
         assert!(unrelated[0].contains("which isn't a `#[belongs_to]` relation"));

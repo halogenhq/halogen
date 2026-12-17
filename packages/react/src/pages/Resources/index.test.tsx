@@ -48,4 +48,14 @@ describe('Index', () => {
             expect(create.querySelector('svg')).toBeNull();
         },
     );
+
+    it("titles a lens's page by the lens, under the resource's list", () => {
+        const { resource, ...page } = props(false);
+        const heading = { title: 'Top posts', breadcrumb: 'Top posts' };
+        const breadcrumbs = [{ title: 'Posts', url: '/admin/posts' }];
+        const lens = { ...resource, lens: 'top-posts', breadcrumbs };
+        const [, layout] = Index.layout({ ...page, resource: lens, heading });
+        expect(layout.title).toBe('Top posts');
+        expect(layout.breadcrumbs).toEqual([{ title: 'Posts', href: '/admin/posts' }, { title: 'Top posts' }]);
+    });
 });

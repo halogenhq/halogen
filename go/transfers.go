@@ -260,11 +260,6 @@ func (r *resource) authorizeTransfer(ctx context.Context, builtin bind.Builtin) 
 
 func (p *panel) transferRoutes(route *routing.Router, pages *resourcePages) {
 	handle := pages.transferHandler(false)
-	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle((*resource).storeExport))).Name("store")
-		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
-		optionRoutes(route, exportsRoute, handle((*resource).storeExport))
-	})
 	p.recordPageRoutes(route, pages, handle((*resource).downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
 		route.Get("/imports/example", handle((*resource).importExample)).Name("example")

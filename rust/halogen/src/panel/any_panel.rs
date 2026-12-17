@@ -421,6 +421,24 @@ impl<U: PanelUser> AnyPanel<U> {
         self.nest(&**parent, &key, nested, owner)
     }
 
+    // The resource that the list at `path` shows, with its lens in place for the path of one. What isn't the list's,
+    // such as a record's pages and actions, has no lens in its path.
+    pub(crate) async fn list_at(&self, user: &U, path: &str) -> laravel::Result<Arc<dyn Resource<U>>> {
+        let segments = crate::page::parse_record_page_path(path);
+        match segments.and_then(|(slug, key, page)| self.lens(slug, &key, page)) {
+            Some(lens) => Ok(lens),
+            None => self.resource_at(user, path).await,
+        }
+    }
+
+    // A lens's path reads as that of a page of the record `lenses`.
+    pub(crate) fn lens(&self, slug: &str, key: &str, page: &str) -> Option<Arc<dyn Resource<U>>> {
+        if key != crate::resource::LENSES {
+            return None;
+        }
+        self.find(slug).ok()?.lens(page)
+    }
+
     pub(crate) fn nest(
         &self,
         parent: &dyn Resource<U>,

@@ -10,9 +10,10 @@ use halogen::form::{
 };
 use halogen::mcp::McpAccess;
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
-use halogen::{Color, HasOptions, Icon, SubNavigation};
-use laravel::db::Builder;
+use halogen::table::{FiltersLayout, ImageColumn, Sort, SortDirection, Table, TernaryFilter, TextColumn};
+use halogen::{Color, HasOptions, Icon, Lens, SubNavigation};
+use laravel::db::{Builder, Direction, expr};
+use laravel::model::Relation;
 use laravel::time::tz;
 use serde::{Deserialize, Serialize};
 
@@ -253,6 +254,42 @@ impl halogen::ResourceHooks for StaffResource {
                 .name("verified")
                 .label("Email verified")])
             .filters_layout(FiltersLayout::Dropdown)
+    }
+
+    /// The editors thank the quarter's busiest writers at the newsroom's meeting, from the most posts that
+    /// readers got down.
+    fn lenses() -> Vec<Lens<User>> {
+        vec![
+            Lens::new("top-writers")
+                .icon(Icon::Trophy)
+                .table(|table| {
+                    table
+                        .columns((
+                            ImageColumn::new(User::avatar)
+                                .decorative()
+                                .disk("public")
+                                .circular()
+                                .image_size(32)
+                                .default_url("/avatars/default.svg"),
+                            TextColumn::new(User::name).searchable(),
+                            TextColumn::new(User::role).badge().labels(Role::options()),
+                            TextColumn::count(User::posts_this_quarter)
+                                .label("Posts this quarter")
+                                .numeric(0),
+                            TextColumn::sum(User::posts_this_quarter, Post::fee)
+                                .label("Fees this quarter")
+                                .money("VND")
+                                .visible_for(PostPolicy::view_fee),
+                        ))
+                        .default_sort_by([Sort::named("output", SortDirection::Desc).query_with(
+                            |query: Builder<User>, direction: Direction| {
+                                query.order_by(expr(User::posts_this_quarter.count()).order(direction))
+                            },
+                        )])
+                        .empty_state_heading("No posts this quarter yet")
+                })
+                .query_with(|query: Builder<User>, _: &User| query.has(User::posts_this_quarter)),
+        ]
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

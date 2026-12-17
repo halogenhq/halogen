@@ -414,19 +414,27 @@ where
     }
 
     async fn lists(&self, other: &Other) {
-        for (request, step) in [
-            (self.panel().index::<R>(), "list"),
-            (
-                self.panel().search(&other.title).index::<R>(),
-                "list searched for its title",
-            ),
-        ] {
-            let response = self.expect(request, step, |status| status == StatusCode::OK).await;
-            response
-                .assert_halogen()
-                .load_table()
-                .await
-                .assert_can_not_see_table_records([&other.key]);
+        let lenses = self.resource.navigation().lenses();
+        let lists = std::iter::once(("list".to_owned(), self.panel())).chain(
+            lenses
+                .iter()
+                .map(|lens| (format!("lens `{}`", lens.name()), self.panel().lens(lens.name()))),
+        );
+        for (list, panel) in lists {
+            for (request, step) in [
+                (panel.index::<R>(), list.clone()),
+                (
+                    panel.clone().search(&other.title).index::<R>(),
+                    format!("{list} searched for its title"),
+                ),
+            ] {
+                let response = self.expect(request, &step, |status| status == StatusCode::OK).await;
+                response
+                    .assert_halogen()
+                    .load_table()
+                    .await
+                    .assert_can_not_see_table_records([&other.key]);
+            }
         }
     }
 

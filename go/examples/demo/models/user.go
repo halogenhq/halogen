@@ -145,6 +145,15 @@ type User struct {
 	// PostsAvgReadingTime is the average reading time of their posts, where
 	// the staff list loads it.
 	PostsAvgReadingTime *float64 `json:"posts_avg_reading_time,omitzero" model:"avg=posts.reading_time"`
+	// PostsThisQuarter are those of their posts that readers got this
+	// quarter.
+	PostsThisQuarter []Post `json:"posts_this_quarter,omitzero" model:"has_many,scope=PublishedThisQuarter"`
+	// PostsThisQuarterCount is how many those are, where the Top writers
+	// lens loads it.
+	PostsThisQuarterCount *int64 `json:"posts_this_quarter_count,omitzero" model:"count"`
+	// PostsThisQuarterSumFee is what the magazine paid for them, where the
+	// Top writers lens loads it.
+	PostsThisQuarterSumFee *float64 `json:"posts_this_quarter_sum_fee,omitzero" model:"sum=posts_this_quarter.fee"`
 	// ReviewedPosts are the posts the staff member reviews.
 	ReviewedPosts []Post `json:"reviewed_posts,omitzero" model:"has_many,foreign_key=reviewer_id"`
 	// Categories are the sections the staff member covers, their beats.

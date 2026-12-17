@@ -508,6 +508,20 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	return t.ForClient(ctx, nil)
 }
 
+// WithholdAs withholds from each user the columns that own, the table of a
+// lens's resource, withholds from them, but for those that t has itself.
+func (t *Table) WithholdAs(own *Table) {
+	for name, ability := range own.VisibleFor {
+		if slices.ContainsFunc(t.Schema.Columns, func(column schema.Column) bool { return nameOf(schema.Component{Props: column.Props}) == name }) {
+			continue
+		}
+		if t.VisibleFor == nil {
+			t.VisibleFor = map[string]*Ability{}
+		}
+		t.VisibleFor[name] = ability
+	}
+}
+
 // ForClient returns the table as For does, for a client that acts as the
 // user on ctx, also without what without keeps out: its columns, what the
 // table shows of its relationships, and every computed column, whose function

@@ -89,7 +89,7 @@ pub struct ConsentScope {
 }
 
 /// A resource that the consent page offers to narrow the scopes to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConsentResource {
     /// The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.

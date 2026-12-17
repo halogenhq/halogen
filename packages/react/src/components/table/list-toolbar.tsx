@@ -208,7 +208,7 @@ export function ListToolbar({
                                                 resource={resource}
                                                 records={records}
                                                 query={query}
-                                                base={embedded?.url ?? base}
+                                                url={embedded?.url}
                                                 runner={embedded?.runner ?? runner}
                                                 states={toolbarStates}
                                                 versions={recordVersions}

@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. `TestPanel::lens` sends a test's requests to one.
+- `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under. In Rust, that is the optional field `lens` of `halogen::schema::Resource`: end a literal of the struct with `..Default::default()`.
+- `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
 - `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
 - The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
 - Go: `table.NewLoadedTextColumn` shows a lazy column whose values one call reads for a page's records, as Rust's `TextColumn::loaded` does.
@@ -24,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
 - Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.
 - Rust: a `TextColumn::loaded` column shows nothing in a select's table, a relation manager and a table widget, as documented. It showed a placeholder that never ended.
 - On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.

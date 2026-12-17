@@ -128,14 +128,24 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	return kept, nil
 }
 
-// listQuery checks a program's query string against the list as the user sees it, where the pages' own drop what they
+// listFor is the list that a program asks for: the resource's, or the lens's that its read names, with what is left of
+// asked, since none of the resource's tabs are the lens's.
+func (e exposed) listFor(asked url.Values) (exposed, url.Values) {
+	list := e.resource.lensNamed(strings.TrimSpace(asked.Get("read")))
+	if list == nil {
+		return e, asked
+	}
+	e.resource = list
+	left := maps.Clone(asked)
+	left.Del("read")
+
+	return e, left
+}
+
+// clientQuery checks what a program asks for against the list as the user sees it, where the pages' own drop what they
 // don't know: a program learns what it asked for that the records don't have. A program reads what it asks for, with
 // none of the tab, the group and the filters that the list opens with. It answers the query and whether the program
 // asked for the summaries.
-func (e exposed) listQuery(r *web.Request, list *bind.Table) (schema.TableQuery, bool, error) {
-	return e.clientQuery(list, r.URL.Query())
-}
-
 func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQuery, bool, error) {
 	text := func(name string) string { return strings.TrimSpace(asked.Get(name)) }
 	var invalid validation.Errors
@@ -144,7 +154,7 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 		if slices.ContainsFunc(list.Tabs, func(tab bind.Tab) bool { return tab.Name == read }) {
 			kept.Set("tab", read)
 		} else {
-			invalid.Add("read", fmt.Sprintf("`%s` isn't a tab of these records' list.", read))
+			invalid.Add("read", fmt.Sprintf("`%s` is neither a tab nor a lens of these records' list.", read))
 		}
 	}
 	// An empty group= and an empty filter[] stand for the list's default group and default filters.
@@ -242,15 +252,16 @@ func exposedPageSize(offered []int, asked string) int {
 // and the summaries for a program that asked.
 func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	r = e.within(r)
-	seen, err := e.resource.tableFor(r)
+	list, asked := e.listFor(r.URL.Query())
+	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	query, summaries, err := e.listQuery(r, seen.list)
+	query, summaries, err := list.clientQuery(seen.list, asked)
 	if err != nil {
 		return nil, err
 	}
-	listing, err := e.resource.listRecords(r, query)
+	listing, err := list.resource.listRecords(r, query)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +293,7 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 		return nil, err
 	}
 	if query.Group != nil {
-		groups, err := e.resource.recordGroups(r, query, listing.Rows)
+		groups, err := list.resource.recordGroups(r, query, listing.Rows)
 		if err != nil {
 			return nil, err
 		}
@@ -291,11 +302,11 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 		}
 	}
 	if summaries {
-		ofPage, err := e.resource.pageSummaries(r, query, listing)
+		ofPage, err := list.resource.pageSummaries(r, query, listing)
 		if err != nil {
 			return nil, err
 		}
-		all, err := e.resource.allSummaries(r, query)
+		all, err := list.resource.allSummaries(r, query)
 		if err != nil {
 			return nil, err
 		}

@@ -157,14 +157,14 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         if self.parts.import.is_some() {
             abilities.push(policy.ability(super::UserMethod::Import));
         }
-        if self.parts.table.is_reorderable() {
+        if self.table().is_reorderable() {
             abilities.push(policy.ability(super::UserMethod::Reorder));
         }
         abilities
     }
 
     fn can_reorder<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
-        if self.related_resource().is_some() || !self.parts.table.is_reorderable() {
+        if self.related_resource().is_some() || !self.table().is_reorderable() {
             return Box::pin(async { Ok(false) });
         }
         Box::pin(async move { Ok(self.reorder_access(user).await?.allowed()) })

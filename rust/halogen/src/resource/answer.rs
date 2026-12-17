@@ -137,6 +137,9 @@ pub struct TableAnswer {
 pub struct SchemaAnswer {
     /// The resource's path in its panel, under its parent's record when it nests.
     pub slug: String,
+    /// The lens whose table the schema has in place of the resource's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lens: Option<String>,
     /// The links of the pages above the resource's: its cluster's, its parent's list and record.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<schema::Breadcrumb>,
@@ -229,6 +232,12 @@ impl PageAnswer {
     pub(crate) fn in_panel<U: PanelUser>(mut self, panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> Self {
         if let Some(cluster) = resource.identity().cluster() {
             self.resource.breadcrumbs.insert(0, cluster.breadcrumb(panel));
+        }
+        if resource.identity().lens().is_some() {
+            self.resource.breadcrumbs.push(schema::Breadcrumb {
+                title: resource.navigation().navigation_label(),
+                url: Some(panel.url(&format!("/{}", resource.identity().slug()))),
+            });
         }
         self.live = Some(PageLive {
             broadcasting: panel.http.broadcasting,

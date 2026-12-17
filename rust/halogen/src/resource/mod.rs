@@ -8,6 +8,7 @@ mod declared;
 pub(crate) mod engine;
 pub(crate) mod exposed;
 mod exposure;
+mod lens;
 pub(crate) mod pages;
 mod record;
 pub(crate) mod select_table;
@@ -58,6 +59,8 @@ pub use self::exposed::{
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
+pub(crate) use self::lens::{LENSES, lens_items, lens_path};
+pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::record::{ErasedRecord, RecordFn};
 use crate::Notification;
 use crate::ResourcePage;
@@ -1567,6 +1570,7 @@ mod tests {
         schema::Resource {
             v: schema::Version,
             slug: "posts".into(),
+            lens: None,
             model_label: "post".into(),
             plural_model_label: "posts".into(),
             navigation_label: "Posts".into(),

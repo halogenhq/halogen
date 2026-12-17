@@ -1,11 +1,12 @@
-import type {
-    Action,
-    BulkActionNames,
-    RecordActionState,
-    Records,
-    RecordVersions,
-    Resource,
-    TableQuery,
+import {
+    listUrl,
+    type Action,
+    type BulkActionNames,
+    type RecordActionState,
+    type Records,
+    type RecordVersions,
+    type Resource,
+    type TableQuery,
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
 import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
@@ -32,7 +33,8 @@ type Props = {
     resource: Resource;
     records: Records;
     query: TableQuery;
-    base: string;
+    // Of a table that another page embeds, such as a relation manager's, in place of the list's own.
+    url?: string;
     runner: ActionRunner;
     // By the name of each toolbar action that runs on no record.
     states: Record<string, RecordActionState>;
@@ -60,7 +62,7 @@ export function DataTableBulkBar({
     resource,
     records,
     query,
-    base,
+    url: embeddedUrl,
     runner,
     states,
     versions,
@@ -69,8 +71,10 @@ export function DataTableBulkBar({
     onDeselected,
 }: Props) {
     const t = useTranslator();
-    const plural = new Intl.PluralRules(usePanel().locale);
-    const resourceActions = useResourceActions(resource, runner, base);
+    const panel = usePanel();
+    const plural = new Intl.PluralRules(panel.locale);
+    const base = embeddedUrl ?? listUrl(panel.path, resource);
+    const resourceActions = useResourceActions(resource, runner, embeddedUrl);
     const { allMatching, selectAll, except, clear } = selection;
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.
     const seen = useRef<RecordVersions>({});

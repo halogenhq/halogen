@@ -444,8 +444,14 @@ func (p *panel) renderedComponents(booted map[*resource]bool) []renderedComponen
 			continue
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
+		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		for _, component := range resource.hostComponents() {
-			rendered = append(rendered, renderedComponent{p.owner(resource.Labels().Slug+" resource", plugin), component, false, plugin})
+			rendered = append(rendered, renderedComponent{owner, component, false, plugin})
+		}
+		for _, list := range resource.lensLists {
+			for _, component := range hostComponentsOf(list.declared.Table) {
+				rendered = append(rendered, renderedComponent{list.lensOwner(owner), component, false, plugin})
+			}
 		}
 	}
 	for i, hook := range p.renderHooks {

@@ -25,6 +25,8 @@ type IsolationTargets struct {
 	// endpoints of the relationship fields and filters that choose the
 	// resource's records, such as /posts/fields/category_id/options.
 	Options []string
+	// Lenses are the names of the resource's lenses.
+	Lenses []string
 	// Upload is the first file field of the resource's form, or "".
 	Upload string
 	// Relations are the names of the resource's relation managers.

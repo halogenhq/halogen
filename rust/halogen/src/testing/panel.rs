@@ -24,7 +24,7 @@ use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
     LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name, scoped_query,
 };
-use crate::resource::key_segment;
+use crate::resource::{key_segment, lens_path};
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
@@ -52,6 +52,7 @@ pub struct TestPanel<'a, U, T = ()> {
     versions: BTreeMap<String, Value>,
     parent: String,
     cluster: Option<ClusterInfo>,
+    lens: Option<String>,
     tenant: Option<KeptTenant>,
     types: PhantomData<fn() -> (U, T)>,
 }
@@ -65,6 +66,7 @@ impl<'a, U, T> std::fmt::Debug for TestPanel<'a, U, T> {
             .field("query", &self.query)
             .field("parent", &self.parent)
             .field("cluster", &self.cluster)
+            .field("lens", &self.lens)
             .finish_non_exhaustive()
     }
 }
@@ -81,6 +83,7 @@ impl<U, T> Clone for TestPanel<'_, U, T> {
             versions: self.versions.clone(),
             parent: self.parent.clone(),
             cluster: self.cluster,
+            lens: self.lens.clone(),
             tenant: self.tenant.clone(),
             types: PhantomData,
         }
@@ -119,6 +122,7 @@ impl<'a, U: PanelUser> TestPanel<'a, U> {
             versions: BTreeMap::new(),
             parent: String::new(),
             cluster: None,
+            lens: None,
             tenant: None,
             types: PhantomData,
         }
@@ -193,6 +197,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// lists the meetup's agenda at `/admin/meetups/1/agenda-items`.
     pub fn under<P: Resource<U> + Default>(mut self, key: impl Display) -> Self {
         self.parent = format!("/{}/{}", P::default().identity().slug(), key_segment(&key.to_string()));
+        self
+    }
+
+    /// Sends the requests of a resource's list to its lens named `name`: the list itself, its cells,
+    /// filters, bulk actions, exports and views. `lens("top-writers").index::<StaffResource>()` lists
+    /// `/admin/staff/lenses/top-writers`.
+    pub fn lens(mut self, name: &str) -> Self {
+        self.lens = Some(name.to_owned());
         self
     }
 
@@ -312,6 +324,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             versions: self.versions,
             parent: self.parent,
             cluster: self.cluster,
+            lens: self.lens,
             tenant: self.tenant,
             types: PhantomData,
         }
@@ -323,7 +336,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         R: Resource<U> + ModelResource + Default,
         T: TableOf<R::Model>,
     {
-        self.url::<R>("")
+        self.list_url::<R>("")
     }
 
     /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
@@ -394,7 +407,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .expect("the body is an object")
             .extend(choice.into_body());
         self.app
-            .post(format!("{}/{}/exports", self.path, self.slug::<R>()))
+            .post(format!("{}/{}/exports", self.path, self.list_path::<R>()))
             .json(body)
     }
 
@@ -409,7 +422,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         self.app
             .post(self.saved_views_url::<R>(""))
-            .from(&self.url::<R>(""))
+            .from(&self.list_url::<R>(""))
             .json(view.into_body(&self.query))
     }
 
@@ -420,7 +433,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn update_view<R: Resource<U> + Default>(&self, id: &str, changes: SavedViewChanges) -> TestRequest {
         self.app
             .patch(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
-            .from(&self.url::<R>(""))
+            .from(&self.list_url::<R>(""))
             .json(changes_body(changes))
     }
 
@@ -429,7 +442,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn delete_view<R: Resource<U> + Default>(&self, id: &str) -> TestRequest {
         self.app
             .delete(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
-            .from(&self.url::<R>(""))
+            .from(&self.list_url::<R>(""))
     }
 
     /// Imports `file`, the text of a CSV file or the bytes of one or of an Excel workbook, as the
@@ -532,7 +545,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         C: ModelColumn<R::Model>,
     {
         let key = key.to_string();
-        let url = self.record_url::<R>(&key, &format!("/columns/{}", column.name()));
+        let url = self.list_url::<R>(&format!("/{}/columns/{}", key_segment(&key), column.name()));
         let mut body = json!({ "value": value });
         if let Some(version) = self.versions.get(&key) {
             body["version"] = version.clone();
@@ -659,7 +672,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// `query([("values[]", key)])` names.
     #[track_caller]
     pub fn filter_options<R: Resource<U> + Default>(&self, filter: &str) -> TestRequest {
-        self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
+        self.app.get(self.list_url::<R>(&format!("/filters/{filter}/options")))
     }
 
     /// Fetches a page of the related records that the relationship select column of `column` offers,
@@ -671,7 +684,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         C: ModelColumn<R::Model>,
     {
         self.app
-            .get(self.url::<R>(&format!("/columns/{}/options", column.name())))
+            .get(self.list_url::<R>(&format!("/columns/{}/options", column.name())))
     }
 
     /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
@@ -922,7 +935,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: BulkAction<R>,
     {
         let path = format!("/bulk-actions/{}/form-state", A::NAME);
-        TestFormState::new(self.app.post(self.url::<R>(&path)), input, Target::NoRecord)
+        TestFormState::new(self.app.post(self.list_url::<R>(&path)), input, Target::NoRecord)
     }
 
     /// Fetches the options of the select on `field` of the modal of the bulk action `A`, as
@@ -935,7 +948,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: BulkAction<R>,
     {
         let path = format!("/bulk-actions/{}/fields/{}/options", A::NAME, field.into_field_path());
-        self.app.get(self.url::<R>(&path))
+        self.app.get(self.list_url::<R>(&path))
     }
 
     /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its
@@ -1222,11 +1235,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     fn bulk_action<R: Resource<U> + Default, A: ActionName>(&self, body: Value) -> TestRequest {
         let path = format!("/bulk-actions/{}", A::NAME);
-        self.app.post(self.url::<R>(&path)).json(body)
+        self.app.post(self.list_url::<R>(&path)).json(body)
     }
 
     fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        format!("{}/{}/saved-views{path}", self.path, self.slug::<R>())
+        format!("{}/{}/saved-views{path}", self.path, self.list_path::<R>())
     }
 
     pub(super) fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
@@ -1267,8 +1280,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
+    // The list's path under the panel, its lens's when the requests go to one.
+    pub(super) fn list_path<R: Resource<U> + Default>(&self) -> String {
+        let slug = self.slug::<R>();
+        match &self.lens {
+            Some(lens) => lens_path(&slug, lens),
+            None => slug,
+        }
+    }
+
+    fn list_url<R: Resource<U> + Default>(&self, path: &str) -> String {
+        self.url_at(&self.list_path::<R>(), path)
+    }
+
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        let mut url = format!("{}/{}{path}", self.path, self.slug::<R>());
+        self.url_at(&self.slug::<R>(), path)
+    }
+
+    fn url_at(&self, base: &str, path: &str) -> String {
+        let mut url = format!("{}/{base}{path}", self.path);
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);

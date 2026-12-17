@@ -286,7 +286,8 @@ func (pg *resourcePages) viewSlug() string {
 	if parent, _, _, slug := pg.resource.parentRecord(); parent != nil {
 		return parent.Labels().Slug + "/" + slug
 	}
-	return pg.resource.Labels().Slug
+
+	return pg.resource.listPath()
 }
 
 // Each tenant keeps its own views, under the panel's path and the tenant's key.

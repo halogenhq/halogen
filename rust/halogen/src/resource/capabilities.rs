@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -11,9 +12,9 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, ModelQuery,
-    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
-    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, LensSpec,
+    ModelQuery, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions,
+    Reordering, ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, lens_path,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -130,6 +131,13 @@ pub trait Resource<U>: Send + Sync {
         None
     }
 
+    /// The resource with its lens `name` in place of its list: the same records, pages and policy, read
+    /// through the lens's table. None for a name that no lens of it has.
+    fn lens(&self, name: &str) -> Option<Arc<dyn Resource<U>>> {
+        let _ = name;
+        None
+    }
+
     /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
     /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
@@ -143,6 +151,20 @@ pub trait Resource<U>: Send + Sync {
 pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The resource's URL segment, as in `/admin/blog-posts`.
     fn slug(&self) -> &str;
+
+    /// The lens that the resource shows in place of its list (see [`Resource::lens`]), if any.
+    fn lens(&self) -> Option<&LensSpec> {
+        None
+    }
+
+    /// The path of the list under the panel: the [`slug`](Self::slug), or
+    /// `{slug}/lenses/{name}` for a lens, which what the list asks for goes under.
+    fn list_path(&self) -> Cow<'_, str> {
+        match self.lens() {
+            Some(lens) => Cow::Owned(lens_path(self.slug(), lens.name())),
+            None => Cow::Borrowed(self.slug()),
+        }
+    }
 
     /// The names the resource shows for its model.
     fn labels(&self) -> &Labels;
@@ -280,6 +302,11 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
     /// `navigation_active_icon = Icon::FolderOpen` sets it. None by default.
     fn navigation_active_icon(&self) -> Option<Icon> {
         None
+    }
+
+    /// The resource's lenses, which its list's sub-navigation links to, in order. None by default.
+    fn lenses(&self) -> &[LensSpec] {
+        &[]
     }
 
     /// The pages of the sub-navigation of the resource's records, in order. None by default.

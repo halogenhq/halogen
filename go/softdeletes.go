@@ -97,6 +97,17 @@ func (r *resource) trashScope(ctx context.Context, query schema.TableQuery) rows
 	return r.untrashed(q)
 }
 
+// The records that the list starts from. A lens narrows them once more, while a record's own pages and runs keep the
+// resource's scope.
+func (r *resource) listScope(ctx context.Context, query schema.TableQuery) rows.Rows {
+	scoped := r.trashScope(ctx, query)
+	if r.lens == nil || r.lens.query == nil {
+		return scoped
+	}
+
+	return r.lens.query(ctx, scoped)
+}
+
 func (r *resource) deleteRecord(ctx context.Context, record any) error {
 	if r.records != nil {
 		return r.deleteStored(ctx, record)

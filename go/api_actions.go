@@ -470,7 +470,12 @@ func untitle(outcomes []schema.RecordOutcome) {
 
 // selectedKeys resolves a selection to its records' keys, up to the most that a run takes.
 func (c *apiCall) selectedKeys(r *web.Request, action *bind.Action, selected apiSelection) ([]string, error) {
-	most := int(c.resource.declaration().schema.Table.MaxSelectableRecords)
+	asked := url.Values{}
+	if selected.read != nil {
+		asked.Set("read", *selected.read)
+	}
+	list, asked := c.listFor(asked)
+	most := int(list.resource.declaration().schema.Table.MaxSelectableRecords)
 	if isQueued(action) {
 		most = maxQueuedRecords
 	}
@@ -494,25 +499,21 @@ func (c *apiCall) selectedKeys(r *web.Request, action *bind.Action, selected api
 	if c.resource.isStored() {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	asked := url.Values{}
-	if selected.read != nil {
-		asked.Set("read", *selected.read)
-	}
 	if selected.search != nil {
 		asked.Set("search", *selected.search)
 	}
 	for name, value := range selected.filters {
 		filterParams(asked, "filter["+name+"]", value)
 	}
-	seen, err := c.resource.tableFor(r)
+	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	query, _, err := c.clientQuery(seen.list, asked)
+	query, _, err := list.clientQuery(seen.list, asked)
 	if err != nil {
 		return nil, under("selection", err)
 	}
-	keys, fits, err := c.resource.matchingKeys(r, query, selected.except, most)
+	keys, fits, err := list.resource.matchingKeys(r, query, selected.except, most)
 	if err != nil {
 		return nil, err
 	}

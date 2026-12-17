@@ -27,6 +27,7 @@ mod has_many;
 mod infolist;
 pub(crate) mod kind;
 pub(crate) mod labels;
+mod lenses;
 mod lifecycle;
 mod links;
 pub(crate) mod navigation;
@@ -65,6 +66,7 @@ use self::has_many::{has_many_code, has_many_repeaters};
 use self::infolist::Infolist;
 use self::kind::resource_kind;
 use self::labels::resource_labels;
+use self::lenses::Lenses;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
 use self::navigation::Navigation;
@@ -218,6 +220,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     generics::check_generic(declaration)?;
     let form = declaration.required("form", "Form")?;
     let table = declaration.required("table", "Table")?;
+    let lenses = Lenses::of(declaration)?;
+    let tables = &lenses.with_table(table);
     let infolist = Infolist::of(declaration)?;
     let exchange = Exchange::of(declaration)?;
     let (rules, rule_columns) = validation::rules(declaration);
@@ -239,14 +243,14 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         columns: table_columns,
         filters: table_filters,
         ..
-    } = bound_columns(model, table);
+    } = bound_columns(model, tables);
     let ShownColumns {
         columns: shown,
         relations: relation_columns,
-    } = shown_columns(model, table);
+    } = shown_columns(model, tables);
     let relations = relations(&relation_columns, &exchange.export_relations);
     let saving = Saving::of(declaration, &columns, &lifecycle, &version)?;
-    let filters = relation_filters(declaration, table, &table_filters, &relationships);
+    let filters = relation_filters(declaration, tables, &table_filters, &relationships);
     let links = links(&many);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
         return Err(syn::Error::new_spanned(
@@ -387,6 +391,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         children: &children,
         relations: &relations,
         filters: &filters,
+        lenses: &lenses,
         exchange: &exchange,
         infolist: &infolist,
         saving: &saving,
@@ -417,8 +422,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         rules: &rules,
     });
     // What the list reads, with what an import or a relationship column looks a record up by: the form's columns.
-    let read_columns = with_columns(&columns, search_columns(&args, table, &table_columns).into_iter());
-    let read_columns = with_columns(&read_columns, sort_columns(model, table, &table_columns).into_iter());
+    let read_columns = with_columns(&columns, search_columns(&args, tables, &table_columns).into_iter());
+    let read_columns = with_columns(&read_columns, sort_columns(model, tables, &table_columns).into_iter());
     let entries = declaration
         .function("infolist")
         .filter(|_| manager.is_none())

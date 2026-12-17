@@ -363,12 +363,18 @@ func (k *tenantKit[M, U, T]) listedCount(link string) int64 {
 
 func (k *tenantKit[M, U, T]) lists(record otherRecord) {
 	k.t.Helper()
-	for step, link := range map[string]string{
-		"list":                        k.route("index"),
-		"list searched for its title": k.route("index") + "?search=" + url.QueryEscape(record.title),
-	} {
-		if slices.Contains(k.keys(link, step), record.key) {
-			k.t.Fatalf("under another tenant, the %s %s shows the record %s", k.slug, step, record.key)
+	lists := map[string]string{"list": k.route("index")}
+	for _, lens := range k.targets().Lenses {
+		lists[lens+" lens"] = k.route("lenses." + lens + ".index")
+	}
+	for list, link := range lists {
+		for step, link := range map[string]string{
+			list:                             link,
+			list + " searched for its title": link + "?search=" + url.QueryEscape(record.title),
+		} {
+			if slices.Contains(k.keys(link, step), record.key) {
+				k.t.Fatalf("under another tenant, the %s %s shows the record %s", k.slug, step, record.key)
+			}
 		}
 	}
 }

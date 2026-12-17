@@ -592,6 +592,31 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
 }
 
 #[test]
+fn a_lens_withholds_what_its_resources_table_withholds_unless_it_has_the_column() {
+    let mut lens = TableSpec::from(
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .filters((TernaryFilter::new(Post::RATING).name("rated"),)),
+    );
+    lens.withhold_as(&TableSpec::from(rated()));
+    assert!(lens.is_withheld("rating"), "before the user is known");
+    for is_admin in [true, false] {
+        let seen = ready(lens.for_user(Some(&Viewer { is_admin }))).unwrap();
+        assert_eq!(seen.is_withheld("rating"), !is_admin);
+        assert_eq!(seen.to_schema().filters.len(), usize::from(is_admin));
+        assert_eq!(names(&seen.to_schema().columns), [json!("title")]);
+    }
+
+    let mut lens = TableSpec::from(Table::<Post>::new().columns((TextColumn::new(Post::RATING),)));
+    lens.withhold_as(&TableSpec::from(rated()));
+    let writer = ready(lens.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    assert!(
+        !writer.is_withheld("rating"),
+        "the lens shows the column by its own rule"
+    );
+}
+
+#[test]
 fn a_column_that_another_column_shows_isnt_withheld() {
     let table = Table::<Post>::new()
         .columns((

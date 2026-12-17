@@ -411,6 +411,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
             &owning,
             &form,
             &table,
+            &lenses,
         ));
     };
     let scoped_query = lists_itself.then(|| {

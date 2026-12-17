@@ -34,6 +34,22 @@ pub struct Fieldset {
     pub children: Vec<Component>,
 }
 
+impl Default for Fieldset {
+    fn default() -> Self {
+        Self {
+            label: String::new(),
+            columns: Responsive::default(),
+            contained: true,
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
+            visibility: Visibility::default(),
+            inline_label: false,
+            children: Vec::new(),
+        }
+    }
+}
+
 fn contained() -> bool {
     true
 }

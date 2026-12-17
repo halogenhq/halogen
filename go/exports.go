@@ -130,7 +130,7 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if most := r.list.Schema.MaxSelectableRecords; int64(len(body.Keys)) > most || int64(len(body.Except)) > most {
 		return web.Abort(http.StatusUnprocessableEntity)
 	}
-	at, listQuery := r.originAt(req, p), body.Query
+	at, listQuery := r.listOrigin(req, p), body.Query
 	if at.Relation != "" {
 		body.Query = namespacedQuery(body.Query, at.Relation)
 	}
@@ -291,7 +291,7 @@ func (r *resource) exportListing(ctx context.Context, body exportRequest) (bind.
 	}
 	list := table.list
 	query := table.sorted(bind.ParseQuery(body.Query, list))
-	scoped := r.trashScope(ctx, query)
+	scoped := r.listScope(ctx, query)
 	if body.Keys != nil {
 		scoped = scoped.WhereIn(r.routeKey, body.Keys)
 	}
@@ -403,7 +403,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Origin.withoutLocale() != r.originAt(req, p).withoutLocale():
+	case !ok || pending.Origin.withoutLocale() != r.listOrigin(req, p).withoutLocale():
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
@@ -421,9 +421,9 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	headers, protected := sheet.Headers()
-	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req)})
+	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req)})
 
-	return web.StreamDownload(pending.Origin.fileName(r.labels.Slug)+"."+format.Extension(), func(w io.Writer) error {
+	return web.StreamDownload(pending.Origin.fileName()+"."+format.Extension(), func(w io.Writer) error {
 		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
 		defer cancel()
 		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, pending.Request, keys))
@@ -446,7 +446,7 @@ func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
 	if expired := p.expired(req, id); expired != nil {
 		return expired
 	}
-	at := r.originAt(req, p)
+	at := r.listOrigin(req, p)
 	disk, path := r.exportFiles(p).Use(req), at.directory()+"/"+name
 	exists, err := disk.Exists(req, path)
 	if err != nil {
@@ -455,9 +455,9 @@ func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
 	if !exists {
 		return web.Abort(http.StatusNotFound)
 	}
-	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req), File: name})
+	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.listPath(), Actor: auth.ID(req), File: name})
 
-	return web.DiskDownload(disk, path, at.fileName(r.labels.Slug)+"."+extension).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+	return web.DiskDownload(disk, path, at.fileName()+"."+extension).WithHeader("Content-Type", r.export.Formats[format].ContentType())
 }
 
 // ExportsRetention keeps the files of queued exports and imports, the

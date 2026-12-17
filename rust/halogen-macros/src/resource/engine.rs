@@ -173,7 +173,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             }
 
             fn table(&self) -> &::halogen::macro_support::TableSpec {
-                &self.resource.table
+                self.resource.table()
             }
 
             fn model(&self) -> &'static ::halogen::macro_support::ModelFacts {

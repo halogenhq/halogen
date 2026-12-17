@@ -45,7 +45,7 @@ Use `Table.Tabs` to offer three views of the same list. **All** keeps every acce
 
 ::include[../../../go/examples/shop/docs/resources/list-page/tabs/orders.go#resources/list-page/3]{meta='title="admin/orders.go"'}
 
-`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts.
+`NewTab` labels each tab from its name unless `Label` sets another. The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts, and [lenses](lenses.md) for a view with columns or an order of its own.
 
 ## Explain an empty list
 

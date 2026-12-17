@@ -108,7 +108,7 @@ export {
     navigationItems,
     mostUrgentBadge,
 } from './navigation';
-export { recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
+export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';
 export { watchSlowVisits } from './slow-visits';

@@ -50,7 +50,7 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 	} else {
 		query = table.sorted(query)
 		filtered := r.aggregateQueries(req, list.Aggregates)
-		listing, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
+		listing, err := bind.List(req, r.listScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
 		if err != nil {
 			return nil, err
 		}
