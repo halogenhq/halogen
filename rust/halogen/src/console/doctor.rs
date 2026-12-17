@@ -17,6 +17,7 @@ use laravel::config::session::Driver;
 use laravel::config::workflow::StoreConfig;
 use laravel::console::{Console, command};
 use laravel::db;
+use laravel::model::Model;
 use laravel::prelude::*;
 use serde::Serialize;
 
