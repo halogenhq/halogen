@@ -316,6 +316,7 @@ func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]
 			shown[field.Field.Column] = value
 		}
 	}
+	access.HideItems(shown)
 
 	return shown, nil
 }

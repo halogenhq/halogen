@@ -548,6 +548,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().formats_state(name)
     }
 
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        self.inner.schema().computed_entries()
+    }
+
     fn declared(&self) -> schema::Resource {
         let mut declared = self.inner.schema().declared();
         declared

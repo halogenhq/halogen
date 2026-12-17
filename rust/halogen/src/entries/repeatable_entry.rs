@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
-    EntryBase, EntryRelationSpec, EntrySpec, InfolistComponent, InfolistComponentSpec, entry, entry_component,
-    entry_states,
+    EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, entry,
+    entry_component, entry_states,
 };
 use crate::form::IntoComponents;
 use crate::i18n::Label;
@@ -259,7 +259,7 @@ impl RepeatableEntrySpec {
             .collect()
     }
 
-    fn states(&self, items: &dyn Items) -> laravel::Result<Value> {
+    fn states(&self, items: &dyn Items, access: &InfolistAccess) -> laravel::Result<Value> {
         if self.max_items.is_some_and(|max| items.len() > max) {
             return Err(laravel::abort_with(
                 413,
@@ -278,10 +278,27 @@ impl RepeatableEntrySpec {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
-            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes)?;
+            let mut access = access.clone();
+            access.reject(&self.components, &item);
+            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes, &access)?;
             states.push(serde_json::to_value(shown)?);
         }
         Ok(Value::Array(states))
+    }
+
+    // A component that the user may not see takes its column's header along.
+    fn draw(&self, children: Vec<Option<schema::Component>>) -> schema::Component {
+        let columns = self.table.iter().zip(&children).filter(|(_, child)| child.is_some());
+        let table = columns.map(|(column, _)| column.to_schema()).collect();
+        schema::RepeatableEntry {
+            entry: self.entry.to_schema(),
+            columns: self.columns,
+            grid: self.grid,
+            children: children.into_iter().flatten().collect(),
+            table,
+            contained: (!self.contained).then_some(false),
+        }
+        .into()
     }
 }
 
@@ -295,24 +312,43 @@ impl EntrySpec for RepeatableEntrySpec {
     }
 
     fn to_builtin(&self) -> schema::Component {
-        schema::RepeatableEntry {
-            entry: self.entry.to_schema(),
-            columns: self.columns,
-            grid: self.grid,
-            children: self.components.iter().map(|component| component.to_schema()).collect(),
-            table: self.table.iter().map(TableColumn::to_schema).collect(),
-            contained: (!self.contained).then_some(false),
-        }
-        .into()
+        self.draw(
+            self.components
+                .iter()
+                .map(|component| Some(component.to_schema()))
+                .collect(),
+        )
+    }
+
+    fn items(&self) -> &[Box<dyn InfolistComponentSpec>] {
+        &self.components
+    }
+
+    fn to_builtin_for(&self, access: &InfolistAccess) -> schema::Component {
+        self.draw(
+            self.components
+                .iter()
+                .map(|component| component.to_schema_for(access))
+                .collect(),
+        )
     }
 
     fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        self.state_for(record, attributes, &InfolistAccess::default())
+    }
+
+    fn state_for(
+        &self,
+        record: &ErasedRecord<'_>,
+        attributes: &Map<String, Value>,
+        access: &InfolistAccess,
+    ) -> laravel::Result<Value> {
         match &self.source {
-            Source::Relation(_, Some(records)) => self.states(&*records(record)),
+            Source::Relation(_, Some(records)) => self.states(&*records(record), access),
             Source::Relation(_, None) => Ok(Value::Array(Vec::new())),
             Source::Column(items) => {
                 let value = attributes.get(self.entry.name()).cloned().unwrap_or(Value::Null);
-                self.states(&*items(value)?)
+                self.states(&*items(value)?, access)
             }
         }
     }
@@ -501,6 +537,91 @@ mod tests {
         );
         let none = states_of_null(&infolist);
         assert_eq!(none.values["speakers"], json!([]));
+    }
+
+    #[test]
+    fn an_items_entry_keeps_from_the_user_what_its_visibility_hides() {
+        struct Reader {
+            is_admin: bool,
+        }
+        fn admins(reader: &Reader) -> bool {
+            reader.is_admin
+        }
+        const NAME: Column<String, Speaker> = Speaker::NAME;
+        let infolist = Infolist::new().components((RepeatableEntry::new(SPEAKERS)
+            .schema((
+                TextEntry::new(NAME),
+                TextEntry::computed("email", |speaker: &Speaker| format!("{}@example.net", speaker.name))
+                    .visible_for(admins),
+                Section::new("Slot")
+                    .visible_for(admins)
+                    .schema((TextEntry::new(Speaker::MINUTES),)),
+                TextEntry::computed("keynote", |_: &Speaker| true)
+                    .visible_with(|speaker: &Speaker| speaker.minutes > 30),
+            ))
+            .table(["Speaker", "Email", "Slot", "Keynote"].map(TableColumn::new)),));
+        let Value::Object(attributes) =
+            json!({ "speakers": [{ "name": "ann", "minutes": 45 }, { "name": "bo", "minutes": 10 }] })
+        else {
+            unreachable!()
+        };
+        let email = |name: &str| format!("{name}@example.net");
+        for (is_admin, headers, items) in [
+            (
+                true,
+                json!(["Speaker", "Email", "Slot", "Keynote"]),
+                json!([
+                    { "name": "ann", "email": email("ann"), "minutes": 45, "keynote": true },
+                    { "name": "bo", "email": email("bo"), "minutes": 10 },
+                ]),
+            ),
+            (
+                false,
+                json!(["Speaker", "Keynote"]),
+                json!([{ "name": "ann", "keynote": true }, { "name": "bo" }]),
+            ),
+        ] {
+            let access = ready(infolist.spec.access_to(Some(&Reader { is_admin }), &record(&Post))).unwrap();
+            let schema = serde_json::to_value(infolist.spec.to_schema_for(&access)).unwrap();
+            let entry = &schema["components"][0];
+            let labels = |column: &Value| column["label"].clone();
+            let shown: Value = entry["table"].as_array().unwrap().iter().map(labels).collect();
+            assert_eq!(shown, headers);
+            assert_eq!(
+                entry["children"].as_array().unwrap().len(),
+                headers.as_array().unwrap().len(),
+                "no column is left without its cells"
+            );
+            let states = ready(infolist.spec.entry_states(&record(&Post), &attributes, &access)).unwrap();
+            let values = |item: &Value| item["values"].clone();
+            let shown: Value = states.values["speakers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(values)
+                .collect();
+            assert_eq!(shown, items);
+        }
+    }
+
+    #[test]
+    fn two_entries_of_one_list_hide_what_either_hides() {
+        struct Reader;
+        fn nobody(_: &Reader) -> bool {
+            false
+        }
+        let names = || RepeatableEntry::new(SPEAKERS).schema((TextEntry::new(Speaker::NAME).visible_for(nobody),));
+        let minutes = || RepeatableEntry::new(SPEAKERS).schema((TextEntry::new(Speaker::MINUTES).visible_for(nobody),));
+        for infolist in [
+            Infolist::new().components((names(), minutes())),
+            Infolist::new().components((minutes(), names())),
+        ] {
+            let access = ready(infolist.spec.access(Some(&Reader))).unwrap();
+            let schema = serde_json::to_value(infolist.spec.to_schema_for(&access)).unwrap();
+            for entry in schema["components"].as_array().unwrap() {
+                assert_eq!(entry["children"], json!([]));
+            }
+        }
     }
 
     fn states_of_null(infolist: &Infolist<Post>) -> schema::EntryStates {
