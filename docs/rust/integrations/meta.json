@@ -5,6 +5,7 @@
     "access",
     "oauth",
     "enterprise",
+    "resource-access",
     "mcp-server",
     "http-api",
     "assistant",

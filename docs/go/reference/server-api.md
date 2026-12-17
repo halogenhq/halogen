@@ -33,7 +33,7 @@ Each path below is relative to the module. Application code imports these public
 | `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | `New` creates the [activity log](../resources/activity-log.md) over a table, which writes its entries and reads them for the panel's timelines and Activity page |
-| `ai` | What each resource [opens to AI clients](../integrations/mcp-server.md#choose-what-each-resource-opens), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
+| `ai` | What each resource [opens to AI clients](../integrations/resource-access.md), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |

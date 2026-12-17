@@ -3,6 +3,7 @@ title: Serve an MCP server
 description: Give MCP clients access to selected records and actions, protect private fields and require confirmation before destructive operations.
 type: how-to
 related:
+  - integrations/resource-access
   - integrations/access
   - shared/mcp-tools
   - shared/connect-clients
@@ -29,38 +30,11 @@ its MCP server accepts no credential: keep personal access tokens with `.access_
 
 ## Choose what each resource opens
 
-A resource opens its reads to AI clients unless its `fn ai` says otherwise, so review all four before you hand out a credential. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
-
-Declare `fn ai() -> AiAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
-
-::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/mcp-server/3]{meta='title="src/admin/resources/orders.rs"'}
-
-Clients read the orders, delete them and run both shipping actions of `crate::admin::actions`. `without_fields` keeps the order's notes from all of them, an admin's included.
-
-| Method | Effect |
-|---|---|
-| `read()` | Opens discovery, lists, reads and search where the resource has it. |
-| `none()` | Starts with every operation closed. |
-| `create()`, `update()`, `delete()` | Opens each write on its own. |
-| `action::<A>()` | Opens a record action, or an action on the resource as a whole. |
-| `bulk_action::<A>()` | Opens an action on a selection. |
-| `description(..)` | Tells the client when to use the resource. |
-| `without_fields([..])` | Keeps columns from every client, an admin's included. |
-
-The boot check refuses an access that opens an action, a bulk action or a delete that the resource doesn't run.
-
-`Mcp::action::<A>()` on the panel opens an action that belongs to no resource: one page's header action, or a [`PanelAction`](../actions/placing-actions.md) that `Panel::action::<A>()` adds. A client runs it without `resource`, under an `actions` scope over every resource. The action's own `authorize` decides, after the page's for a header action.
+Each resource's `fn ai` decides what clients discover, read, write and run, and what the assistant reaches too. A resource opens its reads unless it says otherwise, so review each one before you hand out a credential. [Choose what each resource opens to AI](resource-access.md) covers its methods, the fields that it keeps from every client, and an action that belongs to no resource, which `Mcp::action::<A>()` opens to clients.
 
 ## Check what the client can read
 
-`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `without_view_page` leaves the page out.
-
-`without_fields` takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
-
-- A foreign key takes its relationship along. Without `user_id`, no client reads that user's name, or searches, filters, sorts or groups by it.
-- A closure may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
-- The value of `record_title_attribute` stands in for the title that `record_title` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
-- A run's outcomes carry no title, queued or not.
+`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `without_view_page` leaves the page out. A field that [`without_fields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries.
 
 In a panel with tenants, a member connects to `/admin/{tenant}/mcp`. A nested resource takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
