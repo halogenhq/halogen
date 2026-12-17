@@ -7,7 +7,8 @@ use crate::Input;
 use crate::action::ActionName;
 use crate::form::FormData;
 use crate::model_column::IntoModelColumns;
-use crate::relation_manager::{ManagesRelation, OwnedBy};
+use crate::relation_manager::OwnedBy;
+use crate::resource::engine::managers::ManagesRelation;
 use crate::resource::{Exposure, InputMapping, ModelResource, Representation};
 
 /// What a resource opens to scripts through the panel's HTTP API, which its `fn api` returns:

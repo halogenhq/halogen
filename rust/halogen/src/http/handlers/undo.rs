@@ -17,7 +17,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
     let restored = Box::pin(undo::restore(&**resource, &user, pending, &related, &mut undone));
-    gathered(resource.identity().transaction(restored)).await?;
+    gathered(resource.actions().transaction(restored)).await?;
     undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())
 }

@@ -57,8 +57,8 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
     } else {
         quote! {
             let page = match page {
-                ::halogen::ResourcePage::Index => ::halogen::RecordLessPage::Index,
-                ::halogen::ResourcePage::Create => ::halogen::RecordLessPage::Create,
+                ::halogen::ResourcePage::Index => ::halogen::macro_support::RecordLessPage::Index,
+                ::halogen::ResourcePage::Create => ::halogen::macro_support::RecordLessPage::Create,
                 ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
                     return ::core::result::Result::Ok(::core::default::Default::default());
                 }

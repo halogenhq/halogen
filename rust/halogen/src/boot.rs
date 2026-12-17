@@ -55,7 +55,7 @@ impl BootChecks {
     pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
         self.slugs
             .push((self.owner(name), resource.identity().slug().to_owned()));
-        self.problems.extend_from_slice(resource.identity().problems());
+        self.problems.extend_from_slice(resource.schema().problems());
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
         self.custom_widgets(name, resource.schema().header_widgets());

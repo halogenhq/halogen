@@ -9,11 +9,12 @@ use crate::ai::Operation;
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::redaction::{redact, redact_user_defaults};
+use crate::resource::ResourceDevelopment;
 use crate::resource::{PageAnswer, PageForm, RecordLessPage};
 use crate::schema::ActionItem;
 use crate::tenancy::Identified;
 use crate::workplace::Workplace;
-use crate::{Exposure, PanelUser, Resource, ResourceDevelopment, i18n, schema};
+use crate::{Exposure, PanelUser, Resource, i18n, schema};
 
 /// A panel as the development server reads it, whatever its users' type.
 pub(crate) trait DevelopmentPanel: Send + Sync {
@@ -189,8 +190,9 @@ impl<U: PanelUser> DevelopmentPanel for AnyPanel<U> {
                 })
                 .collect(),
             resources: self
-                .resources()
-                .filter_map(|resource| Some(self.resource_summary(resource, resource.development()?)))
+                .resources
+                .iter()
+                .filter_map(|resource| Some(self.resource_summary(&**resource, resource.development()?)))
                 .collect(),
         }
     }
@@ -257,11 +259,15 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 
     fn developed(&self, slug: &str) -> Outcome<(&dyn Resource<U>, &dyn ResourceDevelopment<U>)> {
-        let named = || self.resources().filter(|resource| resource.identity().slug() == slug);
+        let named = || {
+            self.resources
+                .iter()
+                .filter(|resource| resource.identity().slug() == slug)
+        };
         named()
             .find(|resource| resource.identity().parent_model().is_none())
             .or_else(|| named().next())
-            .and_then(|resource| Some((resource, resource.development()?)))
+            .and_then(|resource| Some((&**resource, resource.development()?)))
             .ok_or_else(|| {
                 Failure::Refused(format!(
                     "The panel `{}` has no resource `{slug}`. Find one with `list-resources`.",
@@ -302,7 +308,7 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 
     async fn find_user(&self, key: &str) -> laravel::Result<Option<U>> {
-        for development in self.resources().filter_map(|resource| resource.development()) {
+        for development in self.resources.iter().filter_map(|resource| resource.development()) {
             if let Some(user) = development.find_user(key).await? {
                 return Ok(Some(user));
             }

@@ -233,7 +233,7 @@ fn list_navigation<U: PanelUser>(
         label: navigation.navigation_label(),
         icon: navigation.navigation_icon(),
         url: panel.link(&format!("/{}", identity.slug())),
-        is_active: identity.lens().is_none(),
+        is_active: navigation.lens().is_none(),
     };
     let active = identity.list_path();
     Some(
@@ -1238,7 +1238,7 @@ pub(super) async fn option_labels<U: PanelUser>(
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
     let fields = resource.schema().form_fields();
-    for (name, _) in resource.identity().relationships() {
+    for (name, _) in resource.schema().relationships() {
         // A field that the user may not see has no value in the record.
         let Some(value) = record.get(name) else {
             continue;

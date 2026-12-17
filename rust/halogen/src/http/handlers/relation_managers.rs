@@ -22,10 +22,10 @@ use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
-    BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
-    scoped_query,
+    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name, scoped_query,
 };
 use crate::resource::decisions::ReadRecord;
+use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
@@ -676,12 +676,7 @@ pub(crate) mod field_options {
             let found = related.reads().record_options(&user, &options).await?;
             return Ok(Json(found.into_items()));
         }
-        if !manager
-            .identity()
-            .relationships()
-            .iter()
-            .any(|(name, _)| *name == field)
-        {
+        if !manager.schema().relationships().iter().any(|(name, _)| *name == field) {
             return match manager
                 .reads()
                 .dependent_options(&field, OptionsQuery::of(&request).parent)

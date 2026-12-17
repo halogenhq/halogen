@@ -189,7 +189,7 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
     Ok(json!({
         "resource": resource.identity().slug(),
         "label": resource.navigation().navigation_label(),
-        "recordLabel": resource.identity().labels().model_label.text(),
+        "recordLabel": resource.identity().model_label(),
         "description": exposure.description(),
         "key": declared.record_route_key_name,
         "titleAttribute": declared.record_title_attribute,
