@@ -51,20 +51,12 @@ func (p *panel) assistantProblems() []error {
 }
 
 // assistantProp is what the pages tell a user who may open the assistant, whose conversations answer under path, the
-// panel's or its tenant's. An ability that fails hides it, and is reported.
+// panel's or its tenant's: nothing where its routes answer 404, as without a provider or while impersonating.
 func (p *panel) assistantProp(r *web.Request, path string) *schema.AssistantPanel {
-	settings := p.ai.assistant
-	if settings == nil {
+	if p.assistantServes(r) != nil {
 		return nil
 	}
-	if settings.VisibleFor != nil {
-		if err := settings.VisibleFor(r); err != nil {
-			if web.StatusOf(err) >= 500 {
-				r.Report(err)
-			}
-			return nil
-		}
-	}
+	settings := p.ai.assistant
 	shown := &schema.AssistantPanel{ConversationsURL: path + "/assistant/conversations"}
 	if p.ai.screens != nil {
 		shown.ScreensURL = new(path + "/screens")

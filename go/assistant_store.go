@@ -32,9 +32,10 @@ type ConversationStore interface {
 	// Delete removes the user's conversation id in the place with its
 	// messages, and reports whether they had it.
 	Delete(ctx context.Context, user, place, id string) (bool, error)
-	// Prune deletes the conversations whose last message is older than
-	// before, with their messages, and returns how many.
-	Prune(ctx context.Context, before time.Time) (int64, error)
+	// Prune deletes the conversations of the panel at path whose last
+	// message is older than before, with their messages, and returns how
+	// many. With tenants, each tenant's place of the panel goes too.
+	Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error)
 	// Open starts the user's conversation in the place, titled title, with
 	// the user's message of parts and the answer that runs.
 	Open(ctx context.Context, user, place, title string, parts jsontext.Value) (assistant.Opened, error)

@@ -227,12 +227,19 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
-// Prune deletes the conversations whose last message is older than before,
-// with their messages, and returns how many.
-func (c *Conversations) Prune(ctx context.Context, before time.Time) (int64, error) {
+// Prune deletes the conversations of the panel at path whose last message is
+// older than before, with their messages, and returns how many. With
+// tenants, the conversations of each of the panel's tenants go too.
+func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		old := db.Table(c.conversations).Where("last_message_at", "<", before)
+		old := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
+			q = q.WhereEq("panel", path)
+			if tenants {
+				q = q.OrWhere("panel", "like", path+"/%")
+			}
+			return q
+		})
 		ids, err := old.Pluck[string](ctx, "id")
 		if err != nil || len(ids) == 0 {
 			return err
@@ -371,17 +378,12 @@ func (c *Conversations) insertMessages(ctx context.Context, opened Opened, posit
 // Message returns the message id of the conversation conversation, which the
 // caller found as its owner's.
 func (c *Conversations) Message(ctx context.Context, conversation, id string) (StoredMessage, bool, error) {
-	messages, err := c.Messages(ctx, conversation)
-	if err != nil {
+	rows, err := db.Table(c.messages).WhereEq("conversation_id", conversation).WhereEq("id", id).Limit(1).Get[messageRow](ctx)
+	if err != nil || len(rows) == 0 {
 		return StoredMessage{}, false, err
 	}
-	for _, message := range messages {
-		if message.ID == id {
-			return message, true, nil
-		}
-	}
 
-	return StoredMessage{}, false, nil
+	return rows[0].stored(ctx), true, nil
 }
 
 // Written is what a run keeps of its answer.
