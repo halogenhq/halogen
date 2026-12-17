@@ -43,7 +43,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 ## Test a plugin crate
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) can use `FixtureUser`. If you require your own user trait, implement it for that fixture inside the crate under `src/`. Rust's orphan rule prevents an integration test from implementing a foreign trait for a foreign type.
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) can use `FixtureUser`. If you require your own user trait, implement it for that fixture inside the crate under `src/`. Rust's orphan rule prevents an integration test from implementing a foreign trait for a foreign type. The fixture derives `Serialize` and `Deserialize`, so a resource whose queued work carries the user runs its jobs with it.
 
 Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns an `ApplicationBuilder` from `plugin_app`. The `create` function builds the application for `#[laravel::test(app = create)]`.
 

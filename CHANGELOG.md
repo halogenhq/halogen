@@ -72,6 +72,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A related value checks its whole value beside the field's rules and the record that an edit changes, none on create, so that it refuses an item that another record holds: `check(record, value, check)` in Rust, and `form.RelatedChecker[M, V]` in Go, whose `Check` finds the field's uploads as Rust's does. Both editions check an upload against the field's rules again at the save, and a precognitive request gets a check's errors of the fields that it asks about alone.
 - A custom component's props hold a catalog's label for the words that the component shows itself, which it receives in the request's locale, with the `:name` placeholders for it to fill: `halogen::i18n::Label` serializes as its text in Rust, and an `i18n.Label` encodes as its message in Go. The panel serializes a custom field's, column's, entry's, filter's and layout's props as it builds each request's schema, and a render hook's computed props in the request.
 - `FieldPath::related_value` in `halogen::testing` names the field of a related value, for a form's assertions and its uploads.
+- `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
 
 ### Changed
 
