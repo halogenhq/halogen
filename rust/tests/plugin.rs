@@ -270,8 +270,11 @@ async fn an_archive_that_became_the_newest_since_the_list_was_read_stays(app: Ap
     app.halogen::<FixtureUser>()
         .call_action::<Backups, DeleteAction>(key(OLD), ())
         .acting_as(&ada())
+        .from("/admin/backups")
+        .follow_redirects()
         .await
-        .assert_status(409);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "It is the newest archive of its destination.");
     assert!(disk.exists(&format!("shop/{OLD}")).await?);
     Ok(())
 }

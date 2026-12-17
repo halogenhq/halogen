@@ -3,6 +3,7 @@ package backup_test
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -146,7 +147,11 @@ func cards[W any](t *testing.T, client *laraveltest.Client) []schema.Stat {
 // description.
 func assertCard(t *testing.T, card schema.Stat, value string, texts ...string) {
 	t.Helper()
-	if got := fmt.Sprint(card.Value); got != value {
+	var shown any
+	if err := json.Unmarshal(card.Value, &shown); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(shown); got != value {
 		t.Errorf("the card %s has the value %s, not %s", card.Label, got, value)
 	}
 	for _, text := range texts {
@@ -226,13 +231,14 @@ func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 	if err := storage.Use("backups").Delete(client.Context(), "shop/"+newer); err != nil {
 		t.Fatal(err)
 	}
-	halogentest.CallAction(client.ActingAs(&ada).Client, record(older), "delete", nil).AssertConflict()
+	ran := halogentest.CallAction(client.ActingAs(&ada).From("/admin/backups").Client, record(older), "delete", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusDanger, "It is the newest archive of its destination.")
 	if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+older); err != nil || !exists {
 		t.Errorf("the archive is there: %t, %v", exists, err)
 	}
 }
 
-func TestBackUpNowIsQueuedOnceAndFollowedToItsEnd(t *testing.T) {
+func TestBackUpNowIsQueuedOnce(t *testing.T) {
 	client := newApp(t)
 	halogentest.CallResourceAction(client.ActingAs(&bao).Client, "/admin/backups", "back-up-now", nil).AssertForbidden()
 	fake := queuetest.New(client)
@@ -241,7 +247,10 @@ func TestBackUpNowIsQueuedOnceAndFollowedToItsEnd(t *testing.T) {
 	}
 	fake.AssertPushedTimes[backup.MakeBackup](1)
 	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Waiting for a worker", "Started by Ada")
+}
 
+func TestABackupIsFollowedToItsEnd(t *testing.T) {
+	client := newApp(t)
 	if err := queue.DispatchSync(client.Context(), backup.MakeBackup{By: "Ada"}); err != nil {
 		t.Fatal(err)
 	}
