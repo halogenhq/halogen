@@ -1,28 +1,34 @@
 //! The Settings plugin conforms to the panel's plugin contract, and in an application of its own it keeps
 //! a group's values typed, its secrets encrypted and out of every read, and each tenant's apart. A page
-//! over its store merges a save that another overtook. The tests run on SQLite, or on the database that
-//! `DATABASE_URL` names.
+//! over its store reads the row, whatever the cache keeps, and merges a save that another overtook. The
+//! tests run on SQLite, or on the database that `DATABASE_URL` names.
 
 use halogen::form::{Form, Secret, TextInput};
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
-use halogen::{Input, Panel, any_user};
+use halogen::{HasTenants, Input, Panel, Tenant, any_user};
 use halogen_react::React;
-use halogen_settings::{Settings, SettingsPlugin, Store};
+use halogen_settings::{Group, Settings, Store, TenantStore};
 use laravel::Application;
 use laravel::auth::policy;
 use laravel::cache;
 use laravel::db::{self, col, values};
+use laravel::model::model;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+laravel::db::migrations!(fn fixtures = "tests/migrations");
+
 const KEY: &str = "sk_live_stored";
+const SIGNING_SECRET: &str = "whsec_stored";
+const CACHED: &str = "halogen-settings:payments:";
 
 #[derive(Debug, Clone, PartialEq, Input, Serialize, Deserialize)]
 pub struct Payments {
     provider: String,
     retries: i64,
     api_key: Secret,
+    webhook: Webhook,
 }
 
 impl Default for Payments {
@@ -31,12 +37,55 @@ impl Default for Payments {
             provider: "stripe".to_owned(),
             retries: 3,
             api_key: Secret::default(),
+            webhook: Webhook::default(),
         }
     }
 }
 
-impl Settings for Payments {
-    const GROUP: &'static str = "payments";
+impl Group for Payments {
+    const NAME: &'static str = "payments";
+}
+
+/// Where the provider calls back, which no page field edits.
+#[derive(Debug, Clone, PartialEq, Input, Serialize, Deserialize)]
+pub struct Webhook {
+    url: String,
+    signing_secret: Secret,
+    timeout: i64,
+}
+
+impl Default for Webhook {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            signing_secret: Secret::default(),
+            timeout: 10,
+        }
+    }
+}
+
+/// The tenant of the panel with teams.
+#[model(route_key = "slug")]
+pub struct Team {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+}
+
+impl Tenant for Team {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl HasTenants<Team> for FixtureUser {
+    async fn tenants(&self) -> laravel::Result<Vec<Team>> {
+        Team::query().order_by(Team::id.asc()).get().await
+    }
+
+    async fn can_access_tenant(&self, _team: &Team) -> laravel::Result<bool> {
+        Ok(true)
+    }
 }
 
 pub struct PaymentsPolicy;
@@ -48,23 +97,51 @@ impl PaymentsPolicy {
     }
 }
 
+fn form(form: Form<Payments>) -> Form<Payments> {
+    form.components((
+        TextInput::new(Payments::provider).required(),
+        TextInput::new(Payments::retries),
+        TextInput::new(Payments::api_key),
+    ))
+}
+
 #[halogen::page(policy = PaymentsPolicy::view, user = FixtureUser, store = Store<Payments>)]
 impl halogen::Page for PaymentsPage {
     fn components(form: Form<Payments>) -> Form<Payments> {
-        form.components((
-            TextInput::new(Payments::provider).required(),
-            TextInput::new(Payments::retries),
-            TextInput::new(Payments::api_key),
-        ))
+        self::form(form)
     }
 }
 
+#[halogen::page(policy = PaymentsPolicy::view, user = FixtureUser, store = TenantStore::<Payments, Team>)]
+impl halogen::Page for TeamPaymentsPage {
+    fn components(form: Form<Payments>) -> Form<Payments> {
+        self::form(form)
+    }
+}
+
+/// A panel without tenants, where the tenant's page has none to read its group under.
 fn create() -> Application {
-    let panel = Panel::new(any_user::<FixtureUser>)
-        .renderer::<React>()
-        .plugin::<SettingsPlugin>()
-        .page::<PaymentsPage>();
-    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel);
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .plugin::<Settings>()
+            .page::<PaymentsPage>()
+            .page::<TeamPaymentsPage>(),
+    )
+}
+
+fn create_with_teams() -> Application {
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .tenant::<Team>()
+            .plugin::<Settings>()
+            .page::<TeamPaymentsPage>(),
+    )
+}
+
+fn application(panel: Panel<FixtureUser>) -> Application {
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(fixtures());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
@@ -92,13 +169,23 @@ async fn payload(tenant: &str) -> laravel::Result<String> {
     Ok(payload.unwrap_or_default())
 }
 
+async fn teams() -> laravel::Result<(Team, Team)> {
+    for (id, name, slug) in [(1, "The Forge", "forge"), (2, "The Anvil", "anvil")] {
+        db::table("teams")
+            .insert(values! { id: id, name: name, slug: slug })
+            .await?;
+    }
+    let mut teams = Team::query().order_by(Team::id.asc()).get().await?.into_iter();
+    Ok((teams.next().expect("The Forge"), teams.next().expect("The Anvil")))
+}
+
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(SettingsPlugin);
+    assert_plugin_conforms::<FixtureUser, React>(Settings);
 }
 
 #[laravel::test(app = create)]
-async fn a_group_is_typed_and_its_secret_is_encrypted_in_the_table_and_the_cache(
+async fn a_group_is_typed_and_its_secrets_are_encrypted_in_the_table_and_the_cache(
     _app: Application,
 ) -> laravel::Result<()> {
     assert_eq!(Payments::load().await?, Payments::default());
@@ -107,21 +194,28 @@ async fn a_group_is_typed_and_its_secret_is_encrypted_in_the_table_and_the_cache
         provider: "adyen".to_owned(),
         retries: 5,
         api_key: Secret::new(KEY),
+        webhook: Webhook {
+            url: "https://example.com/hook".to_owned(),
+            signing_secret: Secret::new(SIGNING_SECRET),
+            timeout: 30,
+        },
     };
     saved.save().await?;
     assert_eq!(Payments::load().await?, saved);
 
     let stored = payload("").await?;
-    assert!(stored.contains("adyen") && !stored.contains(KEY), "{stored}");
-    let cached: Value = cache::get("halogen-settings:payments:")
-        .await?
-        .expect("the cached group");
-    assert!(!cached.to_string().contains(KEY), "{cached}");
+    assert!(stored.contains("adyen"), "{stored}");
+    assert!(!stored.contains(KEY) && !stored.contains(SIGNING_SECRET), "{stored}");
+    let cached: Value = cache::get(CACHED).await?.expect("the cached group");
+    assert!(
+        !cached.to_string().contains(KEY) && !cached.to_string().contains(SIGNING_SECRET),
+        "{cached}"
+    );
     Ok(())
 }
 
 #[laravel::test(app = create)]
-async fn a_field_that_the_row_lacks_takes_its_default_and_an_undeclared_value_stays(
+async fn a_field_that_the_row_lacks_takes_its_default_at_any_depth_and_an_undeclared_value_stays(
     _app: Application,
 ) -> laravel::Result<()> {
     let now = laravel::now().timestamp();
@@ -129,7 +223,7 @@ async fn a_field_that_the_row_lacks_takes_its_default_and_an_undeclared_value_st
         .insert(values! {
             name: "payments",
             tenant: "",
-            payload: r#"{"provider":"adyen","webhook":"https://example.com/hook"}"#,
+            payload: r#"{"provider":"adyen","webhook":{"url":"https://example.com/hook"},"region":"eu"}"#,
             revision: 1,
             created_at: now,
             updated_at: now,
@@ -137,9 +231,19 @@ async fn a_field_that_the_row_lacks_takes_its_default_and_an_undeclared_value_st
         .await?;
 
     let loaded = Payments::load().await?;
-    assert_eq!((loaded.provider.as_str(), loaded.retries), ("adyen", 3));
+    assert_eq!(
+        loaded,
+        Payments {
+            provider: "adyen".to_owned(),
+            webhook: Webhook {
+                url: "https://example.com/hook".to_owned(),
+                ..Webhook::default()
+            },
+            ..Payments::default()
+        }
+    );
     loaded.save().await?;
-    assert!(payload("").await?.contains("https://example.com/hook"));
+    assert!(payload("").await?.contains(r#""region":"eu""#));
     Ok(())
 }
 
@@ -153,6 +257,31 @@ async fn each_tenant_has_a_group_of_its_own(_app: Application) -> laravel::Resul
     assert_eq!(Payments::load_tenant(1).await?, forge);
     assert_eq!(Payments::load_tenant(2).await?, Payments::default());
     assert_eq!(Payments::load().await?, Payments::default());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_save_that_rolls_back_leaves_the_row_and_the_cache_alone(_app: Application) -> laravel::Result<()> {
+    let kept = Payments {
+        provider: "adyen".to_owned(),
+        ..Payments::default()
+    };
+    kept.save().await?;
+    let rolled_back = db::transaction(async |_| {
+        Payments {
+            provider: "braintree".to_owned(),
+            ..Payments::default()
+        }
+        .save()
+        .await?;
+        Err::<(), _>(laravel::Error::msg("the request failed after the save"))
+    })
+    .await;
+
+    assert!(rolled_back.is_err());
+    assert_eq!(Payments::load().await?, kept, "the cache");
+    cache::forget(CACHED).await?;
+    assert_eq!(Payments::load().await?, kept, "the row");
     Ok(())
 }
 
@@ -199,5 +328,117 @@ async fn the_page_keeps_the_secret_out_and_merges_a_save_that_another_overtook(
         json!(late.page().flash["conflict"]["theirs"].get("api_key")),
         json!(null)
     );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_page_reads_the_row_whatever_the_cache_keeps(app: Application) -> laravel::Result<()> {
+    let old = Payments {
+        api_key: Secret::new("sk_live_old"),
+        ..Payments::default()
+    };
+    old.save().await?;
+    Payments::load().await?;
+    // A write that the cache missed, as a failed put after the commit, or two saves' puts out of order, leave
+    // the cache behind the row.
+    let rotated = json!({
+        "provider": "adyen",
+        "retries": 3,
+        "api_key": laravel::crypt::encrypt_string(KEY)?,
+        "webhook": { "url": "https://example.com/hook" },
+    });
+    db::table("halogen_settings")
+        .filter(col("name").eq("payments"))
+        .update(values! { payload: rotated.to_string(), revision: 2 })
+        .await?;
+    assert_eq!(Payments::load().await?, old);
+
+    let url = app.halogen().page_url::<PaymentsPage>();
+    let opened = app.halogen().page::<PaymentsPage>().acting_as(&ada()).await;
+    opened.assert_ok();
+    let page = opened.assert_halogen();
+    page.equals("record.provider", "adyen");
+    let version = page
+        .prop("record.version")
+        .cloned()
+        .expect("the page's record has a version");
+    app.halogen()
+        .submit::<PaymentsPage>(payments("adyen", "").version(version))
+        .acting_as(&ada())
+        .from(&url)
+        .await
+        .assert_redirect_to(&url);
+
+    cache::forget(CACHED).await?;
+    assert_eq!(
+        Payments::load().await?,
+        Payments {
+            provider: "adyen".to_owned(),
+            api_key: Secret::new(KEY),
+            webhook: Webhook {
+                url: "https://example.com/hook".to_owned(),
+                ..Webhook::default()
+            },
+            ..Payments::default()
+        }
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create_with_teams)]
+async fn the_tenants_page_edits_the_group_of_its_tenant_alone(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = teams().await?;
+    let url = app.halogen().tenant(&forge).page_url::<TeamPaymentsPage>();
+    let opened = app
+        .halogen()
+        .tenant(&forge)
+        .page::<TeamPaymentsPage>()
+        .acting_as(&ada())
+        .await;
+    opened.assert_ok();
+    let page = opened.assert_halogen();
+    page.equals("record.provider", "stripe");
+    let version = page
+        .prop("record.version")
+        .cloned()
+        .expect("the page's record has a version");
+    app.halogen()
+        .tenant(&forge)
+        .submit::<TeamPaymentsPage>(payments("adyen", KEY).version(version))
+        .acting_as(&ada())
+        .from(&url)
+        .await
+        .assert_redirect_to(&url);
+
+    let saved = Payments::load_tenant(forge.id).await?;
+    assert_eq!((saved.provider.as_str(), saved.api_key.expose()), ("adyen", KEY));
+    let other = app
+        .halogen()
+        .tenant(&anvil)
+        .page::<TeamPaymentsPage>()
+        .acting_as(&ada())
+        .await;
+    other.assert_ok();
+    other.assert_halogen().equals("record.provider", "stripe");
+    assert_eq!(Payments::load_tenant(anvil.id).await?, Payments::default());
+    assert_eq!(Payments::load().await?, Payments::default());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_tenants_page_without_a_tenant_reads_and_writes_no_group(app: Application) -> laravel::Result<()> {
+    let url = app.halogen().page_url::<TeamPaymentsPage>();
+    app.halogen()
+        .page::<TeamPaymentsPage>()
+        .acting_as(&ada())
+        .await
+        .assert_internal_server_error();
+    app.halogen()
+        .submit::<TeamPaymentsPage>(payments("adyen", KEY))
+        .acting_as(&ada())
+        .from(&url)
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(db::table("halogen_settings").count().await?, 0);
     Ok(())
 }

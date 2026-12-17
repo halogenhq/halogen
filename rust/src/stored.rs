@@ -6,12 +6,11 @@ use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::Settings;
+use crate::Group;
 
 const TABLE: &str = "halogen_settings";
 
 /// Whose group a row holds: the application's, or a tenant's by its key.
-#[derive(Clone)]
 pub(crate) struct Scope(String);
 
 impl Scope {
@@ -34,7 +33,7 @@ impl Scope {
 
 /// A group as its row holds it, and as the cache keeps it: its JSON, with its secrets encrypted, and the
 /// number of saves that wrote it.
-#[derive(Clone, Serialize, Deserialize, FromRow)]
+#[derive(Serialize, Deserialize, FromRow)]
 struct Row {
     payload: String,
     revision: i64,
@@ -65,32 +64,53 @@ async fn read(name: &str, scope: &Scope, locked: bool) -> laravel::Result<Option
     query.first::<Row>().await
 }
 
-async fn cached(name: &str, scope: &Scope) -> laravel::Result<Row> {
+/// The group as the cache keeps it, which a missing entry fills from the row.
+pub(crate) async fn load<S: Group>(scope: Scope) -> laravel::Result<S> {
     let cache = cache::memo()?;
-    let key = cache_key(name, scope);
-    if let Some(row) = cache.get::<Row>(&key).await? {
-        return Ok(row);
-    }
-    let row = read(name, scope, false).await?.unwrap_or_else(Row::empty);
-    // `add` keeps what a save put after this read began, where `put` would bring the old values back.
-    cache.add(&key, &row, 1.days()).await?;
-    Ok(row)
+    let key = cache_key(S::NAME, &scope);
+    let row = match cache.get::<Row>(&key).await? {
+        Some(row) => row,
+        None => {
+            let row = read(S::NAME, &scope, false).await?.unwrap_or_else(Row::empty);
+            // `add` keeps what a save put after this read began, where `put` would bring the old values back.
+            cache.add(&key, &row, 1.days()).await?;
+            row
+        }
+    };
+    decode(&row)
 }
 
-pub(crate) async fn load<S: Settings>(name: &'static str, scope: Scope) -> laravel::Result<S> {
-    let row = cached(name, &scope).await?;
+/// The group as its row holds it, whatever the cache keeps.
+pub(crate) async fn mount<S: Group>(scope: Scope) -> laravel::Result<S> {
+    decode(&read(S::NAME, &scope, false).await?.unwrap_or_else(Row::empty))
+}
+
+fn decode<S: Group>(row: &Row) -> laravel::Result<S> {
     let mut stored: Value = serde_json::from_str(&row.payload)?;
     walk(&mut stored, S::json_schema().as_value(), &mut |secret| {
         let text = secret.as_str().unwrap_or_default();
         *secret = Value::String(laravel::crypt::decrypt_string(text)?);
         Ok(())
     })?;
-    let mut group = object(serde_json::to_value(S::default())?)?;
-    group.extend(object(stored)?);
-    Ok(serde_json::from_value(Value::Object(group))?)
+    let mut group = serde_json::to_value(S::default())?;
+    merge(&mut group, stored);
+    Ok(serde_json::from_value(group)?)
 }
 
-pub(crate) async fn save<S: Settings>(name: &'static str, scope: Scope, group: &S) -> laravel::Result<()> {
+/// Lays `stored` over `defaults` object by object, so that a field that the row lacks keeps its default at
+/// any depth.
+fn merge(defaults: &mut Value, stored: Value) {
+    match (defaults, stored) {
+        (Value::Object(defaults), Value::Object(stored)) => {
+            for (name, value) in stored {
+                merge(defaults.entry(name).or_insert(Value::Null), value);
+            }
+        }
+        (defaults, stored) => *defaults = stored,
+    }
+}
+
+pub(crate) async fn save<S: Group>(scope: Scope, group: &S) -> laravel::Result<()> {
     let mut values = serde_json::to_value(group)?;
     walk(&mut values, S::json_schema().as_value(), &mut |secret| {
         let text = secret.as_str().unwrap_or_default();
@@ -99,7 +119,7 @@ pub(crate) async fn save<S: Settings>(name: &'static str, scope: Scope, group: &
     })?;
     let values = object(values)?;
     let row = db::transaction(async |_| {
-        let current = read(name, &scope, true).await?;
+        let current = read(S::NAME, &scope, true).await?;
         let mut payload = match &current {
             Some(row) => object(serde_json::from_str(&row.payload)?)?,
             None => Map::new(),
@@ -112,7 +132,7 @@ pub(crate) async fn save<S: Settings>(name: &'static str, scope: Scope, group: &
         };
         let now = laravel::now().timestamp();
         if current.is_some() {
-            query(name, &scope)
+            query(S::NAME, &scope)
                 .update(db::values! {
                     payload: row.payload.clone(),
                     revision: row.revision,
@@ -122,7 +142,7 @@ pub(crate) async fn save<S: Settings>(name: &'static str, scope: Scope, group: &
         } else {
             db::table(TABLE)
                 .insert(db::values! {
-                    name: name,
+                    name: S::NAME,
                     tenant: scope.0.clone(),
                     payload: row.payload.clone(),
                     revision: row.revision,
@@ -134,20 +154,32 @@ pub(crate) async fn save<S: Settings>(name: &'static str, scope: Scope, group: &
         Ok(row)
     })
     .await?;
-    let key = cache_key(name, &scope);
-    db::after_commit(move || async move { cache::memo()?.put(&key, &row, 1.days()).await }).await
+    let key = cache_key(S::NAME, &scope);
+    db::after_commit(move || async move {
+        // The save has committed, and a page reads the row, so a cache that refuses the group is reported rather
+        // than failing the save.
+        if let Err(error) = put(&key, &row).await {
+            laravel::report(error);
+        }
+        Ok(())
+    })
+    .await
+}
+
+async fn put(key: &str, row: &Row) -> laravel::Result<()> {
+    cache::memo()?.put(key, row, 1.days()).await
 }
 
 /// The group's revision, read with its row locked, which the first read inserts so that a save has a row to
 /// lock too.
-pub(crate) async fn version(name: &'static str, scope: Scope) -> laravel::Result<Option<String>> {
-    if let Some(row) = read(name, &scope, true).await? {
+pub(crate) async fn version<S: Group>(scope: Scope) -> laravel::Result<Option<String>> {
+    if let Some(row) = read(S::NAME, &scope, true).await? {
         return Ok(Some(row.revision.to_string()));
     }
     let now = laravel::now().timestamp();
     db::table(TABLE)
         .insert_or_ignore(db::values! {
-            name: name,
+            name: S::NAME,
             tenant: scope.0.clone(),
             payload: "{}",
             revision: 0,
@@ -155,12 +187,12 @@ pub(crate) async fn version(name: &'static str, scope: Scope) -> laravel::Result
             updated_at: now,
         })
         .await?;
-    let row = read(name, &scope, true).await?.unwrap_or_else(Row::empty);
+    let row = read(S::NAME, &scope, true).await?.unwrap_or_else(Row::empty);
     Ok(Some(row.revision.to_string()))
 }
 
 /// Calls `secret` on each value of `value` that `schema` says no read returns, a `Secret`'s, through the
-/// objects and lists around it.
+/// objects, maps and lists around it.
 fn walk(
     value: &mut Value,
     schema: &Value,
@@ -172,9 +204,11 @@ fn walk(
     if schema.get("writeOnly") == Some(&Value::Bool(true)) {
         return secret(value);
     }
-    if let (Value::Object(values), Some(Value::Object(properties))) = (&mut *value, schema.get("properties")) {
-        for (name, schema) in properties {
-            if let Some(value) = values.get_mut(name) {
+    if let Value::Object(values) = &mut *value {
+        let properties = schema.get("properties").and_then(Value::as_object);
+        let others = schema.get("additionalProperties").filter(|schema| schema.is_object());
+        for (name, value) in values {
+            if let Some(schema) = properties.and_then(|properties| properties.get(name)).or(others) {
                 walk(value, schema, secret)?;
             }
         }
