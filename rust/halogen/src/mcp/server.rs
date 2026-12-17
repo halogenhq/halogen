@@ -14,10 +14,10 @@ use tracing::Instrument;
 
 use super::context::Round;
 use super::tasks;
-use super::tools::{self, Failure, Tool, ToolError};
+use super::tools::{self, Failure, ToolError};
 use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
-use crate::ai::{AiCaller, ResourceScope};
+use crate::ai::{AiCaller, ResourceScope, Tool};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::panel::AnyPanel;
 

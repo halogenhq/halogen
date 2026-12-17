@@ -5,13 +5,13 @@ use crate::action::ActionName;
 use crate::model_column::IntoModelColumns;
 use crate::resource::{Exposure, ModelResource};
 
-/// What a resource opens to AI clients through the panel's MCP server, which its `fn mcp` returns:
-/// its reads by default, as when it declares none (D49), each write and action as it opens them, and
-/// never the fields it keeps out.
+/// What a resource opens to AI, such as the clients of the panel's MCP server, which its `fn ai`
+/// returns: its reads by default, as when it declares none (D49), each write and action as it opens
+/// them, and never the fields it keeps out.
 ///
 /// ```ignore
-/// fn mcp() -> McpAccess<Self> {
-///     McpAccess::read()
+/// fn ai() -> AiAccess<Self> {
+///     AiAccess::read()
 ///         .description("The magazine's posts, from pitch to publication.")
 ///         .update()
 ///         .action::<Publish>()
@@ -22,12 +22,12 @@ use crate::resource::{Exposure, ModelResource};
 /// The credential's scopes and the user's policies narrow what it opens, and never the other way
 /// round (see [`ai::can`](crate::ai::can)). An action or a bulk action that the resource doesn't
 /// run fails the panel's boot, naming both.
-pub struct McpAccess<R> {
+pub struct AiAccess<R> {
     exposure: Exposure,
     resource: PhantomData<fn() -> R>,
 }
 
-impl<R: ModelResource> McpAccess<R> {
+impl<R: ModelResource> AiAccess<R> {
     fn of(exposure: Exposure) -> Self {
         Self {
             exposure,
@@ -41,8 +41,8 @@ impl<R: ModelResource> McpAccess<R> {
         Self::of(Exposure::read())
     }
 
-    /// Nothing at all: the resource stays out of what the server describes, and its records out of
-    /// every tool.
+    /// Nothing at all: the resource stays out of what the tools describe, and its records out of every
+    /// answer.
     pub fn none() -> Self {
         Self::of(Exposure::none())
     }
@@ -98,14 +98,14 @@ impl<R: ModelResource> McpAccess<R> {
     }
 }
 
-impl<R> From<McpAccess<R>> for Exposure {
-    fn from(access: McpAccess<R>) -> Self {
+impl<R> From<AiAccess<R>> for Exposure {
+    fn from(access: AiAccess<R>) -> Self {
         access.exposure
     }
 }
 
-impl<R> fmt::Debug for McpAccess<R> {
+impl<R> fmt::Debug for AiAccess<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("McpAccess").field(&self.exposure).finish()
+        f.debug_tuple("AiAccess").field(&self.exposure).finish()
     }
 }

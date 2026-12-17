@@ -15,9 +15,9 @@ import (
 	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -48,7 +48,7 @@ func Issues() *Resource[models.Issue] {
 		}).
 		// An editor has an AI client send the issue they approved and follows
 		// the send to the end.
-		MCP(func(*models.Issue) *mcp.Access { return mcp.NewReadAccess().Action[SendIssue]() }).
+		AI(func(*models.Issue) *ai.Access { return ai.NewReadAccess().Action[SendIssue]() }).
 		// The newsletter's scheduler sends the week's issue at its time, and
 		// follows the send at its run.
 		API(func(*models.Issue) *api.Access { return api.NewReadAccess().Action[SendIssue]() }).

@@ -161,8 +161,8 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub cluster: Option<ClusterInfo>,
     /// The pages that the resource has besides its list.
     pub pages: StorePages,
-    /// What the resource opens to the panel's MCP server, which its `fn mcp` declares.
-    pub mcp: Exposure,
+    /// What the resource opens to AI, which its `fn ai` declares.
+    pub ai: Exposure,
     /// What the resource opens to the panel's HTTP API, which its `fn api` declares.
     pub api: Exposure,
 }
@@ -402,7 +402,7 @@ impl<R: StoreResource> StoreParts<R> {
         let name = self.declaration.name;
         let record_lists = self.action_lists();
         let mut problems = Vec::new();
-        for (hook, exposure) in [("mcp", &self.declaration.mcp), ("api", &self.declaration.api)] {
+        for (hook, exposure) in [("ai", &self.declaration.ai), ("api", &self.declaration.api)] {
             for &action in exposure.actions() {
                 let runs = record_lists
                     .iter()
@@ -1261,8 +1261,8 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         &[]
     }
 
-    fn mcp_access(&self) -> &Exposure {
-        &self.parts().declaration.mcp
+    fn ai_access(&self) -> &Exposure {
+        &self.parts().declaration.ai
     }
 
     fn api_access(&self) -> &Exposure {

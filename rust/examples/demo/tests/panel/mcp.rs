@@ -12,10 +12,9 @@ use app::admin::actions::{Publish, PublishSelected};
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::StaffResource;
 use app::models::{Post, PostPolicy, Role, User};
-use halogen::ai::Scope;
+use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::api::ApiAccess;
 use halogen::form::{Form, TextInput};
-use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
@@ -336,8 +335,8 @@ impl halogen::ResourceHooks for OverexposedPostResource {
         table.columns((TextColumn::new(Post::title),))
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().action::<Publish>()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().action::<Publish>()
     }
 
     fn api() -> ApiAccess<Self> {
@@ -356,7 +355,7 @@ fn opening_what_a_resource_doesn_t_have_fails_the_boot() {
                 .resource::<OverexposedPostResource>()
         ),
         "the panel at `/admin` can't boot:
-- OverexposedPostResource's `mcp` opens the action `publish`, which the resource doesn't run: show it in \
+- OverexposedPostResource's `ai` opens the action `publish`, which the resource doesn't run: show it in \
          `record_actions`, a page's header actions or `toolbar_actions`
 - OverexposedPostResource's `api` opens the bulk action `publish-selected`, which the resource doesn't run: show \
          it in `toolbar_actions`

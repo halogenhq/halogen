@@ -991,9 +991,6 @@
     "widgets.filters.apply": "Áp dụng",
     "widgets.filters.reset": "Đặt lại",
 
-    "mcp.confirmation.run": ":action?",
-    "mcp.confirmation.record": ":action :record?",
-    "mcp.confirmation.records.other": ":action :count :label: :records?",
     "mcp.confirmation.field": "Xác nhận",
     "mcp.confirmation.in_panel": ":message Hãy xác nhận trong trang quản trị, nơi thao tác này chạy.",
     "ai.title": "Truy cập AI",
@@ -1049,5 +1046,8 @@
     "ai.clients.managed_by": "Do :issuer quản lý",
     "ai.clients.revoke_title": "Ngắt kết nối ứng dụng này?",
     "ai.clients.revoke_description": "“:name” mất quyền truy cập ở yêu cầu kế tiếp.",
-    "ai.clients.revoked": "Đã ngắt kết nối ứng dụng"
+    "ai.clients.revoked": "Đã ngắt kết nối ứng dụng",
+    "ai.proposals.run": ":action?",
+    "ai.proposals.record": ":action :record?",
+    "ai.proposals.records.other": ":action :count :label: :records?"
 }

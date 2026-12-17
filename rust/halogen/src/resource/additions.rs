@@ -766,8 +766,8 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().live_events()
     }
 
-    fn mcp_access(&self) -> &Exposure {
-        self.inner.schema().mcp_access()
+    fn ai_access(&self) -> &Exposure {
+        self.inner.schema().ai_access()
     }
 
     fn api_access(&self) -> &Exposure {

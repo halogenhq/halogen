@@ -3,6 +3,7 @@
 //!
 //! - [`Scope`]s say what a client may do, `read`, `write`, `delete` and `actions`, each over every
 //!   resource or narrowed to one, as `read:posts`.
+//! - [`AiAccess`] is what a resource opens to AI at most, as its `fn ai` declares it.
 //! - [`can`] is the one access check of every AI call: the resource's AI access, the credential's
 //!   grant and the policy method that the panel calls for the same operation.
 //! - [`AccessTokens`] are the users' personal access tokens, which a host model keeps with
@@ -17,22 +18,26 @@
 mod access;
 pub(crate) mod account;
 pub(crate) mod admission;
+mod declared;
 pub mod oauth;
 pub mod resource_server;
 mod scope;
 pub(crate) mod tokens;
+mod tool;
 
 use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 use crate::action::ActionName;
-pub use access::{AiAccess, Decision, Operation, can};
+pub use access::{Decision, Operation, can};
+pub use declared::AiAccess;
 pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};
 pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{
     AccessTokenRow, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken, TokenCredential,
 };
+pub use tool::Tool;
 
 /// The prefix of a panel's personal access tokens unless [`Mcp::token_prefix`] sets another.
 pub const DEFAULT_TOKEN_PREFIX: &str = "halogen_";

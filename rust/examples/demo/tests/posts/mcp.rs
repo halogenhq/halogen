@@ -3,9 +3,8 @@
 //! confirmation. Without the version she read, the agent never asks her to confirm.
 
 use app::models::{Post, PostPolicy, Role, Stage, User};
-use halogen::ai::Scope;
+use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::form::{Form, Select, TextInput};
-use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::TestMcp;
 use halogen::testing::prelude::*;
@@ -276,8 +275,8 @@ impl halogen::ResourceHooks for AssignmentResource {
         table.columns((TextColumn::new(Post::title),))
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 

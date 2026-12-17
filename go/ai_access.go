@@ -43,10 +43,10 @@ type MCPServer interface {
 	BindMCP() bind.MCP
 }
 
-// MCPAccess is what a resource opens to AI clients, which mcp.NewAccess and
-// mcp.NewReadAccess return.
-type MCPAccess interface {
-	BindMCPAccess(probe *bind.Probe) (bind.Exposure, error)
+// AIAccess is what a resource opens to AI, which ai.NewAccess and
+// ai.NewReadAccess return.
+type AIAccess interface {
+	BindAIAccess(probe *bind.Probe) (bind.Exposure, error)
 }
 
 // APIServer is the settings of a panel's HTTP API, which api.New returns.
@@ -120,7 +120,7 @@ func (p *Panel[U]) OAuth(server *ai.OAuthServer) *Panel[U] {
 // users with a personal access token or an OAuth token, each within its
 // scopes. The route has no session and no CSRF token: each request brings its
 // credential, and one without gets MCP's 401 challenge rather than the login
-// page. Each resource opens what its MCP function returns, its reads unless
+// page. Each resource opens what its AI function returns, its reads unless
 // set.
 func (p *Panel[U]) MCP(server MCPServer) *Panel[U] {
 	p.engine.checks.sets("MCP")
@@ -167,19 +167,19 @@ func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
 	return r
 }
 
-// MCP sets what the resource opens to the AI clients of a panel with an MCP
-// server, its reads alone unless set:
+// AI sets what the resource opens to AI, such as the clients of the panel's
+// MCP server, its reads alone unless set:
 //
-//	resource.MCP(func(p *models.Product) *mcp.Access {
-//		return mcp.NewReadAccess().Update().Action[actions.Publish]()
+//	resource.AI(func(p *models.Product) *ai.Access {
+//		return ai.NewReadAccess().Update().Action[actions.Publish]()
 //	})
 //
 // It only narrows: a call still needs the credential's scope and the policy's
 // ability. The panel fails to boot when access opens an action that the
 // resource doesn't run.
-func (r *Resource[M, U]) MCP[A MCPAccess](access func(p *M) A) *Resource[M, U] {
-	r.engine.accesses[bind.InterfaceMCP] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
-		return access(p).BindMCPAccess(probe)
+func (r *Resource[M, U]) AI[A AIAccess](access func(p *M) A) *Resource[M, U] {
+	r.engine.accesses[bind.InterfaceAI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
+		return access(p).BindAIAccess(probe)
 	})
 
 	return r
@@ -187,7 +187,7 @@ func (r *Resource[M, U]) MCP[A MCPAccess](access func(p *M) A) *Resource[M, U] {
 
 // The API opens nothing unless it is told to.
 func (r *resource) bootExposures(probe *bind.Probe) []error {
-	r.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceMCP: {Reads: true}}
+	r.exposures = [bind.Interfaces]bind.Exposure{bind.InterfaceAI: {Reads: true}}
 	var problems []error
 	for i, access := range r.accesses {
 		if access == nil {

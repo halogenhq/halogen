@@ -2,8 +2,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
-use crate::ai::Operation;
+use super::{Answer, Call, Failure, allowed, can, reachable, run_action, unknown_resource};
+use crate::ai::{Operation, Tool};
 use crate::resource::exposed::Interface;
 use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
@@ -80,7 +80,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
 
 async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Failure> {
     let schema = call.exposed(resource).schema().await?;
-    let exposure = Interface::Mcp.exposure(resource);
+    let exposure = Interface::Ai.exposure(resource);
     let declared = resource.schema().declared();
     let related = call.panel.related_resources(resource);
     let form = resource.schema().form_fields();

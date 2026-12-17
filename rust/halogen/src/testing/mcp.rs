@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::{AssertsQueuedActions, TestAccessToken, TestPanel};
 use crate::action::ActionName;
 use crate::ai::Scope;
-use crate::mcp::Tool;
+use crate::ai::Tool;
 use crate::{PanelUser, Resource};
 
 // The newest that the server's SDK knows.

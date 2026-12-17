@@ -1016,10 +1016,6 @@
     "widgets.filters.label": "Filters",
     "widgets.filters.apply": "Apply",
     "widgets.filters.reset": "Reset",
-    "mcp.confirmation.run": ":action?",
-    "mcp.confirmation.record": ":action :record?",
-    "mcp.confirmation.records.one": ":action :count :label: :records?",
-    "mcp.confirmation.records.other": ":action :count :label: :records?",
     "mcp.confirmation.field": "Confirm",
     "mcp.confirmation.in_panel": ":message Confirm it in the admin panel, where it runs.",
     "ai.title": "AI access",
@@ -1076,5 +1072,9 @@
     "ai.clients.managed_by": "Managed by :issuer",
     "ai.clients.revoke_title": "Disconnect this client?",
     "ai.clients.revoke_description": "“:name” loses its access at its next request.",
-    "ai.clients.revoked": "Client disconnected"
+    "ai.clients.revoked": "Client disconnected",
+    "ai.proposals.run": ":action?",
+    "ai.proposals.record": ":action :record?",
+    "ai.proposals.records.one": ":action :count :label: :records?",
+    "ai.proposals.records.other": ":action :count :label: :records?"
 }

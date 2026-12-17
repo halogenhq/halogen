@@ -1,4 +1,5 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
@@ -6,7 +7,6 @@ use halogen::form::{
     MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons,
     Wizard, field,
 };
-use halogen::mcp::McpAccess;
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
 use laravel::time::tz::TimeZone;
@@ -259,8 +259,8 @@ impl halogen::ResourceHooks for IssueResource {
     }
 
     /// An editor has an AI client send the issue they approved and follows the send to the end.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().action::<SendIssue>()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().action::<SendIssue>()
     }
 
     /// The newsletter's scheduler sends the week's issue at its time, and follows the send at its run.

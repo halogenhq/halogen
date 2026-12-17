@@ -1289,7 +1289,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 header_widgets: ::std::vec::Vec::new(),
                 footer_widgets: ::std::vec::Vec::new(),
                 sub_navigation: ::std::vec::Vec::new(),
-                mcp: ::core::default::Default::default(),
+                ai: ::core::default::Default::default(),
                 api: ::core::default::Default::default(),
             },
             policy: quote!(::core::option::Option::None),

@@ -4,9 +4,8 @@ mod create_access_token {
     //#region testing/mcp/1
     use app::admin::resources::OrderResource;
     use app::models::User;
-    use halogen::ai::Scope;
+    use halogen::ai::{Scope, Tool};
     use halogen::events::AccessTokenCreated;
-    use halogen::mcp::Tool;
     use halogen::testing::assert_security_event;
     use halogen::testing::prelude::*;
     use laravel::event;
@@ -50,8 +49,7 @@ mod create_access_token {
 mod confirm_call {
     //#region testing/mcp/2
     use app::models::{Order, User};
-    use halogen::ai::Scope;
-    use halogen::mcp::Tool;
+    use halogen::ai::{Scope, Tool};
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 

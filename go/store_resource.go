@@ -190,10 +190,9 @@ func (s *StoreResource[R, U]) API[A APIAccess](access func(p *R) A) *StoreResour
 	return s
 }
 
-// MCP sets what the resource opens to the AI clients of a panel with an MCP
-// server, as [Resource.MCP] does.
-func (s *StoreResource[R, U]) MCP[A MCPAccess](access func(p *R) A) *StoreResource[R, U] {
-	s.resource.MCP(access)
+// AI sets what the resource opens to AI, as [Resource.AI] does.
+func (s *StoreResource[R, U]) AI[A AIAccess](access func(p *R) A) *StoreResource[R, U] {
+	s.resource.AI(access)
 
 	return s
 }

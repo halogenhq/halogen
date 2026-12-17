@@ -76,7 +76,7 @@ func confirmsRun(action *bind.Action) bool {
 // actionsOf are the actions that the resource's access opens and that the caller's scopes and its policy let through.
 // Each one's own Authorize runs with it.
 func (s *mcpServer) actionsOf(r *web.Request, res *resource) ([]reachedAction, error) {
-	e := exposed{panel: s.panel, resource: res, at: bind.InterfaceMCP}
+	e := exposed{panel: s.panel, resource: res, at: bind.InterfaceAI}
 	opened := e.exposure()
 	var reached []reachedAction
 	find := func(kind bind.OperationKind, refs []bind.ActionRef, targets ...runTarget) error {
@@ -153,7 +153,7 @@ func (s *mcpServer) runsOnOne(slug, name string) bool {
 	}
 
 	return slices.ContainsFunc(s.panel.resources, func(res *resource) bool {
-		opened := res.exposures[bind.InterfaceMCP]
+		opened := res.exposures[bind.InterfaceAI]
 		return res.labels.Slug == slug && (named(opened.Actions) || !named(opened.BulkActions))
 	})
 }
@@ -283,7 +283,7 @@ func (s *mcpServer) runPanelAction(r *web.Request, asked runArguments, call mcpw
 		return mcpwire.Result{}, runRefused(runsOnResource, err)
 	}
 	if !confirmed {
-		return s.ask(r, call, s.panel.trans(r, "mcp.confirmation.run", map[string]string{"action": s.panel.actionLabel(r, opened.action)}), "")
+		return s.ask(r, call, s.panel.trans(r, "ai.proposals.run", map[string]string{"action": s.panel.actionLabel(r, opened.action)}), "")
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -312,7 +312,7 @@ const namedRecords = 3
 func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, target runTarget, keys []string) (string, error) {
 	p, label := s.panel, s.panel.actionLabel(r, action)
 	if target == runsOnResource || len(keys) == 0 {
-		return p.trans(r, "mcp.confirmation.run", map[string]string{"action": label}), nil
+		return p.trans(r, "ai.proposals.run", map[string]string{"action": label}), nil
 	}
 	var named []string
 	for _, key := range keys[:min(len(keys), namedRecords)] {
@@ -324,13 +324,13 @@ func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, 
 	}
 	records := strings.Join(named, ", ")
 	if len(keys) == 1 {
-		return p.trans(r, "mcp.confirmation.record", map[string]string{"action": label, "record": records}), nil
+		return p.trans(r, "ai.proposals.record", map[string]string{"action": label, "record": records}), nil
 	}
 	if more := len(keys) - len(named); more > 0 {
 		records = p.trans(r, "bulk_actions.records_and_more", map[string]string{"records": records, "more": fmt.Sprint(more)})
 	}
 
-	return i18n.Replace(p.transChoice(r, "mcp.confirmation.records", len(keys)), map[string]string{
+	return i18n.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
 		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records,
 	}), nil
 }

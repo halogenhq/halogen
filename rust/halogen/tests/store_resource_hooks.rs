@@ -6,13 +6,12 @@
 use std::sync::Mutex;
 
 use halogen::action::{Actions, DeleteAction, ResourceAction};
-use halogen::ai::{Mcp, Scope};
+use halogen::ai::{AiAccess, Mcp, Scope, Tool};
 use halogen::api::{Api, ApiAccess};
 use halogen::cluster::ClusterInfo;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::i18n::Label;
-use halogen::mcp::{McpAccess, Tool};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;
@@ -531,8 +530,8 @@ impl halogen::StoreHooks for ClosedTicketResource {
         ApiAccess::read().action::<Reopen>()
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().action::<Reopen>()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().action::<Reopen>()
     }
 }
 
