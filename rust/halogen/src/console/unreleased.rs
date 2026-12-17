@@ -4,21 +4,15 @@ use serde::Deserialize;
 
 use super::project::Note;
 
-/// What a generated crate's manifest names of Halogen beyond its requirement: on a commit between two releases, the
-/// renderer that its tests run on, which `cargo add` can't take from crates.io, and the patch that builds both from
-/// Halogen's repository.
-#[derive(Debug)]
+// On a Halogen between two releases, such as `0.5.0-dev.0`, a generated crate names the renderer of its tests itself,
+// since `cargo add` takes crates.io's release, and patches both from the commit that the application's lock holds.
 pub(super) struct Unreleased {
     version: &'static str,
-    /// A dev-dependency's line, or nothing.
     pub(super) renderer: String,
-    /// The manifest's `[patch.crates-io]` section, or nothing.
     pub(super) patch: String,
 }
 
 impl Unreleased {
-    /// Of the application at `base`, whose panel's renderer is the crate `renderer`, such as `halogen_react`, on this
-    /// Halogen: `0.5.0` for a release, or `0.5.0-dev.0` for a commit of its `main` branch between two releases.
     pub(super) fn of(base: &Path, renderer: &str) -> Self {
         Self::at(env!("CARGO_PKG_VERSION"), base, renderer)
     }
@@ -39,8 +33,6 @@ impl Unreleased {
         }
     }
 
-    /// What finishes the crate whose manifest is `manifest`: the renderer that its tests run on, `renderer`, unless the
-    /// manifest names it, as the reason `tests` gives, the patch when the application's lock gave none, and its lock file.
     pub(super) fn notes(&self, manifest: &str, renderer: &str, tests: &str, notes: &mut Vec<Note>) {
         if self.renderer.is_empty() {
             notes.push(Note::Snippet(
@@ -63,9 +55,7 @@ impl Unreleased {
     }
 }
 
-// The `[patch.crates-io]` section by which a crate builds `crates` from the commit of Halogen's repository that the
-// application's `Cargo.lock`, at `base` or above it, resolves them from. Empty when the lock resolves none of them from
-// git, as an application on a checkout of Halogen does.
+// Empty when the lock resolves none of `crates` from git, as an application on a checkout of Halogen does.
 fn patch(version: &str, base: &Path, crates: &[&str]) -> String {
     let Some(lock) = base
         .ancestors()
