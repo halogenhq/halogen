@@ -85,19 +85,22 @@ export function fieldState(field: Conditions, values: FormValues): FieldState {
 // same states from the submitted values. Conditions that read one another in a cycle, which the server refuses at boot,
 // may never settle: after a round per field and one more, `unsettled` names the fields whose state the last round
 // changed, in form order, as the server's `422` does, and they are disabled.
+// `read` gives the values as the expressions read them, such as a translatable field's in the form's first locale.
 export function resolveFields<V extends FormValues>(
     fields: ({ name: string } & Conditions)[],
     valuesWithout: (excluded: ReadonlySet<string>) => V,
+    read: (values: V) => FormValues = (values) => values,
 ): { states: Map<string, FieldState>; values: V; unsettled: string[] } {
     let excluded = new Set<string>();
     let changed = new Set<string>();
     let states = new Map<string, FieldState>();
     for (let round = 0; round <= fields.length; round++) {
         const values = valuesWithout(excluded);
+        const evaluated = read(values);
         const next = new Set<string>();
         states = new Map();
         for (const field of fields) {
-            const state = fieldState(field, values);
+            const state = fieldState(field, evaluated);
             states.set(field.name, state);
             if ((state.hidden && !field.dehydratedWhenHidden) || state.disabled) next.add(field.name);
         }
