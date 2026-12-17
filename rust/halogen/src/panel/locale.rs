@@ -16,12 +16,21 @@ pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Optio
 pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 pub(crate) type BoxLocaleChanged<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync>;
 
+/// A catalog that the panel registered: `plugin` names the plugin whose `register` did, whose catalog needs
+/// `en` alone, since a plugin can't know the locales of the panels that install it.
+#[derive(Clone)]
+pub(crate) struct RegisteredCatalog {
+    catalog: TypeId,
+    check: i18n::CatalogCheck,
+    plugin: Option<&'static str>,
+}
+
 pub(crate) struct Localization<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) locale_changed: Option<BoxLocaleChanged<U>>,
     pub(crate) translator: Arc<Translator>,
-    pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
+    pub(crate) catalogs: Vec<RegisteredCatalog>,
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
     pub(crate) formatting_locale: Option<Cow<'static, str>>,
@@ -165,17 +174,23 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when a locale of the panel, `en` or one that
     /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
-    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare.
+    /// of one of its keys, and when the catalog's messages name a key that it doesn't declare. A
+    /// catalog that a plugin registers from its [`register`](crate::Plugin::register) needs `en`
+    /// alone: in a locale that it lacks, its keys read in `en`.
     pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
-        if !self
-            .localization
-            .catalogs
-            .iter()
-            .any(|(catalog, _)| *catalog == TypeId::of::<C>())
+        let plugin = self.checks.plugin();
+        let catalogs = &mut self.localization.catalogs;
+        match catalogs
+            .iter_mut()
+            .find(|registered| registered.catalog == TypeId::of::<C>())
         {
-            self.localization
-                .catalogs
-                .push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
+            Some(registered) if plugin.is_none() => registered.plugin = None,
+            Some(_) => {}
+            None => catalogs.push(RegisteredCatalog {
+                catalog: TypeId::of::<C>(),
+                check: i18n::catalog_problems::<C>,
+                plugin,
+            }),
         }
         self
     }
@@ -307,13 +322,16 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
             .locale_problems(&panel.localization.locale),
     );
     let locales = panel.localization.translator.locales();
-    problems.extend(
-        panel
-            .localization
-            .catalogs
-            .iter()
-            .flat_map(|(_, check)| check(&locales)),
-    );
+    for registered in &panel.localization.catalogs {
+        match registered.plugin {
+            None => problems.extend((registered.check)(&locales)),
+            Some(plugin) => problems.extend(
+                (registered.check)(&[i18n::FALLBACK])
+                    .into_iter()
+                    .map(|problem| format!("the `{plugin}` plugin: {problem}")),
+            ),
+        }
+    }
     let fields: Vec<_> = panel
         .resources
         .iter()
@@ -380,5 +398,71 @@ mod tests {
             ["the `Desk` catalog's `vi` messages lack `newsroom`"],
             "once, however often the catalog is registered"
         );
+    }
+
+    #[derive(Clone, Copy)]
+    enum Byline {
+        Desk,
+    }
+
+    impl crate::i18n::Catalog for Byline {
+        const KEYS: &'static [Self] = &[Self::Desk];
+        const LOCALES: &'static [(&'static str, &'static str)] = &[("en", r#"{ "desk": "Desk" }"#)];
+
+        fn key(self) -> &'static str {
+            "desk"
+        }
+
+        fn messages() -> &'static crate::i18n::Messages {
+            static MESSAGES: std::sync::LazyLock<crate::i18n::Messages> =
+                std::sync::LazyLock::new(|| crate::i18n::Messages::new(Byline::LOCALES));
+            &MESSAGES
+        }
+    }
+
+    /// A plugin that words its elements from a catalog of `en` alone.
+    #[derive(Default)]
+    struct Bylines;
+
+    impl crate::Plugin<User> for Bylines {
+        const ID: &'static str = "bylines";
+        const SCHEMA: u32 = crate::schema::VERSION;
+        type Config = ();
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel.catalog::<Byline>()
+        }
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_plugins_catalog_needs_en_alone_and_reads_in_en_where_it_lacks_the_locale(_app: laravel::Application) {
+        use crate::renderer::fixture::Fixture;
+
+        let panel = || {
+            Panel::new(crate::any_user::<User>)
+                .renderer::<Fixture>()
+                .translations("vi", "{}")
+                .locale("vi")
+        };
+        assert!(panel().plugin::<Bylines>().with_plugins(None).check().is_ok());
+        assert_eq!(
+            panel()
+                .catalog::<Byline>()
+                .plugin::<Bylines>()
+                .with_plugins(None)
+                .check()
+                .unwrap_err()
+                .problems,
+            ["the `Byline` catalog has no `vi` messages, a locale of the panel: add them to its `#[catalog(..)]`"],
+            "the application's own catalog needs each of the panel's locales"
+        );
+        crate::i18n::set_locale("vi");
+        assert_eq!(crate::i18n::Label::from(Byline::Desk).text(), "Desk");
     }
 }
