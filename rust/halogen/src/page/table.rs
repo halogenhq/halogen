@@ -87,7 +87,10 @@ impl<U: PanelUser> PageTable<U> {
         let query = scoped_query(query_string, TABLE);
         match self.content {
             TableContent::Resource(defaults) => {
-                Ok(serde_json::to_value(table_page(panel, user, defaults, &query).await?)?)
+                let resource = panel.resource_of(defaults.model()).ok_or_else(|| laravel::abort(404))?;
+                Ok(serde_json::to_value(
+                    table_page(panel, user, &**resource, defaults, &query).await?,
+                )?)
             }
             TableContent::Source(source) => source.data(user, slug, &query).await,
         }

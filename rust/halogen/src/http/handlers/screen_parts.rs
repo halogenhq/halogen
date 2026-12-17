@@ -13,6 +13,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((id, part))): Params<Segments<(String, usize)>>,
+    request: Request,
 ) -> laravel::Result<Json<ScreenPartData>> {
     let store = admitted(&panel, &user).await?;
     let stored = store
@@ -26,8 +27,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         grant: &grant,
         actions: &[],
     };
-    match resolve_part(&toolbox, &stored.screen, part).await? {
-        Some(Resolved::Data(data, _)) => Ok(Json(data)),
+    let query = request.uri().query().unwrap_or_default();
+    match resolve_part(&toolbox, &stored.screen, part, query).await? {
+        Some(Resolved::Data { data, .. }) => Ok(Json(data)),
         _ => Err(laravel::abort(404)),
     }
 }

@@ -7,13 +7,15 @@ use crate::PanelUser;
 use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
+use crate::http::handlers::resources::member_record_view;
 use crate::records::{ListQuery, ResourceError};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::schema::{
     self, NumberFormat, Screen, ScreenAggregate, ScreenChart, ScreenChartType, ScreenInterval, ScreenPart,
-    ScreenPartData, ScreenStat, ScreenStats,
+    ScreenPartData, ScreenRecord, ScreenStat, ScreenStats, ScreenTable, ScreenWidget,
 };
-use crate::widgets::{ChartWidget, Function};
+use crate::table::FilterValue;
+use crate::widgets::{ChartWidget, Function, TableDefaults, table_page};
 
 /// The most parts that a screen holds.
 pub const MAX_PARTS: usize = 12;
@@ -27,7 +29,14 @@ pub(crate) enum Resolved {
     /// Text between the others.
     Text(String),
     /// What its query reads, with the figures that the model gets.
-    Data(ScreenPartData, Vec<Figure>),
+    Data {
+        data: ScreenPartData,
+        figures: Vec<Figure>,
+        /// The list that a table's **Open the list** leads to, with its query.
+        list_url: Option<String>,
+        /// The component that draws a host's widget.
+        component: Option<&'static str>,
+    },
 }
 
 /// A value that a part shows, as the model reads it: a stat, a bucket or a group, with the number
@@ -84,7 +93,7 @@ pub(crate) async fn resolve<U: PanelUser>(
     }
     let mut parts = Vec::with_capacity(screen.parts.len());
     for (index, part) in screen.parts.iter().enumerate() {
-        parts.push(self::part(toolbox, part, &format!("parts[{index}]"), &mut faults).await?);
+        parts.push(self::part(toolbox, part, &format!("parts[{index}]"), "", &mut faults).await?);
     }
     Ok((parts, faults))
 }
@@ -94,29 +103,31 @@ pub(crate) async fn resolve_part<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     screen: &Screen,
     index: usize,
+    query: &str,
 ) -> laravel::Result<Option<Resolved>> {
     let Some(part) = screen.parts.get(index).filter(|_| screen.parts.len() <= MAX_PARTS) else {
         return Ok(None);
     };
     let mut faults = Faults::default();
-    let resolved = self::part(toolbox, part, &format!("parts[{index}]"), &mut faults).await?;
+    let resolved = self::part(toolbox, part, &format!("parts[{index}]"), query, &mut faults).await?;
     Ok(resolved.filter(|_| faults.is_empty()))
 }
 
+// A table's data answers `query`, the table widget's query string, over the part's own.
 async fn part<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     part: &ScreenPart,
     path: &str,
+    query: &str,
     faults: &mut Faults,
 ) -> laravel::Result<Option<Resolved>> {
     match part {
         ScreenPart::Text(text) => Ok(Some(Resolved::Text(text.text.clone()))),
         ScreenPart::Stats(stats) => self::stats(toolbox, stats, path, faults).await,
         ScreenPart::Chart(chart) => self::chart(toolbox, chart, path, faults).await,
-        ScreenPart::Table(_) | ScreenPart::Record(_) | ScreenPart::Widget(_) => {
-            faults.add(format!("{path}.type"), "This part's type isn't open to screens.");
-            Ok(None)
-        }
+        ScreenPart::Record(record) => self::record(toolbox, record, path, faults).await,
+        ScreenPart::Table(table) => self::table(toolbox, table, path, query, faults).await,
+        ScreenPart::Widget(widget) => self::widget(toolbox, widget, path, query, faults).await,
     }
 }
 
@@ -156,7 +167,12 @@ async fn stats<U: PanelUser>(
         ..schema::StatsOverview::default()
     };
     let data = ScreenPartData::Stats(schema::ScreenStatsData { stats: Box::new(stats) });
-    Ok(Some(Resolved::Data(data, figures)))
+    Ok(Some(Resolved::Data {
+        data,
+        figures,
+        list_url: None,
+        component: None,
+    }))
 }
 
 async fn stat<U: PanelUser>(
@@ -287,7 +303,230 @@ async fn chart<U: PanelUser>(
     let data = ScreenPartData::Chart(schema::ScreenChartData {
         chart: Box::new(drawing.into_schema()),
     });
-    Ok(Some(Resolved::Data(data, figures)))
+    Ok(Some(Resolved::Data {
+        data,
+        figures,
+        list_url: None,
+        component: None,
+    }))
+}
+
+// The resource's table, past the gates and the whitelist of `list-records`, with the columns that it names, which pages,
+// sorts, searches and filters in place.
+async fn table<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    part: &ScreenTable,
+    path: &str,
+    query: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Resolved>> {
+    let parent = part.parent.as_ref().map(key_text);
+    let is_nested = parent.is_some();
+    let resource = match toolbox.reached(&part.resource, parent, Operation::List).await {
+        Ok(resource) => resource,
+        Err(refusal) => {
+            faults.add(format!("{path}.resource"), refused(refusal)?);
+            return Ok(None);
+        }
+    };
+    let request = ListQuery {
+        read: part.read.clone(),
+        search: part.search.clone(),
+        filters: part.filters.clone(),
+        sort: part.sort.clone(),
+        group: part.group.clone(),
+        per_page: part.per_page.map(u64::from),
+        ..ListQuery::default()
+    };
+    let (lens, schema) = match toolbox.records(&*resource).checked(request).await {
+        Ok(checked) => checked,
+        Err(ResourceError::Invalid(invalid)) => {
+            for (field, messages) in invalid.errors() {
+                for message in messages {
+                    faults.add(format!("{path}.{field}"), message.clone());
+                }
+            }
+            return Ok(None);
+        }
+        Err(error) => {
+            faults.add(path, refused(error.into())?);
+            return Ok(None);
+        }
+    };
+    for (index, column) in part.columns.iter().enumerate() {
+        if !schema.fields.iter().any(|field| field.name == column) {
+            faults.add(
+                format!("{path}.columns[{index}]"),
+                format!("These records have no column `{column}` that you may read."),
+            );
+        }
+    }
+    if faults.holds_part(path) {
+        return Ok(None);
+    }
+    let shown = lens.as_ref().unwrap_or(&resource);
+    let own = own_query(part, lens.is_some());
+    let defaults = TableDefaults::of_screen(shown.identity().model(), part.columns.clone());
+    let page = table_page(toolbox.panel, toolbox.user, &**shown, defaults, &over(&own, query)).await?;
+    let count = page
+        .records
+        .get("total")
+        .cloned()
+        .unwrap_or_else(|| Value::from(page.records["data"].as_array().map_or(0, Vec::len)));
+    let figures = vec![Figure {
+        label: shown.identity().plural_model_label(),
+        value: count,
+        format: None,
+    }];
+    let list_url = (!is_nested).then(|| {
+        let list = format!("{}/{}", toolbox.panel.base_path(), shown.identity().slug());
+        if own.is_empty() { list } else { format!("{list}?{own}") }
+    });
+    let data = ScreenPartData::Table(schema::ScreenTableData {
+        table: Box::new(serde_json::from_value(serde_json::to_value(page)?)?),
+    });
+    Ok(Some(Resolved::Data {
+        data,
+        figures,
+        list_url,
+        component: None,
+    }))
+}
+
+// The part's query as a list's query string. A lens is a list of its own, which `read` names in place of a tab.
+fn own_query(part: &ScreenTable, is_lens: bool) -> String {
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    let pairs = [
+        ("tab", part.read.as_ref().filter(|_| !is_lens)),
+        ("search", part.search.as_ref()),
+        ("sort", part.sort.as_ref()),
+        ("group", part.group.as_ref()),
+    ];
+    for (name, value) in pairs {
+        if let Some(value) = value {
+            query.append_pair(name, value);
+        }
+    }
+    if let Some(per_page) = part.per_page {
+        query.append_pair("per_page", &per_page.to_string());
+    }
+    for (name, value) in &part.filters {
+        if let Some(value) = FilterValue::from_json(value) {
+            for (key, value) in value.query_pairs(&format!("filter[{name}]")) {
+                query.append_pair(&key, &value);
+            }
+        }
+    }
+    query.finish()
+}
+
+// `asked`, the table's own query string as the viewer pages, sorts, searches and filters it, over `own`: a key that it
+// sends takes the place of the part's, and a filter of its own all of the part's filters.
+fn over(own: &str, asked: &str) -> String {
+    let keys: Vec<String> = form_urlencoded::parse(asked.as_bytes())
+        .map(|(key, _)| key.into_owned())
+        .collect();
+    let filters = keys.iter().any(|key| key.starts_with("filter["));
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    for (key, value) in form_urlencoded::parse(own.as_bytes()) {
+        let replaced = if key.starts_with("filter[") {
+            filters
+        } else {
+            keys.iter().any(|asked| *asked == key)
+        };
+        if !replaced {
+            query.append_pair(&key, &value);
+        }
+    }
+    for (key, value) in form_urlencoded::parse(asked.as_bytes()) {
+        query.append_pair(&key, &value);
+    }
+    query.finish()
+}
+
+// A widget that the assistant offers, with its typed filters, which its own visibility shows to the user or not.
+async fn widget<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    part: &ScreenWidget,
+    path: &str,
+    query: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Resolved>> {
+    let unknown = format!("No widget `{}` is open to you.", part.widget);
+    let Some(widget) = toolbox
+        .panel
+        .ai
+        .assistant
+        .as_ref()
+        .and_then(|assistant| assistant.offered_widget(&part.widget))
+    else {
+        faults.add(format!("{path}.widget"), unknown);
+        return Ok(None);
+    };
+    let panel = crate::panel::current::<U>().await?;
+    let user = toolbox.user.clone();
+    match widget
+        .lone_data(panel, user, part.filters.clone(), query.to_owned())
+        .await
+    {
+        Ok(Some(data)) => Ok(Some(Resolved::Data {
+            data: ScreenPartData::Widget(schema::ScreenWidgetData { data }),
+            figures: Vec::new(),
+            list_url: None,
+            component: Some(widget.component()),
+        })),
+        Ok(None) => {
+            faults.add(format!("{path}.widget"), unknown);
+            Ok(None)
+        }
+        Err(error) if error.status() == 422 => {
+            faults.add(format!("{path}.filters"), laravel::errors::public_message(&error));
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+// The record as its View page shows it in a modal, past the gates of `get-record`.
+async fn record<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    part: &ScreenRecord,
+    path: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Resolved>> {
+    let parent = part.parent.as_ref().map(key_text);
+    let resource = match toolbox.reached(&part.resource, parent, Operation::Read).await {
+        Ok(resource) => resource,
+        Err(refusal) => {
+            faults.add(format!("{path}.resource"), refused(refusal)?);
+            return Ok(None);
+        }
+    };
+    let key = key_text(&part.key);
+    match member_record_view(toolbox.panel, toolbox.user, &resource, &key).await {
+        Ok(view) => {
+            let data = ScreenPartData::Record(schema::ScreenRecordData { record: Box::new(view) });
+            Ok(Some(Resolved::Data {
+                data,
+                figures: Vec::new(),
+                list_url: None,
+                component: None,
+            }))
+        }
+        Err(error) if matches!(error.status().as_u16(), 403 | 404) => {
+            faults.add(format!("{path}.key"), "No such record, or none that you may read.");
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+// A key as a client sends it, text or a number, as text.
+fn key_text(key: &Value) -> String {
+    match key {
+        Value::String(key) => key.clone(),
+        key => key.to_string(),
+    }
 }
 
 // What a part reads of a resource: its slug, its parent's key for a nested one, and its list's query.
@@ -308,10 +547,7 @@ async fn aggregate<U: PanelUser>(
     at: &str,
     faults: &mut Faults,
 ) -> laravel::Result<Option<Aggregate<U>>> {
-    let parent = read.parent.map(|key| match key {
-        Value::String(key) => key.clone(),
-        key => key.to_string(),
-    });
+    let parent = read.parent.map(key_text);
     let resource = match toolbox.reached(read.resource, parent, Operation::List).await {
         Ok(resource) => resource,
         Err(refusal) => {
@@ -372,5 +608,39 @@ fn interval(interval: ScreenInterval) -> schema::Interval {
         ScreenInterval::Week => schema::Interval::Week,
         ScreenInterval::Month => schema::Interval::Month,
         ScreenInterval::Year => schema::Interval::Year,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn part() -> ScreenTable {
+        serde_json::from_value(json!({
+            "resource": "posts", "read": "needs_review", "search": "rust", "sort": "-submitted_at",
+            "per_page": 10, "filters": { "stage": ["draft", "review"] }, "columns": ["title", "stage"]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_table_part_reads_as_its_lists_query_string() {
+        assert_eq!(
+            own_query(&part(), false),
+            "tab=needs_review&search=rust&sort=-submitted_at&per_page=10&filter%5Bstage%5D%5B%5D=draft&filter%5Bstage%5D%5B%5D=review"
+        );
+        assert!(!own_query(&part(), true).contains("tab="));
+    }
+
+    #[test]
+    fn what_the_viewer_asks_takes_the_place_of_the_parts_own() {
+        let own = own_query(&part(), false);
+        let paged = over(&own, "page=2&sort=title");
+        assert!(paged.contains("tab=needs_review") && paged.contains("filter%5Bstage%5D"));
+        assert!(paged.ends_with("page=2&sort=title") && !paged.contains("submitted_at"));
+        let filtered = over(&own, "filter%5Bstage%5D=published");
+        assert!(!filtered.contains("draft") && filtered.ends_with("filter%5Bstage%5D=published"));
     }
 }
