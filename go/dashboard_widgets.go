@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
@@ -252,7 +253,8 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 	return shown
 }
 
-// The cache keeps data per user, filters, page, record, parent record, the widget's query, the list's query and tenant.
+// The cache keeps data per user, filters, page, record, parent record, the widget's query, the list's query, tenant and
+// locale, whose words the data holds.
 func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(ctx, run)
@@ -276,7 +278,7 @@ func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.Wid
 	if current, ok := tenantOf(ctx); ok {
 		tenant = fmt.Sprint(current.Key)
 	}
-	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Parent, run.Query.Encode(), string(list), tenant, p.id)
+	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Parent, run.Query.Encode(), string(list), tenant, p.id, i18n.Locale(ctx))
 
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
 }
