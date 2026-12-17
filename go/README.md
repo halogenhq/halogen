@@ -80,7 +80,7 @@ client := gateway.New(payments.Provider, payments.APIKey.Expose())
 
 | github.com/halogenhq/halogen-settings/go | halogenhq.dev/halogen |
 |---|---|
-| unreleased | v0.0.0-20261217135203-7edce0b53358 |
+| unreleased | v0.0.0-20261217161603-64d887f04b23 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
 

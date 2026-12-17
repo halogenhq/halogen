@@ -31,10 +31,9 @@ impl<S: Group, U: Sync + 'static> PageStore<U> for Store<S> {
 }
 
 /// The group of settings `S` of the panel's tenant `T` as a schema page's store, so that each tenant has
-/// values of its own: `#[halogen::page(store = TenantStore::<PublicationSettings, Publication>)]`, whose
-/// turbofish keeps the comma between the types inside the attribute's value. A tenant's group starts from
-/// the struct's `Default`, whatever the application's group holds. A request under no tenant `T` is an
-/// error, and reads and writes no group.
+/// values of its own: `#[halogen::page(store = TenantStore<PublicationSettings, Publication>)]`. A
+/// tenant's group starts from the struct's `Default`, whatever the application's group holds. A request
+/// under no tenant `T` is an error, and reads and writes no group.
 pub struct TenantStore<S, T>(PhantomData<fn() -> (S, T)>);
 
 impl<S: Group, T: Tenant, U: Sync + 'static> PageStore<U> for TenantStore<S, T> {

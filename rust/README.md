@@ -11,8 +11,8 @@ The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
 ```
 
 Add the plugin to the panel, in `src/admin/mod.rs`. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
@@ -77,10 +77,10 @@ The page reads the group's row, never the cache, and each save is checked agains
 
 ## Tenants
 
-Under a panel with tenants, `TenantStore` gives each tenant a group of its own, which starts from the struct's defaults. The attribute takes its two types in the turbofish form:
+Under a panel with tenants, `TenantStore` gives each tenant a group of its own, which starts from the struct's defaults:
 
 ```rust
-#[halogen::page(policy = PublicationPolicy::view_settings, store = TenantStore::<PaymentSettings, Publication>)]
+#[halogen::page(policy = PublicationPolicy::view_settings, store = TenantStore<PaymentSettings, Publication>)]
 impl halogen::Page for PublicationPaymentsPage {
     // ..
 }
