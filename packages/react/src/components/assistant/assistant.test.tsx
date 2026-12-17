@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { offerContext, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
@@ -178,6 +178,55 @@ describe('a message', () => {
         expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it("offers the Undo of an action that ran in its step, once, and links the step's records", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const message: ConversationMessage = {
+            id: 'm2',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't2',
+                    toolName: 'run-action',
+                    input: { resource: 'comments', action: 'approve-selected' },
+                    state: 'output-available',
+                    output: {
+                        summary: 'Approved 2 comments',
+                        records: [{ title: 'Great read', url: '/admin/comments/4/edit' }, { title: 'Thanks' }],
+                        notification: {
+                            status: 'success',
+                            title: 'Approve: 2 done.',
+                            actions: [
+                                {
+                                    type: 'action',
+                                    name: 'undo',
+                                    label: 'Undo',
+                                    runUrl: '/admin/undo/u1',
+                                } as never,
+                            ],
+                        },
+                    },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
+        expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
+        expect(screen.getByText('Thanks').tagName).toBe('LI');
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+        post.mockRestore();
     });
 });
 

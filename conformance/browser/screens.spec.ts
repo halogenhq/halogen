@@ -1,0 +1,85 @@
+// A screen that the assistant composes, kept for the team. Linh Tran, the admin, asks how publishing went this quarter,
+// whose answer draws figures, a chart by section and a table at the conversation's width; she saves it, shares it with
+// the newsroom and pins it. Bao Le, a contributor who reads the panel in Vietnamese, opens it from his sidebar and sees
+// his own posts alone, since each part resolves for its viewer; on a phone its parts stack. The screen's title is the
+// script's, so a rerun on the same seed finds a screen of each run.
+import type { Locator } from '@playwright/test';
+
+import { words } from './backend';
+import { ask, audit, closing, expect, navigation, openAssistant, records, signIn, test, toast } from './support';
+
+const en = words('en');
+const vi = words('vi');
+const PHONE = { width: 390, height: 800 };
+const QUESTION = 'How did publishing go this quarter?';
+const TITLE = 'Publishing this quarter';
+
+const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
+
+test.describe.serial('a screen for the team', () => {
+    test('the admin saves the answer as a screen, shares it and pins it', async ({ page }) => {
+        await signIn(page, 'admin');
+        await page.goto('/admin/forge');
+        const panel = await openAssistant(page, en);
+        const answer = await ask(panel, en, QUESTION);
+        await expect(answer).toContainText(closing(QUESTION));
+        const screen = answer.getByRole('region', { name: TITLE, exact: true });
+        await expect(screen.getByText('Published', { exact: true })).toBeVisible();
+        await expect(screen.getByRole('region', { name: 'Published by section', exact: true })).toBeVisible();
+        await expect(records(screen.getByRole('table')).first()).toBeVisible();
+
+        await screen.getByRole('button', { name: en['screens.save'], exact: true }).click();
+        await toast(page, en['screens.saved']).waitFor();
+        await page.goto('/admin/forge/screens');
+        await page.getByRole('link', { name: TITLE, exact: true }).first().click();
+        await expect(page.getByRole('heading', { level: 1, name: TITLE, exact: true })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'The latest', exact: true })).toBeVisible();
+
+        const more = page.getByRole('button', { name: en['actions.more'], exact: true });
+        await more.click();
+        await page.getByRole('menuitemcheckbox', { name: en['screens.share'], exact: true }).click();
+        await page.waitForLoadState('networkidle');
+        await more.click();
+        await page.getByRole('menuitemcheckbox', { name: en['screens.pin'], exact: true }).click();
+        await expect(navigation(page).getByRole('link', { name: TITLE, exact: true }).first()).toBeVisible();
+        await audit(page, "a screen's page");
+    });
+
+    test('a contributor opens the shared screen from his sidebar and sees his own posts alone', async ({ page }) => {
+        await signIn(page, 'contributor');
+        await page.goto('/admin/forge');
+        await navigation(page, vi['layout.navigation']).getByRole('link', { name: TITLE, exact: true }).first().click();
+        await expect(page.getByRole('heading', { level: 1, name: TITLE, exact: true })).toBeVisible();
+        const latest = page.getByRole('region', { name: 'The latest', exact: true }).getByRole('table');
+        await expect(records(latest).first()).toBeVisible();
+        const shown = await titlesOf(latest);
+        await expect(
+            page.getByRole('button', { name: vi['actions.more'], exact: true }),
+            'only its owner changes it',
+        ).toHaveCount(0);
+
+        // His posts list holds his own posts alone, in the same order the table sorts them.
+        await page.goto('/admin/forge/posts?filter[published]=1&sort=-published_at');
+        const own = await titlesOf(page.getByRole('table', { name: 'Posts', exact: true }));
+        expect(shown.length).toBeGreaterThan(0);
+        expect(own.slice(0, shown.length), 'the screen counts what he may read').toEqual(shown);
+    });
+
+    test("a screen's parts stack on a phone", async ({ browser }) => {
+        const phone = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+        const page = await phone.newPage();
+        await signIn(page, 'admin');
+        await page.goto('/admin/forge/screens');
+        await page.getByRole('link', { name: TITLE, exact: true }).first().click();
+        const chart = page.getByRole('region', { name: 'Published by section', exact: true });
+        const latest = page.getByRole('region', { name: 'The latest', exact: true });
+        await expect(chart).toBeVisible();
+        const [top, bottom] = [await chart.boundingBox(), await latest.boundingBox()];
+        expect(bottom!.y, 'the table comes under the half-width chart').toBeGreaterThanOrEqual(top!.y + top!.height);
+        expect(top!.width, 'the chart takes the whole width').toBeGreaterThan(PHONE.width * 0.8);
+        await expect(
+            latest.getByRole('list', { name: 'The latest', exact: true }).getByRole('listitem').first(),
+        ).toBeVisible();
+        await audit(page, "a screen's page on a phone");
+    });
+});
