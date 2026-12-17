@@ -29,6 +29,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/csvfile"
 	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -121,7 +122,7 @@ func (r *resource) importExample(p *panel, req *web.Request) *web.Response {
 			examples[i] = *column.Example
 		}
 	}
-	file := "\ufeff" + r.imports.Line(labels, protected) + r.imports.Line(examples, protected)
+	file := csvfile.BOM + csvfile.Line(labels, protected) + csvfile.Line(examples, protected)
 
 	return web.Attachment(r.originAt(req, p).fileName()+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
@@ -667,7 +668,7 @@ func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport,
 		protected[i] = true
 	}
 	var file strings.Builder
-	file.WriteString("\ufeff" + r.imports.Line(header, protected))
+	file.WriteString(csvfile.BOM + csvfile.Line(header, protected))
 	slices.SortFunc(failures, func(a, b importFailure) int { return a.Line - b.Line })
 	for _, failure := range failures {
 		cells := make([]string, len(run.Header)+1)
@@ -677,7 +678,7 @@ func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport,
 			}
 		}
 		cells[len(run.Header)] = failure.Reason
-		file.WriteString(r.imports.Line(cells, protected))
+		file.WriteString(csvfile.Line(cells, protected))
 	}
 
 	return []byte(file.String())

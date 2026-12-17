@@ -18,7 +18,6 @@ import (
 	"reflect"
 	"slices"
 
-	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialogoptions"
@@ -28,22 +27,22 @@ import (
 // own.
 const MaxRows = 10_000
 
-// ChunkSize is how many rows each queued job of an import writes, unless
+// chunkSize is how many rows each queued job of an import writes, unless
 // the import sets its own.
-const ChunkSize = 100
+const chunkSize = 100
 
-// MaxBytes is how large a file the import reads, unless it sets its own.
-const MaxBytes = 20 << 20
+// maxBytes is how large a file the import reads, unless it sets its own.
+const maxBytes = 20 << 20
 
-// MaxUnpackedRatio is how many times its MaxBytes a workbook's files may
+// maxUnpackedRatio is how many times its MaxBytes a workbook's files may
 // unpack to.
-const MaxUnpackedRatio = 10
+const maxUnpackedRatio = 10
 
-// MaxColumns is how many cells a row of a file holds at most.
-const MaxColumns = 200
+// maxColumns is how many cells a row of a file holds at most.
+const maxColumns = 200
 
-// MaxCellBytes is how many bytes a cell of a file holds at most.
-const MaxCellBytes = 32 << 10
+// maxCellBytes is how many bytes a cell of a file holds at most.
+const maxCellBytes = 32 << 10
 
 // Importer is a resource's import: the columns that it writes, and how it
 // reads a file.
@@ -70,7 +69,7 @@ type fill struct {
 
 // New returns an import that writes columns, in the dialog's order.
 func New(columns ...*Column) *Importer {
-	return &Importer{columns: columns, maxRows: MaxRows, maxBytes: MaxBytes, chunkSize: ChunkSize}
+	return &Importer{columns: columns, maxRows: MaxRows, maxBytes: maxBytes, chunkSize: chunkSize}
 }
 
 // MaxRows sets how many rows a file holds at most.
@@ -181,10 +180,9 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 		Fill:             map[string]any{},
 		FillOptions:      map[string]func(options any) any{},
 		Disk:             i.disk,
-		Line:             export.Line,
 	}
 	bound.Read = func(data []byte) ([][]string, error) {
-		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: MaxColumns, cellBytes: MaxCellBytes}, bound.MaxBytes)
+		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: maxColumns, cellBytes: maxCellBytes}, bound.MaxBytes)
 	}
 	var problems []error
 	if len(i.columns) == 0 {

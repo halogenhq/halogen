@@ -80,7 +80,7 @@ A published crate carries only its own directory, so the backends hold copies of
 |---|---|
 | `packages/react/dist/panel` | The bundle in `rust/halogen-react/dist` and `go/react/dist` |
 | `packages/react/stubs` | The generator stubs in `rust/halogen-react/stubs` and `go/react/stubs` |
-| `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/lang/en.json` |
+| `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/internal/lang/en.json` |
 | The Forge's `resources/lang/halogen` | The Go Forge's catalogs |
 | `docs` | The documentation that `halogen:mcp` searches, `docs.json` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
 | The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |

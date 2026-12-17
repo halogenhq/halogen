@@ -49,7 +49,7 @@ The panel names its renderer with `Renderer(react.New())`, and registers it. The
 
 Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../shared/custom-components.md).
 
-In this repository, `packages/react/dist/panel` is the renderer's build output and `go/react/dist` is its CI-managed copy in the Go module. The framework-free catalog lives at `packages/core/lang/en.json`, with a CI copy at `go/lang/en.json` that the module embeds, beside a copy of Lucide's drawings from its npm package.
+In this repository, `packages/react/dist/panel` is the renderer's build output and `go/react/dist` is its CI-managed copy in the Go module. The framework-free catalog lives at `packages/core/lang/en.json`, with a CI copy at `go/internal/lang/en.json` that the module embeds, beside a copy of Lucide's drawings from its npm package.
 
 ## Reuse and the reason for the boundary
 

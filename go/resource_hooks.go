@@ -60,13 +60,13 @@ func dataHookOver[M any](hook func(ctx context.Context, data *form.FormData[M], 
 	}
 
 	return func(ctx context.Context, data any, values *bind.FormValues, record any) error {
-		return hook(ctx, form.FormDataOf(rows.As[M](data), values), rows.As[M](record))
+		return hook(ctx, form.BindFormData(rows.As[M](data), values), rows.As[M](record))
 	}
 }
 
 func fillOver[M any](fill []func(data *form.FormData[M])) func(record any, values *bind.FormValues) {
 	return func(record any, values *bind.FormValues) {
-		data := form.FormDataOf(rows.As[M](record), values)
+		data := form.BindFormData(rows.As[M](record), values)
 		for _, set := range fill {
 			set(data)
 		}
