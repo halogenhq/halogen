@@ -308,13 +308,14 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
-fn is_date_range(call: &ExprCall) -> bool {
+fn constructs(call: &ExprCall, components: &[&str]) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
     };
     matches!(
         function.path.segments.iter().collect::<Vec<_>>()[..],
-        [.., component, constructor] if component.ident == "DateRangePicker" && constructor.ident == "new"
+        [.., component, constructor]
+            if constructor.ident == "new" && components.iter().any(|name| component.ident == name)
     )
 }
 
@@ -328,6 +329,10 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             || is_group_relationship(call)
             || is_relationship_constraint(call)
         {
+            return;
+        }
+        // The title of a model that a polymorphic relation may hold, which can be the form's own.
+        if constructs(call, &["MorphToSelectType"]) {
             return;
         }
         // A has-many repeater's first argument is a relation, whose records it writes rather than a
@@ -395,8 +400,8 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 });
             }
         }
-        // A date range writes its end to the column of its second argument.
-        if is_date_range(call)
+        // A date range writes its end to the column of its second argument, and a polymorphic relation's select its key.
+        if constructs(call, &["DateRangePicker", "MorphToSelect"])
             && let Some(end) = self.column(call.args.iter().nth(1))
             && !self.found.columns.contains(end)
         {

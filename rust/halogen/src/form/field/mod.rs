@@ -1,6 +1,6 @@
 mod macros;
 
-use std::any::{Any, type_name};
+use std::any::{Any, TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
 
@@ -13,6 +13,7 @@ pub(crate) use self::macros::{derived, field, trimmed};
 use super::defaults::FormDefaults;
 use super::expr::{FieldState, any_of, fields_read};
 use super::fields::file_upload::Upload;
+use super::fields::morph_to_select::MorphOptions;
 use super::fields::repeater::Items;
 use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
@@ -83,6 +84,7 @@ pub struct Field {
     options_from: Option<OptionsFrom>,
     search_options: Option<SearchOptions>,
     relationship: Option<RecordOptions>,
+    morph: Option<MorphOptions>,
     upload: Option<Upload>,
     items: Option<Items>,
     max_items_for_processing: Option<usize>,
@@ -161,6 +163,7 @@ impl Field {
             options_from: None,
             search_options: None,
             relationship: None,
+            morph: None,
             upload: None,
             items: None,
             max_items_for_processing: None,
@@ -923,6 +926,48 @@ impl Field {
 
     pub(crate) fn set_relationship(&mut self, options: RecordOptions) {
         self.relationship = Some(options);
+    }
+
+    /// The records of each model that a polymorphic relation's key field offers.
+    pub(crate) fn morph(&self) -> Option<&MorphOptions> {
+        self.morph.as_ref()
+    }
+
+    pub(crate) fn set_morph(&mut self, options: MorphOptions) {
+        self.morph = Some(options);
+    }
+
+    // The field's name with the model of its relationship, or with each of a polymorphic relation's.
+    pub(crate) fn related_models(&self) -> impl Iterator<Item = (&'static str, TypeId)> {
+        let morph = self.morph.iter().flat_map(|morph| &morph.types);
+        self.relationship
+            .iter()
+            .chain(morph.map(|(_, options)| options))
+            .filter_map(|options| Some((self.name, options.model()?)))
+    }
+
+    // The options that the field's key in `values` is one of: in a polymorphic relation's, those of its type.
+    pub(crate) fn record_options_in(&self, values: &Map<String, Value>) -> Option<&RecordOptions> {
+        match &self.morph {
+            Some(morph) => morph.of(values.get(morph.kind)),
+            None => self.relationship.as_ref(),
+        }
+    }
+
+    // The same for the type `parent` that a search sends.
+    pub(crate) fn record_options_of(&self, parent: &Value) -> Option<&RecordOptions> {
+        match &self.morph {
+            Some(morph) => morph.of(Some(parent)),
+            None => self.relationship.as_ref(),
+        }
+    }
+
+    // Whether the field-options endpoint serves the field's options.
+    pub(crate) fn loads_options(&self) -> bool {
+        self.relationship.is_some()
+            || self.morph.is_some()
+            || self.options_from.is_some()
+            || self.search_options.is_some()
     }
 
     pub(crate) fn upload(&self) -> Option<&Upload> {

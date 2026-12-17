@@ -9,7 +9,7 @@ use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
 use crate::console::PanelSsr;
-use crate::form::item_form_fields;
+use crate::form::{Field, item_form_fields};
 use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -497,12 +497,13 @@ impl<U: PanelUser> AnyPanel<U> {
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
             .into_iter()
-            .filter_map(|(_, field)| Some((field.name(), field.relationship()?.model()?)))
+            .flat_map(|(_, field)| field.related_models())
             .collect();
         resource
             .identity()
             .relationships()
             .into_iter()
+            .chain(morph_models(resource))
             .chain(items)
             .filter_map(|(field, model)| {
                 let related = self.resources.iter().find(|r| r.identity().model() == model)?;
@@ -577,6 +578,16 @@ impl<U> Clone for AnyPanel<U> {
             tenancy: self.tenancy.clone(),
         }
     }
+}
+
+/// The models that the polymorphic relations of `resource`'s form may hold, by key field.
+pub(crate) fn morph_models<U>(resource: &dyn Resource<U>) -> Vec<(&'static str, TypeId)> {
+    let fields = resource.schema().form_fields();
+    fields
+        .into_iter()
+        .filter(|field| field.morph().is_some())
+        .flat_map(Field::related_models)
+        .collect()
 }
 
 fn fold_hashes(hashes: impl IntoIterator<Item = Option<String>>) -> String {

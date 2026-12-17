@@ -827,10 +827,26 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             return Ok(Vec::new());
         }
         let withheld = self.withheld().await?;
-        let columns: Vec<&str> = resources.iter().map(|(column, _)| *column).collect();
+        let fields = self.resource.schema().form_fields();
+        let morphs: Vec<_> = fields
+            .into_iter()
+            .filter_map(|field| Some((field, field.morph()?.kind)))
+            .collect();
+        let columns: Vec<&str> = resources
+            .iter()
+            .map(|(column, _)| *column)
+            .chain(morphs.iter().map(|(_, kind)| *kind))
+            .collect();
         let values = self.resource.reads().record_attributes(record, &columns)?;
         let mut related = Vec::new();
         for (column, resource) in resources {
+            // A polymorphic relation's key is of the record that its type names.
+            if let Some((field, _)) = morphs.iter().find(|(field, _)| field.name() == column)
+                && field.record_options_in(&values).and_then(super::RecordOptions::model)
+                    != Some(resource.identity().model())
+            {
+                continue;
+            }
             let Some(value) = values.get(column).and_then(text) else {
                 continue;
             };
