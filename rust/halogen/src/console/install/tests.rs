@@ -451,7 +451,7 @@ fn writes_the_access_tokens_model_and_migration_once() {
     assert!(migration.contains("table.index([\"user_id\", \"created_at\"]);"));
     let migration = project.read(&format!("{MIGRATIONS}/{oauth_migration}"));
     assert!(migration.contains(".create(\"halogen_oauth_consents\""));
-    assert!(migration.contains("table.unique([\"user_id\", \"oauth_client_id\"]);"));
+    assert!(migration.contains("table.unique([\"user_id\", \"oauth_client_id\", \"resource\"]);"));
     assert!(migration.contains("table.string(\"refresh_token_hash\").length(64).nullable().unique();"));
     assert!(migration.contains("table.unique([\"issuer\", \"tenant\", \"subject\"]);"));
     assert!(has_snippet(&notes, ".access_tokens::<AccessToken>()"), "{notes:?}");

@@ -17,7 +17,7 @@ import (
 func TestEachPagesPanelBoots(t *testing.T) {
 	halogentest.AssertPanelBoots(t, colors.Panel())
 	halogentest.AssertPanelBoots(t, primary.Panel())
-	halogentest.AssertPanelBoots(t, shop.ContentLocales(registered.Panel()).Resources(registered.Products(), shop.Categories(), shop.Tags()))
+	halogentest.AssertPanelBoots(t, shop.ForProducts(registered.Panel()).Resources(registered.Products(), shop.Categories(), shop.Tags()))
 	halogentest.AssertPanelBoots(t, icons.Panel())
 	halogentest.AssertPanelBoots(t, mark.Panel())
 }

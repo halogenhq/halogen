@@ -12,6 +12,6 @@ import (
 // withAPI serves the page's admin panel in place of Shop's, beside its panel
 // of the API alone.
 func withAPI(_ testing.TB, options *laravel.Options) {
-	options.Packages[len(options.Packages)-1] = admin.ContentLocales(httpapi.Panel())
-	options.Packages = append(options.Packages, admin.ContentLocales(httpapi.Integrations()))
+	options.Packages[len(options.Packages)-1] = admin.ForProducts(httpapi.Panel())
+	options.Packages = append(options.Packages, admin.ForProducts(httpapi.Integrations()))
 }

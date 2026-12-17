@@ -24,7 +24,7 @@ import (
 
 // Shop's orders need them beside the example's resources.
 func completeOrders(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
-	return shop.ContentLocales(panel).DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+	return shop.ForProducts(panel).DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 func TestTheAdminsLinkToThePackingTable(t *testing.T) {
