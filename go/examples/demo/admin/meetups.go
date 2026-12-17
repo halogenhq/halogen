@@ -58,10 +58,10 @@ func Meetups() *Resource[models.Meetup] {
 				// Masterclasses are by invitation: the form shows the level but
 				// can't choose it.
 				form.NewSelect(&m.Level).
-					Options(form.Option(string(models.LevelOpen), "Open to all")).
+					EnumOptions(models.LevelOpen).
 					OptionGroups(
-						form.OptionGroup("Hands-on", levelOption(models.LevelBeginner), levelOption(models.LevelIntermediate)),
-						form.OptionGroup("Deep dives", levelOption(models.LevelAdvanced), levelOption(models.LevelMasterclass)),
+						form.NewOptionGroup(models.Records.Label("meetups.level_groups.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate),
+						form.NewOptionGroup(models.Records.Label("meetups.level_groups.deep_dives")).EnumOptions(models.LevelAdvanced, models.LevelMasterclass),
 					).
 					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
 				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
@@ -474,12 +474,8 @@ func agenda(m *models.Meetup) *form.Repeater {
 		ColumnSpanFull()
 }
 
-func levelOption(level models.Level) schema.SelectOption {
-	return form.Option(string(level), level.Label())
-}
-
 // labelsOf gives each of values its label, as a column or an entry shows it.
-func labelsOf[E ~string](values []E, label func(E) string) []i18n.ValueLabel {
+func labelsOf[E ~string](values []E, label func(E) i18n.Label) []i18n.ValueLabel {
 	labels := make([]i18n.ValueLabel, 0, len(values))
 	for _, value := range values {
 		labels = append(labels, table.ValueLabel(value, label(value)))

@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/i18n"
 )
 
 // Edition is one of the newsletter's editions, which a reader subscribes to.
@@ -34,6 +36,27 @@ const (
 	SubscriberStatusBounced SubscriberStatus = "bounced"
 )
 
+// SubscriberSource is where a reader subscribed from, which
+// Subscriber.Source holds.
+type SubscriberSource string
+
+// The places that readers subscribe from: the website's form, the panel, and
+// the imported sign-up sheets.
+const (
+	SubscriberSourceWebsite SubscriberSource = "website"
+	SubscriberSourcePanel   SubscriberSource = "panel"
+	SubscriberSourceImport  SubscriberSource = "import"
+)
+
+// SubscriberSources are the sources in the order the segment's rules offer
+// them.
+var SubscriberSources = []SubscriberSource{SubscriberSourceWebsite, SubscriberSourcePanel, SubscriberSourceImport}
+
+// Label names the source in the staff member's language.
+func (s SubscriberSource) Label() i18n.Label {
+	return Records.Label("subscribers.sources." + string(s))
+}
+
 // SubscriberTag is what an issue's editor's note fills in for each reader it
 // greets.
 type SubscriberTag string
@@ -59,7 +82,7 @@ type Subscriber struct {
 	Interests db.JSON[[]string] `json:"interests"`
 	// Locale is the language of their newsletter, en or vi.
 	Locale string `json:"locale" db:",default"`
-	// Source is where they subscribed: panel, import or website.
+	// Source is where they subscribed, a SubscriberSource.
 	Source string `json:"source" db:",default"`
 	// ConfirmedAt is when they confirmed their address.
 	ConfirmedAt *time.Time `json:"confirmed_at"`

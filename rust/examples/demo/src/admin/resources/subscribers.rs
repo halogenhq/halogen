@@ -18,13 +18,18 @@ use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
-use crate::models::{EDITIONS, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
+use crate::models::{EDITIONS, Publication, Records, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// The languages the newsletter is written in.
 const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
 
-/// Where readers subscribe from: the website's form, the panel, and the imported sign-up sheets.
-const SOURCES: [(&str, &str); 3] = [("website", "Website"), ("panel", "Panel"), ("import", "Import")];
+/// Where readers subscribe from: the website's form, the panel, and the imported sign-up sheets, named from the staff's
+/// catalog.
+const SOURCES: [(&str, Records); 3] = [
+    ("website", Records::Website),
+    ("panel", Records::Panel),
+    ("import", Records::Import),
+];
 
 /// What the create form asks besides the reader's columns.
 #[derive(halogen::Input, Serialize, Deserialize)]
@@ -160,7 +165,9 @@ impl halogen::ResourceHooks for SubscriberResource {
             .list()
             .bulleted()
             .placeholder("No edition"),
-            TextEntry::new(Subscriber::source).label("Subscribed from"),
+            TextEntry::new(Subscriber::source)
+                .label("Subscribed from")
+                .labels(SOURCES),
             TextEntry::new(Subscriber::confirmed_at)
                 .label("Confirmed")
                 .since()

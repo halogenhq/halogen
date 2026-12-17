@@ -113,7 +113,7 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 					return names
 				}).List().Bulleted().Placeholder("No edition"),
-				entries.NewTextEntry(&s.Source).Label("Subscribed from"),
+				entries.NewTextEntry(&s.Source).Label("Subscribed from").Labels(labelsOf(models.SubscriberSources, models.SubscriberSource.Label)...),
 				entries.NewTextEntry(&s.ConfirmedAt).Label("Confirmed").Since().DateTimeTooltip().Placeholder("Not yet"),
 			)
 		}).
@@ -156,10 +156,7 @@ func Subscribers() *Resource[models.Subscriber] {
 						table.NewSelectConstraint(&s.Locale).Label("Language").Options(
 							schema.SelectOption{Value: "en", Label: "English"}, schema.SelectOption{Value: "vi", Label: "Vietnamese"},
 						),
-						table.NewSelectConstraint(&s.Source).Label("Subscribed from").Options(
-							schema.SelectOption{Value: "website", Label: "Website"}, schema.SelectOption{Value: "panel", Label: "Panel"},
-							schema.SelectOption{Value: "import", Label: "Import"},
-						),
+						table.NewSelectConstraint(&s.Source).Label("Subscribed from").EnumOptions(models.SubscriberSources...),
 						table.NewDateConstraint(&s.CreatedAt).Label("Subscribed"),
 						table.NewDateConstraint(&s.ConfirmedAt).Label("Confirmed"),
 					),

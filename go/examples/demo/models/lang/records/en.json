@@ -1,0 +1,15 @@
+{
+    "meetups.kinds.talk": "Talk",
+    "meetups.kinds.workshop": "Workshop",
+    "meetups.kinds.social": "Social",
+    "meetups.levels.open": "Open to all",
+    "meetups.levels.beginner": "Beginner",
+    "meetups.levels.intermediate": "Intermediate",
+    "meetups.levels.advanced": "Advanced",
+    "meetups.levels.masterclass": "Masterclass",
+    "meetups.level_groups.hands_on": "Hands-on",
+    "meetups.level_groups.deep_dives": "Deep dives",
+    "subscribers.sources.website": "Website",
+    "subscribers.sources.panel": "Panel",
+    "subscribers.sources.import": "Import"
+}

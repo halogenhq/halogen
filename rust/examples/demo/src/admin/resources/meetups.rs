@@ -13,7 +13,7 @@ use halogen::table::{
     Alignment, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
 };
-use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, SubNavigation, Width};
+use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
@@ -25,7 +25,9 @@ use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
-use crate::models::{AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
+use crate::models::{
+    AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Records, Speaker, User, Venue,
+};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
@@ -44,6 +46,11 @@ const LANGUAGES: [(&str, &str); 6] = [
 pub struct Near {
     pub place: Location,
     pub km: i32,
+}
+
+/// The levels as the level select offers them, each with its label.
+fn levels<const N: usize>(levels: [Level; N]) -> [(Level, Label); N] {
+    levels.map(|level| (level, level.label()))
 }
 
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
@@ -113,16 +120,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     .grouped(),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.
                 Select::new(Meetup::level)
-                    .options([(Level::Open, "Open to all")])
+                    .options(levels([Level::Open]))
                     .option_groups([
-                        (
-                            "Hands-on",
-                            vec![(Level::Beginner, "Beginner"), (Level::Intermediate, "Intermediate")],
-                        ),
-                        (
-                            "Deep dives",
-                            vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")],
-                        ),
+                        (Records::HandsOn, levels([Level::Beginner, Level::Intermediate])),
+                        (Records::DeepDives, levels([Level::Advanced, Level::Masterclass])),
                     ])
                     .disabled_options_with(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
