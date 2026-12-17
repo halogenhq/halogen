@@ -64,13 +64,13 @@ The panel reads the manifest once, when it starts, from the embedded files, so a
 
 ## Supply shared entries
 
-The bundle contains the entries of `halogen.HalogenModules`, which are Halogen's core and registry, Inertia's core and TipTap's, and each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
+The bundle contains an entry for each of `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`, at the paths that the documentation of `RendererBundle.SharedModules` gives, and for each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
 
 The shared [asset-module contract](../../shared/asset-module-contract.md) defines how modules load and register. Never bundle a second registry into an application's extensions.
 
 ## Supply generator templates [#stubs]
 
-Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, the names of `halogen.StubNames`, in `Stubs`. Their names don't depend on the frontend's file extension, which `Extension` gives the generated components.
+Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css` in `Stubs`. Their names don't depend on the frontend's file extension, which `Extension` gives the generated components.
 
 The templates target the renderer's public package entries and build options. Keep them in the frontend package, where its tests fill and compile them, and embed a copy in the Go package with a test that compares the copy with the source, as `halogenhq.dev/halogen/react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/asset-module-contract.md#vite-builds) describes. [Customize the generators](generators.md) explains an application's overrides.
 

@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -50,7 +51,7 @@ func (d *DateRangePicker) pickers() []*DateTimePicker {
 // of the start's: words, or a catalog's label, which reads in the request's
 // locale.
 func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
-	d.label, d.labelKey = i18n.WordsOf(label)
+	d.label, d.labelKey = messages.WordsOf(label)
 
 	return d
 }
@@ -58,7 +59,7 @@ func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
 // HelperText sets the text under the inputs: words, or a catalog's label,
 // which reads in the request's locale.
 func (d *DateRangePicker) HelperText[T i18n.Words](text T) *DateRangePicker {
-	d.helperText, d.helperTextKey = i18n.WordsOf(text)
+	d.helperText, d.helperTextKey = messages.WordsOf(text)
 
 	return d
 }

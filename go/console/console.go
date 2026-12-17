@@ -49,6 +49,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/ssr"
 )
 
 //go:embed stubs
@@ -71,25 +72,25 @@ func New[U auth.Authenticatable]() *Console[U] {
 func (*Console[U]) Register(app *laravel.Registrar) error {
 	registry.For(app)
 	app.Commands(
-		&Install{},
-		&MakePanel{},
-		&Stubs{},
-		&MakeResource{},
-		&MakeAction{},
-		&MakeRelationManager{},
-		&MakeExporter{},
-		&MakeImporter{},
-		&MakePage{},
-		&MakeCluster{},
-		&MakeWidget{},
-		&MakeComponent{},
-		&MakePlugin{},
-		&MakeTheme{},
-		&MakeUser[U]{},
-		&Doctor{},
-		&SSR{},
-		&Prune{},
-		&OpenAPI{},
+		&installCommand{},
+		&makePanelCommand{},
+		&stubsCommand{},
+		&makeResourceCommand{},
+		&makeActionCommand{},
+		&makeRelationManagerCommand{},
+		&makeExporterCommand{},
+		&makeImporterCommand{},
+		&makePageCommand{},
+		&makeClusterCommand{},
+		&makeWidgetCommand{},
+		&makeComponentCommand{},
+		&makePluginCommand{},
+		&makeThemeCommand{},
+		&makeUserCommand[U]{},
+		&doctorCommand{},
+		&ssrCommand{},
+		&pruneCommand{},
+		&openAPICommand{},
 	)
 	app.Commands(developmentCommands()...)
 
@@ -100,7 +101,7 @@ type panel interface {
 	registry.Panel
 	Info() halogen.PanelInfo
 	Checkup(ctx context.Context) (doctor.Report, error)
-	ServerRendering() (halogen.ServerRendering, bool, error)
+	ServerRendering() (ssr.Rendering, bool, error)
 	Prune(ctx context.Context) (int, error)
 	OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, error)
 }

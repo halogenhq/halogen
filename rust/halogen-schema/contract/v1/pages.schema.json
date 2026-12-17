@@ -109,7 +109,7 @@
                     "type": "string"
                 },
                 "event": {
-                    "description": "The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,\nsuch as `logged_in`.",
+                    "description": "The event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security\nevent's, such as `logged_in`.",
                     "type": "string"
                 },
                 "id": {
@@ -137,11 +137,11 @@
                     "type": "string"
                 },
                 "resource": {
-                    "description": "The slug of the record's resource, when the entry has one.",
+                    "description": "The slug of the record's resource, or of the page whose form was saved, when the entry has one.",
                     "type": "string"
                 },
                 "resourceLabel": {
-                    "description": "What one record of the resource is called, such as \"post\".",
+                    "description": "What one record of the resource is called, such as \"post\", or the title of the page.",
                     "type": "string"
                 }
             },
@@ -206,7 +206,7 @@
                 },
                 {
                     "const": "updated",
-                    "description": "A record was updated."
+                    "description": "A record was updated, or the form of a page was saved."
                 },
                 {
                     "const": "deleted",

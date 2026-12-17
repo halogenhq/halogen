@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -75,7 +76,7 @@ func (t *TagsInput) Suggestions(suggestions ...string) *TagsInput {
 // hold.
 func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 	var key *i18n.Label
-	t.tagPrefix, key = i18n.WordsOf(prefix)
+	t.tagPrefix, key = messages.WordsOf(prefix)
 	t.set("tagPrefix", key)
 
 	return t
@@ -85,7 +86,7 @@ func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 // hold.
 func (t *TagsInput) TagSuffix[T i18n.Words](suffix T) *TagsInput {
 	var key *i18n.Label
-	t.tagSuffix, key = i18n.WordsOf(suffix)
+	t.tagSuffix, key = messages.WordsOf(suffix)
 	t.set("tagSuffix", key)
 
 	return t

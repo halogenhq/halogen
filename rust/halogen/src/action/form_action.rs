@@ -217,6 +217,7 @@ impl FormActionEntry {
             "the form action `{}` has no modal of its own: it runs on the form's state, with a confirmation at most",
             A::NAME,
         );
+        definition.assert_no_transaction_to_leave(A::NAME);
         let action = definition.to_schema(A::NAME);
         let words = definition.words();
         assert!(

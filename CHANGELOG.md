@@ -26,12 +26,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
 - Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
 - Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
+- The activity log records each save of a schema page, with the fields that it changed, and the Activity page shows it to the users who may open the page. The panel dispatches `PageSaved` for it. `#[halogen::page(.., without_activity_log)]` in Rust and `Page.WithoutActivityLog` in Go leave a page out. The log redacts a `password` field alone, so make a field that holds a secret one before you upgrade.
+- `Page::version` in Rust and `Page.VersionFunc` in Go check a schema page's save against the save before it, as an edit page's is, and merge the two in the form.
+- `ActionDefinition::without_database_transactions` in Rust and `Definition.WithoutDatabaseTransactions` in Go run an action outside the panel's transaction, for one that calls a service.
 - `halogen::testing::HttpCases` and `halogentest.HTTPCases` keep a response's header with `$capture`, and send a captured text in a step's path and JSON body too.
 - `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 
 ### Changed
 
+- **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
+- **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
 - In Rust, a list that redirects to its default view doesn't ask for its schema first.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
@@ -39,10 +45,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
 - `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
+- The dialog that asks which value to keep after two saves of one form reads "Someone else saved changes first", since a page's form asks it too.
 - In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 
 ### Fixed
 
+- A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
 - Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
 - A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.

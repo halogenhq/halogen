@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 type member struct {
@@ -196,8 +197,8 @@ func TestTheUserMenuSwitchesToALocaleThatItOffers(t *testing.T) {
 	}
 	switched := guest.From("/admin/login").WithoutRedirects().Put("/admin/locale", url.Values{"locale": {"EN"}}).
 		AssertRedirect("/admin/login").
-		AssertCookie(i18n.LocaleCookie, "en")
-	if chosen := switched.Cookie(i18n.LocaleCookie); chosen == nil || chosen.Path != "/admin" {
+		AssertCookie(localize.Cookie, "en")
+	if chosen := switched.Cookie(localize.Cookie); chosen == nil || chosen.Path != "/admin" {
 		t.Errorf("the browser keeps the choice as %+v, not under the panel's path", chosen)
 	}
 	guest.Get("/admin/login").AssertOK().AssertProp("panel.locale", "en").AssertProp("form.components.1.label", "Password")
@@ -231,7 +232,7 @@ func TestChosenLocaleReadsTheSwitchersCookie(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.locale", "en")
-	client.NewBrowser().WithCookie(i18n.LocaleCookie, "vi").Get("/admin/login").AssertOK().AssertProp("panel.locale", "vi")
+	client.NewBrowser().WithCookie(localize.Cookie, "vi").Get("/admin/login").AssertOK().AssertProp("panel.locale", "vi")
 	if !slices.Equal(chosen, []string{"", "vi"}) {
 		t.Errorf("ChosenLocale reads %q", chosen)
 	}

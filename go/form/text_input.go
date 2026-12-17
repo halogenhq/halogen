@@ -16,6 +16,8 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -213,7 +215,7 @@ func (t *TextInput) Integer() *TextInput {
 // the input loses focus, shows the currency's symbol where the locale writes
 // it, and submits the number.
 func (t *TextInput) Money(currency string) *TextInput {
-	code, err := i18n.CheckCurrency(currency)
+	code, err := localize.CheckCurrency(currency)
 	if err != nil {
 		t.problems = append(t.problems, fmt.Errorf("the input's currency: %w", err))
 	}
@@ -278,7 +280,7 @@ func (t *TextInput) SuffixAction(action Action) *TextInput {
 // It isn't part of the value.
 func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 	var key *i18n.Label
-	t.prefix, key = i18n.WordsOf(prefix)
+	t.prefix, key = messages.WordsOf(prefix)
 	t.set("prefix", key)
 
 	return t
@@ -288,7 +290,7 @@ func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 // value.
 func (t *TextInput) Suffix[T i18n.Words](suffix T) *TextInput {
 	var key *i18n.Label
-	t.suffix, key = i18n.WordsOf(suffix)
+	t.suffix, key = messages.WordsOf(suffix)
 	t.set("suffix", key)
 
 	return t

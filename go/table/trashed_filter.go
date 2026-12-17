@@ -6,6 +6,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,7 +21,7 @@ func (f *TrashedFilter) Name(name string) *TrashedFilter { f.name = name; return
 
 // Label sets the filter's label.
 func (f *TrashedFilter) Label[T i18n.Words](label T) *TrashedFilter {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 	return f
 }
 

@@ -34,6 +34,7 @@ A `nil` notification keeps the page open with the toast **Saved.** Return a `*ha
 | `Form` | Build the form over a probe of the data | No form |
 | `MountFunc` | The starting values as a pointer to the data, or `nil` | Field defaults |
 | `SubmitFunc` | Save the validated data | Read-only form |
+| `VersionFunc` | The version of what `MountFunc` reads, as text | Each save replaces the one before |
 | `SubmitFor` | The save's ability | Anyone admitted to the page submits |
 | `HeadingFunc`, `SubheadingFunc`, `SubmitLabelFunc` | Page and button text for the user | Title, no subheading, **Save changes** |
 | `HeaderActions` | Page actions | No actions |
@@ -42,7 +43,19 @@ A `nil` notification keeps the page open with the toast **Saved.** Return a `*ha
 | `NavigationBadgeFunc` | The sidebar item's badge | No badge |
 | `ModerateDiscussionFor` | Who moderates the page's discussion | Nobody |
 
-The form's pointers name fields of the data by their JSON names, so give each a `json` tag in snake case. When the panel's [`DatabaseTransactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction.
+The form's pointers name fields of the data by their JSON names, so give each a `json` tag in snake case. When the panel's [`DatabaseTransactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
+
+## Keep two admins from overwriting each other
+
+Two admins may have the settings open at once. Give `SettingsPage` a `VersionFunc` that returns a version, such as the time of the row's last change, and the form sends it back with each save.
+
+::include[../../../go/examples/shop/docs/pages/schema-pages/admin/version.go#pages/schema-pages/settings-version]{meta='title="admin/settings.go"'}
+
+When another save came first, the late one writes nothing. The form takes the other admin's changes to the fields that this one left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version. A page whose version is empty takes every save.
+
+A save that carries a version runs in a transaction, whatever the panel's setting, and calls `VersionFunc` again inside it. `LockForUpdate` keeps another save waiting until this one ends. The form sends the version under the name `version`, and the boot refuses a field of that name.
+
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which the page's `WithoutActivityLog` turns off. Make a field that holds a secret a `Password` input, whose value the log never stores.
 
 ## Choose related records and check unique values
 
@@ -99,7 +112,7 @@ The heading is the browser's title too, and the page's title stays its sidebar i
 
 `Slug` replaces the slug that the title gives. `NavigationLabel`, `NavigationIcon`, `NavigationGroup` and `NavigationSort` set the sidebar item. Titles and labels take words or [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). `WithoutNavigation` keeps the routes without a sidebar item.
 
-`Cluster`, `MaxContentWidth`, `Discussions` and `RequiresTenantSubscription` go on the page too. `SettingsPage` returns a page of its own on each call, so another panel can register the same function with its own slug, label or badge.
+`Cluster`, `MaxContentWidth`, `Discussions`, `WithoutActivityLog` and `RequiresTenantSubscription` go on the page too. `SettingsPage` returns a page of its own on each call, so another panel can register the same function with its own slug, label or badge.
 
 Generate the data, `MountFunc`, `SubmitFunc` and a page test with the form option.
 

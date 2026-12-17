@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor saves the publication's settings from a version that another save overtook: the save writes nothing and goes back to the page, whose `conflict` flash holds the current version and the current values to merge, with no toast.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "page": { "submit": true, "$etc": true },
+                    "record": { "site_name": "The Forge", "version": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {
+                    "site_name": "The Forge Weekly",
+                    "tagline": null,
+                    "contact_email": "newsroom@example.com",
+                    "comments_enabled_by_default": true,
+                    "structured_data": null,
+                    "version": "2000-01-01T00:00:00Z"
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "flash": { "conflict": { "version": "$any", "theirs": { "site_name": "The Forge", "$etc": true } } },
+                "props": {
+                    "record": { "site_name": "The Forge", "version": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

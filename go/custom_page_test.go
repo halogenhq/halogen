@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -193,6 +194,56 @@ func (namedActions) Name() string { return "actions" }
 type badlyNamed struct{ countUp }
 
 func (badlyNamed) Name() string { return "Count_Up" }
+
+type pingPartners struct {
+	calls   *int
+	outside bool
+}
+
+func (p pingPartners) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	if p.outside {
+		return d.WithoutDatabaseTransactions()
+	}
+
+	return d.Name("ping-in-a-transaction")
+}
+
+func (pingPartners) Authorize(context.Context, *staffer) error { return nil }
+
+func (p pingPartners) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	*p.calls++
+
+	return action.Success("The partners answered."), nil
+}
+
+// The application has no database, so an action that takes the panel's
+// transaction fails before it runs.
+func TestAnActionRunsOutsideThePanelsTransactionWhenItSaysSo(t *testing.T) {
+	count, calls := 0, 0
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(renderer).
+		DatabaseTransactions().
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(
+			action.NewPageAction(pingPartners{calls: &calls, outside: true}),
+			action.NewPageAction(pingPartners{calls: &calls}),
+		)).
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(pingPartners{calls: &calls, outside: true}))).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	as := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).WithoutRedirects()
+
+	for want, url := range []string{"/admin/tally/actions/ping-partners", "/admin/user-menu/actions/ping-partners"} {
+		as.WithHeader("Referer", "/admin/tally").PostJSON(url, map[string]any{}).AssertRedirect("/admin/tally")
+		if calls != want+1 {
+			t.Errorf("after %s the partners were called %d times", url, calls)
+		}
+	}
+	as.PostJSON("/admin/tally/actions/ping-in-a-transaction", map[string]any{}).AssertStatus(http.StatusInternalServerError)
+	if calls != 2 {
+		t.Errorf("the action ran in a transaction that can't open: %d calls", calls)
+	}
+}
 
 func TestACustomPagesMistakesStopTheBoot(t *testing.T) {
 	count := 0

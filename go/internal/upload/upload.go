@@ -24,7 +24,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
-	"halogenhq.dev/halogen/richcontent"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -238,14 +238,14 @@ func filePaths(value any) ([]string, bool) {
 // An editor's Markdown holds a stored image by its URL under base.
 func fileIDs(input bind.Input, value any, base string) ([]string, bool) {
 	if input.Content != nil {
-		return richcontent.Attachments(input.Content.Format, value, base), true
+		return richtext.Attachments(input.Content.Format, value, base), true
 	}
 
 	return filePaths(value)
 }
 
 func attachmentBase(ctx context.Context, input bind.Input) (string, error) {
-	if input.Content == nil || input.Content.Format != richcontent.FormatMarkdown {
+	if input.Content == nil || input.Content.Format != richtext.FormatMarkdown {
 		return "", nil
 	}
 	url, err := input.Upload.Storage.URL(ctx, "_")
@@ -564,7 +564,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 				urls[path] = url
 			}
 		}
-		attached := richcontent.Attach(input.Content.Format, value, input.Content.Rules, base, func(id string) (string, string, bool) {
+		attached := richtext.Attach(input.Content.Format, value, input.Content.Rules, base, func(id string) (string, string, bool) {
 			path, ok := settled[id]
 			return path, urls[path], ok
 		})

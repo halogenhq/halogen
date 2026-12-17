@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -74,7 +75,7 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 // NavigationLabel sets the text of the page's item in the record's
 // sub-navigation, in place of its title: words, or a catalog's label.
 func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
-	rp.engine.label, rp.engine.labelKey = i18n.WordsOf(label)
+	rp.engine.label, rp.engine.labelKey = messages.WordsOf(label)
 
 	return rp
 }

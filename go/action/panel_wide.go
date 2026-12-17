@@ -286,6 +286,9 @@ func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*
 	case kind == "header" && (definition.undoable || definition.requiresVersion || definition.queued):
 		return nil, fmt.Errorf("the panel's header action %s runs on no record, so it has no changes to undo, no version to require and no records to queue", bound.Schema.Name)
 	}
+	if kind == "header" && bound.WithoutTransactions {
+		return nil, fmt.Errorf("the panel's header action %s runs in no transaction already: remove its WithoutDatabaseTransactions", bound.Schema.Name)
+	}
 	for _, check := range []*func(context.Context, any) bool{&bound.Visible, &bound.Disabled} {
 		if holds := *check; holds != nil {
 			*check = func(ctx context.Context, _ any) bool { return holds(ctx, &struct{}{}) }

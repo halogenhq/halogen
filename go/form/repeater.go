@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -297,7 +298,7 @@ func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
 // AddActionLabel sets the label of the button that adds an item.
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
-	r.addActionLabel, key = i18n.WordsOf(label)
+	r.addActionLabel, key = messages.WordsOf(label)
 	r.set("addActionLabel", key)
 
 	return r
@@ -640,7 +641,7 @@ type TableColumn struct {
 // NewTableColumn returns a column headed label: words, or a catalog's label,
 // which reads in the request's locale.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 
 	return &TableColumn{column: schema.RepeaterColumn{Label: words}, labelKey: key}
 }

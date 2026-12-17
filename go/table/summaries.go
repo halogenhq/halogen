@@ -7,6 +7,8 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -34,7 +36,7 @@ type summarizer[S any] struct {
 // Label heads the summary's value with label, words or a catalog's label,
 // rather than its kind's word.
 func (s *summarizer[S]) Label[T i18n.Words](label T) S {
-	s.s.label, s.s.labelKey = i18n.WordsOf(label)
+	s.s.label, s.s.labelKey = messages.WordsOf(label)
 
 	return s.self
 }
@@ -43,7 +45,7 @@ func (s *summarizer[S]) Label[T i18n.Words](label T) S {
 // vi-VN, rather than in the column's or the panel's. The panel fails to
 // boot when locale isn't a BCP 47 language tag.
 func (s *summarizer[S]) Locale(locale string) S {
-	if err := i18n.CheckTag(locale); err != nil {
+	if err := localize.CheckTag(locale); err != nil {
 		s.s.problem = fmt.Errorf("the locale of the %s summary: %w", s.s.kind, err)
 	}
 	s.s.locale = locale

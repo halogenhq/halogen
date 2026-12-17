@@ -41,6 +41,7 @@ type listing[U auth.Authenticatable] struct {
 	panel       halogen.ActivityPanel[U]
 	actors      map[string]*U
 	resources   map[string]halogen.ActivityResource
+	pages       map[string]halogen.ActivityPage
 	projections map[string]*projection
 }
 
@@ -50,7 +51,7 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 	if err != nil {
 		return nil, bind.Table{}, err
 	}
-	page := &listing[U]{panel: p, actors: actors, resources: map[string]halogen.ActivityResource{}, projections: map[string]*projection{}}
+	page := &listing[U]{panel: p, actors: actors, resources: map[string]halogen.ActivityResource{}, pages: map[string]halogen.ActivityPage{}, projections: map[string]*projection{}}
 	tr := func(name string) string { return p.Message(ctx, "activity."+name, nil) }
 	var people, resources, kinds []schema.SelectOption
 	for id, user := range actors {
@@ -68,12 +69,10 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 		if !res.Logged {
 			continue
 		}
-		if err := res.AuthorizeViewAny(ctx); err != nil {
-			var denied *auth.Denial
-			if errors.As(err, &denied) {
-				continue
-			}
+		if allowed, err := allows(res.AuthorizeViewAny(ctx)); err != nil {
 			return nil, bind.Table{}, err
+		} else if !allowed {
+			continue
 		}
 		labels := res.Labels
 		page.resources[labels.Slug] = res
@@ -88,6 +87,22 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 				kinds = append(kinds, schema.SelectOption{Value: name, Label: pr.actions[name]})
 			}
 		}
+	}
+	for _, shown := range p.Pages {
+		if !shown.Logged {
+			continue
+		}
+		if allowed, err := allows(shown.Authorize(ctx)); err != nil {
+			return nil, bind.Table{}, err
+		} else if !allowed {
+			continue
+		}
+		pr, err := projectPage(ctx, shown)
+		if err != nil {
+			return nil, bind.Table{}, err
+		}
+		page.pages[shown.Path], page.projections[shown.Path] = shown, pr
+		resources = append(resources, schema.SelectOption{Value: shown.Path, Label: pr.label})
 	}
 	probe, r := bind.NewProbe[row]()
 	var filters []table.Filter
@@ -109,6 +124,14 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 		table.NewTextColumn(&r.RecordKey).Label(tr("column.record")).Searchable(),
 	).Filters(filters...).SearchPlaceholder(tr("search")).EmptyStateHeading(tr("empty")).Paginated(25, 50, 100).BindTable(probe, "")
 	return page, bound, err
+}
+
+func allows(err error) (bool, error) {
+	if _, denied := errors.AsType[*auth.Denial](err); denied {
+		return false, nil
+	}
+
+	return err == nil, err
 }
 
 // Index renders the Activity page after the panel has checked its ability.
@@ -218,7 +241,18 @@ read:
 		for _, stored := range chunk {
 			var pr *projection
 			var link *string
-			if stored.Resource != nil {
+			if stored.Resource != nil && stored.Event == pageSaved {
+				saved, known := page.pages[*stored.Resource]
+				// The page may hold its tenant's own settings.
+				if !known || current != nil && (stored.Tenant == nil || *stored.Tenant != *current) {
+					continue
+				}
+				pr = page.projections[saved.Path]
+				// The profile page shows its viewer their own account alone.
+				if saved.IsProfile && (stored.UserID == nil || *stored.UserID != auth.ID(r)) {
+					stored.Changes.V = nil
+				}
+			} else if stored.Resource != nil {
 				slug := *stored.Resource
 				if _, known := page.resources[slug]; !known {
 					continue

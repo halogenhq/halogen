@@ -109,21 +109,21 @@ func TestAnEditorsAgentFollowsTheIssuesSendAsATask(t *testing.T) {
 	mcp := follower(t, client, editor)
 
 	task := send(t, mcp, ready).AssertTaskStarted()
-	mcp.GetTask(task).AssertOK().AssertJSONPath("result.status", "working").AssertJSONPath("result.pollIntervalMs", 5000)
+	mcp.Task(task).AssertOK().AssertJSONPath("result.status", "working").AssertJSONPath("result.pollIntervalMs", 5000)
 
 	// Another editor's client finds no such task, nor does the editor's other
 	// client, and neither can cancel it.
 	for _, other := range []*halogentest.MCP{
 		follower(t, client, tests.Hire(t, ctx, models.RoleEditor, "colleague@forge.example")), follower(t, client, editor),
 	} {
-		other.GetTask(task).AssertErrorCode(-32602)
+		other.Task(task).AssertErrorCode(-32602)
 		other.CancelTask(task).AssertErrorCode(-32602)
 	}
-	mcp.GetTask("forged").AssertErrorCode(-32602)
-	mcp.GetTask(task).AssertOK().AssertJSONPath("result.status", "working")
+	mcp.Task("forged").AssertErrorCode(-32602)
+	mcp.Task(task).AssertOK().AssertJSONPath("result.status", "working")
 
 	mcp.CancelTask(task).AssertOK()
-	mcp.GetTask(task).AssertOK().AssertJSONPath("result.status", "cancelled")
+	mcp.Task(task).AssertOK().AssertJSONPath("result.status", "cancelled")
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()
 	if status := client.Find[models.Issue](ready.ID).Status; status != models.IssueStatusDraft {
 		t.Errorf("the cancelled send left the issue %s", status)
@@ -144,7 +144,7 @@ func TestAFinishedTaskReportsEachRecordsOutcome(t *testing.T) {
 	if status := client.Find[models.Issue](ready.ID).Status; status != models.IssueStatusSent {
 		t.Errorf("the task left the issue %s", status)
 	}
-	mcp.GetTask(task).AssertOK().AssertJSONPath("result.status", "completed").
+	mcp.Task(task).AssertOK().AssertJSONPath("result.status", "completed").
 		AssertJSONPath("result.result.structuredContent.records.0.key", strconv.FormatInt(ready.ID, 10)).
 		AssertJSONPath("result.result.structuredContent.records.0.outcome", "succeeded").
 		AssertJSONMissingPath("result.result.structuredContent.records.1")

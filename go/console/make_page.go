@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// MakePage is make:halogen-page, which writes a page of the panel: a schema
+// makePageCommand is make:halogen-page, which writes a page of the panel: a schema
 // page by default, whose form lays out fields, entries and layouts, with
 // --form one whose form its mount fills and its submit saves, with
 // --read-only one whose entries show what its mount reads, the account
@@ -26,7 +26,7 @@ import (
 // the application's asset module renders with typed props, for the panel's
 // renderer or with --element as a custom element. A schema, form or
 // read-only page comes with its test.
-type MakePage struct {
+type makePageCommand struct {
 	dir                string
 	model              string
 	custom             bool
@@ -40,19 +40,19 @@ type MakePage struct {
 }
 
 // Name returns the command's name.
-func (*MakePage) Name() string { return "make:halogen-page" }
+func (*makePageCommand) Name() string { return "make:halogen-page" }
 
 // Description returns the command's summary.
-func (*MakePage) Description() string { return "Create a page of the panel" }
+func (*makePageCommand) Description() string { return "Create a page of the panel" }
 
 // Arguments declares NAME, the page.
-func (*MakePage) Arguments() []laravel.Argument {
+func (*makePageCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The page, such as Reports", Required: true}}
 }
 
 // Flags declares the page's kinds, --element, --model, a tenant page's
 // model, and --dir, the panel's package directory.
-func (m *MakePage) Flags(flags *flag.FlagSet) {
+func (m *makePageCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.form, "form", false, "Make a schema page whose form its mount fills and its submit saves")
 	flags.BoolVar(&m.readOnly, "read-only", false, "Make a read-only schema page, whose entries show what its mount reads")
 	flags.BoolVar(&m.custom, "custom", false, "Make a custom page, which a component of the asset module renders with typed props")
@@ -65,7 +65,7 @@ func (m *MakePage) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, and the ID of the panel whose renderer a custom page's component is written for")
 }
 
-func (m *MakePage) kind() string {
+func (m *makePageCommand) kind() string {
 	kinds := map[string]bool{
 		"form": m.form, "read-only": m.readOnly, "custom": m.custom, "profile": m.profile,
 		"registration": m.registration, "tenant-registration": m.tenantRegistration, "tenant-profile": m.tenantProfile,
@@ -85,7 +85,7 @@ func (m *MakePage) kind() string {
 }
 
 // Run writes the page, with its test or its component.
-func (m *MakePage) Run(ctx context.Context, c *console.Console) error {
+func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 	kind := m.kind()
 	tenant := kind == "tenant-registration" || kind == "tenant-profile"
 	switch {
@@ -173,7 +173,7 @@ func (m *MakePage) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-func (m *MakePage) makeCustom(ctx context.Context, c *console.Console, base, file string, data map[string]any) error {
+func (m *makePageCommand) makeCustom(ctx context.Context, c *console.Console, base, file string, data map[string]any) error {
 	var renderer halogen.Renderer
 	if !m.element {
 		var err error

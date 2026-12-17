@@ -329,8 +329,6 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -339,7 +337,7 @@ jobs:
       - uses: ./.github/actions/setup-go
         with:
           cache: ${{ matrix.cache || 'restore' }}
-      # The module's own tests register no driver and open no database.
+      # The module's own tests register no driver, and a DATABASE_URL stops each application that they boot.
       - if: matrix.module
         run: go test ./...
         working-directory: go
@@ -351,6 +349,7 @@ jobs:
         run: go test "$PACKAGES"
         working-directory: go/examples/shop
         env:
+          DATABASE_URL: ${{ matrix.url }}
           PACKAGES: ${{ matrix.shop }}
       # The linter reads the types of every package that it lints from a build, which the tests leave for it.
       - if: ${{ !cancelled() && matrix.shop == './...' && needs.changes.outputs.gomod == 'true' }}
@@ -360,9 +359,13 @@ jobs:
       - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ matrix.url }}
       - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
+        env:
+          DATABASE_URL: ${{ matrix.url }}
 
   # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
   # the pages' structure, includes and anchors, which lychee can't read from the site's custom heading IDs.

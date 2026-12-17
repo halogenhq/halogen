@@ -210,6 +210,7 @@ pub(super) struct ActionSpec {
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
     pub(super) atomic: bool,
+    pub(super) without_database_transactions: bool,
     pub(super) titles: Titles,
     pub(super) replica: Replica,
     pub(super) requires_version: bool,
@@ -241,6 +242,7 @@ impl std::fmt::Debug for ActionSpec {
             .field("in_modal", &self.in_modal)
             .field("downloads", &self.downloads)
             .field("atomic", &self.atomic)
+            .field("without_database_transactions", &self.without_database_transactions)
             .field("requires_version", &self.requires_version)
             .field("optimistic", &self.optimistic)
             .field("undoable", &self.undoable)
@@ -585,6 +587,24 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Runs the action outside the transaction that the panel's
+    /// [`database_transactions`](crate::Panel::database_transactions) or the resource opens for it.
+    /// An action that calls a service, such as a payment gateway or a search engine, takes it: a
+    /// transaction would hold its connection and its locks for the length of the call, and couldn't
+    /// take the call back. So does one whose work queries the database from a task or a thread of its
+    /// own, which can't join the transaction. An error then rolls back nothing that `handle` wrote, so
+    /// it opens a transaction of its own around the writes that belong together.
+    ///
+    /// A record is read and authorized again right before `handle`, as with a transaction, but stays
+    /// unlocked while it runs. A page's, the user menu's, a record's and a bulk action take it. The
+    /// panel fails to boot when an [`atomic`](Self::atomic) action does, a built-in one, whose write
+    /// is the resource's, or one that runs in no transaction anyway: a resource's on no record, or a
+    /// form's.
+    pub fn without_database_transactions(mut self) -> Self {
+        self.spec.without_database_transactions = true;
+        self
+    }
+
     /// Runs the action only on the record as the user saw it: a run carries the record's version as
     /// the page or the row showed it (D24), and the panel refuses a run on a record that changed
     /// since, before `handle`, so that nothing runs. A record action's run then shows "The post
@@ -694,6 +714,10 @@ impl ActionSpec {
             "the action `{name}` reads its badge per request with `count_badge_with`, which only a resource's or a \
              page's action on no record does: a record action reads one per record with `badge_with`",
         );
+        assert!(
+            !(self.atomic && self.without_database_transactions),
+            "the action `{name}` is `atomic`, so it runs in a transaction: remove its `without_database_transactions`",
+        );
         let mut action = schema::Action {
             name: name.to_owned(),
             requires_confirmation: self.requires_confirmation,
@@ -725,6 +749,13 @@ impl ActionSpec {
             modal_submit_action_label: self.modal.submit_action_label.clone(),
             ..self.trigger.words()
         }
+    }
+
+    pub(super) fn assert_no_transaction_to_leave(&self, name: &str) {
+        assert!(
+            !self.without_database_transactions,
+            "the action `{name}` runs in no transaction already: remove its `without_database_transactions`",
+        );
     }
 
     pub(super) fn is_optimistic(&self) -> bool {

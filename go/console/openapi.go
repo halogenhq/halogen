@@ -10,28 +10,30 @@ import (
 	"go.laravel.com/console"
 )
 
-// OpenAPI is halogen:openapi, which writes the OpenAPI 3.1 document of a panel's HTTP API, as GET {panel}/api/openapi.json
+// openAPICommand is halogen:openapi, which writes the OpenAPI 3.1 document of a panel's HTTP API, as GET {panel}/api/openapi.json
 // answers it, for a client generator or a CI check of what the API serves: to standard output, or to a file. The
 // panel is the only one with an API unless --panel names one.
-type OpenAPI struct {
+type openAPICommand struct {
 	panel  string
 	output string
 }
 
 // Name returns the command's name.
-func (*OpenAPI) Name() string { return "halogen:openapi" }
+func (*openAPICommand) Name() string { return "halogen:openapi" }
 
 // Description returns the command's summary.
-func (*OpenAPI) Description() string { return "Write the OpenAPI document of a panel's HTTP API" }
+func (*openAPICommand) Description() string {
+	return "Write the OpenAPI document of a panel's HTTP API"
+}
 
 // Flags declares --panel, the ID of the panel whose API to describe, and --output, the file to write to.
-func (o *OpenAPI) Flags(flags *flag.FlagSet) {
+func (o *openAPICommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&o.panel, "panel", "", "The ID of the panel whose API to describe, such as admin")
 	flags.StringVar(&o.output, "output", "", "The file to write the document to, rather than standard output")
 }
 
 // Run writes the document of the chosen panel's API.
-func (o *OpenAPI) Run(ctx context.Context, c *console.Console) error {
+func (o *openAPICommand) Run(ctx context.Context, c *console.Console) error {
 	var serving []string
 	var document []byte
 	for _, panel := range panelsOf(ctx) {

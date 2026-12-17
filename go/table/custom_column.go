@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -50,7 +51,7 @@ func (c *CustomColumn) Props(props any) *CustomColumn {
 // component: words, or a catalog's label.
 func (c *CustomColumn) Tooltip[T i18n.Words](tooltip T) *CustomColumn {
 	var key *i18n.Label
-	c.tooltip, key = i18n.WordsOf(tooltip)
+	c.tooltip, key = messages.WordsOf(tooltip)
 	c.texts.set("tooltip", key)
 
 	return c

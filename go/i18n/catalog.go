@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 // Catalog is an application's own catalog of messages, whose keys are the
@@ -86,7 +88,7 @@ func (c *Catalog[K]) Message(ctx context.Context, key K) string {
 // MessageWith returns key's Message with each :name replaced by its value
 // in replace, as Halogen's own messages are.
 func (c *Catalog[K]) MessageWith(ctx context.Context, key K, replace map[string]string) string {
-	return Replace(c.Message(ctx, key), replace)
+	return localize.Replace(c.Message(ctx, key), replace)
 }
 
 // Problems returns what keeps a panel whose locales are locales from booting
@@ -149,7 +151,7 @@ func (c *Catalog[K]) Label(key K) Label {
 // locale, which a Catalog's Label gives.
 type Label struct {
 	key string
-	// The label's *Catalog[K] or *Translator, or nil for words.
+	// The label's *Catalog[K], or nil for words.
 	catalog any
 	message func(ctx context.Context) string
 }
@@ -190,15 +192,4 @@ func LabelOf[T Words](words T) Label {
 	}
 
 	return Label{key: any(words).(string)}
-}
-
-// WordsOf returns words as they read at boot, in en for a catalog's label,
-// with that label, which a request reads in its own locale, or nil for plain
-// words.
-func WordsOf[T Words](words T) (string, *Label) {
-	if label, ok := any(words).(Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
 }

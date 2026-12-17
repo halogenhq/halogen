@@ -193,7 +193,7 @@ func (p *panel) postMessage(r *web.Request, resolve func() (*discussionContext, 
 	if err != nil {
 		return web.Fail(err)
 	}
-	id, err := store.Post(r, discussions.NewMessage{Author: author, Context: ref, Parent: parent, Body: input.Body, Mentions: notified})
+	id, err := store.Post(r, discussions.Message{Author: author, Context: ref, Parent: parent, Body: input.Body, Mentions: notified})
 	if err != nil {
 		return web.Fail(err)
 	}

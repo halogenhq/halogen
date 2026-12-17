@@ -100,6 +100,25 @@ func (d *Definition[M, I]) Atomic() *Definition[M, I] {
 	return d
 }
 
+// WithoutDatabaseTransactions runs the action outside the transaction that
+// the panel's DatabaseTransactions opens for it. An action that calls a
+// service, such as a payment gateway or a search engine, takes it: a
+// transaction would hold its connection and its locks for the length of the
+// call, and couldn't take the call back. An error then rolls back nothing
+// that Handle wrote, so it opens a transaction of its own around the writes
+// that belong together.
+//
+// A record is read and authorized again right before Handle when the action
+// requires its version or offers an undo, as with a transaction, but stays
+// unlocked while it runs. A page's, the user menu's, a record's and a bulk
+// action take it. The panel fails to boot when an Atomic action does, or one
+// that runs in no transaction anyway: a resource's on no record, or a form's.
+func (d *Definition[M, I]) WithoutDatabaseTransactions() *Definition[M, I] {
+	d.withoutTransactions = true
+
+	return d
+}
+
 func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
 	if d.optimistic == nil && d.optimisticFunc == nil {
 		return nil

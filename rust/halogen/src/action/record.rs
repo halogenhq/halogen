@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
-use super::builtin::{ReplacedWrite, Replica, ReplicateAction, ViewAction, assert_not_builtin};
+use super::builtin::{ReplacedWrite, Replica, ReplicateAction, ViewAction, assert_not_builtin, assert_own_transaction};
 use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, FillFn, PerRecord, RateLimit, Words};
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
@@ -49,6 +49,7 @@ pub struct RecordAction<U> {
     pub(super) requires_version: bool,
     undoable: bool,
     queued: bool,
+    without_database_transactions: bool,
     destructive: bool,
     write: Option<ReplacedWrite<U>>,
     impersonates: bool,
@@ -63,6 +64,7 @@ impl<U> std::fmt::Debug for RecordAction<U> {
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
+            .field("without_database_transactions", &self.without_database_transactions)
             .field("destructive", &self.destructive)
             .finish_non_exhaustive()
     }
@@ -144,6 +146,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             })
         });
         assert_queueable(name, &definition);
+        assert_own_transaction(name, &definition, action == TypeId::of::<ReplicateAction>());
         assert!(
             !definition.atomic && definition.titles.is_empty(),
             "the action `{name}` runs on one record: only a bulk action is atomic or has its toast's titles",
@@ -210,6 +213,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
             write,
             impersonates: action == TypeId::of::<ImpersonateAction>(),
@@ -248,6 +252,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             requires_version: false,
             undoable: false,
             queued: false,
+            without_database_transactions: false,
             destructive: false,
             write: None,
             impersonates: false,
@@ -559,6 +564,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// [`ActionDefinition::requires_version`]).
     pub fn requires_version(&self) -> bool {
         self.requires_version
+    }
+
+    pub(crate) fn leaves_transactions(&self) -> bool {
+        self.without_database_transactions
     }
 
     /// Whether the action destroys or unlinks its record (see [`ActionDefinition::destructive`]).

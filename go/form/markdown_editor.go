@@ -8,7 +8,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/optional"
-	"halogenhq.dev/halogen/richcontent"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -159,7 +159,7 @@ func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input
 			editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 		}
 		input.Upload = new(e.upload)
-		input.Content = &bind.Content{Format: richcontent.FormatMarkdown}
+		input.Content = &bind.Content{Format: richtext.FormatMarkdown}
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{MarkdownEditor: editor})
 

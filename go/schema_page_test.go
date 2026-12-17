@@ -283,6 +283,72 @@ func TestAStepsAfterValidationFailsTheBootOfAPageThatSendsNoStep(t *testing.T) {
 	}
 }
 
+type gatewaySettings struct {
+	Name    string `json:"name"`
+	Key     string `json:"key"`
+	Version string `json:"version"`
+}
+
+func TestAPagesSaveTellsTheFieldsThatItChangedWithoutTheirSecrets(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := halogen.NewPage[gatewaySettings]("Gateway", everyone).
+		Form(func(s *gatewaySettings) *form.Form {
+			return form.New(form.NewTextInput(&s.Name), form.NewTextInput(&s.Key).Password())
+		}).
+		MountFunc(func(context.Context, *staffer) (*gatewaySettings, error) {
+			return &gatewaySettings{Name: "The Forge"}, nil
+		}).
+		SubmitFunc(func(context.Context, *staffer, gatewaySettings) (*halogen.Notification, error) { return nil, nil })
+	var saves []halogen.PageSaved
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)},
+		Listeners: []laravel.Listener{laravel.Listen(func(_ context.Context, e halogen.PageSaved) error {
+			saves = append(saves, e)
+			return nil
+		})},
+	})
+	save := func(name, key string) {
+		client.Client.NewBrowser().
+			WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) }).
+			WithoutRedirects().PatchJSON("/admin/gateway", map[string]any{"name": name, "key": key}).AssertRedirect("/admin/gateway")
+	}
+
+	save("The Forge", "")
+	if len(saves) != 0 {
+		t.Fatalf("a save that changes nothing tells %+v", saves)
+	}
+	save("The Anvil", "sk-live-1")
+	if len(saves) != 1 || saves[0].Page != "gateway" || saves[0].Actor != "7" || len(saves[0].Changes) != 2 {
+		t.Fatalf("the save tells %+v", saves)
+	}
+	if name, _ := saves[0].Change("name"); string(name.Old) != `"The Forge"` || string(name.New) != `"The Anvil"` {
+		t.Errorf("the name changes from %s to %s", name.Old, name.New)
+	}
+	if key, _ := saves[0].Change("key"); string(key.Old) != "null" || string(key.New) != `"[redacted]"` {
+		t.Errorf("the key changes from %s to %s", key.Old, key.New)
+	}
+}
+
+func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
+	version := func(context.Context, *user) (string, error) { return "1", nil }
+	readOnly := halogen.NewPage[gatewaySettings]("Gateway", everyone).VersionFunc(version).WithoutActivityLog()
+	named := halogen.NewPage[gatewaySettings]("Billing", everyone).
+		Form(func(s *gatewaySettings) *form.Form { return form.New(form.NewTextInput(&s.Version)) }).
+		VersionFunc(version).
+		SubmitFunc(func(context.Context, *user, gatewaySettings) (*halogen.Notification, error) { return nil, nil })
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly, named))
+	for _, want := range []string{
+		"halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc",
+		"halogen: the gateway page has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog",
+		"halogen: the billing page has a VersionFunc, whose version its form sends under the name of its field version: rename the field",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
 func TestAPagesFormRefusesAUniqueRule(t *testing.T) {
 	page := halogen.NewPage[preferences]("Preferences", everyone).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme).Unique()) }).

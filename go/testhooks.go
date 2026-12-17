@@ -53,7 +53,7 @@ func init() {
 
 		return p.writeImportRow(ctx, tenant, resource, user, headers, cells, mapping, options)
 	}
-	testhook.CreateAccessToken = func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error) {
+	testhook.CreateAccessToken = func(ctx context.Context, panel, user string, token ai.TokenOptions) (ai.CreatedAccessToken, error) {
 		p, err := registeredPanel(ctx, panel)
 		if err != nil {
 			return ai.CreatedAccessToken{}, err

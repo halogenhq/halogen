@@ -120,6 +120,7 @@ Page headers and resource triggers share these options. The server checks author
 | `rate_limited_notification_with` | `Fn(ExactDuration) -> Notification` | Explain how long to wait. |
 | `downloads` | No argument | Return a file from a record action. |
 | `atomic` | No argument | Use one transaction for bulk writes. |
+| `without_database_transactions` | No argument | Run outside the panel's or the resource's transaction, as an action that [calls a service](write-an-action.md#call-a-service) does. |
 | `success_notification_title`, `failure_notification_title` | Label | Name the outcomes in the bulk report. |
 | `deselect_records_after_completion` | No argument | Clear the selection when done. |
 | `access_selected_records` | Typed input field | Fill a field with selected keys. |

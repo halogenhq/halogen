@@ -15,7 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/advisories"
 )
 
-// Doctor is halogen:doctor, which checks each of the application's panels:
+// doctorCommand is halogen:doctor, which checks each of the application's panels:
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
@@ -23,31 +23,31 @@ import (
 // directory's advisories, and warns about each plugin whose version one
 // names. It reports, and fails only with --strict, or when the advisories
 // can't be fetched.
-type Doctor struct {
+type doctorCommand struct {
 	advisories bool
 	strict     bool
 	json       bool
 }
 
 // Name returns the command's name.
-func (*Doctor) Name() string { return "halogen:doctor" }
+func (*doctorCommand) Name() string { return "halogen:doctor" }
 
 // Description returns the command's summary.
-func (*Doctor) Description() string {
+func (*doctorCommand) Description() string {
 	return "Check the panels' resources against the database and the panels' settings"
 }
 
 // Flags declares --advisories, which checks the plugins' versions against
 // the directory's advisories, --strict, which fails on a problem, and
 // --json, which prints the report as JSON.
-func (d *Doctor) Flags(flags *flag.FlagSet) {
+func (d *doctorCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&d.advisories, "advisories", false, "Fetch the plugin directory's advisories, and warn about each plugin whose version one names")
 	flags.BoolVar(&d.strict, "strict", false, "Exit with a failure when there is a problem")
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
 
 // Run checks each panel and prints its report.
-func (d *Doctor) Run(ctx context.Context, c *console.Console) error {
+func (d *doctorCommand) Run(ctx context.Context, c *console.Console) error {
 	panels := panelsOf(ctx)
 	if len(panels) == 0 {
 		return console.Usagef("no panel to check: list the application's panels among its packages in bootstrap/app.go")

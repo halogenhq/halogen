@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -103,7 +104,7 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 // Label sets the column's header in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
-	c.engine.label, c.engine.labelKey = i18n.WordsOf(label)
+	c.engine.label, c.engine.labelKey = messages.WordsOf(label)
 
 	return c
 }

@@ -89,6 +89,16 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 				StructuredData:           setting.StructuredData,
 			}, nil
 		}).
+		// Two editors may have the settings open at once, and a save waits
+		// for the one before it.
+		VersionFunc(func(ctx context.Context, _ *models.User) (string, error) {
+			setting, err := model.Query[models.Setting]().OrderBy("id").LockForUpdate().First(ctx)
+			if err != nil {
+				return "", err
+			}
+
+			return setting.UpdatedAt.UTC().Format(time.RFC3339Nano), nil
+		}).
 		SubmitFor(policies.UpdateSettings).
 		SubmitFunc(func(ctx context.Context, _ *models.User, settings Settings) (*halogen.Notification, error) {
 			setting, err := currentSetting(ctx)

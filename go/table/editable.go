@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -232,7 +233,7 @@ func (c *SelectColumn) SearchableOptions() *SelectColumn {
 // catalog's label, which reads in the request's locale.
 func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
 	var key *i18n.Label
-	c.placeholder, key = i18n.WordsOf(placeholder)
+	c.placeholder, key = messages.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -360,7 +361,7 @@ func (c *TextInputColumn) Step(step float64) *TextInputColumn {
 // catalog's label.
 func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputColumn {
 	var key *i18n.Label
-	c.placeholder, key = i18n.WordsOf(placeholder)
+	c.placeholder, key = messages.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -370,7 +371,7 @@ func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputCol
 // a catalog's label.
 func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 	var key *i18n.Label
-	c.prefix, key = i18n.WordsOf(prefix)
+	c.prefix, key = messages.WordsOf(prefix)
 	c.texts.set("prefix", key)
 
 	return c
@@ -380,7 +381,7 @@ func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 // label.
 func (c *TextInputColumn) Suffix[T i18n.Words](suffix T) *TextInputColumn {
 	var key *i18n.Label
-	c.suffix, key = i18n.WordsOf(suffix)
+	c.suffix, key = messages.WordsOf(suffix)
 	c.texts.set("suffix", key)
 
 	return c

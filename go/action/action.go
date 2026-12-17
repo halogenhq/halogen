@@ -79,7 +79,7 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	a.bindLabel(bound)
 	a.modal.apply(bound)
 	bound.Kind = bind.ActionRecord
-	bound.Type = TypeOf(a.action)
+	bound.Type = bind.TypeOf(a.action)
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))
 	}
@@ -154,7 +154,7 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	a.bindLabel(bound)
 	a.modal.apply(bound)
 	bound.Kind = bind.ActionBulk
-	bound.Type = TypeOf(a.action)
+	bound.Type = bind.TypeOf(a.action)
 	// A bulk run's body holds the modal's input beside the selection.
 	bound.Prepare = func(r *web.Request) (any, error) {
 		if len(definition.inputs) == 0 {
