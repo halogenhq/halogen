@@ -104,7 +104,7 @@ impl PanelPage for AudienceDashboard {
     const NAVIGATION_SORT: Option<i32> = Some(0);
 
     fn title() -> Label {
-        "Audience".into()
+        Desk::Audience.into()
     }
 
     fn navigation_group() -> Option<Label> {
@@ -113,7 +113,7 @@ impl PanelPage for AudienceDashboard {
 
     // The item leads its desk, whose name it would repeat.
     fn navigation_label() -> Label {
-        "Overview".into()
+        Newsroom::Overview.into()
     }
 }
 

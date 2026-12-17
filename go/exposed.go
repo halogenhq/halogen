@@ -45,9 +45,8 @@ func (e exposed) pages() *resourcePages {
 	return (&resourcePages{panel: e.panel, resource: e.resource}).reading()
 }
 
-// The policy alone says what a program reads: a resource without a View page has no page for the record.
 func (e exposed) authorizeView(r *web.Request, record any) error {
-	return e.resource.decide(r, schema.RecordAbilityView, record)
+	return e.resource.authorize(r, schema.RecordAbilityView, record)
 }
 
 type keptOutKey struct{}

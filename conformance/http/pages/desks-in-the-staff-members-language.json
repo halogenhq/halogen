@@ -1,0 +1,72 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The sidebar's groups, the cluster's item, a dashboard's and the links that the panel adds read a catalog's keys, so an editor who reads Vietnamese finds the magazine's desks in it and an administrator in English. The groups stay the same ones, in the same order.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "locale": "vi",
+                        "navigation": [
+                            {
+                                "label": "Tòa soạn",
+                                "items": { "$contains": [{ "label": "Bài viết mới", "$etc": true }] },
+                                "$etc": true
+                            },
+                            { "label": "Sự kiện", "$etc": true },
+                            {
+                                "label": "Độc giả",
+                                "items": { "$contains": [{ "label": "Tổng quan", "$etc": true }] },
+                                "$etc": true
+                            },
+                            {
+                                "label": "Quản trị",
+                                "items": {
+                                    "$contains": [
+                                        { "label": "Trang web", "$etc": true },
+                                        { "label": "Phân tích", "$etc": true }
+                                    ]
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/audience" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "dashboard": { "title": "Độc giả", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "locale": "en",
+                        "navigation": [
+                            { "label": "Newsroom", "$etc": true },
+                            { "label": "Events", "$etc": true },
+                            { "label": "Audience", "$etc": true },
+                            { "label": "Administration", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

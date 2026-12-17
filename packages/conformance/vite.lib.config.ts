@@ -9,6 +9,10 @@ import pkg from './package.json' with { type: 'json' };
 // Node, and import the test framework, Testing Library, axe, Inertia and core from beside the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
+// Bundled, since Node imports JSON with `type: 'json'` alone and the build drops an import's attributes. The package
+// pins core's version, so the messages are the ones that its core has.
+const catalog = '@halogenhq/core/lang/en.json';
+
 export default defineConfig({
     publicDir: false,
     plugins: [dts({ cwd: import.meta.dirname })],
@@ -30,7 +34,7 @@ export default defineConfig({
         rolldownOptions: {
             external: (id) =>
                 id.startsWith('node:') ||
-                external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
+                (id !== catalog && external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`))),
         },
     },
 });
