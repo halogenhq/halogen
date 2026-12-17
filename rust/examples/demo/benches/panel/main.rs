@@ -33,7 +33,7 @@
 //! The tables go to stdout, and to the job's summary on GitHub Actions.
 //!
 //! A profiler runs the bench as Cargo's runner. `BENCH_REUSE` and `BENCH_CASES` keep the seed and the other cases out of
-//! the profile, as the `bench` workflow's `profile` job does with `perf` and heaptrack. heaptrack follows the C
+//! the profile, as the README's commands do with `perf` and heaptrack. heaptrack follows the C
 //! library's allocator, which the feature `system-allocator` gives the bench in place of the demo's.
 
 mod cases;

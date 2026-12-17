@@ -82,4 +82,6 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_REUSE=1 \
 go tool pprof -top cpu.pprof
 ```
 
-The `bench` workflow runs it each week on PostgreSQL and SQLite, and fails when a case's queries or response size grew since the last passing report.
+`-memprofile mem.pprof -memprofilerate 1` records every allocation instead, which `go tool pprof -top -sample_index alloc_objects mem.pprof` counts by function.
+
+The `bench` workflow runs it each week on PostgreSQL, and fails when a case's queries, policy calls or response size grew since the last passing report.

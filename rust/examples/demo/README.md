@@ -207,11 +207,24 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo b
 
 The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
 
-The `bench` workflow runs it each week on every engine, beside [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same:
+The `bench` workflow runs it each week on PostgreSQL, and [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same. It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
 
-- It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
-- Its summary has a table of both editions on PostgreSQL and on SQLite.
-- Its `profile` jobs show the functions that take the CPU time and the allocations of the posts list and the bell's reload. The `profile-rust` and `profile-go` artifacts hold the whole profiles, for the Firefox Profiler (`.perf.gz`), heaptrack and `go tool pprof`.
+On Linux, `perf` and heaptrack show where one case spends its CPU time and its allocations. The first run seeds the database, and the others read it with the same `APP_KEY`. From `rust/`:
+
+```sh
+export DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_CASES='posts: list'
+export APP_KEY="base64:$(openssl rand -base64 32)" RUSTFLAGS='-C force-frame-pointers=yes'
+cargo bench -p halogen-demo --bench panel
+export BENCH_REUSE=1 BENCH_CASE_SECONDS=30 BENCH_SAMPLES=1000000
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="perf record -e cpu-clock:u -F 499 --call-graph fp -o $PWD/posts.data --" \
+    cargo bench -p halogen-demo --bench panel
+perf report -i posts.data
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/posts.heaptrack" \
+    cargo bench -p halogen-demo --features system-allocator --bench panel
+heaptrack_print -f posts.heaptrack.*
+```
 
 ## Coverage map
 
