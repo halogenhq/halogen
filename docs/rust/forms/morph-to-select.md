@@ -12,27 +12,27 @@ prerequisites:
 filament: MorphToSelect
 ---
 
-`MorphToSelect` writes a polymorphic relation's type and key together: the user picks a type, then one of its records.
+`MorphToSelect` writes the type and the key of a polymorphic relation together: the user picks a type, then one of its records.
 
 ## Usage
 
-A banner on the store's home page opens a product or a category. Its model lists both in a `#[morph]` enum and holds the two columns of the relation:
+A banner on the store's home page opens a product or a category. Its model lists both in a `#[morph]` enum and holds the relation's two columns:
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/banner-model]{meta='title="src/models/banner.rs"'}
 
-Pass the type column, the key column and a `MorphToSelectType` for each model. The form shows **Product** and **Category** in one select and searches the chosen type's names in the other:
+`MorphToSelect::new` takes the type column, the key column and a `MorphToSelectType` for each model, in the order the form offers them. Each type names its title column. The form shows **Product** and **Category** in one select, and searches the chosen type's names in the other:
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/banner-form]{meta='title="src/admin/resources/banners.rs"'}
 
 **Binds to:** the two columns of a `#[morph_to]` relation, a `MorphType` and its key, or an `Option` of each.
 
-**Compiles only on:** a key column of the enum's key type, and types whose models the enum lists. Each title is a text column of its own model.
+**Compiles only on:** a key column of the enum's key type, and types of the models that the enum lists. Each title is a `String` or `Option<String>` column of its own model.
 
-Each type needs its model's resource in the panel, and the panel fails to boot without it. That resource's policy and query scope bound the records. A user whom it doesn't let list them finds none, and the options route answers `403`.
+Each type needs its model's resource in the panel, whose policy and query scope bound the records that it offers. The panel fails to boot without that resource, and when two types are of one model. A user whom the resource's policy doesn't let list its records finds none, and the field's options route answers `403`.
 
-The search waits for a type. Changing the type clears the record, since a key belongs to one model. The server checks the pair again on save: it accepts a record that the type offers, or the type and the key that the record already holds. Any other pair is an error on the key column.
+The search waits for a type. Changing the type clears the record, since a key belongs to one model. A save checks the pair again: it accepts a record that the chosen type offers, or the type and the key that the record already holds. Any other pair is an error on the key column.
 
-A repeater's or a builder's items can't hold a `MorphToSelect`, and neither can the form of an attach action's join row. The panel fails to boot.
+The items of a repeater or a builder can't hold a `MorphToSelect`, and neither can the form of an attach action's join row. The panel fails to boot.
 
 ## Options
 
@@ -40,17 +40,17 @@ A repeater's or a builder's items can't hold a `MorphToSelect`, and neither can 
 |---|---|---|---|
 | [Shared label](#label) | `label` | `impl Into<Label>` | Names the relation and the search. |
 | [Empty search text](#placeholder) | `placeholder` | `impl Into<Label>` | Shows text in the empty search. |
-| [Required record](#required) | `required`, `required_on`, `required_when` | None, an `Operation`, an `Expression` | Requires a record. |
-| [Who sees and changes it](#access) | `visible_for`, `editable_for` | a policy ability | Hides or locks both selects. |
-| [Locked selects](#locked) | `read_only`, `disabled_on`, `disabled_when` | None, an `Operation`, an `Expression` | Keeps both columns as they are. |
+| [Required record](#required) | `required`, `required_on`, `required_when` | Nothing, an `Operation`, an `Expression` | Requires a record. |
+| [Who sees and changes it](#access) | `visible_for`, `editable_for` | A policy ability | Hides or locks both selects. |
+| [Locked selects](#locked) | `read_only`, `disabled_on`, `disabled_when` | Nothing, an `Operation`, an `Expression` | Keeps both columns as they are. |
 | [Place and visibility](#place) | `column_span`, `column_span_full`, `column_start`, `column_order`, `hidden_on`, `visible_when`, `hidden_when` | As on any field | Places or hides both selects. |
 | [Type label](#type-label) | `MorphToSelectType::label` | `impl Into<String>` | Names a type. |
-| [Restricted records](#type-query) | `MorphToSelectType::query_with` | `Fn(Builder<R>, &User) -> Builder<R>` | Narrows a type's records. |
-| [Search columns](#type-search) | `MorphToSelectType::searchable_columns` | columns of the type's model | Searches those columns. |
-| [Option contents](#type-options) | `MorphToSelectType::option_label_with`, `option_description_with`, `option_image_with` | a closure over the record | Formats each option. |
+| [Restricted records](#type-query) | `MorphToSelectType::query_with` | `Fn(Builder<R>, &U) -> Builder<R>` | Narrows a type's records. |
+| [Search columns](#type-search) | `MorphToSelectType::searchable_columns` | Text columns of the type's model | Searches those columns. |
+| [Option contents](#type-options) | `MorphToSelectType::option_label_with`, `option_description_with`, `option_image_with` | A closure over the record | Formats each option. |
 | [Records per load](#type-limit) | `MorphToSelectType::options_limit` | `u64` | Sets the page size. |
 
-[Field basics](field-basics.md) explains the settings that other fields share.
+[Field basics](field-basics.md) explains the settings that the fields share.
 
 ## The relation
 
@@ -58,7 +58,7 @@ These settings reach both selects, so a save writes both columns or neither.
 
 ### Shared label [#label]
 
-`label` names the pair and the search of its records. Without it, the type column gives the name: `target_type` reads as “Target”.
+`label` names the pair and the search of its records. Without it, the type column gives the name: `target_type` reads as **Target**.
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.label)
 
@@ -70,67 +70,67 @@ These settings reach both selects, so a save writes both columns or neither.
 
 ### Required record [#required]
 
-Two columns that take no null always require a record. Nullable columns may both stay empty, and filling one requires the other. `required` asks for a record on Create and Edit, `required_on` on one of them and `required_when` while an [expression](expressions.md) holds.
+Two columns that take no null always require a record. When both are `Option`s, the pair may stay empty, and filling one requires the other. `required` asks for a record on Create and Edit, `required_on` on one operation, and `required_when` while an [expression](expressions.md) holds.
 
 [`required` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.required)
 
 ### Who sees and changes it [#access]
 
-`visible_for` leaves the relation and its record out of the page for a user whom the ability denies. `editable_for` shows it read-only. [Control who sees and changes a field](field-authorization.md) covers both.
+`visible_for` leaves the relation and its record out of the page for a user whom the ability denies, and the server neither validates nor writes it. `editable_for` shows it read-only to that user. [Control who sees and changes a field](field-authorization.md) covers both.
 
 [`visible_for` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.visible_for)
 
 ### Locked selects [#locked]
 
-`read_only` shows the record without its controls. `disabled_on` and `disabled_when` disable them. Locked selects submit nothing, and the server writes neither column.
+`read_only` shows the record without its controls. `disabled_on` and `disabled_when` disable the controls. Locked selects submit nothing, and the server writes neither column.
 
 [`read_only` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.read_only)
 
 ### Place and visibility [#place]
 
-The pair takes one place in its [grid](../layouts/compose.md). Where one row can't hold both selects, they stack. A hidden relation submits neither column.
+The pair takes one place in its [grid](../layouts/compose.md), where the record's select takes two thirds of the row. Where one row can't hold both selects, they stack. A hidden relation submits neither column.
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelect.html#method.column_span)
 
 ## Each type
 
-A type has its own label, query and options. This one offers the active products by name or SKU, with the SKU under each name:
+A type has its own label, query and options. This one offers the active products, searched by name or SKU, with the SKU under each name:
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/morph_to_select.rs#forms/morph-to-select/active-products]{meta='title="src/admin/resources/banners.rs"'}
 
 ### Type label [#type-label]
 
-`label` names the type in its select. Without it, the model's morph name does: `blog_post` reads as “Blog post”.
+`label` names the type in its select. Without it, the model's morph name does: `blog_post` reads as **Blog post**.
 
 [`MorphToSelectType::label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.label)
 
 ### Restricted records [#type-query]
 
-`query_with` narrows the records within their resource's scope. A save can't choose a record outside the query, though the record keeps one that it already holds.
+`query_with` narrows the type's records within their resource's scope. A save can't choose a record outside the query, though a record keeps the one that it already holds.
 
 [`query_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.query_with)
 
 ### Search columns [#type-search]
 
-`searchable_columns` replaces the title column in the search. Repeat the call to add columns of another type.
+`searchable_columns` searches its columns in place of the title column. One call takes columns of one Rust type, so a `String` column and an `Option<String>` column take a call each.
 
 [`searchable_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.searchable_columns)
 
 ### Option contents [#type-options]
 
-`option_label_with` replaces the title. `option_description_with` adds a line under it, and `option_image_with` an image before it.
+`option_label_with` replaces the title. `option_description_with` adds a line under it, and `option_image_with` an image before it, each from an `Option<String>` that `None` leaves out.
 
 [`option_label_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.option_label_with)
 
 ### Records per load [#type-limit]
 
-A type loads 50 records at a time, by title and then by key. `options_limit` changes that number.
+A type loads 50 records at a time, ordered by title and then by key. `options_limit` changes that number.
 
 [`options_limit` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MorphToSelectType.html#method.options_limit)
 
 ## Testing
 
-Submit both columns in a [form test](../testing/forms.md), the type as `MorphType::of::<Product>()`. Send a product's key with the category type too, and expect an error on `target_id`. For the search itself, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`.
+Submit both columns in a [form test](../testing/forms.md), with the type as `MorphType::of::<Product>()`. Send a product's key with the category type too, and expect an error on `target_id`. To test the search, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`.
 
 ## See also
 
