@@ -135,7 +135,7 @@ A plugin that owns a resource may need an ability specific to its application. P
 
 `AnnouncementPolicy::view_any` lets the team list announcements. Creation, updates and deletion depend on `can_publish_announcements`. The resource requires a title and makes it searchable. `AnnouncementsServiceProvider` registers the migrations, and `Announcements` adds that provider and `AnnouncementResource<U>`.
 
-The application implements `halogen_announcements::AnnouncementsUser` for `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. You can use the same generic form for `#[halogen::page]` and `#[halogen::relation_manager]`.
+The application implements `halogen_announcements::AnnouncementsUser` for `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. You can use the same generic form for a resource over [a record store](../resources/record-stores.md), whose store implements `TableSource<U>` and `RecordStore<U>` for each such `U`, and for `#[halogen::page]` and `#[halogen::relation_manager]`.
 
 Keep the policy methods on a plain implementation. `#[policy]` rejects a generic implementation. The generic resource takes no `user` argument. Its actions run in the request. The macro rejects `export` and `import` because queued jobs need a concrete type for restoration.
 
