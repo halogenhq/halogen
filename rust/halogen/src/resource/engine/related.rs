@@ -5,14 +5,13 @@ use std::any::type_name;
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::Value;
 
-use super::children::{ChildFact, load_children, write_item};
+use super::children::ChildFact;
 use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::EditForm;
 use crate::RecordAbility;
-use crate::events::FieldChange;
 use crate::form::input::FormInput;
-use crate::form::{Children, Field, FieldAccess, FormSpec, HasMany, ItemKeys, RuleKind, SchemaError};
+use crate::form::{Field, FieldAccess, FormSpec, HasMany, ItemKeys, RuleKind, SchemaError};
 use crate::http::precognition::Precognition;
 use crate::resource::ErasedRecord;
 use crate::table::option_text;
@@ -150,54 +149,6 @@ pub(crate) async fn check_unique(
         input.check(),
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) },
     )
-}
-
-// Writes the records of the `#[belongs_to]` relations that the form's layouts edit before `record`, which an update
-// has, and hands `form` each one that it creates, whose key the record's foreign key takes. `children` keeps the items
-// that follow the record.
-pub(crate) async fn write_preceding(
-    edit: &EditForm<'_>,
-    writer: &dyn Writer,
-    record: Option<&ErasedRecord<'_>>,
-    children: &mut [Option<Children>],
-    form: &mut FormInput,
-    checked: Option<&ItemKeys>,
-) -> laravel::Result<Vec<FieldChange>> {
-    let mut changes = Vec::new();
-    for (fact, items) in edit.writes.children.iter().zip(children) {
-        if !fact.precedes() {
-            continue;
-        }
-        let (Some(items), Some(field)) = (items.take(), edit.form.has_many(fact.name())) else {
-            continue;
-        };
-        let (stored, old) = match record {
-            Some(record) => (
-                fact.load_one(record, field, false).await?,
-                load_children(fact, record, field, false).await?,
-            ),
-            None => (None, Value::Null),
-        };
-        let creates = stored.is_none();
-        let Some(write) = items.pair_one(stored, field.key()) else {
-            continue;
-        };
-        let checked = checked.map(|checked| checked.list(fact.name()));
-        let mut policy = writer.child_policy(fact.path())?;
-        let (related, wrote) = write_item(writer, fact, None, write, field, &mut *policy, checked).await?;
-        if wrote {
-            changes.push(FieldChange {
-                field: fact.name().to_owned(),
-                old,
-                new: fact.item(&related, field).await?,
-            });
-        }
-        if creates {
-            let foreign = edit.model.foreign_key(fact.name()).map(|foreign| foreign.name);
-            form.relate(fact.name(), foreign.zip(Some(fact.key_of(&related, field)?)), related);
-        }
-    }
-    Ok(changes)
 }
 
 /// Why the layouts of `form` can't edit their related records, for `owner`'s boot check.
