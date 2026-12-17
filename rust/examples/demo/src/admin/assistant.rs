@@ -67,14 +67,14 @@ pub struct Scripted;
 impl TextProvider for Scripted {
     fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
         let events = answer(&request.messages);
-        async move { Ok(laravel::stream::iter(events.into_iter().map(Ok)).boxed()) }
+        async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
     }
 }
 
 // One step of the conversation that `messages` holds: the next step of the question that its last user message asks.
-fn answer(messages: &[Message]) -> Vec<StepEvent> {
+fn answer(messages: &[Message]) -> laravel::Result<Vec<StepEvent>> {
     let Some(asked) = messages.iter().rposition(|message| message.role == Role::User) else {
-        return finish(String::new(), Vec::new());
+        return Ok(finish(String::new(), Vec::new()));
     };
     let since = &messages[asked + 1..];
     let text = words(&messages[asked]);
@@ -85,7 +85,7 @@ fn answer(messages: &[Message]) -> Vec<StepEvent> {
         .find(|known| known.ask.trim().eq_ignore_ascii_case(question))
     else {
         let questions = suggestions().join(", ");
-        return finish(SCRIPT.otherwise.replace("{questions}", &questions), Vec::new());
+        return Ok(finish(SCRIPT.otherwise.replace("{questions}", &questions), Vec::new()));
     };
     let results: Vec<&ToolResult> = since
         .iter()
@@ -102,11 +102,11 @@ fn answer(messages: &[Message]) -> Vec<StepEvent> {
             .and_then(|output| output.get("message"))
             .and_then(Value::as_str)
             .map_or_else(|| refused.output.clone(), str::to_owned);
-        return finish(SCRIPT.failed.replace("{error}", &error), Vec::new());
+        return Ok(finish(SCRIPT.failed.replace("{error}", &error), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
-        return finish(String::new(), Vec::new());
+        return Ok(finish(String::new(), Vec::new()));
     };
     let outputs: Vec<Value> = results
         .iter()
@@ -122,13 +122,15 @@ fn answer(messages: &[Message]) -> Vec<StepEvent> {
         .calls
         .iter()
         .enumerate()
-        .map(|(index, call)| ToolCall {
-            id: format!("call-{asked_count}-{}", made + index),
-            name: call.tool.clone(),
-            arguments: call.input.clone(),
+        .map(|(index, call)| {
+            Ok(ToolCall {
+                id: format!("call-{asked_count}-{}", made + index),
+                name: call.tool.clone(),
+                arguments: resolved(&call.input, &outputs)?,
+            })
         })
-        .collect();
-    finish(filled(&step.text, &outputs), calls)
+        .collect::<laravel::Result<_>>()?;
+    Ok(finish(filled(&step.text, &outputs), calls))
 }
 
 // The text of a message's text parts.
@@ -167,6 +169,72 @@ fn filled(text: &str, outputs: &[Value]) -> String {
     }
     filled.push_str(rest);
     filled
+}
+
+// A call's input with the values of the earlier calls' outputs that it names: a string that is `{n/pointer}` alone
+// becomes the value there, and `{ "$each": "{n/pointer}", "key": k, "value": v }` an object of each listed item's `k`
+// field to its `v` field.
+fn resolved(input: &Value, outputs: &[Value]) -> laravel::Result<Value> {
+    match input {
+        Value::String(text) if is_reference(text) => looked_up(text, outputs).ok_or_else(|| {
+            laravel::Error::msg(format!("the script names {text}, which no earlier call's output holds"))
+        }),
+        Value::Array(items) => items.iter().map(|item| resolved(item, outputs)).collect(),
+        Value::Object(fields) => match fields.get("$each").and_then(Value::as_str) {
+            Some(each) => {
+                let field = |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
+                let Some(Value::Array(items)) = looked_up(each, outputs) else {
+                    return Err(laravel::Error::msg(format!(
+                        "the script takes each of {each}, which no earlier call's output lists"
+                    )));
+                };
+                Ok(items
+                    .iter()
+                    .map(|item| {
+                        let key = match &item[field("key")] {
+                            Value::String(key) => key.clone(),
+                            key => key.to_string(),
+                        };
+                        (key, item[field("value")].clone())
+                    })
+                    .collect())
+            }
+            None => fields
+                .iter()
+                .map(|(name, value)| Ok((name.clone(), resolved(value, outputs)?)))
+                .collect(),
+        },
+        other => Ok(other.clone()),
+    }
+}
+
+// Whether `text` is a `{n/pointer}` alone.
+fn is_reference(text: &str) -> bool {
+    text.strip_prefix('{')
+        .and_then(|text| text.strip_suffix('}'))
+        .and_then(|name| name.split_once('/'))
+        .is_some_and(|(call, pointer)| {
+            !call.is_empty() && call.bytes().all(|byte| byte.is_ascii_digit()) && !pointer.contains(['{', '}'])
+        })
+}
+
+// The value of a `{n/pointer}`, whose `*` takes each item of a list.
+fn looked_up(name: &str, outputs: &[Value]) -> Option<Value> {
+    let (call, pointer) = name.strip_prefix('{')?.strip_suffix('}')?.split_once('/')?;
+    let output = outputs.get(call.parse::<usize>().ok()?)?;
+    walked(output, &pointer.split('/').collect::<Vec<_>>())
+}
+
+fn walked(value: &Value, tokens: &[&str]) -> Option<Value> {
+    let Some((token, rest)) = tokens.split_first() else {
+        return Some(value.clone());
+    };
+    match (value, *token) {
+        (Value::Array(items), "*") => items.iter().map(|item| walked(item, rest)).collect(),
+        (Value::Array(items), index) => walked(items.get(index.parse::<usize>().ok()?)?, rest),
+        (Value::Object(fields), name) => walked(fields.get(name)?, rest),
+        _ => None,
+    }
 }
 
 // A step's events: its words in two deltas, the first half of its words and then a space and the rest, its calls,
@@ -221,7 +289,8 @@ mod tests {
     fn a_question_that_the_script_knows_gets_its_first_step() {
         let events = answer(&[Message::user(
             "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
-        )]);
+        )])
+        .unwrap();
         let Some(StepEvent::Finish(response)) = events.last() else {
             panic!("the step ends with its response");
         };
@@ -232,7 +301,7 @@ mod tests {
 
     #[test]
     fn another_question_hears_that_the_assistant_runs_a_script() {
-        let events = answer(&[Message::user("Write me a poem")]);
+        let events = answer(&[Message::user("Write me a poem")]).unwrap();
         assert!(text_of(&events).starts_with("This assistant runs a script"));
         assert!(text_of(&events).contains("What waits for a review?"));
     }
@@ -254,7 +323,7 @@ mod tests {
             },
         ];
         assert_eq!(
-            text_of(&answer(&messages)),
+            text_of(&answer(&messages).unwrap()),
             "I couldn't do that: Only moderators approve comments."
         );
     }
@@ -266,5 +335,20 @@ mod tests {
             filled("Published the {0/count} posts, first {0/records/0/title}.", &outputs),
             "Published the 2 posts, first Rust in production."
         );
+    }
+
+    #[test]
+    fn a_call_takes_the_keys_and_the_versions_of_an_earlier_list() {
+        let outputs = [json!({ "records": [{ "key": "4", "version": 7 }, { "key": "12", "version": 3 }] })];
+        let input = json!({
+            "action": "publish-selected",
+            "keys": "{0/records/*/key}",
+            "versions": { "$each": "{0/records}", "key": "key", "value": "version" },
+        });
+        assert_eq!(
+            resolved(&input, &outputs).unwrap(),
+            json!({ "action": "publish-selected", "keys": ["4", "12"], "versions": { "4": 7, "12": 3 } })
+        );
+        assert!(resolved(&json!({ "keys": "{1/records/*/key}" }), &outputs).is_err());
     }
 }

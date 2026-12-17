@@ -1411,18 +1411,46 @@ pub(crate) fn arranged(
         })
         .collect();
     let mut rest = Vec::new();
-    for row in &rows {
+    for row in rows {
         match named[..shown].iter().position(|(value, _)| *value == row.key) {
             Some(index) => groups[index].aggregate = row.value,
-            None => rest.push(Bucket {
-                value: row.value,
-                count: row.count,
-                sum: row.sum.as_ref(),
-            }),
+            None => rest.push(row),
         }
     }
-    let other = combined(function, &rest);
-    (groups, (other != 0.0).then_some(other))
+    (groups, other(function, &rest))
+}
+
+// The rows of each related record's key, the most value first and then the least key, up to `MAX_GROUPS - 1` of them,
+// and the rest: the rows past them and those that relate no record.
+pub(crate) fn ranked(rows: Vec<GroupRow<Value>>) -> (Vec<GroupRow<Value>>, Vec<GroupRow<Value>>) {
+    let (mut keyed, mut rest): (Vec<_>, Vec<_>) = rows.into_iter().partition(|row| !row.key.is_null());
+    keyed.sort_by(|a, b| b.value.total_cmp(&a.value).then_with(|| key_order(&a.key, &b.key)));
+    rest.extend(keyed.split_off(keyed.len().min(MAX_GROUPS - 1)));
+    (keyed, rest)
+}
+
+fn key_order(a: &Value, b: &Value) -> std::cmp::Ordering {
+    match (a.as_i64(), b.as_i64()) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        _ => match (a.as_str(), b.as_str()) {
+            (Some(a), Some(b)) => a.cmp(b),
+            _ => a.to_string().cmp(&b.to_string()),
+        },
+    }
+}
+
+// The value of `rows` together, as "Other" shows it, unless it is `0`.
+pub(crate) fn other(function: Function, rows: &[GroupRow<Value>]) -> Option<f64> {
+    let buckets: Vec<Bucket<'_>> = rows
+        .iter()
+        .map(|row| Bucket {
+            value: row.value,
+            count: row.count,
+            sum: row.sum.as_ref(),
+        })
+        .collect();
+    let value = combined(function, &buckets);
+    (value != 0.0).then_some(value)
 }
 
 #[cfg(test)]
@@ -1659,6 +1687,22 @@ mod tests {
         let (groups, other) = arranged(Function::Avg, rows, &named);
         assert_eq!(named_values(&groups), [("Yes", 2.0)]);
         assert_eq!(other, Some(5.5));
+    }
+
+    #[test]
+    fn related_records_rank_by_value_then_key_and_the_rest_counts_under_other() {
+        let mut rows: Vec<GroupRow<Value>> = (1..=60).map(|key| group(json!(key), 1.0, 1.0)).collect();
+        rows.push(group(json!(70), 5.0, 5.0));
+        rows.push(group(Value::Null, 3.0, 3.0));
+        let (shown, rest) = ranked(rows);
+        assert_eq!(shown.len(), MAX_GROUPS - 1);
+        assert_eq!(shown[0].key, json!(70));
+        // Among equal values, the least key first.
+        assert_eq!(shown[1].key, json!(1));
+        assert_eq!(shown[48].key, json!(48));
+        assert_eq!(rest.len(), 13);
+        assert_eq!(other(Function::Count, &rest), Some(15.0));
+        assert_eq!(other(Function::Count, &[]), None);
     }
 
     #[test]

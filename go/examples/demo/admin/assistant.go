@@ -18,6 +18,10 @@ import (
 // assistant.
 var Conversations = assistant.NewConversations("halogen_conversations")
 
+// Screens keeps the screens that the staff save from the assistant's
+// answers, which editors share with the newsroom.
+var Screens = assistant.NewScreens("halogen_screens")
+
 // The questions that the public demo's assistant answers without a model, a
 // copy of conformance/assistant/script.json, which both Forges answer alike.
 //
@@ -73,11 +77,16 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 			step := s.script.Questions[read.asked].Steps[read.taken]
 			text = fill(step.Text, read.outputs)
 			for i, call := range step.Calls {
-				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", read.users, read.made+i), Name: call.Tool, Arguments: call.Input})
+				arguments, err := resolve(call.Input, read.outputs)
+				if err != nil {
+					yield(nil, err)
+					return
+				}
+				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", read.users, read.made+i), Name: call.Tool, Arguments: arguments})
 			}
 		}
 		reason := assistant.FinishReasonStop
-		// The words come in two deltas, the first half of them and then a space and the rest, as Rust's script sends them.
+		// The words come in two deltas, the first half of them, then a space and the rest, which the HTTP cases compare.
 		words := strings.Split(text, " ")
 		half := (len(words) + 1) / 2
 		if text != "" && !yield(assistant.TextDelta{Delta: strings.Join(words[:half], " ")}, nil) {
@@ -182,30 +191,127 @@ var placeholder = regexp.MustCompile(`\{(\d+)(/[^}]*)\}`)
 // fill puts in text the value at each {n/pointer} of the n-th call's output.
 func fill(text string, outputs []jsontext.Value) string {
 	return placeholder.ReplaceAllStringFunc(text, func(found string) string {
-		parts := placeholder.FindStringSubmatch(found)
-		n, err := strconv.Atoi(parts[1])
-		if err != nil || n >= len(outputs) {
+		value, ok := lookUp(found, outputs)
+		if !ok {
 			return found
-		}
-		var value any
-		if json.Unmarshal(outputs[n], &value) != nil {
-			return found
-		}
-		for _, token := range strings.Split(strings.TrimPrefix(parts[2], "/"), "/") {
-			switch current := value.(type) {
-			case map[string]any:
-				value = current[token]
-			case []any:
-				index, err := strconv.Atoi(token)
-				if err != nil || index >= len(current) {
-					return found
-				}
-				value = current[index]
-			default:
-				return found
-			}
 		}
 
 		return fmt.Sprint(value)
 	})
+}
+
+// resolve gives a call's input the values of the earlier calls' outputs that it names: a string that is {n/pointer}
+// alone becomes the value there, and { "$each": "{n/pointer}", "key": k, "value": v } an object of each listed item's
+// k field to its v field.
+func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
+	var value any
+	if err := json.Unmarshal(input, &value); err != nil {
+		return nil, err
+	}
+	resolved, err := resolveValue(value, outputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(resolved, json.Deterministic(true))
+}
+
+func resolveValue(value any, outputs []jsontext.Value) (any, error) {
+	switch current := value.(type) {
+	case string:
+		if placeholder.FindString(current) != current {
+			return current, nil
+		}
+		found, ok := lookUp(current, outputs)
+		if !ok {
+			return nil, fmt.Errorf("the demo's assistant script names %s, which no earlier call's output holds", current)
+		}
+		return found, nil
+	case []any:
+		for i, item := range current {
+			var err error
+			if current[i], err = resolveValue(item, outputs); err != nil {
+				return nil, err
+			}
+		}
+		return current, nil
+	case map[string]any:
+		if each, ok := current["$each"].(string); ok {
+			key, _ := current["key"].(string)
+			field, _ := current["value"].(string)
+			items, found := lookUp(each, outputs)
+			list, isList := items.([]any)
+			if !found || !isList {
+				return nil, fmt.Errorf("the demo's assistant script takes each of %s, which no earlier call's output lists", each)
+			}
+			byKey := map[string]any{}
+			for _, item := range list {
+				if fields, ok := item.(map[string]any); ok {
+					byKey[fmt.Sprint(fields[key])] = fields[field]
+				}
+			}
+			return byKey, nil
+		}
+		for name, item := range current {
+			var err error
+			if current[name], err = resolveValue(item, outputs); err != nil {
+				return nil, err
+			}
+		}
+		return current, nil
+	default:
+		return value, nil
+	}
+}
+
+// lookUp finds the value of a {n/pointer}, whose * takes each item of a list.
+func lookUp(name string, outputs []jsontext.Value) (any, bool) {
+	parts := placeholder.FindStringSubmatch(name)
+	if parts == nil {
+		return nil, false
+	}
+	n, err := strconv.Atoi(parts[1])
+	if err != nil || n >= len(outputs) {
+		return nil, false
+	}
+	var value any
+	if json.Unmarshal(outputs[n], &value) != nil {
+		return nil, false
+	}
+
+	return walk(value, strings.Split(strings.TrimPrefix(parts[2], "/"), "/"))
+}
+
+func walk(value any, tokens []string) (any, bool) {
+	if len(tokens) == 0 || tokens[0] == "" && len(tokens) == 1 {
+		return value, true
+	}
+	token, rest := tokens[0], tokens[1:]
+	switch current := value.(type) {
+	case map[string]any:
+		next, ok := current[token]
+		if !ok {
+			return nil, false
+		}
+		return walk(next, rest)
+	case []any:
+		if token == "*" {
+			each := make([]any, 0, len(current))
+			for _, item := range current {
+				found, ok := walk(item, rest)
+				if !ok {
+					return nil, false
+				}
+				each = append(each, found)
+			}
+			return each, true
+		}
+		index, err := strconv.Atoi(token)
+		if err != nil || index < 0 || index >= len(current) {
+			return nil, false
+		}
+		return walk(current[index], rest)
+	default:
+		return nil, false
+	}
 }

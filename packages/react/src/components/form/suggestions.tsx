@@ -1,4 +1,5 @@
 import {
+    colorClass,
     isBuiltin,
     isPresented,
     offerContext,
@@ -55,19 +56,23 @@ export function SuggestionsBanner({ store }: { store: FormStore }) {
     const t = useTranslator();
     const count = useFormSelector(store, (form) => Object.keys(form.suggestions).length);
     if (count === 0) return null;
-    const button = cn('h-control-sm', controlSurface);
     return (
         <Banner
             actions={
                 <>
-                    <Button type="button" size="sm" onClick={() => store.acceptSuggestions()}>
+                    <Button
+                        type="button"
+                        size="sm"
+                        className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                        onClick={() => store.acceptSuggestions()}
+                    >
                         {t('forms.suggestions.accept_all')}
                     </Button>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={button}
+                        className={cn('h-control-sm', controlSurface)}
                         onClick={() => store.dismissSuggestions()}
                     >
                         {t('forms.suggestions.dismiss_all')}
@@ -101,7 +106,12 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
                 <p>{typeof value === 'string' ? value : JSON.stringify(value)}</p>
             )}
             <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={() => store.acceptSuggestion(component.name)}>
+                <Button
+                    type="button"
+                    size="sm"
+                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                    onClick={() => store.acceptSuggestion(component.name)}
+                >
                     {t('forms.suggestion.accept')}
                 </Button>
                 <Button

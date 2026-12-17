@@ -1,3 +1,5 @@
+use std::any::TypeId;
+
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
@@ -13,7 +15,8 @@ use crate::schema::{Interval, StatComparison};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 use crate::widgets::{
-    Aggregate, Function, Groups, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets, zero_for_no_sum,
+    Aggregate, Function, GroupRow, Groups, OTHER, PartitionValue, TrendValue, arranged, compared, last_buckets,
+    zero_for_no_sum,
 };
 
 /// What [`ResourceReads::aggregate`](crate::macro_support::ResourceReads::aggregate) computes over the
@@ -51,9 +54,10 @@ pub enum Split {
         /// How many buckets.
         last: u32,
     },
-    /// A group per value of `by`, a column whose type has options or is a `bool`.
+    /// A group per value of `by`: a column whose type has options or is a `bool`, or a relation to
+    /// one record whose column the table shows, by its foreign key.
     Values {
-        /// The column.
+        /// The column, or the relation.
         by: String,
     },
 }
@@ -73,6 +77,14 @@ pub enum Aggregated {
     Trend(Vec<TrendValue>),
     /// The value of each group, in the order of the column's values, then "Other".
     Groups(Vec<PartitionValue>),
+    /// The rows of each related record's key, `null` for those that relate none, in no order, which
+    /// the related records that the viewer may see name.
+    Related {
+        /// The related model.
+        related: TypeId,
+        /// The rows of each key.
+        groups: Vec<GroupRow<Value>>,
+    },
 }
 
 /// What `aggregation` computes over the records that `query`'s search, filters and tab match, for the
@@ -117,6 +129,11 @@ enum NamedSplit {
     Values {
         by: &'static str,
         groups: Groups,
+        key: super::columns::Decoded,
+    },
+    Related {
+        foreign_key: &'static str,
+        related: TypeId,
         key: super::columns::Decoded,
     },
 }
@@ -187,13 +204,19 @@ impl Named {
                 interval: *interval,
                 last: (*last).max(1),
             }),
-            Split::Values { by } => match column("by", by, &mut invalid) {
-                Some((by, ColumnKind::Grouped(groups, key))) => Some(NamedSplit::Values { by, groups, key }),
-                Some(_) => {
-                    invalid.add("by", format!("`{by}` has neither options nor `true` and `false`."));
-                    None
-                }
-                None => None,
+            Split::Values { by } => match related(model, table, by) {
+                Some(split) => Some(split),
+                None => match column("by", by, &mut invalid) {
+                    Some((by, ColumnKind::Grouped(groups, key))) => Some(NamedSplit::Values { by, groups, key }),
+                    Some(_) => {
+                        invalid.add(
+                            "by",
+                            format!("`{by}` has neither options nor `true` and `false`, and relates no record."),
+                        );
+                        None
+                    }
+                    None => None,
+                },
             },
         };
         match (aggregate, split) {
@@ -201,6 +224,20 @@ impl Named {
             _ => Err(invalid.into()),
         }
     }
+}
+
+// The relation `by` to one record, by its foreign key, when the table shows the key or a column of the related record.
+fn related(model: &ModelFacts, table: &TableSpec, by: &str) -> Option<NamedSplit> {
+    let (relation, foreign_key) = (model.relation(by)?, model.foreign_key(by)?);
+    let is_shown = table.iter_columns().any(|column| {
+        let name = column.name();
+        name == foreign_key.name || name.strip_prefix(by).is_some_and(|rest| rest.starts_with('.'))
+    });
+    is_shown.then(|| NamedSplit::Related {
+        foreign_key: foreign_key.name,
+        related: relation.related,
+        key: relation.row_key(),
+    })
 }
 
 async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) -> laravel::Result<Aggregated> {
@@ -237,6 +274,14 @@ async fn run(engine: &dyn ResourceEngine, matching: ModelQuery, named: Named) ->
             }
             Aggregated::Groups(groups)
         }
+        NamedSplit::Related {
+            foreign_key,
+            related,
+            key,
+        } => Aggregated::Related {
+            related,
+            groups: model.group(matching, aggregate, foreign_key, key).await?,
+        },
     })
 }
 
@@ -248,7 +293,8 @@ mod tests {
         ColumnFact, ColumnType, DateColumn as _, GroupedColumn as _, NumberColumn as _, OtherColumn as _, Searched,
     };
     use super::super::conditions::untyped;
-    use super::super::fixtures::Article;
+    use super::super::fixtures::{Article, Author};
+    use super::super::relations::RelationFact;
     use super::*;
     use crate::table::{Table, TextColumn};
 
@@ -340,8 +386,31 @@ mod tests {
             faults(Function::Count, None, by("votes")),
             [(
                 "by".to_owned(),
-                vec!["`votes` has neither options nor `true` and `false`.".to_owned()]
+                vec!["`votes` has neither options nor `true` and `false`, and relates no record.".to_owned()]
             )]
+        );
+    }
+
+    #[test]
+    fn by_names_a_relation_whose_key_or_related_column_the_table_shows() {
+        let model = ModelFacts::of(Article::query)
+            .columns(vec![fact!(votes), fact!(author_id)])
+            .relations(vec![RelationFact::new("author", Article::author, Some(Author::query))]);
+        let aggregation = Aggregation {
+            function: Function::Count,
+            column: None,
+            split: by("author"),
+        };
+        let shown = TableSpec::from(Table::<Article>::new().columns((TextColumn::new(Article::author_id),)));
+        assert!(Named::of(&model, &shown, &aggregation).is_ok());
+        let hidden = TableSpec::from(Table::<Article>::new().columns((TextColumn::new(Article::votes),)));
+        let error = Named::of(&model, &hidden, &aggregation)
+            .err()
+            .expect("a relation that the table hides");
+        let invalid = error.downcast_ref::<InvalidInput>().expect("an invalid input");
+        assert_eq!(
+            invalid.errors()["by"],
+            ["These records have no column `author` that you may read."]
         );
     }
 

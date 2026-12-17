@@ -51,6 +51,8 @@ type listedRecord struct {
 	Key        string                `json:"key"`
 	Title      *string               `json:"title"`
 	Attributes schema.ResourceRecord `json:"attributes"`
+	// Version is what a run of an action that requires versions sends back, on a list that has one.
+	Version *schema.RecordVersion `json:"version,omitzero"`
 }
 
 // query is the list that the arguments ask for, as the query string of the list's page has it.
@@ -124,14 +126,24 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	if err != nil {
 		return toolReply{}, err
 	}
-	for _, row := range listed.rows {
+	versioned := !e.resource.withoutVersionCheck &&
+		(hasEditableCells(declared.Table) || slices.ContainsFunc(bind.Actions(e.pages().placed(placeToolbar)), requiresVersion))
+	for i, row := range listed.rows {
 		key, _ := textIn(row[e.resource.routeKey])
 		title := e.rowTitle(row)
 		attributes, err := labels.attributes(e.shaped(row))
 		if err != nil {
 			return toolReply{}, err
 		}
-		answer.Records = append(answer.Records, listedRecord{Key: key, Title: title, Attributes: attributes})
+		record := listedRecord{Key: key, Title: title, Attributes: attributes}
+		if versioned && i < len(listed.records) && listed.records[i] != nil {
+			version, err := e.resource.formVersion(request, listed.records[i])
+			if err != nil {
+				return toolReply{}, err
+			}
+			record.Version = &version
+		}
+		answer.Records = append(answer.Records, record)
 	}
 
 	return answered(fmt.Sprintf("a page of the records of `%s`", asked.Resource), answer)

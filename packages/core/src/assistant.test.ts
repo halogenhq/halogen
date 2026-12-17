@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { http, type HttpRequestConfig } from '@inertiajs/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
     conversationUrl,
     createConversation,
@@ -36,7 +36,8 @@ const answered = (text: string): MessageChunk[] => [
 ];
 
 const t = ((key: string) => key) as unknown as Translator;
-const fetch = vi.spyOn(globalThis, 'fetch');
+// Each test's own spy, which nothing answers but what the test queues.
+let fetch: MockInstance<typeof globalThis.fetch>;
 const asked = () => fetch.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`);
 
 function session() {
@@ -45,7 +46,9 @@ function session() {
     return { conversation, onOpened };
 }
 
-beforeEach(() => fetch.mockReset());
+beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No answer was queued.'));
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('createConversation', () => {
@@ -150,7 +153,11 @@ describe('createConversation', () => {
 
 describe("a user's conversations", () => {
     it('are listed a page at a time, renamed, deleted and read call by call, under the panel', async () => {
-        const request = vi.fn(async (_: HttpRequestConfig) => ({ status: 200, headers: {}, data: '{}' }));
+        const request = vi.fn<(config: HttpRequestConfig) => Promise<unknown>>(async () => ({
+            status: 200,
+            headers: {},
+            data: '{}',
+        }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const url = '/admin/assistant/conversations';
         await listConversations(url, 'next');

@@ -146,4 +146,14 @@ var (
 	// ID is panel at which the action of type action runs: a resource's
 	// /{slug}/actions/{name}, or the panel's /actions/{name}.
 	APIActionPath func(ctx context.Context, panel string, action reflect.Type) (string, error)
+	// ResolveScreen resolves screen, a schema.Screen as JSON, in the panel
+	// whose ID is panel and under the tenant whose route key is tenant, for
+	// user, a pointer to the panel's user, as the assistant's show-screen
+	// does: each part as the user sees it, and each fault with its path.
+	ResolveScreen func(ctx context.Context, panel, tenant string, user any, screen jsontext.Value) (schema.ScreenView, []ScreenFault, error)
 )
+
+// ScreenFault is a fault of a screen, at the path of what it names.
+type ScreenFault struct {
+	Path, Message string
+}

@@ -252,40 +252,49 @@ const answer = (status: 'completed' | 'failed'): ConversationMessage => ({
 const noop = () => {};
 
 describe('each state of the assistant', () => {
-    it.each<[string, ReactNode]>([
-        ['empty', <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
-        ['working', <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
+    it.each<[string, () => ReactNode]>([
+        ['empty', () => <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
+        ['working', () => <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
         [
             'waiting for an answer',
-            <>
-                <ProposalCard
-                    calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
-                    onAnswer={noop}
-                />
-                <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
-            </>,
+            () => (
+                <>
+                    <ProposalCard
+                        calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                        onAnswer={noop}
+                    />
+                    <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                </>
+            ),
         ],
-        ['answered', <Message message={answer('completed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />],
+        [
+            'answered',
+            () => <Message message={answer('completed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />,
+        ],
         [
             'failed',
-            <>
-                <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
-                <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
-            </>,
+            () => (
+                <>
+                    <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
+                    <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+                </>
+            ),
         ],
         [
             'over the limit',
-            <Composer
-                status={undefined}
-                reading={false}
-                failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
-                onSend={noop}
-                onStop={noop}
-                onRetry={noop}
-            />,
+            () => (
+                <Composer
+                    status={undefined}
+                    reading={false}
+                    failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
+                    onSend={noop}
+                    onStop={noop}
+                    onRetry={noop}
+                />
+            ),
         ],
     ])('passes axe %s', async (_, ui) => {
-        render(<section aria-label="Assistant">{ui}</section>);
+        render(<section aria-label="Assistant">{ui()}</section>);
         const { violations } = await axe.run(document.body, {
             runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
             rules: { 'color-contrast': { enabled: false } },

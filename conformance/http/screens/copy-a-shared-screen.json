@@ -14,7 +14,7 @@
                             {
                                 "id": { "$capture": "shared" },
                                 "title": "Publishing this quarter",
-                                "isOwn": false,
+                                "isOwn": "$absent",
                                 "shared": true,
                                 "$etc": true
                             }
@@ -44,7 +44,7 @@
                         "id": { "$capture": "copy" },
                         "title": "Publishing this quarter",
                         "isOwn": true,
-                        "shared": false,
+                        "shared": "$absent",
                         "$etc": true
                     },
                     "$etc": true
