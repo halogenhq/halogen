@@ -10,13 +10,13 @@ prerequisites:
   - shared/schema
 ---
 
-A custom component draws what is particular to your application, while the panel keeps the field, the table, the filter or the layout around it working as it does for its built-ins.
+A custom component draws what is particular to your application, while the panel keeps the field, the table, the filter or the layout around it working as it does for its own components.
 
 Start with the [edition's component guide](../rust/extending/custom-components.md): declare the component's props and value on the server, describe them in its `.schema.json`, generate its `.schema.d.ts`, bind it to a form, a table or a filter, and list its name in an asset module. This guide writes the browser's half of Shop's components in React.
 
 ## Draw the control
 
-A stock field draws the panel's `Input` primitive. The generated `StockStepperProps` gives it `step`, `StockStepperValue` types the stock it writes, and the panel draws the label, the helper text and the error around it.
+A stock field draws the panel's `Input` primitive. The generated `StockStepperProps` gives it `step`, `StockStepperValue` types the stock that it writes, and the panel draws the label, the helper text and the error around it.
 
 ```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
 import type { CustomFieldProps } from '@halogenhq/core';
@@ -46,11 +46,13 @@ export default function StockStepper({
 }
 ```
 
-`CustomFieldProps<P, V>` types the value as `V | null`, `null` for a field that holds none, and `onChange` takes the same. `onBlur` runs a field's live update on blur, and `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. An empty number input writes `null`, since `NaN` isn't JSON.
+`CustomFieldProps<P, V>` types the value as `V | null`, `null` for a field that holds none, and `onChange` takes the same. `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. `onBlur` marks the field touched and runs its live update on blur. An empty number input writes `null`, since `NaN` isn't JSON.
 
-A field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, finds them through its `options` prop, a `FieldOptions`, as a select does. `options.search(text)` resolves to a page of the options whose labels match, and `options.labels(values)` to those of the values that the field holds outside that page, each a `SelectOption`. Both reject for a field that offers none. The object stays the same while the field's route and path do, so an effect can depend on it.
+A field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, finds them through its `options` prop, a `FieldOptions`, as a select does. `options.search(text)` resolves to a page of the options whose labels match. `options.labels(values)` resolves to those of the values that the field holds outside that page. Each is a `SelectOption`, and both reject for a field that offers none. The object stays the same while the field's route and path do, so an effect can depend on it.
 
-The server's declared type and validation decide whether a value is valid: a value that doesn't decode as the server's value fails the field with an error under it. A custom control writes nothing to a field that is hidden or disabled for the user.
+A field that [takes files](../rust/extending/custom-components.md#take-files) sends each through its `upload` prop, a `FieldUpload`. `upload(file, { signal, onProgress })` resolves to the token that the value holds in the file's place, once the panel's upload route has checked the file against the field's rules in `component.upload`. It rejects for a field that takes none, and for a file that breaks a rule, whose message `uploadError` from `@halogenhq/core/upload` reads. The form's save waits for the uploads on their way.
+
+The server decides whether a value is valid: one that doesn't decode as the field's declared value fails the field, with the error under it. The server neither validates nor writes a field that is hidden or disabled for the user, whatever the control sends.
 
 ## Register the loader
 
@@ -63,7 +65,7 @@ registerHalogenComponent('StockSlider', () => import('./halogen/components/stock
 registerHalogenComponent('ShelfTag', () => import('./halogen/components/shelf-tag'));
 ```
 
-Each name matches the server's declaration and the asset module's list exactly, and its loader returns a module with a default export. A name is never a built-in component's or filter's, nor another component's, page's or element's.
+Each name matches the server's declaration and the asset module's list exactly, and its loader returns a module with a default export. The call throws for a built-in component's or filter's name, a name under `Halogen/`, and a name that another component, page or element already has.
 
 ## Draw a column or entry
 
@@ -82,7 +84,9 @@ export default function StockLevel({ column, value }: CustomColumnProps<StockLev
 }
 ```
 
-The panel draws a column's tooltip and its description around the component, so the component draws only the value. A column whose `lazy` is `true`, such as one of a [related value](../rust/extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value), gets its values after the rows: each cell shows the panel's placeholder until the page's `lazyStates` holds the row's value, then the component with that value, `null` included. An entry takes `CustomEntryProps<P, V>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
+The panel draws a column's tooltip and its description around the component, so the component draws only the value. A column whose `lazy` is `true`, such as one of a [related value](../rust/extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value), gets its values after the rows. Each cell shows the panel's placeholder until the page's `lazyStates` holds the row's value, then the component with that value, `null` included.
+
+An entry takes `CustomEntryProps<P, V>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`. A render hook's component takes `RenderHookProps<P>`, with its data in `props`, and in a hook of each row of a table the row's `recordKey`.
 
 ## Draw a filter
 
@@ -129,11 +133,11 @@ export default function StockSlider({ filter, value, onChange, labelId }: Custom
 }
 ```
 
-The thumbs write the bounds when they come to rest rather than on every step, so the list visits once a move. The `key` draws them afresh when the applied value changes, as when the filter's chip or **Reset** turns the filter off. The server reads the value once it decodes as the filter's input and ignores one that doesn't; the panel draws the filter's chips from the server's indicators.
+The thumbs write the bounds when they come to rest rather than on every step, so the list visits once a move. The `key` draws them afresh when the applied value changes, as when the filter's chip or **Reset** turns the filter off. The server applies a value that decodes as the filter's input and drops one that doesn't, and the panel draws the filter's chips from the server's indicators.
 
 ## Draw a layout
 
-A layout's component receives `CustomLayoutProps<P, ReactNode>`: its schema as `component`, with your props in `component.props`, and `slots`, the components it holds, which the panel renders, in their order. It places each in its own markup.
+A layout's component receives `CustomLayoutProps<P, ReactNode>`: its schema as `component`, with your props in `component.props`, and `slots`, the components that it holds, which the panel renders, in their order. It places each in its own markup.
 
 ```tsx {title="resources/js/halogen/components/shelf-tag.tsx"}
 import type { CustomLayoutProps } from '@halogenhq/core';
@@ -156,25 +160,25 @@ export default function ShelfTag({ component, slots }: CustomLayoutProps<ShelfTa
 }
 ```
 
-Each slot is a field or an entry the panel draws in full, with its label, its errors and its live updates, and the form validates and saves it with the rest. The panel places the layout in its parent's grid and hides it, and the fields it holds, by its schema's visibility, so the component draws only its markup.
+Each slot is a field or an entry that the panel draws in full, with its label, its errors and its live updates, and the form validates and saves it with the rest. The panel places the layout in its parent's grid, and hides it and the fields it holds by its schema's visibility, so the component draws only its markup.
 
-Choose a custom element when one implementation serves every renderer: [Build a custom element](custom-elements.md) uses the shared lifecycle in place of React's props.
+Choose a [custom element](custom-elements.md) when one implementation serves every renderer. It receives the same data as properties, and follows the [element contract](element-contract.md#properties) in place of React's props.
 
 ## Build and load the module
 
-The generated Vite configuration keeps the imports that the panel's import map provides external:
+The generated Vite configuration builds the module in library mode, and keeps external the imports that the panel's import map provides. It keeps `@ui-sdk/*` external too, so a direct import of it fails as the module loads: compose the primitives that `@halogenhq/react` exports.
 
 ```shell
 npm run build:halogen
 ```
 
-Deploy its entry, its chunks and its stylesheets together. The panel loads the entry before it resolves a page, then each component's chunk on its first use. Keep your components' utility classes in your theme's source scan: the asset module's build doesn't add them to the panel's stylesheet.
+Deploy the entry, its chunks, its stylesheets and the manifest beside them together. The panel loads the entry before it resolves a page, then each component's chunk on its first use. Keep your components' utility classes in your theme's source scan, which the generated theme lists with `@source`: the module's build adds none of them to the panel's stylesheet.
 
 ## Verify the component
 
-For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot and the layout hidden on a page.
+For a field, check its label, typing, clearing, blur, the disabled state and a server's validation error, that focus and the caret survive updates, and the field in a narrow modal as well as on a full page. For a column or an entry, check a `null` value beside a full record. For a filter, check the value that a list's URL gives it, its label, and that **Reset** clears it. For a layout, check each slot, and the layout hidden on a page.
 
-A module missing from the list, a name without a registration and a chunk that fails to load each show their own notice. The [asset module contract's failures](asset-module-contract.md#failure-behavior) tell which of them failed.
+A module that fails to load, a name that no module registers and a chunk that fails to load each show a notice of their own in the component's place. The [asset module contract's failures](asset-module-contract.md#failure-behavior) list them.
 
 ## See also
 

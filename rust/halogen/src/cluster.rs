@@ -481,6 +481,19 @@ pub(crate) async fn page_props<U: PanelUser>(
         .with("breadcrumbs", cluster.breadcrumbs(panel, title)))
 }
 
+// A member of a cluster shows in the cluster's sub-navigation, so a navigation group has no place.
+pub(crate) fn group_problem<U: 'static>(page: &dyn AnyPage<U>, kind: &str, name: &str) -> Option<String> {
+    let cluster = page.cluster()?;
+    let group = page.navigation()?.group?;
+    Some(format!(
+        "the {kind} `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
+         cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group \
+         to the cluster instead",
+        cluster.name(),
+        group.text()
+    ))
+}
+
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<ClusterInfo> = Vec::new();

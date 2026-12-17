@@ -1,4 +1,12 @@
-package imports
+// Package xlsx reads the first sheet of an Excel workbook with excelize, for
+// the imports of a panel that takes its reader:
+//
+//	halogen.NewPanel("admin", policies.ViewPanel).WorkbookImports(xlsx.Reader{})
+//
+// An application that imports no workbook leaves the package out, and
+// excelize with it. A workbook gives each cell's cached value, a formula's
+// result included, with a date in ISO 8601 and a number as plain digits.
+package xlsx
 
 import (
 	"archive/zip"
@@ -15,17 +23,22 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
+// Reader reads a workbook's first sheet for the panel's imports.
+type Reader struct{}
+
 type sheetRow struct {
 	number int
 	cells  []string
 }
 
-// excelize reads the shared strings whole, so a workbook that unpacks to too much is refused before it opens it.
-func readWorkbook(data []byte, limits caps, unpacked int64) (rows [][]string, err error) {
-	if err := checkUnpacked(data, unpacked); err != nil {
+// ReadWorkbook reads the first sheet of data into its rows of text, without
+// its blank rows, or refuses it at the first of limits that it breaks.
+func (Reader) ReadWorkbook(data []byte, limits bind.ImportLimits) (rows [][]string, err error) {
+	// excelize reads the shared strings whole, so a workbook that unpacks to too much is refused before it opens it.
+	if err := checkUnpacked(data, limits.Unpacked); err != nil {
 		return nil, err
 	}
-	file, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{RawCellValue: true, UnzipSizeLimit: unpacked})
+	file, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{RawCellValue: true, UnzipSizeLimit: limits.Unpacked})
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
@@ -53,7 +66,7 @@ func readWorkbook(data []byte, limits caps, unpacked int64) (rows [][]string, er
 			if err != nil {
 				return nil, err
 			}
-			if len(text) > limits.cellBytes {
+			if len(text) > limits.CellBytes {
 				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: i + 1}
 			}
 			row.cells[column] = text
@@ -69,7 +82,7 @@ func readWorkbook(data []byte, limits caps, unpacked int64) (rows [][]string, er
 	return rows, nil
 }
 
-func readSheet(file *excelize.File, sheet string, limits caps) (read []sheetRow, err error) {
+func readSheet(file *excelize.File, sheet string, limits bind.ImportLimits) (read []sheetRow, err error) {
 	rows, err := file.Rows(sheet)
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
@@ -85,13 +98,13 @@ func readSheet(file *excelize.File, sheet string, limits caps) (read []sheetRow,
 			if strings.TrimSpace(text) == "" {
 				continue
 			}
-			if column+1 > limits.columns {
+			if column+1 > limits.Columns {
 				return nil, &bind.ImportRefusal{Reason: "too_many_columns"}
 			}
-			if kept == nil && len(read) >= limits.rows {
+			if kept == nil && len(read) >= limits.Rows {
 				return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
 			}
-			if len(text) > limits.cellBytes {
+			if len(text) > limits.CellBytes {
 				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(read) + 1}
 			}
 			for len(kept) < column {

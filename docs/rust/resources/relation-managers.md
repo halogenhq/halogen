@@ -1,6 +1,6 @@
 ---
 title: Manage related records
-description: Manage related records from their owner’s page.
+description: Manage a record's related records in a table on its Edit and View pages, with modals, attach and associate, join rows, actions and badges.
 type: how-to
 related:
   - resources/record-pages
@@ -12,7 +12,7 @@ prerequisites:
 filament: RelationManager
 ---
 
-To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and the scope, and the manager decides what the team does from the customer’s page.
+To manage orders on a customer's Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and the scope, and the relation manager decides what the team does from the customer's page.
 
 ## Generate a related table
 
@@ -27,27 +27,31 @@ Created src/admin/relation_managers/orders.rs.
 Added OrdersRelationManager to CustomerResource in src/admin/resources/customers.rs.
 ```
 
-The command writes the manager's file and adds the manager to its owner's hooks. It takes has-many, has-one and belongs-to-many relations.
+The command writes the manager's file and adds the manager to its owner's `relation_managers`. It takes a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation. `--generate` fills the form and the table in from the related model's fields, and leaves out the foreign key, which the relation fills.
 
 ## Declare and register the manager
 
-`#[halogen::relation_manager]` goes on the manager's `impl halogen::RelationManagerHooks`, whose methods the compiler checks against the trait. The two declarations below show both sides of the registration. `OrdersRelationManager` builds an order form and a table with status badges, and `CustomerResource::relation_managers` adds the manager to the customer.
+`#[halogen::relation_manager]` goes on the manager's `impl halogen::RelationManagerHooks`, whose methods the compiler checks against the trait. `OrdersRelationManager` builds an order form and a table with status badges, and `CustomerResource::relation_managers` adds the manager to the customer.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-When the generated files stay apart, import the manager in the resource's module. The registration checks the owner's type, and the boot check needs a resource of the related model.
+`RelationManagers::add` takes the managers of the resource's own model alone, so a manager of another model's relation doesn't compile. When the generated files stay apart, import the manager in the resource's module. The panel needs a resource of the related model, whose policy and scope bound the manager's records, or the boot check fails:
 
-On Edit, users create, edit and delete orders. The server fills the customer's key on a create, and each write needs the customer's `update`. View keeps **View** on each row and leaves out the controls that write. Both layouts keep to the form's width.
+```text
+the `customers` resource's relation manager of `orders` manages records of a model that the panel has no resource for: add that model's resource, whose query scope and policy the manager's records keep to
+```
+
+On Edit, users create, edit and delete orders in modals. The server fills the customer's key on a create, and each write needs the customer's `update`. View keeps **View** on each row and leaves out the controls that write.
 
 ## Choose actions
 
 | Method | Builder | Default |
 |---|---|---|
-| `header_actions` | `HeaderActions<Self>` | Create |
+| `header_actions` | `HeaderActions<Self>`, with `CreateAction`, `AttachAction` and `AssociateAction` | Create |
 | `record_actions` | `Actions<Self>` | Edit and Delete |
-| `toolbar_actions` | `BulkActions<Self>` | Empty |
+| `toolbar_actions` | `BulkActions<Self>` | None |
 
-The header creates, attaches or associates records. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
+The header creates, attaches or associates records. It also shows **Export** and **Import** when the manager's `export` and `import` declare them. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
 
 ## Attach existing records
 
@@ -59,36 +63,43 @@ Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager's module. The m
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
 
-Attach and detach need a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
+Attach and detach need a `#[belongs_to_many]` relation and the related resource's `update` on each product. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
 
 Give the join table a unique index on its two keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
 
-| Picker option | Effect |
+| Picker method | Effect |
 |---|---|
-| `preload()` | Fetch the choices on open |
-| `search_columns` | Match typed columns |
-| `query_with` | Narrow the related query further |
-| `allow_duplicates()` | Allow a pair to be linked more than once |
+| `preload()` | Fetch the choices as the modal opens |
+| `search_columns([..])` | Match the typed columns, in place of `record_title_attribute` |
+| `query_with(..)` | Narrow the related query further, for the user |
+| `allow_duplicates()` | Offer the records that the owner has already, for a join table without a unique index |
 | `pick_from_table()` | Add the related resource's table to the picker |
-| `slide_over()`, `modal_width` | Set the presentation |
+| `slide_over()`, `modal_width(..)` | Set the presentation |
 
 To compare, filter and sort products while picking, give the picker the product resource's table. Its button opens a dialog over the modal, whose rows are the products that the picker offers, and the chosen rows fill the picker.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
 
-The boot check refuses picker settings on Create and duplicate links outside Attach.
+`add_with` panics at boot when the modal of `CreateAction` sets what to pick, and when a modal other than `AttachAction`'s allows duplicates. Each header action goes in once.
 
-## Show the join row's columns
+## Show and edit the join row [#show-the-join-rows-columns]
 
-`IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager loads each page's join rows with one more query.
+`IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager reads each page's join rows with one more query. Join columns don't sort or search.
 
-The manager's `join_row_form` over `Form<Supply>` lays out the link's values. The attach modal shows its fields below the picker. The Edit and View modals show them in a group below the product's own fields, which the form holds under `join_row`, so one save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's fields, and the product's version covers it, so two saves of one link ask which to keep. The attribute reads the join row and makes it the `JoinRow` of the manager's hooks. Without the form, the link takes the columns' defaults, and the boot refuses a field of the manager's own form named `join_row`.
+The manager's `join_row_form`, over `Form<Supply>`, lays out the link's values. **Attach** shows its fields below the picker, validates them, and writes what they hold into the join row of each product that it links. A column that no field writes keeps its default. The Edit and View modals show the fields in a group below the product's own, which the form holds under `join_row`. One save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's own fields. The product's version covers the join row too, so two saves of one link ask which to keep.
 
-Join columns don't sort or search. The boot check refuses a join type that doesn't match, a name that the product has too and a join column in a resource's table.
+The attribute takes the join row's type from `join_row_form` and makes it the hooks' `JoinRow`. A `join_row_form` without `AttachAction` in `header_actions` doesn't compile. The boot check refuses:
+
+- A join column whose type isn't the relation's join row, or whose name the product has too.
+- A join column in a resource's own table.
+- A field of the manager's form named `join_row`.
+- A file field and an `after_state_updated`, since the attach modal uploads no file and sends no state.
+- A relationship select, and a select that loads its options from the server. Give it `options` instead.
+- A `unique` rule, which a join row can't take. Give the join table a unique index instead.
 
 ## Associate through a foreign key
 
-For a foreign key such as `Order::customer_id`, declare `foreign_key` and use `AssociateAction`. `DissociateAction` clears the link and needs an optional key. Both check update access to the related record.
+For a has-many relation such as `Customer::orders`, whose orders hold `customer_id`, declare `foreign_key = Order::customer_id` on the attribute and add `AssociateAction`. `DissociateAction` clears the link. Both check the related resource's `update` on the order, and neither compiles without `foreign_key`. Dissociating writes `NULL`, so the boot check refuses `DissociateAction` over a key that isn't an `Option`.
 
 ## Run application actions
 
@@ -96,9 +107,9 @@ Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<Orders
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-The order must be the customer's, and both `OrderPolicy::ship` and update access to the order must allow the write. The table refreshes after the run.
+The order must be the customer's, and both `OrderPolicy::ship` and the order's `update` must allow the write. The table refreshes after the run.
 
-Bulk actions take the manager's type too. A [queued action](../actions/queued-actions.md) finds the owner and the manager again in its job.
+Bulk actions go in `toolbar_actions` and take the manager's type too. A [queued action](../actions/queued-actions.md) finds the owner and the manager again in its job.
 
 ## Undo from the toast
 
@@ -108,21 +119,23 @@ Both links take the related resource's slug. A nested resource needs a parent in
 
 ## Arrange and count managers
 
-One manager shows as a section, and several as tabs that the `relation` query parameter selects. `RelationGroup` shares a tab, and `combine_with_form_tabs()` puts the record first. An eager manager loads with the page, and the others when they show.
+One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `RelationGroup::new` gathers managers in one tab, and `combine_with_form_tabs()` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `add_with::<M>(|manager| manager.eager())` sends it with the page.
 
-The `async` hook `badge` counts a customer's orders and leaves out zero.
+The `async` hook `badge` counts a customer's orders on the tab and leaves out zero.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-Apply any further scope to the count yourself. `is_visible`, which isn't `async`, hides the tab from an owner, and a hidden manager answers `404`.
+The badge reads the owner's records itself, outside the related resource's scope, so apply any further scope to the count yourself. `is_visible`, which isn't `async`, hides the tab from an owner, and a hidden manager's endpoints answer `404`.
 
 ## Choose declarations and placement
 
-`title` on `#[halogen::relation_manager]` gives the tab's text, the relationship's name in title case by default. `record_title_attribute` names the column that identifies one related record.
+`title` on `#[halogen::relation_manager]` gives the tab's text, the relationship's name in title case by default, and `icon` its icon. `record_title_attribute` names the column that identifies one related record, which **Attach** and **Associate** show and search. Neither action compiles without it.
 
 `Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.
 
-The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's. A relationship select in its form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
+The attribute also takes `foreign_key`, `user`, `input`, `version`, `without_version_check`, `without_projection` and `database_transactions`. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `rules`, `mutate_before_create`, `before_save`, `form_locked`, `saved_notification`, `create_record` and the rest. These run on the manager's writes.
+
+A relationship select in the manager's form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 

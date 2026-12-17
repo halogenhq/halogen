@@ -1,8 +1,9 @@
-// Package imports reads a CSV file or the first sheet of an Excel workbook
-// into a resource's records: each row creates a record, or updates the one
-// that its ResolveRecord column finds, through the resource's form, its
-// policy, its validation and its hooks, in chunks on a queue. The dialog
-// maps the file's columns to the import's.
+// Package imports reads a CSV file into a resource's records, or the first
+// sheet of an Excel workbook in a panel whose WorkbookImports takes package
+// imports/xlsx's reader: each row creates a record, or updates the one that
+// its ResolveRecord column finds, through the resource's form, its policy,
+// its validation and its hooks, in chunks on a queue. The dialog maps the
+// file's columns to the import's.
 //
 //	resource.Import(func(p *models.Subscriber) *imports.Importer {
 //		return imports.New(
@@ -191,8 +192,10 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 		FillOptions:      map[string]func(options any) any{},
 		Disk:             i.disk,
 	}
-	bound.Read = func(data []byte) ([][]string, error) {
-		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: maxColumns, cellBytes: maxCellBytes}, bound.MaxBytes)
+	bound.Read = func(data []byte, workbooks bind.WorkbookReader) ([][]string, error) {
+		limits := bind.ImportLimits{Rows: bound.HeaderOffset + 1 + bound.MaxRows, Columns: maxColumns, CellBytes: maxCellBytes, Unpacked: bound.MaxUnpackedBytes}
+
+		return read(data, bound.HeaderOffset, limits, bound.MaxBytes, workbooks)
 	}
 	var problems []error
 	if len(i.columns) == 0 {

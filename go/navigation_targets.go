@@ -272,6 +272,10 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 		if target := engineOf(item.Target); target != nil {
 			found := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 			if found < 0 {
+				if c := clusterOf(target); c != nil {
+					problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which joins the cluster %q and shows in its sub-navigation: name the cluster with navigation.NewClusterItem", targetName(item.Target), c.title))
+					continue
+				}
 				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target)))
 				continue
 			}
@@ -306,6 +310,10 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 			continue
 		}
 		if index < 0 {
+			if c := clusterOf(parentTarget); c != nil {
+				problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which joins the cluster %q and shows in its sub-navigation: nest it under another item", child.what, targetName(child.parent), c.title))
+				continue
+			}
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which the panel doesn't register: add it to the panel", child.what, targetName(child.parent)))
 			continue
 		}
