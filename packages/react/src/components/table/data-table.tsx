@@ -57,6 +57,7 @@ import { useSelection } from '@/hooks/use-selection';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 import type { ClientTable } from '@/lib/table-features';
 
@@ -68,7 +69,7 @@ const ClientDataTable = lazyExport(() => import('@/components/table/client-data-
 const DataTableEmpty = lazyExport(() => import('@/components/table/data-table-empty'), 'DataTableEmpty');
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // Only a list with translatable columns shows it.
-const ContentLocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'ContentLocaleSwitcher');
+const ContentLocaleSwitcher = lazyExport(chunks.localeSwitcher, 'ContentLocaleSwitcher');
 
 // A table that another page embeds keeps its state in the page's query string under `namespace`, as `posts[page]`,
 // and reloads the page's prop `prop` alone.
