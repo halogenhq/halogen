@@ -170,8 +170,10 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     user: &U,
     input: Map<String, Value>,
 ) -> laravel::Result<Map<String, Value>> {
+    let check = Precognition::current();
+    let check = check.as_ref();
     let Some(form) = form else {
-        Precognition::stop()?;
+        Precognition::stop(check)?;
         return Ok(Map::new());
     };
     let access = form.access(user).await?;
@@ -180,20 +182,22 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);
     Precognition::asked(
+        check,
         form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
     )?;
     // The input is no record, so no choice passes for being one that the record holds already.
     let keys = ItemKeys::default();
     Precognition::asked(
+        check,
         form.check_dependent_options(Operation::Create, &values, &keys, None)
             .await,
     )?;
-    Precognition::asked(form.check_search_results(Operation::Create, &values, None).await)?;
+    Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
     if let Some(panel) = relating_panel::<U>(form).await? {
-        check_relationships(form, user, &values, &related_resources(&panel, form), None, None).await?;
+        check_relationships(form, user, &values, &related_resources(&panel, form), None, None, check).await?;
     }
-    stop_precognition_after_step(form, Operation::Create, user, &values).await?;
+    stop_precognition_after_step(form, Operation::Create, user, &values, check).await?;
     Ok(values)
 }
 

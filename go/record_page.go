@@ -239,7 +239,7 @@ func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
 	return frame.resource.recordVersion(ctx, recordOnPage(ctx))
 }
 
-func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
+func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Request, error) {
 	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
 	locked, err := frame.resource.lockRecord(r, recordOnPage(r))
 	if err != nil {
@@ -254,6 +254,9 @@ func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 	}
 	if err := rp.maySubmit(r); err != nil {
 		return nil, err
+	}
+	if !versioned {
+		return r, nil
 	}
 	version, err := frame.resource.recordVersion(r, locked)
 	if err != nil || version.String() == sent {

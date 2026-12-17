@@ -96,7 +96,7 @@ impl FormSpec {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
-        imported: &[&str],
+        imported: &[String],
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         self.check_items_for_processing(&input)?;
         self.check_lists_for_processing(&input)?;
@@ -112,10 +112,8 @@ impl FormSpec {
             }
         }
         let locked = |field: &Field| {
-            let is_imported = imported.contains(&field.name());
-            (!field.is_writable_on(operation) && !is_imported)
-                || (operation == Operation::Edit && !imported.is_empty() && !is_imported)
-                || access.is_locked(field.name())
+            let is_imported = imported.iter().any(|name| name == field.name());
+            (!field.is_writable_on(operation) && !is_imported) || access.is_locked(field.name())
         };
         let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
             let mut errors = InvalidInput::new();

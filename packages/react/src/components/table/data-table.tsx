@@ -16,20 +16,19 @@ import {
     type SavedViews,
     type TableQuery,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import {
-    GROUP,
-    groupParam,
     listsTableOrder,
     opensDefaultView,
     RECORD_PROPS,
+    shownTab,
     type HeldSelection,
     type ListParams,
 } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
-import { router } from '@inertiajs/react';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
+import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
@@ -53,8 +52,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useKept } from '@/hooks/use-kept';
-import { useListQuery } from '@/hooks/use-list-query';
+import { useListSession } from '@/hooks/use-list-session';
 import { useSelection } from '@/hooks/use-selection';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -248,8 +248,6 @@ export function ListTable({
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const filters = query.filters;
-    const tabs = resource.table.tabs ?? [];
-    const tab = query.tab ?? resource.table.defaultTab ?? tabs[0]?.name;
     const labels = useFilterLabels(resource.table.filters, filters, listBase);
     const listRunner = useActionRunner({
         slug: resource.slug,
@@ -266,21 +264,19 @@ export function ListTable({
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
     const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
     const views = embedded ? null : savedViews;
-    const { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch } =
-        useListQuery({
-            resource,
-            base: listBase,
-            query,
-            records,
-            searchCapped,
-            hasDefaultView: !!views && opensDefaultView(views.views),
-            filters,
-            tab,
-            embedded,
-            queryProps,
-            client,
-            infinite,
-        });
+    const session = useListSession({
+        resource,
+        base: listBase,
+        query,
+        records,
+        searchCapped,
+        hasDefaultView: !!views && opensDefaultView(views.views),
+        queryProps,
+        embedded,
+        load: embedded?.choosing?.visit,
+    });
+    const { loading: visiting, searched } = useSnapshot(session, (snapshot) => snapshot);
+    const loading = embedded?.choosing?.loading ?? visiting;
 
     const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
@@ -296,7 +292,7 @@ export function ListTable({
         columnPinning,
         reordering,
         showsActions,
-        sortBy,
+        sortBy: session.sort,
     });
     const selection = useSelection({
         query,
@@ -347,8 +343,8 @@ export function ListTable({
         values: filters,
         labels,
         optionsUrl: listBase,
-        onApply: applyFilters,
-        onReset: reset,
+        onApply: session.filter,
+        onReset: session.reset,
     };
     // The filters' place while their controls load: a row of them, as tall as a filter's label and control.
     const filtersLoading = <Skeleton aria-hidden="true" className="h-16 w-full" />;
@@ -367,7 +363,7 @@ export function ListTable({
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
                 headerActions={headerActions}
                 states={toolbarStates}
-                onReset={reset}
+                onReset={session.reset}
             />
         </Suspense>
     );
@@ -432,13 +428,13 @@ export function ListTable({
                 onLayout={setLayout}
                 measure={elements.widthOf}
                 title={title}
-                onSort={sortBy}
-                onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
+                onSort={session.sort}
+                onGroup={session.group}
                 savedViews={views}
                 url={url}
-                onApplyView={(view) => router.visit(view, visitOptions)}
+                onApplyView={session.open}
                 searched={searched}
-                onSearch={commitSearch}
+                onSearch={session.search}
             />
 
             {beside === '3xl' && filtersLayout !== 'belowContent' && filtersPanel}
@@ -450,8 +446,8 @@ export function ListTable({
                         values={filters}
                         labels={labels}
                         indicators={filterIndicators ?? undefined}
-                        onChange={changeFilter}
-                        onReset={reset}
+                        onChange={session.changeFilter}
+                        onReset={session.reset}
                     />
                 </Suspense>
             )}
@@ -477,7 +473,7 @@ export function ListTable({
                     records={paged}
                     table={resource.table}
                     searchCapped={searchCapped}
-                    onChange={visit}
+                    onChange={session.visit}
                 />
             )}
 
@@ -492,8 +488,8 @@ export function ListTable({
             savedViews={views}
             url={url}
             onLayout={setLayout}
-            tab={tab}
-            onTab={(name) => visit({ tab: name, page: undefined })}
+            tab={shownTab(resource.table, query)}
+            onTab={session.showTab}
             sidebar={
                 filtersSide && {
                     side: filtersSide,

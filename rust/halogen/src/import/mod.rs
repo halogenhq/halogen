@@ -481,18 +481,6 @@ impl Importer {
         }
     }
 
-    /// The columns that a row which creates a record writes, the import's and those it fills on
-    /// create, which the form writes even when it shows their fields disabled or read-only. A row
-    /// which updates a record writes only the columns that the file has.
-    pub fn names(&self) -> Vec<&str> {
-        let names = self.columns.iter().map(|column| column.name);
-        let fills = self.option_fills.iter().map(|fill| fill.name);
-        names
-            .chain(self.fills.keys().map(String::as_str))
-            .chain(fills)
-            .collect()
-    }
-
     pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
         self.options.as_ref()
     }
@@ -1188,7 +1176,6 @@ mod tests {
         let action = action.options::<Loudness>((Toggle::new(LOUD),));
         let importer = action.importer();
         assert_eq!(importer.check(&form.spec), Ok(()));
-        assert_eq!(importer.names(), ["title", "body"]);
         assert_eq!(
             importer.to_schema(&form.spec).options.map(|options| options.len()),
             Some(1)
@@ -1242,7 +1229,6 @@ mod tests {
         let mut input = Map::new();
         action.importer().fill(&mut input);
         assert_eq!(Value::Object(input), json!({ "published": true }));
-        assert_eq!(action.importer().names(), ["title", "views", "published"]);
     }
 
     fn in_production() -> laravel::Application {

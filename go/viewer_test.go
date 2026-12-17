@@ -162,7 +162,7 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 		}
 		return string(text)
 	}
-	if answered() != answered() {
+	if first, second := answered(), answered(); first != second {
 		t.Fatal("two readers of a request have two schemas")
 	}
 

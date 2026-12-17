@@ -67,7 +67,7 @@ func (p *panel) callMCP(r *web.Request) *web.Response {
 	if refusal != nil {
 		return refusal
 	}
-	acting, err := p.actingAs(r, caller.user)
+	acting, err := p.actingAs(r, caller)
 	if err != nil {
 		return web.Fail(err)
 	}

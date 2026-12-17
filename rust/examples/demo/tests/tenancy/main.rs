@@ -6,6 +6,7 @@
 mod support;
 
 mod api;
+mod credentials;
 mod isolation;
 mod mcp;
 mod membership;

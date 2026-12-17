@@ -38,6 +38,8 @@ pub(crate) struct StoreAccessToken {
     scopes: Vec<String>,
     #[serde(default)]
     resources: Vec<String>,
+    #[serde(default)]
+    tenants: Vec<String>,
     expires_in_days: u16,
 }
 
@@ -51,7 +53,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let input: StoreAccessToken = request.validate().await?;
     let offer = Offer::of(&panel, &user).await?;
     let refuse = |refusal| refused(&panel, refusal);
-    let grant = offer.grant(&input.scopes, &input.resources).map_err(refuse)?;
+    let grant = offer
+        .grant(&input.scopes, &input.resources, &input.tenants)
+        .map_err(refuse)?;
     let lifetime = offer.lifetime(input.expires_in_days).map_err(refuse)?;
     if !confirmation::is_noted_recent() {
         return Err(confirmation::refuse_and_resume(&panel, RESUME));
@@ -63,7 +67,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .await?;
     let body = CreatedAccessToken {
         plain_text: created.plain_text().to_owned(),
-        token: account::item(&panel, created.token(), laravel::now().timestamp()),
+        token: account::item(&panel, offer.tenants(), created.token(), laravel::now().timestamp()),
         mcp_url: account::mcp_url(&panel),
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
@@ -105,6 +109,7 @@ fn refused<U: PanelUser>(panel: &AnyPanel<U>, refusal: Refusal) -> laravel::Erro
         Refusal::NoScope => ("scopes", panel.trans("ai.tokens.scopes_required", &[])),
         Refusal::Scope => ("scopes", panel.trans("ai.tokens.invalid_scopes", &[])),
         Refusal::Resource => ("resources", panel.trans("ai.tokens.invalid_resources", &[])),
+        Refusal::Tenant => ("tenants", panel.trans("ai.tokens.invalid_tenants", &[])),
         Refusal::Lifetime => ("expiresInDays", panel.trans("ai.tokens.invalid_expiry", &[])),
     };
     InvalidInput::new().with(field, message).into()

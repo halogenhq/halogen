@@ -84,3 +84,19 @@ func TestAResourceWithoutProjectionIsFound(t *testing.T) {
 		t.Errorf("the findings are %q", got)
 	}
 }
+
+func TestAMorphIsLookedUpByItsTypeAndItsKey(t *testing.T) {
+	inspection := posts()
+	inspection.MorphKeys = [][]string{{"lead_type", "lead_id"}}
+	for _, indexed := range [][]string{{"lead_type", "lead_id"}, {"lead_id", "lead_type", "id"}} {
+		inspection.Indexes = append(posts().Indexes, db.IndexInfo{Columns: indexed})
+		if findings := inspection.Findings(); len(findings) != 0 {
+			t.Errorf("with an index on %v, the findings are %q", indexed, findings)
+		}
+	}
+	inspection.Indexes = append(posts().Indexes, db.IndexInfo{Columns: []string{"lead_id", "title"}})
+	want := []string{"`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."}
+	if findings := inspection.Findings(); !slices.Equal(findings, want) {
+		t.Errorf("the findings are %q", findings)
+	}
+}

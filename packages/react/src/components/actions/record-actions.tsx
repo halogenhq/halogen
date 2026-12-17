@@ -10,15 +10,15 @@ import {
     type ResourceRecord,
     type Translator,
 } from '@halogenhq/core';
+import { actionsOf, actionUrl, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
 import type { ReactNode } from 'react';
-import { ActionGroupMenu, actionsOf, MenuItems, type MenuTarget } from '@/components/actions/action-group-menu';
-import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
+import { ActionGroupMenu, MenuItems, type MenuTarget } from '@/components/actions/action-group-menu';
+import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings, type ActionRun } from '@/hooks/use-key-bindings';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
 // Whether any record is selected, which the action's trigger shows, and the records' keys as the action runs.
@@ -213,20 +213,6 @@ export function recordActionRun(
     };
     const running = actionsOf(items).find((action) => runner.running === url(action))?.name;
     return { states, run, running };
-}
-
-// An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or, for
-// one that runs on no record, the resource's.
-export function actionUrl(
-    action: Action,
-    states: Record<string, RecordActionState>,
-    recordUrl: string,
-    resourceUrl?: string,
-) {
-    return (
-        (action.inModal && states[action.name]?.url) ||
-        `${action.resourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`
-    );
 }
 
 // What an optimistic action shows at once: the record's own patch from its state, or else the action's, over the row's

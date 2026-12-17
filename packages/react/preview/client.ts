@@ -1,7 +1,7 @@
 import { isScene, type Scene } from '@halogenhq/conformance/scene';
 import type { ActionModal, SelectOption } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { HttpNetworkError, type HttpClient } from '@inertiajs/core';
-import { actionsOf } from '@/components/actions/action-group-menu';
 
 // A docs page's preview: the scene that its sample emits, and the options that its selects search, by field.
 export type DocsPreview = Scene & { options?: Record<string, SelectOption[]> };

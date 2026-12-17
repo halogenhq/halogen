@@ -14,7 +14,7 @@ use crate::macro_support::{
     SavedRecord, Trace, Update, Writing, changes, export, export_chunk, has_imported_rows_table, import_row,
     imported_lines, plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
 };
-use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceAbility};
+use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -46,33 +46,33 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
     fn store<'a>(
         &'a self,
         user: &'a U,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, SavedRecord> {
         let writer = Box::new(Writing::new(user, related));
-        store(self.engine(Some(user)), writer, &self.parts.form, input, None, true)
+        store(self.engine(Some(user)), writer, &self.parts.form, write)
     }
 
     fn store_with_form<'a>(
         &'a self,
         user: &'a U,
         form: &'a FormSpec,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, SavedRecord> {
         let writer = Box::new(Writing::new(user, related));
-        store(self.engine(Some(user)), writer, form, input, None, true)
+        store(self.engine(Some(user)), writer, form, write)
     }
 
     fn update<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Update> {
         let writer = Box::new(Writing::new(user, related));
-        update(self.engine(Some(user)), writer, key, input, None)
+        update(self.engine(Some(user)), writer, key, write)
     }
 
     fn delete_model<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {

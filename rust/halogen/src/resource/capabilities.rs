@@ -38,6 +38,7 @@ use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::RelationManager;
+use crate::resource::Write;
 use crate::schema::{self, Icon, props::ColumnSummaries};
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
@@ -771,30 +772,30 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
 /// A resource's writes of its records.
 pub trait ResourceWrites<U>: Send + Sync + Sealed {
-    /// Creates a record from `input`. `related` holds the resources of the relationships' related
+    /// Creates a record from `write`. `related` holds the resources of the relationships' related
     /// models, by foreign key column, as for [`update`](Self::update).
     fn store<'a>(
         &'a self,
         user: &'a U,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, SavedRecord>;
 
-    /// Creates a record from `input` as [`store`](Self::store) does, through `form`, a `Form` of the
+    /// Creates a record from `write` as [`store`](Self::store) does, through `form`, a `Form` of the
     /// resource's model that a relationship select's create option form shows in place of the
     /// resource's own.
     fn store_with_form<'a>(
         &'a self,
         user: &'a U,
         form: &'a FormSpec,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, SavedRecord> {
-        let _ = (user, form, input, related);
+        let _ = (user, form, write, related);
         Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
     }
 
-    /// Updates the record from `input`. When the input carries the `version` that the edit page's
+    /// Updates the record from `write`. When it carries the `version` that the edit page's
     /// record had, and the record's version has changed since, another save overtook it: nothing is
     /// written, and the result is the [`Update::Conflict`] to merge (D24).
     ///
@@ -809,7 +810,7 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         &'a self,
         user: &'a U,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Update>;
 
