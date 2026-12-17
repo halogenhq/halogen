@@ -5306,6 +5306,28 @@
                 }
             ]
         },
+        "FormattedValue": {
+            "description": "A value with how the renderer writes it, in the reader's locale and a moment in their time zone.",
+            "properties": {
+                "format": {
+                    "$ref": "#/$defs/ValueFormat",
+                    "description": "How the renderer writes the value."
+                },
+                "value": {
+                    "description": "A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.",
+                    "type": [
+                        "number",
+                        "string"
+                    ]
+                }
+            },
+            "required": [
+                "value",
+                "format"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
         "FusedGroup": {
             "description": "Fields fused into one control under one label, such as a postal code and a city: they sit side\nby side in one box on one row of its `columns`, each named by its own label for assistive\ntechnology alone, and their errors show under the box together. Where one row can't hold them,\nthey stack as separate fields.",
             "type": "object",
@@ -8947,6 +8969,13 @@
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The icon beside the description."
                 },
+                "descriptionValues": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/FormattedValue"
+                    },
+                    "description": "The values that the renderer writes in place of `:name` in the description, by name, as `:newest`\nin \"Newest :newest\". A `:name` that no value has stays as it is.",
+                    "type": "object"
+                },
                 "icon": {
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The icon beside the label."
@@ -8969,7 +8998,11 @@
                         "string",
                         "null"
                     ],
-                    "description": "A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,\nwhich the renderer formats in the page's locale; any other text shows as it is."
+                    "description": "A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,\nwhich the renderer formats in the page's locale; under `valueFormat` the timestamp or the count\nthat it writes; any other text shows as it is."
+                },
+                "valueFormat": {
+                    "$ref": "#/$defs/ValueFormat",
+                    "description": "How the renderer writes `value`, a moment, a size or a length of time. A stat has it or\n`numeric`, never both."
                 }
             },
             "required": [
@@ -10625,6 +10658,55 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "ValueFormat": {
+            "description": "How the renderer writes a value that a number or a timestamp gives, in the reader's locale and a\nmoment in their time zone, so that no server words it.",
+            "oneOf": [
+                {
+                    "description": "A moment, an RFC 3339 timestamp, as `format` writes it, as in \"3 hours ago\".",
+                    "properties": {
+                        "format": {
+                            "$ref": "#/$defs/DateFormat",
+                            "description": "How the moment shows."
+                        },
+                        "type": {
+                            "const": "moment"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "format"
+                    ],
+                    "type": "object",
+                    "additionalProperties": false
+                },
+                {
+                    "description": "A size, a count of bytes, in the largest unit of 1,000 that keeps it at one or more, as in \"1.2 GB\".",
+                    "properties": {
+                        "type": {
+                            "const": "bytes"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "type": "object",
+                    "additionalProperties": false
+                },
+                {
+                    "description": "A length of time, a count of seconds, in its two largest units, as in \"2 hr, 5 min\".",
+                    "properties": {
+                        "type": {
+                            "const": "duration"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "type": "object",
+                    "additionalProperties": false
+                }
+            ]
         },
         "ValueIcon": {
             "description": "The icon of the cells whose value is `value`, the column's value as the record carries it.",

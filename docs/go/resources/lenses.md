@@ -24,7 +24,7 @@ The **Low stock** lens lists the active products below 10 units, with their SKU,
 | Setter | Takes | Does |
 |---|---|---|
 | `Table` | `func(p *M) *table.Table` | Builds the columns, filters, [tabs](../tables/tabs.md), groups, default sort and everything else that the resource's `Table` may have, except `Reorderable` |
-| `QueryFunc` | `func(query *model.Builder[M], user *U) *model.Builder[M]` | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from this query |
+| `QueryFunc` | `func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]` | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from this query |
 | `Label` | Words, or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog) | Replaces the label that the name gives, such as **Low stock** |
 | `Icon` | `schema.Icon` | Puts an icon before the label in the sub-navigation |
 

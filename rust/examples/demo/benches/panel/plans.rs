@@ -7,9 +7,10 @@
 //! from then on when it costs no more than those did (`plan_cache_mode`'s `auto`), so the generic plan is the one a
 //! statement may settle on, not always the one it runs. On SQLite, it's `EXPLAIN QUERY PLAN` with each placeholder
 //! bound to NULL. MySQL and MariaDB explain no statement without its values, which `mysql.rs` takes from the server:
-//! each plan there is of the statement as it ran, run again under `EXPLAIN ANALYZE` with what each node read. Those
-//! runs share the time of `BENCH_PLAN_SECONDS`, and a statement that needs more than is left of it is explained without
-//! running.
+//! each plan there is of the statement with the values it ran with, run again as a query under `EXPLAIN ANALYZE` with
+//! what each node read. Those runs share the time of `BENCH_PLAN_SECONDS`, and a statement that needs more than is left
+//! of it is explained without running. A statement's time is its time in the captured request, which executes it again
+//! on the connection that prepared it, as every sample does: MariaDB may run it again with another plan than its first.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -20,7 +21,7 @@ use std::time::{Duration, Instant};
 use laravel::db::{self, AssertSqlSafe, QueryInfo, Transaction};
 use serde::{Deserialize, Serialize};
 
-use crate::mysql::{Log, Ran};
+use crate::mysql::{Log, Open, Ran};
 
 /// The read queries of the request that a case explains, while it runs.
 static CAPTURED: Mutex<Option<Vec<Statement>>> = Mutex::new(None);
@@ -87,6 +88,41 @@ pub fn rows_read(statements: &[Statement]) -> Option<u64> {
         .sum()
 }
 
+/// The capture of a request's statements, which [`Planner::start`] begins.
+pub struct Capture<'p> {
+    log: Option<(&'p Log, Open)>,
+}
+
+impl Capture<'_> {
+    /// Whether the application's connections opened again for the capture, as the log's do: a request sent before
+    /// [`Capture::run`] prepares each statement on them, and the captured one executes them again, as every sample does.
+    pub fn reconnected(&self) -> bool {
+        self.log.is_some()
+    }
+
+    /// Ends the capture with nothing read.
+    pub async fn stop(self) -> laravel::Result<()> {
+        match self.log {
+            Some((log, open)) => log.stop(open).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Runs `work`, and returns its output with the read queries it ran.
+    pub async fn run<T>(mut self, work: impl Future<Output = T>) -> laravel::Result<(T, Vec<Statement>)> {
+        if let Some((log, open)) = &mut self.log {
+            log.skip(open).await?;
+        }
+        set(Some(Vec::new()));
+        let output = work.await;
+        let mut statements = set(None).unwrap_or_default();
+        if let Some((log, open)) = self.log {
+            log.close(open, &mut statements).await?;
+        }
+        Ok((output, statements))
+    }
+}
+
 /// What captures the statements of a case's request on an engine, and explains them.
 pub struct Planner {
     engine: String,
@@ -108,19 +144,14 @@ impl Planner {
         })
     }
 
-    /// Runs `work`, and returns its output with the read queries it ran.
-    pub async fn capture<T>(&self, work: impl Future<Output = T>) -> laravel::Result<(T, Vec<Statement>)> {
-        let open = match &self.log {
-            Some(log) => Some((log, log.open().await?)),
-            None => None,
-        };
-        set(Some(Vec::new()));
-        let output = work.await;
-        let mut statements = set(None).unwrap_or_default();
-        if let Some((log, open)) = open {
-            log.close(open, &mut statements).await?;
-        }
-        Ok((output, statements))
+    /// Starts a capture of a request's statements.
+    pub async fn start(&self) -> laravel::Result<Capture<'_>> {
+        Ok(Capture {
+            log: match &self.log {
+                Some(log) => Some((log, log.open().await?)),
+                None => None,
+            },
+        })
     }
 
     /// Whether a capture leaves the application's connections closed, as the log's does.

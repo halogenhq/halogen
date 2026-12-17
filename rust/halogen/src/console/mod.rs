@@ -47,6 +47,8 @@ mod scratch;
 mod ssr;
 #[cfg(feature = "generators")]
 mod stub;
+#[cfg(feature = "generators")]
+mod unreleased;
 mod up;
 
 pub(crate) use doctor::PanelDoctor;

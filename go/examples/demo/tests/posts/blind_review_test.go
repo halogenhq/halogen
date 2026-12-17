@@ -35,11 +35,11 @@ import (
 // A hostile configuration: posts that keep the key of their author from scripts and AI clients, and show the author all
 // the same in their table, their View page, their searches, a value that a function computes and their title.
 func blind() *halogen.Panel[models.User] {
-	signed := func(p *models.Post) string { return fmt.Sprintf("Signed %d", p.UserID) }
+	signed := func(_ context.Context, p *models.Post) string { return fmt.Sprintf("Signed %d", p.UserID) }
 	posts := panels.NewResource[models.Post]().
 		Slug("blind-posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{

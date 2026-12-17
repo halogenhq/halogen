@@ -178,7 +178,7 @@ func textEntry(t testing.TB) []conformance.Parts {
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
 				entries.NewRelationshipTextEntry(&s.Author, "name").Label("Author"),
-				entries.NewComputedTextEntry("words", func(s *article) any { return 1200 }).Numeric(0),
+				entries.NewComputedTextEntry("words", func(_ context.Context, s *article) any { return 1200 }).Numeric(0),
 			)
 		}))},
 	}
@@ -244,7 +244,7 @@ func infolistLayouts(t testing.TB) []conformance.Parts {
 				form.NewSection("Details").Schema(entries.NewTextEntry(&s.Title)),
 				form.NewSection("Activity").
 					Lazy().
-					Schema(entries.NewComputedTextEntry("comments", func(*article) any { return 3 }).Label("Comments")),
+					Schema(entries.NewComputedTextEntry("comments", func(context.Context, *article) any { return 3 }).Label("Comments")),
 				form.NewFieldset("Money").Schema(entries.NewTextEntry(&s.Fee).Money("USD")),
 				form.NewGrid().Columns(2).Schema(entries.NewTextEntry(&s.Slug), entries.NewTextEntry(&s.Status)),
 				form.NewGroup().Schema(entries.NewTextEntry(&s.Keywords)),

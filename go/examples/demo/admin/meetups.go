@@ -323,7 +323,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 			Label("Upcoming").
 			Toggle().
 			Default().
-			QueryFunc(func(query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+			QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
 				return query.WhereGe("starts_at", time.Now())
 			}),
 		// Two nights in one city share its readers, so an organizer looks
@@ -394,7 +394,7 @@ func nearForm(n *Near) *form.Form {
 
 // The meetups whose venue is in the square that reaches n.Km to each side of
 // the place.
-func near(query *model.Builder[models.Meetup], _ *models.User, n *Near) *model.Builder[models.Meetup] {
+func near(_ context.Context, query *model.Builder[models.Meetup], _ *models.User, n *Near) *model.Builder[models.Meetup] {
 	// A degree of latitude is 111.32 km, and one of longitude narrows toward
 	// the poles.
 	north := float64(n.Km) / 111.32

@@ -3,6 +3,8 @@ package admin
 
 //#region tables/filter-layout/1
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
@@ -29,7 +31,7 @@ func Inventory(p *models.Product) *table.Table {
 	return ProductsTable(p).Filters(
 		table.NewTernaryFilter(&p.Featured),
 		table.NewQueryFilter("low_stock").Label("Low stock").Toggle().
-			QueryFunc(func(q *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+			QueryFunc(func(_ context.Context, q *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
 				return q.WhereLt("stock", 10)
 			}),
 	).FiltersLayout(schema.FiltersLayoutModal).

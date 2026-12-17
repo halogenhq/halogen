@@ -103,6 +103,17 @@ func TestARequestsTenantReachesItsJobsAsJSON(t *testing.T) {
 	}
 }
 
+func TestATenantsIDNamesItsModelAndItsWholeKey(t *testing.T) {
+	request := With(context.Background(), Current{Key: int64(1000000), Model: "models.Publication"}, Routing{})
+	if got, ok := Of(request); !ok || got.ID() != "Publication:1000000" {
+		t.Errorf("a request's tenant is %q, %v", got.ID(), ok)
+	}
+	// A job's payload carries the key as JSON, which reads back as a float.
+	if got := ID("models.Publication", float64(1000000)); got != "Publication:1000000" {
+		t.Errorf("a job's tenant is %q", got)
+	}
+}
+
 func TestAPanelsRoutingNeedsNoTenant(t *testing.T) {
 	routing := Routing{Panel: "admin", Path: "/admin", Prefix: "publication"}
 	ctx := WithRouting(context.Background(), routing)
