@@ -128,6 +128,7 @@ fn checked() -> Vec<Checked> {
         TextEndChunk,
         ToolInputAvailableChunk,
         ToolApprovalRequestChunk,
+        ToolApprovalResponseChunk,
         ToolOutputErrorChunk,
         ToolOutputDeniedChunk,
         MessageMetadataChunk,

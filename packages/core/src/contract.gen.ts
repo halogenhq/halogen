@@ -136,6 +136,7 @@ export type MessageChunk =
     | TextEndChunk
     | ToolInputAvailableChunk
     | ToolApprovalRequestChunk
+    | ToolApprovalResponseChunk
     | ToolOutputAvailableChunk
     | ToolOutputErrorChunk
     | ToolOutputDeniedChunk
@@ -939,6 +940,27 @@ export interface ToolApprovalRequestChunk {
      */
     toolCallId: string;
     type: 'tool-approval-request';
+}
+/**
+ * The user's answer to a call that waited, which a replay of the message holds too.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolApprovalResponseChunk".
+ */
+export interface ToolApprovalResponseChunk {
+    /**
+     * The proposal's ID.
+     */
+    approvalId: string;
+    /**
+     * Whether it may run.
+     */
+    approved: boolean;
+    /**
+     * What the user said as they declined.
+     */
+    reason?: string;
+    type: 'tool-approval-response';
 }
 /**
  * The end of a call.

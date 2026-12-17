@@ -492,21 +492,22 @@ type ApprovalAnswer struct {
 // MessageChunk is an event of a run's stream, the JSON of a server-sent `data:` line, in the AI
 // SDK's UI message stream protocol, version 1. It holds one of its fields.
 type MessageChunk struct {
-	Start               *StartChunk
-	StartStep           *StartStepChunk
-	TextStart           *TextStartChunk
-	TextDelta           *TextDeltaChunk
-	TextEnd             *TextEndChunk
-	ToolInputAvailable  *ToolInputAvailableChunk
-	ToolApprovalRequest *ToolApprovalRequestChunk
-	ToolOutputAvailable *ToolOutputAvailableChunk
-	ToolOutputError     *ToolOutputErrorChunk
-	ToolOutputDenied    *ToolOutputDeniedChunk
-	MessageMetadata     *MessageMetadataChunk
-	FinishStep          *FinishStepChunk
-	Error               *ErrorChunk
-	Abort               *AbortChunk
-	Finish              *FinishChunk
+	Start                *StartChunk
+	StartStep            *StartStepChunk
+	TextStart            *TextStartChunk
+	TextDelta            *TextDeltaChunk
+	TextEnd              *TextEndChunk
+	ToolInputAvailable   *ToolInputAvailableChunk
+	ToolApprovalRequest  *ToolApprovalRequestChunk
+	ToolApprovalResponse *ToolApprovalResponseChunk
+	ToolOutputAvailable  *ToolOutputAvailableChunk
+	ToolOutputError      *ToolOutputErrorChunk
+	ToolOutputDenied     *ToolOutputDeniedChunk
+	MessageMetadata      *MessageMetadataChunk
+	FinishStep           *FinishStepChunk
+	Error                *ErrorChunk
+	Abort                *AbortChunk
+	Finish               *FinishChunk
 }
 
 // MarshalJSONTo writes the one that it holds, with its "type".
@@ -526,6 +527,8 @@ func (m MessageChunk) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTyped(enc, "tool-input-available", m.ToolInputAvailable)
 	case m.ToolApprovalRequest != nil:
 		return encodeTyped(enc, "tool-approval-request", m.ToolApprovalRequest)
+	case m.ToolApprovalResponse != nil:
+		return encodeTyped(enc, "tool-approval-response", m.ToolApprovalResponse)
 	case m.ToolOutputAvailable != nil:
 		return encodeTyped(enc, "tool-output-available", m.ToolOutputAvailable)
 	case m.ToolOutputError != nil:
@@ -575,6 +578,9 @@ func (m *MessageChunk) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "tool-approval-request":
 		*m = MessageChunk{ToolApprovalRequest: new(ToolApprovalRequestChunk)}
 		return decodeTagged(value, m.ToolApprovalRequest)
+	case "tool-approval-response":
+		*m = MessageChunk{ToolApprovalResponse: new(ToolApprovalResponseChunk)}
+		return decodeTagged(value, m.ToolApprovalResponse)
 	case "tool-output-available":
 		*m = MessageChunk{ToolOutputAvailable: new(ToolOutputAvailableChunk)}
 		return decodeTagged(value, m.ToolOutputAvailable)
@@ -657,6 +663,17 @@ type ToolApprovalRequestChunk struct {
 	ApprovalID string `json:"approvalId"`
 	// ToolCallID is the call's ID.
 	ToolCallID string `json:"toolCallId"`
+}
+
+// ToolApprovalResponseChunk is the user's answer to a call that waited, which a replay of the
+// message holds too.
+type ToolApprovalResponseChunk struct {
+	// ApprovalID is the proposal's ID.
+	ApprovalID string `json:"approvalId"`
+	// Approved is whether it may run.
+	Approved bool `json:"approved"`
+	// Reason is what the user said as they declined.
+	Reason *string `json:"reason,omitzero"`
 }
 
 // ToolOutputAvailableChunk is the end of a call.

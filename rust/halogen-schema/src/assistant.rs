@@ -490,6 +490,9 @@ pub enum MessageChunk {
     /// A call that waits for the user.
     #[serde(rename = "tool-approval-request")]
     ToolApprovalRequest(ToolApprovalRequestChunk),
+    /// The user's answer to a call that waited, which a replay of the message holds too.
+    #[serde(rename = "tool-approval-response")]
+    ToolApprovalResponse(ToolApprovalResponseChunk),
     /// The end of a call.
     #[serde(rename = "tool-output-available")]
     ToolOutputAvailable(ToolOutputAvailableChunk),
@@ -579,6 +582,19 @@ pub struct ToolApprovalRequestChunk {
     pub approval_id: String,
     /// What the user is asked to approve.
     pub approval_descriptor: Proposal,
+}
+
+/// The user's answer to a call that waited, which a replay of the message holds too.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ToolApprovalResponseChunk {
+    /// The proposal's ID.
+    pub approval_id: String,
+    /// Whether it may run.
+    pub approved: bool,
+    /// What the user said as they declined.
+    pub reason: Option<String>,
 }
 
 /// The end of a call.
