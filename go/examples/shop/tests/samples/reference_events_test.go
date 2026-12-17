@@ -33,7 +33,8 @@ func TestSellingOutRemovesTheProductFromTheHomePage(t *testing.T) {
 		input := halogentest.ReadFormPage(t, edit).Submitted()
 		input["stock"] = stock
 		saved := halogentest.ResourceAt(list).SubmittedFrom(t, edit).Update(t, browser, product.Slug, input).AssertRedirect(url)
-		halogentest.AssertNotified(t, saved.AssertFlashMissing("conflict"), schema.StatusSuccess, "Product saved")
+		halogentest.ReadFormPage(t, saved.AssertFlashMissing("conflict")).AssertHasNoFormErrors()
+		halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Product saved")
 		client.AssertDatabaseHas("products", db.Values{"id": product.ID, "stock": stock, "featured": stock > 0})
 	}
 }
