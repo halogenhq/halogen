@@ -1,0 +1,32 @@
+import { offerContext, recordKey, type RecordKey, type Resource, type ResourceRecord } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
+
+type PageProps = { resource?: Resource; record?: ResourceRecord; screen?: { id: string; title: string } };
+
+// The page's own reference, which a message shares until the user takes it off: a list as it is filtered and sorted,
+// a record, or a saved screen. The table offers its selection, and the form its values.
+export function usePageOffer() {
+    const { component, props } = usePage<PageProps>();
+    const { resource, record, screen } = props;
+    const key: RecordKey | undefined = resource && record ? recordKey(resource, record) : undefined;
+    const slug = resource?.slug;
+    const label = resource
+        ? component === 'Halogen/Resources/Index'
+            ? resource.pluralModelLabel
+            : resource.modelLabel
+        : screen?.title;
+    useEffect(() => {
+        if (!label) return;
+        if (component === 'Halogen/Resources/Index' && slug)
+            return offerContext({
+                type: 'list',
+                label,
+                read: () => ({ type: 'list', resource: slug, query: window.location.search.slice(1) }),
+            });
+        if ((component === 'Halogen/Resources/Edit' || component === 'Halogen/Resources/View') && slug && key)
+            return offerContext({ type: 'record', label, read: () => ({ type: 'record', resource: slug, key }) });
+        if (component === 'Halogen/Screens/Show' && screen)
+            return offerContext({ type: 'screen', label, read: () => ({ type: 'screen', id: screen.id }) });
+    }, [component, slug, key, label, screen]);
+}

@@ -1,0 +1,143 @@
+import type { ConversationMessage, ConversationPart, ToolMessagePart } from '@halogenhq/core';
+import { toolCall } from '@halogenhq/core/assistant';
+import { renderAnswer } from '@halogenhq/core/markdown';
+import type { ApprovalsWrite } from '@halogenhq/core';
+import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ProposalCard } from '@/components/assistant/proposal-card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
+
+type Props = {
+    message: ConversationMessage;
+    conversation: string | undefined;
+    conversationsUrl: string;
+    onAnswer: (answers: ApprovalsWrite['answers']) => void;
+};
+
+// A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each
+// call, and one card for the proposals that wait.
+export function Message({ message, conversation, conversationsUrl, onAnswer }: Props) {
+    const t = useTranslator();
+    const mine = message.role === 'user';
+    const waiting = message.parts.filter(
+        (part): part is ToolMessagePart => part.type === 'dynamic-tool' && part.state === 'approval-requested',
+    );
+    return (
+        <article className="flex flex-col gap-2">
+            <h3 className="sr-only">{t(mine ? 'assistant.you' : 'assistant.title')}</h3>
+            {message.parts.map((part, index) => (
+                <Part
+                    key={index}
+                    part={part}
+                    mine={mine}
+                    conversation={conversation}
+                    conversationsUrl={conversationsUrl}
+                />
+            ))}
+            {waiting.length > 0 && <ProposalCard calls={waiting} onAnswer={onAnswer} />}
+        </article>
+    );
+}
+
+function Part({
+    part,
+    mine,
+    conversation,
+    conversationsUrl,
+}: {
+    part: ConversationPart;
+    mine: boolean;
+    conversation: string | undefined;
+    conversationsUrl: string;
+}) {
+    switch (part.type) {
+        case 'text':
+            return mine ? (
+                <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>
+            ) : (
+                <Answer text={part.text} />
+            );
+        case 'dynamic-tool':
+            return part.state === 'approval-requested' ? null : (
+                <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
+            );
+        default:
+            return null;
+    }
+}
+
+// The model writes Markdown, which core draws without images, HTML or links out of the panel.
+function Answer({ text }: { text: string }) {
+    const { path } = usePanel();
+    const html = useMemo(() => renderAnswer(text, path), [text, path]);
+    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+const ICONS = {
+    'input-available': LoaderCircleIcon,
+    'approval-requested': LoaderCircleIcon,
+    'approval-responded': LoaderCircleIcon,
+    'output-available': CheckIcon,
+    'output-error': XIcon,
+    'output-denied': CircleSlashIcon,
+};
+
+// One line on what a call did, which opens to its arguments and to what the AI provider received.
+function Step({
+    part,
+    conversation,
+    conversationsUrl,
+}: {
+    part: ToolMessagePart;
+    conversation: string | undefined;
+    conversationsUrl: string;
+}) {
+    const t = useTranslator();
+    const [sent, setSent] = useState<string | null>(null);
+    const Icon = ICONS[part.state];
+    const output = part.output;
+    const line =
+        (output && 'summary' in output && output.summary) ||
+        (output && 'screen' in output && output.screen.title) ||
+        part.title ||
+        part.toolName;
+    const working = part.state === 'input-available' || part.state === 'approval-responded';
+    return (
+        <Collapsible
+            onOpenChange={(open) => {
+                if (!open || sent !== null || !conversation) return;
+                toolCall(conversationsUrl, conversation, part.toolCallId).then(
+                    (call) => setSent(JSON.stringify(call.result, null, 2)),
+                    () => setSent(''),
+                );
+            }}
+        >
+            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
+                <Icon aria-hidden="true" className={working ? 'size-4 motion-safe:animate-spin' : 'size-4'} />
+                <span className="min-w-0 flex-1">{line}</span>
+                {part.state === 'output-error' && <span className="sr-only">{part.errorText}</span>}
+                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
+                {part.errorText && <p>{part.errorText}</p>}
+                {output && 'screen' in output && output.screen.url && (
+                    <a className="text-primary-text link-underline" href={output.screen.url}>
+                        {t('assistant.screen.open')}
+                    </a>
+                )}
+                {output && 'suggestions' in output && (
+                    <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
+                )}
+                <pre className="overflow-x-auto rounded bg-muted p-2">{JSON.stringify(part.input, null, 2)}</pre>
+                {sent !== null && (
+                    <>
+                        <p className="font-medium">{t('assistant.step.sent')}</p>
+                        <pre className="overflow-x-auto rounded bg-muted p-2">{sent}</pre>
+                    </>
+                )}
+            </CollapsibleContent>
+        </Collapsible>
+    );
+}
