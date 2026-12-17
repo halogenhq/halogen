@@ -1,6 +1,7 @@
 import {
     recordKey,
     recordUrl,
+    startingLocale,
     type Action,
     type Form,
     type OptionLabels,
@@ -10,8 +11,8 @@ import {
 } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { recordsTotal } from '@halogenhq/core/table';
-import { usePage } from '@inertiajs/react';
-import { useState, type ReactNode } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -53,11 +54,18 @@ export function RelationManagerTable(props: Props) {
 }
 
 function ManagerTable({ name, owner, record, readOnly, heading, table }: Props & { table: Table }) {
-    const { panel } = usePage().props;
+    const page = usePage();
+    const { panel } = page.props;
     const t = useTranslator();
     const resource = table.resource;
     const url = `${recordUrl(`${panel.path}/${owner.slug}`, owner, record)}/relations/${encodeURIComponent(name)}`;
     const prop = managerProp(name);
+    // The translatable columns show the page's content locale, so a switch that leaves the page's props as they are, as
+    // the edit form's does, reloads the table in it.
+    const shown = startingLocale(resource.table.locales, page.url);
+    useEffect(() => {
+        if (shown !== null && shown !== table.query.locale) router.reload({ only: [prop] });
+    }, [shown, table.query.locale, prop]);
     const rowRunner = useActionRunner({ slug: resource.slug, resourceUrl: url });
     const [opened, setOpened] = useState<Opened | null>(null);
     const relatedUrl = (related: ResourceRecord) => recordUrl(url, resource, related);

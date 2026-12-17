@@ -35,7 +35,9 @@ The first locale matters twice. An expression reads its value, and `required` as
 
 ::include[../../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/field]{meta='title="src/admin/resources/products.rs"'}
 
-The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The create, edit and View pages show the switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. The switcher marks a locale in which a field has an error, and one in which a field that the form shows has no value.
+The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The create, edit and View pages show the switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. It writes the locale into the page's address as `?locale=vi`, so a reload opens on it. The switcher marks a locale in which a field has an error, and one in which a field that the form shows has no value.
+
+A relation manager's create, edit and view modals, and a simple resource's, show the switcher above their own fields. Each opens on the locale that its page's address names, so an editor who switched the product's page to Vietnamese edits a related record in Vietnamese too. A switch inside the modal leaves the page as it is.
 
 ## Require more than one locale
 
@@ -81,7 +83,7 @@ Each row carries the locale's text, which the panel's translation driver reads w
 
 The database reads the locale's text through its own JSON function, as each engine's manual words it: `summary ->> 'vi'` on PostgreSQL, `json_extract(summary, '$."vi"')` on SQLite, and `json_unquote(json_extract(..))` on MySQL and MariaDB. MySQL and MariaDB return that text in `utf8mb4_bin`, so the sort names `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci` for alphabetical order. No index covers a locale's text, and a full-text search matches a translatable column as `Contains` does, beside its index.
 
-A table that another page embeds, as a relation manager's, shows the page's content locale.
+A table that another page embeds, as a relation manager's, has no switcher of its own and shows its page's content locale. A switch on the edit page reloads it in the new one.
 
 ## Find the records without a translation
 
