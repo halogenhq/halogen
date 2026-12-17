@@ -757,7 +757,7 @@ On 2026-12-16, the day Laravel announced 0.4.0 for both editions, the maintainer
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0`. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
 - **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in that release's minor. Halogen keeps the part that Laravel's lacks and a person sees.
 - **0.4.0 is cut from `main`** with P74 and P75, and with what else `main` holds by then. Work waits for no tag: `main` builds on Laravel's `0.x`, at a commit that the lock files hold, until Laravel tags 0.4.0, and the maintainer calls the release after that. The release prepared on 2026-12-15 was dropped.
-- **0.5.0 is the Go edition's first release,** as the maintainer decided on 2026-12-17: both editions on Laravel 0.5, from one commit with two tags (D8, P70 T70.44).
+- **0.5.0 is the Go edition's first release,** as the maintainer decided on 2026-12-17: both editions on Laravel 0.5, right after Laravel releases it, from one commit with two tags (D8, P70 T70.44). `main` cuts no 0.4 patch until then. An emergency one is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
 
 D8, D20 and D29 carry it, and D79 adds 1.0.
 
