@@ -168,7 +168,7 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	if childErr != nil {
 		problems = append(problems, childErr)
 	}
-	repeatable.Children = items.Schema.Components
+	repeatable.Children, b.entry.Items = items.Schema.Components, items.Entries
 	for _, child := range items.Entries {
 		if child.Lazy != "" {
 			problems = append(problems, fmt.Errorf("%s's items load with the record, so they hold no lazy section", what))

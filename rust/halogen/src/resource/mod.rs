@@ -11,6 +11,7 @@ mod exposure;
 pub(crate) mod pages;
 mod record;
 pub(crate) mod select_table;
+pub(crate) mod withheld;
 pub(crate) mod writes;
 
 use std::any::{TypeId, type_name};
