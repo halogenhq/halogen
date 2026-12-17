@@ -53,7 +53,8 @@ func Comments() *Resource[models.Comment] {
 		// and flagging comments a page at a time, and deleting the spam once
 		// they confirm. A reader's email stays with the moderators.
 		AI(func(c *models.Comment) *ai.Access {
-			return ai.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().WithoutFields(&c.AuthorEmail)
+			return ai.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().BulkAction[action.DeleteBulkAction]().
+				WithoutFields(&c.AuthorEmail)
 		}).
 		// A moderator's hourly script, on her personal access token, approves
 		// the pending comments of trusted readers in one call and flags the

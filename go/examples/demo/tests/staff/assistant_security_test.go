@@ -263,7 +263,8 @@ func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
 		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{approved, pending}}),
 	)
 
-	answer := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve these two").AssertProposed("run-action")
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve these two").
+		AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	for _, part := range answer.Message.Parts {
 		if part.Tool == nil || part.Tool.Approval == nil {
