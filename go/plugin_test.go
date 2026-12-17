@@ -62,13 +62,16 @@ func checks(config *spatie.Config) {
 	config.NotificationsEnabled = false
 	database := spatie.Register("database", finds(spatie.Result{Status: spatie.OK, ShortSummary: "3 ms"}))
 	database.Label = "Database"
+	// A check that measures nothing, whose card says its status in words.
+	connection := spatie.Register("connection", finds(spatie.Result{Status: spatie.OK}))
+	connection.Label = "Connection"
 	disk := spatie.Register("disk", finds(spatie.Result{
 		Status:              spatie.Warning,
 		ShortSummary:        "82%",
 		NotificationMessage: "The disk is almost full (82% used).",
 	}))
 	disk.Label = "Disk space"
-	config.Checks = []spatie.Registration{database, disk}
+	config.Checks = []spatie.Registration{database, connection, disk}
 }
 
 // refuses is a store that refuses every run, as a full disk or a lost
@@ -163,8 +166,9 @@ func runsTheChecks(t *testing.T, client *laraveltest.Client) {
 
 	page := client.ActingAs(&admin).Get("/admin/health").AssertOK()
 	cards := halogentest.StatsOverviewData[health.HealthChecks[member]](t, page).Stats
-	if len(cards) != 2 || cards[0].Label != "Database" || string(cards[0].Value) != `"3 ms"` ||
-		cards[1].Label != "Disk space" || string(cards[1].Value) != `"82%"` || cards[1].Color != schema.ColorWarning {
+	if len(cards) != 3 || cards[0].Label != "Database" || string(cards[0].Value) != `"3 ms"` ||
+		cards[1].Label != "Connection" || string(cards[1].Value) != `"Healthy"` ||
+		cards[2].Label != "Disk space" || string(cards[2].Value) != `"82%"` || cards[2].Color != schema.ColorWarning {
 		t.Errorf("the cards are %+v", cards)
 	}
 	page.AssertProp("table.records.total", 1).

@@ -6,7 +6,7 @@ All notable changes to `halogen-health` are documented in this file. The format 
 
 ### Added
 
-- A Health page with a card for each of the application's checks, the runs before the last one and an action that runs the checks, five times a minute at most for each user.
+- A Health page with a card for each of the application's checks, which shows what the check measured or else its status in words, as Healthy, the runs before the last one and an action that runs the checks, five times a minute at most for each user.
 - The number of checks that need attention, in the sidebar and on the home dashboard.
 - Running the checks works on a panel with `database_transactions` too: they run once the action's transaction commits. A run that fails is reported, and its toast says so.
 - The plugin's texts in an English catalog.

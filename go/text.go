@@ -30,6 +30,9 @@ const (
 	textFailed               text = "status.failed"
 	textNoResults            text = "checks.empty.heading"
 	textNoResultsDescription text = "checks.empty.description"
+	textHealthy              text = "checks.healthy"
+	textFailing              text = "checks.failing"
+	textSkipped              text = "checks.skipped"
 	textSummaryNoResults     text = "summary.no_results"
 	textSummaryAllPass       text = "summary.all_pass"
 	textSummaryAttention     text = "summary.attention"
@@ -45,6 +48,6 @@ var english []byte
 var Catalog = i18n.NewCatalog("health",
 	textHealth, textRunChecks, textAllPass, textNeedAttention, textPaused, textPausedBody, textUnfinished, textUnfinishedBody,
 	textFinished, textStatus, textProblems, textNoProblems, textNoRuns, textNoRunsDescription, textPassed,
-	textWarning, textFailed, textNoResults, textNoResultsDescription, textSummaryNoResults, textSummaryAllPass,
-	textSummaryAttention, textCantView, textCantRun,
+	textWarning, textFailed, textNoResults, textNoResultsDescription, textHealthy, textFailing, textSkipped,
+	textSummaryNoResults, textSummaryAllPass, textSummaryAttention, textCantView, textCantRun,
 ).Messages("en", english)

@@ -39,6 +39,12 @@ pub(crate) enum HealthText {
     NoResults,
     #[key("checks.empty.description")]
     NoResultsDescription,
+    #[key("checks.healthy")]
+    Healthy,
+    #[key("checks.failing")]
+    Failing,
+    #[key("checks.skipped")]
+    Skipped,
     #[key("summary.no_results")]
     SummaryNoResults,
     #[key("summary.all_pass")]

@@ -28,12 +28,27 @@ impl<U: HealthUser> Widget for HealthChecks<U> {
     }
 }
 
+/// What the check measured, such as 3 ms, or else its status in words, as Healthy rather than the
+/// check's "ok".
 fn card(check: &CheckResult) -> Stat {
     let (icon, color) = look(check.status);
-    let stat = Stat::new(&check.label, check.summary()).icon(icon).color(color);
+    let value = match check.short_summary.as_str() {
+        "" => verdict(check.status).message(),
+        measured => measured.to_owned(),
+    };
+    let stat = Stat::new(&check.label, value).icon(icon).color(color);
     match check.notification_message.as_str() {
         "" => stat,
         message => stat.description(message),
+    }
+}
+
+fn verdict(status: Status) -> HealthText {
+    match status {
+        Status::Ok => HealthText::Healthy,
+        Status::Warning => HealthText::Warning,
+        Status::Failed | Status::Crashed => HealthText::Failing,
+        Status::Skipped => HealthText::Skipped,
     }
 }
 

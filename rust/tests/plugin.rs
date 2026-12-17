@@ -252,7 +252,7 @@ async fn runs_the_checks(app: Application) {
         cards,
         [
             ("Database", "3 ms".into()),
-            ("Connection", "ok".into()),
+            ("Connection", "Healthy".into()),
             ("Disk space", "82%".into())
         ]
     );
