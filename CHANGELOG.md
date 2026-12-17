@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
+- Go: an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
 
 ### Fixed
 
@@ -98,6 +99,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
+- In Go, a queued export finishes when 10,000 of its rows hold more than 8 MiB of text. Its last job failed to read them back.
+- In Go, an export writes the source of a Markdown or HTML column, as in Rust. It wrote the HTML that the list shows.
 
 ## [0.4.1] - 2026-12-17
 

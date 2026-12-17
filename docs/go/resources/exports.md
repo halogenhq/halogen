@@ -20,7 +20,7 @@ Download the products that match a [list](list-page.md), or let users pick rows 
 
 ::include[../../../go/examples/shop/docs/resources/exports/offer/products.go#resources/exports/1]{meta='title="admin/products.go"'}
 
-**Export** opens a dialog with the matching count, and with the visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through, while icons and display truncation stay on screen.
+**Export** opens a dialog with the matching count, and with the visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through, while icons and display truncation stay on screen, and a Markdown or HTML column writes its source.
 
 Generate the function with `laravel make:halogen-exporter Product`. Add `--generate` for the model's other columns, its password and hidden fields left out, or `--xlsx` for a workbook. The command writes `admin/product_export.go` and tells you to give its `ProductExport` to the resource.
 
