@@ -7,14 +7,14 @@ import (
 
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/image-column.json":        imageColumn,
 		"v1/column-presentation.json": columnPresentation,
 	})
@@ -61,8 +61,8 @@ func featureOf(t testing.TB, build func(f *feature) *table.Table) schema.Resourc
 	return tableOf(t, build)
 }
 
-func imageColumn(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func imageColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(featureOf(t, func(f *feature) *table.Table {
 			return table.New(
 				table.NewTextColumn(&f.Title),
@@ -73,8 +73,8 @@ func imageColumn(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func columnPresentation(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func columnPresentation(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(tableOf(t, func(p *presented) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Weight(schema.FontWeightBold).Size(schema.TextSizeLG),

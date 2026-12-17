@@ -105,7 +105,7 @@ A presence file gives a `ref`, a valid `document`, and a case for a field that i
 Each file of `conformance/corpus/v1/` holds the cases that every language's builders must produce. The file's name is the declaration's key:
 
 - **Rust:** `rust/halogen/tests/parity/declarations.rs` gives a `Built` for each case of the file, with the part that the builders made: a form, an infolist, a table, a resource, a dashboard or the widgets' data. `main.rs` compares the parts.
-- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in `halogentest.Declarations`, as a function that returns `[]halogentest.Parts`.
+- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in `conformance.Declarations`, as a function that returns `[]conformance.Parts`.
 
 Two files in `conformance/parity/` say what differs:
 
@@ -130,7 +130,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Runner | How |
 |---|---|
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
-| Go | `halogentest.ReadHTTPCases(t, dir)`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `halogentest.ActAsFirst` |
+| Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 
 - The Forge runs every area but `smoke/`, which each Shop runs.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.

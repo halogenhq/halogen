@@ -56,6 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go's activity log is a store of entries, `halogen.ActivityLogStore`, in the shape of Rust's: `Record`, `Timeline`, `List`, `Actors`, `Prune` and `HasTable`. The panel draws the timeline and the Activity page itself, so a log kept outside the database no longer does. `halogen.Activity` is an entry to write and `halogen.StoredActivity` one read back, in place of `activitylog.Entry`.
 - A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
 - In Rust, a list that redirects to its default view doesn't ask for its schema first.
+- **Breaking:** Go's `halogentest/conformance` holds what tests Halogen itself: the runners of the HTTP cases, of builder parity and of the development server's cases. `halogentest` keeps what tests a panel.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
 - Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
 - Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.

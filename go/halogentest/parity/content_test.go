@@ -9,13 +9,13 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/rich-editor.json":                 richEditor,
 		"v1/rich-editor-tools.json":           richEditorTools,
 		"v1/rich-editor-content.json":         richEditorContent,
@@ -66,7 +66,7 @@ type meetupCard struct {
 
 var roles = []schema.SelectOption{{Value: "photo", Label: "Photography"}, {Value: "edit", Label: "Editing"}}
 
-func richEditor(t testing.TB) []halogentest.Parts {
+func richEditor(t testing.TB) []conformance.Parts {
 	full := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewRichEditor(&r.Content))
 	})
@@ -77,13 +77,13 @@ func richEditor(t testing.TB) []halogentest.Parts {
 		))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(full)},
 		{Form: new(own)},
 	}
 }
 
-func richEditorTools(t testing.TB) []halogentest.Parts {
+func richEditorTools(t testing.TB) []conformance.Parts {
 	tools := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewRichEditor(&r.Content).
 			ToolbarItems(
@@ -98,12 +98,12 @@ func richEditorTools(t testing.TB) []halogentest.Parts {
 			MaxHeight("40rem"))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(tools)},
 	}
 }
 
-func richEditorContent(t testing.TB) []halogentest.Parts {
+func richEditorContent(t testing.TB) []conformance.Parts {
 	card := form.NewCustomBlock("meetup-card", "Meetup card", func(_ context.Context, c *meetupCard) ([]form.Component, error) {
 		return []form.Component{form.NewTextInput(&c.MeetupID).Required()}, nil
 	}).Icon("calendar-days").RenderFunc(func(context.Context, *meetupCard) (string, error) { return "", nil })
@@ -118,12 +118,12 @@ func richEditorContent(t testing.TB) []halogentest.Parts {
 			MergeTags(schema.MergeTag{Name: "first_name", Label: "First name"}))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(content)},
 	}
 }
 
-func markdownEditor(t testing.TB) []halogentest.Parts {
+func markdownEditor(t testing.TB) []conformance.Parts {
 	full := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewMarkdownEditor(&r.Body))
 	})
@@ -131,13 +131,13 @@ func markdownEditor(t testing.TB) []halogentest.Parts {
 		return form.New(form.NewMarkdownEditor(&r.Body).ToolbarButtons([]schema.MarkdownEditorTool{schema.MarkdownEditorToolBold}).Default("Thanks!"))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(full)},
 		{Form: new(own)},
 	}
 }
 
-func markdownEditorAttachments(t testing.TB) []halogentest.Parts {
+func markdownEditorAttachments(t testing.TB) []conformance.Parts {
 	attached := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewMarkdownEditor(&r.Body).
 			ToolbarButtons(
@@ -149,12 +149,12 @@ func markdownEditorAttachments(t testing.TB) []halogentest.Parts {
 			MaxHeight("24rem"))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(attached)},
 	}
 }
 
-func repeater(t testing.TB) []halogentest.Parts {
+func repeater(t testing.TB) []conformance.Parts {
 	cards := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewRepeater(&s.Credits).
 			Schema(func(c *credit) []form.Component {
@@ -183,7 +183,7 @@ func repeater(t testing.TB) []halogentest.Parts {
 			Collapsed())
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(cards)},
 		{Form: new(fixed)},
 	}
@@ -201,7 +201,7 @@ func figureBlock() *form.BuilderBlock {
 	}).Label("Figure caption")
 }
 
-func builder(t testing.TB) []halogentest.Parts {
+func builder(t testing.TB) []conformance.Parts {
 	blocks := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewBuilder(&s.Blocks).
 			Block(quoteBlock()).
@@ -218,13 +218,13 @@ func builder(t testing.TB) []halogentest.Parts {
 			WithoutReordering())
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(blocks)},
 		{Form: new(fixed)},
 	}
 }
 
-func listItems(t testing.TB) []halogentest.Parts {
+func listItems(t testing.TB) []conformance.Parts {
 	picker := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewBuilder(&s.Blocks).
 			Block(form.NewBuilderBlock("quote", func(q *quote) []form.Component {
@@ -250,14 +250,14 @@ func listItems(t testing.TB) []halogentest.Parts {
 		}))
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(picker)},
 		{Form: new(previews)},
 		{Form: new(siblings)},
 	}
 }
 
-func listModes(t testing.TB) []halogentest.Parts {
+func listModes(t testing.TB) []conformance.Parts {
 	name := func(c *credit) *string { return &c.Name }
 	table := formOf(t, func(s *credited) *form.Form {
 		return form.New(form.NewRepeater(&s.Credits).
@@ -317,7 +317,7 @@ func listModes(t testing.TB) []halogentest.Parts {
 		)
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(table)},
 		{Form: new(cards)},
 		{Form: new(simple)},

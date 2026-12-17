@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/conditions.json":         conditions,
 		"v1/field-presentation.json": fieldPresentation,
 		"v1/live-fields.json":        liveFields,
@@ -20,8 +20,8 @@ func init() {
 	})
 }
 
-func fieldPresentation(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func fieldPresentation(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).
 				Required().
@@ -52,8 +52,8 @@ func fieldPresentation(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func conditions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func conditions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title),
@@ -74,8 +74,8 @@ func conditions(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func liveFields(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func liveFields(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			fillSlug := func(_ context.Context, state *form.State) error {
 				title, _ := state.Get(&p.Title)
@@ -94,8 +94,8 @@ func liveFields(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func selectParents(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func selectParents(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),

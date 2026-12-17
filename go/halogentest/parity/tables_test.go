@@ -8,7 +8,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -16,7 +16,7 @@ import (
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/text-column.json":        textColumn,
 		"v1/icon-column.json":        iconColumn,
 		"v1/icon-column-labels.json": iconColumnLabels,
@@ -48,8 +48,8 @@ func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 	}
 }
 
-func textColumn(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func textColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Sortable().Searchable().Description(&p.Excerpt).Wrap().LineClamp(2),
@@ -89,8 +89,8 @@ func textColumn(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func columnDetails(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func columnDetails(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.ID).Label("ID"),
@@ -108,8 +108,8 @@ func columnDetails(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func filters(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func filters(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Filters(
@@ -139,8 +139,8 @@ func filters(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func iconColumn(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func iconColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
@@ -154,8 +154,8 @@ func iconColumn(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func iconColumnLabels(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func iconColumnLabels(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
@@ -169,8 +169,8 @@ func iconColumnLabels(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func cellLinks(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func cellLinks(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
@@ -180,10 +180,10 @@ func cellLinks(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func tablePagination(t testing.TB) []halogentest.Parts {
+func tablePagination(t testing.TB) []conformance.Parts {
 	titled := func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table { return titled(p).ExtremePaginationLinks() }))},
 		{Resource: new(listOf(t, func(p *post) *table.Table { return titled(p).Paginated(10, 25).AllPaginationPageOption() }))},
 		{Resource: new(actionsOf(t, func(r *Resource[post]) *Resource[post] {
@@ -192,9 +192,9 @@ func tablePagination(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func tables(t testing.TB) []halogentest.Parts {
+func tables(t testing.TB) []conformance.Parts {
 	titled := func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }
-	transfers := halogentest.Parts{Resource: new(listOf(t, titled))}
+	transfers := conformance.Parts{Resource: new(listOf(t, titled))}
 	resource := panels.NewResource[post]().
 		Policy(allowAll[post]()).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title), form.NewTextInput(&p.Excerpt)) }).
@@ -209,7 +209,7 @@ func tables(t testing.TB) []halogentest.Parts {
 	// export's columns, as Rust's declaration sets the importer alone.
 	transfers.Resource.Table.ToolbarActions, transfers.Resource.Table.Importer, transfers.Resource.Table.Live = built.Table.ToolbarActions, built.Table.Importer, &schema.Live{}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status)).
 				Searchable(&p.Title).
