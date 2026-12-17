@@ -1,10 +1,11 @@
 ---
 title: SelectFilter
-description: Choose values or related records to narrow a table.
+description: Choose values, related records, or choices that a query of your own keeps, to narrow a table.
 type: reference
 related:
   - tables/filter-basics
   - tables/ternary-filter
+  - tables/query-filter
   - forms/relationship-select
   - testing/tables
 prerequisites:
@@ -12,7 +13,7 @@ prerequisites:
 filament: SelectFilter
 ---
 
-Use `table.NewSelectFilter` for values in a model column. Use `table.NewRelationshipSelectFilter` when the choice names a related record. The latter looks up options within the related resource’s scope.
+Use `table.NewSelectFilter` for values in a model column. Use `table.NewRelationshipSelectFilter` when the choice names a related record. The latter looks up options within the related resource’s scope. When no column holds the choice, `table.NewQuerySelectFilter` keeps the records that your own query keeps for it.
 
 ## Usage
 
@@ -20,7 +21,7 @@ Offer product statuses and categories as independent restrictions. Several statu
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/products.go#tables/select-filter/1]{meta='title="admin/products.go"'}
 
-**Binds to:** a field of the probe that a form's `Select` writes, and its nullable equivalent, or a pointer to a belongs-to relationship's field and a text column of its related model, named as the table holds it.
+**Binds to:** a field of the probe that a form's `Select` writes, and its nullable equivalent, a pointer to a belongs-to relationship's field and a text column of its related model, named as the table holds it, or no field for a filter of a query.
 
 **Checked at boot:** a select filter needs its options, and a relationship filter its title among the related model's columns and a belongs-to relationship:
 
@@ -44,6 +45,9 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
 | [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
 | [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
+| [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(*model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
+| [Choices found on the server](#search_results_with) | `SearchResultsFunc` | `func(ctx, string) ([]schema.SelectOption, error)` | Finds the choices as the user types. |
+| [Labels of found choices](#option_labels_with) | `OptionLabelsFunc` | `func(ctx, []string) ([]schema.SelectOption, error)` | Labels the chosen values, and keeps those it offers. |
 
 Also use the shared [filter options](filter-basics.md).
 
@@ -79,7 +83,7 @@ Call `Multiple` to match any selected value, encoded with repeated `filter[name]
 
 ### Empty choice [#empty_option]
 
-For a single-choice filter, `EmptyOption()` matches a missing value or relationship. Its URL value is `__empty`. Combining this choice with `Multiple` fails at boot.
+For a single-choice filter, `EmptyOption()` matches a missing value or relationship. Its URL value is `__empty`. Combining this choice with `Multiple` fails at boot. A filter of a query has no `EmptyOption`, since its query decides what each value keeps.
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/5]{meta='title="admin/categories.go"'}
 
@@ -137,9 +141,48 @@ Label each related record with a function over it, such as a customer's name and
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.OptionLabelFunc)
 
+## Choices of a query [#selectfilterquery]
+
+`table.NewQuerySelectFilter` returns a `*table.QuerySelectFilter` that reads `filter[name]` and constrains no column. Its `QueryFunc` receives the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/customer-country]{meta='title="admin/orders.go"'}
+
+The values arrive as text, in the order the user chose them, one of them for a filter that isn't `Multiple`. Only the values that the filter offers reach `QueryFunc`: those of `Options`, or those that `OptionLabelsFunc` labels. A list whose chosen values are all outside them ignores the filter, so a hand-written URL can't reach past the choices. The resource checks the function's model and user against its own when the panel registers.
+
+The choices come from `Options`, or from a search on the server, and the filter has no `EmptyOption`. The boot refuses one that misses its query or its choices:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table's customer_country filter applies a query that it has none of: give it one with QueryFunc
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the customer_country filter offers no option: give it its Options, or find them with SearchResultsFunc
+```
+
+A guest's list runs no query of a filter, so it reaches no record while the filter is on.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewQuerySelectFilter)
+
+### Choices found on the server [#search_results_with]
+
+`SearchResultsFunc` takes the search text and returns the matching choices, such as the first 50 countries that customers live in. Before the user types, the text is empty, so the function gives the first choices. The page asks `{list}/filters/{name}/options?search=` for them, which answers only a user who may list the records.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/countries]{meta='title="admin/orders.go"'}
+
+A filter whose choices the server finds holds no `Options`, and the boot refuses both on one filter with `the customer_country filter finds its options with SearchResultsFunc and has Options too: keep one`.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#QuerySelectFilter.SearchResultsFunc)
+
+### Labels of found choices [#option_labels_with]
+
+`OptionLabelsFunc` takes the chosen values and returns the option of each one that the filter offers, leaving the others out. The list labels its chips with it, through `{list}/filters/{name}/options?values[]=`, and filters by the values that it labels alone. Without it the boot stops:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the customer_country filter finds its options with SearchResultsFunc and labels none of the chosen ones: add OptionLabelsFunc
+```
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#QuerySelectFilter.OptionLabelsFunc)
+
 ## Testing
 
-Pass choices in the URL, `filter[status]=draft`, and related keys the same way, `filter[category]=3`. Test that a choice the user isn't offered can't widen the resource's scope. [Test tables](../testing/tables.md) covers the response helpers.
+Pass choices in the URL, `filter[status]=draft`, and related keys the same way, `filter[category]=3`. Test that a choice the user isn't offered can't widen the resource's scope. A filter of a query takes its values by name too, as `filter[customer_country][]=Vietnam`. [Test tables](../testing/tables.md) covers the response helpers.
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/tests/products_test.go#tables/select-filter/10]{meta='title="tests/products_test.go"'}
 
@@ -147,5 +190,6 @@ Pass choices in the URL, `filter[status]=draft`, and related keys the same way, 
 
 - How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
+- Reference: [QueryFilter](query-filter.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

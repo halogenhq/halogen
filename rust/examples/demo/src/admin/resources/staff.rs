@@ -10,7 +10,7 @@ use halogen::form::{
     Textarea,
 };
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{FiltersLayout, ImageColumn, Sort, SortDirection, Table, TernaryFilter, TextColumn};
+use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
 use halogen::{Color, HasOptions, Icon, Lens, SubNavigation};
 use laravel::db::{Builder, Direction, expr};
 use laravel::model::Relation;
@@ -41,6 +41,32 @@ pub async fn time_zones_matching(search: String) -> laravel::Result<Vec<(String,
 pub async fn time_zone_label(zone: String) -> laravel::Result<Option<String>> {
     Ok(tz::db().get(&zone).is_ok().then(|| time_zone_name(&zone)))
 }
+
+/// Each of `zones` that the time zone database has, with its name.
+pub async fn time_zone_labels(zones: Vec<String>) -> laravel::Result<Vec<(String, String)>> {
+    Ok(zones
+        .into_iter()
+        .filter(|zone| tz::db().get(zone).is_ok())
+        .map(|zone| {
+            let name = time_zone_name(&zone);
+            (zone, name)
+        })
+        .collect())
+}
+
+/// The staff who read the panel in one of `zones`: those who set it, and for the newsroom's own, those who
+/// set none.
+fn in_time_zones(query: Builder<User>, _user: &User, zones: &[String]) -> Builder<User> {
+    let chosen = User::timezone.is_in(zones.to_vec());
+    if zones.iter().any(|zone| zone == NEWSROOM_ZONE) {
+        query.filter(chosen | User::timezone.is_null())
+    } else {
+        query.filter(chosen)
+    }
+}
+
+/// The zone of a colleague who sets none, the panel's.
+const NEWSROOM_ZONE: &str = "Asia/Ho_Chi_Minh";
 
 fn time_zone_name(zone: &str) -> String {
     zone.replace('_', " ")
@@ -250,9 +276,18 @@ impl halogen::ResourceHooks for StaffResource {
                     .toggleable(),
             ))
             .column_borders()
-            .filters([TernaryFilter::new(User::email_verified_at)
-                .name("verified")
-                .label("Email verified")])
+            .filters((
+                TernaryFilter::new(User::email_verified_at)
+                    .name("verified")
+                    .label("Email verified"),
+                // An editor plans a call across the newsroom by the zones that colleagues read the panel in.
+                SelectFilter::query("time_zone")
+                    .label("Time zone")
+                    .multiple()
+                    .search_results_with(time_zones_matching)
+                    .option_labels_with(time_zone_labels)
+                    .query_with(in_time_zones),
+            ))
             .filters_layout(FiltersLayout::Dropdown)
     }
 

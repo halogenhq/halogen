@@ -142,6 +142,14 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				ColumnBorders().
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+					// An editor plans a call across the newsroom by the zones that
+					// colleagues read the panel in.
+					table.NewQuerySelectFilter("time_zone").
+						Label("Time zone").
+						Multiple().
+						SearchResultsFunc(timeZonesMatching).
+						OptionLabelsFunc(timeZoneLabels).
+						QueryFunc(inTimeZones),
 				)
 		}).
 		Lenses(topWriters()).

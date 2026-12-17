@@ -8717,7 +8717,7 @@
             ]
         },
         "SelectFilter": {
-            "description": "A filter of the records whose column holds the chosen option, or one of the chosen options, or\nthat relate the chosen record, `filter[name]=value` or `filter[name][]=value`.",
+            "description": "A filter of the records whose column holds the chosen option, or one of the chosen options, or\nthat relate the chosen record, or that the server's query keeps for them, `filter[name]=value` or\n`filter[name][]=value`.",
             "type": "object",
             "allOf": [
                 {
@@ -8770,6 +8770,10 @@
                         "relationship": {
                             "$ref": "#/$defs/FilterRelationship",
                             "description": "The belongs-to relationship whose related record the filter chooses."
+                        },
+                        "searchResults": {
+                            "description": "Whether the server finds the options as the user types, from the filter-options endpoint's\n`?search=`, and labels the chosen ones from its `?values[]=`, rather than the filter holding\nthem.",
+                            "type": "boolean"
                         },
                         "searchable": {
                             "description": "Whether the user types to narrow the options.",
