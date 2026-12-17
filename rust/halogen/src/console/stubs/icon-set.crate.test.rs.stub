@@ -1,0 +1,31 @@
+//! The {{ title }} icon set keeps a set's rules and draws every place where a panel shows an icon of its own, and a
+//! panel on {{ renderer_name }} draws it, in an application of its own on Halogen's plugin harness.
+
+use halogen::testing::{FixtureUser, assert_icon_set_conforms, plugin_app};
+use halogen::{Panel, any_user};
+use laravel::Application;
+use laravel::testing::prelude::*;
+use {{ renderer }};
+use {{ lib }}::{{ set }};
+
+fn create() -> Application {
+    let panel = Panel::new(any_user::<FixtureUser>)
+        .renderer::<{{ renderer_name }}>()
+        .icon_set::<{{ set }}>();
+    plugin_app(env!("CARGO_MANIFEST_DIR"), panel).create()
+}
+
+#[test]
+fn the_icon_set_conforms() {
+    assert_icon_set_conforms::<{{ set }}>();
+}
+
+#[laravel::test(app = create)]
+async fn the_panel_draws_the_sets_icons(app: Application) {
+    app.get("/admin/login")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("panel.icons.dashboardNavigationItem", {{ lib }}::DASHBOARD)
+        .has("panel.iconNodes.custom:{{ id }}-dashboard");
+}

@@ -106,7 +106,7 @@ The theme is a repository with [a plugin's layout](../plugins/publish.md#lay-out
 | `rust/README.md`, `rust/LICENSE` | The install section, the compatibility table and the license |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the changelog and the MIT license |
 | `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
-| `.github/` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
+| `.github/` | The checks of each pull request, the plugin directory's check of the theme on each Halogen release that it allows, the release of both packages on a version's tag, and weekly updates |
 
 The command prints the `cargo add --dev` line that brings the renderer for the tests, and the `theme_preset` call for the application where you try the theme.
 
@@ -188,7 +188,7 @@ npx stylelint@18.2.0 'ui/src/**/*.css'
 
 ## Publish the crate and its npm package
 
-Keep the theme in a repository of its own. The generated CI runs the conformance test, the lint and Clippy, and checks that the crate and the npm package both carry the stylesheet.
+Keep the theme in a repository of its own. The generated CI runs the conformance test, the lint and Clippy, and checks that the crate and the npm package both carry the stylesheet. Its `compatibility.yml` runs the [plugin directory's](../plugins/publish.md#list-it-in-the-plugin-directory) check of a theme, `assert_theme_conforms` on each Halogen release that the crate allows, on each change and each week, as the directory's own runs do before they list the theme's marks.
 
 Publish the first version of each package by hand, then configure `release.yml` as its trusted publisher on crates.io and npm. Tag every version, the first one included.
 
