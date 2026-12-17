@@ -348,7 +348,7 @@ func TestTheBootRefusesWhatAClustersSubNavigationHasNoPlaceFor(t *testing.T) {
 			Resources(articles, lister("tags", anyone).Cluster(desk).NavigationParentItem(articles)),
 		`halogen: the desk/articles resource joins the admin panel's cluster "Desk", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon`: newPanel().
 			Resources(lister("articles", anyone).Cluster(desk).NavigationActiveIcon("file-text")),
-		`halogen: a navigation item names the desk/articles resource, which joins the cluster "Desk" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem`: newPanel().
+		`halogen: a navigation item names the articles resource, which joins the cluster "Desk" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem`: newPanel().
 			Resources(inDesk).NavigationItems(navigation.NewResourceItem(inDesk)),
 		`halogen: the tags resource's item is under the desk/articles resource's, which joins the cluster "Desk" and shows in its sub-navigation: nest it under another item`: newPanel().
 			Resources(inDesk, lister("tags", anyone).NavigationParentItem(inDesk)),

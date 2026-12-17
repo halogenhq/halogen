@@ -177,7 +177,7 @@ Remove the duplicate item so the resource has one place in the navigation.
 ### A navigation item names a cluster's member
 
 ```text
-halogen: a navigation item names the catalog/products resource, which joins the cluster "Catalog" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem
+halogen: a navigation item names the products resource, which joins the cluster "Catalog" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem
 ```
 
 A member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for. Place the cluster with `navigation.NewClusterItem(CatalogCluster)`, or remove the item.
