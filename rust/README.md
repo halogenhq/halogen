@@ -67,7 +67,7 @@ The plugin brings the monitor's service provider, with its commands. Your applic
 
 | halogen | halogen-operations |
 |---|---|
-| 0.4 | 0.1 |
+| 0.5 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
 

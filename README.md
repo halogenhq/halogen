@@ -45,7 +45,7 @@ The Schedule page reads Spatie's schedule monitor, [for Rust](https://spatie.be/
 
 ## Releases
 
-A tag `vX.Y.Z` releases the crate, once `CHANGELOG.md` has a section of the version, the manifest is at it and the crate builds. The Go module takes part once Halogen's Go edition has a release.
+A tag `vX.Y.Z` releases the crate and the Go module at that version, once `CHANGELOG.md` has a section of it, the manifest is at it and both build.
 
 ## Reporting a vulnerability
 
