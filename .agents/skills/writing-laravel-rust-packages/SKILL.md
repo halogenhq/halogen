@@ -311,7 +311,7 @@ A program acts as a user of the panel, never as a service account (D48). The MCP
 - **One run at a time.** A message while a run goes on is a `409`, and one sent while proposals wait declines them. A row that stays silent for 30 seconds reads as interrupted.
 - **Every write is a proposal.** The step ends on a write and keeps its `ProposalRecord` for 60 minutes. The user's answers at `/approvals` run each approved call through the toolbox, whose checks run again.
 - **The tools of a step** come in a fixed order, so a provider's prompt cache holds them: the toolbox's that the user reaches, then `show-screen`, then `get-shared-context` when the message shares something, and `suggest-edits` when it shares a form. Halogen's instructions come first, then the host's.
-- **What the browser reads.** `panel.assistant` is shared only with a user whom the assistant admits, under a tenant in a panel with tenants and never under impersonation (`handle_inertia_requests.rs`). The conversations' routes (`http/routes/assistant.rs`) leave `WriteSession` out, since a run's stream lasts. `docs/shared/assistant-protocol.md` is their wire, and `conformance/assistant/streams` the runs that both editions stream the same.
+- **What the browser reads.** `panel.assistant` is shared only with a user whom the assistant admits, under a tenant in a panel with tenants and never under impersonation (`handle_inertia_requests.rs`). The conversations' routes (`http/routes/assistant.rs`) leave `WriteSession` out, since a run's stream lasts, but for a call's screen, a whole page that ages the flash. `docs/shared/assistant-protocol.md` is their wire, and `conformance/assistant/streams` the runs that both editions stream the same.
 
 ### Screens
 
