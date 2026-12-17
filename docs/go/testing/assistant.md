@@ -13,8 +13,6 @@ prerequisites:
 
 The [assistant](../integrations/assistant.md) runs its tools in your application, as the user who asks. A test replaces its provider with a script, so it needs no key and no network, and checks what the tools did. Set up [feature tests](set-up.md) first.
 
-The samples serve the panel of [Serve an MCP server](../integrations/mcp-server.md), whose orders AI reads, ships and deletes, with the assistant turned on, through a `withAssistant` option of the test's package.
-
 ## Script the provider
 
 `halogentest.FakeAssistant(t, client)` answers every step of the panel's assistant with the next reply of its script. `CallReply` makes a tool call, and `TextReply` ends the answer with its words. `halogentest.NewAssistant(t, client, "/admin", &user)` holds one conversation through the panel's routes: `Send` opens it and reads the answer's stream to its end.
@@ -47,7 +45,7 @@ A message reaches the model with what its user shared from the page, and nothing
 
 ::include[../../../go/examples/shop/docs/testing/assistant/tests/shared_context_test.go#testing/assistant/shared-context]{meta='title="tests/assistant_test.go"'}
 
-The assistant reads a shared record again as the user, through `get-shared-context`, so it never shows the model what the user can't open. A shared form also offers `suggest-edits`, whose values wait beside the form's fields until the user accepts them.
+The assistant reads a shared item again as the user, through `get-shared-context`, so it never shows the model what the user can't open. A shared form also offers `suggest-edits`, whose values wait beside the form's fields until the user accepts them.
 
 ## Test limits and failures
 

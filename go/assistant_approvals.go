@@ -96,7 +96,7 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	}
 	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), written.Answers) })
 
-	return p.streamAnswer(r, conversation.ID, stored.ID)
+	return p.streamAnswer(r, conversation.ID, stored.ID, x.live)
 }
 
 // answer runs each approved proposal, with every gate again, and tells the
