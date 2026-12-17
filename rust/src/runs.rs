@@ -55,7 +55,7 @@ impl Run {
             at: laravel::now().timestamp(),
             state,
         };
-        // A worker that dies leaves its run on, which the job's unique lock outlives by nothing.
+        // A worker that dies leaves its run on, for as long as the job's unique lock refuses another.
         let lifetime = if run.is_on() { 1.day() } else { 30.days() };
         cache::put(RUN, run, lifetime).await?;
         Ok(())

@@ -20,15 +20,13 @@ impl<U: BackupUser> Widget for LastRun<U> {
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let run = Run::last().await?;
         let failure = Outcome::of(WHOLE_RUN).await?.failure;
-        let is_told = matches!(
-            &run,
-            Some(Run {
-                state: RunState::Failed(_),
-                ..
-            })
-        );
+        // A failure of "Back up now" is told by its event first, just before the job ends.
+        let told = run
+            .as_ref()
+            .filter(|run| matches!(run.state, RunState::Failed(_)))
+            .map(|run| run.at);
         let mut stats: Vec<_> = run.iter().map(stat).collect();
-        if let Some((at, error)) = failure.filter(|_| !is_told) {
+        if let Some((at, error)) = failure.filter(|(at, _)| told.is_none_or(|told| *at > told)) {
             stats.push(
                 Stat::new("Last run", "Failed")
                     .description(format!("{}: {error}", when(at)))

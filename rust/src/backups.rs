@@ -8,6 +8,7 @@ use halogen::widgets::Widgets;
 use halogen::{Action, ActionDefinition, ActionResult, Badge, Color, Icon, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::Download;
+use laravel::storage::Disk;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 use spatie_backup::commands::BackupManager;
@@ -134,7 +135,7 @@ impl<U: BackupUser> RecordStore<U> for Backups {
     }
 }
 
-async fn disk(name: &str) -> laravel::Result<laravel::storage::Disk> {
+async fn disk(name: &str) -> laravel::Result<Disk> {
     let manager = laravel::resolve::<Mutex<BackupManager>>().await?;
     Ok(manager.lock().await.storage.disk(name)?)
 }
@@ -231,11 +232,15 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
         }
         let by = name(user)?;
         Run::keep(&by, RunState::Queued).await?;
-        let job = MakeBackup { by }.dispatch();
-        match laravel::resolve::<crate::Queue>().await?.0.clone() {
-            Some(queue) => job.on_queue(queue).await?,
-            None => job.await?,
+        let job = MakeBackup { by: by.clone() }.dispatch();
+        let queued = match laravel::resolve::<crate::Queue>().await?.0.clone() {
+            Some(queue) => job.on_queue(queue).await,
+            None => job.await,
         };
+        if let Err(error) = queued {
+            Run::keep(&by, RunState::Failed(error.to_string())).await?;
+            return Err(error);
+        }
         Ok(ActionResult::success("The backup is on its way."))
     }
 }
@@ -268,10 +273,49 @@ impl<U: BackupUser> Action<BackupResource<U>> for DownloadBackup {
     }
 
     async fn handle(backup: &mut Backup, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
-        let file = disk(&backup.disk).await?.read_stream(&backup.path()).await?;
-        Ok(ActionResult::download(Download::try_stream(
-            backup.name.clone(),
-            file.stream,
-        )))
+        let disk = disk(&backup.disk).await?;
+        Ok(ActionResult::download(
+            stream(&disk, &backup.path(), &backup.name).await?,
+        ))
+    }
+}
+
+async fn stream(disk: &Disk, path: &str, name: &str) -> laravel::Result<Download> {
+    let file = disk.read_stream(path).await?;
+    Ok(Download::try_stream(name, file.stream))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{self, File};
+    use std::time::Duration;
+
+    use laravel::Application;
+    use laravel::config::filesystems::LocalDisk;
+    use laravel::http::IntoResponse;
+    use laravel::stream::StreamExt;
+
+    use super::*;
+
+    // A sparse file takes no room, and nothing that buffers a tebibyte answers in time.
+    #[tokio::test]
+    async fn a_download_sends_its_first_bytes_without_reading_the_archive() {
+        let root = std::env::temp_dir().join(format!("halogen-backup-stream-{}", std::process::id()));
+        fs::create_dir_all(root.join("shop")).expect("the disk");
+        let archive = File::create(root.join("shop/huge.zip")).expect("an archive");
+        archive.set_len(1 << 40).expect("its size");
+        let app = Application::configure().for_testing(&root).create();
+        let first = app
+            .scope(async || {
+                let disk = laravel::storage::build(LocalDisk::new(&root)).expect("a disk");
+                let download = stream(&disk, "shop/huge.zip", "huge.zip").await.expect("a download");
+                let mut response = download.into_response();
+                let mut body = std::mem::take(response.body_mut()).into_data_stream();
+                tokio::time::timeout(Duration::from_secs(5), body.next()).await
+            })
+            .await;
+        fs::remove_dir_all(&root).expect("the disk is removed");
+        let chunk = first.expect("in time").expect("a chunk").expect("that reads");
+        assert!((1..1 << 24).contains(&chunk.len()), "{}", chunk.len());
     }
 }
