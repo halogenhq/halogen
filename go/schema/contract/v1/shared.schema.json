@@ -389,6 +389,10 @@
                     },
                     "type": "array"
                 },
+                "assistant": {
+                    "$ref": "./assistant.schema.json#/$defs/AssistantPanel",
+                    "description": "The panel's assistant, for a user who may open it while a provider serves it."
+                },
                 "brandLogo": {
                     "description": "The logo shown instead of the brand name, whose text alternative is the brand name.",
                     "type": "string"

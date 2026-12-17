@@ -15,6 +15,8 @@ Each file is a JSON Schema 2020-12 document without an `$id`. Register it offlin
 | [paginator](v1/paginator.schema.json) | Length-aware, simple and cursor pagination for records and numbered pages for relationship options |
 | [flash](v1/flash.schema.json) | Data a request flashes to the next page |
 | [errors](v1/errors.schema.json) | Validation errors, Precognition headers and JSON errors |
+| [assistant](v1/assistant.schema.json) | The panel's assistant: a user's conversations, the requests that go on with them, and the events of a run's stream, in the AI SDK's UI message stream protocol |
+| [screens](v1/screens.schema.json) | The screens that the assistant composes: the queries that one keeps, what a viewer sees of it, and each part's data |
 | [api](v1/api.schema.json) | The HTTP API’s pages of records, action results and queued runs |
 | [query](v1/query.schema.json) | Table state in URLs, page props and saved views |
 | [uploads](v1/uploads.schema.json) | Upload requests, tokens and file field values |

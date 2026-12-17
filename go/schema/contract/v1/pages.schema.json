@@ -3158,6 +3158,61 @@
             "type": "string",
             "pattern": "^widget:.+$",
             "tsType": "`widget:${string}`"
+        },
+        "ScreensIndexProps": {
+            "description": "The props of the page that lists the saved screens, `Halogen/Screens/Index`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "screens": {
+                            "description": "The user's screens, then those that others share, each in title order.",
+                            "items": {
+                                "$ref": "./screens.schema.json#/$defs/SavedScreen"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "required": [
+                        "screens"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ScreensShowProps": {
+            "description": "The props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a conversation that nobody saved.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "saved": {
+                            "$ref": "./screens.schema.json#/$defs/SavedScreen",
+                            "description": "What the panel keeps of it. Absent for a screen of a conversation."
+                        },
+                        "source": {
+                            "$ref": "./screens.schema.json#/$defs/ScreenSource",
+                            "description": "The call that composed it, which a save names. Absent for a saved one."
+                        },
+                        "view": {
+                            "$ref": "./screens.schema.json#/$defs/ScreenView",
+                            "description": "The screen, as the viewer sees it."
+                        }
+                    },
+                    "required": [
+                        "view"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
         }
     }
 }
