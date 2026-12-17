@@ -44,6 +44,7 @@ import { ActionsRow, FormActionsProvider } from '@/components/fields/form-action
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
+import { FieldSuggestion } from '@/components/form/suggestions';
 import {
     BuiltinField,
     HostField,
@@ -319,6 +320,11 @@ function FieldBox({
             style={place.style}
         >
             {children}
+            <FieldSuggestion
+                store={context.store}
+                component={component}
+                id={(context.idPrefix ?? '') + component.name}
+            />
         </div>
     );
 }

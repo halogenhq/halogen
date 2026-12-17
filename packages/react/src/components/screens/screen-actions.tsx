@@ -31,11 +31,13 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
+import { toastErrors } from '@/lib/writes';
 
 const TITLE_LIMIT = 120;
 
-// A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and the owner of a saved one
-// shares, pins, renames and deletes it. Each change reloads the page, whose sidebar lists the pinned screens.
+// A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied.
+// The owner of a saved one shares, pins, renames and deletes it. Each change reloads the page, whose sidebar lists the
+// pinned screens.
 export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?: ScreenSource }) {
     const t = useTranslator();
     const { assistant } = usePanel();
@@ -84,6 +86,27 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                     }
                 >
                     {t('screens.save')}
+                </Button>
+            )}
+            {saved && !saved.isOwn && screensUrl && (
+                // The copy is the viewer's own and private, and the server redirects to its page.
+                <Button
+                    className={cn('h-control', colorClass('primary', 'solid'))}
+                    disabled={busy}
+                    aria-busy={busy || undefined}
+                    onClick={() =>
+                        router.post(
+                            screensUrl,
+                            { copy: saved.id },
+                            {
+                                onStart: () => setBusy(true),
+                                onFinish: () => setBusy(false),
+                                onError: toastErrors,
+                            },
+                        )
+                    }
+                >
+                    {t('screens.copy')}
                 </Button>
             )}
             {saved?.isOwn && screensUrl && (

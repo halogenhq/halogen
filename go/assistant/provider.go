@@ -272,9 +272,10 @@ func parsedArguments(text string) (jsontext.Value, error) {
 // growing wait or the answer's Retry-After.
 var waits = []time.Duration{time.Second, 2 * time.Second}
 
-// A stream that writes nothing for this long is dropped, and a Retry-After
-// longer than it isn't waited for.
-const idleTimeout = 2 * time.Minute
+// A stream that writes nothing for this long is dropped, as a reasoning
+// model may think long before its first event, and a Retry-After longer
+// than it isn't waited for.
+const idleTimeout = 5 * time.Minute
 
 // wire is one request of a provider's: where it goes, what it sends, and the
 // key that no error may show.
@@ -414,3 +415,9 @@ func streamError(message, fallback string) error {
 
 // unended is a stream that stops before the step ends.
 var unended = errors.New("the stream ended before the step did")
+
+// withoutKey is a provider as a log or a format shows it: its wire, its base URL
+// and its model, never its key.
+func withoutKey(wire, baseURL, model string) string {
+	return fmt.Sprintf("%s(%s, %s)", wire, baseURL, model)
+}

@@ -294,15 +294,20 @@ type ScreenOutput struct {
 	Screen ScreenView `json:"screen"`
 }
 
-// EditSuggestions is the values that the assistant suggests for the form that the user shared.
+// EditSuggestions is the values that the assistant suggests for the form that the user shared,
+// which a form of the same record takes while it shows.
 type EditSuggestions struct {
+	// Key is the record's route key. Absent for a form that creates one.
+	Key *RecordKey `json:"key,omitzero"`
+	// Resource is the form's resource's slug.
+	Resource string `json:"resource"`
 	// Suggestions is a value for each field.
 	Suggestions []EditSuggestion `json:"suggestions"`
 }
 
 // EditSuggestion is a value suggested for a field, checked as the form's input.
 type EditSuggestion struct {
-	// Field is the field's name.
+	// Field is the field's name, or the path of an item's field, as `chapters.2.title`.
 	Field string `json:"field"`
 	// Label is the field's label.
 	Label string `json:"label"`

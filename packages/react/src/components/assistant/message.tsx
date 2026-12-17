@@ -1,10 +1,17 @@
-import type { ConversationMessage, ConversationPart, ToolMessagePart } from '@halogenhq/core';
+import {
+    UNDO_ACTION,
+    type ApprovalsWrite,
+    type ConversationMessage,
+    type ConversationPart,
+    type ToolMessagePart,
+} from '@halogenhq/core';
 import { toolCall } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
-import type { ApprovalsWrite } from '@halogenhq/core';
+import { Link } from '@inertiajs/react';
 import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ProposalCard } from '@/components/assistant/proposal-card';
+import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useTranslator } from '@/lib/i18n';
@@ -101,7 +108,8 @@ const ICONS = {
     'output-denied': CircleSlashIcon,
 };
 
-// One line on what a call did, which opens to its arguments and to what the AI provider received.
+// One line on what a call did, with the Undo of an action that offers one, which opens to the records that it read or
+// wrote, its arguments and what the AI provider received.
 function Step({
     part,
     conversation,
@@ -112,9 +120,13 @@ function Step({
     conversationsUrl: string;
 }) {
     const t = useTranslator();
+    const { path } = usePanel();
     const [sent, setSent] = useState<string | null>(null);
+    const [undone, setUndone] = useState(false);
     const Icon = ICONS[part.state];
     const output = part.output;
+    const summary = output && 'summary' in output ? output : undefined;
+    const actions = summary?.notification?.actions ?? [];
     const line =
         (output && 'summary' in output && output.summary) ||
         (output && 'screen' in output && output.screen.title) ||
@@ -137,8 +149,35 @@ function Step({
                 {part.state === 'output-error' && <span className="sr-only">{part.errorText}</span>}
                 <ChevronRightIcon aria-hidden="true" className="size-4" />
             </CollapsibleTrigger>
+            {actions.length > 0 && !undone && (
+                <div className="flex flex-wrap items-center gap-3 ps-6">
+                    <NotificationActions
+                        actions={actions}
+                        panelPath={path}
+                        onAction={(action, _event, run) => {
+                            if (action.name === UNDO_ACTION) setUndone(true);
+                            run?.();
+                        }}
+                    />
+                </div>
+            )}
             <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
                 {part.errorText && <p>{part.errorText}</p>}
+                {summary?.records && summary.records.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                        {summary.records.map((record, index) => (
+                            <li key={index}>
+                                {record.url ? (
+                                    <Link className="text-primary-text link-underline" href={record.url}>
+                                        {record.title}
+                                    </Link>
+                                ) : (
+                                    record.title
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 {output && 'suggestions' in output && (
                     <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
                 )}

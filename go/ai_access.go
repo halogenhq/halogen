@@ -12,8 +12,10 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/internal/registry"
 )
 
@@ -21,12 +23,15 @@ import (
 type panelAI struct {
 	assistant     *bind.Assistant
 	conversations ConversationStore
-	screens       ScreenStore
-	tokens        *ai.AccessTokens
-	declared      *ai.OAuthServer
-	oauth         *oauth.Server
-	mcp           *bind.MCP
-	api           *bind.API
+	// provider is the environment's, which serves an assistant that names
+	// none.
+	provider assistant.TextProvider
+	screens  ScreenStore
+	tokens   *ai.AccessTokens
+	declared *ai.OAuthServer
+	oauth    *oauth.Server
+	mcp      *bind.MCP
+	api      *bind.API
 	// The panel's own actions, which no menu and no page shows.
 	actions []PanelAction
 
@@ -525,6 +530,13 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 		if err := registry.For(app).Credentials("the "+p.id+" panel", table, p.users.Type()); err != nil {
 			return err
 		}
+	}
+	if p.ai.assistant != nil && p.ai.assistant.Provider == nil {
+		provider, err := providers.FromEnv(app.Env())
+		if err != nil {
+			return fmt.Errorf("halogen: the %s panel's assistant: %w", p.id, err)
+		}
+		p.ai.provider = provider
 	}
 	if p.ai.oauth == nil {
 		return nil

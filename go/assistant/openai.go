@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"iter"
+	"log/slog"
 	"strings"
 
 	"go.laravel.com/httpclient"
@@ -265,3 +266,12 @@ func finishedWith(calls []ToolCall, refused bool, reason FinishReason) FinishRea
 
 	return reason
 }
+
+// String shows the provider without its key.
+func (o *OpenAI) String() string { return withoutKey("OpenAI", o.baseURL, o.model) }
+
+// GoString shows the provider without its key, for %#v.
+func (o *OpenAI) GoString() string { return o.String() }
+
+// LogValue logs the provider without its key.
+func (o *OpenAI) LogValue() slog.Value { return slog.StringValue(o.String()) }
