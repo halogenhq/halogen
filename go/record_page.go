@@ -280,6 +280,42 @@ func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Re
 	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
+func (rp *recordPage) resourceOn(ctx context.Context) *resource {
+	return ctx.Value(recordFrameKey{}).(recordFrame).resource
+}
+
+// A record page's save is its record's update: what its submit wrote of the columns of its resource's form, read again,
+// and the fields of its own form that the resource's doesn't have, as it changed them.
+func (rp *recordPage) saved(r *web.Request, before actionSnapshot, changes []FieldChange) error {
+	res := rp.resourceOn(r)
+	current, err := res.lockRecord(r, recordOnPage(r))
+	if err != nil {
+		return err
+	}
+	written, err := before.changes(current)
+	if err != nil {
+		return err
+	}
+	columns := res.activityFields()
+	for _, change := range changes {
+		if !slices.Contains(columns, change.Field) {
+			written = append(written, change)
+		}
+	}
+	if len(written) == 0 {
+		return nil
+	}
+
+	return dispatchWrite(r, RecordUpdated{Panel: panelOf(r), Resource: res.Labels().Slug, Key: before.id, Actor: auth.ID(r), Changes: written})
+}
+
+// opens reports whether the user may open the page on record, of which the resource's policy lets them view.
+func (rp *recordPage) opens(ctx context.Context, record any) bool {
+	allowed, err := rp.allowsOn(ctx, record)
+
+	return err == nil && allowed
+}
+
 func onRecord(r *web.Request, record any) *web.Request {
 	return r.WithContext(context.WithValue(r.Context(), bind.RecordOnPage{}, record))
 }

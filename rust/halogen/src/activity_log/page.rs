@@ -28,6 +28,9 @@ pub enum ActivityReach {
     Viewable {
         /// The record's route key, which its View page's URL holds, or none when it has no View page.
         route_key: Option<String>,
+        /// The slugs of the record's pages that the viewer may open on it, whose own fields their
+        /// entries show.
+        pages: Vec<String>,
     },
     /// The record exists, and the viewer may not see it, or it is outside their scope.
     Hidden,
@@ -322,11 +325,12 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 {
                     entry.changes.clear();
                 }
-                let url = match (resource, reach) {
+                let url = match (resource, &reach) {
                     (
                         Some(resource),
                         Some(ActivityReach::Viewable {
                             route_key: Some(route_key),
+                            ..
                         }),
                     ) if resource.identity().parent_model().is_none() => {
                         let slug = resource.identity().slug();
@@ -349,7 +353,11 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     narrowings.extend(narrowing.map(|narrowing| (slug.clone(), narrowing)));
                 }
                 let narrowing = place.and_then(|slug| narrowings.get(&slug));
-                rows.push(row(&self.panel, entry, narrowing, url)?);
+                let opened = match &reach {
+                    Some(ActivityReach::Viewable { pages, .. }) => pages.as_slice(),
+                    _ => &[],
+                };
+                rows.push(row(&self.panel, entry, narrowing, opened, url)?);
                 if rows.len() as u64 >= asked.per_page {
                     return Ok(SourcePage { rows, total: None });
                 }
@@ -451,9 +459,10 @@ fn row<U: PanelUser>(
     panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
+    opened: &[String],
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
-    let entry = timeline::entry(panel, entry, narrowing, url)?;
+    let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
     Ok(ActivityRow {
         id: entry.id.clone(),
         created_at: entry.created_at.clone(),
@@ -513,7 +522,10 @@ mod tests {
         };
         assert!(is_shown(&login(None), None, Some("forge")));
         assert!(!is_shown(&login(Some("anvil")), None, Some("forge")));
-        let viewable = ActivityReach::Viewable { route_key: None };
+        let viewable = ActivityReach::Viewable {
+            route_key: None,
+            pages: Vec::new(),
+        };
         assert!(is_shown(&entry(Some("anvil")), Some(&viewable), Some("forge")));
         assert!(!is_shown(
             &entry(Some("forge")),

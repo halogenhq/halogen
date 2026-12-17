@@ -19,6 +19,7 @@ use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
     DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
+use crate::activity_log::timeline::opened_pages;
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
@@ -1975,6 +1976,37 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         forms
     }
 
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a R::User,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let (before, after) = (before.downcast_ref::<R::Model>()?, after.downcast_ref::<R::Model>()?);
+            let mut changes = changes(Some(before), Some(after))?;
+            let columns = match to_json(after)? {
+                Value::Object(fields) => fields,
+                _ => Map::new(),
+            };
+            changes.extend(page.into_iter().filter(|change| !columns.contains_key(&change.field)));
+            if changes.is_empty() {
+                return Ok(());
+            }
+            let (panel, actor, origin) = written_by(user)?;
+            dispatch_write(RecordUpdated {
+                panel,
+                resource: self.slug().to_owned(),
+                key: key_value(after)?,
+                actor,
+                origin,
+                changes,
+            })
+            .await
+        })
+    }
+
     fn added_action_ran<'a>(
         &'a self,
         user: &'a R::User,
@@ -2142,8 +2174,10 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
             for key in keys {
                 reach.push(match store.find(key, user).await? {
                     Some(record) if R::check(user, &record, RecordAbility::View).await?.allowed() => {
+                        let erased = ErasedRecord::new(self.slug(), &record);
                         ActivityReach::Viewable {
                             route_key: has_view_page.then(|| record_key(&record)).transpose()?,
+                            pages: opened_pages(self, user, &erased).await?,
                         }
                     }
                     None if tells_gone && !store.exists(key).await? => ActivityReach::Gone,

@@ -1018,6 +1018,18 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         true
     }
 
+    /// Dispatches [`RecordUpdated`](crate::events::RecordUpdated) for the save of a record page that
+    /// left `before` as `after`: the changes of the columns of the resource's form, and those of
+    /// `page`, the page's own fields' changes, whose names the resource's form doesn't have. A save
+    /// that changes neither dispatches none.
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()>;
+
     /// Dispatches the event of a run of `action`, an action that the panel added to the resource: an
     /// [`ActionRan`](crate::events::ActionRan) on `record`, a
     /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
