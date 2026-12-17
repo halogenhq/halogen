@@ -22,7 +22,7 @@ Choose an unused order number for the fixture. Read the order by that number and
 
 ::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/1]{meta='title="tests/api.rs"'}
 
-Use `tenant(&team)` before `api(&user)` to select `{panel}/{tenant}/api`. Restrict resources with `only::<R>()` or supply a token with `token`. Add headers or JSON before awaiting a request.
+Use `tenant(&team)` before `api(&user)` to select `{panel}/{tenant}/api`. Restrict resources with `only::<R>()` and tenants with `only_tenants([&team])`, or supply a token with `token`. Add headers or JSON before awaiting a request.
 
 | Method | Request |
 |---|---|

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::props::SharedProps;
+use crate::props::{AiTenantOption, SharedProps};
 
 /// What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
 /// describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
@@ -20,15 +20,16 @@ pub enum AiScope {
 
 /// The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
 /// client act as them: it names the client and where it sends the user back, lists the scopes it
-/// asks for, which the user may untick, and the resources that the user may narrow them to, before
-/// Allow or Deny.
+/// asks for, which the user may untick, and the resources and the tenants that the user may narrow
+/// them to, before Allow or Deny.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OauthAuthorizeProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
-    /// Where the answer posts, as `{ request, allow, scopes, resources }`.
+    /// Where the answer posts, as `{ request, allow, scopes, resources, tenants }`.
     #[serde(default)]
     pub url: String,
     /// The pending authorization request that the answer is for, which the server takes once.
@@ -51,6 +52,12 @@ pub struct OauthAuthorizeProps {
     /// none for every resource.
     #[serde(default)]
     pub selected_resources: Vec<String>,
+    /// The user's tenants, which the client works in all of, and in those that the user joins later,
+    /// unless the user picks some. None in a panel without tenants.
+    pub tenant_options: Option<Vec<AiTenantOption>>,
+    /// The keys of the tenants that the user limited the client to before, which the page starts
+    /// with, or none for a client that works wherever the user does.
+    pub selected_tenants: Option<Vec<String>>,
     /// Whether the user let the client in before, so that the page asks only for what the client
     /// adds: a step-up.
     #[serde(default)]
@@ -139,6 +146,11 @@ mod tests {
                 label: "Posts".to_owned(),
             }],
             selected_resources: vec!["posts".to_owned()],
+            tenant_options: Some(vec![AiTenantOption {
+                value: "1".to_owned(),
+                label: "The Forge".to_owned(),
+            }]),
+            selected_tenants: Some(Vec::new()),
             is_step_up: true,
             ..OauthAuthorizeProps::default()
         };
@@ -149,6 +161,12 @@ mod tests {
             json!({ "scope": "read", "label": "Read", "isGranted": true })
         );
         assert_eq!(value["selectedResources"], json!(["posts"]));
+        assert_eq!(value["tenantOptions"], json!([{ "value": "1", "label": "The Forge" }]));
+        assert_eq!(
+            value["selectedTenants"],
+            json!([]),
+            "a client limited to tenants that the user left"
+        );
         assert_eq!(value["isStepUp"], true);
         assert_eq!(serde_json::from_value::<OauthAuthorizeProps>(value).unwrap(), props);
     }

@@ -2,10 +2,18 @@ package ai
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
+
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/tenant"
 )
 
 // Scope is what a credential lets a client ask for. The user's policies and
@@ -84,11 +92,15 @@ func (s ResourceScope) compare(other ResourceScope) int {
 	)
 }
 
-// Grant is the scopes that a credential holds. The zero Grant holds none. It
-// narrows what its user may do, and never widens it.
+// Grant is the scopes that a credential holds, and the tenants that it works
+// in, wherever its user does unless [Grant.OnlyTenants] limits it. The zero
+// Grant holds none. It narrows what its user may do, and never widens it.
 type Grant struct {
 	// Sorted, each once.
 	scopes []ResourceScope
+	// By their IDs, sorted, each once, when limited.
+	tenants []string
+	limited bool
 }
 
 // NewGrant returns the grant of scopes over every resource, which
@@ -109,7 +121,7 @@ func GrantOf(scopes ...ResourceScope) Grant {
 	held := slices.Clone(scopes)
 	slices.SortFunc(held, ResourceScope.compare)
 
-	return Grant{slices.Compact(held)}
+	return Grant{scopes: slices.Compact(held)}
 }
 
 // ParseGrant returns the grant that text writes as OAuth's scope parameter
@@ -143,7 +155,57 @@ func (g Grant) Only(resources ...string) Grant {
 		}
 	}
 
-	return GrantOf(scopes...)
+	return g.holding(scopes)
+}
+
+func (g Grant) holding(scopes []ResourceScope) Grant {
+	held := GrantOf(scopes...)
+	held.tenants, held.limited = g.tenants, g.limited
+
+	return held
+}
+
+// OnlyTenants limits the grant to tenants, such as &forge, pointers to
+// records of the panel's tenant model: its credential works under their URLs
+// alone. Another tenant is a 404, as if its user didn't belong to it, and the
+// panel's own URL a 403. A grant that is limited already keeps the tenants
+// that both name. It names a tenant by its model and its key, so a tenant that
+// takes another's slug gets none of its credentials.
+func (g Grant) OnlyTenants[T any](tenants ...*T) (Grant, error) {
+	column, err := bind.KeyColumn(reflect.TypeFor[T]())
+	if err != nil {
+		return Grant{}, err
+	}
+	ids := make([]string, len(tenants))
+	for i, record := range tenants {
+		key, err := model.RouteKey(record, column)
+		if err != nil {
+			return Grant{}, err
+		}
+		ids[i] = tenant.ID(reflect.TypeFor[T]().Name(), key)
+	}
+
+	return g.OnlyTenantIDs(ids...), nil
+}
+
+// OnlyTenantIDs limits the grant as [Grant.OnlyTenants] does, to the tenants
+// whose IDs are ids, such as those that [Grant.Tenants] returns of another
+// grant.
+func (g Grant) OnlyTenantIDs(ids ...string) Grant {
+	within := slices.Compact(slices.Sorted(slices.Values(ids)))
+	if g.limited {
+		within = slices.DeleteFunc(within, func(id string) bool { return !slices.Contains(g.tenants, id) })
+	}
+	g.tenants, g.limited = within, true
+
+	return g
+}
+
+// Tenants returns the IDs of the tenants that the grant is limited to, each
+// its model's name and its key, such as Publication:1, and whether it is
+// limited at all.
+func (g Grant) Tenants() ([]string, bool) {
+	return slices.Clone(g.tenants), g.limited
 }
 
 // Allows reports whether the grant reaches scope on the resource whose slug is
@@ -163,8 +225,13 @@ func (g Grant) Needed(scope Scope, resource string) ResourceScope {
 	return ResourceScope{Scope: scope}
 }
 
-// IsWithin reports whether other reaches everything that the grant reaches.
+// IsWithin reports whether other reaches everything that the grant reaches, in
+// every tenant where the grant works.
 func (g Grant) IsWithin(other Grant) bool {
+	if other.limited && (!g.limited || slices.ContainsFunc(g.tenants, func(id string) bool { return !slices.Contains(other.tenants, id) })) {
+		return false
+	}
+
 	return !slices.ContainsFunc(g.scopes, func(held ResourceScope) bool {
 		if held.Resource == "" {
 			return !slices.Contains(other.scopes, held)
@@ -180,9 +247,10 @@ func (g Grant) Scopes() []ResourceScope {
 	return slices.Clone(g.scopes)
 }
 
-// IsEmpty reports whether the grant holds no scope.
+// IsEmpty reports whether the grant lets a client do nothing: it holds no
+// scope, or is limited to no tenant.
 func (g Grant) IsEmpty() bool {
-	return len(g.scopes) == 0
+	return len(g.scopes) == 0 || g.limited && len(g.tenants) == 0
 }
 
 // String returns the grant as OAuth's scope parameter writes it, such as
@@ -200,15 +268,37 @@ func (g Grant) texts() []string {
 	return texts
 }
 
-// MarshalJSON writes the grant as the list of its scopes.
+// A reader that knows no tenants fails on a limited grant, so that it never
+// takes it for a whole one.
+type limitedGrant struct {
+	Scopes  []string  `json:"scopes"`
+	Tenants *[]string `json:"tenants"`
+}
+
+// MarshalJSON writes the grant as the list of its scopes, or with the tenants
+// that it is limited to as {"scopes": [..], "tenants": [..]}.
 func (g Grant) MarshalJSON() ([]byte, error) {
+	if g.limited {
+		return json.Marshal(limitedGrant{Scopes: g.texts(), Tenants: &g.tenants})
+	}
+
 	return json.Marshal(g.texts())
 }
 
-// UnmarshalJSON reads a list of scopes, and refuses one that isn't.
+// UnmarshalJSON reads what MarshalJSON writes, and refuses anything else.
 func (g *Grant) UnmarshalJSON(data []byte) error {
 	var texts []string
-	if err := json.Unmarshal(data, &texts); err != nil {
+	var tenants *[]string
+	if jsontext.Value(data).Kind() == '{' {
+		var limited limitedGrant
+		if err := json.Unmarshal(data, &limited, json.RejectUnknownMembers(true)); err != nil {
+			return err
+		}
+		if limited.Tenants == nil {
+			return errors.New("a limited grant names its tenants")
+		}
+		texts, tenants = limited.Scopes, limited.Tenants
+	} else if err := json.Unmarshal(data, &texts); err != nil {
 		return err
 	}
 	scopes := make([]ResourceScope, len(texts))
@@ -220,6 +310,9 @@ func (g *Grant) UnmarshalJSON(data []byte) error {
 		scopes[i] = scope
 	}
 	*g = GrantOf(scopes...)
+	if tenants != nil {
+		*g = g.OnlyTenantIDs(*tenants...)
+	}
 
 	return nil
 }

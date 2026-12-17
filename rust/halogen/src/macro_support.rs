@@ -15,6 +15,7 @@ pub use crate::action::queued::{finish_run, follow_run, queued_actions, run_chun
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::store::key_text;
+pub use crate::activity_log::timeline::opened_pages;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};

@@ -68,8 +68,8 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if given && pending.Grant.IsWithin(consent) && offers(offer.scopes, pending.Grant) {
-		return p.authorized(r, pending, pending.Grant)
+	if within := oauth.WhereAllowed(pending.Grant, consent); given && within.IsWithin(consent) && offers(offer.scopes, within) {
+		return p.authorized(r, pending, within)
 	}
 
 	id := str.Random(40)
@@ -81,6 +81,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.Host(), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
 		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: given,
 		Scopes: p.consentScopes(r, pending.Grant, consent, offer.scopes), Resources: resources, SelectedResources: []string{},
+		TenantOptions: offer.tenantOptions(), SelectedTenants: offer.selectedTenants(consent),
 	}
 	for _, scope := range pending.Grant.Scopes() {
 		if scope.Resource != "" && !slices.Contains(props.SelectedResources, scope.Resource) {
@@ -98,6 +99,7 @@ type consentAnswer struct {
 	Allow     bool     `json:"allow"`
 	Scopes    []string `json:"scopes"`
 	Resources []string `json:"resources"`
+	Tenants   []string `json:"tenants"`
 }
 
 func (p *panel) storeConsent(r *web.Request) *web.Response {
@@ -120,6 +122,9 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	// A forged answer may tick a scope or a resource that the page didn't show.
 	ticked := slices.DeleteFunc(slices.Clone(answer.Scopes), func(scope string) bool { return !slices.Contains(offer.scopes, ai.Scope(scope)) })
 	grant := chosenGrant(pending.Grant, ticked, answer.Resources, slugs)
+	if len(answer.Tenants) > 0 {
+		grant = grant.OnlyTenantIDs(offer.tenantIDs(answer.Tenants)...)
+	}
 	if !answer.Allow || grant.IsEmpty() {
 		return sendBack(r, oauth.Answer(pending.RedirectURI, pending.State, p.rootURL(r), "error", "access_denied"))
 	}

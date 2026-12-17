@@ -25,7 +25,8 @@
 //! a bulk action, such as the bulk delete, writes each record on its own.
 //!
 //! [`PageSaved`] follows the save of a schema page's form, such as the application's settings, in the
-//! same way.
+//! same way, and the run of an action on no record dispatches [`ResourceActionRan`], [`PageActionRan`]
+//! or [`PanelActionRan`], by where the action shows.
 //!
 //! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
 //! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
@@ -255,6 +256,56 @@ action_event!(
     /// changed.
     BulkActionRan
 );
+
+/// A user ran an action of a resource on no record, such as one of its list's header.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ResourceActionRan {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The resource's slug, such as `posts`.
+    pub resource: String,
+    /// The key of the user who ran the action.
+    pub actor: Value,
+    /// Where the run comes from.
+    pub origin: Origin,
+    /// The action's wire name, such as `sync-partner-feed`.
+    pub action: String,
+}
+
+impl WriteEvent for ResourceActionRan {}
+
+/// A user ran a header action of a schema page, a custom page or a dashboard.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PageActionRan {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The page's slug, under its cluster's, such as `website/settings`, and empty for the home
+    /// dashboard.
+    pub page: String,
+    /// The key of the user who ran the action.
+    pub actor: Value,
+    /// Where the run comes from.
+    pub origin: Origin,
+    /// The action's wire name, such as `purge-cache`.
+    pub action: String,
+}
+
+impl WriteEvent for PageActionRan {}
+
+/// A user ran an action of the panel itself, such as one of its user menu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PanelActionRan {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who ran the action.
+    pub actor: Value,
+    /// Where the run comes from.
+    pub origin: Origin,
+    /// The action's wire name, such as `clear-my-drafts`.
+    pub action: String,
+}
+
+impl WriteEvent for PanelActionRan {}
 
 /// A user saved the form of a schema page, such as the application's settings. Its changes hold the
 /// form's fields whose values the save changed from what the page's

@@ -1020,6 +1020,31 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         true
     }
 
+    /// Dispatches [`RecordUpdated`](crate::events::RecordUpdated) for the save of a record page that
+    /// left `before` as `after`: the changes of the columns of the resource's form, and those of
+    /// `page`, the page's own fields' changes, whose names the resource's form doesn't have. A save
+    /// that changes neither dispatches none.
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()>;
+
+    /// Dispatches the event of a run of `action` whose changes the panel can't compare, an action
+    /// that the panel added to the resource or a form action: an
+    /// [`ActionRan`](crate::events::ActionRan) on `record`, a
+    /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
+    /// [`ResourceActionRan`](crate::events::ResourceActionRan) on none.
+    fn ran_without_changes<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()>;
+
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the

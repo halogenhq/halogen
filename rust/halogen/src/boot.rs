@@ -531,7 +531,7 @@ pub(crate) fn short_name<T: ?Sized>() -> &'static str {
     short(std::any::type_name::<T>())
 }
 
-pub(crate) fn short(name: &'static str) -> &'static str {
+pub(crate) fn short(name: &str) -> &str {
     let path = name.split('<').next().unwrap_or(name);
     path.rsplit("::").next().unwrap_or_default()
 }
