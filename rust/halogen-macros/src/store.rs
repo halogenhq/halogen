@@ -8,7 +8,8 @@ use crate::resource::labels::Names;
 use crate::resource::{declared_user, generic_self_type, navigation};
 
 pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
-    let (resource, user_parameter) = generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?;
+    let (resource, user_parameter) =
+        generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource", false)?;
     let resource = resource.clone();
     let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let function = |name: &str| {

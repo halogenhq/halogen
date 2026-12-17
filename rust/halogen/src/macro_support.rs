@@ -63,7 +63,7 @@ pub use crate::resource::engine::managers::{
     BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, link_problems,
     needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
 };
-pub use crate::resource::engine::model::ModelFacts;
+pub use crate::resource::engine::model::{ModelFacts, facts_of};
 pub use crate::resource::engine::options::{
     can_choose, link_options, linkable, offer_related, record_options, record_options_for,
 };

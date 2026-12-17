@@ -52,6 +52,7 @@ pub(super) fn named_relations<'a>(
 /// What the engine reads of the model, through the types of the columns and the relations that the
 /// declarations name, which only the host's crate knows.
 pub(super) fn model_facts(
+    generic_model: bool,
     args: &Args,
     columns: &[Ident],
     relations: &[NamedRelation],
@@ -92,6 +93,21 @@ pub(super) fn model_facts(
         };
         quote_spanned!(relation.span()=> RelationFact::new::<ResourceModel, _>(#name, ResourceModel::#relation, #queried))
     });
+    let cached = cached_facts(
+        generic_model,
+        quote!(::halogen::macro_support::ModelFacts),
+        quote! {
+            || {
+                ::halogen::macro_support::ModelFacts::of(ResourceModel::query)
+                    #deleted_at
+                    .columns(::std::vec![#(#columns),*])
+                    .relations(::std::vec![#(#relations),*])
+                    .relation_columns(::std::vec![#(#relation_columns),*])
+                    .searched_related(::std::vec![#(#searched_related),*])
+                    .described(::std::vec![#(#described),*])
+            }
+        },
+    );
     quote! {
         fn model_facts() -> &'static ::halogen::macro_support::ModelFacts {
             #[allow(unused_imports)]
@@ -101,16 +117,22 @@ pub(super) fn model_facts(
                 RelationFact, RequiredColumn as _, TextColumnType as _, TypedColumn as _,
                 UndescribedColumn as _, UnsearchedColumnType as _, UntypedColumn as _, ValueColumnType as _,
             };
-            static FACTS: ::std::sync::LazyLock<::halogen::macro_support::ModelFacts> =
-                ::std::sync::LazyLock::new(|| {
-                    ::halogen::macro_support::ModelFacts::of(ResourceModel::query)
-                        #deleted_at
-                        .columns(::std::vec![#(#columns),*])
-                        .relations(::std::vec![#(#relations),*])
-                        .relation_columns(::std::vec![#(#relation_columns),*])
-                        .searched_related(::std::vec![#(#searched_related),*])
-                        .described(::std::vec![#(#described),*])
-                });
+            #cached
+        }
+    }
+}
+
+/// Builds a resource's facts once and keeps them: in a static of its own, or, for a model that is the host's parameter,
+/// which no static can name, once for each model that the resource is used with.
+pub(super) fn cached_facts(generic_model: bool, facts: TokenStream, build: TokenStream) -> TokenStream {
+    if generic_model {
+        quote! {
+            struct Facts;
+            ::halogen::macro_support::facts_of::<Facts, ResourceModel, #facts>(#build)
+        }
+    } else {
+        quote! {
+            static FACTS: ::std::sync::LazyLock<#facts> = ::std::sync::LazyLock::new(#build);
             &FACTS
         }
     }

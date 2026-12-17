@@ -326,7 +326,10 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
                 api,
             },
             policy: quote!(::core::option::Option::Some(#policy_call)),
-            construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value))),
+            construct: quote!(Self(
+                ::halogen::macro_support::DeclaredResource::new(parts, #typed_value),
+                ::core::marker::PhantomData,
+            )),
             boot_checks,
         },
         typed: TypedCode {

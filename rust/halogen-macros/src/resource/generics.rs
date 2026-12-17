@@ -1,62 +1,88 @@
-// The generated items declare parameters of their own, such as `T` or `U`, so the host's is called by its declared name
-// prefixed with `Halogen` (`HalogenU`).
+// The generated items declare parameters of their own, such as `T` or `U`, so each of the host's is called by its
+// declared name prefixed with `Halogen` (`HalogenU`).
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashMap};
 
 use proc_macro2::{TokenStream, TokenTree};
 use quote::{ToTokens, format_ident, quote};
 use syn::visit_mut::{self, VisitMut};
 use syn::{
     AngleBracketedGenericArguments, ExprPath, GenericArgument, GenericParam, Generics, Ident, Item, ItemImpl,
-    PathArguments, Type, TypePath,
+    PathArguments, Type, TypePath, WherePredicate,
 };
 
 use super::Declaration;
 
+/// The host's parameters of a generic declaration: its user, first, and for a resource the parameters after it, such
+/// as the model that a plugin's resource takes from the application.
 pub(crate) struct UserParameter {
     pub(crate) declared: Ident,
     pub(crate) generics: Generics,
     pub(crate) internal: Ident,
-    pub(crate) forwarded: Generics,
+    // Each parameter's declared and internal names, the user's first.
+    params: Vec<(Ident, Ident)>,
+    forwarded: Generics,
 }
 
 impl UserParameter {
-    pub(crate) fn of(block: &ItemImpl, ident: &Ident, attribute: &str) -> syn::Result<Option<Self>> {
+    /// The block's parameters: the user alone, or with `more` the user and the parameters after it.
+    pub(crate) fn of(block: &ItemImpl, ident: &Ident, attribute: &str, more: bool) -> syn::Result<Option<Self>> {
         let generics = &block.generics;
         let arguments = self_arguments(&block.self_ty);
         if generics.params.is_empty() && generics.where_clause.is_none() && arguments.is_none() {
             return Ok(None);
         }
-        let usage = format!(
-            "`{attribute}` takes one generic parameter, the host's user, which its type takes: \
-             `impl<U: AnnouncementsUser> {ident}<U>`"
-        );
-        let mut params = generics.params.iter();
-        let (Some(GenericParam::Type(param)), None) = (params.next(), params.next()) else {
-            return Err(syn::Error::new_spanned(generics, usage));
-        };
-        let declared = &param.ident;
-        let takes_it = arguments.is_some_and(|arguments| {
-            let mut arguments = arguments.args.iter();
-            matches!(
-                (arguments.next(), arguments.next()),
-                (Some(GenericArgument::Type(Type::Path(path))), None) if path.qself.is_none() && path.path.is_ident(declared)
+        let usage = if more {
+            format!(
+                "`{attribute}` takes the host's user as its first generic parameter, and any other after it, which                  its type takes in their order: `impl<U: TagsUser, T: TagModel> {ident}<U, T>`"
             )
+        } else {
+            format!(
+                "`{attribute}` takes one generic parameter, the host's user, which its type takes:                  `impl<U: AnnouncementsUser> {ident}<U>`"
+            )
+        };
+        let declared: Vec<&Ident> = generics
+            .params
+            .iter()
+            .map(|param| match param {
+                GenericParam::Type(param) => Some(&param.ident),
+                _ => None,
+            })
+            .collect::<Option<_>>()
+            .filter(|declared: &Vec<&Ident>| !declared.is_empty() && (more || declared.len() == 1))
+            .ok_or_else(|| syn::Error::new_spanned(generics, &usage))?;
+        let takes_them = arguments.is_some_and(|arguments| {
+            arguments.args.len() == declared.len()
+                && arguments.args.iter().zip(&declared).all(|(argument, declared)| {
+                    matches!(
+                        argument,
+                        GenericArgument::Type(Type::Path(path)) if path.qself.is_none() && path.path.is_ident(*declared)
+                    )
+                })
         });
-        if !takes_it {
+        if !takes_them {
             return Err(syn::Error::new_spanned(&block.self_ty, usage));
         }
-        let internal = format_ident!("Halogen{}", declared, span = declared.span());
+        let params: Vec<(Ident, Ident)> = declared
+            .iter()
+            .map(|declared| {
+                let internal = format_ident!("Halogen{}", declared, span = declared.span());
+                ((*declared).clone(), internal)
+            })
+            .collect();
         let mut forwarded = generics.clone();
-        Rename {
-            from: declared,
-            to: &internal,
+        for (declared, internal) in &params {
+            Rename {
+                from: declared,
+                to: internal,
+            }
+            .visit_generics_mut(&mut forwarded);
         }
-        .visit_generics_mut(&mut forwarded);
         Ok(Some(Self {
-            declared: declared.clone(),
+            declared: params[0].0.clone(),
             generics: generics.clone(),
-            internal,
+            internal: params[0].1.clone(),
+            params,
             forwarded,
         }))
     }
@@ -65,66 +91,157 @@ impl UserParameter {
         self.internal.clone().into()
     }
 
+    /// The internal names of the parameters after the user's.
+    pub(crate) fn others(&self) -> impl Iterator<Item = &Ident> {
+        self.params[1..].iter().map(|(_, internal)| internal)
+    }
+
+    /// Whether `path` is one of the host's parameters after the user's, by its internal name.
+    pub(crate) fn is_other(&self, path: &syn::Path) -> bool {
+        self.others().any(|internal| path.is_ident(internal))
+    }
+
+    /// `tokens` with the host's parameters after the user's called by their internal names, as the generated items
+    /// call them, so that what reads the host's hooks matches what the items name.
+    pub(crate) fn internal_names(&self, tokens: TokenStream) -> TokenStream {
+        self.params[1..].iter().fold(tokens, |tokens, (declared, internal)| {
+            rename_tokens(tokens, declared, internal)
+        })
+    }
+
+    /// Makes each of `items` that names the host's parameters, by their internal names, generic over those it names,
+    /// directly or through the items that it names, and names those items with them. `own` are the declaration's own
+    /// types, which take every parameter.
     pub(crate) fn forward(&self, own: &[&Ident], items: TokenStream) -> syn::Result<TokenStream> {
         let mut file: syn::File = syn::parse2(items)?;
-        let mut lifted: HashSet<Ident> = own.iter().map(|ident| (*ident).clone()).collect();
-        let mut functions: HashSet<Ident> = HashSet::new();
-        let mut forwarded = vec![false; file.items.len()];
+        let every: BTreeSet<usize> = (0..self.params.len()).collect();
+        let mut takes: HashMap<Ident, BTreeSet<usize>> =
+            own.iter().map(|ident| ((*ident).clone(), every.clone())).collect();
+        let mut functions: BTreeSet<Ident> = BTreeSet::new();
+        let mut needs: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); file.items.len()];
         loop {
-            for item in &mut file.items {
-                let mut rewrite = Rewrite {
-                    lifted: &lifted,
-                    functions: &functions,
-                    own,
-                    param: &self.internal,
-                };
-                visit_mut::visit_item_mut(&mut rewrite, item);
-            }
-            let mut lifts_anew = false;
-            for (item, forwarded) in file.items.iter_mut().zip(&mut forwarded) {
-                if *forwarded || !names(item.to_token_stream(), &self.internal) {
-                    continue;
+            let mut grew = false;
+            for (item, needs) in file.items.iter().zip(&mut needs) {
+                let tokens = item.to_token_stream();
+                let name = item_name(item);
+                let mut named: BTreeSet<usize> = self
+                    .params
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, internal))| names(tokens.clone(), internal))
+                    .map(|(at, _)| at)
+                    .collect();
+                for (ident, taken) in &takes {
+                    if Some(ident) != name && names(tokens.clone(), ident) {
+                        named.extend(taken);
+                    }
                 }
-                *forwarded = true;
-                // A function that names the parameter in its body alone, as a hook's call does, takes it from its callers.
+                if let Some(name) = name
+                    && let Some(taken) = takes.get(name)
+                {
+                    named.extend(taken);
+                }
+                if named.len() > needs.len() {
+                    *needs = named;
+                    grew = true;
+                }
+                let Some(name) = name.filter(|_| !needs.is_empty()) else {
+                    continue;
+                };
+                // A function that names a parameter in its body alone, as a hook's call does, takes it from its callers.
                 if let Item::Fn(function) = item
                     && function.sig.generics.params.is_empty()
                 {
-                    lifts_anew |= functions.insert(function.sig.ident.clone());
+                    functions.insert(name.clone());
                 }
-                if let Some(ident) = self.declare(item) {
-                    lifts_anew |= lifted.insert(ident);
+                let taken = takes.entry(name.clone()).or_default();
+                if taken.len() < needs.len() {
+                    taken.extend(needs.iter());
+                    grew = true;
                 }
             }
-            if !lifts_anew {
+            if !grew {
                 break;
+            }
+        }
+        let internal: Vec<&Ident> = self.params.iter().map(|(_, internal)| internal).collect();
+        let takes: HashMap<Ident, Vec<&Ident>> = takes
+            .into_iter()
+            .map(|(ident, taken)| (ident, taken.iter().map(|at| internal[*at]).collect()))
+            .collect();
+        for (item, needs) in file.items.iter_mut().zip(&needs) {
+            let mut rewrite = Rewrite {
+                takes: &takes,
+                functions: &functions,
+                own,
+            };
+            visit_mut::visit_item_mut(&mut rewrite, item);
+            if !needs.is_empty() {
+                self.declare(item, needs);
             }
         }
         Ok(file.items.into_iter().map(|item| item.into_token_stream()).collect())
     }
 
-    fn declare(&self, item: &mut Item) -> Option<Ident> {
-        let (generics, ident) = match item {
-            Item::Fn(function) => (&mut function.sig.generics, None),
-            Item::Impl(implementation) => (&mut implementation.generics, None),
-            Item::Struct(declared) => (&mut declared.generics, Some(&declared.ident)),
-            Item::Enum(declared) => (&mut declared.generics, Some(&declared.ident)),
-            Item::Trait(declared) => (&mut declared.generics, Some(&declared.ident)),
-            Item::Type(declared) => (&mut declared.generics, Some(&declared.ident)),
-            _ => return None,
+    // Declares the parameters at `needs` on `item`, with their bounds and the predicates that name them alone.
+    fn declare(&self, item: &mut Item, needs: &BTreeSet<usize>) {
+        let generics = match item {
+            Item::Fn(function) => &mut function.sig.generics,
+            Item::Impl(implementation) => &mut implementation.generics,
+            Item::Struct(declared) => &mut declared.generics,
+            Item::Enum(declared) => &mut declared.generics,
+            Item::Trait(declared) => &mut declared.generics,
+            Item::Type(declared) => &mut declared.generics,
+            _ => return,
         };
-        generics.params.extend(self.forwarded.params.iter().cloned());
-        if let Some(clause) = &self.forwarded.where_clause {
+        let taken: Vec<&Ident> = needs.iter().map(|at| &self.params[*at].1).collect();
+        generics.params.extend(
+            self.forwarded
+                .params
+                .iter()
+                .filter(|param| matches!(param, GenericParam::Type(param) if taken.contains(&&param.ident)))
+                .cloned(),
+        );
+        let Some(clause) = &self.forwarded.where_clause else {
+            return;
+        };
+        let untaken: Vec<&Ident> = self
+            .params
+            .iter()
+            .map(|(_, internal)| internal)
+            .filter(|internal| !taken.contains(internal))
+            .collect();
+        let predicates: Vec<&WherePredicate> = clause
+            .predicates
+            .iter()
+            .filter(|predicate| {
+                let tokens = predicate.to_token_stream();
+                !untaken.iter().any(|internal| names(tokens.clone(), internal))
+            })
+            .collect();
+        if !predicates.is_empty() {
             generics
                 .make_where_clause()
                 .predicates
-                .extend(clause.predicates.iter().cloned());
+                .extend(predicates.into_iter().cloned());
         }
-        ident.cloned()
     }
 
     pub(crate) fn declared_names(&self, tokens: TokenStream) -> TokenStream {
-        rename_tokens(tokens, &self.internal, &self.declared)
+        self.params.iter().fold(tokens, |tokens, (declared, internal)| {
+            rename_tokens(tokens, internal, declared)
+        })
+    }
+}
+
+fn item_name(item: &Item) -> Option<&Ident> {
+    match item {
+        Item::Fn(function) => Some(&function.sig.ident),
+        Item::Struct(declared) => Some(&declared.ident),
+        Item::Enum(declared) => Some(&declared.ident),
+        Item::Trait(declared) => Some(&declared.ident),
+        Item::Type(declared) => Some(&declared.ident),
+        _ => None,
     }
 }
 
@@ -208,37 +325,39 @@ impl VisitMut for Rename<'_> {
     }
 }
 
-// Items nested in an item can't name the outer item's parameter, so they stay as they are.
+// Items nested in an item can't name the outer item's parameters, so they stay as they are.
 struct Rewrite<'a> {
-    lifted: &'a HashSet<Ident>,
-    functions: &'a HashSet<Ident>,
+    takes: &'a HashMap<Ident, Vec<&'a Ident>>,
+    functions: &'a BTreeSet<Ident>,
     own: &'a [&'a Ident],
-    param: &'a Ident,
 }
 
 impl Rewrite<'_> {
-    fn argument(&self) -> GenericArgument {
-        let param = self.param;
-        GenericArgument::Type(syn::parse_quote!(#param))
-    }
-
-    fn append(&self, arguments: &mut PathArguments) {
+    fn append(&self, arguments: &mut PathArguments, params: &[&Ident]) {
         match arguments {
-            PathArguments::None => {
-                let param = self.param;
-                *arguments = PathArguments::AngleBracketed(syn::parse_quote!(<#param>));
-            }
+            PathArguments::None => *arguments = PathArguments::AngleBracketed(syn::parse_quote!(<#(#params),*>)),
             PathArguments::AngleBracketed(angle) => {
-                let ends_with_it = matches!(
-                    angle.args.last(),
-                    Some(GenericArgument::Type(Type::Path(path))) if path.path.is_ident(self.param)
-                );
-                if !ends_with_it {
-                    angle.args.push(self.argument());
+                let ends_with_them = angle.args.len() >= params.len()
+                    && angle.args.iter().rev().zip(params.iter().rev()).all(|(argument, param)| {
+                        matches!(argument, GenericArgument::Type(Type::Path(path)) if path.path.is_ident(*param))
+                    });
+                if !ends_with_them {
+                    angle.args.extend(
+                        params
+                            .iter()
+                            .map(|param| -> GenericArgument { syn::parse_quote!(#param) }),
+                    );
                 }
             }
             PathArguments::Parenthesized(_) => {}
         }
+    }
+
+    fn taken(&self, ident: &Ident) -> Option<&[&Ident]> {
+        self.takes
+            .get(ident)
+            .map(Vec::as_slice)
+            .filter(|taken| !taken.is_empty())
     }
 }
 
@@ -247,20 +366,22 @@ impl VisitMut for Rewrite<'_> {
 
     fn visit_type_path_mut(&mut self, path: &mut TypePath) {
         visit_mut::visit_type_path_mut(self, path);
-        if path.qself.is_none()
-            && path.path.leading_colon.is_none()
-            && path.path.segments.len() == 1
-            && self.lifted.contains(&path.path.segments[0].ident)
-        {
-            self.append(&mut path.path.segments[0].arguments);
+        if path.qself.is_none() && path.path.leading_colon.is_none() && path.path.segments.len() == 1 {
+            let segment = &mut path.path.segments[0];
+            if let Some(taken) = self.taken(&segment.ident) {
+                self.append(&mut segment.arguments, taken);
+            }
         }
     }
 
     fn visit_trait_bound_mut(&mut self, bound: &mut syn::TraitBound) {
         visit_mut::visit_trait_bound_mut(self, bound);
         let path = &mut bound.path;
-        if path.leading_colon.is_none() && path.segments.len() == 1 && self.lifted.contains(&path.segments[0].ident) {
-            self.append(&mut path.segments[0].arguments);
+        if path.leading_colon.is_none() && path.segments.len() == 1 {
+            let segment = &mut path.segments[0];
+            if let Some(taken) = self.taken(&segment.ident) {
+                self.append(&mut segment.arguments, taken);
+            }
         }
     }
 
@@ -269,24 +390,29 @@ impl VisitMut for Rewrite<'_> {
         if let Some((path, _)) = &mut implementation.trait_
             && path.leading_colon.is_none()
             && path.segments.len() == 1
-            && self.lifted.contains(&path.segments[0].ident)
         {
-            self.append(&mut path.segments[0].arguments);
+            let segment = &mut path.segments[0];
+            if let Some(taken) = self.taken(&segment.ident) {
+                self.append(&mut segment.arguments, taken);
+            }
         }
     }
 
     fn visit_expr_path_mut(&mut self, expression: &mut ExprPath) {
         visit_mut::visit_expr_path_mut(self, expression);
         let path = &mut expression.path;
-        let names_own = path.segments.len() > 1 && self.own.contains(&&path.segments[0].ident);
-        let calls_function = path.segments.len() == 1 && self.functions.contains(&path.segments[0].ident);
+        let first = &path.segments[0].ident;
+        // A type of the block's own, or one that takes the parameters, before an item of it, as `ResourceModel::query`.
+        let names_type = path.segments.len() > 1 && (self.own.contains(&first) || !self.functions.contains(first));
+        let calls_function = path.segments.len() == 1 && self.functions.contains(first);
         if expression.qself.is_none()
             && path.leading_colon.is_none()
-            && (names_own || calls_function)
+            && (names_type || calls_function)
             && path.segments[0].arguments.is_none()
+            && let Some(taken) = self.taken(first)
         {
-            let param = self.param;
-            path.segments[0].arguments = PathArguments::AngleBracketed(syn::parse_quote!(::<#param>));
+            let taken = taken.to_vec();
+            path.segments[0].arguments = PathArguments::AngleBracketed(syn::parse_quote!(::<#(#taken),*>));
         }
     }
 }

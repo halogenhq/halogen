@@ -184,7 +184,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     );
     let hooks = if record { "RecordPage" } else { "Page" };
     let args = Args::parse(args, record)?;
-    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", hooks, "SettingsPage")?;
+    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", hooks, "SettingsPage", false)?;
     let page = page.clone();
     if !record {
         panel_page_items_stay_out(&block)?;

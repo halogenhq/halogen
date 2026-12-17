@@ -44,6 +44,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         "#[halogen::relation_manager]",
         "RelationManagerHooks",
         "PostsRelationManager",
+        false,
     )?;
     let model = table_model(&block, manager)?;
     let (args, manager) = parse(args, model, &block)?;

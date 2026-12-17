@@ -1,6 +1,7 @@
-use std::any::TypeId;
-use std::collections::HashSet;
+use std::any::{Any, TypeId};
+use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::sync::{LazyLock, PoisonError, RwLock};
 
 use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col};
 use laravel::model::{Column, Model};
@@ -25,6 +26,28 @@ use crate::model_database::text_matches;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
+
+type Facts = dyn Any + Send + Sync;
+
+/// The facts that `build` gives a resource, built once for each model `M` that the resource is used with and kept for
+/// the process: the facts of a resource generic over its model, which no static of its own can name. `K` is a type of
+/// the resource's own, which keeps two resources over one model apart.
+pub fn facts_of<K: 'static, M: 'static, F: Send + Sync + 'static>(build: impl FnOnce() -> F) -> &'static F {
+    // The facts derive from the resource's declaration and the model's type alone, so they never change and are the
+    // same in every application of the process.
+    static FACTS: LazyLock<RwLock<HashMap<(TypeId, TypeId), &'static Facts>>> = LazyLock::new(RwLock::default);
+    let key = (TypeId::of::<K>(), TypeId::of::<M>());
+    let kept = FACTS.read().unwrap_or_else(PoisonError::into_inner).get(&key).copied();
+    let facts = match kept {
+        Some(facts) => facts,
+        None => *FACTS
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(key)
+            .or_insert_with(|| Box::leak(Box::new(build()))),
+    };
+    facts.downcast_ref().expect("a resource's facts are of one type")
+}
 
 /// What the engine knows of a resource's model: its table, the columns and the relations that the
 /// resource's declarations name, and how its keys and its records read. `#[halogen::resource]`

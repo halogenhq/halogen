@@ -253,11 +253,13 @@ pub(super) struct Facts<'a> {
     pub(super) links: &'a Links,
     pub(super) children: &'a HasManyCode,
     pub(super) trash: &'a TokenStream,
+    pub(super) generic_model: bool,
 }
 
 // What the engine knows of the resource's writes.
 pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let Facts {
+        generic_model,
         declared_transactions,
         has_tree,
         lifecycle,
@@ -271,27 +273,32 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
     let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
     let (version_check, version_column) = (version.is_checked, &version.column);
     let (links, children) = (&links.facts, &children.facts);
+    let cached = super::engine::cached_facts(
+        generic_model,
+        quote!(::halogen::macro_support::WriteFacts),
+        quote! {
+            || ::halogen::macro_support::WriteFacts {
+                database_transactions: #declared_transactions,
+                has_tree: #has_tree,
+                has_form_locked: #has_form_locked,
+                creates_itself: #creates_itself,
+                version_check: #version_check,
+                version_column: #version_column,
+                // D25: a write event masks the values of the columns whose type keeps them secret.
+                changed: ::std::vec![#(
+                    (::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked())
+                ),*],
+                links: ::std::vec![#(#links),*],
+                children: ::std::vec![#(#children),*],
+                trash: #trash,
+            }
+        },
+    );
     quote! {
         fn write_facts() -> &'static ::halogen::macro_support::WriteFacts {
             #[allow(unused_imports)]
             use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
-            static FACTS: ::std::sync::LazyLock<::halogen::macro_support::WriteFacts> =
-                ::std::sync::LazyLock::new(|| ::halogen::macro_support::WriteFacts {
-                    database_transactions: #declared_transactions,
-                    has_tree: #has_tree,
-                    has_form_locked: #has_form_locked,
-                    creates_itself: #creates_itself,
-                    version_check: #version_check,
-                    version_column: #version_column,
-                    // D25: a write event masks the values of the columns whose type keeps them secret.
-                    changed: ::std::vec![#(
-                        (::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked())
-                    ),*],
-                    links: ::std::vec![#(#links),*],
-                    children: ::std::vec![#(#children),*],
-                    trash: #trash,
-                });
-            &FACTS
+            #cached
         }
     }
 }

@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{Ident, ImplItem, ImplItemFn, ItemImpl, Type};
 
@@ -85,6 +85,11 @@ use self::writes::write_helpers;
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
+    // A model that is one of the host's parameters is named as the generated items name it.
+    let args = match implemented_type(&block) {
+        Some((_, Some(parameter))) => parameter.internal_names(args),
+        _ => args,
+    };
     match crate::args::Declared::parse(args)? {
         crate::args::Declared::Store(args) => crate::store::expand(*args, block),
         crate::args::Declared::Model(args) => generate(*args, block, None),
@@ -96,15 +101,16 @@ pub(crate) fn generic_self_type<'a>(
     attribute: &str,
     hooks: &str,
     example: &str,
+    more: bool,
 ) -> syn::Result<(&'a Ident, Option<UserParameter>)> {
     let ident = type_name(block, attribute, hooks, example)?;
-    let user = UserParameter::of(block, ident, attribute)?;
+    let user = UserParameter::of(block, ident, attribute, more)?;
     Ok((ident, user))
 }
 
 pub(crate) fn implemented_type(block: &ItemImpl) -> Option<(&Ident, Option<UserParameter>)> {
     let ident = named_type(block)?;
-    let user = UserParameter::of(block, ident, "").ok()?;
+    let user = UserParameter::of(block, ident, "", true).ok()?;
     Some((ident, user))
 }
 
@@ -144,6 +150,8 @@ pub(crate) struct Declaration<'a> {
     pub model_name: &'a Ident,
     pub user: &'a syn::Path,
     pub user_parameter: Option<&'a UserParameter>,
+    /// Whether the model is one of the host's parameters, as a plugin's resource over the application's model.
+    pub generic_model: bool,
     pub manager: Option<&'a Manager>,
     pub attribute: &'static str,
     pub items: &'a [ImplItem],
@@ -161,6 +169,7 @@ impl<'a> Declaration<'a> {
     pub(crate) fn policy(&self) -> TokenStream {
         let user = self.user;
         match self.user_parameter {
+            Some(parameter) if parameter.others().next().is_some() => quote!(policy()),
             Some(_) => quote!(policy::<#user>()),
             None => quote!(policy()),
         }
@@ -201,11 +210,16 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         ),
         None => ("#[halogen::resource]", "ResourceHooks", "PostResource"),
     };
-    let (resource, user_parameter) = generic_self_type(&block, attribute, hooks, example)?;
+    let (resource, user_parameter) = generic_self_type(&block, attribute, hooks, example, manager.is_none())?;
     let resource = &resource.clone();
     let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let model = &args.model;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
+    // The hooks as the generated items read them, with the host's parameters after the user's by their internal names.
+    let hooks: ItemImpl = match &user_parameter {
+        Some(parameter) => syn::parse2(parameter.internal_names(block.to_token_stream()))?,
+        None => block.clone(),
+    };
     let declaration = &Declaration {
         args: &args,
         resource,
@@ -213,9 +227,12 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         model_name,
         user,
         user_parameter: user_parameter.as_ref(),
+        generic_model: user_parameter
+            .as_ref()
+            .is_some_and(|parameter| parameter.is_other(model)),
         manager: manager.as_ref(),
         attribute,
-        items: &block.items,
+        items: &hooks.items,
     };
     generics::check_generic(declaration)?;
     let form = declaration.required("form", "Form")?;
@@ -469,6 +486,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         links: &links,
         children: &children,
         trash: &trash,
+        generic_model: declaration.generic_model,
     });
     let items = [
         tenancy.items,
@@ -480,7 +498,14 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         projected_keys,
         capabilities.items,
         write_helpers(&columns),
-        model_facts(&args, &read_columns, &named, &relations.columns, &described),
+        model_facts(
+            declaration.generic_model,
+            &args,
+            &read_columns,
+            &named,
+            &relations.columns,
+            &described,
+        ),
         engine,
         write_facts,
         record_writes,
@@ -545,12 +570,20 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
         model,
         user,
         user_parameter,
+        generic_model,
         manager,
         ..
     } = *declaration;
+    // The host's parameters after the user's, which the resource holds no value of.
+    let others: Vec<&Ident> = user_parameter
+        .map(|parameter| parameter.others().collect())
+        .unwrap_or_default();
     let declared = match manager {
         None => quote! {
-            pub struct #resource(::halogen::macro_support::DeclaredResource<'static, #user>);
+            pub struct #resource(
+                ::halogen::macro_support::DeclaredResource<'static, #user>,
+                ::core::marker::PhantomData<fn() -> (#(#others,)*)>,
+            );
 
             impl ::core::default::Default for #resource {
                 fn default() -> Self {
@@ -560,7 +593,28 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
         },
         Some(manager) => crate::relation_manager::declared(resource, user, manager),
     };
-    let items: TokenStream = items.iter().cloned().collect();
+    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
+    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
+    // through the type its create returns, which stays unknown for such a struct rather than
+    // becoming a type whose every use is another error. Records only pass through functions whose
+    // signatures name `ResourceModel`, which keeps them unknown too. A model that is the host's
+    // parameter is one by its bound.
+    let is_model = (!generic_model).then(|| {
+        quote_spanned!(model.span()=>
+            const _: fn() = || {
+                fn is_model<T: ::laravel::model::Model>() {}
+                is_model::<#model>();
+            };
+        )
+    });
+    let record = quote_spanned!(model.span()=>
+        type ResourceModel = <
+            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
+        >::Model;
+
+        type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
+    );
+    let items: TokenStream = std::iter::once(record).chain(items.iter().cloned()).collect();
     let (declared, items) = match user_parameter {
         None => (declared, items),
         Some(user) => (
@@ -568,22 +622,6 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
             user.forward(&[resource], items)?,
         ),
     };
-    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
-    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
-    // through the type its create returns, which stays unknown for such a struct rather than
-    // becoming a type whose every use is another error. Records only pass through functions whose
-    // signatures name `ResourceModel`, which keeps them unknown too.
-    let is_model = quote_spanned!(model.span()=>
-        const _: fn() = || {
-            fn is_model<T: ::laravel::model::Model>() {}
-            is_model::<#model>();
-        };
-    );
-    let record = quote_spanned!(model.span()=>
-        type ResourceModel = <
-            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
-        >::Model;
-    );
     Ok(quote! {
         #is_model
 
@@ -603,10 +641,6 @@ fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream])
             impl<T> CreateOutput for ::laravel::Result<T> {
                 type Model = T;
             }
-
-            #record
-
-            type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
 
             #items
         };
@@ -632,7 +666,7 @@ pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(
     let args = Args::parse(args).expect("the arguments parse");
     let block: ItemImpl = syn::parse2(block).expect("the block parses");
     let (resource, user_parameter) =
-        generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource").expect("a resource");
+        generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource", true).expect("a resource");
     let user = declared_user(args.user.as_ref(), user_parameter.as_ref()).expect("a user");
     let model_name = &args.model.segments.last().expect("a path has a segment").ident;
     test(&Declaration {
@@ -642,6 +676,7 @@ pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(
         model_name,
         user: &user,
         user_parameter: user_parameter.as_ref(),
+        generic_model: false,
         manager: None,
         attribute: "#[halogen::resource]",
         items: &block.items,
