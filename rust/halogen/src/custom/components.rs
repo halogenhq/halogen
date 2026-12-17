@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::action::Input;
 use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::related::offer_options;
-use crate::form::{Field, FormValue, HostLayout, LayoutChild, RelatedValue, field};
+use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, RelatedValue, field};
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
 use crate::resource::engine::plugin_values::PluginValue;
@@ -326,6 +326,17 @@ impl<M, V> HostField<M, V> {
         self.spec.field.set_default(value);
         self
     }
+
+    /// Lets the field upload files through the panel's upload route, each checked against `rules`, such as
+    /// `FileRules::new().image().max_size(10_240)`. The component gets an `upload` that sends a file and answers its
+    /// token, which the value holds in the file's place, and the field's
+    /// [`RelatedValue`](crate::form::RelatedValue) takes the file with [`Check::upload`](crate::form::Check::upload)
+    /// and [`Save::upload`](crate::form::Save::upload) as the record saves.
+    #[must_use]
+    pub fn uploads(mut self, rules: FileRules) -> Self {
+        self.spec.field.set_related_uploads(rules);
+        self
+    }
 }
 
 impl HostFieldSpec {
@@ -335,6 +346,7 @@ impl HostFieldSpec {
             field: self.field.base(),
             custom: Custom::Field,
             props: self.props.clone(),
+            upload: self.field.related_uploads().map(FileRules::to_schema),
         }
     }
 }

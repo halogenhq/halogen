@@ -410,11 +410,11 @@ impl Importer {
             }
             if form
                 .fields()
-                .any(|field| field.name() == name && field.related_value().is_some())
+                .any(|field| field.name() == name && field.related_value().is_some_and(|value| !value.imports()))
             {
                 return Err(CheckImportError(format!(
-                    "the import writes `{name}`, a related value that a plugin keeps in rows of its own, which a file's \
-                     text can't give: leave the column out of the import"
+                    "the import writes `{name}`, a related value that a plugin keeps in rows of its own and reads from \
+                     no file's text: leave the column out of the import"
                 )));
             }
         }
@@ -1026,6 +1026,7 @@ pub(crate) async fn write_row<U: PanelUser>(
     imported: Option<ImportedRow<'_>>,
 ) -> laravel::Result<()> {
     let mut input = Map::new();
+    let fields = resource.schema().form_fields();
     for (name, index) in row.mapping {
         let (column, locale) = importer
             .column_of(name)
@@ -1040,6 +1041,17 @@ pub(crate) async fn write_row<U: PanelUser>(
             }
             if let Value::Object(locales) = input.entry(column.name).or_insert_with(|| Value::Object(Map::new())) {
                 locales.insert(locale.to_owned(), value);
+            }
+            continue;
+        }
+        // A plugin's related value reads its own cell, as its field takes it.
+        let kept = fields
+            .iter()
+            .find(|field| field.name() == name)
+            .and_then(|field| field.related_value());
+        if let Some(kept) = kept {
+            if !(cell.trim().is_empty() && column.ignores_blank_state) {
+                input.insert(name.clone(), kept.import(cell, user).await?);
             }
             continue;
         }

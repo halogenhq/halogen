@@ -4,7 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -40,6 +45,28 @@ type RelatedSearcher interface {
 	Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error)
 }
 
+// RelatedReplicator is a [RelatedValue] over records of the model M that the
+// copy of a record that an action.ReplicateAction makes takes too. A value
+// without it stays the source's own, as one whose rows can't be shared, such
+// as files, would.
+type RelatedReplicator[M any] interface {
+	// Replicate gives replica, which a ReplicateAction made of source, the
+	// value that source holds, in the replica's save and transaction, once
+	// its row and its related values are written.
+	Replicate(ctx context.Context, source, replica *M, save *Save) error
+}
+
+// RelatedImporter is a [RelatedValue] of type V that an import's column
+// writes. The panel's Register refuses an import column of a field whose
+// value can't.
+type RelatedImporter[V any] interface {
+	// Import returns the value that cell, the text of a row's cell, writes,
+	// which the save then checks and writes as any other. It reads a blank
+	// cell too, unless the column ignores blank ones. A web.InputError fails
+	// the row with its messages, and any other error as the save's would.
+	Import(ctx context.Context, cell string) (V, error)
+}
+
 // A RelatedValue may also have a Problems() []string method, which says what
 // it can't work with, such as a model whose key isn't an integer, and which
 // the panel's Register returns with the resource and the field.
@@ -52,6 +79,60 @@ type Save struct {
 	Field string
 	// Created is whether the save created the record.
 	Created bool
+
+	onRollback func(undo func(ctx context.Context))
+	upload     func(ctx context.Context, token string) (files.Token, error)
+}
+
+// OnRollback runs undo once the save's transaction has rolled back, as after
+// a later field's error, when the request or the job that saves finishes, so
+// that the value removes what it wrote that the transaction doesn't hold,
+// such as a media's file on its disk. A save without a transaction never runs
+// it. The save has ended by then, so undo reports its own errors with
+// laravel.Report, and a panic in it is reported too.
+func (s *Save) OnRollback(undo func(ctx context.Context)) {
+	if s.onRollback != nil && undo != nil {
+		s.onRollback(undo)
+	}
+}
+
+// Upload takes the file that token names, which the user uploaded for the
+// field through the panel's upload route, in this session and within its
+// day, and which still passes the rules of the field's
+// [CustomField.Uploads]. The panel deletes the upload once the save commits,
+// and keeps it when the save rolls back, for the user to save again. A token
+// that names no such file, such as another field's, another session's or
+// any in an import or a replica, is a web.InputError under the field.
+func (s *Save) Upload(ctx context.Context, token string) (*Upload, error) {
+	if s.upload == nil {
+		var invalid validation.Errors
+		invalid.Add(s.Field, fmt.Sprintf("The selected %s is invalid.", s.Field))
+		return nil, &web.InputError{Fields: invalid}
+	}
+	found, err := s.upload(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Upload{token: found}, nil
+}
+
+// Upload is a file that the user uploaded for a [RelatedValue]'s field
+// through the panel's upload route, which the value names by the token that
+// the route answered. [Save.Upload] takes it.
+type Upload struct {
+	token files.Token
+}
+
+// Name returns the file's name on the user's device.
+func (u *Upload) Name() string {
+	return u.token.Name
+}
+
+// Open opens the file as a stream, with its size and MIME type, which never
+// holds the whole file in memory. The caller closes it.
+func (u *Upload) Open(ctx context.Context) (*storage.File, error) {
+	return files.Storage{Disk: u.token.Disk}.Use(ctx).ReadStream(ctx, u.token.Path)
 }
 
 // Change is a [RelatedValue]'s change, which the activity log shows: what the
@@ -109,7 +190,7 @@ func (r relatedOf[M, V]) Load(ctx context.Context, records []any) ([]any, error)
 	return loaded, nil
 }
 
-func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, field string, created bool) (*bind.RelatedChange, error) {
+func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, save bind.RelatedSave) (*bind.RelatedChange, error) {
 	model, ok := record.(*M)
 	if !ok {
 		return nil, fmt.Errorf("halogen: a related value over %T saves a %T", new(M), record)
@@ -118,10 +199,43 @@ func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, field stri
 	if !ok {
 		return nil, fmt.Errorf("halogen: a related value of %T takes a %T", *new(V), value)
 	}
-	change, err := r.value.Save(ctx, model, sent, &Save{Field: field, Created: created})
+	change, err := r.value.Save(ctx, model, sent, savedIn(save))
 	if err != nil || change == nil {
 		return nil, err
 	}
 
 	return &bind.RelatedChange{Old: change.Old, New: change.New}, nil
+}
+
+func (r relatedOf[M, V]) Replicate(ctx context.Context, source, replica any, save bind.RelatedSave) error {
+	replicator, ok := r.value.(RelatedReplicator[M])
+	if !ok {
+		return nil
+	}
+	from, isSource := source.(*M)
+	to, isReplica := replica.(*M)
+	if !isSource || !isReplica {
+		return fmt.Errorf("halogen: a related value over %T replicates a %T to a %T", new(M), source, replica)
+	}
+
+	return replicator.Replicate(ctx, from, to, savedIn(save))
+}
+
+func (r relatedOf[M, V]) Imports() bool {
+	_, ok := r.value.(RelatedImporter[V])
+
+	return ok
+}
+
+func (r relatedOf[M, V]) Import(ctx context.Context, cell string) (any, error) {
+	importer, ok := r.value.(RelatedImporter[V])
+	if !ok {
+		return nil, fmt.Errorf("halogen: a related value of %T takes no import", *new(V))
+	}
+
+	return importer.Import(ctx, cell)
+}
+
+func savedIn(save bind.RelatedSave) *Save {
+	return &Save{Field: save.Field, Created: save.Created, onRollback: save.OnRollback, upload: save.Upload}
 }

@@ -4,6 +4,7 @@ export type * from './contract.gen';
 export type {
     CustomFieldProps,
     FieldOptions,
+    FieldUpload,
     CustomEntryProps,
     CustomColumnProps,
     CustomFilterProps,

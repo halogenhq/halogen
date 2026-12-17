@@ -39,6 +39,24 @@ type CustomField struct {
 	Custom string `json:"custom"`
 	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
 	Props jsontext.Value `json:"props"`
+	// Upload is the checks of the files that the field uploads through the panel's upload route, with the `upload`
+	// that the renderer hands its component. Nil for a field that uploads none.
+	Upload *CustomFieldUpload `json:"upload,omitzero"`
+}
+
+// CustomFieldUpload is what a host's field takes of each file that it
+// uploads. The value names an upload by the token that the route answers,
+// and the field's own code takes the file as the record saves.
+type CustomFieldUpload struct {
+	// AcceptedFileTypes is the MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`,
+	// that the file picker offers. The server checks each upload's content against them.
+	AcceptedFileTypes []string `json:"acceptedFileTypes,omitzero"`
+	// Image is whether the files are images.
+	Image *bool `json:"image,omitzero"`
+	// MaxSize is the largest file the field takes, in kilobytes of 1,024 bytes.
+	MaxSize *int64 `json:"maxSize,omitzero"`
+	// MinSize is the smallest file the field takes, in kilobytes of 1,024 bytes.
+	MinSize *int64 `json:"minSize,omitzero"`
 }
 
 // CustomColumn is a table column whose cells a component of the host's

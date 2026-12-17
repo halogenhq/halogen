@@ -373,6 +373,25 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		if !ok || at >= len(cells) {
 			continue
 		}
+		// A plugin's related value reads its own cell, as its field takes it.
+		if field, _ := r.input(column.Name, schema.OperationCreate); field.RelatedValue != nil {
+			if column.IgnoreBlank && strings.TrimSpace(cells[at]) == "" {
+				continue
+			}
+			value, err := field.RelatedValue.Import(ctx, cells[at])
+			if err != nil {
+				if reason, ok := r.rowReason(ctx, p, err); ok {
+					return false, reason, nil
+				}
+				return false, "", err
+			}
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return false, "", err
+			}
+			input[column.Name] = encoded
+			continue
+		}
 		value, writes := column.Value(cells[at])
 		if !writes {
 			continue

@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 pub(crate) use self::macros::{derived, field, trimmed};
 use super::defaults::FormDefaults;
 use super::expr::{FieldState, any_of, fields_read};
-use super::fields::file_upload::Upload;
+use super::fields::file_upload::{FileRules, Upload};
 use super::fields::morph_to_select::MorphOptions;
 use super::fields::repeater::Items;
 use super::fields::select::{OptionsFrom, SearchOptions};
@@ -104,6 +104,7 @@ pub struct Field {
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
     related: Option<Related>,
+    related_uploads: Option<FileRules>,
     unique_where: Option<UniqueWhere>,
     unique_in: Option<UniqueIn>,
     live: Option<LiveField>,
@@ -188,6 +189,7 @@ impl Field {
             value_type: None,
             value_json_schema: None,
             related: None,
+            related_uploads: None,
             unique_where: None,
             unique_in: None,
             live: None,
@@ -464,6 +466,15 @@ impl Field {
 
     pub(crate) fn set_related(&mut self, value: Arc<dyn RelatedValue>) {
         self.related = Some(Related(value));
+    }
+
+    /// The checks of the files that a related value's field takes through the panel's upload route.
+    pub(crate) fn related_uploads(&self) -> Option<&FileRules> {
+        self.related_uploads.as_ref()
+    }
+
+    pub(crate) fn set_related_uploads(&mut self, rules: FileRules) {
+        self.related_uploads = Some(rules);
     }
 
     pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
