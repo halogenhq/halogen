@@ -80,9 +80,6 @@ const groups = [
             '/lucide-react/dist/esm/(createLucideIcon|Icon|context|shared/)',
         ),
     },
-    // The icons that the renderer imports by name. Only the map of every icon imports the others, each as a chunk of its
-    // own, which `DynamicIcon` loads for a name that no response carries the drawing of.
-    { name: 'icons', test: modules('/lucide-react/dist/esm/icons/'), minShareCount: 2 },
     // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
     { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
     // What a guest page and the panel's layout both draw with: UI SDK's kernel and the primitives.
