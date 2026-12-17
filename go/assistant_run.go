@@ -450,7 +450,6 @@ func (x *run) writing() (assistant.Written, error) {
 
 // end writes the answer's last row, with its status.
 func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
-	defer x.finish()
 	metadata := x.built.message.Metadata
 	metadata.Status = status
 	x.emit(runEvent{Event: "end", Metadata: &metadata})
@@ -472,6 +471,8 @@ func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
 // write waits for the user, or the user stops it. A run that resumes takes
 // the user's answers to its proposals first.
 func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
+	// The streams that follow the run end with it, whatever ends it.
+	defer x.finish()
 	ctx, cancel := context.WithTimeout(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAssistant, Conversation: x.conversation}), runTimeout)
 	defer cancel()
 	// A run's spans name the provider, the model, the tools and the counts, and never a message's text.
@@ -525,7 +526,6 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 // stopped ends a run that the user stopped, whose row says so already.
 func (x *run) stopped(context.Context) error {
 	x.emit(runEvent{Event: "stop", Reason: x.panel.trans(x.r, "assistant.stopped_by_user", nil)})
-	x.finish()
 
 	return nil
 }
@@ -637,16 +637,44 @@ func (x *run) toolbox() *toolbox {
 }
 
 // callTools calls each tool: the reads four at a time, and each write as a
-// proposal that waits for the user.
+// proposal that waits for the user. The reads alone run apart, and the stream
+// and the row hear of each call in its order once they're done.
 func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assistant.ContentPart, bool) {
-	results := make([]assistant.ContentPart, len(calls))
-	proposed := false
-	reads := make(chan struct{}, readsAtOnce)
+	for _, call := range calls {
+		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
+	}
+	type read struct {
+		reply toolReply
+		err   error
+	}
+	reads := make([]*read, len(calls))
+	reading := make(chan struct{}, readsAtOnce)
 	var wg sync.WaitGroup
-	var mu sync.Mutex
 	for i, call := range calls {
 		tool, found := assistantTool(call.Name)
-		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
+		if !found || tool.writes() {
+			continue
+		}
+		reads[i] = &read{}
+		wg.Add(1)
+		reading <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-reading }()
+			r, span := x.callSpan(call)
+			defer span.End()
+			reads[i].reply, reads[i].err = x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+		}()
+	}
+	wg.Wait()
+	results := make([]assistant.ContentPart, len(calls))
+	proposed := false
+	for i, call := range calls {
+		tool, found := assistantTool(call.Name)
+		if reads[i] != nil {
+			results[i] = x.replied(call, reads[i].reply, reads[i].err)
+			continue
+		}
 		if result, own := x.callOwn(call); own {
 			results[i] = result
 			continue
@@ -655,27 +683,11 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 			results[i] = x.refused(call, newToolError("unknown_tool", "No tool is named %s.", call.Name))
 			continue
 		}
-		if tool.writes() {
-			r, span := x.callSpan(call)
-			result, asked := x.propose(r, tool, call)
-			span.End()
-			results[i], proposed = result, proposed || asked
-			continue
-		}
-		wg.Add(1)
-		reads <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-reads }()
-			r, span := x.callSpan(call)
-			defer span.End()
-			reply, err := x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
-			mu.Lock()
-			defer mu.Unlock()
-			results[i] = x.replied(call, reply, err)
-		}()
+		r, span := x.callSpan(call)
+		result, asked := x.propose(r, tool, call)
+		span.End()
+		results[i], proposed = result, proposed || asked
 	}
-	wg.Wait()
 
 	return results, proposed
 }

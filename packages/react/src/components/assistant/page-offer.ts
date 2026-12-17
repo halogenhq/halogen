@@ -28,12 +28,24 @@ export function usePageOffer() {
         if (component === 'Halogen/Resources/Index' && slug)
             return offerContext({
                 type: 'list',
+                resource: slug,
                 label,
                 read: () => ({ type: 'list', resource: slug, query: window.location.search.slice(1) }),
             });
         if ((component === 'Halogen/Resources/Edit' || component === 'Halogen/Resources/View') && slug && key)
-            return offerContext({ type: 'record', label, read: () => ({ type: 'record', resource: slug, key }) });
+            return offerContext({
+                type: 'record',
+                resource: slug,
+                key,
+                label,
+                read: () => ({ type: 'record', resource: slug, key }),
+            });
         if (component === 'Halogen/Screens/Show' && screen)
-            return offerContext({ type: 'screen', label, read: () => ({ type: 'screen', id: screen.id }) });
+            return offerContext({
+                type: 'screen',
+                key: screen.id,
+                label,
+                read: () => ({ type: 'screen', id: screen.id }),
+            });
     }, [component, slug, key, label, screen]);
 }
