@@ -94,6 +94,7 @@ export const sidePanelHandle = definePrimitive({
                 'aria-valuenow': String(state.width),
                 'aria-valuemin': String(state.min),
                 'aria-valuemax': String(state.max),
+                tabindex: '0',
             }),
             on: {
                 keydown: (event, { el, api }) => {

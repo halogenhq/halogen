@@ -1,5 +1,6 @@
 import type { ActivityChange, ApprovalsWrite, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -45,7 +46,7 @@ export function ProposalCard({
                             </ul>
                         )}
                         {proposal.changes && proposal.changes.length > 0 && (
-                            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                            <dl className="flex flex-col gap-1">
                                 {proposal.changes.map((change) => (
                                     <Change key={change.field} change={change} />
                                 ))}
@@ -53,10 +54,19 @@ export function ProposalCard({
                         )}
                         {calls.length > 1 && (
                             <div className="flex gap-2">
-                                <Button size="sm" onClick={() => answer(true, [call])}>
+                                <Button
+                                    size="sm"
+                                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                                    onClick={() => answer(true, [call])}
+                                >
                                     {t('assistant.proposal.approve')}
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => answer(false, [call])}>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className={cn('h-control-sm', controlSurface)}
+                                    onClick={() => answer(false, [call])}
+                                >
                                     {t('assistant.proposal.decline')}
                                 </Button>
                             </div>
@@ -65,10 +75,19 @@ export function ProposalCard({
                 );
             })}
             <div className="flex gap-2">
-                <Button size="sm" onClick={() => answer(true)}>
+                <Button
+                    size="sm"
+                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                    onClick={() => answer(true)}
+                >
                     {t(calls.length > 1 ? 'assistant.proposal.approve_all' : 'assistant.proposal.approve')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => answer(false)}>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className={cn('h-control-sm', controlSurface)}
+                    onClick={() => answer(false)}
+                >
                     {t(calls.length > 1 ? 'assistant.proposal.decline_all' : 'assistant.proposal.decline')}
                 </Button>
             </div>
@@ -84,13 +103,13 @@ function Change({ change }: { change: ActivityChange }) {
         return typeof value === 'string' ? value : JSON.stringify(value);
     };
     return (
-        <>
-            <dt className="text-muted-foreground">{change.label}</dt>
-            <dd className="break-words whitespace-pre-wrap">
+        <div className="flex gap-3">
+            <dt className="shrink-0 text-muted-foreground">{change.label}</dt>
+            <dd className="min-w-0 break-words whitespace-pre-wrap">
                 {change.masked
                     ? t('activity.changed')
                     : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) })}
             </dd>
-        </>
+        </div>
     );
 }
