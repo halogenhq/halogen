@@ -1,6 +1,6 @@
 import type { Action, ActionItem } from '@halogenhq/core';
 import { createActionRun, opensModal, type RunOptions } from '@halogenhq/core/action-run';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { startAction } from '@/components/actions/action-chunks';
 import { ActionModal } from '@/components/actions/action-modal';
 import { ViewModal } from '@/components/actions/view-modal';
@@ -59,11 +59,11 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const [session] = useState(() => createActionRun(options));
     useLayoutEffect(() => session.setOptions(options));
     const { opened, open, running } = useSnapshot(session, (snapshot) => snapshot);
-    const origin = useRef(NOWHERE);
+    const [origin, setOrigin] = useState(NOWHERE);
     useActionLink(session.openLink);
 
     const run: ActionRunner['run'] = (action, url, trigger, given) => {
-        if (opensModal(action)) origin.current = originOf(trigger);
+        if (opensModal(action)) setOrigin(originOf(trigger));
         session.run(action, url, given);
     };
 
@@ -73,12 +73,9 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         open,
         onOpenChange: session.setOpen,
         // A menu item that opened the modal is gone by then, so the focus returns to the menu's trigger.
-        finalFocus: () => {
-            const { trigger } = origin.current;
-            return trigger?.isConnected ? trigger : nearest(origin.current);
-        },
+        finalFocus: () => (origin.trigger?.isConnected ? origin.trigger : nearest(origin)),
         onClosed: () => {
-            const target = nearest(origin.current);
+            const target = nearest(origin);
             if (target && document.activeElement === document.body) target.focus();
         },
     };
