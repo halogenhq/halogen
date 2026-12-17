@@ -111,8 +111,11 @@ pub(crate) async fn call<U: PanelUser>(
 }
 
 fn refused(faults: &Faults) -> Refusal {
-    let paths: Vec<&str> = faults.paths().collect();
-    ToolError::new("invalid", format!("The screen isn't valid: {}.", paths.join(", ")))
+    let said: Vec<String> = faults
+        .iter()
+        .map(|(path, message)| format!("{path}: {message}"))
+        .collect();
+    ToolError::new("invalid", format!("The screen isn't valid. {}", said.join(" ")))
         .with("faults", json!(faults))
         .into()
 }
@@ -134,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_with_faults_is_refused_with_each_path() {
+    fn a_screen_with_faults_is_refused_with_each_path_and_its_reason() {
         let mut faults = Faults::default();
         faults.add("parts[1].date", "`votes` isn't a date column.");
         faults.add(
@@ -147,7 +150,8 @@ mod tests {
         assert_eq!(error.code, "invalid");
         assert_eq!(
             error.message,
-            "The screen isn't valid: parts[1].date, parts[2].columns[0]."
+            "The screen isn't valid. parts[1].date: `votes` isn't a date column. parts[2].columns[0]: These records have \
+             no column `fee` that you may read."
         );
         assert_eq!(
             error.details["faults"],
