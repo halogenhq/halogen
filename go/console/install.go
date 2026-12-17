@@ -141,6 +141,13 @@ var stores = []store{
 		setter: ".Conversations(Conversations)",
 	},
 	{
+		flag: "assistant",
+		file: "screens", name: "Screens", constructor: "assistant.NewScreens",
+		doc:   "keeps the screens that the panel's assistant composed and the users\n// saved in the halogen_screens table, as their queries.",
+		table: "halogen_screens", function: "createScreensTable", migration: "screens_migration.go.stub",
+		setter: ".Screens(Screens)",
+	},
+	{
 		flag: "imports", usage: "Create the tables of the workflows that run the imports and of the rows that each import has written",
 		table: "imported_rows", function: "createImportedRowsTable", migration: "imported_rows_migration.go.stub",
 	},
