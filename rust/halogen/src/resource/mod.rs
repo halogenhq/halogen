@@ -36,9 +36,9 @@ pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer,
 pub use self::capabilities::ResourceDevelopment;
 pub(crate) use self::capabilities::Sealed;
 pub use self::capabilities::{
-    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
-    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
-    ResourceTenancy, ResourceWrites, RunsOn,
+    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
+    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
@@ -78,7 +78,7 @@ use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, read_filter_key};
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A nested resource's parent record, which [`Resource::nest`] binds the resource to.
+/// A nested resource's parent record, which [`ResourceCapabilities::nest`] binds the resource to.
 pub struct ParentRecord {
     /// The parent record, which its resource found in the user's query scope and authorized.
     pub record: ErasedRecord<'static>,
@@ -590,9 +590,8 @@ mod sealed {
     pub trait Sealed {}
 }
 
-/// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
-/// the policy allows them.
-pub type Abilities = Vec<&'static str>;
+/// What the policy lets a user do to a record, among the abilities that a page shows.
+pub type Abilities = Vec<schema::props::RecordAbility>;
 
 // The fixtures' queries are the clauses that the closures add to them.
 #[cfg(test)]
@@ -1191,8 +1190,7 @@ impl TableQuery {
 
     /// The query of the table under `namespace` in `query`, such as a relation manager's
     /// `?posts[search]=ann&posts[page]=2&posts[filter][status][]=draft` under `posts`, which keeps
-    /// the state of several tables on one page apart (see
-    /// [`scoped_query`](crate::relation_manager::scoped_query)).
+    /// the state of several tables on one page apart.
     pub fn parse_in(query: &str, namespace: &str) -> Self {
         Self::parse(&scoped_query(query, namespace))
     }

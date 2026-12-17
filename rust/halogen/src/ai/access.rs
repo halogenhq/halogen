@@ -76,7 +76,7 @@ impl Decision {
 ///    records does, and the record's own check comes once the record is known. An action's record
 ///    asks `view`, since a client reaches a record only by reading it, and the action's own
 ///    `authorize` runs where the panel runs the action, in
-///    [`ResourceActions::run_action`](crate::ResourceActions::run_action).
+///    [`ResourceActions::run_action`](crate::resource::ResourceActions::run_action).
 ///
 /// # Errors
 ///

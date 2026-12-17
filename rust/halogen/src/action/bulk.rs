@@ -50,26 +50,10 @@ pub enum Selection {
 }
 
 impl Selection {
-    /// The route keys of the records of `resource` that the selection holds for `user`: its keys,
-    /// without repeats, or of every record that the search, filters and tab of `query` match within
-    /// the resource's scope, those that `except` doesn't name, in key order. A key of `except` that
-    /// the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never tells
-    /// whether such a record exists. `None` when the selection holds more records than the table's
-    /// `max_selectable_records`, on which no bulk action runs.
-    pub async fn resolve<U: Send + Sync + 'static>(
-        &self,
-        resource: &dyn Resource<U>,
-        user: &U,
-        query: TableQuery,
-    ) -> laravel::Result<Option<Vec<String>>> {
-        let max = resource.schema().declared().table.max_selectable_records;
-        self.resolve_up_to(resource, user, query, max).await
-    }
-
-    /// The route keys of the records that the selection holds, as [`resolve`](Self::resolve) finds
-    /// them, but under `max` rather than the table's `max_selectable_records`, as a queued run's
-    /// selection is, under [`MAX_QUEUED_RECORDS`](super::queued::MAX_QUEUED_RECORDS).
-    pub async fn resolve_up_to<U: Send + Sync + 'static>(
+    // Its keys without repeats, or of every record that `query` matches within the resource's scope but `except`'s, in key
+    // order. A key of `except` that the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never
+    // tells whether such a record exists. `None` when the selection holds more than `max` records.
+    pub(crate) async fn resolve<U: Send + Sync + 'static>(
         &self,
         resource: &dyn Resource<U>,
         user: &U,

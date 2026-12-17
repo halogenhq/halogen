@@ -13,6 +13,7 @@ use app::models::{Category, Post, PostPolicy, Role, Stage, User};
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;

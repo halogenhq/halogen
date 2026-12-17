@@ -411,7 +411,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         ) -> ::core::option::Option<T::Input> {
                             values.take::<T>(column.name())
                         }
-                        let #mutable values = ::halogen::relation_manager::validate_join_row(form, user, input).await?;
+                        let #mutable values = ::halogen::macro_support::validate_join_row(form, user, input).await?;
                         let #mutable row = <#row>::values();
                         #(
                             if let ::core::option::Option::Some(value) = take(&mut values, <#row>::#columns) {
@@ -544,7 +544,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let form = ::halogen::macro_support::FormSpec::from(
                     <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new()),
                 );
-                problems.extend(::halogen::relation_manager::join_row_problems(
+                problems.extend(::halogen::macro_support::join_row_problems(
                     ::core::stringify!(#resource),
                     ::core::stringify!(#name),
                     &form,
@@ -656,7 +656,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     });
     let engine_methods = quote! {
         fn run_ability(&self, action: &str) -> ::core::option::Option<::halogen::RecordAbility> {
-            ::halogen::relation_manager::needs_update(action).then_some(::halogen::RecordAbility::Update)
+            ::halogen::macro_support::needs_update(action).then_some(::halogen::RecordAbility::Update)
         }
 
         #authorize_unlink
@@ -694,7 +694,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 };
                 let invalid = || -> ::laravel::Error {
                     ::laravel::validation::InvalidInput::new()
-                        .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
+                        .with(::halogen::macro_support::LINKED, "The selected record is invalid.")
                         .into()
                 };
                 #join_values_let
@@ -842,7 +842,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     // The panel's resource of the related model, typed by the user, which nothing else in its calls
     // would infer for a manager generic over the user.
     let related_resource = quote! {
-        ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
+        ::halogen::macro_support::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
     };
     // A bound manager is the related resource's records under the owner record, which its declared resource answers.
     let bound_resource = resource::resource_impl::delegated(&quote!(Bound<'_>), user, &quote!(&self.resource), false);
@@ -897,7 +897,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         }
 
-        impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
+        impl ::halogen::macro_support::ManagesRelation<#user> for #resource {
             fn relationship(&self) -> &'static str {
                 #relation_name
             }
@@ -962,18 +962,18 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
-                self.parts.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
+                self.parts.export.as_ref().and_then(::halogen::macro_support::ExportSpec::file_disk_name)
             }
 
             fn has_queued_export(&self) -> bool {
-                self.parts.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
+                self.parts.export.as_ref().is_some_and(::halogen::macro_support::ExportSpec::can_queue)
             }
 
             fn bind<'a>(
                 &'a self,
                 owner: &::halogen::ErasedRecord<'_>,
                 related: &'a dyn ::halogen::Resource<#user>,
-            ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
+            ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::BoundRelation<#user> + 'a>> {
                 let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
                     owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
@@ -1181,7 +1181,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         #ran_fn
 
-        impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
+        impl ::halogen::macro_support::BoundRelation<#user> for Bound<'_> {
             fn badge(&self) -> ::halogen::macro_support::BoxFuture<'_, ::core::option::Option<::halogen::Badge>> {
                 #badge_call
             }
@@ -1212,9 +1212,9 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             items.push(::halogen::schema::ActionItem::from(schema));
                         }
                     }
-                    let authorization = ::halogen::Resource::<#user>::authorization(&self.resource);
+                    let authorization = ::halogen::macro_support::ResourceCapabilities::<#user>::authorization(&self.resource);
                     let can = |ability| authorization.can(user, ability);
-                    items.extend(::halogen::relation_manager::exchange_actions(
+                    items.extend(::halogen::macro_support::exchange_actions(
                         can(::halogen::ResourceAbility::Export).await?,
                         can(::halogen::ResourceAbility::Import).await?,
                     ));
@@ -1261,12 +1261,12 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         return ::core::result::Result::Ok(());
                     }
                     let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    let keys: ::std::vec::Vec<RouteKey> = ::halogen::relation_manager::page_keys(records, route_key_name)
+                    let keys: ::std::vec::Vec<RouteKey> = ::halogen::macro_support::page_keys(records, route_key_name)
                         .iter()
                         .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
                         .collect();
                     let join_rows = (&Managed(OwnerModel::#relation(&self.typed.owner))).join_rows(keys).await?;
-                    ::halogen::relation_manager::add_join_rows(records, route_key_name, &table, &join_rows);
+                    ::halogen::macro_support::add_join_rows(records, route_key_name, &table, &join_rows);
                     ::core::result::Result::Ok(())
                 })
             }
@@ -1332,7 +1332,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     &form,
                     &::std::format!("{}'s form", ::core::stringify!(#resource)),
                 ));
-                problems.extend(::halogen::relation_manager::option_form_problems(
+                problems.extend(::halogen::macro_support::option_form_problems(
                     ::core::stringify!(#resource),
                     &form,
                 ));

@@ -206,7 +206,7 @@ pub(super) fn global_search(
             let global = #resource::global_search_of();
             let slug = resource.slug();
             let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-            if !::halogen::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
+            if !::halogen::macro_support::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
             let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
@@ -282,7 +282,7 @@ pub(super) fn global_search(
                     let global = #resource::global_search_of();
                     let slug = resource.slug();
                     let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-                    if !::halogen::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
+                    if !::halogen::macro_support::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
                     }
                     let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;

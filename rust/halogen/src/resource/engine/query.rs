@@ -9,7 +9,7 @@ use super::records::Records;
 use crate::resource::{BoxFuture, ErasedRecord};
 
 /// A query of a resource's model, with its type erased, which
-/// [`ResourceAuthorization::scope`](crate::ResourceAuthorization::scope) narrows to the resource's
+/// [`ResourceAuthorization::scope`](crate::resource::ResourceAuthorization::scope) narrows to the resource's
 /// query scope.
 pub struct ModelQuery(Box<dyn RecordQuery>);
 

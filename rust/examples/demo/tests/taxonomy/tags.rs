@@ -3,8 +3,9 @@
 
 use app::admin::resources::TagResource;
 use app::models::{Role, Tag};
+use halogen::Status;
+use halogen::macro_support::ResourceCapabilities;
 use halogen::testing::prelude::*;
-use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
