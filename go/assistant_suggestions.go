@@ -17,8 +17,6 @@ import (
 
 // suggestedValue is a value that the model suggests for a field of the user's form, or for an item's field by its
 // path, as chapters.2.title.
-//
-//nolint:unused // The run's suggest-edits tool, T56.7's, reads it.
 type suggestedValue struct {
 	Field string         `json:"field"`
 	Value jsontext.Value `json:"value"`
@@ -29,8 +27,6 @@ type suggestedValue struct {
 // names a field that the write takes from the user. Nothing is saved: the user accepts a suggestion into the form, and
 // saves it. A field that the user can't fill, an item that the form doesn't hold and a value that the field's rules
 // refuse fail with an input error that names each path.
-//
-//nolint:unused // The run's suggest-edits tool, T56.7's, calls it.
 func (e exposed) checkSuggestions(r *web.Request, record any, key *schema.RecordKey, values map[string]jsontext.Value, suggested []suggestedValue) (schema.EditSuggestions, error) {
 	r = e.within(r)
 	operation, ability := schema.OperationCreate, schema.RecordAbility("")

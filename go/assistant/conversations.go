@@ -1,0 +1,458 @@
+package assistant
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"strings"
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/str"
+)
+
+// Conversations keeps the users' conversations with a panel's assistant in
+// two tables of the application's database, which halogen:install
+// --assistant writes. Each query filters by the owner and the place, and the
+// texts are encrypted with the application's key.
+type Conversations struct {
+	conversations, messages string
+}
+
+// NewConversations returns the conversations kept in table, such as
+// halogen_conversations, and their messages in the table of the same name
+// whose last word is singular and followed by _messages, such as
+// halogen_conversation_messages.
+func NewConversations(table string) *Conversations {
+	return &Conversations{conversations: table, messages: strings.TrimSuffix(table, "s") + "_messages"}
+}
+
+// Conversation is a user's conversation in one place: a panel, or a
+// panel's tenant.
+type Conversation struct {
+	ID    string
+	Title string
+	// RunningMessageID is the answer whose run goes on, or empty.
+	RunningMessageID string
+	LastMessageAt    time.Time
+	// Status is the last answer's, as the contract writes it, while it runs
+	// or awaits an approval, and empty else.
+	Status string
+}
+
+// A run whose row nothing wrote for this long has ended with its process.
+const heartbeat = 30 * time.Second
+
+// StoredMessage is a message of a conversation as its row keeps it.
+type StoredMessage struct {
+	ID       string
+	Position int
+	// Role is user or assistant, and Status the answer's run, as the
+	// contract writes them.
+	Role, Status string
+	// Parts are what the browser draws, and Steps what the provider needs
+	// again.
+	Parts, Steps              jsontext.Value
+	InputTokens, OutputTokens int64
+	CreatedAt, UpdatedAt      time.Time
+}
+
+type conversationRow struct {
+	ID               string
+	Title            crypt.Encrypted[string]
+	RunningMessageID *string
+	LastMessageAt    time.Time
+}
+
+type messageRow struct {
+	ID           string
+	Position     int
+	Role, Status string
+	Parts, Steps crypt.Encrypted[jsontext.Value]
+	InputTokens  int64
+	OutputTokens int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// HasTable reports whether the database on ctx has both tables.
+func (c *Conversations) HasTable(ctx context.Context) (bool, error) {
+	for _, table := range []string{c.conversations, c.messages} {
+		if has, err := db.From(ctx).Schema().HasTable(ctx, table); err != nil || !has {
+			return false, err
+		}
+	}
+
+	return true, nil
+}
+
+func (c *Conversations) owned(user, place string) *db.Query {
+	return db.Table(c.conversations).WhereEq("user_id", user).WhereEq("panel", place)
+}
+
+// List returns at most limit of user's conversations in place, the last one
+// used first, after the conversation after unless it's empty, and the ID to
+// continue after when there are more.
+func (c *Conversations) List(ctx context.Context, user, place, after string, limit int) ([]Conversation, string, error) {
+	query := c.owned(user, place)
+	if after != "" {
+		rows, err := c.owned(user, place).WhereEq("id", after).Limit(1).Get[conversationRow](ctx)
+		if err != nil || len(rows) == 0 {
+			return nil, "", err
+		}
+		last := rows[0]
+		query = query.WhereGroup(func(q *db.Query) *db.Query {
+			return q.Where("last_message_at", "<", last.LastMessageAt).OrWhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereEq("last_message_at", last.LastMessageAt).Where("id", "<", last.ID)
+			})
+		})
+	}
+	rows, err := query.OrderByDesc("last_message_at").OrderByDesc("id").Limit(limit + 1).Get[conversationRow](ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(rows) > limit {
+		rows, next = rows[:limit], rows[limit-1].ID
+	}
+	conversations := make([]Conversation, len(rows))
+	for i, row := range rows {
+		conversations[i] = row.conversation()
+	}
+
+	return conversations, next, c.withStatus(ctx, conversations)
+}
+
+// withStatus gives each conversation its last answer's status while it runs
+// or awaits an approval, which only the last answer may.
+func (c *Conversations) withStatus(ctx context.Context, conversations []Conversation) error {
+	ids := make([]string, len(conversations))
+	for i, conversation := range conversations {
+		ids[i] = conversation.ID
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	open, err := db.Table(c.messages).WhereIn("conversation_id", ids).WhereIn("status", []string{"running", "awaitingApproval"}).
+		Get[struct {
+		ConversationID, Status string
+		UpdatedAt              time.Time
+	}](ctx)
+	if err != nil {
+		return err
+	}
+	for _, answer := range open {
+		if answer.Status == "running" && date.Now(ctx).Sub(answer.UpdatedAt) > heartbeat {
+			continue
+		}
+		for i := range conversations {
+			if conversations[i].ID == answer.ConversationID {
+				conversations[i].Status = answer.Status
+			}
+		}
+	}
+
+	return nil
+}
+
+// Find returns user's conversation id in place, and false when they have
+// none of that ID there.
+func (c *Conversations) Find(ctx context.Context, user, place, id string) (Conversation, bool, error) {
+	rows, err := c.owned(user, place).WhereEq("id", id).Limit(1).Get[conversationRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return Conversation{}, false, err
+	}
+	found := []Conversation{rows[0].conversation()}
+
+	return found[0], true, c.withStatus(ctx, found)
+}
+
+// Messages returns the messages of the conversation id, which the caller
+// found as its owner's, in their order.
+func (c *Conversations) Messages(ctx context.Context, id string) ([]StoredMessage, error) {
+	rows, err := db.Table(c.messages).WhereEq("conversation_id", id).OrderBy("position").Get[messageRow](ctx)
+	if err != nil {
+		return nil, err
+	}
+	messages := make([]StoredMessage, len(rows))
+	for i, row := range rows {
+		status := row.Status
+		if status == "running" && date.Now(ctx).Sub(row.UpdatedAt) > heartbeat {
+			status = "interrupted"
+		}
+		messages[i] = StoredMessage{
+			ID: row.ID, Position: row.Position, Role: row.Role, Status: status, Parts: row.Parts.Value, Steps: row.Steps.Value,
+			InputTokens: row.InputTokens, OutputTokens: row.OutputTokens, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		}
+	}
+
+	return messages, nil
+}
+
+// Rename sets the title of user's conversation id in place, and reports
+// whether they have it.
+func (c *Conversations) Rename(ctx context.Context, user, place, id, title string) (bool, error) {
+	changed, err := c.owned(user, place).WhereEq("id", id).Update(ctx, db.Values{
+		"title": crypt.NewEncrypted(title), "updated_at": now(ctx),
+	})
+
+	return changed > 0, err
+}
+
+// Delete removes user's conversation id in place with its messages, and
+// reports whether they had it.
+func (c *Conversations) Delete(ctx context.Context, user, place, id string) (bool, error) {
+	var deleted int64
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		found, err := c.owned(user, place).WhereEq("id", id).Exists(ctx)
+		if err != nil || !found {
+			return err
+		}
+		if _, err := db.Table(c.messages).WhereEq("conversation_id", id).Delete(ctx); err != nil {
+			return err
+		}
+		deleted, err = c.owned(user, place).WhereEq("id", id).Delete(ctx)
+
+		return err
+	})
+
+	return deleted > 0, err
+}
+
+// Prune deletes the conversations whose last message is older than before,
+// with their messages, and returns how many.
+func (c *Conversations) Prune(ctx context.Context, before time.Time) (int64, error) {
+	var pruned int64
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		old := db.Table(c.conversations).Where("last_message_at", "<", before)
+		ids, err := old.Pluck[string](ctx, "id")
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		if _, err := db.Table(c.messages).WhereIn("conversation_id", ids).Delete(ctx); err != nil {
+			return err
+		}
+		pruned, err = db.Table(c.conversations).WhereIn("id", ids).Delete(ctx)
+
+		return err
+	})
+
+	return pruned, err
+}
+
+func (r conversationRow) conversation() Conversation {
+	conversation := Conversation{ID: r.ID, Title: r.Title.Value, LastMessageAt: r.LastMessageAt}
+	if r.RunningMessageID != nil {
+		conversation.RunningMessageID = *r.RunningMessageID
+	}
+
+	return conversation
+}
+
+// To the connection's precision.
+func now(ctx context.Context) time.Time {
+	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
+}
+
+// Opened is a message that a run answers: the user's, and the answer that
+// runs, at CreatedAt.
+type Opened struct {
+	ConversationID, MessageID, AnswerID string
+	CreatedAt                           time.Time
+}
+
+// Open starts user's conversation in place, titled title, with the user's
+// message of parts and the answer that runs.
+func (c *Conversations) Open(ctx context.Context, user, place, title string, parts jsontext.Value) (Opened, error) {
+	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := db.Table(c.conversations).Insert(ctx, db.Values{
+			"id": opened.ConversationID, "user_id": user, "panel": place, "title": crypt.NewEncrypted(title),
+			"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "created_at": opened.CreatedAt, "updated_at": opened.CreatedAt,
+		}); err != nil {
+			return err
+		}
+
+		return c.insertMessages(ctx, opened, 0, parts)
+	})
+
+	return opened, err
+}
+
+// Continue adds the user's message of parts and the answer that runs to the
+// conversation id, and reports false when a run of it goes on. A run whose
+// row nothing wrote for long gives way, and reads as interrupted.
+func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value) (Opened, bool, error) {
+	opened := Opened{ConversationID: id, MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
+	admitted, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+		taken, err := db.Table(c.conversations).WhereEq("id", id).WhereNull("running_message_id").
+			Update(ctx, db.Values{"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "updated_at": opened.CreatedAt})
+		if err != nil {
+			return false, err
+		}
+		if taken == 0 {
+			if taken, err = c.takeOver(ctx, id, opened); err != nil || taken == 0 {
+				return false, err
+			}
+		}
+		positions, err := db.Table(c.messages).WhereEq("conversation_id", id).Pluck[int](ctx, "position")
+		if err != nil {
+			return false, err
+		}
+		next := 0
+		for _, position := range positions {
+			next = max(next, position+1)
+		}
+
+		return true, c.insertMessages(ctx, opened, next, parts)
+	})
+
+	return opened, admitted, err
+}
+
+// takeOver admits a message in place of a run that nothing wrote for long.
+func (c *Conversations) takeOver(ctx context.Context, id string, opened Opened) (int64, error) {
+	running, err := db.Table(c.conversations).WhereEq("id", id).Pluck[*string](ctx, "running_message_id")
+	if err != nil || len(running) == 0 || running[0] == nil {
+		return 0, err
+	}
+	stale, err := db.Table(c.messages).WhereEq("id", *running[0]).WhereEq("status", "running").
+		Where("updated_at", "<", opened.CreatedAt.Add(-heartbeat)).Update(ctx, db.Values{"status": "interrupted"})
+	if err != nil || stale == 0 {
+		return 0, err
+	}
+
+	return db.Table(c.conversations).WhereEq("id", id).WhereEq("running_message_id", *running[0]).
+		Update(ctx, db.Values{"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "updated_at": opened.CreatedAt})
+}
+
+func (c *Conversations) insertMessages(ctx context.Context, opened Opened, position int, parts jsontext.Value) error {
+	empty := crypt.NewEncrypted(jsontext.Value("[]"))
+	for _, message := range []db.Values{
+		{"id": opened.MessageID, "position": position, "role": "user", "status": "completed", "parts": crypt.NewEncrypted(parts)},
+		{"id": opened.AnswerID, "position": position + 1, "role": "assistant", "status": "running", "parts": empty},
+	} {
+		message["conversation_id"], message["steps"] = opened.ConversationID, crypt.NewEncrypted(jsontext.Value("{}"))
+		message["input_tokens"], message["output_tokens"] = int64(0), int64(0)
+		message["created_at"], message["updated_at"] = opened.CreatedAt, opened.CreatedAt
+		if err := db.Table(c.messages).Insert(ctx, message); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Message returns the message id of the conversation conversation, which the
+// caller found as its owner's.
+func (c *Conversations) Message(ctx context.Context, conversation, id string) (StoredMessage, bool, error) {
+	messages, err := c.Messages(ctx, conversation)
+	if err != nil {
+		return StoredMessage{}, false, err
+	}
+	for _, message := range messages {
+		if message.ID == id {
+			return message, true, nil
+		}
+	}
+
+	return StoredMessage{}, false, nil
+}
+
+// Written is what a run keeps of its answer.
+type Written struct {
+	Parts, Steps              jsontext.Value
+	InputTokens, OutputTokens int64
+}
+
+// Write keeps what the answer id has written while it runs, and reports
+// false when it no longer runs, as after Stop.
+func (c *Conversations) Write(ctx context.Context, id string, written Written) (bool, error) {
+	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, written.values(ctx))
+
+	return changed > 0, err
+}
+
+// End keeps the answer id's last writing with its status, which is
+// completed, awaitingApproval or failed, and lets the conversation run again.
+// It reports false when the answer no longer ran.
+func (c *Conversations) End(ctx context.Context, conversation, id, status string, written Written) (bool, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+		values := written.values(ctx)
+		values["status"] = status
+		changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, values)
+		if err != nil || changed == 0 {
+			return false, err
+		}
+		_, err = db.Table(c.conversations).WhereEq("id", conversation).WhereEq("running_message_id", id).
+			Update(ctx, db.Values{"running_message_id": nil, "last_message_at": values["updated_at"], "updated_at": values["updated_at"]})
+
+		return true, err
+	})
+}
+
+// Stop ends the run of the conversation id, whose answer keeps what it wrote,
+// and reports whether one ran.
+func (c *Conversations) Stop(ctx context.Context, id string) (bool, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+		running, err := db.Table(c.conversations).WhereEq("id", id).Pluck[*string](ctx, "running_message_id")
+		if err != nil || len(running) == 0 || running[0] == nil {
+			return false, err
+		}
+		changed, err := db.Table(c.messages).WhereEq("id", *running[0]).WhereEq("status", "running").
+			Update(ctx, db.Values{"status": "stopped", "updated_at": now(ctx)})
+		if err != nil {
+			return false, err
+		}
+		_, err = db.Table(c.conversations).WhereEq("id", id).WhereEq("running_message_id", *running[0]).
+			Update(ctx, db.Values{"running_message_id": nil, "updated_at": now(ctx)})
+
+		return changed > 0, err
+	})
+}
+
+// Resume takes the answer id, which awaits the user's approval, back to
+// running, once: it reports false when it awaits nothing, or another request
+// took it first, or a run of the conversation goes on.
+func (c *Conversations) Resume(ctx context.Context, conversation, id string) (bool, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+		taken, err := db.Table(c.conversations).WhereEq("id", conversation).WhereNull("running_message_id").
+			Update(ctx, db.Values{"running_message_id": id, "updated_at": now(ctx)})
+		if err != nil || taken == 0 {
+			return false, err
+		}
+		resumed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "awaitingApproval").
+			Update(ctx, db.Values{"status": "running", "updated_at": now(ctx)})
+		if err != nil || resumed > 0 {
+			return resumed > 0, err
+		}
+		_, err = db.Table(c.conversations).WhereEq("id", conversation).WhereEq("running_message_id", id).Update(ctx, db.Values{"running_message_id": nil})
+
+		return false, err
+	})
+}
+
+// TokensSince returns the tokens of user's answers since since, in every
+// place.
+func (c *Conversations) TokensSince(ctx context.Context, user string, since time.Time) (int64, error) {
+	ids, err := db.Table(c.conversations).WhereEq("user_id", user).Pluck[string](ctx, "id")
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	rows, err := db.Table(c.messages).WhereIn("conversation_id", ids).Where("updated_at", ">=", since).
+		Get[struct{ InputTokens, OutputTokens int64 }](ctx)
+	var total int64
+	for _, row := range rows {
+		total += row.InputTokens + row.OutputTokens
+	}
+
+	return total, err
+}
+
+func (w Written) values(ctx context.Context) db.Values {
+	return db.Values{
+		"parts": crypt.NewEncrypted(w.Parts), "steps": crypt.NewEncrypted(w.Steps),
+		"input_tokens": w.InputTokens, "output_tokens": w.OutputTokens, "updated_at": now(ctx),
+	}
+}

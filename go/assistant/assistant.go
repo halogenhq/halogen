@@ -5,8 +5,10 @@ package assistant
 
 import (
 	"reflect"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -19,12 +21,24 @@ type Assistant struct {
 	settings bind.Assistant
 }
 
+// The limits of an assistant unless set.
+const (
+	defaultDailyTokenBudget = 1_000_000
+	defaultMaxSteps         = 10
+	defaultRetention        = 90 * 24 * time.Hour
+)
+
 // New returns an assistant that every user whom the panel admits may open,
-// with mod+j as its shortcut:
+// with mod+j as its shortcut, which takes 10 messages of a user a minute,
+// a million tokens of theirs a day, 10 calls of the model a message, and
+// keeps a conversation 90 days after its last message:
 //
 //	panel.Conversations(store).Assistant(assistant.New().VisibleFor(policies.UseAssistant))
 func New() *Assistant {
-	return &Assistant{bind.Assistant{KeyBindings: []string{"mod+j"}}}
+	return &Assistant{bind.Assistant{
+		KeyBindings: []string{"mod+j"}, RateLimit: rate.PerMinute(10), DailyTokenBudget: new(int64(defaultDailyTokenBudget)),
+		MaxSteps: defaultMaxSteps, Retention: defaultRetention,
+	}}
 }
 
 // VisibleFor opens the assistant to the users whom the ability that ability

@@ -4,6 +4,7 @@ package providers
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"strings"
 
@@ -64,4 +65,19 @@ func FromEnv(env *config.Env) (assistant.TextProvider, error) {
 	default:
 		return nil, fmt.Errorf("AI_PROVIDER is %q, which is none of anthropic, openai and ollama: name another endpoint in code with Provider(assistant.NewOpenAICompatible(url))", name)
 	}
+}
+
+type fakeKey struct{}
+
+// WithFake returns ctx in which a panel's assistant answers with provider,
+// in place of its own: the test kit's fake.
+func WithFake(ctx context.Context, provider assistant.TextProvider) context.Context {
+	return context.WithValue(ctx, fakeKey{}, provider)
+}
+
+// Fake returns the provider that WithFake put on ctx, or nil.
+func Fake(ctx context.Context) assistant.TextProvider {
+	provider, _ := ctx.Value(fakeKey{}).(assistant.TextProvider)
+
+	return provider
 }
