@@ -1,3 +1,4 @@
+use halogen::ai::AiAccess;
 use halogen::custom::CustomField;
 use halogen::entries::{
     CodeEntry, ColorEntry, IconEntry, ImageEntry, Infolist, KeyValueEntry, TextEntry,
@@ -278,5 +279,10 @@ impl halogen::ResourceHooks for ProductResource {
                         query.filter(Product::stock.lt(10))
                     }),
             ))
+    }
+
+    /// AI clients read the catalog and edit a product, such as its reorder point.
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().update()
     }
 }

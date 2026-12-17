@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import type { Component, CustomFieldProps, FieldOptions, FormStore, ResourceRecord } from '@halogenhq/core';
-import { registerHalogenComponent, registerHalogenElement, registerHalogenIcon } from '@halogenhq/core/registry';
+import {
+    defineHalogenElement,
+    registerHalogenComponent,
+    registerHalogenElement,
+    registerHalogenIcon,
+} from '@halogenhq/core/registry';
 import type { HttpRequestConfig } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -150,14 +155,14 @@ describe('the host registry', () => {
 
     it("gives a host field's custom element its options as a property", async () => {
         const requests = serveOptions();
+        // As on a page whose asset modules have loaded, the element is defined and renders in the form's first commit.
+        // Suspended inside `render`'s `act`, which nothing awaits, it would never resume.
+        await defineHalogenElement('TopicTags');
         renderForm([{ ...topics, component: 'TopicTags' } as Component]);
-        const element = await waitFor(() => {
-            const found = document.querySelector('forge-topic-tags');
-            expect(found).toBeInstanceOf(TopicTags);
-            return found as TopicTags;
-        });
-        expect(await element.options.search('ru')).toEqual([{ value: '7', label: 'Rust' }]);
-        await element.options.labels(['7']);
+        const element = document.querySelector<TopicTags>('forge-topic-tags');
+        expect(element).toBeInstanceOf(TopicTags);
+        expect(await element!.options.search('ru')).toEqual([{ value: '7', label: 'Rust' }]);
+        await element!.options.labels(['7']);
         const url = '/admin/meetups/fields/topics/options';
         expect(requests()).toEqual([
             ['get', url, { search: 'ru' }],
