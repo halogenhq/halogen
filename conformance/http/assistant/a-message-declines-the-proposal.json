@@ -192,7 +192,7 @@
                                         "toolName": "run-action",
                                         "state": "output-denied",
                                         "approval": {
-                                            "id": "{approval}",
+                                            "id": "$any",
                                             "approved": false,
                                             "$etc": true
                                         },

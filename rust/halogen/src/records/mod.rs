@@ -316,10 +316,17 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     }
 
     async fn described(&self) -> laravel::Result<ExposedSchema> {
-        self.resource()
+        let mut described = self
+            .resource()
             .schema()
             .exposed_schema(self.user, self.exposure())
-            .await
+            .await?;
+        for action in &mut described.actions {
+            if let Some(key) = crate::action::builtin_label_key(&action.name) {
+                action.label = self.panel.trans(key, &[]);
+            }
+        }
+        Ok(described)
     }
 
     // Takes the name of a lens out of `read`, since none of the resource's tabs are the lens's.
