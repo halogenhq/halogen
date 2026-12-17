@@ -1,15 +1,15 @@
 //! The Tags plugin conforms to the panel's plugin contract, and in an application of its own a meetup's topics are
 //! Spatie's tags of the type `topic`: a field writes that type alone and creates a tag for a user whom it lets, a
-//! filter keeps the meetups with any or all of the chosen topics, the Topics page renames, orders and deletes them, and
-//! a deleted meetup leaves no assignment behind. The tests run on SQLite, or on the database that `DATABASE_URL`
-//! names.
+//! filter keeps the meetups with any or all of the chosen topics, the Topics page finds, renames, orders and deletes
+//! them for whom it lets, each publication keeps its own topics and shares the languages, and a deleted meetup leaves
+//! no assignment behind. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{assert_plugin_conforms, plugin_app};
-use halogen::{Panel, PanelUser, any_user};
+use halogen::testing::{assert_custom_props, assert_plugin_conforms, plugin_app};
+use halogen::{Cluster, HasTenants, Panel, PanelUser, Tenant, any_user};
 use halogen_react::React;
 use halogen_tags::{CheckUser, Tags, TagsPage, TagsPlugin, TagsUser};
 use laravel::Application;
@@ -64,6 +64,40 @@ impl TagsUser for Organizer {
     }
 }
 
+/// A publication of the meetups, whose organizers keep its topics apart from another's.
+#[model(route_key = "slug")]
+pub struct Publication {
+    pub id: i64,
+    pub slug: String,
+    pub name: String,
+}
+
+impl Tenant for Publication {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl HasTenants<Publication> for Organizer {
+    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
+        Publication::query().get().await
+    }
+
+    async fn can_access_tenant(&self, _publication: &Publication) -> laravel::Result<bool> {
+        Ok(true)
+    }
+}
+
+struct Community;
+
+impl Cluster for Community {
+    const SLUG: &'static str = "community";
+
+    fn title() -> halogen::i18n::Label {
+        "Community".into()
+    }
+}
+
 pub struct MeetupPolicy;
 
 impl MeetupPolicy {
@@ -96,10 +130,18 @@ fn topics() -> Tags<Meetup> {
     Tags::of_type("topic").creates_tags_for(MeetupPolicy::create_topics)
 }
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy)]
+fn languages() -> Tags<Meetup> {
+    Tags::of_type("language").creates_tags_for(MeetupPolicy::create_topics)
+}
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope)]
 impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
-        form.components((TextInput::new(Meetup::title).required(), topics().input("topics")))
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            topics().input("topics"),
+            languages().input("languages"),
+        ))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
@@ -123,10 +165,26 @@ fn plugin() -> TagsPlugin {
 }
 
 fn create() -> Application {
-    let panel = Panel::new(any_user::<Organizer>)
-        .renderer::<React>()
-        .plugin_with(plugin())
-        .resource::<MeetupResource<Organizer>>();
+    application(
+        Panel::new(any_user::<Organizer>)
+            .renderer::<React>()
+            .plugin_with(plugin())
+            .resource::<MeetupResource<Organizer>>(),
+    )
+}
+
+/// Each publication's organizers under `/admin/{publication}`, who share the meetups' languages.
+fn create_with_tenants() -> Application {
+    application(
+        Panel::new(any_user::<Organizer>)
+            .renderer::<React>()
+            .tenant::<Publication>()
+            .plugin_with(plugin().shared_type("language"))
+            .resource::<MeetupResource<Organizer>>(),
+    )
+}
+
+fn application(panel: Panel<Organizer>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
@@ -166,7 +224,29 @@ async fn meetup(title: &str, tags: &[&Tag]) -> laravel::Result<Meetup> {
 fn the_plugin_conforms() {
     assert_plugin_conforms::<Organizer, React>(TagsPlugin::default());
     assert_plugin_conforms::<Organizer, React>(plugin());
+    assert_plugin_conforms::<Organizer, React>(
+        TagsPlugin::default()
+            .page(
+                TagsPage::of_type("topic")
+                    .navigation_group("Community")
+                    .navigation_sort(2),
+            )
+            .page(TagsPage::untyped().cluster::<Community>().slug("labels"))
+            .shared_untyped(),
+    );
     assert_plugin_conforms::<CheckUser, React>(TagsPlugin::default());
+}
+
+#[test]
+fn the_fields_props_are_what_its_schema_describes() {
+    assert_custom_props(
+        &Panel::new(any_user::<Organizer>)
+            .renderer::<React>()
+            .plugin_with(plugin())
+            .resource::<MeetupResource<Organizer>>(),
+        "SpatieTagsInput",
+        include_str!("../resources/js/halogen/spatie-tags-input.schema.json"),
+    );
 }
 
 #[laravel::test(app = create)]
@@ -298,6 +378,13 @@ async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Applicat
         .assert_count_table_records(2)
         .equals("records.data.0.id", rust.id)
         .equals("records.data.1.id", go.id);
+    app.get("/admin/topic-tags?search=ru")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([rust.id]);
 
     app.post(format!("/admin/topic-tags/{}/actions/rename-tag", rust.id))
         .json(json!({ "names": { "en": "Rust lang", "vi": "Rust (tiếng Việt)" } }))
@@ -328,6 +415,69 @@ async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Applicat
         .assert_redirect();
     assert!(find(rust.id).await?.is_none());
     assert!(meetup.taggable().tags().get().await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_topics_page_is_for_whom_tags_user_lets(app: Application) -> laravel::Result<()> {
+    let rust = topic("Rust").await?;
+    app.get("/admin/topic-tags").acting_as(&bao()).await.assert_status(403);
+    app.post(format!("/admin/topic-tags/{}/actions/rename-tag", rust.id))
+        .json(json!({ "names": { "en": "Rust lang" } }))
+        .acting_as(&bao())
+        .await
+        .assert_status(403);
+    let kept = Tag::query().filter(Tag::id.eq(rust.id)).first_or_fail().await?;
+    assert_eq!(kept.name.0, json!({ "en": "Rust" }));
+    Ok(())
+}
+
+#[laravel::test(app = create_with_tenants)]
+async fn each_publication_keeps_its_own_topics_and_shares_the_languages(app: Application) -> laravel::Result<()> {
+    let forge = Publication::create().slug("forge").name("The Forge").await?;
+    Publication::create().slug("anvil").name("The Anvil").await?;
+    app.post("/admin/forge/meetups")
+        .json(json!({
+            "title": "Rust Hanoi",
+            "topics": [{ "name": "Rust" }],
+            "languages": [{ "name": "Vietnamese" }],
+        }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    let stored = format!("topic:Publication:{}", forge.id);
+    let rust = Tag::query()
+        .filter(Tag::r#type.eq(Some(stored)))
+        .first_or_fail()
+        .await?;
+    let vietnamese = Tag::query()
+        .filter(Tag::r#type.eq(Some("language".to_owned())))
+        .first_or_fail()
+        .await?;
+
+    app.get("/admin/forge/topic-tags")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([rust.id]);
+    app.get("/admin/anvil/topic-tags")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_count_table_records(0);
+    app.get("/admin/anvil/meetups/fields/topics/options?search=Rust")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_exact_json(json!([]));
+    app.get("/admin/anvil/meetups/fields/languages/options?search=Viet")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_exact_json(json!([{ "value": vietnamese.id.to_string(), "label": "Vietnamese" }]));
     Ok(())
 }
 
