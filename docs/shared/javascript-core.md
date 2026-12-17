@@ -174,7 +174,7 @@ Components, pages and elements share one namespace, and a registration throws an
 |---|---|
 | `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [page's messages](#the-pages-messages), replace values, select plurals and show a locale's own name |
 | `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for a Lucide name, or `undefined` |
-| [`formatNumber`, `formatDate`, `formatValue`, `replaceValues`](#numbers-and-dates) | Write a number, an amount of money, a date, a size or a length of time as the panel's columns and stats do |
+| [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary, or split it into trimmed items |
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
 | [`colorClass`](#color-classes), `isColor`, `chartColor` | Select classes by a color's role, check a schema's color, or color a chart's mark |
@@ -209,10 +209,11 @@ The renderer loads the module before your component renders, so `t` answers at o
 
 ### Numbers, dates, sizes and lengths of time [#numbers-and-dates]
 
-Each function takes the value and one object of options, and returns `null` for a value that it can't read. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
+Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` and `formatDate` come from the root, and `formatValue` and `replaceValues`, which only a stat uses, from `@halogenhq/core/formatted-value`. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
 
 ```ts {title="resources/js/halogen/order-summary.ts"}
-import { formatDate, formatNumber, formatValue, type Panel } from '@halogenhq/core';
+import { formatDate, formatNumber, type Panel } from '@halogenhq/core';
+import { formatValue } from '@halogenhq/core/formatted-value';
 
 export function orderSummary(total: string, placedAt: string, bytes: number, panel: Panel) {
     const locale = panel.formattingLocale;
@@ -293,6 +294,7 @@ Import these subpaths of `@halogenhq/core` with the feature that needs them.
 | `./discussions` | Read threads, mentions, unread state and draft keys |
 | `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
+| `./formatted-value` | Write a stat's moment, size or length of time with `formatValue`, and its description's values with `replaceValues`, as [the root's formats](#numbers-and-dates) do |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for the columns' mapping |
 | `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |

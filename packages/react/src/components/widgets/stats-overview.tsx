@@ -2,14 +2,13 @@ import {
     chartColor,
     colorClass,
     formatNumber,
-    formatValue,
-    replaceValues,
     type Stat,
     type StatComparison,
     type StatsOverview,
     type WidgetEmptyState,
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
+import { formatValue, replaceValues } from '@halogenhq/core/formatted-value';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import { controlSurface } from '@/components/fields/control-state';

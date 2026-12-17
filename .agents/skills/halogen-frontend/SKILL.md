@@ -77,7 +77,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
 | `./action-run` | The actions of a page: their modal and their runs |
-| `./chart`, `./heading`, `./record-modal`, `./action-link`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./chart`, `./formatted-value`, `./heading`, `./record-modal`, `./action-link`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.
@@ -237,7 +237,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. A list takes `panel`, `lists` and `table` beyond `base`, and Create, Edit and View `form`, `panel` and `record`.
 - **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
 - **A module that moves between families** can make a page load a group that it has no other use for. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss.
-- **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a menu, a filter. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
+- **Lazy parts** stay out of the groups: a control, an editor, a widget of the renderer, a table inside a page, a dialog, a menu, a filter. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
 - **Fonts** stay files, since the policy refuses `data:` URLs.
 
 ### When code loads

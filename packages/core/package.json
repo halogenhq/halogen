@@ -68,6 +68,11 @@
             "types": "./dist/chart.d.ts",
             "import": "./dist/chart.js"
         },
+        "./formatted-value": {
+            "@halogenhq/source": "./src/formatted-value.ts",
+            "types": "./dist/formatted-value.d.ts",
+            "import": "./dist/formatted-value.js"
+        },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",
             "types": "./dist/filters.d.ts",
