@@ -1,0 +1,109 @@
+package halogen
+
+import (
+	"encoding/json/jsontext"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/rate"
+
+	"halogenhq.dev/halogen/internal/mcpwire"
+)
+
+func TestAServersErrorOrPanicTellsTheClientNothingOfItself(t *testing.T) {
+	server := &mcpServer{request: inProduction(t)}
+	for name, answer := range map[string]func() (int, error){
+		"an error": func() (int, error) { return 0, errors.New("the stock_levels table is locked") },
+		"a panic":  func() (int, error) { panic("the stock_levels table is locked") },
+	} {
+		_, err := guarded(server, answer)
+		known, ok := errors.AsType[*mcpwire.Error](err)
+		if !ok || known.Code != mcpwire.Internal || known.Message != "Server Error" {
+			t.Errorf("%s answers %v", name, err)
+		}
+	}
+}
+
+func TestAConfirmationIsOfItsOwnArguments(t *testing.T) {
+	digest := func(arguments string) string {
+		t.Helper()
+		digest, err := digestOf(jsontext.Value(arguments))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return digest
+	}
+	asked := digest(`{"resource": "comments", "key": 9007199254740993}`)
+	if digest(`{"key":9007199254740993,"resource":"comments"}`) != asked {
+		t.Error("the same arguments in another order are another call")
+	}
+	for _, other := range []string{`{"resource":"comments","key":9007199254740992}`, `{"resource":"comments","key":"9007199254740993"}`, `{"resource":"comments"}`} {
+		if digest(other) == asked {
+			t.Errorf("%s passes for the call that was asked", other)
+		}
+	}
+	if digest("") != digest("{}") {
+		t.Error("no arguments aren't the empty ones")
+	}
+}
+
+func TestCallsAtTheSameMomentNeverPassALimitTogether(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	ada := &caller{user: discussant{id: "1"}, credential: "token:1"}
+	var admitted atomic.Int64
+	var calls sync.WaitGroup
+
+	for range 25 {
+		calls.Go(func() {
+			if p.countCall(ctx, ada, false, rate.PerMinute(10), rate.PerMinute(5), "halogen.mcp") == nil {
+				admitted.Add(1)
+			}
+		})
+	}
+	calls.Wait()
+	if count := admitted.Load(); count != 10 {
+		t.Errorf("a limit of 10 admits %d calls of 25 at once", count)
+	}
+}
+
+func TestACallOverAWritesLimitStillReads(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	count := func(credential string, writes bool) error {
+		return p.countCall(ctx, &caller{user: discussant{id: "1"}, credential: credential}, writes, rate.PerMinute(3), rate.PerMinute(1), "halogen.mcp")
+	}
+
+	if err := count("token:1", true); err != nil {
+		t.Fatal(err)
+	}
+	// The user's other credential shares the limit.
+	if _, refused := errors.AsType[*rate.TooManyAttemptsError](count("token:2", true)); !refused {
+		t.Error("a second credential writes past its user's limit")
+	}
+	if err := count("token:2", false); err != nil {
+		t.Errorf("a read after the writes' limit fails: %v", err)
+	}
+}
+
+func TestEachUserOfASharedClientHasABudgetOfTheirOwn(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	call := func(user string) error {
+		return p.countCall(ctx, &caller{user: discussant{id: user}, credential: "oauth:claude"}, false, rate.PerMinute(1), rate.PerMinute(1), "halogen.mcp")
+	}
+
+	if err := call("1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, refused := errors.AsType[*rate.TooManyAttemptsError](call("1")); !refused {
+		t.Error("the client calls past its user's limit")
+	}
+	if err := call("2"); err != nil {
+		t.Errorf("another user of the client shares the first one's budget: %v", err)
+	}
+}

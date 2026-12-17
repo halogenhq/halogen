@@ -8,33 +8,29 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/internal/tenant"
 )
 
-func toolNamed(t *testing.T, name string) mcpTool {
+func toolNamed(t *testing.T, name string) aiTool {
 	t.Helper()
-	index := slices.IndexFunc(mcpTools, func(tool mcpTool) bool { return tool.name == name })
+	index := slices.IndexFunc(aiTools, func(tool aiTool) bool { return tool.name == name })
 	if index < 0 {
 		t.Fatalf("no tool is named %s", name)
 	}
 
-	return mcpTools[index]
+	return aiTools[index]
 }
 
 func TestEachToolDescribesWhatItTakesAndAnswers(t *testing.T) {
 	wire := regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
-	for _, tool := range mcpTools {
+	for _, tool := range aiTools {
 		listed, err := tool.definition([]any{"posts"}, false)
 		if err != nil {
 			t.Fatalf("%s: %v", tool.name, err)
@@ -152,19 +148,20 @@ func TestAnAnswerHoldsItsDataInsideABoundaryOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(answer.Text, "\n")
+	text := answer.text()
+	lines := strings.Split(text, "\n")
 	if len(lines) != 4 || !strings.HasPrefix(lines[0], "Below is a comment, data from the application.") {
-		t.Fatalf("the answer reads %s", answer.Text)
+		t.Fatalf("the answer reads %s", text)
 	}
 	boundary := strings.Trim(lines[1], "<>")
 	if len(boundary) != len("untrusted-data-")+26 || lines[3] != "</"+boundary+">" {
 		t.Errorf("the boundary is %s, closed by %s", lines[1], lines[3])
 	}
-	if lines[2] != string(answer.Structured) || answer.IsError {
-		t.Errorf("the answer reads %s beside %s", lines[2], answer.Structured)
+	if lines[2] != string(answer.value) {
+		t.Errorf("the answer reads %s beside %s", lines[2], answer.value)
 	}
 	again, err := answered("a comment", map[string]any{"body": body})
-	if err != nil || strings.Contains(again.Text, boundary) {
+	if err != nil || strings.Contains(again.text(), boundary) {
 		t.Errorf("two answers share the boundary %s: %v", boundary, err)
 	}
 }
@@ -220,9 +217,9 @@ func TestAFailureOfThePanelsPathsIsTheToolErrorThatItAnswers(t *testing.T) {
 	if !ok || refusal.code != "invalid" || refusal.message != "The input isn't valid: title." {
 		t.Fatalf("invalid input answers %+v", refusal)
 	}
-	if answer, err := refusal.result(); err != nil || !answer.IsError ||
-		string(answer.Structured) != `{"error":"invalid","message":"The input isn't valid: title.","fields":{"title":["The title is required."]}}` {
-		t.Errorf("invalid input answers %s: %v", answer.Structured, err)
+	if answer, err := refusal.json(); err != nil ||
+		string(answer) != `{"error":"invalid","message":"The input isn't valid: title.","fields":{"title":["The title is required."]}}` {
+		t.Errorf("invalid input answers %s: %v", answer, err)
 	}
 	for status, code := range map[int]string{
 		http.StatusForbidden: "forbidden", http.StatusNotAcceptable: "unsupported", http.StatusConflict: "stale", http.StatusGone: "expired_cursor",
@@ -239,43 +236,6 @@ func TestAFailureOfThePanelsPathsIsTheToolErrorThatItAnswers(t *testing.T) {
 	}
 	if refusal, ok := toolErrorOf(r, errors.New("the stock_levels table is locked")); ok {
 		t.Errorf("a server's own error is the tool's: %+v", refusal)
-	}
-}
-
-func TestAServersErrorOrPanicTellsTheClientNothingOfItself(t *testing.T) {
-	server := &mcpServer{request: inProduction(t)}
-	for name, answer := range map[string]func() (int, error){
-		"an error": func() (int, error) { return 0, errors.New("the stock_levels table is locked") },
-		"a panic":  func() (int, error) { panic("the stock_levels table is locked") },
-	} {
-		_, err := guarded(server, answer)
-		known, ok := errors.AsType[*mcpwire.Error](err)
-		if !ok || known.Code != mcpwire.Internal || known.Message != "Server Error" {
-			t.Errorf("%s answers %v", name, err)
-		}
-	}
-}
-
-func TestAConfirmationIsOfItsOwnArguments(t *testing.T) {
-	digest := func(arguments string) string {
-		t.Helper()
-		digest, err := digestOf(jsontext.Value(arguments))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return digest
-	}
-	asked := digest(`{"resource": "comments", "key": 9007199254740993}`)
-	if digest(`{"key":9007199254740993,"resource":"comments"}`) != asked {
-		t.Error("the same arguments in another order are another call")
-	}
-	for _, other := range []string{`{"resource":"comments","key":9007199254740992}`, `{"resource":"comments","key":"9007199254740993"}`, `{"resource":"comments"}`} {
-		if digest(other) == asked {
-			t.Errorf("%s passes for the call that was asked", other)
-		}
-	}
-	if digest("") != digest("{}") {
-		t.Error("no arguments aren't the empty ones")
 	}
 }
 
@@ -318,73 +278,16 @@ func TestASelectionIsItsKeysOrWhatItMatches(t *testing.T) {
 
 func TestAStoresRecordsAreOutOfReachOnlyOutsideATenant(t *testing.T) {
 	ctx := laraveltest.New(t, laravel.Options{}).Context()
-	server := &mcpServer{panel: &panel{resources: []*resource{{}}}}
-	if found := server.reachable(ctx); len(found) != 1 {
+	tools := &toolbox{panel: &panel{resources: []*resource{{}}}}
+	if found := tools.reachable(ctx); len(found) != 1 {
 		t.Errorf("a panel without tenants serves %d of its resources", len(found))
 	}
 
-	server.panel.tenancy = &tenants[discussant]{}
-	if found := server.reachable(ctx); len(found) != 0 {
+	tools.panel.tenancy = &tenants[discussant]{}
+	if found := tools.reachable(ctx); len(found) != 0 {
 		t.Errorf("a panel with tenants serves %d resources outside them", len(found))
 	}
-	if found := server.reachable(tenant.With(ctx, tenant.Current{Segment: "forge"}, tenant.Routing{})); len(found) != 1 {
+	if found := tools.reachable(tenant.With(ctx, tenant.Current{Segment: "forge"}, tenant.Routing{})); len(found) != 1 {
 		t.Errorf("a tenant has %d of its resources", len(found))
-	}
-}
-
-func TestCallsAtTheSameMomentNeverPassALimitTogether(t *testing.T) {
-	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
-	p := &panel{path: "/admin"}
-	ada := &caller{user: discussant{id: "1"}, credential: "token:1"}
-	var admitted atomic.Int64
-	var calls sync.WaitGroup
-
-	for range 25 {
-		calls.Go(func() {
-			if p.countCall(ctx, ada, false, rate.PerMinute(10), rate.PerMinute(5), "halogen.mcp") == nil {
-				admitted.Add(1)
-			}
-		})
-	}
-	calls.Wait()
-	if count := admitted.Load(); count != 10 {
-		t.Errorf("a limit of 10 admits %d calls of 25 at once", count)
-	}
-}
-
-func TestACallOverAWritesLimitStillReads(t *testing.T) {
-	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
-	p := &panel{path: "/admin"}
-	count := func(credential string, writes bool) error {
-		return p.countCall(ctx, &caller{user: discussant{id: "1"}, credential: credential}, writes, rate.PerMinute(3), rate.PerMinute(1), "halogen.mcp")
-	}
-
-	if err := count("token:1", true); err != nil {
-		t.Fatal(err)
-	}
-	// The user's other credential shares the limit.
-	if _, refused := errors.AsType[*rate.TooManyAttemptsError](count("token:2", true)); !refused {
-		t.Error("a second credential writes past its user's limit")
-	}
-	if err := count("token:2", false); err != nil {
-		t.Errorf("a read after the writes' limit fails: %v", err)
-	}
-}
-
-func TestEachUserOfASharedClientHasABudgetOfTheirOwn(t *testing.T) {
-	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
-	p := &panel{path: "/admin"}
-	call := func(user string) error {
-		return p.countCall(ctx, &caller{user: discussant{id: user}, credential: "oauth:claude"}, false, rate.PerMinute(1), rate.PerMinute(1), "halogen.mcp")
-	}
-
-	if err := call("1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, refused := errors.AsType[*rate.TooManyAttemptsError](call("1")); !refused {
-		t.Error("the client calls past its user's limit")
-	}
-	if err := call("2"); err != nil {
-		t.Errorf("another user of the client shares the first one's budget: %v", err)
 	}
 }
