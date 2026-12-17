@@ -312,6 +312,7 @@ jobs:
             module: true
             forge: true
             url: 'sqlite::memory:'
+            cache: save
           - name: Shop and its docs samples
             shop: ./...
             url: 'sqlite::memory:'
@@ -338,6 +339,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
+        with:
+          cache: ${{ matrix.cache || 'restore' }}
       # The module's own tests register no driver and open no database.
       - if: matrix.module
         run: go test ./...

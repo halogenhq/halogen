@@ -55,6 +55,8 @@ jobs:
         working-directory: rust
       - if: matrix.backend == 'go'
         uses: ./.github/actions/setup-go
+        with:
+          cache: ''
       - if: matrix.backend == 'go'
         run: go build
         working-directory: go/examples/demo

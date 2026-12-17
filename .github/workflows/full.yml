@@ -113,6 +113,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
+          save: false
       - id: nextest
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
@@ -229,9 +230,6 @@ jobs:
           sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
           grep HalogenServiceProvider src/app.rs
       - uses: ./.github/actions/setup-rust
-        with:
-          cache: skeleton
-          workspaces: skeleton -> target
       - run: cargo add halogen --path ../rust/halogen && cargo add halogen-react --path ../rust/halogen-react
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
@@ -408,8 +406,6 @@ jobs:
         with:
           name: full-copies
       - uses: ./.github/actions/setup-rust
-        with:
-          cache: plugin-template
       - uses: ./.github/actions/setup-go
       - working-directory: rust/examples/shop
         run: |

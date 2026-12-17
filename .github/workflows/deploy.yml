@@ -33,8 +33,6 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
-        with:
-          cache: deploy
       # The container runs the demo on SQLite, which it migrates and seeds as it starts.
       - run: cargo build --release --locked -p halogen-demo --no-default-features --features sqlite
         working-directory: rust
