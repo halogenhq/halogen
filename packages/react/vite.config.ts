@@ -114,10 +114,12 @@ const groups = [
         ),
     },
     // What every page of the panel draws: the shell, a page's sub-navigation and its widgets, which the dashboard
-    // loads with nothing else.
+    // loads with nothing else. A list's record props join them, which the assistant reads on any page without the
+    // list's chunk.
     {
         name: 'panel',
         test: modules(
+            '/core/src/record-props\\.ts$',
             '/react/src/components/(sub-navigation|widgets/widget)\\.tsx$',
             '/react/src/components/patterns/(empty-state|filter-button)\\.tsx$',
             '/react/src/layouts/app-layout\\.tsx$',

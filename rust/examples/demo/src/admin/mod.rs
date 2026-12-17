@@ -211,7 +211,7 @@ pub fn panel() -> Panel<User> {
                      an editor publishes it.",
                 )
                 .suggestions_with(|user: &User| assistant::suggestions(user.role))
-                .provider_with(async |_: &User| assistant::provider().await),
+                .provider_with(async |user: &User| assistant::provider(user.role).await),
         )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.

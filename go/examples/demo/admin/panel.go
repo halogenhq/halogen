@@ -7,6 +7,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -177,7 +178,9 @@ func Panel() *halogen.Panel[models.User] {
 		// key.
 		Conversations(Conversations).
 		Screens(Screens).
-		Assistant(assistant.New().Provider(script).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
+		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
+			return script.For(user), nil
+		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
