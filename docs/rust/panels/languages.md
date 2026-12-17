@@ -94,9 +94,11 @@ Helper text, hints and text slots also take Markdown. A constructor that names i
 
 Halogen pluralizes and title-cases English words. If `model_label` uses a key, supply `plural_model_label` too. A translated plural also needs `navigation_label`. The resource macro identifies a missing label.
 
-In the widget module, bring `ShopText` and the `Catalog` trait into scope. The `low_stock` function passes its `i32` argument to `message_with` as the value of `:count`.
+In the widget module, bring `ShopText` and the `Catalog` trait into scope. `low_stock` passes its count to `message_count`, which replaces `:count` and picks the form that the locale's [CLDR plural rules](../../shared/catalog.md) give the count, as the renderer does: `low_stock.one` or `low_stock.other` in English and Spanish, and `few` or `many` in a language that has them. A locale without the count's form reads its `other` form. `message_with` replaces the values of a message without a count.
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
+
+`Label::count` and `Label::with` give the same messages as a `Label`, for a setter that shows words, which reads them in the locale of each request that renders it.
 
 ## Register every used catalog
 
@@ -104,7 +106,7 @@ Import the same `ShopText` enum into each panel that uses its labels. Chain `cat
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
 
-At boot, Halogen checks every declared key in English and every locale you registered. Extra keys also fail the check. A missing translation identifies the enum, locale and key.
+At boot, Halogen checks every declared key in English and every locale you registered, with the `other` form of a counted message. Extra keys also fail the check, though the forms of a declared key don't. A missing translation identifies the enum, locale and key.
 
 ```text
 the `ShopText` catalog's `es` messages lack `low_stock`
