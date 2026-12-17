@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Answer, Refusal, Toolbox, allowed, run_action, unknown_resource};
 use crate::ai::{Operation, Tool};
-use crate::resource::exposed::Interface;
+use crate::records::Interface;
 use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
 
@@ -80,7 +80,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
 }
 
 async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Refusal> {
-    let schema = toolbox.exposed(resource).schema().await?;
+    let schema = toolbox.records(resource).schema().await?;
     let exposure = Interface::Ai.exposure(resource);
     let declared = resource.schema().declared();
     let related = toolbox.panel.related_resources(resource);
@@ -176,7 +176,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
         .collect();
     for lens in resource.navigation().lenses() {
         if let Some(shown) = resource.lens(lens.name()) {
-            let schema = toolbox.exposed(&*shown).schema().await?;
+            let schema = toolbox.records(&*shown).schema().await?;
             reads.push(json!({
                 "name": lens.name(),
                 "label": lens.label(),

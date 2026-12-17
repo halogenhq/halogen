@@ -7,12 +7,12 @@ use serde_json::{Map, Value};
 
 use super::{Call, Place, RouteParams, body};
 use crate::PanelUser;
-use crate::action::{BulkOutcome, RecordOutcome, version_text};
+use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::Operation;
 use crate::api::etag::IfMatch;
 use crate::api::problem;
 use crate::panel::AnyPanel;
-use crate::resource::exposed::{ClientSelection, ExposedAction, Ran, RunOn};
+use crate::records::{ExposedAction, RecordSelection, ResourceError, RunResult, RunTarget};
 use crate::schema::{AcceptedRun, ActionRunResult};
 use crate::table::option_text;
 
@@ -41,29 +41,32 @@ pub(crate) async fn store<U: PanelUser>(
         .api_access()
         .bulk_actions()
         .contains(&name.as_str());
-    let exposed = call.exposed();
+    let records = call.records();
     let run = run_on(is_bulk, selected)?;
-    let action = match exposed.action(&name, &run).await {
+    let action = match records.action(&name, &run).await {
         Ok(action) => action,
-        Err(error) if run == RunOn::Resource && error.status() == StatusCode::NOT_FOUND => {
-            let on_record = RunOn::Record {
+        Err(ResourceError::NotFound) if run == RunTarget::Resource => {
+            let on_record = RunTarget::Record {
                 key: String::new(),
                 version: None,
             };
-            exposed.action(&name, &on_record).await?;
+            records.action(&name, &on_record).await?;
             return Err(InvalidInput::new()
                 .with("selection.keys", "This action runs on a record: name its key.")
                 .into());
         }
-        Err(error) => return Err(error),
+        Err(error) => return Err(error.into()),
     };
-    let keys = exposed.keys(&action, &run).await.map_err(in_selection)?;
+    let keys = records
+        .keys(&action, &run)
+        .await
+        .map_err(|error| in_selection(error.into()))?;
     let run = match run {
-        RunOn::Record { key, .. } => match versioned(&call, &request, &action, &key).await? {
+        RunTarget::Record { key, .. } => match versioned(&call, &request, &action, &key).await? {
             Versioned::Stale => return call.stale(&key).await,
-            Versioned::Version(version) => RunOn::Record { key, version },
+            Versioned::Version(version) => RunTarget::Record { key, version },
         },
-        RunOn::Records { selection, .. } => RunOn::Records {
+        RunTarget::Records { selection, .. } => RunTarget::Records {
             selection,
             versions: if action.requires_version {
                 versions(&request, &keys)?
@@ -71,25 +74,25 @@ pub(crate) async fn store<U: PanelUser>(
                 BTreeMap::new()
             },
         },
-        RunOn::Resource => RunOn::Resource,
+        RunTarget::Resource => RunTarget::Resource,
     };
     let stale_key = match &run {
-        RunOn::Record { key, version: Some(_) } => Some(key.clone()),
+        RunTarget::Record { key, version: Some(_) } => Some(key.clone()),
         _ => None,
     };
-    let ran = match exposed.run_action(&action, run, keys.clone(), input).await {
+    let ran = match records.run_action(&action, run, keys.clone(), input).await {
         Ok(ran) => ran,
         // Another run changed a record between the check and its lock.
-        Err(error) if error.status() == StatusCode::CONFLICT => {
+        Err(error @ (ResourceError::Stale(_) | ResourceError::Refused(_))) => {
             return match stale_key {
                 Some(key) => call.stale(&key).await,
-                None => Err(laravel::abort_with(412, laravel::errors::public_message(&error))),
+                None => Err(laravel::abort_with(412, error.to_string())),
             };
         }
-        Err(error) => return Err(problem::under("input", error)),
+        Err(error) => return Err(problem::under("input", error.into())),
     };
     match ran {
-        Ran::Queued { batch, .. } => {
+        RunResult::Queued { batch, .. } => {
             let location = call.panel.url(&format!("/api/runs/{batch}"));
             Ok((
                 StatusCode::ACCEPTED,
@@ -101,14 +104,14 @@ pub(crate) async fn store<U: PanelUser>(
             )
                 .into_response())
         }
-        Ran::Result(result) => {
+        RunResult::Ran(result) => {
             let mut outcome = BulkOutcome::new(&keys);
             for key in &keys {
                 outcome.set(key, None, RecordOutcome::Succeeded);
             }
             answered(&outcome, result.data_value()?.cloned())
         }
-        Ran::Outcome(mut outcome) => {
+        RunResult::Outcome(mut outcome) => {
             let result = outcome.result.take();
             let data = result.as_ref().map(|result| result.data_value()).transpose()?;
             answered(&outcome, data.flatten().cloned())
@@ -181,20 +184,20 @@ impl Selected {
     }
 }
 
-fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
+fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunTarget> {
     if is_bulk {
         let narrows = selected.read.is_some()
             || selected.search.is_some()
             || !selected.filters.is_empty()
             || !selected.except.is_empty();
         let selection = match (selected.all, selected.keys.is_empty()) {
-            (true, true) => ClientSelection::All {
+            (true, true) => RecordSelection::All {
                 read: selected.read,
                 search: selected.search,
                 filters: selected.filters,
                 except: selected.except,
             },
-            (false, _) if !narrows => ClientSelection::Keys(selected.keys),
+            (false, _) if !narrows => RecordSelection::Keys(selected.keys),
             _ => {
                 return Err(InvalidInput::new()
                     .with(
@@ -204,7 +207,7 @@ fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
                     .into());
             }
         };
-        return Ok(RunOn::Records {
+        return Ok(RunTarget::Records {
             selection,
             versions: BTreeMap::new(),
         });
@@ -215,13 +218,13 @@ fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
             .into());
     }
     Ok(match selected.keys.into_iter().next() {
-        Some(key) => RunOn::Record { key, version: None },
-        None => RunOn::Resource,
+        Some(key) => RunTarget::Record { key, version: None },
+        None => RunTarget::Resource,
     })
 }
 
 enum Versioned {
-    Version(Option<String>),
+    Version(Option<Value>),
     Stale,
 }
 
@@ -236,13 +239,13 @@ async fn versioned<U: PanelUser>(
     }
     Ok(match call.precondition(request, key).await? {
         Some(precondition) if !precondition.holds() => Versioned::Stale,
-        Some(precondition) => Versioned::Version(Some(version_text(&precondition.current))),
+        Some(precondition) => Versioned::Version(Some(precondition.current)),
         None => Versioned::Version(None),
     })
 }
 
 // None for `*`, which runs whatever their versions.
-fn versions(request: &Request, keys: &[String]) -> laravel::Result<BTreeMap<String, String>> {
+fn versions(request: &Request, keys: &[String]) -> laravel::Result<BTreeMap<String, Value>> {
     let header = request.header("if-match").ok_or_else(problem::precondition_required)?;
     let asked = IfMatch::parse(header);
     if asked == IfMatch::Any {
@@ -252,7 +255,7 @@ fn versions(request: &Request, keys: &[String]) -> laravel::Result<BTreeMap<Stri
         .map(|key| {
             asked
                 .version_of(key, &Value::Null)
-                .map(|version| (key.clone(), version_text(&version)))
+                .map(|version| (key.clone(), version))
                 .ok_or_else(problem::precondition_required)
         })
         .collect()
@@ -295,8 +298,8 @@ mod tests {
         let selected = Selected::of(body.as_object().unwrap()).unwrap();
         assert!(selected.all);
         assert_eq!(selected.except, ["7", "8"]);
-        let RunOn::Records {
-            selection: ClientSelection::All { read, search, .. },
+        let RunTarget::Records {
+            selection: RecordSelection::All { read, search, .. },
             ..
         } = run_on(true, selected).unwrap()
         else {
@@ -331,8 +334,8 @@ mod tests {
             keys: vec!["7".into()],
             ..Selected::default()
         };
-        assert!(matches!(run_on(false, one).unwrap(), RunOn::Record { .. }));
-        assert_eq!(run_on(false, Selected::default()).unwrap(), RunOn::Resource);
+        assert!(matches!(run_on(false, one).unwrap(), RunTarget::Record { .. }));
+        assert_eq!(run_on(false, Selected::default()).unwrap(), RunTarget::Resource);
         let two = Selected {
             keys: vec!["7".into(), "8".into()],
             ..Selected::default()

@@ -10,3 +10,4 @@ use app::{admin, models};
 pub mod configuration;
 pub mod databases;
 pub mod routes;
+pub mod server_api;

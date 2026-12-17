@@ -177,6 +177,21 @@ impl Panels {
     }
 }
 
+/// The panel of the users `U` that the request reached, or that the request which dispatched the job
+/// did. Outside both, it is the first panel of those users that booted.
+///
+/// ```ignore
+/// let panel = halogen::panel::<User>().await?;
+/// let orders = panel.records(&user, "orders").await?;
+/// ```
+///
+/// # Errors
+///
+/// Fails when no panel of the users `U` is registered.
+pub async fn panel<U: PanelUser>() -> laravel::Result<Arc<AnyPanel<U>>> {
+    current().await
+}
+
 pub(crate) async fn current<U: Send + Sync + 'static>() -> laravel::Result<Arc<AnyPanel<U>>> {
     let name = current_id();
     let panels = laravel::resolve::<Panels>().await?;
