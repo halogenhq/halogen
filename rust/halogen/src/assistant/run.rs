@@ -215,6 +215,11 @@ impl<U: PanelUser> Working<U> {
             grant: &self.run.grant,
             actions: &self.run.actions,
             shared: &self.run.shared,
+            calls_url: Some(format!(
+                "{}/assistant/conversations/{}/calls",
+                self.run.panel.base_path(),
+                crate::resource::key_segment(&self.run.conversation)
+            )),
         }
     }
 

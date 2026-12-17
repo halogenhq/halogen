@@ -14,10 +14,8 @@ export function renderMarkdown(source: string, { markdown = true }: { markdown?:
 // write, so it holds no image and no HTML, and links only within the panel: nothing in it makes a request to another
 // site, nor carries data there on a click.
 const ANSWER = {
-    ALLOWED_TAGS: [
-        ...['p', 'br', 'hr', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a'],
-        ...['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
-    ],
+    ALLOWED_TAGS:
+        'p br hr strong em del code pre blockquote ul ol li a h1 h2 h3 h4 h5 h6 table thead tbody tr th td'.split(' '),
     ALLOWED_ATTR: ['href', 'start', 'align'],
 };
 

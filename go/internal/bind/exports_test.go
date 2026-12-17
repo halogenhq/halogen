@@ -1,11 +1,19 @@
 package bind
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"io"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestAQueuedExportKeepsTheColumnsThatItsRequestChose(t *testing.T) {
@@ -59,5 +67,117 @@ func TestAnExportsAndAnImportsLabelsReadInTheLocaleOfTheirRequest(t *testing.T) 
 		if positions, missing := importer.Map(ctx, []string{"Title", want}, nil); len(missing) > 0 || positions["amount"] != 1 {
 			t.Errorf("a file headed %q in %s maps to %v", want, locale, positions)
 		}
+	}
+}
+
+type newsletter struct {
+	ID      int64       `json:"id"`
+	Stage   string      `json:"stage"`
+	Notes   string      `json:"notes"`
+	Fee     *int64      `json:"fee"`
+	SentAt  *time.Time  `json:"sent_at"`
+	Tags    []string    `json:"tags"`
+	Opens   int64       `json:"opens,omitzero"`
+	Clicks  *float64    `json:"clicks,omitzero"`
+	Editor  *colleague  `json:"editor,omitzero"`
+	Writers []colleague `json:"writers,omitzero"`
+}
+
+type colleague struct {
+	Name string `json:"name"`
+}
+
+func textOf(name string, column schema.TextColumn) SheetColumn {
+	column.Name = name
+
+	return SheetColumn{Name: name, text: &column}
+}
+
+func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.T) {
+	table := &Table{
+		Related:  map[string]RelatedColumn{"editor__name": {Relation: "editor", Column: "name"}},
+		Computed: []Computed{{Name: "shout", State: func(record any) any { return strings.ToUpper(record.(*newsletter).Notes) }}},
+		Render:   map[string]func(string) string{"notes": func(text string) string { return "<p>" + text + "</p>" }},
+		Cells:    []Cell{{Name: "stage", State: func(any) *schema.CellState { t.Error("a file shows no icon"); return nil }}},
+	}
+	aggregates := []Aggregate{{Fn: "count", Field: Field{Column: "opens"}}, {Fn: "avg", Field: Field{Column: "clicks"}}}
+	sheet := Sheet{
+		{Name: "id"},
+		textOf("stage", schema.TextColumn{TextFormat: schema.TextFormat{Labels: []schema.ValueLabel{
+			{Value: jsontext.Value(`"draft"`), Label: "Draft"}, {Value: jsontext.Value(`"sent"`), Label: "Sent"},
+		}}}),
+		textOf("notes", schema.TextColumn{}),
+		textOf("fee", schema.TextColumn{Default: jsontext.Value("0"), TextFormat: schema.TextFormat{
+			Numeric: &schema.NumberFormat{DecimalPlaces: new(2), DivideBy: new(int64(100))},
+		}}),
+		textOf("sent_at", schema.TextColumn{TextFormat: schema.TextFormat{Format: "dateTime"}}),
+		textOf("tags", schema.TextColumn{TextFormat: schema.TextFormat{Prefix: new("#")}}),
+		{Name: "opens"},
+		{Name: "clicks"},
+		{Name: "editor__name"},
+		{Name: "shout"},
+		{Name: "writers__name", own: &ExportColumn{Relation: "writers", Column: "name", Separator: new("; ")}},
+		{Name: "missing"},
+	}
+	saigon := time.FixedZone("", 7*60*60)
+	reader := sheet.Reader(table, aggregates, saigon)
+	for _, c := range []struct {
+		record *newsletter
+		want   []ExportCell
+	}{
+		{
+			&newsletter{
+				ID: 9007199254740993, Stage: "sent", Notes: "**Phở** \"tái\"\n", Fee: new(int64(12345)), SentAt: new(time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)),
+				Tags: []string{"go", "rust"}, Opens: 7, Clicks: new(0.5), Editor: &colleague{"Ann"}, Writers: []colleague{{"Bob"}, {"Lê"}},
+			},
+			[]ExportCell{
+				{"9007199254740993", true}, {"Sent", false}, {"**Phở** \"tái\"\n", false}, {"123.45", false}, {"2026-12-17T03:00:00+07:00", false},
+				{"#go, #rust", false}, {"7", true}, {"0.5", true}, {"Ann", false}, {"**PHỞ** \"TÁI\"\n", false}, {"Bob; Lê", false}, {"", false},
+			},
+		},
+		{
+			&newsletter{ID: 2, Stage: "pitch"},
+			[]ExportCell{
+				{"2", true}, {"pitch", false}, {"", false}, {"0.00", false}, {"", false},
+				{"", false}, {"0", true}, {"", false}, {"", false}, {"", false}, {"", false}, {"", false},
+			},
+		},
+	} {
+		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
+		}
+		if key, err := reader.Key(c.record, "id"); err != nil || key != c.want[0].Text {
+			t.Errorf("the key is %s, %v, not %s", key, err, c.want[0].Text)
+		}
+	}
+}
+
+func TestAPartGivesBackTheCellsThatItWasWrittenFrom(t *testing.T) {
+	written := [][]ExportCell{
+		{{"9007199254740993", true}, {"1.50", true}, {"-0", true}, {"007", false}, {"", false}},
+		{{"=1+1", false}, {"a,b\r\n\"c\"", false}, {"Phở </script> \u2028", false}, {"[]", false}, {"null", false}},
+	}
+	var part bytes.Buffer
+	encoder := jsontext.NewEncoder(&part)
+	for _, cells := range written {
+		if err := WriteCells(encoder, cells); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(part []byte) (rows [][]ExportCell, err error) {
+		decoder := jsontext.NewDecoder(bytes.NewReader(part))
+		for {
+			cells, err := ReadCells(decoder, 5)
+			if err != nil {
+				return rows, err
+			}
+			rows = append(rows, cells)
+		}
+	}
+	if rows, err := read(part.Bytes()); !errors.Is(err, io.EOF) || !reflect.DeepEqual(rows, written) {
+		t.Errorf("the part reads as %+v, %v", rows, err)
+	}
+	if rows, err := read(part.Bytes()[:part.Len()-4]); err == nil || errors.Is(err, io.EOF) || len(rows) != 1 {
+		t.Errorf("a part cut short reads as %+v, %v", rows, err)
 	}
 }

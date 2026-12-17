@@ -107,7 +107,7 @@ describe('createDatabaseNotifications', () => {
         expect(optimistic.unreadDatabaseNotificationsCount, 'one fewer of all the unread').toBe(4);
 
         session.markAllAsRead();
-        expect((asked()[1].optimistic?.(page as never) as typeof page).unreadDatabaseNotificationsCount).toBe(0);
+        expect((asked()[1].optimistic!(page as never) as typeof page).unreadDatabaseNotificationsCount).toBe(0);
         session.clear();
         expect(asked()).toMatchObject(['/admin/database-notifications', { method: 'delete' }]);
 

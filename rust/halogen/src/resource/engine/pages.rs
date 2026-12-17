@@ -1,11 +1,90 @@
-use laravel::db::{self, AssertSqlSafe, Builder, Connection, col, raw};
-use laravel::pagination::Paginator;
+use std::collections::HashMap;
+
+use laravel::db::{self, AssertSqlSafe, Builder, Connection, Expr, col, raw};
+use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
+use serde_json::Value;
 
 use super::model::ModelFacts;
 use super::order::Sort;
 use super::query::ModelQuery;
 use super::records::Records;
 use crate::table::{limited_total, reversed_window};
+
+// The records of a list and the order that its pages read them in.
+pub(crate) struct Listing<'l> {
+    pub(crate) model: &'l ModelFacts,
+    // Those that the list's search, filters and tab keep.
+    pub(crate) matching: ModelQuery,
+    // Every record that the viewer may reach. Both queries load what a page shows of its records.
+    pub(crate) reachable: ModelQuery,
+    pub(crate) sort: Sort<'l>,
+}
+
+impl Listing<'_> {
+    pub(crate) async fn simple_page(
+        &self,
+        per_page: u64,
+        page: Option<u64>,
+    ) -> laravel::Result<(Records, SimplePaginator<()>)> {
+        let ordered = self.sort.apply(self.matching.clone())?;
+        if !self.sort.joins() {
+            return ordered.simple_page(per_page, page).await;
+        }
+        let (keys, page) = self.model.simple_key_page(&self.keys(ordered), per_page, page).await?;
+        Ok((self.of_keys(&keys).await?, page))
+    }
+
+    pub(crate) async fn cursor_page(
+        &self,
+        per_page: u64,
+        cursor: Option<String>,
+    ) -> laravel::Result<(Records, CursorPaginator<()>)> {
+        if !self.sort.joins() {
+            let ordered = self.sort.apply(self.matching.clone())?;
+            return ordered.cursor_page(per_page, cursor).await;
+        }
+        let keys = self.sort.cursor_keys(self.matching.clone());
+        let (keys, page) = self.model.cursor_key_page(&keys, per_page, cursor).await?;
+        Ok((self.of_keys(&keys).await?, page))
+    }
+
+    // `limit` records after the first `offset` in `sort`, the list's order or its reverse. An order that joins a table
+    // sorts the keys alone, and their records are read after it: MySQL and MariaDB write the rows of such a join to a
+    // temporary table before they sort them, with every column that the query selects.
+    async fn read(&self, sort: &Sort<'_>, offset: u64, limit: u64) -> laravel::Result<Records> {
+        let ordered = sort.apply(self.matching.clone())?.offset(offset).limit(limit);
+        if !sort.joins() {
+            return ordered.get().await;
+        }
+        self.of_keys(&self.model.get_keys(&self.keys(ordered)).await?).await
+    }
+
+    fn keys(&self, ordered: ModelQuery) -> Builder {
+        ordered.select_column(self.model.key_column())
+    }
+
+    async fn of_keys(&self, keys: &[Value]) -> laravel::Result<Records> {
+        by_keys(self.model, self.reachable.clone(), keys).await
+    }
+}
+
+// The records of `keys` that `query` finds, in the order of `keys`.
+pub(super) async fn by_keys(model: &ModelFacts, query: ModelQuery, keys: &[Value]) -> laravel::Result<Records> {
+    let wanted: Vec<Expr> = keys.iter().filter_map(|key| model.decode_key(key)).collect();
+    if wanted.is_empty() {
+        return Ok(model.no_records());
+    }
+    let found = query.filter(model.key_column().is_in(wanted)).get().await?;
+    let mut indexes = HashMap::with_capacity(found.len());
+    for (index, record) in found.iter("").enumerate() {
+        indexes.insert(model.key_text(&model.key_of(&record)?), index);
+    }
+    let order: Vec<usize> = keys
+        .iter()
+        .filter_map(|key| indexes.remove(&model.key_text(key)))
+        .collect();
+    Ok(found.arranged(&order))
+}
 
 // The numbered page that a list asks for.
 pub(crate) struct NumberedPage {
@@ -19,7 +98,7 @@ pub(crate) struct NumberedPage {
 }
 
 impl NumberedPage {
-    // The page of the `matching` records in `sort`'s order.
+    // The page of `listing`'s records.
     //
     // The first page reads its records while the count runs. A page past the last shows the last page, and a page in the
     // second half of a keyset order reads its records from the end, in the reversed order, so that the last pages are as
@@ -27,49 +106,41 @@ impl NumberedPage {
     //
     // A page that carries the total doesn't count again, unless it doesn't hold the records that the total promises, or
     // lies in the second half, where a total that changed would shift the records read from the end.
-    pub(crate) async fn read(
-        self,
-        model: &ModelFacts,
-        matching: &ModelQuery,
-        sort: &Sort<'_>,
-    ) -> laravel::Result<(Records, Paginator<()>)> {
+    pub(crate) async fn read(self, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
         let page = self.page.unwrap_or(1).max(1);
         if let Some(limit) = self.count_limit {
-            return self.read_counting_up_to(limit, page, model, matching, sort).await;
+            return self.read_counting_up_to(limit, page, listing).await;
         }
-        let per_page = self.per_page;
+        let (per_page, matching) = (self.per_page, &listing.matching);
         let total = match self.total {
-            Some(total) if !reads_from_end(sort.is_keyset(), total, page, per_page) => total,
+            Some(total) if !reads_from_end(listing.sort.is_keyset(), total, page, per_page) => total,
             _ if page == 1 => {
-                let first = sort.apply(matching.clone())?.limit(per_page).get();
+                let first = listing.read(&listing.sort, 0, per_page);
                 let (total, records) = laravel::task::try_join!(matching.count(), first)?;
                 return Ok(numbered(records, total, per_page, 1));
             }
             _ => matching.count().await?,
         };
-        let (records, read) = window(model, matching, sort, total, page, per_page).await?;
+        let (records, read) = window(listing, total, page, per_page).await?;
         if holds_its_records(total, read.current_page(), per_page, records.len() as u64) {
             return Ok((records, read));
         }
         // The records changed since the list counted them.
-        window(model, matching, sort, matching.count().await?, page, per_page).await
+        window(listing, matching.count().await?, page, per_page).await
     }
 
     async fn read_counting_up_to(
         self,
         limit: u64,
         page: u64,
-        model: &ModelFacts,
-        matching: &ModelQuery,
-        sort: &Sort<'_>,
+        listing: &Listing<'_>,
     ) -> laravel::Result<(Records, Paginator<()>)> {
-        let per_page = self.per_page;
-        let connection = model.connection()?;
-        let counted = connection.table(matching.clone().limit(limit + 1).into_source("counted"));
-        let ordered = sort.apply(matching.clone())?;
+        let (per_page, sort) = (self.per_page, &listing.sort);
+        let connection = listing.model.connection()?;
+        let counted = connection.table(listing.matching.clone().limit(limit + 1).into_source("counted"));
         // Past the limit, one more record than the page tells whether another page follows.
         let offset = (page - 1) * per_page;
-        let read = ordered.clone().offset(offset).limit(per_page + 1).get();
+        let read = listing.read(sort, offset, per_page + 1);
         let (count, mut records) = match self.total {
             Some(total) if page > 1 => (total.min(limit + 1), read.await?),
             _ => laravel::task::try_join!(counted.count(), read)?,
@@ -80,7 +151,7 @@ impl NumberedPage {
             let count = counted.count().await?;
             if count <= limit {
                 let last = last_page_of(count, per_page);
-                let records = ordered.offset((last - 1) * per_page).limit(per_page).get().await?;
+                let records = listing.read(sort, (last - 1) * per_page, per_page).await?;
                 return Ok(numbered(records, count, per_page, last));
             }
         }
@@ -95,13 +166,12 @@ fn numbered(records: Records, total: u64, per_page: u64, page: u64) -> (Records,
 }
 
 async fn window(
-    model: &ModelFacts,
-    matching: &ModelQuery,
-    sort: &Sort<'_>,
+    listing: &Listing<'_>,
     total: u64,
     page: u64,
     per_page: u64,
 ) -> laravel::Result<(Records, Paginator<()>)> {
+    let sort = &listing.sort;
     let page = page.min(last_page_of(total, per_page));
     let offset = (page - 1) * per_page;
     let from_end = sort
@@ -110,16 +180,12 @@ async fn window(
         .flatten();
     let records = match from_end {
         Some((from_end, take)) => {
-            let reversed = sort.reversed().apply(matching.clone())?;
-            let mut records = reversed.offset(from_end).limit(take).get().await?;
+            let mut records = listing.read(&sort.reversed(), from_end, take).await?;
             records.reverse();
             records
         }
-        None if total == 0 => model.no_records(),
-        None => {
-            let ordered = sort.apply(matching.clone())?;
-            ordered.offset(offset).limit(per_page).get().await?
-        }
+        None if total == 0 => listing.model.no_records(),
+        None => listing.read(sort, offset, per_page).await?,
     };
     Ok(numbered(records, total, per_page, page))
 }

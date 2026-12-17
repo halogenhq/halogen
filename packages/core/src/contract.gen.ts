@@ -11104,6 +11104,10 @@ export interface FieldBase {
      */
     required: boolean;
     /**
+     * The content locales that a translatable field requires a value in, by default the form's first.
+     */
+    requiredLocales?: string[];
+    /**
      * The one page that requires a value, when only one does, such as a password required on create.
      */
     requiredOn?: Operation[];
@@ -11115,6 +11119,13 @@ export interface FieldBase {
      * The actions after the input, inside its box.
      */
     suffixActions?: FormAction[];
+    /**
+     * Whether the field's value is a map of the form's content locales to a value each, such as
+     * `{"en": "Hello", "vi": "Xin chào"}`. The form shows the active locale's, keeps every locale's
+     * unsaved input as the user switches, and submits the whole map. Its errors name the locale, as
+     * `title.vi`.
+     */
+    translatable?: boolean;
     /**
      * Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
      * about it, such as by the focus that a user shows on it.
@@ -11691,7 +11702,8 @@ export interface Visibility {
 export interface LayoutRelationship {
     /**
      * The name of the related record's key, such as `id`, under which the values of a record that exists hold it.
-     * A save writes no other record than the one that the values name.
+     * A save writes no other record than the one that the values name. Empty for a relation manager's join row,
+     * which the owner record and the related record name.
      */
     key: string;
     /**
@@ -12274,6 +12286,11 @@ export interface Form {
      */
     components: Component[];
     /**
+     * The content locales that the form's translatable fields hold a value in, and the one that it shows
+     * first. Absent from a form without a translatable field.
+     */
+    locales?: FormLocales;
+    /**
      * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
      * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
      * server refuses the save with a `409`.
@@ -12288,6 +12305,43 @@ export interface Form {
      * jump to each one.
      */
     tableOfContents?: boolean;
+}
+/**
+ * The content locales of a form with translatable fields: each that the switcher offers, in the
+ * panel's order, and the one that the form shows first. The content locale is apart from the
+ * interface's language: an editor may write Vietnamese in an English panel.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormLocales".
+ */
+export interface FormLocales {
+    /**
+     * The locales that the switcher offers, in the panel's order. The first is the one whose value an
+     * expression over a translatable field reads, in the browser and on the server alike.
+     *
+     * @minItems 1
+     */
+    available: [ContentLocale, ...ContentLocale[]];
+    /**
+     * The locale that the form shows first, one of `available`.
+     */
+    active: string;
+}
+/**
+ * A content locale that a form's switcher offers.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ContentLocale".
+ */
+export interface ContentLocale {
+    /**
+     * Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
+     */
+    code: string;
+    /**
+     * Its name in the interface's language, such as "Vietnamese".
+     */
+    label: string;
 }
 /**
  * The props of a `QueryBuilder` filter, whose rules the query string carries as

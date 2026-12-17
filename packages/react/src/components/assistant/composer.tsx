@@ -1,4 +1,5 @@
 import {
+    colorClass,
     contextOffers,
     isSharedByDefault,
     subscribeToContextOffers,
@@ -8,9 +9,11 @@ import {
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -91,11 +94,23 @@ export function Composer({ status, reading, error, failure, onSend, onStop, onRe
                     aria-invalid={over > 0 || undefined}
                 />
                 {working ? (
-                    <Button size="icon" variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        className={cn('size-control', controlSurface)}
+                        aria-label={t('assistant.stop')}
+                        onClick={onStop}
+                    >
                         <SquareIcon aria-hidden="true" />
                     </Button>
                 ) : (
-                    <Button size="icon" aria-label={t('assistant.send')} disabled={!canSend} onClick={send}>
+                    <Button
+                        size="icon"
+                        className={cn('size-control', colorClass('primary', 'solid'))}
+                        aria-label={t('assistant.send')}
+                        disabled={!canSend}
+                        onClick={send}
+                    >
                         <ArrowUpIcon aria-hidden="true" />
                     </Button>
                 )}

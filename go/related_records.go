@@ -247,6 +247,9 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 	if err != nil {
 		return err
 	}
+	if err := r.addJoinRow(ctx, theirs, record); err != nil {
+		return err
+	}
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
 		return err

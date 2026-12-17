@@ -21,14 +21,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Scalar is the type of a column that a [TextInput] edits: text, a number,
-// a decimal, a UUID or an IP address, or a pointer to one for a nullable
-// column.
+// Scalar is the type of a column that a [TextInput] edits: text, a
+// [Secret], a number, a decimal, a UUID or an IP address, or a pointer to one
+// for a nullable column.
 type Scalar interface {
 	~string | ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
-		~float32 | ~float64 | numeric.Decimal | uuid.UUID | netip.Addr |
+		~float32 | ~float64 | Secret | numeric.Decimal | uuid.UUID | netip.Addr |
 		*string | *int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64 |
-		*float32 | *float64 | *numeric.Decimal | *uuid.UUID | *netip.Addr
+		*float32 | *float64 | *Secret | *numeric.Decimal | *uuid.UUID | *netip.Addr
 }
 
 // Filament's pattern of a phone number.
@@ -136,7 +136,8 @@ func (t *TextInput) URL() *TextInput {
 // Password masks the input, and never fills it with the record's value. A
 // blank password isn't written, so that leaving it empty on the edit page
 // keeps the current one. Its column may be left out of the record's JSON
-// with json:"-", as a password's hash is.
+// with json:"-", as a password's hash is. A [Secret]'s input is masked
+// without it.
 func (t *TextInput) Password() *TextInput {
 	t.password, t.writeOnly = true, true
 	t.inputType = schema.TextInputTypePassword
@@ -342,9 +343,13 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	if err := t.check(resolved.field); err != nil {
 		return schema.Component{}, nil, err
 	}
+	password, inputType := t.password, t.inputType
+	if isSecret(resolved.field.Type) {
+		password, inputType = true, schema.TextInputTypePassword
+	}
 	input := &schema.TextInput{
 		FieldBase:      resolved.base,
-		Type:           t.inputType,
+		Type:           inputType,
 		InputMode:      t.inputMode,
 		Autocomplete:   t.autocomplete,
 		Autocapitalize: t.autocapitalize,
@@ -382,8 +387,8 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		}
 		resolved.input.Dehydrate = dehydrateText
 	}
-	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
-	resolved.input.Password = t.password
+	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), password)
+	resolved.input.Password = password
 	resolved.input.CurrentPassword = t.currentPassword
 
 	return component, []bind.Input{resolved.input}, err
@@ -398,9 +403,9 @@ func (t *TextInput) check(column bind.Field) error {
 		return fmt.Errorf("the %s field is a number, which Password can't mask: use it on a text column", column.Column)
 	case numeric && len(t.textOnly) > 0:
 		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
-	case t.revealable && !t.password:
+	case t.revealable && !t.password && !isSecret(column.Type):
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
-	case t.currentPassword && !t.password:
+	case t.currentPassword && !t.password && !isSecret(column.Type):
 		return fmt.Errorf("the %s field takes the current password without masking it: call Password", column.Column)
 	case !isNumber(column.Type) && len(t.numbersOnly) > 0:
 		return fmt.Errorf("the %s field is text, which %s compares as a number: use it on a number's column", column.Column, strings.Join(t.numbersOnly, " and "))

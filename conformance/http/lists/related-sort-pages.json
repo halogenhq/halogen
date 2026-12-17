@@ -1,0 +1,163 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list sorted by a related record's column keeps one order over its pages, whose ties go by ID in the sort's direction: the 60 posts by their author's name, 15 of each author, on the second page, on the fifth, which a list reads from its end, and on a page past the last, which shows the last. A contributor's pages hold their own posts alone, and another title's list its own.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "user__name", "page": "2" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 41, "user__name": "An Pham", "$etc": true },
+                            { "id": 45, "user__name": "An Pham", "$etc": true },
+                            { "id": 49, "user__name": "An Pham", "$etc": true },
+                            { "id": 53, "user__name": "An Pham", "$etc": true },
+                            { "id": 57, "user__name": "An Pham", "$etc": true },
+                            { "id": 2, "user__name": "Bao Le", "$etc": true },
+                            { "id": 6, "user__name": "Bao Le", "$etc": true },
+                            { "id": 10, "user__name": "Bao Le", "$etc": true },
+                            { "id": 14, "user__name": "Bao Le", "$etc": true },
+                            { "id": 18, "user__name": "Bao Le", "$etc": true }
+                        ],
+                        "current_page": 2,
+                        "last_page": 6,
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "user__name", "page": "5" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 44, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 48, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 52, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 56, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 60, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 3, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 7, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 11, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 15, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 19, "user__name": "Minh Nguyen", "$etc": true }
+                        ],
+                        "current_page": 5,
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "user__name", "page": "99" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 23, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 27, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 31, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 35, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 39, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 43, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 47, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 51, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 55, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 59, "user__name": "Minh Nguyen", "$etc": true }
+                        ],
+                        "current_page": 6,
+                        "from": 51,
+                        "to": 60,
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "-user__name", "page": "2" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 19, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 15, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 11, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 7, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 3, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 60, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 56, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 52, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 48, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 44, "user__name": "Linh Tran", "$etc": true }
+                        ],
+                        "current_page": 2,
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "sort": "user__name", "page": "2" }, "persona": "contributor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 42, "user__name": "Bao Le", "$etc": true },
+                            { "id": 46, "user__name": "Bao Le", "$etc": true },
+                            { "id": 50, "user__name": "Bao Le", "$etc": true },
+                            { "id": 54, "user__name": "Bao Le", "$etc": true },
+                            { "id": 58, "user__name": "Bao Le", "$etc": true }
+                        ],
+                        "current_page": 2,
+                        "last_page": 2,
+                        "total": 15,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/posts", "query": { "sort": "user__name" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 62, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 64, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 66, "user__name": "Linh Tran", "$etc": true },
+                            { "id": 61, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 63, "user__name": "Minh Nguyen", "$etc": true },
+                            { "id": 65, "user__name": "Minh Nguyen", "$etc": true }
+                        ],
+                        "total": 6,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
