@@ -219,3 +219,52 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
 		AssertStatus(http.StatusSeeOther)
 }
+
+func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, contributor := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleContributor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}),
+		halogentest.TextReply("Done."),
+		halogentest.CallReply("show-screen", map[string]any{"title": "Notes", "parts": []any{map[string]any{"type": "text", "text": "Mine."}}}),
+		halogentest.TextReply("Done."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	save := func(answer *halogentest.AssistantAnswer, shared bool) {
+		t.Helper()
+		for _, part := range answer.Message.Parts {
+			if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+				source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": part.Tool.ToolCallID}
+				client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": shared, "pinned": true}).
+					AssertStatus(http.StatusSeeOther)
+			}
+		}
+	}
+	save(staff.Send("The desk").AssertText("Done."), true)
+	save(staff.Send("My notes").AssertText("Done."), false)
+
+	pinned := func(user *models.User) []string {
+		t.Helper()
+		var titles []string
+		for _, group := range client.ActingAs(user).Get(forgeAssistant).AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
+			for _, item := range group.Items {
+				if item.Label == "Screens" {
+					for _, child := range item.Children {
+						titles = append(titles, child.Label)
+					}
+					return titles
+				}
+			}
+		}
+		t.Fatal("the sidebar has no Screens")
+
+		return nil
+	}
+	if got := pinned(editor); !slices.Equal(got, []string{"Desk", "Notes"}) {
+		t.Errorf("the editor's sidebar pins %v", got)
+	}
+	if got := pinned(contributor); !slices.Equal(got, []string{"Desk"}) {
+		t.Errorf("the contributor's sidebar pins %v, not the shared Desk alone", got)
+	}
+}
