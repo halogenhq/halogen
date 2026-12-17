@@ -21,7 +21,7 @@ use halogen::{
 };
 use laravel::auth::Access;
 use laravel::testing::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub mod support;
@@ -194,15 +194,23 @@ impl Widget for Found {
     }
 }
 
+/// The help desk's last reply to the reader.
+#[derive(Clone, Serialize, Deserialize, halogen::Input)]
+pub struct Reply {
+    text: String,
+}
+
 /// What the help desk wrote to the reader, on a page of the ticket.
 #[halogen::page(resource = TicketResource, slug = "replies", title = "Replies", policy = TicketPolicy::view)]
 impl halogen::RecordPage for RepliesPage {
-    fn components(form: Form<()>) -> Form<()> {
-        form
+    fn components(form: Form<Reply>) -> Form<Reply> {
+        form.components((TextEntry::new(Reply::text),))
     }
 
-    async fn mount(_user: &User, _ticket: &Ticket) -> laravel::Result<()> {
-        Ok(())
+    async fn mount(_user: &User, ticket: &Ticket) -> laravel::Result<Reply> {
+        Ok(Reply {
+            text: format!("We look into {}.", ticket.reference),
+        })
     }
 }
 
@@ -535,10 +543,12 @@ async fn a_record_has_its_title_and_the_pages_of_its_sub_navigation(app: Applica
         .assert_halogen();
     view.equals("record.$title", "Ticket T-1")
         .equals("subNavigation.1.label", "Replies");
-    app.get("/admin/tickets/T-1/replies")
+    app.halogen()
+        .record_page::<RepliesPage>("T-1")
         .acting_as(&EDITOR)
         .await
-        .assert_ok();
+        .assert_ok()
+        .assert_see("We look into T-1.");
 }
 
 #[laravel::test(app = create)]
@@ -667,6 +677,7 @@ async fn a_registration_in_a_cluster_serves_its_pages_under_the_clusters_path(ap
         .component("Halogen/Resources/Index");
     let delete = app
         .post("/admin/support/filed-tickets/T-2/actions/delete")
+        .json(json!({}))
         .acting_as(&EDITOR)
         .await;
     delete.assert_redirect_to("/admin/support/filed-tickets");
