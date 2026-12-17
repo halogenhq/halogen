@@ -174,7 +174,7 @@ func TestASharedFormsFeeNeverReachesTheProvider(t *testing.T) {
 	)
 
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).
-		ShareForm("posts", "", map[string]any{"title": "A draft about Zig", "fee": 777_777}).
+		ShareForm("posts", "5", map[string]any{"title": "A draft about Zig", "fee": 777_777}).
 		Send("What is this draft?").
 		AssertToolCalled("get-shared-context")
 
