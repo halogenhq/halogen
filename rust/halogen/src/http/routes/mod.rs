@@ -1,3 +1,6 @@
+mod assistant;
+mod screens;
+
 use std::any::TypeId;
 use std::sync::Arc;
 
@@ -271,6 +274,8 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             .is_some_and(|mcp| mcp.has_dynamic_client_registration),
     };
     let has_saved_views = panel.features.saved_views.is_some();
+    let has_assistant = panel.ai.assistant.is_some();
+    let has_screens = has_assistant && panel.ai.screens.is_some();
     let has_locales = !panel.localization.translator.offered().is_empty();
     let has_global_search = panel.global_search_schema().is_some();
     let has_activity_page = panel
@@ -506,6 +511,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
                     account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
                     guarded(route, panel_gate(), |route| {
+                        if has_assistant {
+                            assistant::routes(route);
+                        }
+                        if has_screens {
+                            screens::routes(route);
+                        }
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
                         }

@@ -19,11 +19,14 @@ import (
 
 // panelAI is what the panel opens to programs that act as its users, and the credentials that they bring.
 type panelAI struct {
-	tokens   *ai.AccessTokens
-	declared *ai.OAuthServer
-	oauth    *oauth.Server
-	mcp      *bind.MCP
-	api      *bind.API
+	assistant     *bind.Assistant
+	conversations ConversationStore
+	screens       ScreenStore
+	tokens        *ai.AccessTokens
+	declared      *ai.OAuthServer
+	oauth         *oauth.Server
+	mcp           *bind.MCP
+	api           *bind.API
 	// The panel's own actions, which no menu and no page shows.
 	actions []PanelAction
 
@@ -77,6 +80,46 @@ type PanelAction interface {
 // it adds one twice.
 func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
 	p.engine.ai.actions = append(p.engine.ai.actions, actions...)
+
+	return p
+}
+
+// AssistantSettings is the settings of a panel's assistant, which
+// assistant.New returns.
+type AssistantSettings interface {
+	BindAssistant() bind.Assistant
+}
+
+// Assistant turns the panel's assistant on, with settings' settings, for the
+// users whom it admits. It acts as the signed-in user, through the panel's
+// own reads, writes and actions, under each resource's AI function and its
+// policies, and asks before each write. Only the host turns it on: a plugin
+// that does fails the boot. The panel fails to boot without Conversations.
+func (p *Panel[U]) Assistant(settings AssistantSettings) *Panel[U] {
+	p.engine.checks.sets("Assistant")
+	p.engine.checks.hostOnly("Assistant")
+	p.engine.ai.assistant = nil
+	if settings = storeOrNone(settings); settings != nil {
+		p.engine.ai.assistant = new(settings.BindAssistant())
+	}
+
+	return p
+}
+
+// Conversations keeps the users' conversations with the panel's assistant in
+// store.
+func (p *Panel[U]) Conversations(store ConversationStore) *Panel[U] {
+	p.engine.checks.sets("Conversations")
+	p.engine.ai.conversations = storeOrNone(store)
+
+	return p
+}
+
+// Screens keeps the screens that the panel's assistant composed and the
+// users saved in store. The panel fails to boot without an assistant.
+func (p *Panel[U]) Screens(store ScreenStore) *Panel[U] {
+	p.engine.checks.sets("Screens")
+	p.engine.ai.screens = storeOrNone(store)
 
 	return p
 }
@@ -329,6 +372,7 @@ func (p *panel) aiProblems() []error {
 	problem := func(format string, values ...any) {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: "+format, append([]any{p.id}, values...)...))
 	}
+	problems = append(problems, p.assistantProblems()...)
 	if p.ai.mcp != nil && p.ai.tokens == nil && p.ai.oauth == nil {
 		problem(`its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}

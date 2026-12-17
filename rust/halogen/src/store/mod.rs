@@ -30,6 +30,8 @@
 //! | [`CollaborationDraftStore`] | `CollaborationDraftStore` | `collaboration_drafts::<S>()` |
 //! | [`SavedViewStore`] | `SavedViewStore`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
 //! | [`AccessTokenStore`] | `AccessTokenStore`, `#[access_token(user = User)]` | `access_tokens::<S>()` |
+//! | [`ConversationStore`] | `ConversationStore`, `#[conversation(user = User)]` | `conversations::<S>()` |
+//! | [`ScreenStore`] | `ScreenStore`, `#[screen(user = User)]` | `screens::<S>()` |
 //! | [`OauthStore`] and [`EnterpriseIdentityStore`] | `OauthStore`, `#[oauth(user = User)]` | `oauth::<S>()` |
 //!
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
@@ -47,10 +49,12 @@ pub use crate::activity_log::store::ActivityLogStore;
 pub use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
 pub use crate::ai::oauth::store::OauthStore;
 pub use crate::ai::tokens::AccessTokenStore;
+pub use crate::assistant::ConversationStore;
 pub use crate::collaboration::drafts::CollaborationDraftStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
 pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;
+pub use crate::screens::ScreenStore;
 
 use crate::form::FormData;
 use crate::table::{Row, SourceOffer, TableSource, TableSpec};

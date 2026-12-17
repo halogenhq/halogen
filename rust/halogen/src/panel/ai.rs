@@ -11,12 +11,17 @@ use crate::action::{ActionResult, AnyPanelAction, PanelAction};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
+use crate::assistant::{Assistant, ConversationStore, Conversations};
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
+use crate::screens::{ScreenStore, Screens};
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
+    pub(crate) assistant: Option<Assistant<U>>,
+    pub(crate) conversations: Option<Conversations>,
+    pub(crate) screens: Option<Screens>,
     pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) mcp: Option<Mcp>,
     pub(crate) oauth: Option<Oauth<U>>,
@@ -27,6 +32,9 @@ pub(crate) struct Ai<U> {
 impl<U> Default for Ai<U> {
     fn default() -> Self {
         Self {
+            assistant: None,
+            conversations: None,
+            screens: None,
             access_tokens: None,
             mcp: None,
             oauth: None,
@@ -39,6 +47,9 @@ impl<U> Default for Ai<U> {
 impl<U> Clone for Ai<U> {
     fn clone(&self) -> Self {
         Self {
+            assistant: self.assistant.clone(),
+            conversations: self.conversations.clone(),
+            screens: self.screens.clone(),
             access_tokens: self.access_tokens.clone(),
             mcp: self.mcp.clone(),
             oauth: self.oauth.clone(),
@@ -84,6 +95,37 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn api(mut self, api: Api) -> Self {
         self.checks.sets("api");
         self.ai.api = Some(api);
+        self
+    }
+
+    /// Turns the panel's assistant on, with `assistant`'s settings, for the users whom it admits. It
+    /// acts as the signed-in user, through the panel's own reads, writes and actions, under each
+    /// resource's [`fn ai`](crate::ai::AiAccess) and its policies, and asks before each write. Only
+    /// the host turns it on: a plugin that does fails the boot.
+    ///
+    /// The panel fails to boot without [`conversations`](Self::conversations).
+    pub fn assistant(mut self, assistant: Assistant<U>) -> Self {
+        self.checks.sets("assistant");
+        self.checks.host_only("assistant");
+        self.ai.assistant = Some(assistant);
+        self
+    }
+
+    /// Keeps the users' conversations with the [`assistant`](Self::assistant) in the tables of the
+    /// model `S`, which `#[derive(halogen::ConversationStore)]` declares and `halogen:install
+    /// --assistant` writes.
+    pub fn conversations<S: ConversationStore<U> + laravel::model::Model>(mut self) -> Self {
+        self.checks.sets("conversations");
+        self.ai.conversations = Some(crate::assistant::of::<S, U>());
+        self
+    }
+
+    /// Keeps the screens that the [`assistant`](Self::assistant) composed and the users saved, in the
+    /// table of the model `S`, which `#[derive(halogen::ScreenStore)]` declares and `halogen:install
+    /// --assistant` writes. The panel fails to boot without an assistant.
+    pub fn screens<S: ScreenStore<U> + laravel::model::Model>(mut self) -> Self {
+        self.checks.sets("screens");
+        self.ai.screens = Some(crate::screens::of::<S, U>());
         self
     }
 
@@ -190,9 +232,33 @@ impl<U: PanelUser> OpenAction<'_, U> {
 
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems = mcp_problems(panel);
+    problems.extend(assistant_problems(panel));
     problems.extend(api_problems(panel));
     problems.extend(unopened_actions(panel));
     problems.extend(identity_provider_problem(panel, config));
+    problems
+}
+
+fn assistant_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    match &panel.ai.assistant {
+        Some(assistant) => {
+            problems.extend(assistant.problems());
+            if panel.ai.conversations.is_none() {
+                problems.push(
+                    "its assistant keeps each user's conversations, and the panel keeps none: add \
+                     `.conversations::<S>()`, with the model that `halogen:install --assistant` writes"
+                        .to_owned(),
+                );
+            }
+        }
+        None if panel.ai.screens.is_some() => problems.push(
+            "it keeps the screens that its assistant composes, and has no assistant: add `.assistant(Assistant::new())`, \
+             or drop `.screens::<S>()`"
+                .to_owned(),
+        ),
+        None => {}
+    }
     problems
 }
 

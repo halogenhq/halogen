@@ -1,0 +1,70 @@
+package halogen
+
+import (
+	"fmt"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// The most suggestions that an empty conversation shows.
+const maxSuggestions = 6
+
+func (p *panel) assistantProblems() []error {
+	var problems []error
+	problem := func(format string, values ...any) {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: "+format, append([]any{p.id}, values...)...))
+	}
+	settings := p.ai.assistant
+	switch {
+	case settings == nil && p.ai.screens != nil:
+		problem("it keeps the screens that its assistant composes, and has no assistant: add Assistant(assistant.New()), or drop Screens")
+	case settings == nil:
+		return nil
+	}
+	if p.ai.conversations == nil {
+		problem("its assistant keeps each user's conversations, and the panel keeps none: add Conversations, with the tables that halogen:install --assistant writes")
+	}
+	if len(settings.Suggestions) > maxSuggestions {
+		problem("its assistant offers %d suggestions, and an empty conversation shows %d at most: keep the questions that matter most", len(settings.Suggestions), maxSuggestions)
+	}
+	if users := p.users.Type(); settings.User != nil && settings.User != users {
+		problem("its assistant's VisibleFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.User, users)
+	}
+
+	return problems
+}
+
+// assistantProp is what the pages tell a user who may open the assistant, whose conversations answer under path, the
+// panel's or its tenant's. An ability that fails hides it, and is reported.
+func (p *panel) assistantProp(r *web.Request, path string) *schema.AssistantPanel {
+	settings := p.ai.assistant
+	if settings == nil {
+		return nil
+	}
+	if settings.VisibleFor != nil {
+		if err := settings.VisibleFor(r); err != nil {
+			if web.StatusOf(err) >= 500 {
+				r.Report(err)
+			}
+			return nil
+		}
+	}
+	shown := &schema.AssistantPanel{ConversationsURL: path + "/assistant/conversations"}
+	if p.ai.screens != nil {
+		shown.ScreensURL = new(path + "/screens")
+	}
+	if settings.Description != nil {
+		shown.Description = new(settings.Description.Message(r))
+	}
+	for _, suggestion := range settings.Suggestions {
+		shown.Suggestions = append(shown.Suggestions, suggestion.Message(r))
+	}
+	if len(settings.KeyBindings) > 0 {
+		shown.KeyBindings = new(strings.Join(settings.KeyBindings, " "))
+	}
+
+	return shown
+}

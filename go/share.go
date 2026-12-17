@@ -427,6 +427,9 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 	if palette := p.paletteOptions(); member && base != "" && palette != nil {
 		panel["globalSearch"] = palette
 	}
+	if shown := p.assistantProp(r, path); member && base != "" && shown != nil {
+		panel["assistant"] = shown
+	}
 
 	return panel
 }

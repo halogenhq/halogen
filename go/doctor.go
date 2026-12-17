@@ -132,6 +132,12 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	if p.savedViews != nil {
 		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
 	}
+	if p.ai.conversations != nil {
+		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in")...)
+	}
+	if p.ai.screens != nil {
+		findings = append(findings, tableFinding(ctx, p.ai.screens.HasTable, "screens", "the assistant's saved screens are kept in")...)
+	}
 	findings = append(findings, p.importFindings(ctx)...)
 	if err := probeFilesDisk(ctx, p.files()); err != nil {
 		findings = append(findings, failedFinding(ctx, fmt.Sprintf("The panel's files disk `%s` can't be written to", cmp.Or(p.filesDisk, cfg.Filesystems.Default)), err))

@@ -1,0 +1,66 @@
+// Package assistant declares a panel's assistant: an AI that acts as the
+// signed-in user, through the panel's own reads, writes and actions, and asks
+// before each write.
+package assistant
+
+import (
+	"reflect"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
+)
+
+// Assistant is the settings of a panel's assistant, which Panel.Assistant
+// takes.
+type Assistant struct {
+	settings bind.Assistant
+}
+
+// New returns an assistant that every user whom the panel admits may open,
+// with mod+j as its shortcut:
+//
+//	panel.Conversations(store).Assistant(assistant.New().VisibleFor(policies.UseAssistant))
+func New() *Assistant {
+	return &Assistant{bind.Assistant{KeyBindings: []string{"mod+j"}}}
+}
+
+// VisibleFor opens the assistant to the users whom the ability that ability
+// returns allows, as VisibleFor(policies.UseAssistant).
+func (a *Assistant) VisibleFor[U any](ability func() auth.Ability[U]) *Assistant {
+	a.settings.VisibleFor, a.settings.User = users.CheckOf(ability), reflect.TypeFor[U]()
+
+	return a
+}
+
+// Description sets the line under the heading of an empty conversation.
+func (a *Assistant) Description[W i18n.Words](words W) *Assistant {
+	label := i18n.LabelOf(words)
+	a.settings.Description = &label
+
+	return a
+}
+
+// Suggestions sets the questions that an empty conversation offers to start
+// with, six at most.
+func (a *Assistant) Suggestions[W i18n.Words](suggestions ...W) *Assistant {
+	a.settings.Suggestions = nil
+	for _, suggestion := range suggestions {
+		a.settings.Suggestions = append(a.settings.Suggestions, i18n.LabelOf(suggestion))
+	}
+
+	return a
+}
+
+// KeyBindings sets the shortcuts that open the assistant, in place of mod+j,
+// as UI SDK takes them.
+func (a *Assistant) KeyBindings(bindings ...string) *Assistant {
+	a.settings.KeyBindings = bindings
+
+	return a
+}
+
+// BindAssistant returns the settings as the panel reads them.
+func (a *Assistant) BindAssistant() bind.Assistant { return a.settings }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{ActivityChange, Notification, ScreenView};
+use crate::{ActivityChange, KeyBinding, Notification, ScreenView};
 
 /// The panel's assistant, as every page of a user who may open it shares it.
 #[serde_with::skip_serializing_none]
@@ -18,7 +18,12 @@ pub struct AssistantPanel {
     pub description: Option<String>,
     /// The keyboard shortcuts that open the assistant, in one string, each apart by a space, as UI
     /// SDK takes them: `mod+j`.
-    pub key_bindings: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "crate::components::key_binding::spaced"
+    )]
+    pub key_bindings: Vec<KeyBinding>,
     /// The page that lists the saved screens, in a panel that keeps them.
     pub screens_url: Option<String>,
     /// The questions to start with, as the user would ask them.
