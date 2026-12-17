@@ -281,3 +281,16 @@ func TestADeletedMeetupLeavesNoAssignmentBehind(t *testing.T) {
 		t.Errorf("%d assignments of the deleted meetup are left: %v", left, err)
 	}
 }
+
+func TestAFieldRefusesAModelWithoutAnIntegerKey(t *testing.T) {
+	type guide struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if problems := tags.OfType[guide]("topic").Problems(); len(problems) != 1 {
+		t.Errorf("a field over a text key boots with %v", problems)
+	}
+	if problems := topics().Problems(); len(problems) != 0 {
+		t.Errorf("a field over an integer key fails with %v", problems)
+	}
+}

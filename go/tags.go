@@ -139,6 +139,20 @@ func pivotsOf() spatie.SQLPivots {
 	}
 }
 
+// Problems refuses a model whose key isn't an integer, which Spatie's
+// taggables can't hold, at the panel's boot.
+func (t *Tags[M]) Problems() []string {
+	field, err := model.KeyField(reflect.TypeFor[M]())
+	if err != nil {
+		return []string{err.Error()}
+	}
+	if field.Type.Kind() >= reflect.Int && field.Type.Kind() <= reflect.Uint64 {
+		return nil
+	}
+
+	return []string{fmt.Sprintf("%s's key is a %s, which Spatie's taggables can't hold: tag a model with an integer key", reflect.TypeFor[M]().Name(), field.Type)}
+}
+
 // The column of M's key, which its db tag names or its field's name gives.
 func keyColumn[M any]() string {
 	field, err := model.KeyField(reflect.TypeFor[M]())
