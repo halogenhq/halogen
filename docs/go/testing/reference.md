@@ -227,14 +227,11 @@ Send the search with `GlobalSearch(browser, base, search)`, then read the answer
 
 ## JSON answers
 
-The helpers that read JSON check it against the contract, as `ActionModal`, the discussions' readers and the form state's answers do. Decode an answer that no helper reads with Laravel's `JSON[T]()`, such as a select's options with `JSON[[]schema.SelectOption]()`, and check it with these functions.
+The helpers that read JSON check it against the contract, as `ActionModal`, the discussions' readers and the form state's answers do. Decode an answer that no helper reads with Laravel's `JSON[T]()`, such as a select's options with `JSON[[]schema.SelectOption]()`, and check it with `Validate`.
 
 | Function | Does |
 |---|---|
 | [`Validate(definition, value)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#Validate) | Reports where `value`, JSON, isn't what the contract's definition describes, such as `Validate("uploads.schema.json#/$defs/UploadToken", []byte(response.Body))` for an upload's token. It returns `nil` when it is |
-| [`ValidatePage(component, props)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ValidatePage), [`ValidatePartialPage(component, props)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ValidatePartialPage) | Reports where the props aren't those of the page whose component this is, or of a partial reload of it |
-| [`PageDefinition(component)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#PageDefinition) | Returns the definition of a page's props, such as `pages.schema.json#/$defs/ResourcesIndexProps` |
-| `DefinitionActionModal`, `DefinitionFlash`, `DefinitionFormActionResult`, `DefinitionFormStatePatch`, `DefinitionHostPageProps`, `DefinitionValidationErrors` | Constants that name the definitions that the readers validate against |
 
 A JSON request's `422`, such as an option form's save or a cell's write, holds its errors by field, which Laravel's `AssertUnprocessable().AssertInvalid(fields...)` reads.
 
@@ -359,16 +356,16 @@ These helpers give a test client a session state, read the codes and links that 
 
 ## HTTP conformance cases
 
-A test of the application runs the shared cases of `conformance/http`. `RunEach` runs each case as a subtest named by its path without `.json`, such as `lists/search`, on an application that the test opens for the case.
+Package [`conformance`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance) of the test kit runs the cases of `conformance/http`, which The Forge and Shop answer in both editions. `RunEach` runs each case as a subtest named by its path without `.json`, such as `lists/search`, on an application that the test opens for the case.
 
 | Function or method | Does |
 |---|---|
-| [`ReadHTTPCases(t, directory)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadHTTPCases) | Reads every case beneath the directory, and checks each against the format's `case.schema.json` |
-| [`Names()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCases.Names), [`Case(t, name)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCases.Case) | The cases' names in order, or one case |
-| [`ReadKnownMissing(t, path)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadKnownMissing) | Reads the cases that the application doesn't pass yet, each with the phase that passes it |
-| [`RunEach(t, names, missing, open)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCases.RunEach) | Runs each case on the client and the [`ActAs`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ActAs) that `open` returns for the case's `env`. A case that `missing` lists is skipped while it fails, and fails once it passes |
-| [`ActAsFirst[U](t, ctx, column)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ActAsFirst) | Signs a persona in as the user with the lowest key whose `column` holds it, past the multi-factor challenge |
-| [`Run(t, client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCase.Run), [`Check(client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCase.Check) | Runs one case and fails at its first difference, or returns that difference as an error |
+| [`ReadHTTPCases(t, directory)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#ReadHTTPCases) | Reads every case beneath the directory, and checks each against the format's `case.schema.json` |
+| [`Names()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#HTTPCases.Names), [`Case(t, name)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#HTTPCases.Case) | The cases' names in order, or one case |
+| [`ReadKnownMissing(t, path)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#ReadKnownMissing) | Reads the cases that the application doesn't pass yet, each with the phase that passes it |
+| [`RunEach(t, names, missing, open)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#HTTPCases.RunEach) | Runs each case on the client and the [`ActAs`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#ActAs) that `open` returns for the case's `env`. A case that `missing` lists is skipped while it fails, and fails once it passes |
+| [`ActAsFirst[U](t, ctx, column)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#ActAsFirst) | Signs a persona in as the user with the lowest key whose `column` holds it, past the multi-factor challenge |
+| [`Run(t, client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#HTTPCase.Run), [`Check(client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#HTTPCase.Check) | Runs one case and fails at its first difference, or returns that difference as an error |
 
 Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, `$absent` a key that isn't there, and `{ "$contains": [..] }` a list that holds an item for each of its own. `{ "$capture": "token" }` in a JSON body or for a header keeps a text, which a later step sends as `{token}` in its path, a header or its JSON body. A step's response accepts a difference on purpose in its `go` field, with a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
 
@@ -381,7 +378,7 @@ Each persona keeps its own cookies between steps. Expected objects match exactly
 | [`NewDevMCP(t, client)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#NewDevMCP) | Opens the application's server |
 | [`ToolNames()`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#DevMCP.ToolNames) | The tools that it lists: none where `APP_ENV` is neither `local` nor `testing` |
 | [`Call(name, arguments)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#DevMCP.Call) | Calls a tool with a map, and returns its answer as `jsontext.Value` or the error that it tells the agent. It fails the test when the server has no such tool, or the answer isn't what the tool says of it |
-| [`AssertCases[U](t, path, column)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#DevMCP.AssertCases) | Runs the cases of a file such as `conformance/dev-mcp/cases.json`, each persona being the user with the lowest key whose `column` holds it |
+| [`conformance.AssertDevMCPCases[U](t, client, path, column)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest/conformance#AssertDevMCPCases) | Runs the cases of a file such as `conformance/dev-mcp/cases.json`, each persona being the user with the lowest key whose `column` holds it |
 
 ## The test packages [#the-prelude]
 

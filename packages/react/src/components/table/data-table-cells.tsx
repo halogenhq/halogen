@@ -10,9 +10,8 @@ import {
     isPanelUrl,
     sameJson,
 } from '@halogenhq/core';
-import { isEditableColumn, type RowTarget } from '@halogenhq/core/table';
+import { isEditableColumn, type RowTarget, type Selection } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
-import { Subscribe } from '@tanstack/react-table';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
@@ -22,7 +21,7 @@ import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox } from '@/components/ui/checkbox';
-import { isNoneSelected, isSelected, type SelectionTable } from '@/hooks/use-bulk-selection';
+import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -68,13 +67,11 @@ type ColumnAction = { label: string; run: (trigger: HTMLElement) => void };
 
 // What every row shares, which stays as it is while a visit changes the records alone.
 export type RowsContextValue = {
-    // The selected rows, for what shows them to subscribe to.
-    selection: SelectionTable['atoms']['rowSelection'];
+    // For what shows it to follow.
+    selection: Selection;
     // With `range`, the rows from the one clicked last to `key`, as a shift-click selects them.
     selectRow: (key: string, selected: boolean, range: boolean) => void;
-    toggleRow: (key: string) => void;
-    // `null` where the user chooses a single row.
-    selectPage: ((selected: boolean) => void) | null;
+    choosesOne: boolean;
     // Best first (see `rowLinkColumns`).
     linkColumns: string[];
     title: string | undefined;
@@ -107,9 +104,9 @@ export const RowsContext = createContext<RowsContextValue | null>(null);
 export function WithSelected({ children }: { children: (selected: SelectedRecords) => ReactNode }) {
     const { selection } = use(RowsContext)!;
     return (
-        <Subscribe source={selection} selector={isNoneSelected}>
-            {(isEmpty) => children({ isEmpty, keys: () => Object.keys(selection.get()) })}
-        </Subscribe>
+        <WithSnapshot source={selection} select={({ keys }) => keys.size === 0}>
+            {(isEmpty) => children({ isEmpty, keys: () => [...selection.getSnapshot().keys] })}
+        </WithSnapshot>
     );
 }
 
@@ -205,23 +202,18 @@ export function ExpandCell() {
 // The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
 // the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
 // With `id`, a label of its own names it.
-export function SelectPageCheckbox({ table, id }: { table: SelectionTable; id?: string }) {
+export function SelectPageCheckbox({ id }: { id?: string }) {
     const t = useTranslator();
-    const { selectPage } = use(RowsContext)!;
-    if (!selectPage) return <span className="sr-only">{t('table.selection.select_row')}</span>;
+    const { selection, choosesOne } = use(RowsContext)!;
+    if (choosesOne) return <span className="sr-only">{t('table.selection.select_row')}</span>;
     return (
-        <Subscribe
-            source={table.atoms.rowSelection}
-            selector={() =>
-                table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && ('indeterminate' as const))
-            }
-        >
-            {(checked) => (
+        <WithSnapshot source={selection} select={({ page }) => page}>
+            {(page) => (
                 <CheckboxRoot
                     id={id}
                     aria-label={id ? undefined : t('table.selection.select_page')}
-                    checked={checked}
-                    onCheckedChange={(next) => selectPage(next === true)}
+                    checked={page === 'some' ? 'indeterminate' : page === 'all'}
+                    onCheckedChange={(next) => selection.togglePage(next === true)}
                     className={cn(
                         'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
                         fieldSurface,
@@ -239,16 +231,17 @@ export function SelectPageCheckbox({ table, id }: { table: SelectionTable; id?: 
                     </CheckboxIndicator>
                 </CheckboxRoot>
             )}
-        </Subscribe>
+        </WithSnapshot>
     );
 }
 
 export function SelectRowCheckbox() {
     const t = useTranslator();
     const { selection, selectRow } = use(RowsContext)!;
-    const { key } = use(RowContext)!;
+    const { key, canSelect } = use(RowContext)!;
+    if (!canSelect) return null;
     return (
-        <Subscribe source={selection} selector={(selected) => isSelected(selected, key)}>
+        <WithSnapshot source={selection} select={({ keys }) => keys.has(key)}>
             {(checked) => (
                 <Checkbox
                     aria-label={t('table.selection.select_row')}
@@ -257,7 +250,7 @@ export function SelectRowCheckbox() {
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
                 />
             )}
-        </Subscribe>
+        </WithSnapshot>
     );
 }
 

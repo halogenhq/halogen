@@ -322,7 +322,7 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
                 header_widgets,
                 footer_widgets,
                 sub_navigation,
-                mcp,
+                ai,
                 api,
             },
             policy: quote!(::core::option::Option::Some(#policy_call)),

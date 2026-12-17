@@ -183,7 +183,7 @@ Components, pages and elements share one namespace. Registration throws an error
 | `isPanelUrl(url, panelPath)` | Check that a URL leads to a page of the panel at `panelPath`, which an Inertia visit can open |
 | `pathOf(url)` | Read a URL's path and query without its origin |
 | `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
-| `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Identify realtime events |
+| `RECORDS_CHANGED`, `COLLABORATION_UPDATED` | Identify the events of a [record's writes](broadcasts.md) and of a shared document |
 | `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Identify custom element events and name a child slot |
 
 ### The page's messages
@@ -277,6 +277,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | Entry | Purpose |
 |---|---|
 | `./form-session` | Run a form's values, validation, live updates, drafts, autosave, conflicts and save with `createFormSession` |
+| `./realtime` | Connect a panel that broadcasts with `createRealtime`, follow who has a record open with `createRecordPresence`, and merge what others save into its form with `createLiveRecord` |
 | `./grid` | Turn a schema's responsive columns and spans into grid classes with `gridColumns`, `tracks` and `gridItem`, and lay out choices with `choiceLayout` |
 | `./date-time` | Convert a date and time picker's value between the wire and the panel's time zone with `partsOf` and `wireOf`, and list its `steppedTimes` |
 | `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
@@ -287,7 +288,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for column mapping |
-| `./table` | Manage sorting, grouping, searches, pages, selection, queries, saved views, summaries and lazy columns |
+| `./table` | Run a list's selection with `createSelection`, and manage its sorting, grouping, searches, pages, queries, saved views, summaries and lazy columns |
 | `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
 | `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
 | `./tenant-menu` | Search tenants |

@@ -4,9 +4,8 @@
 
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Post, Role};
-use halogen::ai::Scope;
+use halogen::ai::{Scope, Tool};
 use halogen::events::Origin;
-use halogen::mcp::Tool;
 use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use laravel::model::create;

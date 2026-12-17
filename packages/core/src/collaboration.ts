@@ -12,7 +12,7 @@ import type {
     CollaborationUpdate,
     CollaborationUpdated,
 } from './contract.gen';
-import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from './broadcast-events';
 import { requestJson } from './writes';
 
 // Fires again each time the socket reconnects.

@@ -1,0 +1,287 @@
+package halogen
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"slices"
+	"strings"
+	"time"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/pagination"
+	"go.laravel.com/web"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The event of a page's save, whose entry holds the page's path as its resource and no record.
+const pageSaved = "page_saved"
+
+var activityEvents = []string{"created", "updated", "deleted", pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
+
+type timelinePage struct {
+	schema.ActivityPage
+	scroll pagination.ScrollMetadata
+}
+
+func (t timelinePage) ScrollMetadata() pagination.ScrollMetadata { return t.scroll }
+
+// The twenty most recent entries load once the View page asks for them, with a cursor of their own.
+func (p *panel) activityTimeline(r *web.Request, res *resource, key string) *inertia.Prop {
+	record := ActivityRecord{Panel: p.path, Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
+	page := r.PageNamed("activity", 20)
+
+	return inertia.Optional(func(ctx context.Context) (*inertia.Prop, error) {
+		entries, err := p.activity.log.timeline(ctx, record, page)
+		if err != nil {
+			return nil, err
+		}
+		projection, err := res.activityProjection(ctx)
+		if err != nil {
+			return nil, err
+		}
+		shown := timelinePage{scroll: entries.ScrollMetadata()}
+		for _, stored := range entries.Items() {
+			entry, err := p.activityEntry(ctx, stored, projection)
+			if err != nil {
+				return nil, err
+			}
+			shown.Data = append(shown.Data, entry)
+		}
+
+		return inertia.Scroll(shown), nil
+	})
+}
+
+type activityProjection struct {
+	label   string
+	fields  []schema.Component
+	hide    func(schema.ResourceRecord)
+	actions map[string]string
+}
+
+func (r *resource) activityProjection(ctx context.Context) (*activityProjection, error) {
+	declared, hide, err := r.activitySchema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}}
+	pr.collect(declared.Form.Components)
+	pr.labels(declared.Table.RecordActions)
+	pr.labels(declared.Table.ToolbarActions)
+	pr.labels(declared.Table.HeaderActions)
+	return pr, nil
+}
+
+func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjection, error) {
+	form, hide, err := pg.activityForm(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide}
+	pr.collect(form.Components)
+	return pr, nil
+}
+
+func (pr *activityProjection) labels(items []schema.ActionItem) {
+	for _, item := range items {
+		if item.Group != nil {
+			pr.labels(item.Group.Group)
+		} else if item.Action != nil {
+			pr.actions[item.Action.Name] = item.Action.Label
+		}
+	}
+}
+
+func (pr *activityProjection) collect(components []schema.Component) {
+	for _, c := range components {
+		if bind.FieldOf(c) != "" {
+			pr.fields = append(pr.fields, c)
+			continue
+		}
+		var children []schema.Component
+		if json.Unmarshal(c.Props["children"], &children) == nil {
+			pr.collect(children)
+		}
+	}
+}
+
+func (pr *activityProjection) changes(changes []FieldChange) []schema.ActivityChange {
+	old, current := schema.ResourceRecord{}, schema.ResourceRecord{}
+	for _, change := range changes {
+		old[change.Field] = change.Old
+		current[change.Field] = change.New
+	}
+	pr.hide(old)
+	pr.hide(current)
+
+	return activityChanges(pr.fields, old, current)
+}
+
+func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
+	access, err := r.hidingAccess(ctx)
+	if err != nil {
+		return schema.Resource{}, nil, err
+	}
+	// The timeline has no related record to ask its policy about.
+	for _, input := range r.inputs {
+		if !editsRelated(input) {
+			continue
+		}
+		related, err := childResource(ctx, input.Children)
+		if err != nil {
+			return schema.Resource{}, nil, err
+		}
+		lists, err := isAllowed(related.authorizeViewAny(ctx))
+		if err != nil {
+			return schema.Resource{}, nil, err
+		}
+		if !lists {
+			access = access.Without(input.Field.Column)
+		}
+	}
+	declared := r.declared
+	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
+		return schema.Resource{}, nil, err
+	}
+	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
+		return schema.Resource{}, nil, err
+	}
+	added, err := r.additions(ctx)
+	if err != nil {
+		return schema.Resource{}, nil, err
+	}
+	declared.Table.RecordActions = append(declared.Table.RecordActions, added.RecordActions...)
+	declared.Table.ToolbarActions = append(declared.Table.ToolbarActions, added.ToolbarActions...)
+	declared.Table.Columns = slices.Concat(declared.Table.Columns, added.Columns)
+	form, err := bind.Adjust(ctx, r.adjustments, declared.Form)
+	declared.Form = access.Form(form)
+	return declared, access.Hide, err
+}
+
+func (pg *schemaPage) activityForm(ctx context.Context) (schema.Form, func(schema.ResourceRecord), error) {
+	access, err := bind.ResolveAccess(ctx, pg.inputs)
+	if err != nil {
+		return schema.Form{}, nil, err
+	}
+	entries, err := bind.ResolveEntryAccess(ctx, pg.entries)
+	if err != nil {
+		return schema.Form{}, nil, err
+	}
+	access = access.Hiding(entries)
+	form, err := bind.Adjust(ctx, pg.adjustments, pg.declared)
+
+	return access.Form(form), access.Hide, err
+}
+
+func activityChanges(fields []schema.Component, old, current schema.ResourceRecord) []schema.ActivityChange {
+	var shown []schema.ActivityChange
+	for _, c := range fields {
+		name := bind.FieldOf(c)
+		if old[name] == nil || current[name] == nil {
+			continue
+		}
+		if bind.EditsRelated(c) {
+			shown = append(shown, changesOfRelated(c, old[name], current[name])...)
+			continue
+		}
+		var label string
+		if json.Unmarshal(c.Props["label"], &label) != nil {
+			label = name
+		}
+		field := schema.ActivityChange{Field: name, Label: label, Old: old[name], New: current[name], Component: &c}
+		if string(field.Old) == `"[redacted]"` || string(field.New) == `"[redacted]"` {
+			field.Masked = new(true)
+			field.Old, field.New, field.Component = jsontext.Value("null"), jsontext.Value("null"), nil
+		}
+		shown = append(shown, field)
+	}
+	return shown
+}
+
+// The fields of a related record that a save of the form changed, each named after the relationship.
+func changesOfRelated(layout schema.Component, old, current jsontext.Value) []schema.ActivityChange {
+	var relationship schema.LayoutRelationship
+	var children []schema.Component
+	was, is := schema.ResourceRecord{}, schema.ResourceRecord{}
+	if json.Unmarshal(layout.Props["relationship"], &relationship) != nil || json.Unmarshal(layout.Props["children"], &children) != nil ||
+		json.Unmarshal(old, &was) != nil || json.Unmarshal(current, &is) != nil {
+		return nil
+	}
+	related := &activityProjection{}
+	related.collect(children)
+	if was == nil {
+		was = schema.ResourceRecord{}
+	}
+	for _, field := range related.fields {
+		if name := bind.FieldOf(field); was[name] == nil {
+			was[name] = jsontext.Value("null")
+		}
+	}
+	var changed []schema.ActivityChange
+	for _, change := range activityChanges(related.fields, was, is) {
+		if bytes.Equal(change.Old, change.New) {
+			continue
+		}
+		change.Field = relationship.Name + "." + change.Field
+		change.Label = relationship.Label + ": " + change.Label
+		changed = append(changed, change)
+	}
+
+	return changed
+}
+
+// A client shows by its name, never its token.
+func activityOrigin(origin Origin) *schema.ActivityOrigin {
+	if !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant}, origin.Kind) {
+		return nil
+	}
+
+	return &schema.ActivityOrigin{Kind: origin.Kind, Client: optional.Of(origin.Client), Conversation: optional.Of(origin.Conversation)}
+}
+
+func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection) (schema.ActivityEntry, error) {
+	e := schema.ActivityEntry{ID: stored.id, Event: stored.Event, Origin: activityOrigin(stored.Origin), Resource: optional.Of(stored.Resource), RecordKey: optional.Of(stored.RecordKey), CreatedAt: stored.createdAt.UTC().Format(time.RFC3339Nano)}
+	if stored.user != nil {
+		actor, err := p.panelUser(stored.user)
+		if err != nil {
+			return e, err
+		}
+		e.Actor = &actor
+	}
+	if pr != nil && (stored.RecordKey != "" || stored.Event == pageSaved) {
+		e.ResourceLabel = &pr.label
+		e.Changes = pr.changes(stored.Changes)
+	}
+	switch {
+	case slices.Contains(activityEvents[:3], stored.Event):
+		e.Kind = schema.ActivityKind(stored.Event)
+		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+	case stored.Event == pageSaved:
+		e.Kind = schema.ActivityKindUpdated
+		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+	case stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event):
+		e.Kind = schema.ActivityKindSecurity
+		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
+		for _, d := range stored.Changes {
+			e.Changes = append(e.Changes, schema.ActivityChange{Field: d.Field, Label: p.trans(ctx, "activity.detail."+d.Field, nil), Old: jsontext.Value("null"), New: d.New})
+		}
+	default:
+		e.Kind = schema.ActivityKindAction
+		if pr != nil {
+			e.Label = pr.actions[stored.Event]
+		}
+		if e.Label == "" {
+			e.Label = bind.Field{Column: strings.ReplaceAll(stored.Event, "-", "_")}.Label()
+		}
+		if stored.Batch != "" {
+			e.Kind = schema.ActivityKindBulkAction
+			e.BatchSize = &stored.batchSize
+		}
+	}
+	return e, nil
+}

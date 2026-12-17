@@ -1,7 +1,7 @@
 use laravel::auth::Access;
 
 use super::{Grant, ResourceScope, Scope};
-use crate::{RecordAbility, Resource};
+use crate::{Exposure, RecordAbility, Resource};
 
 /// What an AI client asks to do with a resource, which [`can`] checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,20 +39,6 @@ impl Operation<'_> {
     }
 }
 
-/// A resource's AI access: what AI clients may do with its records at most, whatever their grant
-/// and the user's policies, which [`can`] asks first.
-///
-/// Closed by default: an implementation that keeps the provided [`allows`](Self::allows) lets AI
-/// clients do nothing with the resource. The resource's own MCP access declaration implements it
-/// with what the resource opens, reads by default and writes and actions one by one, as D49 sets.
-pub trait AiAccess: Send + Sync {
-    /// Whether the resource lets AI clients ask for `operation`. Never, by default.
-    fn allows(&self, operation: &Operation<'_>) -> bool {
-        let _ = operation;
-        false
-    }
-}
-
 /// What [`can`] says of an operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
@@ -81,8 +67,8 @@ impl Decision {
 ///
 /// It checks, in order:
 ///
-/// 1. the resource's AI access, `access`, which keeps a resource closed until it opens the operation
-///    (see [`AiAccess`]);
+/// 1. the resource's AI access, `access`, which keeps a resource closed until its
+///    [`AiAccess`](super::AiAccess) opens the operation;
 /// 2. the grant, which must cover the operation's [`scope`](Operation::scope) on the resource's slug;
 /// 3. the policy method that the panel calls for the same operation: `view_any` to describe, list
 ///    and search, `create` to create, and per record `view`, `update` or `delete`. Without a record,
@@ -100,7 +86,7 @@ pub async fn can<U: Send + Sync + 'static>(
     user: &U,
     grant: &Grant,
     resource: &dyn Resource<U>,
-    access: &dyn AiAccess,
+    access: &Exposure,
     operation: Operation<'_>,
     record: Option<&crate::ErasedRecord<'_>>,
 ) -> laravel::Result<Decision> {
@@ -120,7 +106,7 @@ pub async fn can<U: Send + Sync + 'static>(
     }
 }
 
-fn scoped(grant: &Grant, slug: &str, access: &dyn AiAccess, operation: &Operation<'_>) -> Option<Decision> {
+fn scoped(grant: &Grant, slug: &str, access: &Exposure, operation: &Operation<'_>) -> Option<Decision> {
     if !access.allows(operation) {
         return Some(Decision::Closed);
     }
@@ -140,17 +126,12 @@ fn policy(access: Access) -> Decision {
 mod tests {
     use super::*;
 
-    struct ReadsAndUpdates;
-
-    impl AiAccess for ReadsAndUpdates {
-        fn allows(&self, operation: &Operation<'_>) -> bool {
-            matches!(operation.scope(), Scope::Read) || matches!(operation, Operation::Update)
+    fn reads_and_updates() -> Exposure {
+        Exposure {
+            updates: true,
+            ..Exposure::read()
         }
     }
-
-    struct Undeclared;
-
-    impl AiAccess for Undeclared {}
 
     #[test]
     fn each_operation_needs_its_scope() {
@@ -171,10 +152,10 @@ mod tests {
     }
 
     #[test]
-    fn a_resource_without_an_ai_access_is_closed_whatever_the_grant() {
+    fn a_resource_that_opens_nothing_is_closed_whatever_the_grant() {
         let grant = Grant::new(Scope::ALL);
         assert_eq!(
-            scoped(&grant, "posts", &Undeclared, &Operation::List),
+            scoped(&grant, "posts", &Exposure::none(), &Operation::List),
             Some(Decision::Closed)
         );
     }
@@ -183,26 +164,29 @@ mod tests {
     fn the_resource_s_access_comes_before_the_grant() {
         let grant = Grant::new([Scope::Read]);
         assert_eq!(
-            scoped(&grant, "posts", &ReadsAndUpdates, &Operation::Delete),
+            scoped(&grant, "posts", &reads_and_updates(), &Operation::Delete),
             Some(Decision::Closed),
             "a delete that the resource never opens isn't a scope to step up to"
         );
-        assert_eq!(scoped(&grant, "posts", &ReadsAndUpdates, &Operation::Read), None);
+        assert_eq!(scoped(&grant, "posts", &reads_and_updates(), &Operation::Read), None);
     }
 
     #[test]
     fn a_write_with_a_read_grant_names_the_scope_it_needs() {
         let every = Grant::new([Scope::Read]);
         assert_eq!(
-            scoped(&every, "posts", &ReadsAndUpdates, &Operation::Update),
+            scoped(&every, "posts", &reads_and_updates(), &Operation::Update),
             Some(Decision::InsufficientScope(ResourceScope::every(Scope::Write)))
         );
         let posts = Grant::new([Scope::Read]).only(["posts"]);
         assert_eq!(
-            scoped(&posts, "comments", &ReadsAndUpdates, &Operation::Read),
+            scoped(&posts, "comments", &reads_and_updates(), &Operation::Read),
             Some(Decision::InsufficientScope(ResourceScope::on(Scope::Read, "comments"))),
             "a token narrowed to posts can't read comments"
         );
-        assert_eq!(scoped(&posts, "posts", &ReadsAndUpdates, &Operation::Describe), None);
+        assert_eq!(
+            scoped(&posts, "posts", &reads_and_updates(), &Operation::Describe),
+            None
+        );
     }
 }

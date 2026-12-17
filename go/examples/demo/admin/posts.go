@@ -22,12 +22,12 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
-	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
@@ -102,8 +102,8 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		// the posts, assigns the editor where the model's hooks allow it, and
 		// publishes the ready ones. Writers' fees never reach an AI client,
 		// even an admin's.
-		MCP(func(p *models.Post) *mcp.Access {
-			return mcp.NewReadAccess().
+		AI(func(p *models.Post) *ai.Access {
+			return ai.NewReadAccess().
 				Description("The magazine's articles, from a writer's draft through review to publication.").
 				Update().
 				Action[Publish]().

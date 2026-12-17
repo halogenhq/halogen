@@ -47,7 +47,7 @@ pub mod import;
 #[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
-pub mod mcp;
+mod mcp;
 mod model_column;
 mod model_database;
 mod navigation;

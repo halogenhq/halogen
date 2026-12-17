@@ -32,6 +32,19 @@ type verdict struct {
 	denial error
 }
 
+func scopeOf(operation bind.OperationKind) ai.Scope {
+	switch operation {
+	case bind.OperationCreate, bind.OperationUpdate:
+		return ai.ScopeWrite
+	case bind.OperationDelete:
+		return ai.ScopeDelete
+	case bind.OperationAction, bind.OperationBulkAction:
+		return ai.ScopeActions
+	default:
+		return ai.ScopeRead
+	}
+}
+
 // can is the intersection that D49 sets, which no credential widens: the resource's exposure, then the grant's scope on
 // the resource, then the policy that the panel's pages ask. Without a record, an operation that the panel checks per
 // record asks ViewAny, as the list that leads to those records does, and the record's own check comes once the panel
@@ -41,7 +54,7 @@ func can(r *web.Request, c *caller, res *resource, operation interfaceOperation,
 	if !res.exposures[operation.Interface].Allows(operation.Operation) {
 		return verdict{kind: closed}, nil
 	}
-	scope, slug := operation.Scope(), res.ownSlug()
+	scope, slug := scopeOf(operation.Kind), res.ownSlug()
 	if !c.grant.Allows(scope, slug) {
 		return verdict{kind: insufficientScope, scope: c.grant.Needed(scope, slug)}, nil
 	}

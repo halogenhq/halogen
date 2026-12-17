@@ -2,7 +2,7 @@ package admin
 
 //#region integrations/mcp-server/3
 import (
-	"halogenhq.dev/halogen/mcp"
+	"halogenhq.dev/halogen/ai"
 
 	"shop/admin"
 	"shop/models"
@@ -11,8 +11,8 @@ import (
 // Orders lets an AI client read the orders, ship them and delete one, and
 // keeps their notes to the panel.
 func Orders() *Resource[models.Order] {
-	return admin.Orders().MCP(func(o *models.Order) *mcp.Access {
-		return mcp.NewReadAccess().
+	return admin.Orders().AI(func(o *models.Order) *ai.Access {
+		return ai.NewReadAccess().
 			Delete().
 			Action[admin.MarkAsShipped]().
 			BulkAction[admin.MarkSelectedAsShipped]().

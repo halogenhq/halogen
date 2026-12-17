@@ -60,7 +60,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 
 | Modules | Responsibility |
 |---|---|
-| `contract.gen.ts`, `types.ts`, `realtime.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
+| `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
 | `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md) |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
@@ -73,6 +73,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 |---|---|
 | `./registry` | The host's components, pages, elements, icons and editor extensions |
 | `./form-session`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, its cards, grids, steps and reordering |
+| `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
 | `./chart`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
@@ -202,11 +203,11 @@ A write and a request that only reads the session get a `401` once the session h
 
 ### Realtime
 
-Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33). `lib/realtime.ts` loads after the first paint, in a panel that broadcasts.
+Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33). Core's `createRealtime` holds the one connection, which `lib/realtime.ts` creates and the layout opens after the first paint, in a panel that broadcasts.
 
 - **An event carries keys,** never a record, and the browser reloads the props under its user's policy.
 - **A list** counts the changes and offers Refresh, so that no row moves under the user. One that refreshes by itself reloads.
-- **An edit page** reloads the record alone and merges it field by field (`use-live-record.ts`), and the form's presence channel shares the field that a user is in, never its value.
+- **An edit page** reloads the record alone and merges it field by field (`live-record.ts`), and the form's presence channel shares the field that a user is in, never its value (`record-presence.ts`). `use-live-record.ts` and `use-field-focus.ts` subscribe to them.
 - The events' names are core's, checked against the contract's `BroadcastEvent`.
 
 ## Toasts and shortcuts
@@ -275,7 +276,7 @@ A backend's package carries real files of the frontend, so that a checkout serve
 |---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/internal/lang/en.json` |
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |

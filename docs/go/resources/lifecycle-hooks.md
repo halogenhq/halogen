@@ -61,7 +61,7 @@ Filling the form writes nothing, and the version that a save compares stays the 
 3. It runs the before hook, then writes the record and its relationships.
 4. It runs the after hook and dispatches the record's event. Only a change dispatches `RecordUpdated`.
 
-A delete runs `BeforeDelete`, removes or trashes the record, dispatches `RecordDeleted` and calls `AfterDelete`. Pages, simple modals, built-in actions and import rows share the hooks.
+A delete runs `BeforeDelete`, removes or trashes the record, calls `AfterDelete` and dispatches `RecordDeleted`. Pages, simple modals, built-in actions and import rows share the hooks.
 
 ## Errors and transactions
 

@@ -44,7 +44,7 @@ func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, targe
 			sent[input.Field.Column] = value
 		}
 	}
-	defaults, _, err := startValues(ctx, inputs, submitted, true)
+	defaults, _, err := Form{Inputs: inputs, Operation: schema.OperationCreate}.startValues(ctx, submitted)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -62,8 +62,12 @@ func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, targe
 			continue
 		}
 		own := field.RulesOn(schema.OperationCreate, false)
-		if field.Exists != nil {
-			own = append(own[:len(own):len(own)], field.Exists)
+		rule, err := chosenRule(ctx, field)
+		if err != nil {
+			return nil, nil, err
+		}
+		if rule != nil {
+			own = append(own[:len(own):len(own)], rule)
 		}
 		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
 	}

@@ -14,19 +14,19 @@ use tracing::Instrument;
 
 use super::context::Round;
 use super::tasks;
-use super::tools::{self, Failure, Tool, ToolError};
 use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
-use crate::ai::{AiCaller, ResourceScope};
+use crate::ai::tools::{self, Failure, ToolError};
+use crate::ai::{AiCaller, ResourceScope, Tool};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::panel::AnyPanel;
 
-pub(super) struct Caller<U> {
-    pub(super) ai: AiCaller<U>,
-    pub(super) origin: Origin,
+pub(crate) struct Caller<U> {
+    pub(crate) ai: AiCaller<U>,
+    pub(crate) origin: Origin,
 }
 
-pub(super) struct McpServer<U> {
+pub(crate) struct McpServer<U> {
     info: ServerConfig,
     // rmcp's tasks lack the request's context, so each call runs in it.
     context: Option<Context>,
@@ -36,7 +36,7 @@ pub(super) struct McpServer<U> {
 }
 
 impl<U: PanelUser> McpServer<U> {
-    pub(super) fn new(panel: Arc<AnyPanel<U>>, caller: Caller<U>) -> Self {
+    pub(crate) fn new(panel: Arc<AnyPanel<U>>, caller: Caller<U>) -> Self {
         let brand = panel.brand();
         let mut implementation = Implementation::new("halogen", env!("CARGO_PKG_VERSION"))
             .with_title(brand)
@@ -60,7 +60,7 @@ impl<U: PanelUser> McpServer<U> {
         }
     }
 
-    pub(super) fn step_up(&self) -> Option<ResourceScope> {
+    pub(crate) fn step_up(&self) -> Option<ResourceScope> {
         self.step_up.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
@@ -71,7 +71,7 @@ impl<U: PanelUser> McpServer<U> {
         }
     }
 
-    pub(super) fn call<'a>(&'a self, round: &'a Round) -> tools::Call<'a, U> {
+    pub(crate) fn call<'a>(&'a self, round: &'a Round) -> tools::Call<'a, U> {
         tools::Call {
             panel: &self.panel,
             caller: &self.caller,
@@ -119,7 +119,7 @@ impl<U: PanelUser> McpServer<U> {
         Ok(response)
     }
 
-    pub(super) async fn respond(
+    pub(crate) async fn respond(
         &self,
         result: Result<impl Into<CallToolResponse>, Failure>,
     ) -> Result<CallToolResponse, ErrorData> {

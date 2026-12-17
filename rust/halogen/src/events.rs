@@ -126,7 +126,10 @@ pub enum Origin {
         token: String,
     },
     /// The panel's assistant, for the user who is signed in.
-    Assistant,
+    Assistant {
+        /// The ID of the conversation in which the user approved the write.
+        conversation: String,
+    },
 }
 
 impl Origin {
@@ -430,7 +433,7 @@ impl SecurityEvent for AuthorizationDenied {
             Origin::Panel => ("panel", None),
             Origin::Mcp { client, .. } => ("mcp", Some(client.as_str())),
             Origin::Api { client, .. } => ("api", Some(client.as_str())),
-            Origin::Assistant => ("assistant", None),
+            Origin::Assistant { .. } => ("assistant", None),
         };
         tracing::warn!(
             panel = %self.panel,
@@ -901,8 +904,11 @@ mod tests {
             json!({ "kind": "mcp", "client": "Claude", "token": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
         );
         assert_eq!(
-            serde_json::to_value(Origin::Assistant).unwrap(),
-            json!({ "kind": "assistant" })
+            serde_json::to_value(Origin::Assistant {
+                conversation: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into()
+            })
+            .unwrap(),
+            json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
         );
         assert_eq!(
             serde_json::from_value::<Origin>(json!({ "kind": "panel" })).unwrap(),

@@ -13,13 +13,10 @@ import * as Y from 'yjs';
 import { RichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
-import { connectRealtime } from '@/lib/realtime';
+import { realtime } from '@/lib/realtime';
 import { english } from '@/test/catalog';
 
-vi.mock('@/lib/realtime', async (original) => ({
-    ...(await original<typeof import('@/lib/realtime')>()),
-    connectRealtime: vi.fn(),
-}));
+vi.mock('@/lib/realtime', () => ({ realtime: { connect: vi.fn() } }));
 
 afterEach(() => {
     cleanup();
@@ -81,7 +78,7 @@ function collaborative(
         unsubscribe: vi.fn(),
         connection: { bind: vi.fn(), unbind: vi.fn() },
     };
-    vi.mocked(connectRealtime).mockResolvedValue(client as never);
+    vi.mocked(realtime.connect).mockResolvedValue(client as never);
     const request = vi.fn(async ({ method }: { method: string }) => {
         if (refused) throw new HttpResponseError('Forbidden', { status: 403, data: '', headers: {} });
         return { data: JSON.stringify(method === 'get' ? { update: stored } : { accepted: true }) };
@@ -251,7 +248,7 @@ describe('two editors of one record', () => {
         vi.spyOn(http, 'getClient').mockReturnValue({ request: server.request } as unknown as ReturnType<
             typeof http.getClient
         >);
-        vi.mocked(connectRealtime).mockImplementation(async () => server.client() as never);
+        vi.mocked(realtime.connect).mockImplementation(async () => server.client() as never);
         const field = {
             ...body,
             toolbarButtons: [['blockquote', 'horizontalRule']] as RichEditor['toolbarButtons'],
@@ -313,7 +310,7 @@ describe('a collaborative field in a form that autosaves', () => {
         vi.spyOn(http, 'getClient').mockReturnValue({ request: server.request } as unknown as ReturnType<
             typeof http.getClient
         >);
-        vi.mocked(connectRealtime).mockImplementation(async () => server.client() as never);
+        vi.mocked(realtime.connect).mockImplementation(async () => server.client() as never);
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         const autosaves = () => visit.mock.calls.filter(([url]) => String(url).includes('_autosave=1'));
         const field = {

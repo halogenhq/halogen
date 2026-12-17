@@ -44,8 +44,9 @@ use crate::{Panel, Renderer, csp};
 use crate::{PanelId, PanelUser};
 
 // A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
-// lose those pages to the panel's route.
-pub(crate) const PANEL_SEGMENTS: [&str; 24] = [
+// lose those pages to the panel's route. `assistant` and `screens` are the assistant's, whose routes come in a patch,
+// which can't take a slug that a resource may have.
+pub(crate) const PANEL_SEGMENTS: [&str; 26] = [
     "api",
     "logout",
     "auth",
@@ -70,6 +71,8 @@ pub(crate) const PANEL_SEGMENTS: [&str; 24] = [
     "tenant-menu",
     "csp-reports",
     "ready",
+    "assistant",
+    "screens",
 ];
 
 // No page of a record may take one of them.

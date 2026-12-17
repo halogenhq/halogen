@@ -16,12 +16,9 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
-
-// DefinitionFormStatePatch is the contract's definition of what a live field's hook changed in
-// its form.
-const DefinitionFormStatePatch = "schema.schema.json#/$defs/FormStatePatch"
 
 // FormPage is a page that holds a resource's form, as a test reads it: the create, edit or View
 // page, or the list, which carries the create form and a simple resource's edit modal. Its
@@ -34,7 +31,7 @@ const DefinitionFormStatePatch = "schema.schema.json#/$defs/FormStatePatch"
 //		AssertFormFieldReadOnly("fee")
 type FormPage struct {
 	t     testing.TB
-	page  *page
+	page  *contract.Page
 	url   string
 	props map[string]any
 }
@@ -44,7 +41,7 @@ type FormPage struct {
 // response isn't a page or the contract refuses it.
 func ReadFormPage(t testing.TB, response *webtest.Response) *FormPage {
 	t.Helper()
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		t.Fatalf("%v: the response is a %d", err, response.Status)
 	}
@@ -54,7 +51,7 @@ func ReadFormPage(t testing.TB, response *webtest.Response) *FormPage {
 		at = response.Request.URL.RequestURI()
 		isPartial = response.Request.Header.Get("X-Inertia-Partial-Data") != "" || response.Request.Header.Get("X-Inertia-Partial-Except") != ""
 	}
-	if problems := checkPage(p, isPartial); len(problems) > 0 {
+	if problems := contract.CheckPage(p, isPartial); len(problems) > 0 {
 		t.Fatalf("the page %s at %s:\n%s", p.Component, at, strings.Join(problems, "\n"))
 	}
 	props := map[string]any{}
@@ -205,7 +202,7 @@ func (p *FormPage) AssertHasFormErrors(columns ...string) *FormPage {
 
 func (p *FormPage) components() []any {
 	p.t.Helper()
-	components, ok := dig(p.props, "resource", "form", "components").([]any)
+	components, ok := contract.Dig(p.props, "resource", "form", "components").([]any)
 	if !ok {
 		p.fatal("want a page with a resource's form, but it has no resource.form.components")
 	}
@@ -222,7 +219,7 @@ func (p *FormPage) formErrors() []string {
 func (p *FormPage) state() *formState {
 	p.t.Helper()
 	var operation schema.Operation
-	_, modal := dig(p.props, "recordModal", "record").(map[string]any)
+	_, modal := contract.Dig(p.props, "recordModal", "record").(map[string]any)
 	switch component := p.page.Component; {
 	case component == "Halogen/Resources/Edit", component == "Halogen/Resources/Index" && modal:
 		operation = schema.OperationEdit
@@ -235,7 +232,7 @@ func (p *FormPage) state() *formState {
 	}
 	record, ok := p.props["record"].(map[string]any)
 	if !ok {
-		record, _ = dig(p.props, "recordModal", "record").(map[string]any)
+		record, _ = contract.Dig(p.props, "recordModal", "record").(map[string]any)
 	}
 	state, err := newFormState(p.components(), operation, record)
 	if err != nil {
@@ -822,7 +819,7 @@ func ResourceAt(url string) Resource {
 // [FormPage.AssertHasFormErrors], rather than a 422 with the errors as JSON.
 func (r Resource) SubmittedFrom(t testing.TB, page *webtest.Response) Resource {
 	t.Helper()
-	p, err := readPage(page)
+	p, err := contract.ReadPage(page)
 	if err != nil || page.Request == nil {
 		t.Fatalf("the form's page isn't one that a panel rendered: %v", err)
 	}
@@ -906,12 +903,12 @@ func checkResponse(t testing.TB, response *webtest.Response) {
 	t.Helper()
 	var problems []string
 	switch {
-	case response.Header.Get("X-Inertia") != "" || pageScript.MatchString(response.Body):
-		p, err := readPage(response)
+	case response.Header.Get("X-Inertia") != "" || contract.PageScript.MatchString(response.Body):
+		p, err := contract.ReadPage(response)
 		if err != nil {
 			t.Fatal(err)
 		}
-		problems = checkPage(p, false)
+		problems = contract.CheckPage(p, false)
 	case response.Status == http.StatusUnprocessableEntity && strings.HasPrefix(response.Header.Get("Content-Type"), "application/json"):
 		if err := Validate("errors.schema.json#/$defs/ValidationErrorResponse", []byte(response.Body)); err != nil {
 			problems = append(problems, err.Error())
@@ -1036,7 +1033,7 @@ func (r *FormStateResponse) Patch() schema.FormStatePatch {
 	if r.Response.Status != http.StatusOK {
 		r.t.Fatalf("want the form's new state, but the request failed with %d: %s", r.Response.Status, r.Response.Body)
 	}
-	if err := Validate(DefinitionFormStatePatch, []byte(r.Response.Body)); err != nil {
+	if err := Validate(contract.DefinitionFormStatePatch, []byte(r.Response.Body)); err != nil {
 		r.t.Fatalf("the form's new state: %v", err)
 	}
 	var patch schema.FormStatePatch
@@ -1117,7 +1114,7 @@ func (r *FormActionResponse) Result() schema.FormActionResult {
 	if r.Response.Status != http.StatusOK {
 		r.t.Fatalf("want the action's result, but the request failed with %d: %s", r.Response.Status, r.Response.Body)
 	}
-	if err := Validate(DefinitionFormActionResult, []byte(r.Response.Body)); err != nil {
+	if err := Validate(contract.DefinitionFormActionResult, []byte(r.Response.Body)); err != nil {
 		r.t.Fatalf("the action's result: %v", err)
 	}
 	var result schema.FormActionResult

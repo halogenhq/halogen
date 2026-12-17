@@ -64,9 +64,9 @@ type Resource struct {
 	Parent           string            `json:"parent,omitzero"`
 	RelationManagers []RelationManager `json:"relationManagers"`
 	Policy           []doctor.Policy   `json:"policy"`
-	// MCPAccess and APIAccess are what the panel's MCP server and HTTP API
-	// open of the resource, nil when either opens nothing.
-	MCPAccess *Access `json:"mcpAccess,omitzero"`
+	// AIAccess and APIAccess are what the resource opens to AI and to the
+	// panel's HTTP API, nil when it opens nothing.
+	AIAccess  *Access `json:"aiAccess,omitzero"`
 	APIAccess *Access `json:"apiAccess,omitzero"`
 }
 

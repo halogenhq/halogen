@@ -47,7 +47,7 @@ A resource's replacements apply to its pages, its modals, its editable cells and
 
 Halogen checks the access, the form's lock and the version before it calls your function. Validation, the mutation hooks and the before hooks still run, and a stale save never reaches your function.
 
-After it succeeds, Halogen advances the resource's `Version` column when your function doesn't, dispatches the events and runs the after hooks. A transaction that the write needs covers your code too, so defer the external effects that depend on success until the commit.
+After it succeeds, Halogen advances the resource's `Version` column when your function doesn't, runs the after hooks and dispatches the events. A transaction that the write needs covers your code too, so defer the external effects that depend on success until the commit.
 
 For records that a column ties to a tenant, the record that your function receives holds the current tenant's key. A created record of another tenant, or a save that leaves the record to one, is a `403`.
 

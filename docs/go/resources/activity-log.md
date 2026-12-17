@@ -23,6 +23,8 @@ The command prints the line that adds the migration to `All` in `database/migrat
 
 Deleting a user sets its entries' actor to null. The nullable JSON `origin` stays empty for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values.
 
+The store writes and reads entries, and the panel draws the timeline and the page from them and narrows both to what their reader may see. A log that you keep elsewhere, such as in a search engine, implements `halogen.ActivityLogStore[models.User]`.
+
 ## Register storage and access
 
 Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. This panel lets admins open Activity and keeps entries for a year.
@@ -52,6 +54,18 @@ The log also keeps logins, logouts, password resets, refused authorizations, exp
 The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An AI client's call to the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's to the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
 
 `WithoutActivityLog` leaves a resource's writes, exports, imports and timeline out, or a page's saves. Record the application's work outside the panel yourself.
+
+## Keep a secret out of the log [#keep-a-secret-out]
+
+The log stores what each changed field held, so a secret in a plain text field is in the log for everyone who can read the table. Settings pages often hold one, such as a payment gateway's key.
+
+| To keep out | Do |
+|---|---|
+| The value of a model's column | Leave it out of the model's JSON with `json:"-"`. The log stores `[redacted]`. |
+| The value of a schema page's field | Make the field a `Password()` input. A repeater with one in its items is redacted whole. |
+| Everything about a resource or a page | Call its `WithoutActivityLog`. |
+
+Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from the log's table, and replace the secret.
 
 ## Authorize record history
 
@@ -87,7 +101,7 @@ On a member's record, pass the member to `ActivityURL` in a [URL action](../acti
 
 ## Record background work
 
-The queued `RequestProductIndex` job calls `ActivityLog.Record`, which records an indexing request for the product's ID without field changes. `Record` writes in the context's transaction, if one is open.
+The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product's ID without field changes. `Record` writes in the context's transaction, if one is open.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
@@ -109,7 +123,7 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/tests/orders_test.go#resources/activity-log/9]{meta='title="tests/orders_test.go"'}
 
-`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the first that matches, whose `Origin` is nil for a write from the panel's pages. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
+`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the newest that matches, whose `Origin` is the zero `halogen.Origin` for a write from the panel's pages. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
 
 ## See also
 

@@ -104,10 +104,10 @@ func (a fieldActions) apply(probe *bind.Probe, column string, base *schema.Field
 	return errors.Join(problems...)
 }
 
-// RunState runs run on a form's state on operation's page, values by column
+// BindState runs run on a form's state on operation's page, values by column
 // as the browser holds them, over probe, the form's model, and returns what
 // it changed. A form action runs on it.
-func RunState(ctx context.Context, probe *bind.Probe, operation schema.Operation, values map[string]jsontext.Value, run func(state *State) error) (schema.FormStatePatch, error) {
+func BindState(ctx context.Context, probe *bind.Probe, operation schema.Operation, values map[string]jsontext.Value, run func(state *State) error) (schema.FormStatePatch, error) {
 	state := &State{operation: operation, values: values, probe: probe}
 	if err := run(state); err != nil {
 		return schema.FormStatePatch{}, err

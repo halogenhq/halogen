@@ -4,13 +4,12 @@ import {
     type BulkActionNames,
     type RecordActionState,
     type Records,
-    type RecordVersions,
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
-import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
-import { Fragment, useEffect, useRef } from 'react';
+import { isOfferedOnPage, recordsTotal, selectionCount, type Selection } from '@halogenhq/core/table';
+import { Fragment } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -19,17 +18,14 @@ import { isDestructive, useResourceActions } from '@/components/actions/header-a
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
-import type { BulkSelection } from '@/hooks/use-bulk-selection';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
 type Props = {
-    // The selected records' keys, on every page.
-    selected: string[];
-    isPageSelected: boolean;
-    selection: Pick<BulkSelection, 'allMatching' | 'selectAll' | 'except' | 'clear'>;
+    selection: Selection;
     resource: Resource;
     records: Records;
     query: TableQuery;
@@ -38,8 +34,6 @@ type Props = {
     runner: ActionRunner;
     // By the name of each toolbar action that runs on no record.
     states: Record<string, RecordActionState>;
-    // Of the page's records that a bulk action requiring versions may select.
-    versions: RecordVersions;
     // By the record's route key.
     allowed: BulkActionNames;
     // The page prop of a table that another page embeds, such as a relation manager's, whose rows show an optimistic
@@ -56,8 +50,6 @@ const NO_STATE: RecordActionState = {};
 // sends each selected row's version as its page showed it, so that the server rejects a record changed since; every
 // matching record carries none, so such an action stays disabled while they are all selected.
 export function DataTableBulkBar({
-    selected,
-    isPageSelected,
     selection,
     resource,
     records,
@@ -65,7 +57,6 @@ export function DataTableBulkBar({
     url: embeddedUrl,
     runner,
     states,
-    versions,
     allowed,
     tableProp,
     onDeselected,
@@ -75,14 +66,10 @@ export function DataTableBulkBar({
     const plural = new Intl.PluralRules(panel.locale);
     const base = embeddedUrl ?? listUrl(panel.path, resource);
     const resourceActions = useResourceActions(resource, runner, embeddedUrl);
-    const { allMatching, selectAll, except, clear } = selection;
-    // The versions of the rows of each page the selection went through, which a selection on another page keeps.
-    const seen = useRef<RecordVersions>({});
-    useEffect(() => {
-        Object.assign(seen.current, versions);
-    }, [versions]);
+    const shown = useSnapshot(selection, (snapshot) => snapshot);
+    const { allMatching, except } = shown;
     const total = recordsTotal(records, resource.table.countLimit);
-    const count = selectionCount(allMatching ? { all: true, except } : { keys: selected }, total, selected.length);
+    const count = selectionCount(shown, total);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
         t('table.records', {
@@ -109,17 +96,12 @@ export function DataTableBulkBar({
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
         if (builtinName(action) === 'export') {
-            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: selected, count });
+            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: [...shown.keys], count });
         }
-        const keys = { keys: selected };
-        const chosen = action.requiresVersion
-            ? {
-                  ...keys,
-                  versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))),
-              }
-            : keys;
         const options: RunOptions = {
-            selection: allMatching ? { all: true, except } : chosen,
+            selection: allMatching
+                ? { all: true, except }
+                : { keys: [...shown.keys], ...(action.requiresVersion && { versions: selection.versions() }) },
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
@@ -129,12 +111,12 @@ export function DataTableBulkBar({
                   }),
             onSuccess: () => {
                 if (!action.deselectRecordsAfterCompletion) return;
-                clear();
+                selection.clear();
                 onDeselected();
             },
         };
         if (action.optimistic) {
-            const chosen = (key: string) => (allMatching ? !except.includes(key) : selected.includes(key));
+            const chosen = (key: string) => (allMatching ? !except.includes(key) : shown.keys.has(key));
             options.optimistic = optimisticRows(
                 resource.recordRouteKeyName,
                 (key) => chosen(key) && (allowed[key]?.includes(action.name) ?? false),
@@ -170,7 +152,7 @@ export function DataTableBulkBar({
         total !== null &&
         total > pageCount &&
         total <= maxSelectableRecords &&
-        isPageSelected;
+        shown.page === 'all';
 
     // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads. A bulk
     // action is outlined, as a page's secondary actions are, and its confirmation is what fills the danger color.
@@ -269,22 +251,17 @@ export function DataTableBulkBar({
                     canSelectAll
                         ? {
                               label: t('table.selection.select_all', { records: label(total ?? 0) }),
-                              onSelect: selectAll,
+                              onSelect: selection.selectAll,
                           }
                         : undefined
                 }
                 actions={bulkActions.map((action) => actionItem(action, selectedState(action), true))}
                 onClear={() => {
-                    clear();
+                    selection.clear();
                     onDeselected();
                 }}
             />
             {resourceActions.dialog}
         </>
     );
-}
-
-// As an entry, when the record's row showed a version.
-function versionOf(versions: RecordVersions, key: string): [string, number | string][] {
-    return Object.hasOwn(versions, key) ? [[key, versions[key]]] : [];
 }

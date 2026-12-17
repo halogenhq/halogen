@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
 /// A host's custom page keeps the name it registers, which is none of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum PageComponent {
     /// The login form.
     #[serde(rename = "Halogen/Auth/Login")]

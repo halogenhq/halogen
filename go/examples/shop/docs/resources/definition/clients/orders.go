@@ -4,8 +4,8 @@ package admin
 
 //#region resources/definition/3
 import (
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
-	"halogenhq.dev/halogen/mcp"
 
 	"shop/admin"
 	"shop/models"
@@ -15,8 +15,8 @@ import (
 // scripts read them, never with their notes.
 func Orders() *Resource[models.Order] {
 	return admin.Orders().
-		MCP(func(o *models.Order) *mcp.Access {
-			return mcp.NewReadAccess().
+		AI(func(o *models.Order) *ai.Access {
+			return ai.NewReadAccess().
 				Action[admin.MarkAsShipped]().
 				WithoutFields(&o.Notes).
 				Description("The shop's orders, which the team ships.")

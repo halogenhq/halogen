@@ -99,7 +99,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	})
 	labels := pg.resource.Labels().In(r)
 	var toast *Notification
-	_, conflict := errors.AsType[*ConflictError](err)
+	_, conflict := errors.AsType[*conflictError](err)
 	switch {
 	case conflict:
 		toast = NewNotification(pg.panel.trans(r, "actions.changed_since_opened", map[string]string{"label": labels.ModelLabel})).Status(schema.StatusDanger)

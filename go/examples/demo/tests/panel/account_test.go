@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -206,7 +207,7 @@ func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
 	client := tests.New(t)
 	mail := mailtest.New(client)
 	uma := invitee(t, client)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "email")
+	as := conformance.ActAsFirst[models.User](t, client.Context(), "email")
 	resend := func() *webtest.Response {
 		return as(client.Client.NewBrowser(), uma.Email).WithoutRedirects().WithHeader("Referer", "/admin/verify-email").
 			PostJSON("/admin/verify-email", map[string]any{})

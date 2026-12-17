@@ -714,7 +714,7 @@ impl TableSpec {
     }
 
     /// The table without the model columns `columns` at all, as a client outside the panel's pages
-    /// reads it when [`McpAccess::without_fields`](crate::mcp::McpAccess::without_fields) keeps them
+    /// reads it when [`AiAccess::without_fields`](crate::ai::AiAccess::without_fields) keeps them
     /// out: they leave the rows, the search, the sorts, the filters, the groups and the summaries, even
     /// where another column shows them, since a match or an aggregate would tell their values. A
     /// column that describes its records with one of them stays without it. What the table shows of a
