@@ -44,6 +44,7 @@
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
 //! | [`ImportStarted`] | An import that the panel queued | `info` |
+//! | [`ImportEnded`] | An import that finished, failed or was cancelled | `info`, or `warn` for one that failed |
 //! | [`Registered`] | A guest's sign-up through the panel's registration | `info` |
 //! | [`EmailChangeRequested`] | A user asked to change their email address, which waits for its link | `info` |
 //! | [`EmailChanged`] | A new email address verified through its link | `info` |
@@ -436,6 +437,61 @@ impl SecurityEvent for ExportDownloaded {
             file = self.file.as_deref(),
             "Panel export downloaded"
         );
+    }
+}
+
+/// How an import ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportEnd {
+    /// Each row of the file was written or refused.
+    Finished,
+    /// Its run stopped on an error. "Try again" resumes it while its files are kept, and it ends once more.
+    Failed,
+    /// Its user cancelled it.
+    Cancelled,
+}
+
+/// An import ended, with the rows that it wrote and refused by then. Logged at `info`, or at `warn`
+/// when it failed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ImportEnded {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The resource's slug, such as `posts`, or a relation manager's path under its owner record,
+    /// such as `staff/7/relations/posts`.
+    pub resource: String,
+    /// The key of the user who started it.
+    pub actor: Value,
+    /// How it ended.
+    pub end: ImportEnd,
+    /// How many rows it wrote.
+    pub written: u64,
+    /// How many rows it refused, such as those that fail their validation.
+    pub refused: u64,
+}
+
+impl SecurityEvent for ImportEnded {
+    fn log(&self) {
+        let Self {
+            panel,
+            resource,
+            actor,
+            end,
+            written,
+            refused,
+        } = self;
+        match end {
+            ImportEnd::Failed => {
+                tracing::warn!(%panel, %resource, %actor, written, refused, "Panel import failed");
+            }
+            ImportEnd::Finished => {
+                tracing::info!(%panel, %resource, %actor, written, refused, "Panel import finished");
+            }
+            ImportEnd::Cancelled => {
+                tracing::info!(%panel, %resource, %actor, written, refused, "Panel import cancelled");
+            }
+        }
     }
 }
 

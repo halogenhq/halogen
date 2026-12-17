@@ -44,6 +44,7 @@ type importBody struct {
 type queuedImport struct {
 	ID        string         `json:"id"`
 	Origin    origin         `json:"origin"`
+	Slug      string         `json:"slug"`
 	Header    []string       `json:"header"`
 	Positions map[string]int `json:"positions"`
 	Rows      int            `json:"rows"`
@@ -117,6 +118,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	run := queuedImport{
 		ID:        str.ULID(),
 		Origin:    r.originAt(req, p),
+		Slug:      slug,
 		Header:    rows[0],
 		Positions: positions,
 		Rows:      len(rows) - 1,
@@ -558,12 +560,8 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 	}
 	var failures []importFailure
 	for chunk := range run.Chunks {
-		stored, err := disk.Get(ctx, run.resultFile(chunk))
+		failed, err := run.failuresOf(ctx, chunk)
 		if err != nil {
-			return err
-		}
-		var failed []importFailure
-		if err := json.Unmarshal(stored, &failed); err != nil {
 			return err
 		}
 		failures = append(failures, failed...)
@@ -585,6 +583,7 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 	if err := p.notifyQueued(ctx, notification.Body(body)); err != nil {
 		return err
 	}
+	run.tellEnd(ctx, ImportEndFinished)
 
 	return disk.Put(ctx, notified, nil)
 }

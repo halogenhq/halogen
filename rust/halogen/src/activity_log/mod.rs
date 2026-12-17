@@ -37,7 +37,7 @@
 //! own pages. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`PasswordReset`], [`AuthorizationDenied`],
-//! [`ExportDownloaded`] and [`ImportStarted`].
+//! [`ExportDownloaded`], [`ImportStarted`] and [`ImportEnded`].
 //!
 //! Only the panel's own writes dispatch the write events, so a write of the host's own code, or of a
 //! job, isn't recorded. Host code that should leave an entry writes it with the model's
@@ -69,6 +69,7 @@
 //! [`PasswordReset`]: crate::events::PasswordReset
 //! [`AuthorizationDenied`]: crate::events::AuthorizationDenied
 //! [`ExportDownloaded`]: crate::events::ExportDownloaded
+//! [`ImportEnded`]: crate::events::ImportEnded
 //! [`ImportStarted`]: crate::events::ImportStarted
 //! [`Origin`]: crate::events::Origin
 
