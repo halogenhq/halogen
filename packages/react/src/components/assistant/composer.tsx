@@ -1,0 +1,134 @@
+import {
+    contextOffers,
+    isSharedByDefault,
+    subscribeToContextOffers,
+    type ConversationMessageWrite,
+    type MessageStatus,
+} from '@halogenhq/core';
+import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
+import { ArrowUpIcon, SquareIcon } from 'lucide-react';
+import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Toggle } from '@/components/ui/toggle';
+import { useTranslator } from '@/lib/i18n';
+
+type Props = {
+    status: MessageStatus | undefined;
+    reading: boolean;
+    // What the run failed with, from its stream.
+    error?: string;
+    // What the last request failed with.
+    failure?: { message: string; retryAfter?: number };
+    onSend: (text: string, context: ConversationMessageWrite['context']) => void;
+    onStop: () => void;
+    onRetry: () => void;
+};
+
+// Enter sends, but never while an input method composes a letter, and Shift+Enter breaks the line. Escape gives the
+// focus back to the page. The chips say what goes with the message: the page's own reference, on until the user takes
+// it off, and a selection or a form, off until the user turns it on.
+export function Composer({ status, reading, error, failure, onSend, onStop, onRetry }: Props) {
+    const t = useTranslator();
+    const [text, setText] = useState('');
+    const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
+    const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
+    const isOn = (offer: (typeof offers)[number]) => toggled.get(offer.label) ?? isSharedByDefault(offer);
+    const working = reading || status === 'running';
+    const over = text.length - MESSAGE_LIMIT;
+    const canSend = text.trim() !== '' && over <= 0 && !working;
+
+    const send = () => {
+        if (!canSend) return;
+        const shared = offers.filter(isOn).flatMap((offer) => offer.read() ?? []);
+        onSend(text, shared.slice(0, 10) as ConversationMessageWrite['context']);
+        setText('');
+    };
+    const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            send();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            document.getElementById('halogen-content')?.focus();
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-2 border-t p-4">
+            <p role="status" className="text-xs text-muted-foreground empty:hidden">
+                {state(t, status, working, error, failure)}
+                {(status === 'failed' || status === 'interrupted') && !working && (
+                    <Button variant="link" size="sm" className="h-auto px-1" onClick={onRetry}>
+                        {t('assistant.try_again')}
+                    </Button>
+                )}
+            </p>
+            {offers.length > 0 && (
+                <div role="group" aria-label={t('assistant.sharing')} className="flex flex-wrap gap-1">
+                    {offers.map((offer) => (
+                        <Toggle
+                            key={offer.label}
+                            size="sm"
+                            variant="outline"
+                            pressed={isOn(offer)}
+                            onPressedChange={(pressed) => setToggled(new Map(toggled).set(offer.label, pressed))}
+                        >
+                            {offer.label}
+                        </Toggle>
+                    ))}
+                </div>
+            )}
+            <div className="flex items-end gap-2">
+                <Textarea
+                    aria-label={t('assistant.composer.label')}
+                    placeholder={t('assistant.composer.placeholder')}
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                    onKeyDown={keys}
+                    rows={2}
+                    className="max-h-40 min-h-control flex-1 resize-none"
+                    aria-invalid={over > 0 || undefined}
+                />
+                {working ? (
+                    <Button size="icon" variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
+                        <SquareIcon aria-hidden="true" />
+                    </Button>
+                ) : (
+                    <Button size="icon" aria-label={t('assistant.send')} disabled={!canSend} onClick={send}>
+                        <ArrowUpIcon aria-hidden="true" />
+                    </Button>
+                )}
+            </div>
+            {over > 0 && <p className="text-xs text-destructive">{t('assistant.too_long', { count: over })}</p>}
+        </div>
+    );
+}
+
+function state(
+    t: ReturnType<typeof useTranslator>,
+    status: MessageStatus | undefined,
+    working: boolean,
+    error: string | undefined,
+    failure: Props['failure'],
+): string {
+    if (failure) {
+        return failure.retryAfter
+            ? `${failure.message} ${t('assistant.retry_in', { count: failure.retryAfter })}`
+            : failure.message;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return t('assistant.offline');
+    if (working) return t('assistant.state.working');
+    switch (status) {
+        case 'awaitingApproval':
+            return t('assistant.state.waiting');
+        case 'stopped':
+            return t('assistant.state.stopped');
+        case 'failed':
+            return error ?? t('assistant.state.failed');
+        case 'interrupted':
+            return t('assistant.state.interrupted');
+        default:
+            return '';
+    }
+}
