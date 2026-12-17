@@ -397,7 +397,6 @@ jobs:
     permissions:
       contents: read
     env:
-      DB_CONNECTION: sqlite
       DATABASE_URL: 'sqlite::memory:'
       PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
       REPOSITORY: https://github.com/halogenhq/halogen-example
@@ -411,6 +410,8 @@ jobs:
       - uses: ./.github/actions/setup-rust
       - uses: ./.github/actions/setup-go
       - working-directory: rust/examples/shop
+        env:
+          DB_CONNECTION: sqlite
         run: |
           cp .env.example .env
           cargo run --locked --no-default-features --features sqlite -- key:generate
