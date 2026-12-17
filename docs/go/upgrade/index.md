@@ -19,6 +19,7 @@ Start from the release your application runs, and apply each guide after it in o
 
 | From | To | Guide |
 |---|---|---|
+| 0.4 | 0.5 | [Upgrade to 0.5](0-5.md) |
 | 0.3 | 0.4 | [Upgrade to 0.4](0-4.md) |
 
 `go list -m halogenhq.dev/halogen` prints the version in your application. The Go module uses pseudo-versions before its first release tag, and each ends in the commit it was built from. Find that commit's release in the [changelog](../../shared/changelog.md). Between two revisions of one release, compare the source: the builders you use, the files that the generators wrote, and the minimum version of Laravel for Go.
