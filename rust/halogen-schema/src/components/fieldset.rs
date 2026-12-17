@@ -4,7 +4,7 @@ use super::{ColumnSpan, LayoutRelationship, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Fieldset {
     /// The legend, on the border.
@@ -36,6 +36,23 @@ pub struct Fieldset {
     /// their values under the relationship's name, as an object.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<LayoutRelationship>,
+}
+
+impl Default for Fieldset {
+    fn default() -> Self {
+        Self {
+            label: String::new(),
+            columns: Responsive::default(),
+            contained: true,
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
+            visibility: Visibility::default(),
+            inline_label: false,
+            children: Vec::new(),
+            relationship: None,
+        }
+    }
 }
 
 fn contained() -> bool {
