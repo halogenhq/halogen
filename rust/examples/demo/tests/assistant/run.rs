@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use app::models::Role;
 use halogen::ai::Tool;
-use halogen::schema::MessageStatus;
+use halogen::schema::{ConversationPart, MessageStatus};
 use halogen::testing::Reply;
 use halogen::testing::prelude::*;
 use laravel::http::Method;
@@ -39,6 +39,41 @@ async fn an_answer_streams_and_stays_in_the_conversation(app: Application) -> la
         .assert_json_path("conversation.title", "Which post is about async Rust?")
         .assert_json_count_at("messages", 2)
         .assert_json_path("messages.1.metadata.status", "completed");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_earlier_answer_s_call_keeps_its_input(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call("list-records", json!({ "resource": "posts", "search": "Rust" })),
+        Reply::text("Here they are."),
+        Reply::text("Noted."),
+        Reply::text("Noted again."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let first = assistant.send("Which posts are about Rust?").await;
+    let call = first
+        .parts()
+        .iter()
+        .find_map(|part| match part {
+            ConversationPart::Tool(tool) => Some(tool.tool_call_id.clone()),
+            _ => None,
+        })
+        .expect("the answer's call");
+    // The later answers empty the first one's results, and its call stays.
+    assistant.send("Thanks").await;
+    assistant.send("And now?").await;
+    let conversation = assistant.conversation().expect("the conversation");
+    let read = assistant
+        .request_to(Method::GET, &format!("/{conversation}/calls/{call}"))
+        .await;
+    read.assert_status(200);
+    let record = read.json();
+    assert_eq!(record["toolName"], "list-records");
+    assert_eq!(record["input"], json!({ "resource": "posts", "search": "Rust" }));
+    assert_eq!(record["result"]["error"], "emptied");
     Ok(())
 }
 

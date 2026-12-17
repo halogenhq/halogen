@@ -28,7 +28,7 @@ Each route starts at `conversationsUrl`, `{panel}/assistant/conversations`, unde
 | `POST` | `/{conversation}/approvals` | `ApprovalsWrite` | The stream of the answer, going on with the approved calls |
 | `GET` | `/{conversation}/run` | | The stream of the running answer, from its start, to a reader that follows it, or `204` when none runs |
 | `DELETE` | `/{conversation}/run` | | `204`, the running answer stopped |
-| `GET` | `/{conversation}/calls/{call}` | | A `ToolCallRecord`: the call's tool, input and result |
+| `GET` | `/{conversation}/calls/{call}` | | A `ToolCallRecord`: the call's tool, input and result. An earlier answer's result reads as `emptied`, and its input stays. |
 | `GET` | `/{conversation}/calls/{call}/screen` | | The page `Halogen/Screens/Show` of a call's screen, with its `source` |
 | `GET` | `/{conversation}/calls/{call}/screen/{part}` | | The part's `ScreenPartData` |
 
