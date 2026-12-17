@@ -12,57 +12,68 @@ prerequisites:
 filament: Tab
 ---
 
-Give staff a pending queue above the [orders list](index.md). Count the orders waiting for attention and leave the shipped queue without a badge.
+Put named order queues above the [orders list](index.md), and give the queues that need attention a count badge. Each tab narrows the list beside its search and filters.
 
 ## Add the tabs
 
-In `OrderResource`, `Table::tabs` puts **All** first. Each other tab compares `Order::status` with one `OrderStatus` value. `Icon` supplies the tab symbols and `Color` sets the badge colors.
+`Table::tabs` takes `Tab` values. `Tab::new` names each tab, which is its value in `?tab=name`. A tab's label is its name in sentence case, **To ship** for `to_ship`, unless `Tab::label` gives other words or a catalog key, which reads in the request's locale. `icon` shows an icon before the label.
+
+`Tab::filter` takes a model column and a value of the column's type, and keeps the records whose column equals it. On a nullable column, `None` keeps the records whose column is null. Each call adds one more condition.
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
 
-Open `?tab=pending` to combine that queue with the current filters and search. The `tab` key belongs to the tabs alone, so a filter may be named `tab` too, read from `filter[tab]`. Halogen ignores unknown tab names. Names become sentence-case labels unless you pass text or a catalog key to `Tab::label`. On a nullable column, `Tab::filter` with `None` matches nulls.
+The first tab is open until the user opens another. `?tab=pending` opens the pending queue, which narrows the list together with the search and the filters. A name in the URL that no tab has opens the default tab. The `tab` key belongs to the tabs, so a filter named `tab` reads `filter[tab]`.
 
 ## Count each tab's records
 
-`Tab::badge_count` shows how many records the tab keeps beside its label, even on an uncounted list. The counts arrive after the rows, all from one query. Each keeps to the resource's scope and to the tab's own conditions, whatever the search and the filters, and leaves out trashed records. Use `badge_color` to change the default gray.
+`Tab::badge_count` shows how many records the tab keeps beside its label, and `badge_color` replaces the badge's gray. The list loads the counts after its rows, every counted tab in one query, however the table pages. Each count keeps to the resource's scope and the tab's own conditions, whatever the search and the filters, and leaves out trashed records.
 
-A [count limit](large-tables.md#stop-the-count-early) applies to badges too. A cap of 10,000 reads at most 10,001 matches and shows **10000+** above the cap.
+A [count limit](large-tables.md#stop-the-count-early) applies to the badges too. A cap of 10,000 reads at most 10,001 matches and shows **10000+** above it.
 
 ## Keep records by a condition
 
-Import `Is` from `halogen::table` and add this entry to the orders tabs. **To ship** requires a pending or processing order with no shipment time.
+`Tab::constraint` takes a model column and what its column must hold, an `Is` from `halogen::table`: `Is::Null`, `NotNull`, `Above(value)`, `AtLeast(value)`, `Below(value)`, `AtMost(value)` or `OneOf(values)`. A record stays in the tab when every `filter` and `constraint` of the tab holds for it. **To ship** keeps the pending and processing orders that have no shipment time:
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/2]
 
-Every constraint and filter must hold. Alongside `Is::OneOf` and `Is::Null` you can use `NotNull`, `Above`, `AtLeast`, `Below` and `AtMost`.
-
 ## Keep records through a closure [#keep-records-through-a-method]
 
-For an overdue queue, a condition on the time of the request, `Tab::query_with` gives the tab a closure. The tab checks for a missing shipment time, and the closure keeps the open orders placed more than three days ago.
+`Tab::query_with` keeps the tab's records to those of the query that its closure returns, for a condition that no column holds, such as one on the time of the request. The closure takes the model's query, `Builder<Order>`, and the panel's user, `&User`, and runs after the tab's column conditions. The user argument serves a personal queue, such as the orders that one member of staff packs.
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/3]{meta='title="src/admin/resources/orders.rs"'}
 
-The closure takes a `Builder<Order>` and a `&User` and returns the narrowed builder, after the tab's other constraints. Annotate the query's type, since the tab learns its model from the table only after the closure is written. The user argument serves a personal queue, such as the orders that one member of staff packs.
+Annotate the query's type, since the tab learns its model from the table only after the closure is written. A closure over another user type than the panel's fails the boot:
 
-The panel refuses to boot when the closure's user isn't the panel's user type. A guest's list runs no tab closure, so the tab shows a guest no record.
+```text
+OrderResource's `late` tab's `query_with` takes a `app::models::Customer`, but the panel's user is a `app::models::User`
+```
+
+A guest's list runs no tab closure, so a tab with one keeps no record for a guest.
 
 ## Open another tab first
 
-The first tab opens by default. In this `table` function, `Table::default_tab` opens **All** even though **Pending** comes first. An undeclared default fails boot. [Saved views](saved-views.md) keep the selected tab.
+`Table::default_tab` opens the tab that it names until the user opens another, in place of the first. Here **All** opens even though **Pending** comes first. [Saved views](saved-views.md) keep the open tab.
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/4]{meta='preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."'}
 
+A name that none of the table's tabs has fails the boot as the table's schema is built:
+
+```text
+the table's `default_tab` names `everything`, which isn't one of its tabs
+```
+
 ## Test a tab
 
-Create one pending order and one shipped order. This test requests `tab=pending` as a staff member and checks both order numbers against the returned list.
+Open the list with `tab=pending` as a member of staff, and count the rows that it keeps. Shop's seed holds hundreds of orders, so the test searches for each order's number: the pending order's search finds one row, and the shipped order's finds none.
 
 ::include[../../../rust/examples/shop/docs/tables/tests/samples/tabs.rs#tables/tabs/5]{meta='title="tests/orders.rs"'}
 
-The list page's `query.tab` prop names the open tab. For a counted tab, check its entry by name in `tabCounts` under the same scope. [Test tables](../testing/tables.md) covers list requests.
+The list page's `query.tab` prop names the open tab, and `tabCounts` holds each counted tab's count by name once the deferred load arrives. [Test tables](../testing/tables.md) covers the other list requests.
 
 ## See also
 
 - How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Save and share views](saved-views.md)
+- Reference: [QueryFilter](query-filter.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

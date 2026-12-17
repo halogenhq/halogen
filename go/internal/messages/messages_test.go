@@ -139,6 +139,19 @@ func TestAPluralMessagesFormFollowsItsCount(t *testing.T) {
 	}
 }
 
+func TestAPluralMessagesFormIsTheOneThatTheLocalesCLDRRulesGiveItsCount(t *testing.T) {
+	translator := translator(t)
+	forms := `{"imports.completed.body.one": "one", "imports.completed.body.few": "few", "imports.completed.body.many": "many", "imports.completed.body.other": "other"}`
+	if err := translator.Add("ru", []byte(forms)); err != nil {
+		t.Fatal(err)
+	}
+	for count, want := range map[int]string{1: "one", 21: "one", 3: "few", 24: "few", 5: "many", 11: "many", 0: "many"} {
+		if got := translator.Choice("ru", "imports.completed.body", count); got != want {
+			t.Errorf("ru's %d is %q, not %q", count, got, want)
+		}
+	}
+}
+
 func TestTranslationsAreAnObjectOfStrings(t *testing.T) {
 	for _, catalog := range []string{`[]`, `{"resources.created": 1}`, `not json`} {
 		err := translator(t).Add("vi", []byte(catalog))

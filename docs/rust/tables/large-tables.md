@@ -1,6 +1,6 @@
 ---
 title: Keep large tables fast
-description: Reduce large-list query costs with indexes, capped counts, keyset pagination, indexed search and records loaded after the page.
+description: Cut the query costs of a large list with indexes, capped counts, keyset pages, indexed search and records loaded after the page.
 type: how-to
 related:
   - tables/pagination
@@ -13,18 +13,18 @@ prerequisites:
 filament: Large tables
 ---
 
-A long order history can spend more time counting matches than fetching a page. Measure each part of the [list](index.md) before changing its indexes or navigation.
+A long order history can spend more time counting its matches than reading a page of them. Measure each query of the [list](index.md) before you change its indexes or how it pages.
 
 ## Know where the time goes
 
-Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
+Time the count and the page's records apart. Then add what loads after the rows: the count of each tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates read through a subquery or one more query for the page, never a query per row.
 
-Check each query's plan too. [Where a panel spends its time](../concepts/performance.md) covers measurement. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
+Read each query's plan too, as [where a panel spends its time](../concepts/performance.md) shows. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
 
 | Part of the list | What it reads | What bounds it |
 |---|---|---|
 | An exact count | Every match, in the index alone when one holds the filtered columns | A [count that stops early](#stop-the-count-early) |
-| A sort by a related record's column | The key of every match with its related value, then sorts them | An index on the filtered columns, then the [foreign key and the key](#sorts-by-a-related-record), or a copy of the value in the list's own table, with an index |
+| A sort by a related record's column | The key of every match with its related value, which it then sorts | An index on the filtered columns, then the [foreign key and the key](#sorts-by-a-related-record), or a copy of the value in the list's own table, with an index |
 | A summary of every match | The summed value of every match | An index on the filtered columns, then the summed one |
 | A count of records that a [parent's tenant](../tenancy/ownership.md) owns | The parent of every match | The tenant's key on the records themselves |
 | A page far into the list | Every row before it | [Keyset pages](#page-by-keyset) |
@@ -33,11 +33,11 @@ MySQL and MariaDB pay the most for them. Their secondary indexes lead to a recor
 
 ## Index what the list sorts and filters by
 
-Match the index to the query. In the orders migration, `placed_at` supports a chronological list. The pair `(status, placed_at)` supports the same ordering within a status tab. Both indexes belong inside the `create` closure.
+Match each index to a query. In the orders migration, `placed_at` serves the list in placement order, and `(status, placed_at)` serves the same order within a status tab. Both indexes go in the `create` closure.
 
 ::include[../../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#tables/large-tables/1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
-Check indexes on foreign keys and on the keys used to find related records. `halogen:doctor` reports missing foreign-key and sort indexes. On tables with at least 100,000 rows it flags searched columns and [names the index](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) that the list's whole default order lacks, with the column of its tenant or parent first.
+Index the foreign keys, and the keys that find related records. `halogen:doctor` reports a relation's key and a sort without an index. From 100,000 rows it also flags searched columns and [names the index](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) that the list's whole default order lacks, with the tenant's or the parent's column first.
 
 ### Sorts by a related record
 
@@ -49,78 +49,80 @@ For the orders of a store, sorted by their customer:
 CREATE INDEX orders_customer ON orders (store_id, customer_id, id);
 ```
 
-Over a million posts sorted by their author's name, such an index took the query of The Forge from 187 ms to 90 ms on PostgreSQL, from 2.09 s to 367 ms on MySQL and from 1.91 s to 620 ms on MariaDB. A filter on a column outside the index reads the records again. Where that isn't enough, keep a copy of the value in the list's own table.
+Over a million posts sorted by their author's name, such an index took The Forge's query from 187 ms to 90 ms on PostgreSQL, from 2.09 s to 367 ms on MySQL and from 1.91 s to 620 ms on MariaDB. A filter on a column outside the index reads the records again. Where that is still too slow, keep a copy of the value in the list's own table.
 
 ### Filters that keep half of the records
 
 InnoDB can estimate that a value which half of the rows share is in all of them. The list's order and the same order behind a filter then cost the same, and MySQL or MariaDB may walk the first, past every record that the filter leaves out.
 
-For orders of a store that users filter by `paid`, give both indexes the same columns and create the filter's first:
+For the orders of a store that users filter by `paid`, give both indexes the same columns, and create the filter's first:
 
 ```sql
 CREATE INDEX orders_paid_order ON orders (store_id, paid, placed_at DESC, id DESC);
 CREATE INDEX orders_order ON orders (store_id, placed_at DESC, id DESC, paid);
 ```
 
-For a page, the database takes the first of two indexes that cost the same. The second one's last column lets it check the filter in the index, before it reads a record.
+Of two indexes that cost the same, the database takes the first. The second one's last column lets it check the filter in the index, before it reads a record.
 
-MySQL also costs an index by the lengths that its columns declare. Give a status its own, such as `length(20)`, since an index on the default 255 characters can lose to reading the records.
+MySQL also costs an index by the lengths that its columns declare. Give a status its own length, such as `length(20)`, since an index over the default 255 characters can lose to reading the records.
 
 ## Stop the count early
 
-In the resource's `table` method, set a positive `Table::count_limit` when users rarely need the exact size of a broad result.
+In the resource's `table`, set `Table::count_limit` when users rarely need the exact size of a broad result. The limit is at least 1.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/2]
 
-The count stops after 10,001 matches. Beyond 10,000 the footer shows **10000+** with **Previous** and **Next**. Tab badges use the same cap. A narrower result keeps its exact count. To skip counting, use [simple pages](pagination.md#page-without-a-count) and omit tab counts.
+The count reads at most 10,001 matches. Past 10,000, the footer shows **10000+** with **Previous** and **Next**, and no last page. The tab badges stop at the same limit. A narrower result keeps its exact count. To skip the count, use [simple pages](pagination.md#page-without-a-count) and leave out the tab badges.
 
 ## Page by keyset
 
-Index the stored sort keys and read after the last values on each page. For the orders list, import `SortDirection` from `halogen::table` and use `Order::placed_at` in descending order.
+Index the sort's columns, and read each page after the last values of the one before. The orders list pages by `Order::placed_at`, newest first, with `SortDirection` from `halogen::table`.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/3]
 
-`Table::cursor_paginate` and `infinite_scroll` require non-null sort and group values. Boot rejects count sorts, named sorts and full-text relevance.
+`Table::cursor_paginate` and `infinite_scroll` need sort and group values that are never null. The boot refuses a sort by a count, a named sort and a full-text search's relevance on such a list.
 
 ## Search through an index
 
-For PostgreSQL, make the customer's email searchable and select `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram) so the database can use it for substrings. A leading wildcard keeps a B-tree index out of any other substring search.
+On PostgreSQL, make the customer's email searchable with `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram), which the database uses for any part of a value. A B-tree index can't serve a search with a leading wildcard.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
-Choose `FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `Engine` for an indexed model. The engine supplies at most 1,000 keys before scope and filters apply. A related search switches to a subquery beyond 1,000 foreign keys.
+Choose `SearchMode::FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `SearchMode::Engine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a related record's column reads the related keys first, and filters through a subquery past 1,000 of them.
 
 ## Show the list before its records
 
-If a filtered count still delays the page, call `Table::lazy_loaded`. This customer table combines a searchable email column with a capped count.
+When a filtered count still holds the page back, call `Table::lazy_loaded`. This customer table pairs a searchable email column with a capped count.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/5]
 
-The first response draws the header, widgets, tabs, filters and table frame. Row placeholders announce **Loading customers…**. One Inertia partial reload brings in `records`, `can` and `query` along with row URLs, actions, versions, groups, the page's summaries and filter indicators. The tabs' counts and the summaries of every match load in requests of their own.
+The first response draws the header, the widgets, the tabs, the filters and the table's frame. Placeholder rows announce **Loading customers…**. One Inertia partial reload brings `records`, `can` and `query`, with the rows' URLs, actions and versions, the groups, the page's summaries and the filter indicators. The tabs' counts and the summaries of every match load in requests of their own.
 
-Subsequent searches, sorts and page changes reload the rows as usual. Guest lists can defer records too. Table widgets already load rows with their own data. An `eager` [widget](../widgets/write-a-widget.md) holds its page back until its queries finish, so keep that option for figures that stay cheap as the table grows.
+Later searches, sorts and pages reload the rows as usual. Guest lists can load their records after the page too. A table widget loads its rows with its own data either way. An `eager` [widget](../widgets/write-a-widget.md) holds its page back until its queries finish, so keep that option for figures that stay cheap as the table grows.
 
-Infinite scrolling appends records, so combining it with deferred loading fails boot.
+Infinite scrolling appends each page's records to those above, so the boot refuses it beside `lazy_loaded`:
 
 ```text
 CustomerResource can't load its records after its page and scroll infinitely, which appends each page's records to those it holds: remove `lazy_loaded()` or `infinite_scroll()`
 ```
 
-A relation manager already waits for its tab to open.
+A relation manager already waits for its tab to open:
 
 ```text
 ItemsRelationManager can't load its records after its tab: a relation manager's tab loads them as it opens. Remove `lazy_loaded()`
 ```
 
-Use `load_table().await` after `assert_halogen()` to follow the browser's reload before checking a customer ID. The test imports the application's `CustomerResource` and acts as an admin.
+In a test, `load_table().await` after `assert_halogen()` follows the browser's partial reload before the assertions. This one searches for the customer by name, as an admin, on Shop's `CustomerResource`.
 
 ::include[../../../rust/examples/shop/docs/tables/tests/samples/large_tables.rs#tables/large-tables/8]{meta='title="tests/customers.rs"'}
 
-If the initial response already contains the rows, `load_table` returns it unchanged. To test deferral itself, check that the first response omits `records` before loading the table.
+When the first response holds the rows already, `load_table` returns it unchanged. To test the deferral itself, assert that the first response has no `records` before you load the table.
 
 ## Ask for less on each visit
 
-Page changes reuse the schema and navigation. Polling refreshes records. On infinite lists a cell write reloads the affected row. Lazy computed columns request missing values for visible rows, and relationship filters fetch their choices separately. Each record callback runs per returned row, so check its cost at the largest page size.
+A change of page reuses the schema and the navigation. Polling refreshes the records. On an infinite list, a cell's write reloads its own row. [Lazy computed columns](relationship-columns.md#lazy) ask for the visible rows' values after the rows, and relationship filters fetch their choices apart. Each record callback runs once per row, so check its cost at the largest page size.
+
+An export doesn't page. It reads the keys of its records in the list's order, then the records in batches of 500.
 
 ## See also
 

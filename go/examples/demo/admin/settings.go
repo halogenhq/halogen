@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"go.laravel.com/cache"
-	"go.laravel.com/db"
 	"go.laravel.com/mail"
-	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	settings "github.com/halogenhq/halogen-settings/go"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -24,20 +24,34 @@ import (
 	"demo/policies"
 )
 
-// Settings is what the Settings page edits of the publication's settings.
+// Settings is the publication's settings, a group of the Settings plugin,
+// which its Settings page edits and the website reads.
 type Settings struct {
-	SiteName                 string  `json:"site_name"`
-	Tagline                  *string `json:"tagline"`
-	ContactEmail             string  `json:"contact_email"`
-	CommentsEnabledByDefault bool    `json:"comments_enabled_by_default"`
-	StructuredData           *string `json:"structured_data"`
+	SiteName string  `json:"site_name"`
+	Tagline  *string `json:"tagline"`
+	// ContactEmail is where readers write to the newsroom, and the sender of
+	// the magazine's mail.
+	ContactEmail string `json:"contact_email"`
+	// CommentsEnabledByDefault is whether a new post opens for comments.
+	CommentsEnabledByDefault bool `json:"comments_enabled_by_default"`
+	// StructuredData is the publisher's JSON-LD, which the website embeds in
+	// every post.
+	StructuredData *string `json:"structured_data"`
 }
 
-// SettingsPage is the publication's settings: a singular record, which the
-// page reads in its mount and writes in its submit, with the tools that keep
-// the website working in its header, and a test of the mail beside the
-// address it goes out from. The staff who read the settings open it, and
-// only the editors save it. It sits in the Website cluster.
+// Group names the publication's settings in the plugin's table.
+func (Settings) Group() string { return "publication" }
+
+// Defaults returns the settings of a publication that saved none.
+func (Settings) Defaults() Settings {
+	return Settings{SiteName: "The Forge", ContactEmail: "newsroom@example.com", CommentsEnabledByDefault: true}
+}
+
+// SettingsPage is the publication's settings, which every title shares, over
+// the Settings plugin's store, with the tools that keep the website working
+// in its header, and a test of the mail beside the address it goes out from.
+// The staff who read the settings open it, and only the editors save it. It
+// sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
 		NavigationIcon(schema.IconSettings).
@@ -75,45 +89,8 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 			Icon(schema.IconWrench).
 			Button().
 			Outlined()).
-		MountFunc(func(ctx context.Context, _ *models.User) (*Settings, error) {
-			setting, err := currentSetting(ctx)
-			if err != nil {
-				return nil, err
-			}
-
-			return &Settings{
-				SiteName:                 setting.SiteName,
-				Tagline:                  setting.Tagline,
-				ContactEmail:             setting.ContactEmail,
-				CommentsEnabledByDefault: setting.CommentsEnabledByDefault == nil || *setting.CommentsEnabledByDefault,
-				StructuredData:           setting.StructuredData,
-			}, nil
-		}).
-		// Two editors may have the settings open at once, and a save waits
-		// for the one before it.
-		VersionFunc(func(ctx context.Context, _ *models.User) (string, error) {
-			setting, err := model.Query[models.Setting]().OrderBy("id").LockForUpdate().First(ctx)
-			if err != nil {
-				return "", err
-			}
-
-			return setting.UpdatedAt.UTC().Format(time.RFC3339Nano), nil
-		}).
 		SubmitFor(policies.UpdateSettings).
-		SubmitFunc(func(ctx context.Context, _ *models.User, settings Settings) (*halogen.Notification, error) {
-			setting, err := currentSetting(ctx)
-			if err != nil {
-				return nil, err
-			}
-
-			return nil, model.Update(ctx, setting, db.Values{
-				"site_name":                   settings.SiteName,
-				"tagline":                     settings.Tagline,
-				"contact_email":               settings.ContactEmail,
-				"comments_enabled_by_default": settings.CommentsEnabledByDefault,
-				"structured_data":             settings.StructuredData,
-			})
-		})
+		Store(settings.Store[Settings, models.User]())
 }
 
 // PageCacheGeneration is the generation of the website's page cache: the
@@ -205,14 +182,4 @@ func (m TestEmail) Build() mail.Message {
 		Subject: "A test email from " + m.SiteName,
 		Text:    "The publication's mail settings work.",
 	}
-}
-
-// The seed's one row.
-func currentSetting(ctx context.Context) (*models.Setting, error) {
-	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return &setting, nil
 }

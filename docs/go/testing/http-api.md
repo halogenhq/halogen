@@ -11,17 +11,17 @@ prerequisites:
   - testing/set-up
 ---
 
-Call the [HTTP API](../integrations/http-api.md) with the same grants and version checks as a script. [Set up your tests](set-up.md), and open each operation that the test calls on its resource's `API`.
+Call the [HTTP API](../integrations/http-api.md) in a test with the grants and the version checks that a script has. [Set up your tests](set-up.md), and open each operation that the test calls in its resource's `API` function.
 
 ## Call the HTTP API
 
-`halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)` creates a personal access token on its first request and sends it as a bearer credential. It starts with the `read` scope, and `Scopes` sets the token's scopes before that first request. Here the staff member needs `ai.ScopeWrite` too, to change the notes.
+`halogentest.NewAPI(t, client, "admin", "/admin/api", &staff)` returns a client of the API at that root, acting as the staff member. Its first request creates a personal access token for them, with the `read` scope over every resource, and each request sends it as a bearer credential. `Scopes` sets the token's scopes before that first request. Here the staff member also needs `ai.ScopeWrite` to change the notes.
 
 The test makes an order with a number of its own, reads it and sends its `ETag` back in `If-Match`. After the patch, it reads the stored order by its ID:
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/api_test.go#testing/http-api/1]{meta='title="tests/api_test.go"'}
 
-`withAPI` serves the panel of [Serve an HTTP API](../integrations/http-api.md#enable-the-api) in place of Shop's. The root names the tenant in a panel with tenants, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, `OnlyTenants(&northShop)` limits it to some tenants, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a client that sends a header with each request.
+`withAPI` serves the panel of [Serve an HTTP API](../integrations/http-api.md#enable-the-api) in place of Shop's. In a panel with tenants, the root names the tenant, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, `OnlyTenants(&northShop)` limits it to some tenants, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a copy of the client that sends a header with each request and shares its token.
 
 | Method | Request |
 |---|---|
@@ -33,7 +33,7 @@ The test makes an order with a number of its own, reads it and sends its `ETag` 
 | `Run(location)` | Read a queued run |
 | `Request(method, path, body)` | Send a path under the API, with its query string or a nested record |
 
-Each returns the framework's `*webtest.Response`, so `AssertOK`, `Header` and `JSON[T]` read it.
+Each returns the framework's `*webtest.Response`, so `AssertOK`, `Header` and `JSON[T]` read it. `Index`, `Action`, `Search` and `Run` also fail the test when a `200` or a `202` breaks the wire contract.
 
 ## Assert preconditions and problems
 
@@ -41,27 +41,29 @@ Start from a fresh read, and use this sequence in place of the patch above. It l
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/problems_test.go#testing/http-api/2]{meta='title="tests/problems_test.go"'}
 
-Only the valid change moves the version, so the last write finds **Leave at the door** in storage. Each problem assertion checks the body against the contract's `Problem` too.
+Only the valid change moves the version, so the last write finds **Leave at the door** in storage. Each problem assertion checks the status, the `application/problem+json` type and the body against the contract's `Problem`.
 
 | Assertion | Expected response |
 |---|---|
 | `AssertProblem(t, response, status, pointer)` | The status, and an error at the JSON Pointer |
-| `AssertProblemStatus(t, response, status)` | The status as a problem, whatever its fields |
+| `AssertProblemStatus(t, response, status)` | The status as a problem, whatever its errors |
 | `AssertPreconditionRequired(t, response)` | `428` for a write without `If-Match` |
 | `AssertPreconditionFailed(t, response)` | `412` with the stored `record` and its `ETag` |
 | `AssertRunQueued(t, response)` | `202` with a `Location` under `/api/runs/` |
 
 ## Assert an action's outcomes
 
-Open `MarkSelectedAsShipped` on the orders and give the token the `actions` scope. The script selects the processing orders that match its search, all but `87270`, and the test reads the outcome of each record that ran:
+Open `MarkSelectedAsShipped` on the orders and give the token the `actions` scope. The script selects the processing orders that its search finds, all but `87270`, and the test reads the outcome of each record that ran:
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/problems_test.go#testing/http-api/3]{meta='title="tests/problems_test.go"'}
+
+`Action[A]` finds the action's path from its type: the resource whose API access opens `A`, or the panel's own actions. It fails the test when neither opens `A`, or when more than one resource does.
 
 Check the order that the selection left out too. A filter that the list doesn't offer answers `422` at `/selection/filters/{name}`, and a token without `actions` gets a `403` with `insufficient_scope` in `WWW-Authenticate`.
 
 ## Follow a queued run
 
-Start the client with `laraveltest.Queue("database")`, which keeps the run's batch, since the queue's fake keeps none. `AssertRunQueued` checks the `202`, and `Run` reads its `Location`, whose status is `queued`.
+Start the client with `laraveltest.Queue("database")`, so the run's jobs wait in the database queue until a worker takes them. `AssertRunQueued` checks the `202`, and `Run` reads its `Location`: the run's status is `queued`, and it has no `records` yet.
 
 `client.Command("queue:work --stop-when-empty")` runs the jobs as a worker does. Read the run again for `finished` and each record's outcome in `records`. Another user gets a `404` at the same URL.
 

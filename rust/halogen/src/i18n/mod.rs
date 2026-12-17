@@ -5,8 +5,8 @@
 //! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created."`. A
 //! message names its values as `:name`, and one that depends on a count has a form for each of the
 //! locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks
-//! with `Intl.PluralRules`. The server's own counted messages, such as an import's, have `one` and
-//! `other` forms alone.
+//! with `Intl.PluralRules` and the server with the same rules, and which falls back to its `other`
+//! form.
 //!
 //! Halogen ships the `en` catalog, which every other locale falls back to key by key. A host adds a
 //! locale, or rewords some of Halogen's messages, with
@@ -29,6 +29,7 @@ use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
 use std::sync::{Arc, OnceLock};
 
+use icu_plurals::{PluralCategory, PluralRules};
 use laravel::http::Request;
 
 use crate::public_file::Contents;
@@ -55,6 +56,43 @@ const LOCALE: &str = "halogen.locale";
 pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
 
 const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
+
+// As `Intl.PluralRules` names it, so that the server and the renderer pick the same form; `other` where the rules don't
+// read the locale.
+pub(crate) fn plural_category(locale: &str, count: u64) -> &'static str {
+    let rules = icu_locale_core::Locale::try_from_str(locale)
+        .ok()
+        .and_then(|locale| PluralRules::try_new_cardinal(locale.into()).ok());
+    match rules.map(|rules| rules.category_for(count)) {
+        Some(PluralCategory::Zero) => "zero",
+        Some(PluralCategory::One) => "one",
+        Some(PluralCategory::Two) => "two",
+        Some(PluralCategory::Few) => "few",
+        Some(PluralCategory::Many) => "many",
+        Some(PluralCategory::Other) | None => "other",
+    }
+}
+
+// The form of `key` for `count` among `forms`, a locale's messages, as the renderer picks it: the key's own message,
+// or else its category's form, or else its `other` form.
+fn counted<'a>(forms: &'a BTreeMap<String, String>, locale: &str, key: &str, count: u64) -> Option<&'a String> {
+    let category = plural_category(locale, count);
+    forms
+        .get(key)
+        .or_else(|| forms.get(&format!("{key}.{category}")))
+        .or_else(|| forms.get(&format!("{key}.other")))
+}
+
+// A key's message is there in a locale when it is, or when its `other` form is.
+fn has_message(forms: &BTreeMap<String, String>, key: &str) -> bool {
+    forms.contains_key(key) || forms.contains_key(&format!("{key}.other"))
+}
+
+// A plural form of a key that `declared` holds, such as `rows.few` of `rows`.
+fn is_form_of(key: &str, declared: impl Fn(&str) -> bool) -> bool {
+    key.rsplit_once('.')
+        .is_some_and(|(base, category)| PLURAL_CATEGORIES.contains(&category) && declared(base))
+}
 
 /// The locale that the user chose in the panel's user menu, which the browser keeps: what a
 /// [`Panel::locale_with`](crate::Panel::locale_with) reads for a guest, or for a user whose own
@@ -195,13 +233,10 @@ impl Translator {
             .map_or(key, String::as_str)
     }
 
-    // A message that needs `few` or `many` is the renderer's, which picks with `Intl.PluralRules`.
-    pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: usize) -> &'a str {
-        let category = if count == 1 { "one" } else { "other" };
-        let form = |locale: &str, category: &str| self.catalogs.get(locale)?.get(&format!("{key}.{category}"));
-        form(locale, category)
-            .or_else(|| form(locale, "other"))
-            .or_else(|| form(FALLBACK, category))
+    pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: u64) -> &'a str {
+        [locale, FALLBACK]
+            .into_iter()
+            .find_map(|locale| counted(self.catalogs.get(locale)?, locale, key, count))
             .map_or(key, String::as_str)
     }
 
@@ -226,10 +261,7 @@ impl Translator {
 }
 
 fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
-    fallback.contains_key(key)
-        || key.rsplit_once('.').is_some_and(|(base, category)| {
-            PLURAL_CATEGORIES.contains(&category) && fallback.contains_key(&format!("{base}.other"))
-        })
+    fallback.contains_key(key) || is_form_of(key, |base| fallback.contains_key(&format!("{base}.other")))
 }
 
 // In one pass, so that a value can't bring in another placeholder.
@@ -520,6 +552,26 @@ mod tests {
             translator.plural_message("vi", "exports.completed.body", 1),
             ":count row exported."
         );
+    }
+
+    #[test]
+    fn picks_the_form_that_the_locales_cldr_rules_give_a_count() {
+        let mut translator = Translator::default();
+        let forms = r#"{
+            "imports.completed.body.one": "one",
+            "imports.completed.body.few": "few",
+            "imports.completed.body.many": "many",
+            "imports.completed.body.other": "other"
+        }"#;
+        translator.add("ru", forms).unwrap();
+        let picked = |count| translator.plural_message("ru", "imports.completed.body", count);
+        assert_eq!(
+            [1, 21, 3, 24, 5, 11, 0].map(picked),
+            ["one", "one", "few", "few", "many", "many", "many"]
+        );
+        assert_eq!(plural_category("en", 1), "one");
+        assert_eq!(plural_category("ar", 0), "zero");
+        assert_eq!(plural_category("not a locale", 1), "other");
     }
 
     #[test]

@@ -17,8 +17,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-var pluralCategories = []string{"zero", "one", "two", "few", "many", "other"}
-
 // Translator is a panel's catalogs, by BCP 47 tag: Halogen's en, and those
 // that the panel adds.
 type Translator struct {
@@ -82,21 +80,11 @@ func isKnown(english map[string]string, key string) bool {
 	if _, ok := english[key]; ok {
 		return true
 	}
-	base, category, ok := cutLast(key, ".")
-	if !ok || !slices.Contains(pluralCategories, category) {
-		return false
-	}
-	_, ok = english[base+".other"]
 
-	return ok
-}
-
-func cutLast(text, separator string) (before, after string, found bool) {
-	if i := strings.LastIndex(text, separator); i >= 0 {
-		return text[:i], text[i+len(separator):], true
-	}
-
-	return text, "", false
+	return localize.IsPluralForm(key, func(base string) bool {
+		_, ok := english[base+".other"]
+		return ok
+	})
 }
 
 // Negotiate returns the tag of the catalog for requested, such as vi for
@@ -162,17 +150,12 @@ func (t *Translator) Label(key string) i18n.Label {
 }
 
 // Choice returns the form of the plural message key for count in locale, or
-// else in en: key.one for one and key.other for any other count, or
-// key.other alone in a catalog that has no one form, as Vietnamese, which has
-// no plural. The server knows no other plural rule, so a message that needs
-// few or many is the renderer's, which picks with Intl.PluralRules.
+// else in en: the form of the category that the locale's CLDR plural rules
+// give count, as Intl.PluralRules does in the renderer, or else its other
+// form, as Vietnamese, which has no plural, has alone.
 func (t *Translator) Choice(locale, key string, count int) string {
-	category := "other"
-	if count == 1 {
-		category = "one"
-	}
-	for _, form := range []struct{ locale, category string }{{locale, category}, {locale, "other"}, {i18n.English, category}} {
-		if message, ok := t.catalogs[form.locale][key+"."+form.category]; ok {
+	for _, locale := range []string{locale, i18n.English} {
+		if message, ok := localize.Counted(t.catalogs[locale], locale, key, count); ok {
 			return message
 		}
 	}

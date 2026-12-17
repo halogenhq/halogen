@@ -130,7 +130,7 @@ func TestARenderHooksComputedPropsReadACatalogsLabelsInTheRequestsLocale(t *test
 	if got := string(panel.engine.renderHooks[1].item.Props); got != `{"download":"Download the :count products"}` {
 		t.Errorf("the props that the hook sets once are %s", got)
 	}
-	props, err := panel.engine.renderHookProps(i18n.WithLocale(context.Background(), "vi"), HookPage{})
+	props, err := panel.engine.renderHookProps(auth.WithUser(i18n.WithLocale(context.Background(), "vi"), &storyUser{}), HookPage{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -371,11 +371,7 @@ fn shown_fields(components: &Value, operation: Option<Operation>) -> Vec<&Value>
     let mut shown = Vec::new();
     shown_components(components, operation, &mut shown);
     shown.retain(|component| {
-        field_name(component).is_some()
-            && nested(component).is_none()
-            && !component["component"]
-                .as_str()
-                .is_some_and(|name| name.ends_with("Entry"))
+        field_name(component).is_some() && nested(component).is_none() && !super::entries::is_entry(component)
     });
     shown
 }
