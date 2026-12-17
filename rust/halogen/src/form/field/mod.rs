@@ -89,6 +89,7 @@ pub struct Field {
     items: Option<Items>,
     max_items_for_processing: Option<usize>,
     extra_input: bool,
+    join_row: bool,
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
     unique_where: Option<UniqueWhere>,
@@ -168,6 +169,7 @@ impl Field {
             items: None,
             max_items_for_processing: None,
             extra_input: false,
+            join_row: false,
             value_type: None,
             value_json_schema: None,
             unique_where: None,
@@ -248,6 +250,16 @@ impl Field {
     /// form validates and hands to the resource's hooks, and never writes.
     pub fn is_extra_input(&self) -> bool {
         self.extra_input
+    }
+
+    /// Whether the field holds a relation manager's join row, which no column of the related model
+    /// holds.
+    pub fn is_join_row(&self) -> bool {
+        self.join_row
+    }
+
+    pub(crate) fn mark_join_row(&mut self) {
+        self.join_row = true;
     }
 
     /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
