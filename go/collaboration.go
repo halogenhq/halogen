@@ -176,6 +176,7 @@ func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (st
 		}
 		values[column] = decoded
 	}
+	values = bind.InLocale(r.inputs, values, bind.FirstContentLocale(ctx))
 	states, _, settled := bind.ResolveStates(r.inputs, values, schema.OperationEdit, access)
 	conditions := input.Conditions
 	hidden := conditions.VisibleWhen != nil && !conditions.VisibleWhen.Evaluate(values) || conditions.HiddenWhen != nil && conditions.HiddenWhen.Evaluate(values)

@@ -163,6 +163,22 @@ impl Expr {
     }
 }
 
+/// `values` as an expression reads them in a form with translatable fields: the value of each of
+/// `translatable`, a map from content locale to value, is the one it holds in `locale`, the form's
+/// first content locale, or `null` without one, in the browser and on the server alike.
+pub fn in_locale<S: AsRef<str>>(values: &Map<String, Value>, translatable: &[S], locale: &str) -> Map<String, Value> {
+    let mut read = values.clone();
+    for name in translatable {
+        if let Some(value) = read.get_mut(name.as_ref()) {
+            *value = match value.take() {
+                Value::Object(mut translations) => translations.remove(locale).unwrap_or(Value::Null),
+                _ => Value::Null,
+            };
+        }
+    }
+    read
+}
+
 fn equals(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
@@ -256,6 +272,10 @@ mod tests {
         name: String,
         expr: Expr,
         values: Map<String, Value>,
+        #[serde(default)]
+        translatable: Vec<String>,
+        #[serde(default)]
+        locale: String,
         expected: bool,
     }
 
@@ -281,7 +301,8 @@ mod tests {
     #[test]
     fn evaluates_every_shared_case() {
         for case in fixture().cases {
-            assert_eq!(case.expr.evaluate(&case.values), case.expected, "{}", case.name);
+            let values = in_locale(&case.values, &case.translatable, &case.locale);
+            assert_eq!(case.expr.evaluate(&values), case.expected, "{}", case.name);
         }
     }
 

@@ -928,6 +928,7 @@ The magazine has no use for these features, in either edition unless an entry na
 - **Files:** `image_editor_aspect_ratios`, a crop or a resize on its own, `min_size`, `min_files`, `openable`, `without_previews`, `max_parallel_uploads` and `file_name_with`. [FileUpload](../../../docs/rust/forms/file-upload.md).
 - **Nested writes:** a has-many list in a has-many list, its typed child hooks, a fieldset or a group over one related record, and a repeater over join rows. The agenda is the one list of records of their own, and the editors choose a venue or an author among those that exist. [Repeater](../../../docs/rust/forms/repeater.md).
 - **Reordering a key-value list:** its column is a map, which keeps no order.
+- **Translatable fields and the panel's content locales:** `translatable()`, `required_locales`, `content_locale` and `translation_driver`, with `Translatable`, `RequiredLocales`, `ContentLocale` and `TranslationDriver` in Go. A meetup's title and description in English and Vietnamese take them with P66's Translatable plugin, whose driver reads Spatie's package. Until then the magazine has no driver, and Halogen names no translations package. [Translate a field's values](../../../docs/rust/forms/translatable-fields.md).
 
 **Tables**
 
