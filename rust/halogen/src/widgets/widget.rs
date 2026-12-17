@@ -10,7 +10,7 @@ use laravel::inertia::{self, LiveListener, Props};
 use laravel::model::Model;
 use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
@@ -834,14 +834,70 @@ async fn resolve<U: PanelUser, F>(
     {
         DataKind::Json(value) => Ok(value),
         DataKind::Table(defaults) => {
-            serde_json::to_value(table::page(&panel, &user, defaults, &query).await?).map_err(Into::into)
+            let resource = panel.resource_of(defaults.model()).ok_or_else(|| laravel::abort(404))?;
+            serde_json::to_value(table::page(&panel, &user, &**resource, defaults, &query).await?).map_err(Into::into)
         }
     }
 }
 
+/// A widget apart from a page, as the assistant offers it to a screen, by its name.
+pub(crate) trait LoneWidget<U>: Send + Sync {
+    fn name(&self) -> &str;
+
+    fn component(&self) -> &'static str;
+
+    // Its data for `user` with `filters`, its typed `Filters` as JSON, and the table's own query of a table widget. None
+    // for a user who may not see it.
+    fn lone_data(
+        &self,
+        panel: Arc<AnyPanel<U>>,
+        user: U,
+        filters: Map<String, Value>,
+        query_string: String,
+    ) -> BoxFuture<'_, Option<Value>>;
+}
+
+impl<U: PanelUser, F: Input + Sync> LoneWidget<U> for WidgetConfiguration<U, F> {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn component(&self) -> &'static str {
+        self.component
+    }
+
+    fn lone_data(
+        &self,
+        panel: Arc<AnyPanel<U>>,
+        user: U,
+        filters: Map<String, Value>,
+        query_string: String,
+    ) -> BoxFuture<'_, Option<Value>> {
+        Box::pin(async move {
+            if !self.can_view(&panel, &user).await? {
+                return Ok(None);
+            }
+            let filters = Arc::new(F::decode(filters)?);
+            let data = self
+                .data(panel, user, filters, Location::Dashboard, None, query_string)
+                .await?;
+            Ok(Some(data))
+        })
+    }
+}
+
+/// The widget `W` apart from a page.
+pub(crate) fn lone<W: Widget>() -> Arc<dyn LoneWidget<W::User>>
+where
+    W::User: PanelUser,
+{
+    let widget = Widgets::<W::User, W::Filters>::new().add::<W>().into_vec().pop();
+    Arc::new(widget.expect("`add` adds the widget"))
+}
+
 // A widget that the user may not see has neither schema nor prop, so that no reload can reach its content.
 pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     widgets: &[WidgetConfiguration<U, F>],
     filters: Arc<F>,
@@ -853,7 +909,6 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     if widgets.is_empty() {
         return Ok((schemas, props));
     }
-    let shared = Arc::new(panel.clone());
     for widget in widgets {
         if !widget.shows_on(&location) || !widget.can_view(panel, user).await? {
             continue;
@@ -868,7 +923,7 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             query_string,
             !listeners.is_empty(),
         ));
-        let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
+        let (widget_, panel, user) = (widget.clone(), Arc::clone(panel), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
         let resource = resource.cloned();
         let prop = inertia::lazy(async move || {
@@ -918,7 +973,7 @@ pub(crate) fn placement_problems<U>(
 }
 
 pub(crate) async fn resource_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &PageResource<U>,
     location: Location,

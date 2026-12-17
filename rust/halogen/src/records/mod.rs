@@ -43,12 +43,15 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
+use crate::events::FieldChange;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
-use crate::resource::{Exposure, Narrowing, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind};
+use crate::resource::{
+    Exposure, Narrowing, Preview, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind,
+};
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{EditSuggestion, EditSuggestions, RECORD_TITLE};
 use crate::table::PaginationMode;
@@ -429,6 +432,19 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             groups: index.groups,
             summaries,
         })
+    }
+
+    // What the list that `request` reads offers the user, with its lens when `read` names one. A query that the list
+    // doesn't offer is invalid, as in `list`.
+    pub(crate) async fn checked(
+        &self,
+        mut request: ListQuery,
+    ) -> Result<(Option<Arc<dyn Resource<U>>>, ExposedSchema), ResourceError> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        table_query(&schema, &list.resource().schema().declared().table, request)?;
+        Ok((lens, schema))
     }
 
     // What `aggregation` computes over the records that `request` matches, by the names of the columns that the list
@@ -894,16 +910,59 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     title: saved.title,
                 })
             }
-            Update::Conflict(mut conflict) => {
-                let access = self.resource().schema().form_access(self.user).await?;
-                access.hide_in(&mut conflict.theirs);
-                let kept_out = self.kept_out();
-                conflict.theirs.retain(|name, _| !kept_out.holds(name));
-                let label = self.resource().identity().model_label();
-                let message = self.panel.trans("actions.changed_since_opened", &[("label", &label)]);
-                let stale = StaleRecord::new(message, Some(conflict.version));
-                Err(ResourceError::Stale(stale.holding(conflict.theirs)))
-            }
+            Update::Conflict(conflict) => Err(self.stale(conflict).await?),
+        }
+    }
+
+    // A save that overtook the version of an update, with what the record holds now of what the user may read.
+    async fn stale(&self, mut conflict: crate::schema::Conflict) -> Result<ResourceError, ResourceError> {
+        let access = self.resource().schema().form_access(self.user).await?;
+        access.hide_in(&mut conflict.theirs);
+        let kept_out = self.kept_out();
+        conflict.theirs.retain(|name, _| !kept_out.holds(name));
+        let label = self.resource().identity().model_label();
+        let message = self.panel.trans("actions.changed_since_opened", &[("label", &label)]);
+        let stale = StaleRecord::new(message, Some(conflict.version));
+        Ok(ResourceError::Stale(Box::new(stale.holding(conflict.theirs))))
+    }
+
+    /// What [`create`](Self::create) would write from `values`, as its event would carry it, without
+    /// writing it: the rules, the policy and the resource's `mutate_before_create` run, and its other
+    /// hooks don't.
+    ///
+    /// # Errors
+    ///
+    /// As [`create`](Self::create).
+    pub(crate) async fn preview_create(&self, values: Map<String, Value>) -> Result<Vec<FieldChange>, ResourceError> {
+        let schema = self.described().await?;
+        let values = self.input(values, &schema.create)?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::new(WriteKind::Program, values, None);
+        match self.writes()?.preview(self.user, None, write, &related).await? {
+            Preview::Changes(changes) => Ok(changes),
+            Preview::Conflict(_) => Err(laravel::Error::msg("a create's preview met a version").into()),
+        }
+    }
+
+    /// What [`update`](Self::update) would write, as [`preview_create`](Self::preview_create) tells a
+    /// create's.
+    ///
+    /// # Errors
+    ///
+    /// As [`update`](Self::update).
+    pub(crate) async fn preview_update(
+        &self,
+        key: &str,
+        version: Option<Value>,
+        values: Map<String, Value>,
+    ) -> Result<Vec<FieldChange>, ResourceError> {
+        let schema = self.described().await?;
+        let values = self.input(values, &schema.update)?;
+        let related = self.panel.related_resources(self.resource());
+        let write = Write::new(WriteKind::Program, values, version);
+        match self.writes()?.preview(self.user, Some(key), write, &related).await? {
+            Preview::Changes(changes) => Ok(changes),
+            Preview::Conflict(conflict) => Err(self.stale(conflict).await?),
         }
     }
 

@@ -209,6 +209,9 @@ function useAxisSides() {
     };
 }
 
+// A legend wraps in a card narrower than its one row, rather than run past the card's edge.
+const LEGEND = 'flex-wrap gap-x-4 gap-y-1';
+
 function box(data: Chart, height: number): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
@@ -327,7 +330,7 @@ function Drawing({ data }: { data: Chart }) {
                         />
                     }
                 />
-                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent className={LEGEND} />} />}
                 {series}
             </Cartesian>
         </ChartContainer>
@@ -403,7 +406,7 @@ function Slices({ data }: { data: Chart }) {
     const largest = Math.max(...slices.map((slice) => slice.value), 0);
     const polar = data.type === 'polarArea';
     return (
-        <ChartContainer config={config} className="mx-auto aspect-square" style={{ ...box(data, 288), ...colors }}>
+        <ChartContainer config={config} className="aspect-auto w-full" style={{ ...box(data, 288), ...colors }}>
             <PieChart accessibilityLayer={false}>
                 <ChartTooltip
                     content={
@@ -430,7 +433,7 @@ function Slices({ data }: { data: Chart }) {
                     // The drawing is hidden from assistive technology, so its slices take no tab stop.
                     rootTabIndex={-1}
                 />
-                <ChartLegend content={<ChartLegendContent nameKey="key" />} />
+                <ChartLegend content={<ChartLegendContent nameKey="key" className={LEGEND} />} />
             </PieChart>
         </ChartContainer>
     );
@@ -448,7 +451,7 @@ function RadarDrawing({ data }: { data: Chart }) {
     return (
         <ChartContainer
             config={config}
-            className="mx-auto aspect-square"
+            className="aspect-auto w-full"
             style={{ ...box(data, 288), ...seriesColors(data.datasets) }}
         >
             <RadarChart data={rows} accessibilityLayer={false}>
@@ -472,7 +475,7 @@ function RadarDrawing({ data }: { data: Chart }) {
                         isAnimationActive={false}
                     />
                 ))}
-                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent className={LEGEND} />} />}
             </RadarChart>
         </ChartContainer>
     );
@@ -508,7 +511,7 @@ function Points({ data }: { data: Chart }) {
                 <ChartTooltip
                     content={<ChartTooltipContent hideLabel formatter={tooltipEntry(config, coordinate)} />}
                 />
-                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+                {data.datasets.length > 1 && <ChartLegend content={<ChartLegendContent className={LEGEND} />} />}
                 {data.datasets.map((dataset, index) => (
                     <Scatter
                         key={index}

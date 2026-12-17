@@ -3,7 +3,7 @@ use darling::util::Flag;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::ext::IdentExt;
-use syn::{Data, DeriveInput, Fields};
+use syn::{Data, DeriveInput, Fields, GenericArgument, PathArguments, Type};
 
 #[derive(FromField)]
 #[darling(attributes(row))]
@@ -34,6 +34,13 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     for field in &fields.named {
         if RowFieldArgs::from_field(field)?.key.is_present() {
             keys.push(field);
+        }
+        if holds_secret(&field.ty) {
+            return Err(syn::Error::new_spanned(
+                &field.ty,
+                "a row is what the lists, the API and MCP read, so it holds no `Secret`: keep the secret in the \
+                 store, out of its rows",
+            ));
         }
     }
     let key = match keys.as_slice() {
@@ -66,4 +73,47 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             const KEY: &'static str = #key;
         }
     })
+}
+
+// A `Secret`, or an `Option` of one, by the type's last segment: the derive sees no more than the tokens.
+fn holds_secret(ty: &Type) -> bool {
+    let Type::Path(path) = ty else {
+        return false;
+    };
+    let Some(segment) = path.path.segments.last() else {
+        return false;
+    };
+    match &segment.arguments {
+        PathArguments::None => segment.ident == "Secret",
+        PathArguments::AngleBracketed(arguments) if segment.ident == "Option" => matches!(
+            arguments.args.first(),
+            Some(GenericArgument::Type(inner)) if holds_secret(inner)
+        ),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_holds_no_secret() {
+        for field in [quote!(key: Secret), quote!(key: Option<halogen::form::Secret>)] {
+            let error = expand(quote!(
+                struct Gateway {
+                    #[row(key)]
+                    name: String,
+                    #field,
+                }
+            ))
+            .unwrap_err()
+            .to_string();
+            assert_eq!(
+                error,
+                "a row is what the lists, the API and MCP read, so it holds no `Secret`: keep the secret in the \
+                 store, out of its rows"
+            );
+        }
+    }
 }

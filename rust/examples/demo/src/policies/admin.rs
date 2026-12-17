@@ -48,6 +48,12 @@ impl AdminPolicy {
         user.role.can_edit()
     }
 
+    /// The assistant, which the staff ask about the newsroom's records. Freelance contributors work on
+    /// their own posts in the portal, and keep to the panel's pages here.
+    pub fn use_assistant(user: &User) -> bool {
+        user.role != Role::Contributor
+    }
+
     /// Sends new staff a link to set their password.
     pub fn invite_staff(user: &User) -> Access {
         if user.is_admin() {

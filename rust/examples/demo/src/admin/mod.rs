@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod assistant;
 pub mod auth;
 pub mod blocks;
 pub mod components;
@@ -15,6 +16,7 @@ pub mod widgets;
 
 use halogen::ai::Mcp;
 use halogen::api::Api;
+use halogen::assistant::Assistant;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -40,8 +42,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, Register
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
-    Publication, SavedView, User,
+    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
+    PostPolicy, Publication, SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -194,6 +196,19 @@ pub fn panel() -> Panel<User> {
         // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
         // staff member's personal access token.
         .api(Api::new())
+        // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
+        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.
+        .conversations::<Conversation>()
+        .assistant(
+            Assistant::new()
+                .visible_for(AdminPolicy::use_assistant)
+                .instructions(
+                    "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
+                     an editor publishes it.",
+                )
+                .suggestions(assistant::suggestions())
+                .provider_with(async |_: &User| assistant::provider().await),
+        )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

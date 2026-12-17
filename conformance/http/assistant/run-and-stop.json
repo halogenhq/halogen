@@ -1,0 +1,80 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Once the answer ends, the conversation's run answers 204 to a reader that follows it, and a stop answers 204 too, changing nothing.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Is the coffee machine fixed?" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " review?, Publish the ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?."
+                    },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}/run",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/forge/assistant/conversations/{conversation}/run",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 204 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": { "id": "$any", "title": "Is the coffee machine fixed?", "lastMessageAt": "$any" },
+                    "messages": [
+                        { "role": "user", "$etc": true },
+                        { "role": "assistant", "metadata": { "status": "completed", "$etc": true }, "$etc": true }
+                    ]
+                }
+            }
+        }
+    ]
+}

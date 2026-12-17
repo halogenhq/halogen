@@ -2,41 +2,344 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use serde_json::Value;
+
+use crate::model_database::{connection, transaction_on};
 use crate::resource::BoxFuture;
 
-/// The tables of the users' conversations with the assistant, which the host's model implements with
-/// `#[derive(halogen::ConversationStore)]` and `halogen:install --assistant` writes.
+/// The tables of the users' conversations with the assistant, `halogen_conversations` and
+/// `halogen_conversation_messages`, which the host's conversation model implements with
+/// `#[derive(halogen::ConversationStore)]` and `halogen:install --assistant` writes. The derive
+/// reads the messages' model from `#[conversation(messages = ..)]`, `crate::models::ConversationMessage`
+/// unless set.
+///
+/// `panel` is the panel's path, with the tenant's key after it under a tenant. A user reaches only
+/// their own conversations in one place: another's is `None`, which the routes answer with a `404`.
+/// A message is read and written by its conversation's ID once its conversation was found that way.
+/// Times are RFC 3339.
 pub trait ConversationStore<U>: Send + Sync + 'static {
-    /// Whether the database has the conversations' table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
-    where
-        Self: laravel::model::Model + Sized,
-    {
-        async {
-            let table = <Self as laravel::model::Model>::META.table;
-            crate::model_database::connection::<Self>()?
-                .schema()
-                .has_table(table)
-                .await
-        }
-    }
+    /// A page of the user's conversations in `panel`, the last one used first, after `after` when it
+    /// is given.
+    fn conversations(
+        user: &U,
+        panel: &str,
+        after: Option<&ConversationCursor>,
+        limit: u64,
+    ) -> impl Future<Output = laravel::Result<Vec<ConversationRow>>> + Send;
+
+    /// One of the user's conversations in `panel`.
+    fn conversation(
+        user: &U,
+        panel: &str,
+        id: &str,
+    ) -> impl Future<Output = laravel::Result<Option<ConversationRow>>> + Send;
+
+    /// Stores a conversation of the user in `panel`, whose run `running_message_id` starts.
+    fn create(user: &U, panel: &str, conversation: NewConversation)
+    -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Renames one of the user's conversations in `panel`, and says whether it found it.
+    fn rename(user: &U, panel: &str, id: &str, title: &str) -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// Deletes one of the user's conversations in `panel` with its messages, and says whether it found
+    /// it.
+    fn delete(user: &U, panel: &str, id: &str) -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// Starts the run of `message` in the conversation `id`, on the condition that the run that it
+    /// holds is still `running`, and says whether it did. Its last message's time becomes now.
+    fn claim(id: &str, running: Option<&str>, message: &str) -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// Ends the conversation's run, on the condition that `message`'s is the one that it holds.
+    fn release(id: &str, message: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// The conversation's last `limit` messages, in their order.
+    fn messages(conversation: &str, limit: u64) -> impl Future<Output = laravel::Result<Vec<MessageRow>>> + Send;
+
+    /// One message of the conversation.
+    fn message(conversation: &str, id: &str) -> impl Future<Output = laravel::Result<Option<MessageRow>>> + Send;
+
+    /// Stores a message of the conversation.
+    fn add_message(conversation: &str, message: NewMessage) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Writes the message as `message` holds it, on the condition that its status is still `status`,
+    /// and says whether it did. Its update time, the run's heartbeat, becomes now.
+    fn save_message(
+        conversation: &str,
+        status: &str,
+        message: &MessageRow,
+    ) -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// The tokens of the user's messages written since `since`, in every panel.
+    fn spent_tokens(user: &U, since: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
+
+    /// Deletes the conversations of `panel` whose last message is older than `before`, with their
+    /// messages, and says how many went. With `tenants`, `panel` is a panel's path, and the
+    /// conversations of each of its tenants go too.
+    fn prune(panel: &str, tenants: bool, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
+
+    /// Whether the database has both tables, which `halogen:doctor` checks.
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
-pub(crate) trait AnyConversations: Send + Sync {
+/// A conversation as its row holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationRow {
+    /// Its ID, a ULID.
+    pub id: String,
+    /// Its title, decrypted.
+    pub title: String,
+    /// The message whose run goes on or went last without its end being written.
+    pub running_message_id: Option<String>,
+    /// When its last message was written.
+    pub last_message_at: String,
+}
+
+/// Where a page of conversations starts: after the last one of the page before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversationCursor {
+    /// The last one's time.
+    pub last_message_at: String,
+    /// The last one's ID, which orders those of one time.
+    pub id: String,
+}
+
+/// A conversation that a first message opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewConversation {
+    /// Its ID, a ULID.
+    pub id: String,
+    /// Its title, to encrypt.
+    pub title: String,
+    /// The answer whose run it starts with.
+    pub running_message_id: String,
+}
+
+/// A message as its row holds it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessageRow {
+    /// Its ID, a ULID.
+    pub id: String,
+    /// Its place in the conversation.
+    pub position: i32,
+    /// `user` or `assistant`.
+    pub role: String,
+    /// `running`, `awaiting_approval`, `completed`, `stopped`, `failed` or `interrupted`.
+    pub status: String,
+    /// What the browser draws, decrypted.
+    pub parts: Value,
+    /// What the provider needs again, with the frozen proposals, decrypted.
+    pub steps: Value,
+    /// The tokens that the provider read for it.
+    pub input_tokens: i32,
+    /// The tokens that the provider wrote for it.
+    pub output_tokens: i32,
+    /// When it was written.
+    pub created_at: String,
+    /// When it was written last: while it runs, the run's heartbeat.
+    pub updated_at: String,
+}
+
+/// A message to store.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewMessage {
+    /// Its ID, a ULID.
+    pub id: String,
+    /// Its place in the conversation.
+    pub position: i32,
+    /// `user` or `assistant`.
+    pub role: &'static str,
+    /// Its status, as [`MessageRow::status`].
+    pub status: &'static str,
+    /// What the browser draws.
+    pub parts: Value,
+    /// What the provider needs again.
+    pub steps: Value,
+}
+
+pub(crate) trait UserConversations<U>: Send + Sync {
+    fn conversations<'a>(
+        &'a self,
+        user: &'a U,
+        panel: &'a str,
+        after: Option<&'a ConversationCursor>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<ConversationRow>>;
+
+    fn conversation<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, Option<ConversationRow>>;
+
+    /// Stores the conversation with its first messages, in one transaction.
+    fn open<'a>(
+        &'a self,
+        user: &'a U,
+        panel: &'a str,
+        conversation: NewConversation,
+        messages: Vec<NewMessage>,
+    ) -> BoxFuture<'a, ()>;
+
+    /// Starts the run of the last of `messages`, which it stores, in one transaction: nothing when
+    /// the conversation's run changed since it held `running`.
+    fn admit<'a>(&'a self, id: &'a str, running: Option<&'a str>, messages: Vec<NewMessage>) -> BoxFuture<'a, bool>;
+
+    /// Starts the run of `message` again, from `awaiting_approval`, in one transaction: nothing when
+    /// another run took the conversation or the message was answered since. A waiting answer keeps the
+    /// conversation, so the claim is from the message to itself.
+    fn resume<'a>(&'a self, id: &'a str, message: &'a MessageRow) -> BoxFuture<'a, bool>;
+
+    fn rename<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str, title: &'a str) -> BoxFuture<'a, bool>;
+
+    fn delete<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, bool>;
+
+    fn release<'a>(&'a self, id: &'a str, message: &'a str) -> BoxFuture<'a, ()>;
+
+    fn messages<'a>(&'a self, conversation: &'a str, limit: u64) -> BoxFuture<'a, Vec<MessageRow>>;
+
+    fn message<'a>(&'a self, conversation: &'a str, id: &'a str) -> BoxFuture<'a, Option<MessageRow>>;
+
+    fn save_message<'a>(
+        &'a self,
+        conversation: &'a str,
+        status: &'a str,
+        message: &'a MessageRow,
+    ) -> BoxFuture<'a, bool>;
+
+    fn spent_tokens<'a>(&'a self, user: &'a U, since: &'a str) -> BoxFuture<'a, u64>;
+
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: ConversationStore<U> + laravel::model::Model, U: 'static> AnyConversations for Store<S, U> {
+impl<S, U> UserConversations<U> for Store<S, U>
+where
+    S: ConversationStore<U> + laravel::model::Model,
+    U: Sync + 'static,
+{
+    fn conversations<'a>(
+        &'a self,
+        user: &'a U,
+        panel: &'a str,
+        after: Option<&'a ConversationCursor>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<ConversationRow>> {
+        Box::pin(S::conversations(user, panel, after, limit))
+    }
+
+    fn conversation<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, Option<ConversationRow>> {
+        Box::pin(S::conversation(user, panel, id))
+    }
+
+    fn open<'a>(
+        &'a self,
+        user: &'a U,
+        panel: &'a str,
+        conversation: NewConversation,
+        messages: Vec<NewMessage>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let id = conversation.id.clone();
+            transaction_on(&connection::<S>()?, async {
+                S::create(user, panel, conversation).await?;
+                for message in messages {
+                    S::add_message(&id, message).await?;
+                }
+                Ok(())
+            })
+            .await
+        })
+    }
+
+    fn admit<'a>(&'a self, id: &'a str, running: Option<&'a str>, messages: Vec<NewMessage>) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let Some(last) = messages.last().map(|message| message.id.clone()) else {
+                return Ok(false);
+            };
+            transaction_on(&connection::<S>()?, async {
+                if !S::claim(id, running, &last).await? {
+                    return Ok(false);
+                }
+                for message in messages {
+                    S::add_message(id, message).await?;
+                }
+                Ok(true)
+            })
+            .await
+        })
+    }
+
+    fn resume<'a>(&'a self, id: &'a str, message: &'a MessageRow) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let resumed = transaction_on(&connection::<S>()?, async {
+                let running = MessageRow {
+                    status: "running".to_owned(),
+                    ..message.clone()
+                };
+                if S::claim(id, Some(&message.id), &message.id).await?
+                    && S::save_message(id, "awaiting_approval", &running).await?
+                {
+                    return Ok(());
+                }
+                Err(laravel::abort(409))
+            })
+            .await;
+            match resumed {
+                Ok(()) => Ok(true),
+                Err(error) if error.status().as_u16() == 409 => Ok(false),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    fn rename<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str, title: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(S::rename(user, panel, id, title))
+    }
+
+    fn delete<'a>(&'a self, user: &'a U, panel: &'a str, id: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async move { transaction_on(&connection::<S>()?, S::delete(user, panel, id)).await })
+    }
+
+    fn release<'a>(&'a self, id: &'a str, message: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::release(id, message))
+    }
+
+    fn messages<'a>(&'a self, conversation: &'a str, limit: u64) -> BoxFuture<'a, Vec<MessageRow>> {
+        Box::pin(S::messages(conversation, limit))
+    }
+
+    fn message<'a>(&'a self, conversation: &'a str, id: &'a str) -> BoxFuture<'a, Option<MessageRow>> {
+        Box::pin(S::message(conversation, id))
+    }
+
+    fn save_message<'a>(
+        &'a self,
+        conversation: &'a str,
+        status: &'a str,
+        message: &'a MessageRow,
+    ) -> BoxFuture<'a, bool> {
+        Box::pin(S::save_message(conversation, status, message))
+    }
+
+    fn spent_tokens<'a>(&'a self, user: &'a U, since: &'a str) -> BoxFuture<'a, u64> {
+        Box::pin(S::spent_tokens(user, since))
+    }
+
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64> {
+        Box::pin(async move { transaction_on(&connection::<S>()?, S::prune(panel, tenants, before)).await })
+    }
+
     fn has_table(&self) -> BoxFuture<'static, bool> {
         Box::pin(S::has_table())
     }
 }
 
 /// The panel's conversations, kept in the host's tables.
-pub(crate) type Conversations = Arc<dyn AnyConversations>;
+pub(crate) type Conversations<U> = Arc<dyn UserConversations<U>>;
 
-pub(crate) fn of<S: ConversationStore<U> + laravel::model::Model, U: 'static>() -> Conversations {
+pub(crate) fn of<S, U>() -> Conversations<U>
+where
+    S: ConversationStore<U> + laravel::model::Model,
+    U: Sync + 'static,
+{
     Arc::new(Store::<S, U>(PhantomData))
 }

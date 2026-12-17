@@ -147,9 +147,13 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             .as_ref()
             .filter(|_| !outside_tenant)
             .and_then(|_| self.0.global_search_schema());
-        // A user the panel lets in opens the assistant, under a tenant in a panel with tenants.
+        // A user the panel lets in opens the assistant, under a tenant in a panel with tenants, and never while an
+        // admin acts as them, so that nobody reads a colleague's conversations.
+        let is_impersonating = request
+            .session()
+            .is_ok_and(crate::auth::impersonation::is_impersonating);
         let assistant = match (member.as_ref(), &self.0.ai.assistant) {
-            (Some(user), Some(assistant)) if !outside_tenant => {
+            (Some(user), Some(assistant)) if !outside_tenant && !is_impersonating => {
                 assistant
                     .prop(user, &channels_path, self.0.ai.screens.is_some())
                     .await?

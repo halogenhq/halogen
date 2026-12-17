@@ -9,6 +9,7 @@ use super::ResourceEngine;
 use super::children::{ChildFact, item_keys};
 use super::deletes::Trash;
 use super::finders::{find, find_locked};
+use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
 use super::related::{Withheld, check_unique, names_another};
@@ -22,7 +23,7 @@ use crate::form::{ItemKeys, Operation, StoredFiles};
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
-use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Update, Write, WriteKind, version_token};
+use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
 use crate::table::option_text;
 use crate::trace::Trace;
 use crate::{Notification, RecordAbility, schema};
@@ -67,9 +68,11 @@ pub struct EditForm<'a> {
     pub model: &'static ModelFacts,
     /// What the engine knows of the writes.
     pub writes: &'static WriteFacts,
+    /// The join row of a relation manager's record, which the manager's form edits beside it.
+    pub join_row: Option<&'a JoinRowValue>,
 }
 
-impl EditForm<'_> {
+impl<'f> EditForm<'f> {
     /// `record`, projected to the attributes that the edit and View pages show.
     ///
     /// # Errors
@@ -150,7 +153,7 @@ impl EditForm<'_> {
         if !self.writes.version_check {
             return Ok(None);
         }
-        if self.writes.children.is_empty()
+        if !self.hashes_unversioned()
             && let Some(version) = self.version_column(record)?
         {
             return Ok(Some(version));
@@ -189,10 +192,18 @@ impl EditForm<'_> {
     }
 
     /// The values of the form that rows outside the record's own hold.
-    pub(crate) fn related_values(&self) -> impl Iterator<Item = &'static dyn RelatedValue> + use<> {
+    pub(crate) fn related_values(&self) -> impl Iterator<Item = &'f dyn RelatedValue> + use<'f> {
         let writes: &'static WriteFacts = self.writes;
         let links = writes.links.iter().map(|link| link as &dyn RelatedValue);
-        links.chain(writes.children.iter().map(|fact| fact as &dyn RelatedValue))
+        let children = writes.children.iter().map(|fact| fact as &dyn RelatedValue);
+        let join_row = self.join_row.map(|join_row| join_row as &dyn RelatedValue);
+        links.chain(children).chain(join_row)
+    }
+
+    // Whether a save changes a related value without moving the record's version column, as it does a has-many
+    // repeater's items, so that the page's version hashes the value beside the column.
+    fn hashes_unversioned(&self) -> bool {
+        self.related_values().any(|value| !value.moves_version())
     }
 
     // Whether a change of the related value `name` moved the record's version column.
@@ -207,7 +218,7 @@ impl EditForm<'_> {
     }
 
     fn pages_version_covers_more(&self) -> bool {
-        !self.writes.children.is_empty() || self.hashes_related_values()
+        self.hashes_unversioned() || self.hashes_related_values()
     }
 
     // Whether `input`, a save at `version`, writes nothing that only the page's version covers and `version` is still
@@ -218,19 +229,19 @@ impl EditForm<'_> {
         version: &Value,
         input: &Map<String, Value>,
     ) -> laravel::Result<bool> {
-        let children = self.writes.children.iter().map(ChildFact::name);
-        let related = self.related_values().map(|value| value.name());
-        let writes_more = children
-            .chain(related.filter(|_| self.hashes_related_values()))
-            .any(|name| input.contains_key(name));
+        let hashes_all = self.hashes_related_values();
+        let writes_more = self
+            .related_values()
+            .filter(|value| hashes_all || !value.moves_version())
+            .any(|value| input.contains_key(value.name()));
         Ok(!writes_more && self.current_version(record)?.as_ref() == Some(version))
     }
 
-    // A has-many repeater's related records change without the record, whose version column stays as it was, so the
-    // token is a hash of the column's value and of `projected`, the edit record, which holds them.
+    // A has-many repeater's related records and a join row change without the record, whose version column stays as it
+    // was, so the token is a hash of the column's value and of `projected`, the edit record, which holds them.
     fn version_of(&self, record: &ErasedRecord<'_>, projected: &Value) -> laravel::Result<Value> {
         let mut column = self.version_column(record)?;
-        if !self.writes.children.is_empty() {
+        if self.hashes_unversioned() {
             column = column.map(|column| version_token(None, &Value::Array(vec![column, projected.clone()])));
         }
         Ok(version_token(column, projected))
@@ -326,10 +337,41 @@ pub(crate) async fn store_record(
     declared: &FormSpec,
     write: Write,
 ) -> laravel::Result<SavedRecord> {
+    store_or_preview(engine, writer, declared, write, None).await
+}
+
+/// What a create from `write` would write, as its event would carry it: it fails where the create would, and runs
+/// the model's insert in a transaction that it rolls back, with the resource's `mutate_before_create` alone of its
+/// hooks, the model's own, and no event.
+pub fn preview_store<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    declared: &'a FormSpec,
+    write: Write,
+) -> BoxFuture<'a, Preview> {
+    Box::pin(async move {
+        let mut previewed = None;
+        let created = store_or_preview(&*engine, &*writer, declared, write, Some(&mut previewed)).await;
+        previewed.map(Preview::Changes).ok_or_else(|| {
+            created
+                .err()
+                .unwrap_or_else(|| laravel::Error::msg("the preview wrote"))
+        })
+    })
+}
+
+// A preview leaves what it would write in `previewed`, and rolls it back.
+async fn store_or_preview(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    declared: &FormSpec,
+    write: Write,
+    previewed: Option<&mut Option<Vec<FieldChange>>>,
+) -> laravel::Result<SavedRecord> {
     let mut write = write;
     let action = write.kind.traced("store");
     let trace = Trace::new(engine.slug(), action);
-    let replaceable = write.kind.is_replaceable();
+    let replaceable = write.kind.is_replaceable() && previewed.is_none();
     engine.authorize_create(trace).await?;
     let edit = engine.edit_form();
     for (field, _) in edit.withheld(writer, None).await? {
@@ -337,18 +379,20 @@ pub(crate) async fn store_record(
     }
     let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, &write.kind).create(enabled);
+    let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
     let mut files = StoredFiles::default();
     let created = transaction(edit.model, transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write);
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
-        files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
+        if previewed.is_none() {
+            files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
+        }
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
         }
-        if let Some(hook) = save.before_create() {
+        if let Some(hook) = save.before_create().filter(|_| previewed.is_none()) {
             hook.await?;
         }
         let preceding = PrecedingWrite {
@@ -369,6 +413,10 @@ pub(crate) async fn store_record(
             checked: None,
         };
         changes.extend(related_values.write(write).await?);
+        if let Some(previewed) = previewed {
+            *previewed = Some(changes);
+            return Err(rolled_back());
+        }
         if let Some(hook) = save.after_create(&record) {
             hook.await?;
         }
@@ -405,6 +453,37 @@ pub(crate) async fn update_record(
     key: &str,
     write: Write,
 ) -> laravel::Result<Update> {
+    update_or_preview(engine, writer, key, write, None).await
+}
+
+/// What an update from `write` would write, as [`preview_store`] tells a create's, or the conflict with the save that
+/// overtook its version.
+pub fn preview_update<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    key: &'a str,
+    write: Write,
+) -> BoxFuture<'a, Preview> {
+    Box::pin(async move {
+        let mut previewed = None;
+        let updated = update_or_preview(&*engine, &*writer, key, write, Some(&mut previewed)).await;
+        if let Some(changes) = previewed {
+            return Ok(Preview::Changes(changes));
+        }
+        match updated? {
+            Update::Conflict(conflict) => Ok(Preview::Conflict(conflict)),
+            Update::Saved(_) => Err(laravel::Error::msg("the preview wrote")),
+        }
+    })
+}
+
+async fn update_or_preview(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    key: &str,
+    write: Write,
+    previewed: Option<&mut Option<Vec<FieldChange>>>,
+) -> laravel::Result<Update> {
     let edit = engine.edit_form();
     let mut write = write;
     let version = if edit.writes.version_check {
@@ -415,7 +494,7 @@ pub(crate) async fn update_record(
         None
     };
     let trace = Trace::new(engine.slug(), write.kind.traced("update"));
-    let replaceable = write.kind.is_replaceable();
+    let replaceable = write.kind.is_replaceable() && previewed.is_none();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
     for (field, _) in edit.withheld(writer, Some(&record)).await? {
@@ -425,7 +504,8 @@ pub(crate) async fn update_record(
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
         .transactions(edit.form, &write.kind)
-        .update(enabled, version.is_some());
+        .update(enabled, version.is_some())
+        || previewed.is_some();
     let mut files = StoredFiles::default();
     let updated = transaction(edit.model, transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
@@ -470,12 +550,14 @@ pub(crate) async fn update_record(
         }
         let save = engine.save(&mut form, replaceable)?;
         let key = edit.model.key_of(&record)?;
-        files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+        if previewed.is_none() {
+            files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+        }
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
         }
-        if let Some(hook) = save.before_save(&record) {
+        if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
         }
         let before = edit.model.copy(&record)?;
@@ -503,6 +585,10 @@ pub(crate) async fn update_record(
             edit.model.touch(&mut record, &before).await?;
         }
         changes.extend(related);
+        if let Some(previewed) = previewed {
+            *previewed = Some(changes);
+            return Err(rolled_back());
+        }
         if let Some(hook) = save.after_save(&record) {
             hook.await?;
         }
@@ -523,6 +609,11 @@ pub(crate) async fn update_record(
     .await;
     files.settle(&updated).await;
     updated
+}
+
+// What ends a preview's transaction, which rolls back what it wrote.
+fn rolled_back() -> laravel::Error {
+    laravel::Error::msg("a preview rolls back what it wrote")
 }
 
 // The save over `theirs`, the edit values of the record as another save left it, without what the user may not see.

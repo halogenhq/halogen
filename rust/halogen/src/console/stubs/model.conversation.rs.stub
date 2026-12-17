@@ -1,0 +1,19 @@
+use laravel::crypt::Encrypted;
+use laravel::model::model;
+use laravel::str::{{ ids }};
+use laravel::time::Timestamp;
+
+/// A user's conversation with the panel's assistant, in one panel and tenant.
+#[model(table = "halogen_conversations")]
+#[derive(halogen::ConversationStore)]
+pub struct Conversation {
+    pub id: Ulid,
+    pub user_id: {{ user_key }},
+    pub panel: String,
+    #[serde(skip)]
+    pub title: Encrypted<String>,
+    pub running_message_id: Option<Ulid>,
+    pub last_message_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

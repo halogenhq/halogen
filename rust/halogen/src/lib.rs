@@ -90,9 +90,9 @@ pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableKey};
 pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
-    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, DatabaseNotificationStore,
-    DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore,
-    ScreenStore, page, relation_manager, resource,
+    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
+    DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
+    OauthStore, Row, SavedViewStore, ScreenStore, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -108,7 +108,9 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
+pub use page::{
+    NestedResource, Page, PageOptions, PageStore, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage,
+};
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
     ThemeColor, any_user, panel,

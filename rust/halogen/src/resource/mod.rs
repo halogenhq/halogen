@@ -15,6 +15,7 @@ pub(crate) mod withheld;
 mod write;
 pub(crate) mod writes;
 
+use crate::events::FieldChange;
 use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -896,6 +897,16 @@ pub enum Update {
     /// It wrote nothing, because another save changed the record since the version that the input
     /// carries. The conflict holds the record's current values of the fields the edit page shows,
     /// and its current version.
+    Conflict(schema::Conflict),
+}
+
+/// What [`ResourceWrites::preview`] found that a write would do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Preview {
+    /// The fields that it would change, as its event would carry them.
+    Changes(Vec<FieldChange>),
+    /// Nothing, because another save changed the record since the version that the input carries, as
+    /// [`Update::Conflict`] holds it.
     Conflict(schema::Conflict),
 }
 

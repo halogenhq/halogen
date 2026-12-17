@@ -23,6 +23,7 @@ use serde::Serialize;
 
 use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
+use crate::assistant::Assistant;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
@@ -365,10 +366,10 @@ type BoxCheckup = Arc<dyn Fn() -> BoxFuture<'static, Report> + Send + Sync>;
 pub(crate) struct PanelDoctor(BoxCheckup);
 
 impl PanelDoctor {
-    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
-        let panel = panel.clone();
+    pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Self {
+        let panel = Arc::clone(panel);
         Self(Arc::new(move || {
-            let panel = panel.clone();
+            let panel = Arc::clone(&panel);
             Box::pin(async move { checkup(&panel).await })
         }))
     }
@@ -521,6 +522,9 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             ),
             Err(error) => findings.push(failed("The table of personal access tokens can't be read", &error)),
         }
+    }
+    if let Some(problem) = panel.ai.assistant.as_ref().and_then(Assistant::provider_problem) {
+        findings.push(format!("{problem}."));
     }
     for (has_table, what, why) in [
         (

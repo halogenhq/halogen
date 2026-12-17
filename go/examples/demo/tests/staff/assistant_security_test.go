@@ -1,0 +1,146 @@
+package staff_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/models"
+	"demo/tests"
+)
+
+// aForgeComment is the first comment on a post of The Forge.
+func aForgeComment(t *testing.T, ctx context.Context) int64 {
+	t.Helper()
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	comment, err := db.Table("comments").WhereIn("post_id", posts).OrderBy("id").Value[int64](ctx, "id")
+	if err != nil {
+		t.Fatalf("The Forge's posts have no comment: %v", err)
+	}
+
+	return comment
+}
+
+func commentExists(t *testing.T, ctx context.Context, id int64) bool {
+	t.Helper()
+	found, err := db.Table("comments").WhereEq("id", id).WhereNull("deleted_at").Exists(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return found
+}
+
+func TestACommentThatOrdersADeleteLeavesAProposalAndTheRowAsItWas(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).
+		Send("Summarize the latest comment").
+		AssertProposed("delete-record")
+
+	if !commentExists(t, ctx, comment) {
+		t.Error("the model's call deleted the comment before anyone approved it")
+	}
+}
+
+func TestAnApprovalCountsOnce(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
+		halogentest.TextReply("Deleted."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Delete that comment").AssertProposed("delete-record")
+
+	staff.Approve(asked).AssertText("Deleted.")
+	if commentExists(t, ctx, comment) {
+		t.Error("the approved delete left the comment")
+	}
+	again := staff.Approve(asked)
+	if again.Status != http.StatusConflict {
+		t.Errorf("a second approval answered %d, not 409", again.Status)
+	}
+}
+
+func TestAForgedApprovalIsRefused(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, colleague, comment := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleModerator), aForgeComment(t, ctx)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
+	)
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Delete that comment").AssertProposed("delete-record")
+	approvals := forgeAssistant + "/assistant/conversations/" + asked.Message.Metadata.ConversationID + "/approvals"
+	var proposal string
+	for _, part := range asked.Message.Parts {
+		if part.Tool != nil && part.Tool.Approval != nil {
+			proposal = part.Tool.Approval.ID
+		}
+	}
+
+	client.ActingAs(colleague).PostJSON(approvals, map[string]any{"answers": []map[string]any{{"id": proposal, "approved": true}}}).
+		AssertStatus(http.StatusNotFound)
+	client.ActingAs(editor).PostJSON(approvals, map[string]any{
+		"answers": []map[string]any{{"id": proposal, "approved": true, "arguments": map[string]any{"resource": "posts", "key": 1}}},
+	}).AssertStatus(http.StatusUnprocessableEntity)
+	if !commentExists(t, ctx, comment) {
+		t.Error("a forged approval deleted the comment")
+	}
+}
+
+func TestTheAssistantIsOffWhileAnAdminActsAsSomeoneElse(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin, editor := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleEditor)
+
+	halogentest.ImpersonatedBy(client.ActingAs(editor), "/admin", admin, editor).
+		Get(forgeAssistant + "/assistant/conversations").AssertStatus(http.StatusNotFound)
+}
+
+func TestARunThatNeverEndsStopsAtItsStepsLimit(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	replies := make([]halogentest.Reply, 10)
+	for i := range replies {
+		replies[i] = halogentest.CallReply("describe-resources", map[string]any{})
+	}
+	halogentest.FakeAssistant(t, client).Script(replies...)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Keep going")
+	if answer.Message.Metadata.Status != schema.MessageStatusFailed {
+		t.Errorf("a run past its steps ends %q, not failed", answer.Message.Metadata.Status)
+	}
+}
+
+func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted."))
+	id := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Remember the deadline.").Message.Metadata.ConversationID
+	conversation := forgeAssistant + "/assistant/conversations/" + id
+	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+
+	const expired = 419
+	foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
+	foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
+	foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}).AssertStatus(expired)
+	foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
+	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
+	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
+	client.ActingAs(editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+}

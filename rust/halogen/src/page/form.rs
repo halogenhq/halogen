@@ -61,13 +61,21 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
     data: D,
     access: &FieldAccess,
 ) -> laravel::Result<MountedRecord> {
-    let attributes = object(serde_json::to_value(&data)?)?;
+    let mut attributes = object(serde_json::to_value(&data)?)?;
+    // An entry reads the attributes too, so a password and a `Secret`, which no read returns, leave them before
+    // either, with a field or without one.
+    for field in form.fields().filter(|field| field.is_password()) {
+        attributes.remove(field.name());
+    }
+    if let Some(Value::Object(properties)) = D::json_schema().get("properties") {
+        for (name, property) in properties {
+            if property.get("writeOnly") == Some(&Value::Bool(true)) {
+                attributes.remove(name);
+            }
+        }
+    }
     let entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes)?;
-    let fields: Vec<&str> = form
-        .fields()
-        .filter(|field| !field.is_password())
-        .map(|field| field.name())
-        .collect();
+    let fields: Vec<&str> = form.fields().map(|field| field.name()).collect();
     let shown = attributes
         .into_iter()
         .filter(|(name, _)| fields.contains(&name.as_str()))

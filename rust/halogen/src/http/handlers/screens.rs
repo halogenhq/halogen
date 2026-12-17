@@ -3,16 +3,38 @@
 
 use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
-use laravel::validation::Sometimes;
+use laravel::session::Session;
+use laravel::validation::{InvalidInput, Sometimes};
 
 use crate::ai::Grant;
 use crate::ai::Scope;
 use crate::ai::tools::Toolbox;
+use crate::http::handlers::screen_calls::called;
 use crate::panel::AnyPanel;
 use crate::schema::{PageComponent, SavedScreen, Status};
-use crate::screens::{ScreenChanges, Screens, StoredScreen, UNAVAILABLE, base_url, place, resolve, view};
+use crate::screens::{NewScreen, ScreenChanges, Screens, StoredScreen, UNAVAILABLE, base_url, place, resolve, view};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, PanelId, PanelUser};
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StoreScreen {
+    #[validate(max_length(26))]
+    copy: Option<String>,
+    source: Option<Source>,
+    #[validate(max_length(255))]
+    title: Option<String>,
+}
+
+#[laravel::input]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Source {
+    #[validate(required, max_length(26))]
+    conversation_id: String,
+    #[validate(required, max_length(255))]
+    tool_call_id: String,
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -39,6 +61,45 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         PageComponent::ScreensIndex,
         Props::new().with("screens", screens),
     ))
+}
+
+// A call's screen, which the user's conversation showed, or a copy of a screen that they may open, is theirs alone,
+// private and unpinned, with its queries, which resolve for each viewer as the original's do. A call that isn't the
+// user's, or a screen that they may not open, is a `404`.
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    session: Session,
+    Valid(input): Valid<StoreScreen>,
+) -> laravel::Result<Redirect> {
+    let store = admitted(&panel, &user).await?;
+    let (title, screen) = match (input.copy, input.source) {
+        (Some(copy), None) => {
+            let original = store
+                .screen(&user, &place(&panel), &copy)
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
+            (original.title, original.screen)
+        }
+        (None, Some(source)) => {
+            let screen = called(&panel, &user, &session, &source.conversation_id, &source.tool_call_id).await?;
+            (screen.title.clone(), screen)
+        }
+        _ => {
+            return Err(InvalidInput::new()
+                .with("source", "Save a call's screen, or copy a saved one, not both.")
+                .into());
+        }
+    };
+    let screen = NewScreen {
+        title: input.title.map_or(title, |title| title.trim().to_owned()),
+        screen,
+        shared: false,
+        pinned: false,
+    };
+    let id = store.create(&user, &place(&panel), screen).await?;
+    notify(&panel, "screens.saved")?;
+    Ok(Redirect::to(format!("{}/screens/{id}", base_url(&panel))))
 }
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(

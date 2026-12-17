@@ -270,39 +270,21 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 // columns, null for a value that doesn't encode.
 func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
-		value, err := writer.Related(record, column.Relation, column.Column)
+		value, err := column.read(writer, record)
 		if err != nil {
 			return err
 		}
 		row[name] = value
 	}
 	for _, aggregate := range t.Aggregates {
-		name := aggregate.Field.Column
-		value, err := writer.Attribute(record, name)
+		value, err := aggregate.read(writer, record)
 		if err != nil {
 			return err
 		}
-		if value != nil {
-			row[name] = value
-			continue
-		}
-		// A field that omits its zero value leaves out a relationship with no
-		// records, whose average is none.
-		switch aggregate.Fn {
-		case "sum", "count":
-			row[name] = jsontext.Value("0")
-		case "exists":
-			row[name] = jsontext.Value("false")
-		default:
-			row[name] = jsontext.Value("null")
-		}
+		row[aggregate.Field.Column] = value
 	}
 	for _, computed := range t.Computed {
-		encoded, err := json.Marshal(computed.State(record))
-		if err != nil {
-			encoded = jsontext.Value("null")
-		}
-		row[computed.Name] = encoded
+		row[computed.Name] = encodedState(computed.State(record))
 	}
 	cells := map[string]*schema.CellState{}
 	for _, cell := range t.Cells {
@@ -325,6 +307,36 @@ func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) 
 	t.RenderRow(row)
 
 	return nil
+}
+
+func (c RelatedColumn) read(writer *wire.Writer, record any) (jsontext.Value, error) {
+	return writer.Related(record, c.Relation, c.Column)
+}
+
+// A field that omits its zero value leaves out a relationship with no records,
+// whose average is none.
+func (a Aggregate) read(writer *wire.Writer, record any) (jsontext.Value, error) {
+	value, err := writer.Attribute(record, a.Field.Column)
+	if err != nil || value != nil {
+		return value, err
+	}
+	switch a.Fn {
+	case "sum", "count":
+		return jsontext.Value("0"), nil
+	case "exists":
+		return jsontext.Value("false"), nil
+	}
+
+	return jsontext.Value("null"), nil
+}
+
+func encodedState(state any) jsontext.Value {
+	encoded, err := json.Marshal(state)
+	if err != nil {
+		return jsontext.Value("null")
+	}
+
+	return encoded
 }
 
 // CellIcons returns the icons that the columns' functions give the cells of

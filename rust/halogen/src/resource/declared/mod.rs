@@ -108,6 +108,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             attributes: self.parts.edit_attributes.as_deref(),
             model: self.parts.model,
             writes: self.parts.writes,
+            join_row: self.typed.join_row(),
         }
     }
 
