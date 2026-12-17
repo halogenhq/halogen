@@ -45,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
 
+### Security
+
+- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`.
+
 ## [0.4.1] - 2026-12-17
 
 ### Security

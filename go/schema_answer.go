@@ -232,11 +232,7 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
 	})
 	parts := [][]bind.Entry{form}
-	infolists := []*bind.Infolist{view.resource.entries.infolist}
-	for _, list := range view.resource.everyList() {
-		infolists = append(infolists, list.list.Expansion)
-	}
-	for _, infolist := range infolists {
+	for _, infolist := range view.resource.infolists() {
 		if infolist != nil {
 			parts = append(parts, infolist.Entries)
 		}
