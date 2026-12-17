@@ -175,10 +175,17 @@ async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Applicatio
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let contributor = staff(Role::Contributor).await?;
+    // The contributor's own posts, and an author's, which only the admin counts.
     Post::factory()
         .for_(Post::user, &contributor)
         .recycle(&forge)
         .count(2)
+        .create()
+        .await?;
+    Post::factory()
+        .for_(Post::user, &staff(Role::Author).await?)
+        .recycle(&forge)
+        .count(3)
         .create()
         .await?;
     let screen = saved(&app, &admin, desk()).await;
