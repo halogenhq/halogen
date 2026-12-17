@@ -177,7 +177,7 @@ func metadataOf(event runEvent) schema.ConversationMessageMetadata {
 
 func callInput(event runEvent) (map[string]jsontext.Value, error) {
 	input := map[string]jsontext.Value{}
-	if len(event.Input) == 0 {
+	if event.Input.Kind() != '{' {
 		return input, nil
 	}
 

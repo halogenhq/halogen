@@ -80,7 +80,6 @@ type AssistantFake struct {
 	mu       sync.Mutex
 	replies  []Reply
 	sent     []assistant.StepRequest
-	calls    int
 	released chan struct{}
 }
 
@@ -156,8 +155,8 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 
 				return
 			}
-			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call-%d", f.calls), Name: call.Tool, Arguments: arguments}
-			f.calls++
+			// Each step numbers its calls from 0 again, as some endpoints do, so that a test never leans on the provider's IDs.
+			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments}
 		}
 		f.mu.Unlock()
 		if reply.failure != "" {
