@@ -4,6 +4,7 @@
 use std::any::Any;
 use std::fmt;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::validation::InvalidInput;
 use schemars::Schema;
@@ -21,12 +22,12 @@ use crate::resource::{BoxFuture, ErasedRecord};
 
 pub(crate) struct PluginValue<M, R> {
     name: &'static str,
-    value: R,
+    value: Arc<R>,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M, R> PluginValue<M, R> {
-    pub(crate) fn new(name: &'static str, value: R) -> Self {
+    pub(crate) fn new(name: &'static str, value: Arc<R>) -> Self {
         Self {
             name,
             value,
@@ -56,10 +57,7 @@ where
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;
-            let read = Read {
-                locale: crate::i18n::locale(),
-            };
-            let value = self.value.load(&[record], &read).await?.into_iter().next();
+            let value = self.value.load(&[record], &Read::current()).await?.into_iter().next();
             let value = value.ok_or_else(|| {
                 laravel::Error::msg(format!(
                     "the `{}` field's `load` gave no value for its record",

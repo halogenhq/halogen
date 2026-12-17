@@ -1,11 +1,17 @@
 use std::any::Any;
 use std::fmt;
 use std::future::Future;
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+use super::Field;
+use super::fields::select::{LabelsFn, SearchFn, SearchOptions};
+use crate::resource::BoxFuture;
+use crate::schema::SelectOption;
 
 /// A field's value that rows outside the record's own hold, such as a media collection's files or a
 /// type of tags, which a plugin keeps in tables of its own. A field takes it with
@@ -37,6 +43,29 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         async { Ok(()) }
     }
 
+    /// Whether the field offers options, which [`search`](Self::search) finds as the user types and
+    /// [`labels`](Self::labels) names, through the field's options route, behind the field's visibility and
+    /// the user's ability to write it. None by default.
+    const SEARCHES: bool = false;
+
+    /// The options whose labels match `search`, a page at a time, as `(key, label)` pairs, with `%` and `_`
+    /// taken as letters.
+    fn search(&self, search: &str, read: &Read) -> impl Future<Output = laravel::Result<Vec<(String, String)>>> + Send {
+        let _ = (search, read);
+        async { Ok(Vec::new()) }
+    }
+
+    /// The labels of `keys`, which the form holds outside the page of options that it searched, as `(key,
+    /// label)` pairs.
+    fn labels(
+        &self,
+        keys: &[String],
+        read: &Read,
+    ) -> impl Future<Output = laravel::Result<Vec<(String, String)>>> + Send {
+        let _ = (keys, read);
+        async { Ok(Vec::new()) }
+    }
+
     /// Writes `value` beside `record`, and returns its change for the activity log when it changed, with
     /// what a reader recognizes, such as the tags' names rather than their keys.
     fn save(
@@ -54,6 +83,12 @@ pub struct Read {
 }
 
 impl Read {
+    pub(crate) fn current() -> Self {
+        Self {
+            locale: crate::i18n::locale(),
+        }
+    }
+
     /// The request's locale, in which a value's names show, such as a tag's.
     pub fn locale(&self) -> &str {
         &self.locale
@@ -148,4 +183,29 @@ impl fmt::Debug for Save<'_> {
             .field("locale", &self.locale)
             .finish_non_exhaustive()
     }
+}
+
+/// Gives `field` the options that `value` searches and labels, through the field's options route.
+pub(crate) fn offer_options<M, R: RelatedValue<M>>(field: &mut Field, value: &Arc<R>) {
+    if !R::SEARCHES {
+        return;
+    }
+    let searching = Arc::clone(value);
+    let search: Arc<SearchFn> = Arc::new(move |text: String| -> BoxFuture<'static, Vec<SelectOption>> {
+        let value = Arc::clone(&searching);
+        Box::pin(async move { Ok(options(value.search(&text, &Read::current()).await?)) })
+    });
+    let labelling = Arc::clone(value);
+    let labels: Arc<LabelsFn> = Arc::new(move |keys: Vec<String>| -> BoxFuture<'static, Vec<SelectOption>> {
+        let value = Arc::clone(&labelling);
+        Box::pin(async move { Ok(options(value.labels(&keys, &Read::current()).await?)) })
+    });
+    *field.search_options_mut() = Some(SearchOptions::new(search, labels));
+}
+
+fn options(found: Vec<(String, String)>) -> Vec<SelectOption> {
+    found
+        .into_iter()
+        .map(|(key, label)| SelectOption::new(key, label))
+        .collect()
 }

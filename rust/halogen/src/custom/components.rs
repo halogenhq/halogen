@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::action::Input;
 use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
+use crate::form::related::offer_options;
 use crate::form::{Field, FormValue, HostLayout, LayoutChild, RelatedValue, field};
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
@@ -95,8 +96,10 @@ pub trait CustomField: 'static {
         M: Any + Send + Sync,
         R: RelatedValue<M>,
     {
+        let value = Arc::new(value);
         let mut field = Field::new(name, false);
         field.set_json_schema(json_schema_of::<R::Value>);
+        offer_options(&mut field, &value);
         field.set_related(Arc::new(PluginValue::new(name, value)));
         HostField {
             spec: HostFieldSpec {
