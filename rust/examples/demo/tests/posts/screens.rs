@@ -28,8 +28,8 @@ fn desk() -> Value {
     ])
 }
 
-// Shows `parts` to `user` through the assistant, and saves the screen as theirs: its URL.
-async fn saved(app: &Application, user: &User, parts: Value) -> String {
+// Shows `parts` to `user` through the assistant: the conversation and the call, as a save names them.
+async fn shown(app: &Application, user: &User, parts: Value) -> Value {
     let screen = json!({ "title": "Publishing this quarter", "parts": parts });
     let _provider = app
         .fake_assistant()
@@ -48,7 +48,12 @@ async fn saved(app: &Application, user: &User, parts: Value) -> String {
             _ => None,
         })
         .expect("the assistant showed a screen");
-    let source = json!({ "conversationId": answer.conversation().unwrap(), "toolCallId": call });
+    json!({ "conversationId": answer.conversation().unwrap(), "toolCallId": call })
+}
+
+// Shows `parts` to `user` through the assistant, and saves the screen as theirs: its URL.
+async fn saved(app: &Application, user: &User, parts: Value) -> String {
+    let source = shown(app, user, parts).await;
     let saved = app
         .post(SCREENS)
         .json(json!({ "source": source }))
@@ -254,6 +259,34 @@ async fn a_table_offers_the_page_sizes_of_its_list(app: Application) -> laravel:
     let offered = &table.table.resource.table.pagination_page_options;
     let per_page = table.table.query.per_page.expect("the page's size");
     assert!(offered.contains(&per_page), "{per_page} isn't among {offered:?}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_calls_screen_shows_the_toast_that_waits_once(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let source = shown(&app, &editor, desk()).await;
+    let page = format!(
+        "/admin/forge/assistant/conversations/{}/calls/{}/screen",
+        source["conversationId"].as_str().unwrap_or_default(),
+        source["toolCallId"].as_str().unwrap_or_default()
+    );
+    let session = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
+    session.assert_ok();
+    app.post(SCREENS)
+        .json(json!({ "source": source }))
+        .acting_as_past_challenge(&editor)
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect();
+    let open = async || {
+        app.get(&page)
+            .acting_as_past_challenge(&editor)
+            .with_cookies_from(&session)
+            .await
+    };
+    open().await.assert_halogen().flash("toasts.0.title", "Screen saved");
+    open().await.assert_halogen().missing_flash("toasts");
     Ok(())
 }
 

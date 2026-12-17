@@ -20,12 +20,13 @@ pub(super) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         route.delete(&format!("{conversation}/run"), conversations::stop::<U, I>);
         route.get(&format!("{conversation}/calls/{{call}}"), conversations::call::<U, I>);
         route.get(
-            &format!("{conversation}/calls/{{call}}/screen"),
-            screen_calls::show::<U, I>,
-        );
-        route.get(
             &format!("{conversation}/calls/{{call}}/screen/{{part}}"),
             screen_calls::part::<U, I>,
         );
     });
+    // A screen's page ages the flash, as any page does.
+    route.get(
+        &format!("{conversation}/calls/{{call}}/screen"),
+        screen_calls::show::<U, I>,
+    );
 }
