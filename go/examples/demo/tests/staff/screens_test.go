@@ -329,3 +329,43 @@ func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
 			return len(parts) == 1 && parts[0].Type == schema.ScreenPartKindChart && parts[0].DataURL != nil
 		})
 }
+
+func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
+			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
+		}}),
+		halogentest.TextReply("Done."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	conversation, call := answer.Message.Metadata.ConversationID, ""
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			call = part.Tool.ToolCallID
+		}
+	}
+	source := map[string]any{"conversationId": conversation, "toolCallId": call}
+	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+
+	const expired = 419
+	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(expired)
+	screen := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+		AssertStatus(http.StatusSeeOther).Header.Get("Location")
+	id := path.Base(screen)
+	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
+	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(expired)
+	client.ActingAs(editor).Get(forgeAssistant + "/screens/" + id + "/0").AssertOK()
+
+	anvil := "/admin/anvil"
+	elsewhere := client.ActingAs(editor)
+	elsewhere.Get(anvil + "/screens/" + id).AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/screens/" + id + "/0").AssertStatus(http.StatusNotFound)
+	elsewhere.PatchJSON(anvil+"/screens/"+id, map[string]any{"title": "Moved"}).AssertStatus(http.StatusNotFound)
+	elsewhere.DeleteJSON(anvil+"/screens/"+id, nil).AssertStatus(http.StatusNotFound)
+	elsewhere.WithoutRedirects().PostJSON(anvil+"/screens", map[string]any{"copy": id}).AssertStatus(http.StatusNotFound)
+	elsewhere.WithoutRedirects().PostJSON(anvil+"/screens", map[string]any{"source": source}).AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/assistant/conversations/" + conversation + "/calls/" + call + "/screen/0").AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/screens").AssertOK().AssertDontSee(id)
+}
