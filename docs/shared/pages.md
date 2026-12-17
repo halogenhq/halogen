@@ -34,7 +34,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Resources/View` | `record`, `entryUrls`, `headerActions`, `actionStates`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
-| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `isStepUp` |
+| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `tenantOptions`, `selectedTenants`, `isStepUp` |
 
 ## Shared props
 
@@ -346,7 +346,9 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `resources` | Required | The resources that the user may narrow the scopes to, by their slugs, all of them unless the user picks some. |
 | `scopes` | Required | The scopes that the client asks for, in their order from the least to the most privileged. |
 | `selectedResources` | Required | The resources that the request narrowed its scopes to already, which the page starts with, or none for every resource. |
-| `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources }`. |
+| `selectedTenants` | Optional | The keys of the tenants that the user limited the client to before, which the page starts with, or none for a client that works wherever the user does. |
+| `tenantOptions` | Optional | The user's tenants, which the client works in all of, and in those that the user joins later, unless the user picks some. None in a panel without tenants. |
+| `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources, tenants }`. |
 
 ### Record view
 

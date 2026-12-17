@@ -1,0 +1,78 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator of both titles keeps her report's token in The Forge. The Forge's API answers it, and The Anvil's is a 404 as to someone who doesn't work there. So is The Anvil's MCP server, and the one outside the titles, which serves what is in none of them, is a 403. New token refuses a title that isn't hers.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Comment report", "scopes": ["read"], "tenants": ["1", "999"], "expiresInDays": 30 }
+            },
+            "response": { "status": 422, "json": { "errors": { "tenants": ["$any"] }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Comment report", "scopes": ["read"], "tenants": ["1"], "expiresInDays": 30 }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": { "$capture": "report" },
+                    "token": { "grant": { "scopes": ["read"], "tenants": ["The Forge"] }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/comments",
+                "headers": { "authorization": "Bearer {report}" }
+            },
+            "response": { "status": 200, "json": { "data": "$any", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/api/comments",
+                "headers": { "authorization": "Bearer {report}" }
+            },
+            "response": {
+                "status": 404,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "title": "Not Found", "status": 404, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/mcp",
+                "headers": { "authorization": "Bearer {report}" },
+                "json": { "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": { "authorization": "Bearer {report}" },
+                "json": { "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

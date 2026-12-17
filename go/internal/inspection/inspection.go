@@ -35,6 +35,9 @@ type Resource struct {
 	// RelationKeys are the model's columns that hold the key of a
 	// belongs-to relationship.
 	RelationKeys []string
+	// MorphKeys are the type's and the key's columns of each morph_to
+	// relationship of the model, which a lookup reads together.
+	MorphKeys [][]string
 	// Written are the model's columns that the resource's form writes,
 	// whose fields must agree with the columns' nullability.
 	Written []string
@@ -135,8 +138,9 @@ func (i Resource) Findings() []string {
 			keys = append(keys, []string{key})
 		}
 	}
+	keys = append(keys, i.MorphKeys...)
 	for _, key := range keys {
-		if !i.leadsAnIndex(key) {
+		if !i.isLookedUpBy(key) {
 			findings = append(findings, fmt.Sprintf("`%s.%s` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.", name, strings.Join(key, ", ")))
 		}
 	}
@@ -183,6 +187,15 @@ func (i Resource) column(name string) (db.ColumnInfo, bool) {
 func (i Resource) leadsAnIndex(columns []string) bool {
 	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
 		return len(index.Columns) >= len(columns) && slices.Equal(index.Columns[:len(columns)], columns)
+	})
+}
+
+// An index that starts with the columns of key, in any order, serves a lookup
+// by them.
+func (i Resource) isLookedUpBy(key []string) bool {
+	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
+		return len(index.Columns) >= len(key) &&
+			!slices.ContainsFunc(key, func(column string) bool { return !slices.Contains(index.Columns[:len(key)], column) })
 	})
 }
 

@@ -2,9 +2,11 @@ package staff
 
 import (
 	"crypto/sha256"
+	"encoding/json/v2"
 	"fmt"
 	"hash/crc32"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -97,6 +99,64 @@ func TestAViewerIsOfferedReadAloneAndAForgedWriteIsRefused(t *testing.T) {
 	viewer.PostJSON(tokensURL, endless).AssertUnprocessable().AssertInvalid("expiresInDays")
 	viewer.PostJSON(tokensURL, readToken("Script", "settings")).AssertUnprocessable().AssertInvalid("resources")
 	assertHasNoToken(t, client, models.RoleViewer)
+}
+
+func publicationKey(t testing.TB, client *laraveltest.Client, slug string) string {
+	t.Helper()
+	id, err := db.Table("publications").WhereEq("slug", slug).Value[int64](client.Context(), "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return strconv.FormatInt(id, 10)
+}
+
+func TestNewTokenTakesTheTitlesThatItsUserWorksFor(t *testing.T) {
+	client := tests.New(t)
+	forge, anvil := publicationKey(t, client, "forge"), publicationKey(t, client, "anvil")
+	stored := func(user *models.User) string {
+		t.Helper()
+		scopes, err := db.Table("halogen_access_tokens").WhereEq("user_id", user.ID).Value[db.JSON[ai.Grant]](client.Context(), "scopes")
+		if err != nil {
+			t.Fatal(err)
+		}
+		written, err := json.Marshal(scopes.V)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(written)
+	}
+	limitedTo := func(keys ...string) map[string]any {
+		token := readToken("Digest script")
+		token["tenants"] = keys
+		return token
+	}
+
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	browser := confirmed(client, editor).From(profile)
+	if offer := halogentest.ReadAIAccess(t, browser.Get(profile).AssertOK()).NewToken; offer == nil ||
+		!slices.Equal(offer.Tenants, []schema.AITenantOption{{Value: anvil, Label: "The Anvil"}, {Value: forge, Label: "The Forge"}}) {
+		t.Fatalf("the profile offers %+v", offer)
+	}
+	browser.PostJSON(tokensURL, limitedTo(forge)).AssertOK().
+		AssertJSONPath("token.grant", map[string]any{"scopes": []string{"read"}, "tenants": []string{"The Forge"}})
+	if got := stored(editor); got != `{"scopes":["read"],"tenants":["Publication:`+forge+`"]}` {
+		t.Errorf("the table keeps %s", got)
+	}
+
+	// A writer of The Forge alone can't name The Anvil, in a forged request either.
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	writer := confirmed(client, author).From(profile)
+	for _, keys := range [][]string{{anvil}, {forge, anvil}, {"nope"}} {
+		writer.PostJSON(tokensURL, limitedTo(keys...)).AssertUnprocessable().AssertInvalid("tenants")
+	}
+	assertHasNoToken(t, client, models.RoleAuthor)
+
+	// A token without a limit is stored as it always was.
+	writer.PostJSON(tokensURL, limitedTo()).AssertOK()
+	if got := stored(author); got != `["read"]` {
+		t.Errorf("the table keeps %s", got)
+	}
 }
 
 func TestNewTokenLeavesOutTheSubscribersWhoseDataStaysOutOfAIClients(t *testing.T) {

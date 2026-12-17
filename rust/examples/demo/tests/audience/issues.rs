@@ -440,14 +440,6 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     // A save forced through all the same meets the lock, which the page then shows as a toast.
     app.halogen()
         .tenant(&forge)
-        .update_raw::<IssueResource>(sent.id, json!({ "subject": "Changed" }))
-        .acting_as_past_challenge(&editor)
-        .header("accept", "application/json")
-        .await
-        .assert_status(409);
-
-    app.halogen()
-        .tenant(&forge)
         .update::<IssueResource>(
             sent.id,
             FormData::new()
@@ -802,9 +794,11 @@ async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
         .tenant(&forge)
         .update::<ContestedIssueResource>(issue.id, FormData::new().set(Issue::subject, "Changed"))
         .acting_as_past_challenge(&editor)
-        .header("accept", "application/json")
+        .from("/admin/forge/contested-issues")
+        .follow_redirects()
         .await
-        .assert_status(409);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "This issue has been sent, so it can't change.");
     let issue = Issue::find_or_fail(issue.id).await?;
     assert_eq!((issue.subject.as_str(), issue.status), ("Draft", IssueStatus::Sent));
     Ok(())

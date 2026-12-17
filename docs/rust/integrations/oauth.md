@@ -52,7 +52,9 @@ A client without a metadata document registers itself, under the same rule for i
 
 The user passes the panel's access rule and any second factor that it asks for. The consent page names the client and its destination. It offers the requested scopes that the user's own [token](access.md#let-users-create-tokens) could hold, and the resources that the MCP server opens to the user, and leaves out the rest, since the client's token reaches that server alone. The user narrows the scopes and the resources before choosing **Allow** or **Deny**, and a scope or a resource that the page didn't offer counts for nothing.
 
-A consent covers the grant that it accepted, and more access asks again. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
+In a panel with tenants, the user may also [limit the client to some of them](access.md#limit-a-token-to-some-tenants).
+
+A consent covers the grant that it accepted, and more access asks again. The page then starts on the tenants that the user chose before. When they pick fewer, the client's tokens for the others stop, and when they pick more, a scope that the page doesn't list is asked for on its own. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
 
 ## Exchange and refresh tokens
 

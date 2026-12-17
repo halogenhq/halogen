@@ -42,6 +42,18 @@ A row holds a ULID, its owner, a name, the secret's SHA-256 hash and a `Json<Gra
 
 The grant holds `read:orders` and `read:products`. A bare `read` covers every resource, and there is no wildcard.
 
+## Limit a token to some tenants
+
+In a [panel with tenants](../tenancy/index.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead, and in code `Grant::only_tenants([&north_shop])` does.
+
+| URL | Answer to a token limited to North Shop |
+|---|---|
+| North Shop's MCP server or API | As to any other token of the user |
+| Another tenant's | `404`, as for a tenant that the user doesn't belong to |
+| The MCP server outside the tenants, `/admin/mcp` | `403`, whose message says that the credential is limited |
+
+The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the `Grant` that the token's row holds, so a store that keeps the grant keeps the limit.
+
 ## How a grant meets the policies
 
 `halogen::ai::can` checks the resource's exposure first, then the grant, then the user's policy, and its answer tells a closed operation, a missing scope and a policy's denial apart.
@@ -58,7 +70,7 @@ The profile generator includes `AiAccess`. On your [profile page](../users-and-a
 
 The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
 
-To create a token, the user enters a name and chooses its scopes, resources and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open. The lifetimes are 7, 30 and 90 days, up to the configured limit, so Shop offers the first two. The server checks the choice again and answers a wrong one with a `422`.
+To create a token, the user enters a name and chooses its scopes, resources, tenants and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open, and the tenants that the user belongs to. The lifetimes are 7, 30 and 90 days, up to the configured limit, so Shop offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
 Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The dialog shows the secret once, beside the MCP server's URL in a panel that serves one, and the user copies it before closing the dialog. The response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
 
@@ -105,7 +117,7 @@ The event fake and `assert_security_event` [check a token's creation](../testing
 
 ## Test token authentication
 
-`app.halogen().access_token(&user)` creates a test token with its scopes, resources and expiry. Check an allowed read and a refused write, then change the user's access and call again, which the policy still decides.
+`app.halogen().access_token(&user)` creates a test token with its scopes, resources, tenants and expiry. Check an allowed read and a refused write, then change the user's access and call again, which the policy still decides.
 
 ## See also
 

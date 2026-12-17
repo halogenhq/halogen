@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -95,40 +94,40 @@ type panelActionDescription struct {
 }
 
 // describeResources describes a nested resource without its parent's record, whose key the calls for its records name.
-func (s *mcpServer) describeResources(r *web.Request, asked describeArguments, _ mcpwire.Call) (mcpwire.Result, error) {
+func (b *toolbox) describeResources(r *web.Request, asked describeArguments) (toolReply, error) {
 	answer := describeOutput{}
-	for _, res := range s.reachable(r) {
+	for _, res := range b.reachable(r) {
 		slug := res.labels.Slug
 		if asked.Resource != nil && *asked.Resource != slug {
 			continue
 		}
-		decided, err := can(r, s.caller, res, through(bind.InterfaceAI, bind.OperationDescribe, ""), nil)
+		decided, err := can(r, b.caller, res, through(bind.InterfaceAI, bind.OperationDescribe, ""), nil)
 		if err == nil && asked.Resource != nil {
 			err = decidedOn(decided, slug)
 		}
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		if decided.kind != allowed {
 			continue
 		}
-		described, err := s.describe(r, exposed{panel: s.panel, resource: res, at: bind.InterfaceAI})
+		described, err := b.describe(r, exposed{panel: b.panel, resource: res, at: bind.InterfaceAI})
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		answer.Resources = append(answer.Resources, described)
 	}
 	if asked.Resource != nil && len(answer.Resources) == 0 {
-		return mcpwire.Result{}, unknownResource(*asked.Resource)
+		return toolReply{}, unknownResource(*asked.Resource)
 	}
-	opened, err := s.panelActions(r)
+	opened, err := b.panelActions(r)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	for _, run := range opened {
 		label, input, err := describedRun(r, run.action)
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		answer.PanelActions = append(answer.PanelActions, panelActionDescription{
 			Name: run.action.Schema.Name, Label: label, Destructive: run.action.Destructive, Confirms: confirmsRun(run.action), Input: input,
@@ -148,8 +147,8 @@ func describedRun(r *web.Request, action *bind.Action) (string, map[string]any, 
 	return shown.Label, input, err
 }
 
-func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, error) {
-	reach, err := s.reach(r, e.resource)
+func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, error) {
+	reach, err := b.reach(r, e.resource)
 	if err != nil {
 		return resourceDescription{}, err
 	}
@@ -192,7 +191,7 @@ func (s *mcpServer) describe(r *web.Request, e exposed) (resourceDescription, er
 		return resourceDescription{}, err
 	}
 	props := fieldProps(shown.Form.Components)
-	if described.Fields, err = s.describedFields(r, e, access, props); err != nil {
+	if described.Fields, err = b.describedFields(r, e, access, props); err != nil {
 		return resourceDescription{}, err
 	}
 	if slices.Contains(reach.tools, createRecord) {
@@ -251,8 +250,8 @@ func searchOf(list *bind.Table) searchDescription {
 
 // describedFields are the form's fields that the user sees. A field names the resource that it relates only to a caller
 // who may ask for it.
-func (s *mcpServer) describedFields(r *web.Request, e exposed, access bind.Access, props map[string]map[string]jsontext.Value) ([]describedField, error) {
-	relations, err := s.relations(r, e)
+func (b *toolbox) describedFields(r *web.Request, e exposed, access bind.Access, props map[string]map[string]jsontext.Value) ([]describedField, error) {
+	relations, err := b.relations(r, e)
 	if err != nil {
 		return nil, err
 	}
@@ -267,9 +266,9 @@ func (s *mcpServer) describedFields(r *web.Request, e exposed, access bind.Acces
 		field := describedField{Name: column, Label: label, Schema: described}
 		related := relations[column].resource
 		if related == nil && input.Related != nil {
-			related, _ = s.panel.linkedResourceOf(input.Related)
+			related, _ = b.panel.linkedResourceOf(input.Related)
 		}
-		open, err := s.describes(r, related)
+		open, err := b.describes(r, related)
 		if err != nil {
 			return nil, err
 		}
@@ -279,8 +278,8 @@ func (s *mcpServer) describedFields(r *web.Request, e exposed, access bind.Acces
 		if input.Morph != nil {
 			field.RelatedResources = map[string]string{}
 			for _, of := range input.Morph.Types {
-				related, _ := s.panel.linkedResourceOf(of.Related)
-				if open, err = s.describes(r, related); err != nil {
+				related, _ := b.panel.linkedResourceOf(of.Related)
+				if open, err = b.describes(r, related); err != nil {
 					return nil, err
 				}
 				if open {
@@ -294,10 +293,10 @@ func (s *mcpServer) describedFields(r *web.Request, e exposed, access bind.Acces
 	return fields, nil
 }
 
-func (s *mcpServer) describes(r *web.Request, related *resource) (bool, error) {
-	if related == nil || !slices.Contains(s.reachable(r), related) {
+func (b *toolbox) describes(r *web.Request, related *resource) (bool, error) {
+	if related == nil || !slices.Contains(b.reachable(r), related) {
 		return false, nil
 	}
 
-	return s.can(r, related, bind.OperationDescribe, "")
+	return b.can(r, related, bind.OperationDescribe, "")
 }

@@ -1,6 +1,8 @@
 // Served with `frame-ancestors 'none'`, so that no other site frames the page to trick a click. Every answer carries
 // RFC 9207's `iss`.
 
+use std::collections::BTreeSet;
+
 use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::http::{StatusCode, header};
@@ -35,6 +37,8 @@ pub(crate) struct ConsentAnswer {
     scopes: Vec<String>,
     #[serde(default)]
     resources: Vec<String>,
+    #[serde(default)]
+    tenants: Vec<String>,
 }
 
 // An untrusted client or redirect URI shows an error and goes nowhere. Any other wrong request goes back to the client
@@ -72,9 +76,12 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     let consent = oauth.consent(&user, &client).await?;
     let offer = Offer::of_client(&panel, &user).await?;
     let is_offered = pending.grant.scopes().all(|asked| offer.offers(asked.scope));
-    if is_offered && consent.as_ref().is_some_and(|consent| pending.grant.is_within(consent)) {
-        let code = oauth.issue_code(&user, &pending, pending.grant.clone()).await?;
-        return send_back(&request, answer_url(&pending, &issuer, Ok(&code)));
+    if is_offered && let Some(consent) = &consent {
+        let grant = pending.grant.clone().where_allowed(consent);
+        if grant.is_within(consent) {
+            let code = oauth.issue_code(&user, &pending, grant).await?;
+            return send_back(&request, answer_url(&pending, &issuer, Ok(&code)));
+        }
     }
 
     let id = laravel::str::random(PENDING_ID_LENGTH);
@@ -97,20 +104,23 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         .filter_map(|asked| asked.resource.clone())
         .collect();
     selected_resources.dedup();
-    let page = inertia::render(
-        PageComponent::OauthAuthorize,
-        props! {
-            url => panel.root_url(PATH),
-            request => id,
-            client => client_info(&client),
-            redirectUri => pending.redirect_uri.clone(),
-            scopes => scopes,
-            resources => consent_resources(&offer),
-            selectedResources => selected_resources,
-            isStepUp => consent.is_some(),
-        },
-    )
-    .without_ssr();
+    let mut props = props! {
+        url => panel.root_url(PATH),
+        request => id,
+        client => client_info(&client),
+        redirectUri => pending.redirect_uri.clone(),
+        scopes => scopes,
+        resources => consent_resources(&offer),
+        selectedResources => selected_resources,
+        isStepUp => consent.is_some(),
+    };
+    if let Some(tenants) = offer.tenant_options() {
+        props = props.with("tenantOptions", tenants);
+    }
+    if let Some(selected) = consent.as_ref().and_then(|consent| selected_tenants(consent, &offer)) {
+        props = props.with("selectedTenants", selected);
+    }
+    let page = inertia::render(PageComponent::OauthAuthorize, props).without_ssr();
     let mut response = page.into_response();
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, "no-store".parse()?);
@@ -145,7 +155,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .iter()
         .map(|resource| resource.value.clone())
         .collect();
-    let grant = chosen(&pending.grant, &ticked, &answer.resources, &offered);
+    let mut grant = chosen(&pending.grant, &ticked, &answer.resources, &offered);
+    if !answer.tenants.is_empty() {
+        grant = grant.within_tenants(offer.tenant_ids(&answer.tenants));
+    }
     if !answer.allow || grant.is_empty() {
         return send_back(&request, answer_url(&pending, &issuer, Err("access_denied")));
     }
@@ -218,6 +231,16 @@ fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[Str
     } else {
         ticked.only(resources.into_iter().cloned())
     }
+}
+
+// The keys of the tenants that the user let the client work in before, or none for wherever they work.
+fn selected_tenants(consent: &Grant, offer: &Offer) -> Option<Vec<String>> {
+    let allowed: BTreeSet<&str> = consent.tenants()?.collect();
+    let selected = offer
+        .tenants()
+        .iter()
+        .filter(|tenant| allowed.contains(tenant.id.as_str()));
+    Some(selected.map(|tenant| tenant.key.clone()).collect())
 }
 
 fn client_info(client: &OauthClient) -> OauthClientInfo {

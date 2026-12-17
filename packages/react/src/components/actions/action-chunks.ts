@@ -1,4 +1,5 @@
 import type { Action } from '@halogenhq/core';
+import { hasForm, opensModal } from '@halogenhq/core/action-run';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { preload } from '@/components/form/form-chunks';
 
@@ -13,22 +14,6 @@ export const chunks = {
     // It brings the form renderer, for a dialog that asks for options.
     transferOptions: () => import('@/components/transfer-options'),
 };
-
-// Whether the modal of `action` has a form or content, rather than a question alone.
-export function hasForm(action: Action) {
-    return Boolean(action.schema?.length || action.modalContent || action.extraFooterActions?.length);
-}
-
-// Whether `action` opens a modal before it runs: it asks for confirmation, or its modal has fields, content, footer
-// actions or anything else that it shows of the record. An action that shows its page in a modal opens that instead.
-export function opensModal(action: Action) {
-    return Boolean(action.inModal || action.requiresConfirmation || hasForm(action) || action.recordModal);
-}
-
-// `action` as an address names it: a link runs nothing, so an action without a modal asks for confirmation.
-export function linkedAction(action: Action): Action {
-    return opensModal(action) ? action : { ...action, requiresConfirmation: true };
-}
 
 // Starts the code of what `action` opens, with its fields' controls.
 export function startAction(action: Action) {

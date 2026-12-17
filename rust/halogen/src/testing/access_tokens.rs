@@ -4,7 +4,8 @@ use laravel::time::ZonedDateTimeArithmetic;
 
 use super::TestPanel;
 use crate::ai::{Grant, Scope};
-use crate::{PanelUser, Resource};
+use crate::tenancy::tenant_id;
+use crate::{PanelUser, Resource, Tenant};
 
 /// A personal access token that a test creates for a user of the panel, as New token on their
 /// profile would, without its confirmation: `app.halogen().access_token(&user)`, then the scopes,
@@ -32,6 +33,7 @@ pub struct TestAccessToken<'a, U, T> {
     name: String,
     scopes: BTreeSet<Scope>,
     resources: Vec<String>,
+    tenants: Option<BTreeSet<String>>,
     expires_in: Option<ZonedDateTimeArithmetic>,
 }
 
@@ -54,6 +56,7 @@ impl<'a, U: PanelUser, T> TestPanel<'a, U, T> {
             name: "Test token".to_owned(),
             scopes: BTreeSet::new(),
             resources: Vec::new(),
+            tenants: None,
             expires_in: None,
         }
     }
@@ -79,6 +82,20 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
         self
     }
 
+    /// Limits the token to `tenants`, such as `[&forge]`, beside any others that `only_tenants` names:
+    /// wherever its user works unless one does.
+    ///
+    /// # Panics
+    ///
+    /// When a tenant serializes without its key.
+    pub fn only_tenants<'t, M: Tenant>(mut self, tenants: impl IntoIterator<Item = &'t M>) -> Self {
+        let ids = tenants
+            .into_iter()
+            .map(|tenant| tenant_id(tenant).expect("a tenant serializes with its key"));
+        self.tenants.get_or_insert_default().extend(ids);
+        self
+    }
+
     /// Stops the token after `lifetime`, such as `30.days()`, within the panel's longest.
     pub fn expires_in(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
         self.expires_in = Some(lifetime.into());
@@ -99,6 +116,7 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
             name,
             scopes,
             resources,
+            tenants,
             expires_in,
         } = self;
         let scopes = if scopes.is_empty() {
@@ -106,11 +124,13 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
         } else {
             scopes
         };
-        let grant = if resources.is_empty() {
-            Grant::new(scopes)
-        } else {
-            Grant::new(scopes).only(resources)
-        };
+        let mut grant = Grant::new(scopes);
+        if !resources.is_empty() {
+            grant = grant.only(resources);
+        }
+        if let Some(tenants) = tenants {
+            grant = grant.within_tenants(tenants);
+        }
         panel
             .scope(async || {
                 let registered = panel.registered().await?;

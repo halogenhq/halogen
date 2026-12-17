@@ -96,12 +96,51 @@ describe('AiAccess', () => {
             expect.objectContaining({
                 method: 'post',
                 url: '/admin/forge/access-tokens',
-                data: { name: 'Claude Code', scopes: ['read'], resources: ['posts', 'comments'], expiresInDays: 30 },
+                data: {
+                    name: 'Claude Code',
+                    scopes: ['read'],
+                    resources: ['posts', 'comments'],
+                    tenants: [],
+                    expiresInDays: 30,
+                },
             }),
         );
         expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe(created.plainText);
         expect((screen.getByLabelText('MCP server URL') as HTMLInputElement).value).toBe(created.mcpUrl);
         expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
+    });
+
+    it('limits a token to the tenants that the user picks, at least one, and names them in the list', async () => {
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const tenants = [
+            { value: '1', label: 'The Forge' },
+            { value: '2', label: 'The Anvil' },
+        ];
+        const grant = { scopes: ['read'], tenants: ['The Anvil'] };
+        render(
+            <AiAccess
+                state={state({
+                    tokens: [{ ...created.token, grant }],
+                    newToken: { ...state().newToken!, tenants },
+                })}
+            />,
+        );
+        expect(screen.getByText('Read · All resources · The Anvil')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Digest script' } });
+        fireEvent.click(screen.getByRole('radio', { name: 'Chosen tenants' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+        expect(screen.getByText('Choose at least one tenant, or all of them.')).toBeTruthy();
+        expect(request).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'The Forge' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({ data: expect.objectContaining({ resources: [], tenants: ['1'] }) }),
+        );
     });
 
     it('shows the token of a panel that serves its HTTP API alone without an MCP server URL', async () => {

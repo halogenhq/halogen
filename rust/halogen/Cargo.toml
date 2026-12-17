@@ -25,7 +25,7 @@ generators = ["dep:syn", "dep:proc-macro2"]
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # `halogen:mcp`, the local server that tells a coding agent of Halogen's docs and the application's panels. A developer
 # turns it on for that command alone, `cargo run --features halogen/dev-mcp -- halogen:mcp`.
-dev-mcp = ["rmcp/transport-io", "halogen-macros/dev-mcp"]
+dev-mcp = ["rmcp/macros", "rmcp/transport-io", "halogen-macros/dev-mcp"]
 # `Table::search_engine`, which searches a `#[model(searchable)]` model's search engine through laravel-rust's.
 search = ["laravel-rust/search"]
 # `halogen::testing` validates every page, flash and JSON response that a feature test receives against Halogen's
@@ -137,7 +137,7 @@ libtest-mimic.workspace = true
 # The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean
 # schemas included; without its axum integration. Its schemars 1 line has no release but alphas, so the pin is exact.
 aide = { version = "=0.16.0-alpha.4", default-features = false }
-rmcp = { version = "3.13.0", default-features = false, features = ["macros", "server", "transport-streamable-http-server"] }
+rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]

@@ -12,6 +12,7 @@ import {
     type ResourceRecord,
     type TableQuery,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import {
     isScene,
     sceneKind,
@@ -29,7 +30,6 @@ import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 
 import { Loading, Suspense } from '@/components/suspense';
 import messages from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';

@@ -283,7 +283,7 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 		return web.Fail(err)
 	}
 	page.HasActivity = new(true)
-	page.Activity = pg.panel.activityTimeline(r, res, fmt.Sprint(key))
+	page.Activity = pg.panel.activityTimeline(r, res, fmt.Sprint(key), record)
 	if log.page != nil {
 		can, err := log.page.Allows(r)
 		if err != nil {
