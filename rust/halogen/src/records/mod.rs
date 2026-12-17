@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
+use laravel::http::StatusCode;
 use laravel::queue::BatchId;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
@@ -42,14 +43,14 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
-use crate::http::precognition;
+use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
 use crate::resource::{Exposure, Narrowing, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind};
-use crate::schema::RECORD_TITLE;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
+use crate::schema::{EditSuggestion, EditSuggestions, RECORD_TITLE};
 use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -906,6 +907,81 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         }
     }
 
+    /// Checks values that the assistant suggests for the user's form of the record of `key`, or of a
+    /// create without one, as that form's input beside the rest of its `values`, which the browser sent.
+    /// Each names a field that the write takes from the user, or an item's field by its path, as
+    /// `chapters.2.title`. Nothing is saved: the user accepts a suggestion into the form, and saves it.
+    ///
+    /// # Errors
+    ///
+    /// [`Invalid`](ResourceError::Invalid) for a field that the user can't fill, hidden, locked or kept
+    /// from AI, for an item that the form doesn't hold, and for a value that the field's rules refuse. A
+    /// key that the user may not edit fails as [`update`](Self::update) does.
+    #[expect(dead_code, reason = "the run's `suggest-edits` tool, T56.6's, calls it")]
+    pub(crate) async fn check_suggestions(
+        &self,
+        key: Option<&str>,
+        values: Map<String, Value>,
+        suggested: Vec<(String, Value)>,
+    ) -> Result<EditSuggestions, ResourceError> {
+        let schema = self.described().await?;
+        let takes = if key.is_some() { &schema.update } else { &schema.create };
+        let empty = Map::new();
+        let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
+        let mut input: Map<String, Value> = values
+            .into_iter()
+            .filter(|(name, _)| properties.contains_key(name))
+            .collect();
+        let mut invalid = InvalidInput::new();
+        let mut suggestions = Vec::new();
+        for (path, value) in suggested {
+            let name = path.split('.').next().unwrap_or_default();
+            if !properties.contains_key(name) {
+                invalid.add(path.clone(), format!("`{name}` isn't a field that the user may fill."));
+                continue;
+            }
+            let label = schema
+                .fields
+                .iter()
+                .find(|field| field.name == name)
+                .map_or_else(|| name.to_owned(), |field| field.label.clone());
+            if !place(&mut input, &path, value.clone()) {
+                invalid.add(path.clone(), format!("`{path}` isn't an item of the user's form."));
+                continue;
+            }
+            suggestions.push(EditSuggestion {
+                field: path,
+                label,
+                value,
+            });
+        }
+        if !invalid.is_empty() {
+            return Err(invalid.into());
+        }
+        let only = suggestions.iter().map(|suggestion| suggestion.field.clone()).collect();
+        let write = Write {
+            check: Some(Precognition::of_fields(only)),
+            ..Write::new(WriteKind::Program, input, None)
+        };
+        let related = self.panel.related_resources(self.resource());
+        let checked = match key {
+            Some(key) => self.writes()?.update(self.user, key, write, &related).await.map(drop),
+            None => self.writes()?.store(self.user, write, &related).await.map(drop),
+        };
+        match checked {
+            Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(EditSuggestions {
+                resource: self.resource().identity().slug().to_owned(),
+                key: key.map(|key| Value::String(key.to_owned())),
+                suggestions,
+            }),
+            Err(error) => Err(error.into()),
+            Ok(()) => Err(laravel::Error::msg(
+                "a check of suggestions saved: the write path must stop a Precognition write",
+            )
+            .into()),
+        }
+    }
+
     /// Deletes the record of `key`, as the resource's `DeleteAction` does. Without a `version`, it deletes
     /// the record whatever another save wrote.
     ///
@@ -1247,4 +1323,68 @@ fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
 
 fn now() -> i64 {
     laravel::now().timestamp().as_second()
+}
+
+// Puts `value` at `path` in `values`: a field's name, or an item's field under its list and index, as
+// `chapters.2.title`. The item must be there already.
+fn place(values: &mut Map<String, Value>, path: &str, value: Value) -> bool {
+    let mut names = path.split('.');
+    let Some(name) = names.next() else {
+        return false;
+    };
+    let rest: Vec<&str> = names.collect();
+    let Some((last, items)) = rest.split_last() else {
+        values.insert(name.to_owned(), value);
+        return true;
+    };
+    let mut at = match values.get_mut(name) {
+        Some(at) => at,
+        None => return false,
+    };
+    for step in items {
+        let next = match at {
+            Value::Array(items) => step.parse::<usize>().ok().and_then(|index| items.get_mut(index)),
+            Value::Object(fields) => fields.get_mut(*step),
+            _ => None,
+        };
+        let Some(next) = next else {
+            return false;
+        };
+        at = next;
+    }
+    match at {
+        Value::Object(fields) => {
+            fields.insert((*last).to_owned(), value);
+            true
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_suggestion_takes_a_field_or_an_item_that_is_there() {
+        let Value::Object(mut values) =
+            json!({ "title": "Draft", "chapters": [{ "title": "One" }, { "title": "Two" }] })
+        else {
+            unreachable!()
+        };
+        assert!(place(&mut values, "title", json!("Rust in production")));
+        assert!(place(&mut values, "chapters.1.title", json!("Second")));
+        assert_eq!(
+            Value::Object(values.clone()),
+            json!({ "title": "Rust in production", "chapters": [{ "title": "One" }, { "title": "Second" }] })
+        );
+        for path in ["chapters.2.title", "chapters.x.title", "tags.0.name", "title.0"] {
+            assert!(
+                !place(&mut values, path, json!("x")),
+                "{path} takes a suggestion, with no item there"
+            );
+        }
+    }
 }

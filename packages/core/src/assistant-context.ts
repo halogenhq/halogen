@@ -1,5 +1,5 @@
 import type { FormField } from './components';
-import type { SharedContext } from './contract.gen';
+import type { EditSuggestions, SharedContext } from './contract.gen';
 import type { FormValues } from './form-values';
 import { isSecret } from './remember';
 
@@ -10,6 +10,8 @@ export type ContextOffer = {
     label: string;
     // What the message carries, read as the user sends it, so that it is the page as it is then.
     read: () => SharedContext | undefined;
+    // A form's: shows the assistant's suggested values beside its fields.
+    suggest?: (suggestions: EditSuggestions['suggestions']) => void;
 };
 
 let offers: readonly ContextOffer[] = [];
@@ -36,6 +38,20 @@ export function contextOffers(): readonly ContextOffer[] {
 export function subscribeToContextOffers(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+}
+
+const suggested = new Set<string>();
+
+// Gives the suggestions of the call `call` to the form of their record, while it shows. A stream replays its message
+// from the start, so a call's go once.
+export function suggestEdits(call: string, { resource, key, suggestions }: EditSuggestions): void {
+    if (suggested.has(call)) return;
+    suggested.add(call);
+    for (const offer of offers) {
+        const shared = offer.suggest && offer.read();
+        if (shared?.type === 'form' && shared.resource === resource && String(shared.key ?? '') === String(key ?? ''))
+            offer.suggest!(suggestions);
+    }
 }
 
 // The page's own reference goes with a message until the user takes it off. A selection and a form wait until the user
