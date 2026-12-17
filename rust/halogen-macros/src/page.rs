@@ -19,6 +19,7 @@ struct Args {
     policy: Option<Path>,
     user: Option<Path>,
     resource: Option<Type>,
+    store: Option<Type>,
     slug: Option<LitStr>,
     title: Option<Expr>,
     navigation_label: Option<Expr>,
@@ -41,6 +42,8 @@ struct PageArgs {
     user: Option<Path>,
     #[darling(map = Some)]
     resource: Option<Type>,
+    #[darling(map = Some)]
+    store: Option<Type>,
     slug: Option<LitStr>,
     title: Option<PreservedStrExpr>,
     navigation_label: Option<PreservedStrExpr>,
@@ -59,6 +62,7 @@ impl Args {
             policy,
             user,
             resource,
+            store,
             slug,
             title,
             navigation_label,
@@ -69,6 +73,12 @@ impl Args {
             requires_tenant_subscription,
             navigation,
         } = crate::args::parse(tokens)?;
+        if let Some(store) = store.as_ref().filter(|_| record) {
+            return Err(syn::Error::new_spanned(
+                store,
+                "a record page saves its record through its resource, so it takes no `store`",
+            ));
+        }
         let (navigation, ()) = navigation.split()?;
         let discussions = discussions.is_present();
         let without_activity_log = without_activity_log.is_present();
@@ -147,6 +157,7 @@ impl Args {
             policy,
             user,
             resource,
+            store,
             slug,
             title: crate::args::expr(title),
             navigation_label: crate::args::expr(navigation_label),
@@ -358,12 +369,25 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             const MAX_CONTENT_WIDTH: ::core::option::Option<::halogen::Width> = ::core::option::Option::Some(#width);
         )
     });
-    let has_submit = function("submit").map(|_| {
+    let store = args.store.as_ref();
+    if store.is_some()
+        && let Some(hook) = ["mount", "version", "submit"].into_iter().find_map(function)
+    {
+        return Err(syn::Error::new_spanned(
+            &hook.sig.ident,
+            format!(
+                "a page over a store takes its `{}` from the store: remove it here, or drop `store`",
+                hook.sig.ident
+            ),
+        ));
+    }
+    let has_submit = (function("submit").is_some() || store.is_some()).then(|| {
         quote!(
             const HAS_SUBMIT: bool = true;
         )
     });
-    let common = quote!(#data #max_content_width #has_submit);
+    let store_hooks = store.map(store_hooks);
+    let common = quote!(#data #max_content_width #has_submit #store_hooks);
     let items = match (record, &args.resource) {
         (true, Some(resource)) => {
             let slug = slug(args, page)?;
@@ -393,6 +417,28 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
         _ => schema_items(args, common),
     };
     Ok(syn::parse2::<ItemImpl>(quote!(impl Page { #items }))?.items)
+}
+
+// The page's `mount`, `version` and `submit` from its store, whose `Data` must be the page's.
+fn store_hooks(store: &Type) -> TokenStream {
+    quote_spanned! {store.span()=>
+        fn mount(
+            user: &Self::User,
+        ) -> impl ::core::future::Future<Output = ::laravel::Result<::core::option::Option<Self::Data>>> + ::core::marker::Send {
+            <#store as ::halogen::PageStore<Self::User>>::mount(user)
+        }
+
+        fn version(
+            user: &Self::User,
+        ) -> impl ::core::future::Future<Output = ::laravel::Result<::core::option::Option<::std::string::String>>> + ::core::marker::Send {
+            <#store as ::halogen::PageStore<Self::User>>::version(user)
+        }
+
+        async fn submit(user: &Self::User, data: Self::Data) -> ::laravel::Result<::halogen::ActionResult> {
+            <#store as ::halogen::PageStore<Self::User>>::save(user, data).await?;
+            ::core::result::Result::Ok(::halogen::ActionResult::none())
+        }
+    }
 }
 
 fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
@@ -527,6 +573,60 @@ mod tests {
         assert_eq!(
             inherent,
             "`#[halogen::page]` goes on an `impl` of `halogen::Page`, as `impl halogen::Page for SettingsPage`"
+        );
+    }
+
+    #[test]
+    fn a_store_gives_the_page_its_mount_version_and_submit() {
+        let page = quote!(
+            impl halogen::Page for SettingsPage {
+                fn components(form: Form<Settings>) -> Form<Settings> {
+                    form
+                }
+            }
+        );
+        let tokens = expand(quote!(policy = SettingsPolicy::view, store = SiteSettings), page)
+            .unwrap()
+            .to_string();
+        for expected in [
+            "const HAS_SUBMIT : bool = true ;",
+            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: mount (user)",
+            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: version (user)",
+            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: save (user , data) . await ?",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
+
+        let written = expand(
+            quote!(policy = SettingsPolicy::view, store = SiteSettings),
+            quote!(
+                impl halogen::Page for SettingsPage {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+
+                    async fn version(_user: &User) -> laravel::Result<Option<String>> {
+                        Ok(None)
+                    }
+                }
+            ),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            written,
+            "a page over a store takes its `version` from the store: remove it here, or drop `store`"
+        );
+
+        let record = expand(
+            quote!(resource = PostResource, store = SiteSettings),
+            quote!(impl halogen::RecordPage for PublishPage { fn components(form: Form<()>) -> Form<()> { form } }),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            record,
+            "a record page saves its record through its resource, so it takes no `store`"
         );
     }
 

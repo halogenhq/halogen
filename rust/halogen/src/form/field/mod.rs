@@ -367,6 +367,10 @@ impl Field {
 
     pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
         self.value_json_schema = Some(json_schema);
+        // A value that no read returns, as a `Secret`'s, is a password whichever field holds it.
+        if json_schema().get("writeOnly") == Some(&Value::Bool(true)) {
+            self.password = true;
+        }
     }
 
     /// Whether the field is a password, whose value no page receives.

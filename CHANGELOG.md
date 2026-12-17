@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `Secret`, text that a form takes and never shows back, such as a payment gateway's key: `halogen::form::Secret` in Rust and `form.Secret` in Go. Every field of one treats it as a password: a page never sends it to the browser, a blank input keeps it, and the activity log masks it. A text input masks it by its type, its JSON Schema is `writeOnly`, and its debug output is redacted. A table's row can't hold one, which Rust's `Row` derive refuses and Go's boot.
+- A schema page over a store, which gives it its `mount`, `version` and `submit`: `#[halogen::page(store = S)]` over `PageStore<U>` in Rust, and `Page.Store` over `PageStore[D, U]` in Go. The page keeps its own form, policy and actions.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
@@ -92,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
 - `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
 - The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.

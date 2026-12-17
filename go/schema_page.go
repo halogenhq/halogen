@@ -325,6 +325,32 @@ func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data 
 	return pg
 }
 
+// PageStore is where a schema page reads its data and writes it, such as the
+// settings that the Settings plugin keeps. [Page.Store] gives the page its
+// mount, version and submit, and the page keeps its own form, policy and
+// actions.
+type PageStore[D any, U auth.Authenticatable] interface {
+	// Mount returns the data that the form starts from for user, or nil for
+	// its fields' defaults.
+	Mount(ctx context.Context, user *U) (*D, error)
+	// Version returns the version of what Mount returns, read with its row
+	// locked, or "" for a store that takes every save.
+	Version(ctx context.Context, user *U) (string, error)
+	// Save writes the form's validated data.
+	Save(ctx context.Context, user *U, data D) error
+}
+
+// Store makes the page read its data from store and write it there, as
+// [Page.MountFunc], [Page.VersionFunc] and [Page.SubmitFunc] do with the
+// store's Mount, Version and Save. A save shows the panel's "Saved.".
+func (pg *Page[D, U]) Store(store PageStore[D, U]) *Page[D, U] {
+	return pg.MountFunc(store.Mount).
+		VersionFunc(store.Version).
+		SubmitFunc(func(ctx context.Context, user *U, data D) (*Notification, error) {
+			return nil, store.Save(ctx, user, data)
+		})
+}
+
 // SubmitFor lets only the users whom ability allows submit the form; the
 // others see it read-only, under the denial's message.
 func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
