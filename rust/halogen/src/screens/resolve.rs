@@ -7,11 +7,12 @@ use crate::PanelUser;
 use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
+use crate::http::handlers::resources::member_record_view;
 use crate::records::{ListQuery, ResourceError};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::schema::{
     self, NumberFormat, Screen, ScreenAggregate, ScreenChart, ScreenChartType, ScreenInterval, ScreenPart,
-    ScreenPartData, ScreenStat, ScreenStats,
+    ScreenPartData, ScreenRecord, ScreenStat, ScreenStats,
 };
 use crate::widgets::{ChartWidget, Function};
 
@@ -113,7 +114,8 @@ async fn part<U: PanelUser>(
         ScreenPart::Text(text) => Ok(Some(Resolved::Text(text.text.clone()))),
         ScreenPart::Stats(stats) => self::stats(toolbox, stats, path, faults).await,
         ScreenPart::Chart(chart) => self::chart(toolbox, chart, path, faults).await,
-        ScreenPart::Table(_) | ScreenPart::Record(_) | ScreenPart::Widget(_) => {
+        ScreenPart::Record(record) => self::record(toolbox, record, path, faults).await,
+        ScreenPart::Table(_) | ScreenPart::Widget(_) => {
             faults.add(format!("{path}.type"), "This part's type isn't open to screens.");
             Ok(None)
         }
@@ -290,6 +292,43 @@ async fn chart<U: PanelUser>(
     Ok(Some(Resolved::Data(data, figures)))
 }
 
+// The record as its View page shows it in a modal, past the gates of `get-record`.
+async fn record<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    part: &ScreenRecord,
+    path: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Resolved>> {
+    let parent = part.parent.as_ref().map(key_text);
+    let resource = match toolbox.reached(&part.resource, parent, Operation::Read).await {
+        Ok(resource) => resource,
+        Err(refusal) => {
+            faults.add(format!("{path}.resource"), refused(refusal)?);
+            return Ok(None);
+        }
+    };
+    let key = key_text(&part.key);
+    match member_record_view(toolbox.panel, toolbox.user, &resource, &key).await {
+        Ok(view) => {
+            let data = ScreenPartData::Record(schema::ScreenRecordData { record: Box::new(view) });
+            Ok(Some(Resolved::Data(data, Vec::new())))
+        }
+        Err(error) if matches!(error.status().as_u16(), 403 | 404) => {
+            faults.add(format!("{path}.key"), "No such record, or none that you may read.");
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+// A key as a client sends it, text or a number, as text.
+fn key_text(key: &Value) -> String {
+    match key {
+        Value::String(key) => key.clone(),
+        key => key.to_string(),
+    }
+}
+
 // What a part reads of a resource: its slug, its parent's key for a nested one, and its list's query.
 struct Read<'a> {
     resource: &'a str,
@@ -308,10 +347,7 @@ async fn aggregate<U: PanelUser>(
     at: &str,
     faults: &mut Faults,
 ) -> laravel::Result<Option<Aggregate<U>>> {
-    let parent = read.parent.map(|key| match key {
-        Value::String(key) => key.clone(),
-        key => key.to_string(),
-    });
+    let parent = read.parent.map(key_text);
     let resource = match toolbox.reached(read.resource, parent, Operation::List).await {
         Ok(resource) => resource,
         Err(refusal) => {
