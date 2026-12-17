@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
@@ -23,8 +24,9 @@ import (
 )
 
 // A fixture panel whose venues create and save their meetups through
-// functions of their own, and delete them as the meetups' resource does.
-func replacing() *halogen.Panel[models.User] {
+// functions of their own, and delete them as the meetups' resource does
+// unless rows, the actions of each meetup, says otherwise.
+func replacing(rows ...action.Item) *halogen.Panel[models.User] {
 	season := panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(form.NewTextInput(&m.Title).Required(), form.NewDateTimePicker(&m.StartsAt).Required())
@@ -38,6 +40,9 @@ func replacing() *halogen.Panel[models.User] {
 			return model.Update(ctx, m, values)
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
+	if len(rows) > 0 {
+		season.RecordActions(rows...)
+	}
 	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
@@ -101,4 +106,38 @@ func TestAManagerReplacesItsCreateAndSaveAndDeletesAsTheRelatedResourceDoes(t *t
 	if got := only().Title; got != "Cancelled" {
 		t.Errorf("the related resource's delete left the meetup titled %q", got)
 	}
+}
+
+func TestAManagersEditAndDeleteWriteThroughTheirOwnFunctions(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, replacing(
+			action.NewEditAction().SaveFunc(func(ctx context.Context, m *models.Meetup, values db.Values) error {
+				values["title"] = values["title"].(string) + " (edited)"
+				return model.Update(ctx, m, values)
+			}),
+			action.NewDeleteAction().DeleteFunc(func(ctx context.Context, m *models.Meetup) error {
+				return model.Update(ctx, m, db.Values{"title": "Withdrawn"})
+			}),
+		))
+	}))
+	ctx := client.Context()
+	loft := room(t, client, "The loft", 40)
+	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	meetups := halogentest.NewRelationManager("/seasons/forge/venues/"+strconv.FormatInt(loft.ID, 10), "meetups")
+	starts := time.Now().Add(7 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	titled := func(want string) models.Meetup {
+		t.Helper()
+		meetup, err := model.Query[models.Meetup]().WhereEq("venue_id", loft.ID).First(ctx)
+		if err != nil || meetup.Title != want {
+			t.Fatalf("the loft's meetup is %q, not %q: %v", meetup.Title, want, err)
+		}
+		return meetup
+	}
+
+	meetups.Store(admin, map[string]any{"title": "Rust night", "starts_at": starts}).AssertFound()
+	booked := titled("Rust night (booked)")
+	meetups.Update(admin, booked.ID, map[string]any{"title": "Go night", "starts_at": starts}).AssertFound()
+	titled("Go night (edited)")
+	meetups.CallAction(admin, booked.ID, "delete", nil).AssertFound()
+	titled("Withdrawn")
 }
