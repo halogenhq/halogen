@@ -312,7 +312,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 
 // Deferred, so that counting doesn't hold up the visit.
 pub(crate) async fn sub_navigation_badges<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -351,7 +351,7 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
         .iter()
         .map(|nested| nested.identity().slug().to_owned())
         .collect();
-    let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+    let (panel, user, resource, key) = (Arc::clone(panel), user.clone(), Arc::clone(resource), key.to_owned());
     let badges = inertia::defer(async move || {
         let mut badges = std::collections::BTreeMap::new();
         for slug in badged {

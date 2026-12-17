@@ -51,7 +51,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
     let title = page.heading(&user, mounted.as_ref());
     let cluster = match page.cluster() {
-        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        Some(cluster) => Some(crate::cluster::page_props(panel.shared(), &user, cluster, page.slug(), &title).await?),
         None => None,
     };
     let places_ai_access = crate::form::places_ai_access(&form);
@@ -85,7 +85,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     };
     let filters = Arc::new(());
     let (header, header_data) = props(
-        &panel,
+        panel.shared(),
         &user,
         page.header_widgets(),
         Arc::clone(&filters),
@@ -94,7 +94,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     )
     .await?;
     let (footer, footer_data) = props(
-        &panel,
+        panel.shared(),
         &user,
         page.footer_widgets(),
         filters,
@@ -124,24 +124,24 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         props.insert("multiFactorAuthentication", state);
     }
     if places_ai_access {
-        props.insert("aiAccess", crate::ai::account::own_prop(&panel, &user));
+        props.insert("aiAccess", crate::ai::account::own_prop(panel.shared(), &user));
     }
     if let Some(labels) = option_labels {
         props.insert("optionLabels", labels);
     }
     props.extend(page_header.badges.prop());
     props.extend(cluster.into_iter().flatten());
-    let cluster_nodes = crate::cluster::icon_nodes(&panel, &user, page.cluster(), page.slug());
+    let cluster_nodes = crate::cluster::icon_nodes(panel.shared(), &user, page.cluster(), page.slug());
     props.insert("iconNodes", icon_nodes::prop(nodes, cluster_nodes));
     if P::HAS_DISCUSSIONS {
-        props = crate::discussions::context::page_props(&panel, &user, TypeId::of::<P>(), props).await?;
+        props = crate::discussions::context::page_props(panel.shared(), &user, TypeId::of::<P>(), props).await?;
     }
     let shows_table = match P::table() {
         Some(table) => table.can_view(&panel, &user).await?,
         None => false,
     };
     if shows_table {
-        let (panel, user, path) = (Arc::new((*panel).clone()), user.clone(), page.slug().to_owned());
+        let (panel, user, path) = (Arc::clone(panel.shared()), user.clone(), page.slug().to_owned());
         props.insert(
             TABLE,
             inertia::lazy(async move || match P::table() {

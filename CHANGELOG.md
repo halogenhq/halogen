@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A relation manager with a `join_row_form` in Rust or a `JoinRowForm` in Go edits the join row in its Edit and View modals, beside the related record's own fields. One save writes both, and the record's version covers the join row.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
@@ -89,6 +90,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
+- **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 

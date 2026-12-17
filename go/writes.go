@@ -595,7 +595,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		switch {
 		case field.CurrentPassword:
 			continue
-		case field.Link != nil:
+		case field.Link != nil || field.JoinRow:
 			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:
@@ -974,11 +974,15 @@ func sameJSON(a, b jsontext.Value) bool {
 // record's own and of its attributes, which hold them.
 func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
 	version, err := r.recordVersion(ctx, record)
-	if err != nil || !hasChildren(r.inputs) {
+	_, joins := r.joinRowInput()
+	if err != nil || !hasChildren(r.inputs) && !joins {
 		return version, err
 	}
 	attributes, err := r.editAttributes(record)
 	if err != nil {
+		return schema.RecordVersion{}, err
+	}
+	if err := r.addJoinRow(ctx, attributes, record); err != nil {
 		return schema.RecordVersion{}, err
 	}
 
