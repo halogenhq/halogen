@@ -18,6 +18,7 @@ import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/she
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
+import { SidePanel } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -166,39 +167,41 @@ function Shell({
                 <ImpersonationBanner />
                 <NetworkStatus />
                 <ActionProgress />
-                <PageContent
-                    className={cn(
-                        '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
-                        width ? MAX_WIDTHS[width] : 'max-w-content',
-                    )}
-                    aria-busy={slowVisit || undefined}
-                >
-                    {slowVisit && <PageSkeleton />}
-                    <div hidden={slowVisit} className="contents">
-                        <RenderHook hook="contentBefore" />
-                        {renderHooksOn(page).some(needsHeadingProps) ? (
-                            <WhenShown
-                                prop="renderHookProps"
-                                eager
-                                fallback={
-                                    <Skeleton
-                                        id={CONTENT_ID}
-                                        ref={headingRef}
-                                        tabIndex={-1}
-                                        aria-busy="true"
-                                        className="h-20 w-full"
-                                    />
-                                }
-                            >
-                                {header}
-                            </WhenShown>
-                        ) : (
-                            header
+                <SidePanel>
+                    <PageContent
+                        className={cn(
+                            '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
+                            width ? MAX_WIDTHS[width] : 'max-w-content',
                         )}
-                        {children}
-                        <RenderHook hook="contentAfter" />
-                    </div>
-                </PageContent>
+                        aria-busy={slowVisit || undefined}
+                    >
+                        {slowVisit && <PageSkeleton />}
+                        <div hidden={slowVisit} className="contents">
+                            <RenderHook hook="contentBefore" />
+                            {renderHooksOn(page).some(needsHeadingProps) ? (
+                                <WhenShown
+                                    prop="renderHookProps"
+                                    eager
+                                    fallback={
+                                        <Skeleton
+                                            id={CONTENT_ID}
+                                            ref={headingRef}
+                                            tabIndex={-1}
+                                            aria-busy="true"
+                                            className="h-20 w-full"
+                                        />
+                                    }
+                                >
+                                    {header}
+                                </WhenShown>
+                            ) : (
+                                header
+                            )}
+                            {children}
+                            <RenderHook hook="contentAfter" />
+                        </div>
+                    </PageContent>
+                </SidePanel>
             </SidebarInset>
             <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
             {palette.loaded && (
