@@ -1,6 +1,6 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup for Go](https://spatie.be/docs/laravel-backup-go). Each destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, with its reason.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup for Go](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. The [repository's README](../README.md) says what the page does, who may see it and where the editions differ.
 
 ## Installation
 
@@ -12,7 +12,7 @@ go get github.com/halogenhq/halogen-backup/go@main
 
 Install your database's dump tool too, such as `pg_dump`, on the machine that runs the queue.
 
-Say who sees the backups, who makes and deletes them, and who downloads one:
+Say who sees the backups, who makes them and deletes an archive, and who downloads one:
 
 ```go
 func (u User) CanViewBackups() bool     { return u.IsAdmin() }
@@ -41,9 +41,19 @@ halogen.NewPanel("admin", viewPanel).
 	}).NavigationGroup("Administration").Queue("backups"))
 ```
 
-The panel installs laravel-backup with its commands, so your application doesn't list the package. Its [documentation](https://spatie.be/docs/laravel-backup-go) has the other settings. The page deletes and downloads through Laravel's disks, so it doesn't reach one that `cfg.ResolveDisk` makes. `Cluster(cluster)` files the page in a cluster instead of a sidebar group.
+The panel installs laravel-backup with its commands, so your application doesn't list the package. Its [documentation](https://spatie.be/docs/laravel-backup-go) has the other settings. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
 
-The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run and its lock. A backup may take six hours, so give it a queue and a worker of its own with `Queue`.
+## Settings
+
+| Setter | What it does |
+|---|---|
+| `NavigationGroup("Administration")` | Files the page in your sidebar group |
+| `Cluster(cluster)` | Files it in your cluster instead |
+| `Queue("backups")` | Makes the backups on that queue, where a long one holds up no other job |
+
+The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes.
+
+The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
 
 ## Schedule the backups
 
@@ -55,19 +65,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 }
 ```
 
-With `--isolated` a scheduled backup and **Back up now** never run at once. Each user starts five an hour at most. `backup:clean` deletes the old ones, so schedule it wherever people press the button. The sidebar counts the destinations that `backup:monitor` or the page found unhealthy.
-
-## Who may see them
-
-A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
-
-A download asks for the user's password and has an ability of its own, since whoever has the file has everyone's data. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
-
-## What it leaves out
-
-- **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.
-- **Deleting the last backup of a destination.**
-- **A restore**, which Spatie's package doesn't have.
+With `--isolated` a scheduled backup and **Back up now** never run at once. `backup:clean` deletes the old archives, so schedule it wherever people press the button.
 
 ## Compatibility
 

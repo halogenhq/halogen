@@ -1,6 +1,6 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel for Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, with its reason.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust) for Laravel for Rust and [its Go port](https://spatie.be/docs/laravel-backup-go). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them, newest first. **Back up now** makes a whole backup on the queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, with its reason.
 
 | Edition | Package |
 |---|---|
@@ -9,9 +9,36 @@ The application's backups on a page of a [Halogen](https://github.com/halogenhq/
 
 Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
 
-A backup holds every tenant's data, and the page shows all of them. Read [who may see them](rust/README.md#who-may-see-them) before you give the ability.
+The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json`, the same in both editions.
 
-The plugin draws with Halogen's own list and widgets, so it has no frontend of its own and runs on every renderer.
+## What the page does
+
+- **A card for each destination** that `backup:monitor` watches: healthy, unhealthy with the checks that failed, or unreachable with the disk's error. A destination whose last run failed says so until a run succeeds.
+- **The archives** of every destination in one list, which a search narrows by name, backup or disk. The disks are read once a minute at most, since laravel-backup asks a disk for each archive's size.
+- **Back up now** queues a backup, one at a time, five an hour at most for each user. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and the page says when it was skipped for one. The job has six hours and one try.
+- **A download** streams the archive from its disk, behind an ability of its own and the user's password. A forged key answers `404`: the archive has to be in the listing.
+- **A delete** removes an archive, but for the newest of its destination, which the disks are read again for.
+- **The sidebar** counts the destinations that the page or `backup:monitor` last found unhealthy.
+
+## Who may see them
+
+A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
+
+In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
+
+## Where the editions differ
+
+laravel-backup's Go port keeps two things to itself that the crate gives, so the Go edition does them on Laravel's side:
+
+| | Rust | Go |
+|---|---|---|
+| The disk of a download and a delete | The one that laravel-backup reads | Laravel's disk of the name, so a disk that a custom `ResolveDisk` makes is listed but not reached |
+| Back up now's lock | laravel-backup's own, through its `isolated` option | The lock that the port's `backup:run --isolated` takes, by its name, since the port's `Run` takes none |
+
+## What it leaves out
+
+- **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.
+- **A restore**, which neither package has, and a clean-up button: retention stays `backup:clean`'s, on the schedule.
 
 ## Releases
 

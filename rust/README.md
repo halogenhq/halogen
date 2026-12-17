@@ -1,6 +1,6 @@
 # halogen-backup
 
-The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust). Each destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. A scheduled run that failed at night shows there in the morning, with its reason.
+The application's backups on a page of a [Halogen](https://github.com/halogenhq/halogen) panel, over Spatie's [laravel-backup](https://spatie.be/docs/laravel-backup-rust). Each monitored destination has a card that says what is wrong with it, and one list has the archives of all of them. **Back up now** makes a backup on the queue, and the page follows it to its end. The [repository's README](https://github.com/halogenhq/halogen-backup#readme) says what the page does and who may see it.
 
 ## Installation
 
@@ -12,7 +12,7 @@ cargo add halogen-backup --git https://github.com/halogenhq/halogen-backup --fea
 
 Enable the feature of your database's driver, and `s3` for a disk on S3. Install the driver's dump tool too, such as `pg_dump`, on the machine that runs the queue.
 
-Say who sees the backups, who makes and deletes them, and who downloads one:
+Say who sees the backups, who makes them and deletes an archive, and who downloads one:
 
 ```rust
 impl halogen_backup::BackupUser for User {
@@ -33,15 +33,21 @@ impl halogen_backup::BackupUser for User {
 Then add the plugin to the panel, in `src/admin/mod.rs`:
 
 ```rust
-use halogen_backup::BackupPlugin;
+use halogen_backup::Backup;
 
 Panel::new(AdminPolicy::view_panel)
-    .plugin_with(BackupPlugin::default().navigation_group("Administration").queue("backups"))
+    .plugin_with(Backup::default().navigation_group("Administration").queue("backups"))
 ```
 
 The panel brings laravel-backup's service provider, with its commands and its settings, so your application lists no provider of it.
 
-## Configuration
+## Settings
+
+| Setter | What it does |
+|---|---|
+| `navigation_group("Administration")` | Files the page in your sidebar group |
+| `cluster::<C>()` | Files it in your cluster instead |
+| `queue("backups")` | Makes the backups on that queue, where a long one holds up no other job |
 
 Name the backup, its disks and what it monitors in `with_config`. The page shows the monitored destinations, so monitor each disk that you back up to:
 
@@ -58,9 +64,9 @@ use halogen_backup::spatie_backup::Config;
 })
 ```
 
-laravel-backup's [documentation](https://spatie.be/docs/laravel-backup-rust) has the other settings. `BackupPlugin::cluster::<C>()` files the page in a cluster instead of a sidebar group.
+laravel-backup's [documentation](https://spatie.be/docs/laravel-backup-rust) has the other settings. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
 
-The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run and its lock. A backup may take six hours, so give it a queue and a worker of its own with `queue`.
+The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
 
 ## Schedule the backups
 
@@ -72,19 +78,7 @@ The panel and the queue's workers have to share the default cache store, such as
 })
 ```
 
-With `--isolated` a scheduled backup and **Back up now** never run at once. Each user starts five an hour at most. `backup:clean` deletes the old ones, so schedule it wherever people press the button. The sidebar counts the destinations that `backup:monitor` or the page found unhealthy.
-
-## Who may see them
-
-A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
-
-A download asks for the user's password and has an ability of its own, since whoever has the file has everyone's data. Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives.
-
-## What it leaves out
-
-- **A partial backup.** Spatie's monitoring can't tell one from a whole backup, so a card would be green with no whole backup behind it. Give one a backup name and a monitor of its own.
-- **Deleting the last backup of a destination.**
-- **A restore**, which Spatie's package doesn't have.
+With `--isolated` a scheduled backup and **Back up now** never run at once. `backup:clean` deletes the old archives, so schedule it wherever people press the button.
 
 ## Compatibility
 
@@ -102,6 +96,8 @@ cargo clippy --all-targets --features database-sqlite -- -D warnings
 cargo test
 DATABASE_URL=postgres://127.0.0.1/backup cargo test
 ```
+
+A download test serves a sparse archive of a tebibyte, and passes because the download streams it.
 
 crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
