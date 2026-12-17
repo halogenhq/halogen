@@ -225,8 +225,6 @@ const (
 	ScreenIntervalWeek ScreenInterval = "week"
 	// A month.
 	ScreenIntervalMonth ScreenInterval = "month"
-	// A quarter.
-	ScreenIntervalQuarter ScreenInterval = "quarter"
 	// A year.
 	ScreenIntervalYear ScreenInterval = "year"
 )

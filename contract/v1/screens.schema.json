@@ -265,10 +265,6 @@
                     "description": "A month."
                 },
                 {
-                    "const": "quarter",
-                    "description": "A quarter."
-                },
-                {
                     "const": "year",
                     "description": "A year."
                 }
