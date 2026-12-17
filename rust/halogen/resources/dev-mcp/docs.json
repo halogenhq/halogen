@@ -12587,7 +12587,7 @@
     {
      "depth": 2,
      "heading": "Count attempts in the right scope",
-     "markdown": "| Action | What shares one user's allowance |\n|---|---|\n| Record or form | The same action on the same record. |\n| Bulk | All selections for that action. |\n| Resource, page or user menu | All runs of that action. |\n\nA row, header and toast button for the same order share the allowance. Another order gets its own. The limiter uses the application's default cache store and replenishes attempts over the chosen period.\n\nPrecognition and a request stopped for password confirmation don't use an attempt. A download counts when the user follows the link that executes the handler. If a mail provider limits the whole account, enforce that budget separately."
+     "markdown": "| Action | What shares one user's allowance |\n|---|---|\n| Record or form | The same action on the same record. |\n| Bulk | All selections for that action. |\n| Resource, page or user menu | All runs of that action. |\n\nA row, header and toast button for the same order share the allowance. Another order gets its own. The limiter uses the application's default cache store and replenishes attempts over the chosen period.\n\nAn attempt counts once access is checked, whether or not its input is valid. Precognition and a request stopped for password confirmation don't use one. A download counts when the user follows the link that executes the handler. If a mail provider limits the whole account, enforce that budget separately."
     },
     {
      "depth": 2,
