@@ -8,6 +8,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::capabilities::Sealed;
+use super::engine::aggregates::{Aggregated, Aggregation};
 use super::writes::database_transactions;
 use super::{
     BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
@@ -885,6 +886,16 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         withheld: Vec<&'static str>,
     ) -> BoxFuture<'a, Option<ColumnSummaries>> {
         self.inner.reads().summaries(user, query, withheld)
+    }
+
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated> {
+        self.inner.reads().aggregate(user, query, aggregation, withheld)
     }
 
     fn matching_keys<'a>(

@@ -11,6 +11,7 @@ use laravel::workflow::RunId;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
     BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, LensSpec, ModelQuery,
     Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
@@ -584,6 +585,19 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         query: TableQuery,
         withheld: Vec<&'static str>,
     ) -> BoxFuture<'a, Option<ColumnSummaries>>;
+
+    /// What `aggregation` computes over the records that the query's search, filters and tab match, for
+    /// `user`, by the names of the columns that the table shows them, those of `withheld` left out, in
+    /// the query that a typed [`Stat`](crate::widgets::Stat), [`Trend`](crate::widgets::Trend) or
+    /// [`Partition`](crate::widgets::Partition) runs. A name that they don't see, or of a type that the
+    /// aggregate doesn't read, is an `InvalidInput` under `column`, `date` or `by`.
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
