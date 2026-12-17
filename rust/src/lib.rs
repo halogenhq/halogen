@@ -26,16 +26,14 @@
 
 mod batches;
 mod failed_jobs;
-mod placement;
 mod policy;
 mod queues;
 mod schedule;
 mod text;
 mod workflows;
 
-use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
-use halogen::{Cluster, Panel, PanelId, Plugin};
+use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
@@ -47,7 +45,6 @@ use spatie_schedule_monitor::ScheduleMonitor;
 
 pub use self::batches::{Batch, BatchResource, BatchState, Batches, CancelBatch};
 pub use self::failed_jobs::{FailedJob, FailedJobResource, FailedJobs};
-pub use self::placement::Placement;
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
 pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};
@@ -57,24 +54,33 @@ pub use self::workflows::{
 };
 
 /// The application's queued work in the panel, under the sidebar group Operations.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Operations {
-    cluster: Option<ClusterInfo>,
-    navigation_group: Option<Label>,
+    placement: Placement,
     queues: Vec<(String, String)>,
     schedule_monitor: Option<ScheduleMonitor>,
+}
+
+impl Default for Operations {
+    fn default() -> Self {
+        Self {
+            placement: Placement::default().navigation_group(OperationsText::Operations),
+            queues: Vec::new(),
+            schedule_monitor: None,
+        }
+    }
 }
 
 impl Operations {
     /// Files the pages in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        self.cluster = Some(ClusterInfo::of::<C>());
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
     /// Files the pages under the application's sidebar `group` in place of the plugin's.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-        self.navigation_group = Some(group.into());
+        self.placement = self.placement.navigation_group(group);
         self
     }
 
@@ -95,23 +101,6 @@ impl Operations {
         self.schedule_monitor = Some(monitor);
         self
     }
-
-    fn placement(&self) -> Placement {
-        match self.cluster {
-            Some(cluster) => Placement {
-                cluster: Some(cluster),
-                group: None,
-            },
-            None => Placement {
-                cluster: None,
-                group: Some(
-                    self.navigation_group
-                        .clone()
-                        .unwrap_or_else(|| OperationsText::Operations.into()),
-                ),
-            },
-        }
-    }
 }
 
 impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
@@ -128,19 +117,13 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        let place = |page: halogen::PageOptions<U>| match self.placement() {
-            Placement {
-                cluster: Some(cluster), ..
-            } => page.cluster(cluster),
-            Placement { group: Some(group), .. } => page.navigation_group(group),
-            Placement { .. } => page,
-        };
+        let place = |page: halogen::PageOptions<U>| page.placement(&self.placement);
         let panel = panel
             .catalog::<OperationsText>()
             .page_with::<QueuesPage<U>>(place)
-            .configured_resource(FailedJobResource::<U>::with_configuration(self.placement()))
-            .configured_resource(BatchResource::<U>::with_configuration(self.placement()))
-            .configured_resource(WorkflowRunResource::<U>::with_configuration(self.placement()));
+            .configured_resource(FailedJobResource::<U>::with_configuration(self.placement.clone()))
+            .configured_resource(BatchResource::<U>::with_configuration(self.placement.clone()))
+            .configured_resource(WorkflowRunResource::<U>::with_configuration(self.placement.clone()));
         if self.schedule_monitor.is_some() {
             panel.page_with::<SchedulePage<U>>(place)
         } else {

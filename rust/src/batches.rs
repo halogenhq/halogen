@@ -2,7 +2,6 @@ use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::form::Form;
 use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
@@ -13,7 +12,7 @@ use laravel::queue::{self, BatchId};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser, Placement};
+use crate::{OperationsPolicy, OperationsText, OperationsUser};
 
 /// How far a batch has come.
 #[derive(
@@ -182,7 +181,7 @@ impl<U: OperationsUser> RecordStore<U> for Batches {
 #[halogen::resource(
     store = Batches,
     policy = OperationsPolicy,
-    configuration = Placement,
+    configuration = halogen::Placement,
     model_label = OperationsText::BatchesModel,
     plural_model_label = OperationsText::BatchesModels,
     navigation_label = OperationsText::BatchesNavigation,
@@ -193,10 +192,6 @@ impl<U: OperationsUser> RecordStore<U> for Batches {
     without_edit_page
 )]
 impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
-    fn form(form: Form<Batch>) -> Form<Batch> {
-        form
-    }
-
     fn table(table: Table<Batch>) -> Table<Batch> {
         table
             .columns((

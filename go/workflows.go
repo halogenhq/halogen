@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -137,16 +138,6 @@ type WorkflowRun struct {
 	Steps []Step  `json:"steps"`
 }
 
-// "Try again" of a panel's import checks whose it is and that its file is
-// kept, which a retry here wouldn't.
-func isImport(attributes map[string]string) bool {
-	return !slices.ContainsFunc([]string{"import", "rows", "list"}, func(attribute string) bool {
-		_, has := attributes[attribute]
-
-		return !has
-	})
-}
-
 func (r *WorkflowRun) goesOn() bool {
 	return r.Status == RunStatusPending || r.Status == RunStatusRunning || r.Status == RunStatusWaiting
 }
@@ -155,7 +146,7 @@ func summarized(run workflow.RunSummary) WorkflowRun {
 	return WorkflowRun{
 		ID: string(run.ID), Workflow: run.Workflow, Status: runStatusOf(run.Status), CreatedAt: run.CreatedAt,
 		FinishedAt: timeOf(run.FinishedAt), WakeAt: timeOf(run.WakeAt), Attributes: run.Attributes,
-		IsImport: isImport(run.Attributes),
+		IsImport: imports.IsRun(run.Attributes),
 	}
 }
 
@@ -163,7 +154,7 @@ func detailed(run workflow.RunInfo) WorkflowRun {
 	found := WorkflowRun{
 		ID: string(run.ID), Workflow: run.Workflow, Status: runStatusOf(run.Status), CreatedAt: run.CreatedAt,
 		FinishedAt: timeOf(run.FinishedAt), WakeAt: timeOf(run.WakeAt), Attributes: run.Attributes,
-		IsImport: isImport(run.Attributes), Error: textOf(run.Error), Steps: make([]Step, len(run.Steps)),
+		IsImport: imports.IsRun(run.Attributes), Error: textOf(run.Error), Steps: make([]Step, len(run.Steps)),
 	}
 	for i, step := range run.Steps {
 		found.Steps[i] = Step{Name: step.Name, Status: stepStatusOf(step.Status), Tries: step.Tries, Error: textOf(step.Error)}
@@ -327,7 +318,6 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 		RecordTitleAttribute(func(r *WorkflowRun) *string { return &r.Workflow }).
 		WithoutCreatePage().
 		WithoutEditPage().
-		Form(func(*WorkflowRun) *form.Form { return form.New() }).
 		Table(func(r *WorkflowRun) *table.Table {
 			return table.New(
 				table.NewTextColumn(&r.Workflow).Label(catalog.Label(textRunsWorkflow)),

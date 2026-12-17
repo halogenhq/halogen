@@ -14,7 +14,6 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -243,7 +242,6 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 		RecordTitleAttribute(func(j *FailedJob) **string { return &j.Job }).
 		WithoutCreatePage().
 		WithoutEditPage().
-		Form(func(*FailedJob) *form.Form { return form.New() }).
 		Table(func(j *FailedJob) *table.Table {
 			return table.New(
 				table.NewTextColumn(&j.Job).Label(catalog.Label(textFailedJobsJob)).Placeholder(catalog.Label(textFailedJobsUnknown)),

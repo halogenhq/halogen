@@ -1,6 +1,5 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::form::Form;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Badge, Color, Icon};
@@ -10,7 +9,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser, Placement};
+use crate::{OperationsPolicy, OperationsText, OperationsUser};
 
 /// A job that failed for good. Its payload stays out, since it may hold a reset link or a customer's
 /// data.
@@ -138,7 +137,7 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
 #[halogen::resource(
     store = FailedJobs,
     policy = OperationsPolicy,
-    configuration = Placement,
+    configuration = halogen::Placement,
     model_label = OperationsText::FailedJobsModel,
     plural_model_label = OperationsText::FailedJobsModels,
     navigation_label = OperationsText::FailedJobsNavigation,
@@ -149,10 +148,6 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
     without_edit_page
 )]
 impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
-    fn form(form: Form<FailedJob>) -> Form<FailedJob> {
-        form
-    }
-
     fn table(table: Table<FailedJob>) -> Table<FailedJob> {
         table
             .columns((

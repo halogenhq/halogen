@@ -12,7 +12,6 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -239,7 +238,6 @@ func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
 		RecordTitleAttribute(func(b *Batch) **string { return &b.Name }).
 		WithoutCreatePage().
 		WithoutEditPage().
-		Form(func(*Batch) *form.Form { return form.New() }).
 		Table(func(b *Batch) *table.Table {
 			return table.New(
 				table.NewTextColumn(&b.Name).Label(catalog.Label(textBatchesName)).Placeholder(catalog.Label(textBatchesUnnamed)).Searchable(),

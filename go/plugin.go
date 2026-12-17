@@ -27,22 +27,24 @@ import (
 // group Operations. Its setters hold what the application decides in code for
 // one panel.
 type Plugin[U User] struct {
-	cluster  *halogen.Cluster
-	group    i18n.Label
-	queues   []Queue
-	schedule *monitor.Package
+	placement halogen.Placement
+	queues    []Queue
+	schedule  *monitor.Package
 }
 
 // New returns the plugin with a card for the default connection's own queue
 // and no Schedule page.
 func New[U User]() *Plugin[U] {
-	return &Plugin[U]{group: catalog.Label(textOperations)}
+	p := &Plugin[U]{}
+	p.placement.NavigationGroup(catalog.Label(textOperations))
+
+	return p
 }
 
 // Cluster files the pages in the application's cluster, under its path and in
 // its sub-navigation.
 func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
-	p.cluster = cluster
+	p.placement.Cluster(cluster)
 
 	return p
 }
@@ -50,7 +52,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // NavigationGroup files the pages under the application's sidebar group
 // labeled label, words or a catalog's label, in place of the plugin's.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
-	p.group = i18n.LabelOf(label)
+	p.placement.NavigationGroup(label)
 
 	return p
 }
@@ -97,22 +99,11 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		pages = append(pages, schedulePage[U]())
 	}
 	for _, page := range pages {
-		if p.cluster != nil {
-			page.Cluster(p.cluster)
-		} else {
-			page.NavigationGroup(p.group)
-		}
-		panel.Pages(page)
+		panel.Pages(page.Placement(&p.placement))
 	}
-	jobs, batches, runs := failedJobsResource[U](), batchesResource[U](), workflowRunsResource[U]()
-	if p.cluster != nil {
-		jobs.Cluster(p.cluster)
-		batches.Cluster(p.cluster)
-		runs.Cluster(p.cluster)
-	} else {
-		jobs.NavigationGroup(p.group)
-		batches.NavigationGroup(p.group)
-		runs.NavigationGroup(p.group)
-	}
-	panel.Catalog(catalog).Resources(jobs, batches, runs)
+	panel.Catalog(catalog).Resources(
+		failedJobsResource[U]().Placement(&p.placement),
+		batchesResource[U]().Placement(&p.placement),
+		workflowRunsResource[U]().Placement(&p.placement),
+	)
 }

@@ -43,5 +43,5 @@ features = ["database-sqlite"]
 # Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
 # its repository until it requires a release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "f1e3116bca7a0ec85bdfbe8bc0f68f554dc5cb25" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "f1e3116bca7a0ec85bdfbe8bc0f68f554dc5cb25" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }

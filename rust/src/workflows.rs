@@ -3,7 +3,6 @@ use std::str::FromStr;
 
 use halogen::action::{Actions, BulkActions, ViewAction};
 use halogen::entries::{Infolist, KeyValueEntry, RepeatableEntry, TableColumn, TextEntry};
-use halogen::form::Form;
 use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
@@ -15,7 +14,7 @@ use laravel::workflow::store::EntryStatus;
 use laravel::workflow::{self, RunId, RunInfo, RunSummary, Status, StepInfo};
 use serde::{Deserialize, Serialize};
 
-use crate::{OperationsPolicy, OperationsText, OperationsUser, Placement};
+use crate::{OperationsPolicy, OperationsText, OperationsUser};
 
 // The store gives its newest runs, up to a limit and from no cursor, so each page reads the ones before it.
 const MOST_RUNS: usize = 500;
@@ -142,13 +141,6 @@ pub struct WorkflowRun {
     pub steps: Json<Vec<Step>>,
 }
 
-// "Try again" of a panel's import checks whose it is and that its file is kept, which a retry here wouldn't.
-fn is_import(attributes: &BTreeMap<String, String>) -> bool {
-    ["import", "rows", "list"]
-        .iter()
-        .all(|attribute| attributes.contains_key(*attribute))
-}
-
 impl WorkflowRun {
     fn goes_on(&self) -> bool {
         matches!(
@@ -167,7 +159,7 @@ impl From<RunSummary> for WorkflowRun {
             created_at: run.created_at,
             finished_at: run.finished_at,
             wake_at: run.wake_at,
-            is_import: is_import(&run.attributes),
+            is_import: halogen::import::is_run(&run.attributes),
             attributes: Json(run.attributes),
             error: None,
             steps: Json(Vec::new()),
@@ -184,7 +176,7 @@ impl From<&RunInfo> for WorkflowRun {
             created_at: run.created_at(),
             finished_at: run.finished_at(),
             wake_at: run.wake_at(),
-            is_import: is_import(run.attributes()),
+            is_import: halogen::import::is_run(run.attributes()),
             attributes: Json(run.attributes().clone()),
             error: run.error().map(str::to_owned),
             steps: Json(run.steps().iter().map(Step::from).collect()),
@@ -258,7 +250,7 @@ impl<U: OperationsUser> RecordStore<U> for WorkflowRuns {
 #[halogen::resource(
     store = WorkflowRuns,
     policy = OperationsPolicy,
-    configuration = Placement,
+    configuration = halogen::Placement,
     model_label = OperationsText::RunsModel,
     plural_model_label = OperationsText::RunsModels,
     navigation_label = OperationsText::RunsNavigation,
@@ -269,10 +261,6 @@ impl<U: OperationsUser> RecordStore<U> for WorkflowRuns {
     without_edit_page
 )]
 impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
-    fn form(form: Form<WorkflowRun>) -> Form<WorkflowRun> {
-        form
-    }
-
     fn table(table: Table<WorkflowRun>) -> Table<WorkflowRun> {
         table
             .description(OperationsText::RunsDescription)
