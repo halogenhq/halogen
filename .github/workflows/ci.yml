@@ -309,6 +309,7 @@ jobs:
           - name: the module and The Forge on SQLite
             module: true
             forge: true
+            raced: demo/tests/staff
             url: 'sqlite::memory:'
             cache: save
           - name: Shop and its docs samples
@@ -357,10 +358,18 @@ jobs:
         with:
           module: go/examples/shop
       - if: ${{ !cancelled() && matrix.forge }}
-        run: go test ./...
+        run: go list ./... | grep -vx "$RACED" | xargs go test
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
+          RACED: ${{ matrix.raced }}
+      # The assistant's run answers from several goroutines, which one job runs under the race detector.
+      - if: ${{ !cancelled() && matrix.raced }}
+        run: go test -race "$RACED"
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ matrix.url }}
+          RACED: ${{ matrix.raced }}
       - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
