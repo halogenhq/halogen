@@ -197,7 +197,8 @@ impl<'f> EditForm<'f> {
         let links = writes.links.iter().map(|link| link as &dyn RelatedValue);
         let children = writes.children.iter().map(|fact| fact as &dyn RelatedValue);
         let join_row = self.join_row.map(|join_row| join_row as &dyn RelatedValue);
-        links.chain(children).chain(join_row)
+        let plugins = self.form.fields().filter_map(|field| field.related_value());
+        links.chain(children).chain(join_row).chain(plugins)
     }
 
     // Whether a save changes a related value without moving the record's version column, as it does a has-many

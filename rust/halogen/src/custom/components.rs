@@ -1,13 +1,18 @@
+use std::any::Any;
 use std::marker::PhantomData;
+use std::sync::Arc;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::action::Input;
 use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
-use crate::form::{Field, FormValue, HostLayout, LayoutChild, field};
+use crate::form::{Field, FormValue, HostLayout, LayoutChild, RelatedValue, field};
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::resource::engine::plugin_values::PluginValue;
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Custom};
 use crate::table::columns::CellStates;
@@ -74,6 +79,38 @@ pub trait CustomField: 'static {
             model: PhantomData,
         }
     }
+
+    /// A field that keeps its value in rows of its own rather than a column of the model `M`, under
+    /// `name`, with `props` for its component: `value` says how it loads, checks and saves it, as a
+    /// plugin's media collection or type of tags does. The value is the JSON of
+    /// [`RelatedValue::Value`](crate::form::RelatedValue::Value) under `name`, which no column of the
+    /// model and no other field of the form may have.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn related<M, R>(name: &'static str, props: Self::Props, value: R) -> HostField<M, R::Value>
+    where
+        M: Any + Send + Sync,
+        R: RelatedValue<M>,
+    {
+        let mut field = Field::new(name, false);
+        field.set_json_schema(json_schema_of::<R::Value>);
+        field.set_related(Arc::new(PluginValue::new(name, value)));
+        HostField {
+            spec: HostFieldSpec {
+                field,
+                component: component_name(Self::COMPONENT),
+                props: props_value(props),
+            },
+            model: PhantomData,
+        }
+    }
+}
+
+fn json_schema_of<T: JsonSchema>() -> Schema {
+    SchemaGenerator::default().into_root_schema_for::<T>()
 }
 
 /// A table column whose cells are a component of the host's asset module, which receives the

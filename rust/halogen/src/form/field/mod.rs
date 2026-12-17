@@ -28,10 +28,21 @@ use crate::action::form_action::FormActionEntry;
 use crate::dev_mcp::Decides;
 use crate::i18n::Label;
 use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
+use crate::resource::engine::related_values::RelatedValue;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
 
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
+
+// A plugin's related value, which the field keeps in rows of its own.
+#[derive(Clone)]
+struct Related(Arc<dyn RelatedValue>);
+
+impl fmt::Debug for Related {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("Related").field(&self.0.name()).finish()
+    }
+}
 
 /// What every form field shares: the column it writes, its label, visibility and expressions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
@@ -92,6 +103,7 @@ pub struct Field {
     join_row: bool,
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
+    related: Option<Related>,
     unique_where: Option<UniqueWhere>,
     unique_in: Option<UniqueIn>,
     live: Option<LiveField>,
@@ -175,6 +187,7 @@ impl Field {
             join_row: false,
             value_type: None,
             value_json_schema: None,
+            related: None,
             unique_where: None,
             unique_in: None,
             live: None,
@@ -442,6 +455,15 @@ impl Field {
     /// send: a [`FileUpload`](crate::form::FileUpload), but not an editor, whose content it can.
     pub fn is_file_upload(&self) -> bool {
         self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
+    }
+
+    /// The related value that the field keeps in rows of its own, which `CustomField::related` gives it.
+    pub(crate) fn related_value(&self) -> Option<&dyn RelatedValue> {
+        self.related.as_ref().map(|related| &*related.0)
+    }
+
+    pub(crate) fn set_related(&mut self, value: Arc<dyn RelatedValue>) {
+        self.related = Some(Related(value));
     }
 
     pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
