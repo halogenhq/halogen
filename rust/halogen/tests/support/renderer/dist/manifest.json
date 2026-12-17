@@ -26,5 +26,7 @@
   "src/pages/Resources/View.js": { "file": "assets/Resources-View.js", "name": "View", "src": "src/pages/Resources/View.js", "isDynamicEntry": true, "imports": ["_shell.js"] },
   "src/pages/Resources/Related.js": { "file": "assets/Resources-Related.js", "name": "Related", "src": "src/pages/Resources/Related.js", "isDynamicEntry": true, "imports": ["_shell.js"] },
   "src/pages/Activity/Index.js": { "file": "assets/Activity-Index.js", "name": "Index", "src": "src/pages/Activity/Index.js", "isDynamicEntry": true, "imports": ["_shell.js"] },
-  "src/pages/OAuth/Authorize.js": { "file": "assets/OAuth-Authorize.js", "name": "Authorize", "src": "src/pages/OAuth/Authorize.js", "isDynamicEntry": true, "imports": ["_shell.js"] }
+  "src/pages/OAuth/Authorize.js": { "file": "assets/OAuth-Authorize.js", "name": "Authorize", "src": "src/pages/OAuth/Authorize.js", "isDynamicEntry": true, "imports": ["_shell.js"] },
+  "src/pages/Screens/Index.js": { "file": "assets/Screens-Index.js", "name": "Index", "src": "src/pages/Screens/Index.js", "isDynamicEntry": true, "imports": ["_shell.js"] },
+  "src/pages/Screens/Show.js": { "file": "assets/Screens-Show.js", "name": "Show", "src": "src/pages/Screens/Show.js", "isDynamicEntry": true, "imports": ["_shell.js"] }
 }
