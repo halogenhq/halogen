@@ -225,17 +225,17 @@ func sendBack(r *web.Request, location string) *web.Response {
 	return web.Redirect(location).WithStatus(http.StatusSeeOther)
 }
 
-// Never more than the client asked for. listed is the resources that the user may open.
+// Never more than the client asked for. listed is the resources that the user may open, and an answer that names
+// resources keeps to those, which may be none.
 func chosenGrant(asked ai.Grant, scopes, resources, listed []string) ai.Grant {
 	ticked := ai.GrantOf(slices.DeleteFunc(asked.Scopes(), func(scope ai.ResourceScope) bool {
 		return !slices.Contains(scopes, string(scope.Scope))
 	})...)
-	narrowed := slices.DeleteFunc(slices.Clone(resources), func(slug string) bool { return !slices.Contains(listed, slug) })
-	if len(narrowed) == 0 {
+	if len(resources) == 0 {
 		return ticked
 	}
 
-	return ticked.Only(narrowed...)
+	return ticked.Only(slices.DeleteFunc(slices.Clone(resources), func(slug string) bool { return !slices.Contains(listed, slug) })...)
 }
 
 // Whether grant asks for nothing but the scopes that the user's role is offered at the client's server: no client gets
