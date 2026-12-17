@@ -6,6 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -92,4 +98,36 @@ func TestAMessageThatSharesNothingListsNoSharedTool(t *testing.T) {
 	provider.AssertSent(func(step assistant.StepRequest) bool {
 		return !slices.ContainsFunc(step.Tools, func(tool assistant.ToolDefinition) bool { return strings.HasPrefix(tool.Name, "get-shared") })
 	})
+}
+
+func TestARunsSpansNameItsToolsAndCountsAndHoldNoneOfItsText(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.TracerProvider = sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	}))
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("list-records", map[string]any{"resource": "posts", "search": "zebra crossing"}),
+		halogentest.TextReply("The answer about the zebra crossing."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Find the zebra crossing posts").AssertToolCalled("list-records")
+
+	named := map[string]bool{}
+	for _, span := range recorder.Ended() {
+		named[span.Name()] = true
+		for _, held := range span.Attributes() {
+			if strings.Contains(strings.ToLower(held.Value.Emit()), "zebra") {
+				t.Errorf("the span %s holds the run's text in %s", span.Name(), held.Key)
+			}
+		}
+		if span.Name() == "halogen.assistant.call" && !slices.Contains(span.Attributes(), attribute.String("halogen.tool", "list-records")) {
+			t.Errorf("the call's span names no tool: %v", span.Attributes())
+		}
+	}
+	for _, name := range []string{"halogen.assistant.run", "halogen.assistant.step", "halogen.assistant.call"} {
+		if !named[name] {
+			t.Errorf("the run has no %s span", name)
+		}
+	}
 }

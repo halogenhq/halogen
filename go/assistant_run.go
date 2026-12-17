@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -17,8 +18,10 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
+	"go.laravel.com/tracing"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+	"go.opentelemetry.io/otel/attribute"
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
@@ -87,6 +90,7 @@ type run struct {
 	written      time.Time
 	cancel       context.CancelFunc
 	calls        int
+	stepped      int
 }
 
 // liveRuns are this process's runs, whose events a stream of the same
@@ -441,6 +445,13 @@ func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
 func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 	ctx, cancel := context.WithTimeout(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAssistant, Conversation: x.conversation}), runTimeout)
 	defer cancel()
+	// A run's spans name the provider, the model, the tools and the counts, and never a message's text.
+	ctx, span := tracing.Start(ctx, "halogen.assistant.run", "halogen.provider", providerName(x.provider))
+	defer func() {
+		span.SetAttributes(attribute.Int("halogen.steps", x.stepped), attribute.Int("halogen.calls", x.calls),
+			attribute.Int64("halogen.input_tokens", x.spent.InputTokens), attribute.Int64("halogen.output_tokens", x.spent.OutputTokens))
+		span.End()
+	}()
 	x.cancel, x.r = cancel, r.WithContext(ctx)
 	if answers != nil {
 		x.answer(answers)
@@ -513,10 +524,21 @@ func (x *run) fail(ctx context.Context, err error) error {
 
 // step calls the model once, then the tools that it called. It reports
 // whether the model called nothing, and whether a write waits for the user.
-func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (bool, bool, error) {
+func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
+	x.stepped++
+	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.stepped)
+	var response assistant.StepResponse
+	defer func() {
+		names := make([]string, len(response.ToolCalls))
+		for i, call := range response.ToolCalls {
+			names[i] = call.Name
+		}
+		span.SetAttributes(attribute.String("halogen.finish_reason", string(response.FinishReason)), attribute.StringSlice("halogen.tools", names),
+			attribute.Int64("halogen.input_tokens", response.Usage.InputTokens), attribute.Int64("halogen.output_tokens", response.Usage.OutputTokens))
+		span.End()
+	}()
 	x.emit(runEvent{Event: "step-start"})
 	text := "text-" + str.ULID()
-	var response assistant.StepResponse
 	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
 		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.Messages...), Tools: tools,
 	}) {
@@ -595,7 +617,9 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 			continue
 		}
 		if tool.writes() {
-			result, asked := x.propose(tool, call)
+			r, span := x.callSpan(call)
+			result, asked := x.propose(r, tool, call)
+			span.End()
 			results[i], proposed = result, proposed || asked
 			continue
 		}
@@ -604,7 +628,9 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 		go func() {
 			defer wg.Done()
 			defer func() { <-reads }()
-			reply, err := x.toolbox().call(x.r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+			r, span := x.callSpan(call)
+			defer span.End()
+			reply, err := x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
 			mu.Lock()
 			defer mu.Unlock()
 			results[i] = x.replied(call, reply, err)
@@ -626,8 +652,8 @@ func assistantTool(name string) (aiTool, bool) {
 }
 
 // propose checks a write without running it, and freezes it for the user.
-func (x *run) propose(tool aiTool, call assistant.ToolCall) (assistant.ContentPart, bool) {
-	reply, err := x.toolbox().call(x.r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (assistant.ContentPart, bool) {
+	reply, err := x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
 	if err != nil || reply.proposal == nil {
 		return x.replied(call, reply, err), false
 	}
@@ -693,4 +719,30 @@ func refusedInput(field, message string) error {
 	invalid.Add(field, message)
 
 	return &web.InputError{Fields: invalid}
+}
+
+// callSpan is a tool call's span, with the tool and the resource that it
+// names, and the request that the call runs under it.
+func (x *run) callSpan(call assistant.ToolCall) (*web.Request, tracing.Span) {
+	about := []any{"halogen.tool", call.Name}
+	var asked struct {
+		Resource string `json:"resource"`
+	}
+	if json.Unmarshal(call.Arguments, &asked) == nil && x.panel.resourceBySlug(asked.Resource) != nil {
+		about = append(about, "halogen.resource", asked.Resource)
+	}
+	ctx, span := tracing.Start(x.r.Context(), "halogen.assistant.call", about...)
+
+	return x.r.WithContext(ctx), span
+}
+
+// providerName names a provider in a span: Halogen's own by their wire, URL
+// and model, which never show the key, and a host's by its type alone.
+func providerName(provider assistant.TextProvider) string {
+	switch provider := provider.(type) {
+	case *assistant.Anthropic, *assistant.OpenAI, *assistant.OpenAICompatible:
+		return provider.(fmt.Stringer).String()
+	}
+
+	return fmt.Sprintf("%T", provider)
 }
