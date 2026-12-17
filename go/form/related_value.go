@@ -51,6 +51,19 @@ type RelatedChecker[M, V any] interface {
 	Check(ctx context.Context, record *M, value V, check *Check) error
 }
 
+// RelatedVersioner is a [RelatedValue] of type V that says what of its value
+// versions the record's edit page, which a save from that page compares
+// with what the save reads. A value without it versions the whole value
+// that Load gives: one that changes on each read, such as a signed URL that
+// expires, would have a save a few seconds later taken for one that another
+// save overtook.
+type RelatedVersioner[V any] interface {
+	// Version returns what of value changes with the value's rows alone,
+	// such as their keys and their order, as it encodes to JSON. A record
+	// whose value is V's zero value versions it as it encodes.
+	Version(value V) any
+}
+
 // RelatedSearcher is a [RelatedValue] that offers options, which Search
 // finds as the user types and Labels names, through the field's options
 // route, behind the field's visibility and the user's ability to write it.
@@ -256,6 +269,19 @@ func (r relatedOf[M, V]) Check(ctx context.Context, record, value any, check bin
 	}
 
 	return checker.Check(ctx, model, sent, &Check{Field: check.Field, Creates: check.Creates, upload: check.Upload})
+}
+
+func (r relatedOf[M, V]) Version(value any) (any, error) {
+	versioner, ok := r.value.(RelatedVersioner[V])
+	if !ok {
+		return value, nil
+	}
+	held, ok := value.(V)
+	if !ok {
+		return nil, fmt.Errorf("halogen: a related value of %T versions a %T", *new(V), value)
+	}
+
+	return versioner.Version(held), nil
 }
 
 func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, save bind.RelatedSave) (*bind.RelatedChange, error) {

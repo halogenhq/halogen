@@ -4,14 +4,17 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
@@ -118,8 +121,8 @@ func (pinnedOrders) Check(ctx context.Context, customer *pinner, order *int64, c
 	return &web.InputError{Fields: invalid}
 }
 
-// servePinners serves the pinners' resource with the components that draw
-// its field and its entry.
+// servePinners serves the pinners' resource and the phone cards' with the
+// components that draw their fields.
 func servePinners(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	pinners := panels.NewResource[pinner]().Policy(allowed[pinner]()).
@@ -131,10 +134,16 @@ func servePinners(t *testing.T) *laraveltest.Client {
 			return entries.New(entries.NewRelatedCustomEntry(&p.PinnedOrder, "PinnedOrderCard"))
 		}).
 		Table(func(p *pinner) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	cardholders := panels.NewResource[cardholder]().Policy(allowed[cardholder]()).
+		WithoutCreatePage().
+		Form(func(c *cardholder) *form.Form {
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewRelatedCustomField[cardholder](&c.Card, "PhoneCard", phoneCards{}))
+		}).
+		Table(func(c *cardholder) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(pinners).
-			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "pinners", elements, "elements.js").Components("OrderPicker", "PinnedOrderCard"))
+		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(pinners, cardholders).
+			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "pinners", elements, "elements.js").Components("OrderPicker", "PinnedOrderCard", "PhoneCard"))
 	}))
 }
 
@@ -159,4 +168,65 @@ func TestACustomEntryShowsWhatARelatedValuesFieldLoads(t *testing.T) {
 
 	page := client.ActingAs(&staff).Get(fmt.Sprintf("/admin/pinners/%d", order.CustomerID)).AssertOK()
 	halogentest.ReadInfolist(t, page).AssertInfolistEntryExists("pinned_order").AssertInfolistEntryState("pinned_order", order.ID)
+}
+
+// A cardholder is a customer with a phone card, which a plugin draws.
+type cardholder struct {
+	ID    int64      `json:"id"`
+	Name  string     `json:"name"`
+	Phone *string    `json:"phone"`
+	Card  *phoneCard `json:"phone_card" db:"-"`
+}
+
+func (cardholder) TableName() string { return "customers" }
+
+type phoneCard struct {
+	Phone *string `json:"phone"`
+	Link  string  `json:"link"`
+}
+
+var signatures atomic.Int64
+
+// phoneCards gives each customer's phone with a link to call it, which each
+// read signs again, as a media collection's URLs are.
+type phoneCards struct{}
+
+func (phoneCards) Load(_ context.Context, records []*cardholder) ([]*phoneCard, error) {
+	cards := make([]*phoneCard, len(records))
+	for i, customer := range records {
+		cards[i] = &phoneCard{Phone: customer.Phone, Link: fmt.Sprintf("/phones/%d?signature=%d", customer.ID, signatures.Add(1))}
+	}
+
+	return cards, nil
+}
+
+func (phoneCards) Save(context.Context, *cardholder, *phoneCard, *form.Save) (*form.Change, error) {
+	return nil, nil
+}
+
+func (phoneCards) Version(card *phoneCard) any {
+	return card.Phone
+}
+
+func TestTheEditPagesVersionHoldsWhatARelatedValueVersions(t *testing.T) {
+	client := servePinners(t)
+	staff := client.Create(factories.User.State(factories.Staff))
+	customer := client.Create(factories.Customer)
+	edit := fmt.Sprintf("/admin/cardholders/%d/edit", customer.ID)
+	browser := client.ActingAs(&staff).Client.From(edit)
+	save := func(name string, change func()) *webtest.Response {
+		page := browser.Get(edit).AssertOK()
+		input := halogentest.ReadFormPage(t, page).Submitted()
+		input["name"], input["version"] = name, page.Prop[any]("record.version")
+		change()
+		return halogentest.ResourceAt("/admin/cardholders").SubmittedFrom(t, page).Update(t, browser, customer.ID, input)
+	}
+
+	// The save reads the card again, with a link that it signs again.
+	save("Ada", func() {}).AssertFlashMissing("conflict")
+	save("Bea", func() {
+		if _, err := db.Table("customers").Where("id", "=", customer.ID).Update(client.Context(), db.Values{"phone": "+1 555 0100"}); err != nil {
+			t.Fatal(err)
+		}
+	}).AssertFlash("conflict.theirs.phone_card.phone", "+1 555 0100")
 }

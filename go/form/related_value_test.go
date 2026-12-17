@@ -256,3 +256,43 @@ func TestARelatedValueChecksWhatTheSaveWritesWithTheUploadsThatItFinds(t *testin
 		t.Errorf("labels that check nothing fail with %v", err)
 	}
 }
+
+// signedScans keeps a clipping's scans, whose URLs each read signs again.
+type signedScans struct{ labels }
+
+func (signedScans) Version(urls []string) any {
+	paths := make([]string, len(urls))
+	for i, url := range urls {
+		paths[i], _, _ = strings.Cut(url, "?")
+	}
+
+	return paths
+}
+
+func TestARelatedValueVersionsWhatItsVersionerGives(t *testing.T) {
+	value := erased(t, signedScans{})
+	version := func(urls ...string) string {
+		t.Helper()
+		versioned, err := value.Version(urls)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(versioned)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+	if version("a.png?signature=1") != version("a.png?signature=2") {
+		t.Error("a signature that each read changes moves the version")
+	}
+	if version("a.png?signature=1") == version("b.png?signature=1") {
+		t.Error("another scan versions the same")
+	}
+	if _, err := value.Version("a.png"); err == nil {
+		t.Error("scans version a value of another type")
+	}
+	if got, err := erased(t, labels{}).Version([]string{"news"}); err != nil || !slices.Equal(got.([]string), []string{"news"}) {
+		t.Errorf("labels without a versioner version %v: %v", got, err)
+	}
+}
