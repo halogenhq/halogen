@@ -11,10 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
@@ -29,12 +31,13 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	backup "github.com/halogenhq/halogen-backup/go"
 )
 
-// user is the tests' user. The first makes, deletes and downloads the backups,
-// and the second sees them.
+// user is the tests' user. The first makes the backups, deletes and
+// downloads the archives, the second sees them, and the third doesn't.
 type user struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -56,7 +59,8 @@ var (
 const (
 	older = "2020-01-01-00-00-00.zip"
 	newer = "2020-01-02-00-00-00.zip"
-	large = 64 << 20
+	// Past what storage.Get reads into memory.
+	large = 4 * storage.MaxGet
 )
 
 func everyone() auth.Ability[user] {
@@ -68,8 +72,8 @@ func panel(plugin *backup.Plugin[user]) *halogen.Panel[user] {
 }
 
 // newApp returns an application whose disk has two archives of the backup
-// shop. The newer one is sparse, so it takes no room, and past what storage.Get
-// reads into memory.
+// shop, sparse so they take no room, and whose second monitored disk is a
+// file, which can't be listed.
 func newApp(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	files := t.TempDir()
@@ -82,7 +86,11 @@ func newApp(t *testing.T) *laraveltest.Client {
 		cfg.Databases = []string{}
 		cfg.Disks = []string{"backups"}
 		cfg.TemporaryDirectory = t.TempDir()
-		cfg.Monitors = []spatie.Monitor{{Name: "shop", Disks: []string{"backups"}, Checks: []spatie.HealthCheck{spatie.MaximumAge(1)}}}
+		cfg.Monitors = []spatie.Monitor{{
+			Name:   "shop",
+			Disks:  []string{"backups", "broken"},
+			Checks: []spatie.HealthCheck{spatie.MaximumAge(24 * time.Hour)},
+		}}
 		cfg.Notifications.Channels = map[string][]string{}
 	})
 	client := laraveltest.New(t, laravel.Options{
@@ -90,6 +98,7 @@ func newApp(t *testing.T) *laraveltest.Client {
 		Packages: []laravel.Package{panel(plugin)},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["backups"] = config.LocalDisk{Root: t.TempDir()}
+			cfg.Filesystems.Disks["broken"] = config.LocalDisk{Root: filepath.Join(files, "notes.txt")}
 		},
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
@@ -110,29 +119,40 @@ func newApp(t *testing.T) *laraveltest.Client {
 	return client
 }
 
-func record(name string) string {
+func key(name string) string {
 	var id strings.Builder
 	for _, b := range []byte("backups:shop/" + name) {
 		id.WriteString(strconv.FormatInt(int64(b)+0x100, 16)[1:])
 	}
 
-	return "/admin/backups/" + id.String()
+	return id.String()
 }
 
-// assertCard asserts that the first card of the widget W has the value, and the
-// text in its description.
-func assertCard[W any](t *testing.T, client *laraveltest.Client, value, text string) {
+func record(name string) string { return "/admin/backups/" + key(name) }
+
+// cards returns the cards of the widget W, as Bao sees them.
+func cards[W any](t *testing.T, client *laraveltest.Client) []schema.Stat {
 	t.Helper()
 	page := client.ActingAs(&bao).Get("/admin/backups").AssertOK()
-	cards := halogentest.StatsOverviewData[W](t, page).Stats
-	if len(cards) == 0 {
+	stats := halogentest.StatsOverviewData[W](t, page).Stats
+	if len(stats) == 0 {
 		t.Fatal("the widget has no card")
 	}
-	if got := fmt.Sprint(cards[0].Value); !strings.Contains(got, value) {
-		t.Errorf("the card has the value %s", got)
+
+	return stats
+}
+
+// assertCard asserts that card has the value, and each of texts in its
+// description.
+func assertCard(t *testing.T, card schema.Stat, value string, texts ...string) {
+	t.Helper()
+	if got := fmt.Sprint(card.Value); got != value {
+		t.Errorf("the card %s has the value %s, not %s", card.Label, got, value)
 	}
-	if cards[0].Description == nil || !strings.Contains(*cards[0].Description, text) {
-		t.Errorf("the card doesn't say %q: %+v", text, cards[0])
+	for _, text := range texts {
+		if card.Description == nil || !strings.Contains(*card.Description, text) {
+			t.Errorf("the card %s doesn't say %q: %+v", card.Label, text, card.Description)
+		}
 	}
 }
 
@@ -143,63 +163,111 @@ func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, panel(backup.New[user]().Cluster(halogen.NewCluster("Support"))), "backup", schemas)
 }
 
-func TestTheListHasTheArchivesAndTheCardSaysWhatIsWrong(t *testing.T) {
+func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T) {
 	client := newApp(t)
-	client.ActingAs(&eve).Get("/admin/backups").AssertStatus(http.StatusForbidden)
-	client.ActingAs(&bao).Get("/admin/backups").AssertOK().AssertSee(newer).AssertSee(older)
-	assertCard[backup.DestinationCards[user]](t, client, "2 backups", "newest backup is too old")
+	client.ActingAs(&bao).Get("/admin/backups").AssertOK().
+		AssertProp("records.data.0.name", newer).
+		AssertProp("records.data.1.name", older)
+
+	destinations := cards[backup.DestinationCards[user]](t, client)
+	if len(destinations) != 2 || destinations[0].Label != "shop on backups" {
+		t.Fatalf("the cards are %+v", destinations)
+	}
+	assertCard(t, destinations[0], "Unhealthy", "older than the monitor allows")
+	assertCard(t, destinations[1], "Unreachable", "The disk can't be read")
 }
 
-func TestADownloadAsksForThePasswordAndForTheAbility(t *testing.T) {
+func TestAUserWhoCantSeeTheBackupsGetsNoneOfThem(t *testing.T) {
 	client := newApp(t)
-	halogentest.CallAction(client.ActingAs(&bao).Client, record(newer), "download-backup", nil).AssertStatus(http.StatusForbidden)
-	halogentest.CallAction(client.ActingAs(&ada).Client, record(newer), "download-backup", nil).AssertStatus(http.StatusLocked)
+	client.ActingAs(&eve).Get("/admin/backups").AssertForbidden()
+	halogentest.CallResourceAction(client.ActingAs(&eve).Client, "/admin/backups", "back-up-now", nil).AssertForbidden()
+	confirmed := halogentest.WithPasswordConfirmed(client.ActingAs(&eve), &eve)
+	halogentest.CallAction(confirmed.Client, record(newer), "download-archive", nil).AssertForbidden()
+}
+
+func TestADownloadStreamsTheArchiveBehindItsAbilityAndThePassword(t *testing.T) {
+	client := newApp(t)
+	halogentest.CallAction(client.ActingAs(&bao).Client, record(newer), "download-archive", nil).AssertForbidden()
+	halogentest.CallAction(client.ActingAs(&ada).Client, record(newer), "download-archive", nil).AssertStatus(http.StatusLocked)
 
 	confirmed := halogentest.WithPasswordConfirmed(client.ActingAs(&ada), &ada)
-	link := halogentest.CallAction(confirmed.WithHeader("X-Inertia", "true").Client, record(newer), "download-backup", nil).Header.Get("X-Inertia-Location")
+	started := halogentest.CallAction(confirmed.WithHeader("X-Inertia", "true").Client, record(newer), "download-archive", nil)
+	started.AssertConflict()
+	link := started.Header.Get("X-Inertia-Location")
 	if link == "" {
 		t.Fatal("the run has no link to the file")
 	}
-	if got := len(confirmed.Get(link).AssertOK().Body); got != large {
+	client.ActingAs(&bao).Get(link).AssertNotFound()
+	file := confirmed.Get(link).AssertOK().AssertDownload(newer)
+	if got := len(file.Body); got != large {
 		t.Errorf("the download has %d bytes", got)
 	}
-	halogentest.CallAction(confirmed.Client, "/admin/backups/6574632f706173737764", "download-backup", nil).AssertStatus(http.StatusNotFound)
+	halogentest.CallAction(confirmed.Client, "/admin/backups/6574632f706173737764", "download-archive", nil).AssertNotFound()
 }
 
-func TestTheLastBackupOfADestinationStays(t *testing.T) {
+func TestTheNewestArchiveOfADestinationStays(t *testing.T) {
 	client := newApp(t)
-	halogentest.CallAction(client.ActingAs(&ada).Client, record(newer), "delete", nil).AssertStatus(http.StatusForbidden)
-	halogentest.CallAction(client.ActingAs(&bao).Client, record(older), "delete", nil).AssertStatus(http.StatusForbidden)
-	halogentest.CallAction(client.ActingAs(&ada).Client, record(older), "delete", nil)
+	halogentest.CallAction(client.ActingAs(&ada).Client, record(newer), "delete", nil).AssertForbidden()
+	halogentest.CallAction(client.ActingAs(&bao).Client, record(older), "delete", nil).AssertForbidden()
+	halogentest.CallAction(client.ActingAs(&ada).From("/admin/backups").Client, record(older), "delete", nil).AssertOK()
 	for name, want := range map[string]bool{older: false, newer: true} {
 		if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+name); err != nil || exists != want {
 			t.Errorf("%s is there: %t, %v", name, exists, err)
 		}
-		key := strings.TrimPrefix(record(name), "/admin/backups/")
-		if exists, err := (backup.Backups[user]{}).Exists(client.Context(), key); err != nil || exists != want {
+		if exists, err := (backup.Archives[user]{}).Exists(client.Context(), key(name)); err != nil || exists != want {
 			t.Errorf("the store holds %s: %t, %v", name, exists, err)
 		}
 	}
 }
 
-func TestABackupIsFollowedToItsEnd(t *testing.T) {
+func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 	client := newApp(t)
-	halogentest.CallResourceAction(client.ActingAs(&bao).Client, "/admin/backups", "back-up-now", nil).AssertStatus(http.StatusForbidden)
-	if err := queue.DispatchSync(client.Context(), backup.MakeBackup{By: "Ada"}); err != nil {
+	client.ActingAs(&ada).Get("/admin/backups").AssertOK()
+	if err := storage.Use("backups").Delete(client.Context(), "shop/"+newer); err != nil {
 		t.Fatal(err)
 	}
-	assertCard[backup.LastRun[user]](t, client, "Finished", "By Ada")
-	assertCard[backup.DestinationCards[user]](t, client, "3 backups", "")
+	halogentest.CallAction(client.ActingAs(&ada).Client, record(older), "delete", nil).AssertConflict()
+	if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+older); err != nil || !exists {
+		t.Errorf("the archive is there: %t, %v", exists, err)
+	}
 }
 
-func TestABackupIsQueuedOnce(t *testing.T) {
+func TestBackUpNowIsQueuedOnceAndFollowedToItsEnd(t *testing.T) {
 	client := newApp(t)
+	halogentest.CallResourceAction(client.ActingAs(&bao).Client, "/admin/backups", "back-up-now", nil).AssertForbidden()
 	fake := queuetest.New(client)
 	for range 2 {
 		halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
 	}
 	fake.AssertPushedTimes[backup.MakeBackup](1)
-	assertCard[backup.LastRun[user]](t, client, "Waiting for a worker", "By Ada")
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Waiting for a worker", "Started by Ada")
+
+	if err := queue.DispatchSync(client.Context(), backup.MakeBackup{By: "Ada"}); err != nil {
+		t.Fatal(err)
+	}
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Finished", "Started by Ada")
+	client.ActingAs(&bao).Get("/admin/backups").AssertOK().AssertProp("records.total", 3)
+}
+
+func TestAUserStartsFiveBackupsAnHourAtMost(t *testing.T) {
+	client := newApp(t)
+	queuetest.New(client)
+	for range 5 {
+		halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil).AssertOK()
+	}
+	halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil).AssertTooManyRequests()
+}
+
+func TestABackupThatFindsAnotherRunningIsSkipped(t *testing.T) {
+	client := newApp(t)
+	// The lock that backup:run --isolated takes.
+	held, err := cache.Lock("spatie.backup", time.Hour).Run(client.Context(), func(ctx context.Context) error {
+		return queue.DispatchSync(ctx, backup.MakeBackup{By: "Ada"})
+	})
+	if err != nil || !held {
+		t.Fatalf("the lock is held: %t, %v", held, err)
+	}
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Skipped: another backup was running")
 }
 
 func TestAScheduledRunThatFailsShowsWhy(t *testing.T) {
@@ -208,5 +276,21 @@ func TestAScheduledRunThatFailsShowsWhy(t *testing.T) {
 	if err := event.Dispatch(client.Context(), failure); err != nil {
 		t.Fatal(err)
 	}
-	assertCard[backup.LastRun[user]](t, client, "Failed", "pg_dump isn't installed")
+	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Failed", "pg_dump isn't installed")
+}
+
+func TestTheSidebarCountsTheDestinationsThatBackupMonitorFoundUnhealthy(t *testing.T) {
+	client := newApp(t)
+	client.Command("backup:monitor")
+	client.ActingAs(&bao).Get("/admin/backups").AssertOK().
+		ReloadOnly("navigationBadges").AssertOK().
+		AssertProp("navigationBadges", map[string]any{"/admin/backups": map[string]any{"label": "2", "color": "danger"}})
+}
+
+func TestAToastSaysWhenABackupIsOnItsWayAlready(t *testing.T) {
+	client := newApp(t)
+	queuetest.New(client)
+	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
+	ran := halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusWarning, "A backup is on its way already.")
 }

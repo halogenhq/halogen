@@ -1,24 +1,30 @@
 //! The Backup plugin conforms to the panel's plugin contract, and in an application of its own it shows the archives and
-//! what is wrong with a destination, follows a backup to its end, keeps downloads and deletions to who may, and registers
-//! laravel-backup beside another Spatie package. The tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! what is wrong with each destination, follows a backup to its end, keeps downloads and deletions to who may, and
+//! registers laravel-backup beside another Spatie package. The tests run on SQLite, or on the database that
+//! `DATABASE_URL` names.
 
 use std::fs::{self, File};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use halogen::action::DeleteAction;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, Plugin, any_user};
+use halogen::{Cluster, Panel, Plugin, Status, any_user};
 use halogen_backup::spatie_backup::Config;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
-use halogen_backup::{BackUpNow, BackupPlugin, BackupResource, DestinationCards, DownloadBackup, LastRun, MakeBackup};
+use halogen_backup::{BackUpNow, Backup, BackupResource, DestinationCards, DownloadArchive, LastRun, MakeBackup};
 use halogen_react::React;
 use laravel::Application;
+use laravel::axum::body::Body;
 use laravel::config::filesystems::LocalDisk;
 use laravel::foundation::Providers;
+use laravel::http::{Next, Request, Response, header, middleware};
+use laravel::stream::StreamExt;
 use laravel::testing::prelude::*;
-use laravel::{event, queue};
+use laravel::time::ToSpan;
+use laravel::{cache, event, queue};
 use spatie_package_tools::Package;
 
 type Backups = BackupResource<FixtureUser>;
@@ -35,7 +41,8 @@ fn root() -> PathBuf {
     root
 }
 
-fn archive(root: &std::path::Path, name: &str, size: u64) {
+// Sparse, so it takes no room.
+fn archive(root: &Path, name: &str, size: u64) {
     let file = File::create(root.join("disk/shop").join(name)).expect("an archive");
     file.set_len(size).expect("its size");
 }
@@ -44,29 +51,37 @@ fn create() -> Application {
     application(
         Panel::new(any_user::<FixtureUser>)
             .renderer::<React>()
-            .plugin::<BackupPlugin>(),
+            .plugin::<Backup>(),
     )
 }
 
+// The newest archive is a tebibyte, which no download buffers in time, and a second destination's disk is a file,
+// which can't be listed.
 fn application(panel: Panel<FixtureUser>) -> Application {
     let root = root();
     archive(&root, OLD, 1024);
-    // Sparse, so it takes no room. It's past what `storage::get` reads into memory.
-    archive(&root, NEW, 64 * 1024 * 1024);
-    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_config(move |config, _| {
-        config
-            .filesystems
-            .add_disk("backups", LocalDisk::new(root.join("disk")));
-        let backup = config.section_mut::<Config>();
-        backup.backup.name = "shop".into();
-        backup.backup.source.databases = Some(Vec::new());
-        backup.backup.source.files.include = vec![root.join("files")];
-        backup.backup.temporary_directory = root.join("temporary");
-        backup.backup.destination.disks = vec!["backups".into()];
-        backup.monitor_backups[0].name = "shop".into();
-        backup.monitor_backups[0].disks = vec!["backups".into()];
-        backup.notifications.notifications.clear();
-    });
+    archive(&root, NEW, 1 << 40);
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
+        .with_config(move |config, _| {
+            config
+                .filesystems
+                .add_disk("backups", LocalDisk::new(root.join("disk")));
+            config
+                .filesystems
+                .add_disk("broken", LocalDisk::new(root.join("files/notes.txt")));
+            let backup = config.section_mut::<Config>();
+            backup.backup.name = "shop".into();
+            backup.backup.source.databases = Some(Vec::new());
+            backup.backup.source.files.include = vec![root.join("files")];
+            backup.backup.temporary_directory = root.join("temporary");
+            backup.backup.destination.disks = vec!["backups".into()];
+            backup.monitor_backups[0].name = "shop".into();
+            backup.monitor_backups[0].disks = vec!["backups".into(), "broken".into()];
+            backup.notifications.notifications.clear();
+        })
+        .with_middleware(|middleware, _| {
+            middleware.append(first_chunk_of_a_download);
+        });
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
@@ -74,7 +89,25 @@ fn application(panel: Panel<FixtureUser>) -> Application {
     .create()
 }
 
-/// Who makes, deletes and downloads the backups.
+// A download answers with its first chunk alone, which a stream sends before it reads the rest.
+#[middleware]
+async fn first_chunk_of_a_download(request: Request, next: Next) -> laravel::Result<Response> {
+    let response = next.run(request).await;
+    let is_download = response
+        .headers()
+        .get(header::CONTENT_DISPOSITION)
+        .is_some_and(|value| value.as_bytes().starts_with(b"attachment"));
+    if !is_download {
+        return Ok(response);
+    }
+    let (parts, body) = response.into_http().into_parts();
+    let first = Body::from_stream(body.into_data_stream().take(1));
+    Ok(Response::from_http(laravel::axum::http::Response::from_parts(
+        parts, first,
+    )))
+}
+
+/// Who makes the backups, deletes and downloads the archives.
 fn ada() -> FixtureUser {
     FixtureUser::new(1, "Ada")
 }
@@ -82,6 +115,11 @@ fn ada() -> FixtureUser {
 /// Who sees them alone.
 fn bao() -> FixtureUser {
     FixtureUser::new(2, "Bao")
+}
+
+/// Who is let into the panel, and not to its backups.
+fn eve() -> FixtureUser {
+    FixtureUser::new(3, "Eve")
 }
 
 fn key(name: &str) -> String {
@@ -121,17 +159,13 @@ impl Cluster for Support {
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(BackupPlugin::default());
-    assert_plugin_conforms::<FixtureUser, React>(
-        BackupPlugin::default()
-            .navigation_group("Administration")
-            .queue("backups"),
-    );
-    assert_plugin_conforms::<FixtureUser, React>(BackupPlugin::default().cluster::<Support>());
+    assert_plugin_conforms::<FixtureUser, React>(Backup::default());
+    assert_plugin_conforms::<FixtureUser, React>(Backup::default().navigation_group("Administration").queue("backups"));
+    assert_plugin_conforms::<FixtureUser, React>(Backup::default().cluster::<Support>());
 }
 
 #[laravel::test(app = create)]
-async fn the_list_has_the_archives_newest_first_and_the_card_says_what_is_wrong(app: Application) {
+async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong(app: Application) {
     let page = app
         .get("/admin/backups")
         .acting_as(&bao())
@@ -141,26 +175,47 @@ async fn the_list_has_the_archives_newest_first_and_the_card_says_what_is_wrong(
     page.equals("records.data.0.name", NEW)
         .equals("records.data.1.name", OLD);
     let cards = page.widget_data::<DestinationCards<FixtureUser>>().await;
-    assert_eq!(cards.stats[0].value, "2 backups");
-    let description = cards.stats[0].description.as_deref().unwrap_or_default();
-    assert!(description.contains("is too old"), "{description}");
+    assert_eq!(cards.stats[0].label, "shop on backups");
+    assert_eq!(cards.stats[0].value, "Unhealthy");
+    let too_old = cards.stats[0].description.as_deref().unwrap_or_default();
+    assert!(too_old.contains("older than the monitor allows"), "{too_old}");
+    assert_eq!(cards.stats[1].value, "Unreachable");
+    let unreadable = cards.stats[1].description.as_deref().unwrap_or_default();
+    assert!(unreadable.starts_with("The disk can't be read"), "{unreadable}");
 }
 
 #[laravel::test(app = create)]
-async fn a_download_asks_for_the_password_and_for_the_ability(app: Application) {
+async fn a_user_who_cant_see_the_backups_gets_none_of_them(app: Application) {
+    app.get("/admin/backups").acting_as(&eve()).await.assert_forbidden();
     let panel = app.halogen::<FixtureUser>();
     panel
-        .call_action::<Backups, DownloadBackup>(key(NEW), ())
+        .call_resource_action::<Backups, BackUpNow>(())
+        .acting_as(&eve())
+        .await
+        .assert_forbidden();
+    panel
+        .call_action::<Backups, DownloadArchive>(key(NEW), ())
+        .acting_as(&eve())
+        .with_password_confirmed(&eve())
+        .await
+        .assert_forbidden();
+}
+
+#[laravel::test(app = create)]
+async fn a_download_streams_the_archive_behind_its_ability_and_the_password(app: Application) {
+    let panel = app.halogen::<FixtureUser>();
+    panel
+        .call_action::<Backups, DownloadArchive>(key(NEW), ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
     panel
-        .call_action::<Backups, DownloadBackup>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive>(key(NEW), ())
         .acting_as(&ada())
         .await
         .assert_status(423);
     let started = panel
-        .call_action::<Backups, DownloadBackup>(key(NEW), ())
+        .call_action::<Backups, DownloadArchive>(key(NEW), ())
         .acting_as(&ada())
         .with_password_confirmed(&ada())
         .header("x-inertia", "true")
@@ -168,15 +223,14 @@ async fn a_download_asks_for_the_password_and_for_the_ability(app: Application) 
     started.assert_status(409);
     let link = started.header("x-inertia-location").expect("the link").to_owned();
     app.get(link.as_str()).acting_as(&bao()).await.assert_not_found();
-    let file = app
-        .get(link.as_str())
-        .acting_as(&ada())
-        .with_password_confirmed(&ada())
-        .await;
+    let download = app.get(link.as_str()).acting_as(&ada()).with_password_confirmed(&ada());
+    let file = tokio::time::timeout(Duration::from_secs(60), download)
+        .await
+        .expect("the archive's first bytes, before it is read whole");
     file.assert_ok().assert_download(NEW);
-    assert_eq!(file.bytes().len(), 64 * 1024 * 1024);
+    assert!((1..=1 << 24).contains(&file.bytes().len()), "{}", file.bytes().len());
     panel
-        .call_action::<Backups, DownloadBackup>("6574632f706173737764", ())
+        .call_action::<Backups, DownloadArchive>("6574632f706173737764", ())
         .acting_as(&ada())
         .with_password_confirmed(&ada())
         .await
@@ -184,7 +238,7 @@ async fn a_download_asks_for_the_password_and_for_the_ability(app: Application) 
 }
 
 #[laravel::test(app = create)]
-async fn the_last_backup_of_a_destination_stays(app: Application) -> laravel::Result<()> {
+async fn the_newest_archive_of_a_destination_stays(app: Application) -> laravel::Result<()> {
     let panel = app.halogen::<FixtureUser>();
     let denied = [(NEW, ada()), (OLD, bao())];
     for (name, user) in denied {
@@ -202,9 +256,23 @@ async fn the_last_backup_of_a_destination_stays(app: Application) -> laravel::Re
     let disk = laravel::storage::disk("backups")?;
     assert!(!disk.exists(&format!("shop/{OLD}")).await?);
     assert!(disk.exists(&format!("shop/{NEW}")).await?);
-    let store = halogen_backup::Backups;
+    let store = halogen_backup::Archives;
     assert!(!RecordStore::<FixtureUser>::exists(&store, &key(OLD)).await?);
     assert!(RecordStore::<FixtureUser>::exists(&store, &key(NEW)).await?);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn an_archive_that_became_the_newest_since_the_list_was_read_stays(app: Application) -> laravel::Result<()> {
+    app.get("/admin/backups").acting_as(&ada()).await.assert_ok();
+    let disk = laravel::storage::disk("backups")?;
+    disk.delete(&format!("shop/{NEW}")).await?;
+    app.halogen::<FixtureUser>()
+        .call_action::<Backups, DeleteAction>(key(OLD), ())
+        .acting_as(&ada())
+        .await
+        .assert_status(409);
+    assert!(disk.exists(&format!("shop/{OLD}")).await?);
     Ok(())
 }
 
@@ -224,19 +292,47 @@ async fn back_up_now_is_queued_once_and_followed_to_its_end(app: Application) ->
             .await;
     }
     queue.assert_pushed_times::<MakeBackup>(1);
-    assert_last_run(&app, &["Waiting for a worker", "By Ada"]).await;
+    assert_last_run(&app, &["Waiting for a worker", "Started by Ada"]).await;
     drop(queue);
 
     MakeBackup { by: "Ada".into() }.dispatch_sync().await?;
     assert_last_run(&app, &["Finished"]).await;
-    let page = app
-        .get("/admin/backups")
+    app.get("/admin/backups")
         .acting_as(&bao())
         .await
-        .assert_ok()
-        .assert_halogen();
-    let cards = page.widget_data::<DestinationCards<FixtureUser>>().await;
-    assert_eq!(cards.stats[0].value, "3 backups");
+        .assert_halogen()
+        .equals("records.total", 3);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_user_starts_five_backups_an_hour_at_most(app: Application) {
+    let panel = app.halogen::<FixtureUser>();
+    let _queue = queue::fake();
+    for _ in 0..5 {
+        panel
+            .call_resource_action::<Backups, BackUpNow>(())
+            .acting_as(&ada())
+            .from("/admin/backups")
+            .await
+            .assert_redirect();
+    }
+    panel
+        .call_resource_action::<Backups, BackUpNow>(())
+        .acting_as(&ada())
+        .from("/admin/backups")
+        .await
+        .assert_status(429);
+}
+
+#[laravel::test(app = create)]
+async fn a_backup_that_finds_another_running_is_skipped(app: Application) -> laravel::Result<()> {
+    // The lock that `--isolated` takes.
+    let held = cache::lock("spatie-backup", 1.hour())?;
+    held.get(|| async { MakeBackup { by: "Ada".into() }.dispatch_sync().await })
+        .await?
+        .expect("the lock");
+    assert_last_run(&app, &["Skipped"]).await;
     Ok(())
 }
 
@@ -248,8 +344,38 @@ async fn a_scheduled_run_that_fails_shows_why(app: Application) -> laravel::Resu
         error: "pg_dump isn't installed".into(),
     })
     .await?;
-    assert_last_run(&app, &["pg_dump isn't installed"]).await;
+    assert_last_run(&app, &["Failed", "pg_dump isn't installed"]).await;
     Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_sidebar_counts_the_destinations_that_backup_monitor_found_unhealthy(app: Application) {
+    app.command("backup:monitor").await;
+    app.get("/admin/backups")
+        .acting_as(&bao())
+        .await
+        .assert_halogen()
+        .reload_only(&["navigationBadges"])
+        .await
+        .equals("navigationBadges./admin/backups.label", "2");
+}
+
+#[laravel::test(app = create)]
+async fn a_toast_says_when_a_backup_is_on_its_way_already(app: Application) {
+    let _queue = queue::fake();
+    let panel = app.halogen::<FixtureUser>();
+    panel
+        .call_resource_action::<Backups, BackUpNow>(())
+        .acting_as(&ada())
+        .await;
+    panel
+        .call_resource_action::<Backups, BackUpNow>(())
+        .acting_as(&ada())
+        .from("/admin/backups")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "A backup is on its way already.");
 }
 
 /// The settings of the other package.
@@ -280,7 +406,7 @@ fn create_beside_another_package() -> Application {
         Panel::new(any_user::<FixtureUser>)
             .renderer::<React>()
             .plugin::<OtherPackage>()
-            .plugin::<BackupPlugin>(),
+            .plugin::<Backup>(),
     )
 }
 
