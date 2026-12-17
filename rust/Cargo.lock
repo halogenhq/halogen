@@ -2101,7 +2101,7 @@ dependencies = [
 [[package]]
 name = "halogen-health"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-health?branch=main#7f6da7845509734472cd018b526afb476ed6e7c6"
+source = "git+https://github.com/halogenhq/halogen-health?branch=main#7b5552ea4853dd109a20b124bd4e0a61c6ac4143"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -4901,7 +4901,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

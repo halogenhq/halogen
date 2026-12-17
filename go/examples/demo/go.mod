@@ -3,7 +3,7 @@ module demo
 go 1.27
 
 require (
-	github.com/halogenhq/halogen-health/go v0.0.0-20261217003800-7f6da7845509
+	github.com/halogenhq/halogen-health/go v0.0.0-20261217010407-7b5552ea4853
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
 	github.com/spatie/laravel-health-go v0.1.2
