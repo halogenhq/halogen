@@ -62,8 +62,8 @@ func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, str
 }
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
-func (r *resource) entryAggregates(ctx context.Context, stored any, aggregates []bind.Aggregate) error {
-	if len(aggregates) == 0 || r.records != nil {
+func (r *resource) entryAggregates(ctx context.Context, records []any, aggregates []bind.Aggregate) error {
+	if len(aggregates) == 0 || len(records) == 0 || r.records != nil {
 		return nil
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
@@ -88,20 +88,31 @@ func (r *resource) entryAggregates(ctx context.Context, stored any, aggregates [
 			filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
 		}
 	}
-	items := []any{stored}
-	if err := r.loadAggregates(ctx, items, aggregates, filtered); err != nil {
+	if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
 		return err
 	}
-	if len(whole) > 0 {
-		key, err := r.recordKeyOf(stored)
+	if len(whole) == 0 {
+		return nil
+	}
+	keys := make([]any, len(records))
+	byKey := map[string]any{}
+	for i, record := range records {
+		key, err := r.recordKeyOf(record)
 		if err != nil {
 			return err
 		}
-		loaded, err := bind.WithAggregates(r.model.Query().Where(r.keyColumn, "=", key), whole, nil).First(ctx)
+		keys[i], byKey[fmt.Sprint(key)] = key, record
+	}
+	loaded, err := bind.WithAggregates(r.model.Query().WhereIn(r.keyColumn, keys), whole, nil).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, found := range loaded {
+		key, err := r.recordKeyOf(found)
 		if err != nil {
 			return err
 		}
-		into, from := reflect.ValueOf(stored).Elem(), reflect.ValueOf(loaded).Elem()
+		into, from := reflect.ValueOf(byKey[fmt.Sprint(key)]).Elem(), reflect.ValueOf(found).Elem()
 		for _, a := range whole {
 			into.FieldByIndex(a.Field.Index).Set(from.FieldByIndex(a.Field.Index))
 		}

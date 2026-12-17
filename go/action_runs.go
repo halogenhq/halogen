@@ -50,7 +50,7 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 		return nil, err
 	}
 
-	return current, r.loadLinks(ctx, current)
+	return current, r.loadLinks(ctx, []any{current})
 }
 
 func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
