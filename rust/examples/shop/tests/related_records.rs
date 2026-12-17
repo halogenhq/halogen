@@ -419,19 +419,21 @@ async fn a_customer_whom_the_user_may_not_view_is_left_out(
     let staff = User::factory().staff().create().await?;
     let order = Order::factory().create().await?;
 
-    app.halogen()
+    let opened = app
+        .halogen()
         .edit::<OrderResource>(&order.number)
         .acting_as(&staff)
         .await
         .assert_halogen()
         .missing("record.customer")
-        .resource::<OrderResource>()
+        .resource::<OrderResource>();
+    opened
         .assert_form_field_exists(Order::number)
         .assert_form_field_does_not_exist(FieldPath::relationship(Order::customer));
     app.halogen()
         .update::<OrderResource>(
             &order.number,
-            FormData::new().set(Order::shipping_country, "Japan"),
+            opened.submitted().set(Order::shipping_country, "Japan"),
         )
         .acting_as(&staff)
         .await
@@ -478,7 +480,7 @@ async fn a_save_over_a_customer_whom_the_order_no_longer_has_writes_neither(
         let input = if versioned {
             opened.submitted().set_related(Order::customer, values)
         } else {
-            FormData::new().set_related(Order::customer, values)
+            new_order(&order.number).set_related(Order::customer, values)
         };
         app.halogen()
             .update::<OrderResource>(&order.number, input)
@@ -551,7 +553,9 @@ async fn a_has_ones_number_is_unique_among_the_orders(
     app.halogen()
         .update::<BuyerResource>(
             customer.id,
-            FormData::new().set_related(Buyer::purchase, purchase),
+            FormData::new()
+                .set(Buyer::name, &customer.name)
+                .set_related(Buyer::purchase, purchase),
         )
         .acting_as(&staff)
         .await
