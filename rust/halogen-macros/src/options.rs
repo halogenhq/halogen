@@ -227,30 +227,15 @@ mod tests {
         ))
         .unwrap()
         .to_string();
-        assert!(
-            labels.contains("Self :: Pitch => :: std :: string :: String :: from (\"Pitch\")"),
-            "{labels}"
-        );
-        assert!(
-            labels.contains("Self :: InReview => :: std :: string :: String :: from (\"In review\")"),
-            "{labels}"
-        );
-        assert!(
-            labels.contains("Self :: Published => :: halogen :: i18n :: Catalog :: message (Portal :: Published)"),
-            "{labels}"
-        );
-        assert!(
-            labels.contains("impl :: core :: convert :: From < Stage > for :: halogen :: i18n :: Label"),
-            "{labels}"
-        );
-        assert!(
-            labels.contains("Stage :: InReview => :: halogen :: i18n :: Label :: from (\"In review\")"),
-            "{labels}"
-        );
-        assert!(
-            labels.contains("Stage :: Published => :: halogen :: i18n :: Label :: from (Portal :: Published)"),
-            "{labels}"
-        );
+        for arm in [
+            "Self :: Pitch => :: halogen :: i18n :: Label :: from (\"Pitch\")",
+            "Self :: InReview => :: halogen :: i18n :: Label :: from (\"In review\")",
+            "Self :: Published => :: halogen :: i18n :: Label :: from (Portal :: Published)",
+            "impl :: core :: convert :: From < Stage > for :: halogen :: i18n :: Label",
+            ":: halogen :: HasLabel :: label (& value)",
+        ] {
+            assert!(labels.contains(arm), "{arm} isn't in {labels}");
+        }
     }
 
     #[test]
