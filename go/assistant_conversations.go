@@ -36,6 +36,9 @@ func (p *panel) assistantServes(r *web.Request) error {
 	}
 	if settings.VisibleFor != nil {
 		if err := settings.VisibleFor(r); err != nil {
+			if web.StatusOf(err) >= 500 {
+				r.Report(err)
+			}
 			return notFound
 		}
 	}
