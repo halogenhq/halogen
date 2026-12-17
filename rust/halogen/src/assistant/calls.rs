@@ -11,6 +11,7 @@ use super::provider::{ToolCall, ToolDefinition, ToolResult};
 use super::steps::Frozen;
 use crate::ai::tools::{Answer, Approval, Proposal, Refusal, Reply, Tool, ToolError, Toolbox};
 use crate::ai::{Grant, Scope};
+use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use laravel::time::ToSpan;
 
@@ -245,7 +246,9 @@ impl<U: PanelUser> Calls<'_, U> {
                 ToolError::new("not_found", format!("No tool `{}` is open to you.", call.name)),
             );
         };
-        match self.toolbox().call(tool, arguments.clone(), &Answered(given)).await {
+        let answered = Answered(given);
+        let toolbox = self.toolbox();
+        match pinned(|| toolbox.call(tool, arguments.clone(), &answered)).await {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. }) => {
                 let records = self.records(&answer).await;
                 let summary = self.summary(tool, &arguments, &answer, records.len());
@@ -600,7 +603,9 @@ impl<U: PanelUser> Calls<'_, U> {
 
     // A read for the shared context: its answer, or its error, as the model reads either.
     async fn read(&self, tool: Tool, arguments: Map<String, Value>) -> Value {
-        match self.toolbox().call(tool, arguments, &Answered(false)).await {
+        let answered = Answered(false);
+        let toolbox = self.toolbox();
+        match pinned(|| toolbox.call(tool, arguments, &answered)).await {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. }) => answer.value,
             Ok(Reply::Proposal(_)) => ToolError::new("unsupported", "Nothing to read.").into_value(),
             Err(Refusal::Tool(error)) => error.into_value(),
