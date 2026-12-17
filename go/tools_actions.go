@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/schema"
 )
 
 type runArguments struct {
@@ -242,8 +243,12 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		if err != nil {
 			return toolReply{}, err
 		}
+		input, err := proposedInput(r, action, asked.Input)
+		if err != nil {
+			return toolReply{}, err
+		}
 		return toolReply{proposal: &proposal{
-			message: message, page: page, label: b.panel.actionLabel(r, action), keys: keys, destructive: action.Destructive,
+			message: message, page: page, label: b.panel.actionLabel(r, action), keys: keys, destructive: action.Destructive, input: input,
 		}}, nil
 	}
 	ran, err := ready.run()
@@ -328,9 +333,13 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 		if err != nil {
 			return toolReply{}, err
 		}
+		input, err := proposedInput(r, opened.action, asked.Input)
+		if err != nil {
+			return toolReply{}, err
+		}
 		label := b.panel.actionLabel(r, opened.action)
 		message := b.panel.trans(r, "ai.proposals.run", map[string]string{"action": label})
-		return toolReply{proposal: &proposal{message: message, page: page, label: label, destructive: opened.action.Destructive}}, nil
+		return toolReply{proposal: &proposal{message: message, page: page, label: label, destructive: opened.action.Destructive, input: input}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -338,6 +347,37 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	}
 
 	return ranReply(nil, asked.Action, ran)
+}
+
+// proposedInput is what a run's card shows of its input: each field of the modal that the call fills, in the modal's
+// order and words, with the model's value.
+func proposedInput(r *web.Request, action *bind.Action, sent map[string]jsontext.Value) ([]schema.ProposalInput, error) {
+	if len(sent) == 0 {
+		return nil, nil
+	}
+	shown, err := shownAction(r, action)
+	if err != nil {
+		return nil, err
+	}
+	access, err := bind.ResolveAccess(r, action.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	modal := activityProjection{}
+	modal.collect(shown.Schema)
+	var input []schema.ProposalInput
+	for _, field := range modal.fields {
+		name := bind.FieldOf(field)
+		value, ok := sent[name]
+		if !ok || access.IsHidden(name) {
+			continue
+		}
+		label := name
+		_ = json.Unmarshal(field.Props["label"], &label)
+		input = append(input, schema.ProposalInput{Field: name, Label: label, Value: value, Component: &field})
+	}
+
+	return input, nil
 }
 
 // readTitle is the title of a record that the caller may read, which an action's run on it asks for.

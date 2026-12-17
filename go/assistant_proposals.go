@@ -3,6 +3,7 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"strings"
 
 	"go.laravel.com/web"
 
@@ -31,7 +32,7 @@ func (b *toolbox) proposeCreate(r *web.Request, arguments jsontext.Value) (schem
 		return schema.Proposal{}, refusesWhole("values", err)
 	}
 
-	return b.proposal(r, e, "actions.create", nil, "", changes)
+	return b.proposal(r, e, "actions.create", nil, "", changes, values)
 }
 
 // proposeUpdate checks an update-record call as the save would, the version included, and returns what the user is
@@ -79,7 +80,7 @@ func (b *toolbox) proposeUpdate(r *web.Request, arguments jsontext.Value) (schem
 		return schema.Proposal{}, refusesWhole("values", err)
 	}
 
-	return b.proposal(r, e, "actions.save", record, string(asked.Key), changes)
+	return b.proposal(r, e, "actions.save", record, string(asked.Key), changes, values)
 }
 
 // previewValues are the values of a call among the fields that the write takes from the user.
@@ -97,8 +98,9 @@ func (e exposed) previewValues(r *web.Request, operation schema.Operation, value
 }
 
 // proposal is a write's proposal in the panel's own words: the label, the record by its title, with its page when the
-// user may open it, and the changes as the activity log shows them to the reader.
-func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, key string, changes []FieldChange) (schema.Proposal, error) {
+// user may open it, and the changes as the activity log shows them to the reader, with the value that the model writes
+// into a secret field and never the one that it replaces.
+func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, key string, changes []FieldChange, values map[string]jsontext.Value) (schema.Proposal, error) {
 	proposed := schema.Proposal{Label: b.panel.trans(r, label, nil), Records: []schema.ProposalRecord{}}
 	if record != nil {
 		title, err := e.resource.recordTitle(r.Context(), record)
@@ -119,6 +121,29 @@ func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, 
 		return schema.Proposal{}, err
 	}
 	proposed.Changes = projection.changes(changes, nil)
+	for i, change := range proposed.Changes {
+		if change.Masked == nil {
+			continue
+		}
+		if written, ok := writtenValue(values, change.Field); ok {
+			proposed.Changes[i].New = written
+		}
+	}
 
 	return proposed, nil
+}
+
+// writtenValue is the value that a call writes into field, which a related record's field names after its
+// relationship, as author.email.
+func writtenValue(values map[string]jsontext.Value, field string) (jsontext.Value, bool) {
+	if value, ok := values[field]; ok {
+		return value, true
+	}
+	relationship, rest, ok := strings.Cut(field, ".")
+	var related map[string]jsontext.Value
+	if !ok || json.Unmarshal(values[relationship], &related) != nil {
+		return nil, false
+	}
+
+	return writtenValue(related, rest)
 }

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -17,6 +18,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/tracing"
@@ -505,6 +507,32 @@ func (x *run) heartbeat(ctx context.Context) {
 	}
 }
 
+// keepAlive marks the answer as alive once a second while the run waits for the provider or a tool, which a run
+// that streams nothing would otherwise leave to read as interrupted, and cancels the run once the user stopped it.
+func (x *run) keepAlive(ctx context.Context) (stop func()) {
+	ticker := time.NewTicker(runHeartbeat)
+	done := make(chan struct{})
+	// The goroutine writes beside the run, in the run's transaction when there is one.
+	touching := db.Concurrent(ctx)
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if running, err := x.panel.ai.conversations.Touch(touching, x.answerID); err == nil && !running {
+					x.cancel()
+				}
+			}
+		}
+	}()
+
+	return func() { close(done) }
+}
+
 func (x *run) writing() (assistant.Written, error) {
 	parts, err := json.Marshal(x.built.message.Parts)
 	if err != nil {
@@ -552,6 +580,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 		span.End()
 	}()
 	x.cancel, x.r = cancel, r.WithContext(ctx)
+	defer x.keepAlive(ctx)()
 	if answers != nil {
 		x.answer(answers)
 	}
@@ -624,6 +653,12 @@ func (x *run) fail(ctx context.Context, err error) error {
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
 	x.steps.Stepped++
+	defer func() {
+		// A step that failed, or that the user stopped, spent what its provider reported so far.
+		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
+			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))
+		}
+	}()
 	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.steps.Stepped)
 	var response assistant.StepResponse
 	defer func() {
@@ -660,6 +695,11 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 			x.spent.InputTokens += event.Usage.InputTokens
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
+			if spent := event.Usage.InputTokens + event.Usage.OutputTokens; spent > 0 {
+				if err := x.panel.ai.conversations.Spend(ctx, auth.ID(x.r), spent); err != nil {
+					return false, false, err
+				}
+			}
 		}
 		x.heartbeat(ctx)
 	}
@@ -867,7 +907,7 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 		}
 		if err == nil {
 			proposed, err = x.writeProposal(r, call, *reply.proposal)
-			arguments = frozenArguments(call.Arguments, reply.proposal.keys)
+			arguments = frozenArguments(call.Arguments, *reply.proposal)
 		}
 	}
 	if err != nil {
@@ -892,7 +932,7 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 	if err != nil {
 		return schema.Proposal{}, err
 	}
-	proposed := schema.Proposal{Label: asked.label, Records: records, Destructive: asked.destructive}
+	proposed := schema.Proposal{Label: asked.label, Records: records, Destructive: asked.destructive, Input: asked.input}
 	if len(asked.keys) > len(records) {
 		proposed.Count = new(int64(len(asked.keys)))
 	}
@@ -900,18 +940,29 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 	return proposed, nil
 }
 
-// frozenArguments are a call's arguments whose selection is the records that it matched when proposed, which an
-// approval runs on.
-func frozenArguments(arguments jsontext.Value, keys []string) jsontext.Value {
+// frozenArguments are a call's arguments with the records that its card named, whether the model sent a selection
+// or keys, and the version of a record that it sent none of, which an approval runs on.
+func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	var members map[string]jsontext.Value
-	if json.Unmarshal(arguments, &members) != nil || members["selection"] == nil {
+	if json.Unmarshal(arguments, &members) != nil {
 		return arguments
 	}
-	selected, err := json.Marshal(map[string][]string{"keys": keys})
+	keys, err := json.Marshal(asked.keys)
 	if err != nil {
 		return arguments
 	}
-	members["selection"] = selected
+	switch {
+	case members["selection"] != nil:
+		members["selection"] = jsontext.Value(`{"keys":` + string(keys) + `}`)
+	case members["keys"] != nil:
+		members["keys"] = keys
+	}
+	if asked.version != "" && members["version"] == nil {
+		members["version"], err = json.Marshal(asked.version)
+		if err != nil {
+			return arguments
+		}
+	}
 	frozen, err := json.Marshal(members, json.Deterministic(true))
 	if err != nil {
 		return arguments

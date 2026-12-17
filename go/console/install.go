@@ -136,7 +136,7 @@ var stores = []store{
 	{
 		flag: "assistant", usage: "Turn the panel's assistant on, and keep its conversations in the database",
 		file: "conversations", name: "Conversations", constructor: "assistant.NewConversations",
-		doc:   "keeps the users' conversations with the panel's assistant in the\n// halogen_conversations and halogen_conversation_messages tables, encrypted.",
+		doc:   "keeps the users' conversations with the panel's assistant in the\n// halogen_conversations and halogen_conversation_messages tables, encrypted,\n// and the tokens that their steps spent in halogen_conversation_tokens.",
 		table: "halogen_conversations", tables: "halogen_conversations_tables", function: "createConversationsTables", migration: "conversations_migration.go.stub",
 		setter: ".Conversations(Conversations)",
 	},
