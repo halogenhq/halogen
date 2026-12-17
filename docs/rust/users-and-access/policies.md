@@ -23,7 +23,7 @@ Import `policy` and `Access` from `laravel::auth`. In `OrderPolicy`, listing and
 
 This policy allows the team to list, create and update orders. Only admins can delete. The application-specific `ship` method allows pending and processing orders. Call it explicitly from an action or field rule.
 
-Methods can be synchronous or async and return `bool`, `Access` or a `laravel::Result` of either. Use `Access` to explain a denial. Rust checks required methods at compilation. Decisions can be reused within one request. [Policies and record scopes](../concepts/authorization.md) explains how lookup limits the records a policy sees.
+Methods can be synchronous or async and return `bool`, `Access` or a `laravel::Result` of either. Use `Access` to explain a denial. Rust checks required methods at compilation. A request that only reads asks each method once about a user, and once about a user and a record. A write asks each time, so a policy can count what the user has written. [Policies and record scopes](../concepts/authorization.md) explains how lookup limits the records a policy sees.
 
 ## Panel and presentation abilities
 

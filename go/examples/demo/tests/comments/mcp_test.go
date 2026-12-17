@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/activitylog"
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -68,8 +68,8 @@ func TestAModeratorsAgentDeletesACommentOnceSheConfirmsIt(t *testing.T) {
 	if !isTrashed(client, spam) {
 		t.Error("the comment doesn't wait in the trash")
 	}
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "comments", spam.ID, func(e activitylog.Entry) bool {
-		return e.Event == "deleted" && e.Origin != nil && e.Origin.V.Kind == schema.ActivityOriginKindMCP && e.Origin.V.Client == "MCP client"
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "comments", spam.ID, func(e halogen.StoredActivity[models.User]) bool {
+		return e.Event == "deleted" && e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "MCP client"
 	})
 }
 

@@ -1,0 +1,97 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+
+	laravel "go.laravel.com"
+
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/tenancy"
+)
+
+// The writes are heard at dispatch, so that a write that rolls back takes its entry with it, and the security events,
+// which have no record, after the commit.
+func (p *panel) listenForActivity(app *laravel.Registrar) {
+	if p.activity.log == nil {
+		return
+	}
+	unlogged := map[string]bool{}
+	for _, resource := range p.resources {
+		unlogged[resource.Labels().Slug] = !resource.hasActivityLog()
+	}
+	for _, page := range p.pages {
+		unlogged[page.path()] = page.unlogged
+	}
+	record := func(ctx context.Context, activity Activity) error {
+		// Another panel may answer at the same path on another host.
+		if activity.Panel != p.path || ctx.Value(panelKey{}) != p || unlogged[activity.Resource] || activity.Actor == "" && activity.RecordKey == "" {
+			return nil
+		}
+		activity.Origin = OriginOf(ctx)
+		if tenant, ok := tenancy.Key[any](ctx); ok {
+			activity.Tenant = fmt.Sprint(tenant)
+		}
+
+		return p.activity.log.Record(ctx, activity)
+	}
+	write := func(ctx context.Context, panel, slug, actor, event string, key any, batch string, changes []FieldChange) error {
+		activity := Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), Event: event, Batch: batch, Changes: changes}
+		if key != nil {
+			activity.RecordKey = fmt.Sprint(key)
+		}
+
+		return record(ctx, activity)
+	}
+	security := func(ctx context.Context, panel, slug, actor, event string, details ...FieldChange) error {
+		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), Event: event, Changes: details})
+	}
+	app.Listeners(
+		laravel.ListenAtDispatch(func(ctx context.Context, e RecordCreated) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, "created", e.Key, "", e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e RecordUpdated) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, "updated", e.Key, "", e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e RecordDeleted) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, "", e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e PageSaved) error {
+			return record(ctx, Activity{Actor: e.Actor, Panel: e.Panel, Resource: e.Page, Event: pageSaved, Changes: e.Changes})
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e ActionRan) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, "", e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e BulkActionRan) error {
+			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Batch, e.Changes)
+		}),
+		laravel.Listen(func(ctx context.Context, e LoggedIn) error {
+			return security(ctx, e.Panel, "", e.Actor, "logged_in", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e LoggedOut) error {
+			return security(ctx, e.Panel, "", e.Actor, "logged_out")
+		}),
+		laravel.Listen(func(ctx context.Context, e PasswordReset) error {
+			return security(ctx, e.Panel, "", e.Actor, "password_reset", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e AuthorizationDenied) error {
+			return security(ctx, e.Panel, "", e.Actor, "authorization_denied", detail("method", e.Method), detail("path", e.Path))
+		}),
+		laravel.Listen(func(ctx context.Context, e ExportDownloaded) error {
+			return security(ctx, e.Panel, e.Resource, e.Actor, "export_downloaded", detail("file", e.File))
+		}),
+		laravel.Listen(func(ctx context.Context, e ImportStarted) error {
+			return security(ctx, e.Panel, e.Resource, e.Actor, "import_started", detail("rows", e.Rows))
+		}),
+		laravel.Listen(func(ctx context.Context, e ImportEnded) error {
+			return security(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), detail("written", e.Written), detail("refused", e.Refused))
+		}),
+	)
+}
+
+func detail(name string, v any) FieldChange {
+	value, _ := json.Marshal(v)
+
+	return FieldChange{Field: name, Old: []byte("null"), New: value}
+}

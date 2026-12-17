@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 
-	"halogenhq.dev/halogen/activitylog"
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -121,7 +121,7 @@ func TestTheReindexThatASaveRunsKnowsItsTitle(t *testing.T) {
 	// As the queue runs it, the reindex reads the title with tenancy.Key
 	// and notes it in the log.
 	save("Async closures in practice")
-	halogentest.AssertActivityLogged(t, client.Context(), admin.Activity, "/admin", "posts", post.ID, func(e activitylog.Entry) bool {
-		return e.Event == "reindexed" && e.Tenant != nil && *e.Tenant == fmt.Sprint(forge.ID)
+	halogentest.AssertActivityLogged(t, client.Context(), admin.Activity, "/admin", "posts", post.ID, func(e halogen.StoredActivity[models.User]) bool {
+		return e.Event == "reindexed" && e.Tenant == fmt.Sprint(forge.ID)
 	})
 }
