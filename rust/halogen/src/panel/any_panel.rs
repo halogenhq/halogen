@@ -14,7 +14,7 @@ use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
-use crate::resource::Resource;
+use crate::resource::{Resource, ResourceIdentity};
 use crate::theme::Preset;
 use crate::{PanelUser, i18n, schema, tenancy};
 
@@ -140,9 +140,9 @@ impl<U> AnyPanel<U> {
         self.tenancy.model().map(|(model, _)| model)
     }
 
-    /// The panel's resources, its plugins' among them, in the order they registered.
-    pub fn resources(&self) -> impl Iterator<Item = &dyn Resource<U>> {
-        self.resources.iter().map(|resource| &**resource)
+    /// Who each of the panel's resources is, its plugins' among them, in the order they registered.
+    pub fn resources(&self) -> impl Iterator<Item = &dyn ResourceIdentity<U>> {
+        self.resources.iter().map(|resource| resource.identity())
     }
 
     /// Whether the panel registered the resource `R`.
@@ -500,7 +500,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .flat_map(|(_, field)| field.related_models())
             .collect();
         resource
-            .identity()
+            .schema()
             .relationships()
             .into_iter()
             .chain(morph_models(resource))
@@ -514,7 +514,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         resource
-            .identity()
+            .schema()
             .entry_relations()
             .into_iter()
             .filter_map(|(relation, model)| {

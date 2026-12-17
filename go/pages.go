@@ -537,16 +537,18 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error {
-			_, err := writes.store(r)
-			return err
-		})
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if sent.check != nil {
+		_, err := writes.store(r, sent)
+		return precognitionResponse(err)
 	}
 	var record any
 	err = trace.write(r, func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error {
-			record, err = writes.store(r)
+			record, err = writes.store(r, sent)
 			return err
 		})
 	})
@@ -784,17 +786,23 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
+	kind := writeForm
 	section, _ := strconv.ParseBool(r.URL.Query().Get("_section"))
 	if section {
-		r = r.WithContext(context.WithValue(r.Context(), sectionKey{}, true))
+		kind = writeSection
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
+	sent, err := sentWrite(r, kind)
+	if err != nil {
+		return web.Fail(err)
 	}
+	if sent.check != nil {
+		return precognitionResponse(writes.update(r, record, sent))
+	}
+	sent.replaced = pg.editWrite()
 	ctx, attached := upload.WithAttached(r.Context())
 	r = r.WithContext(ctx)
-	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	})
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
@@ -815,19 +823,6 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	}
 
 	return pg.savedRedirect(r, record, false, section || autosave)
-}
-
-// A section's save writes the fields of its input alone.
-type sectionKey struct{}
-
-func savesSection(ctx context.Context) bool {
-	alone, _ := ctx.Value(sectionKey{}).(bool)
-
-	return alone
-}
-
-func validateOnly(r *web.Request, write func(r *web.Request) error) *web.Response {
-	return precognitionResponse(write(r))
 }
 
 // A toast keeps the page and its form; a precognitive request, which no page follows, gets the failure as it is.

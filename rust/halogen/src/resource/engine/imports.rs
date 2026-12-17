@@ -9,7 +9,7 @@ use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::{store_record, transaction, update_record};
 use crate::import::{IMPORTED_ROWS_TABLE, ImportedRow, Importer, RECORD_LOCK_SECONDS, record_lock};
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, Write, WriteKind};
 
 /// Writes a row of an import, `input`, through `importer`: it updates the record that the row's
 /// resolving column finds, or else creates one, with `fills` too, unless the import updates alone. False for a row that
@@ -62,16 +62,13 @@ pub fn import_row<'a>(
                 Some(record) => {
                     // The update writes the file's columns alone, and the record keeps the rest.
                     let key = model.route_key_of(&record)?;
-                    let names: Vec<String> = input.keys().cloned().collect();
-                    let columns: Vec<&str> = names.iter().map(String::as_str).collect();
-                    update_record(engine, writer, &key, input, Some(&columns)).await?;
+                    update_record(engine, writer, &key, Write::new(WriteKind::Import, input, None)).await?;
                 }
                 None if update_only => return Ok(false),
                 None => {
                     importer.fill(&mut input);
                     input.extend(fills);
-                    let names = importer.names();
-                    store_record(engine, writer, form, input, Some(&names), false).await?;
+                    store_record(engine, writer, form, Write::new(WriteKind::Import, input, None)).await?;
                 }
             }
             laravel::Result::Ok(true)

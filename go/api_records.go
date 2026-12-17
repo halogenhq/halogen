@@ -162,7 +162,11 @@ func (p *panel) apiStore(r *web.Request, place apiPlace) *web.Response {
 	if refused != nil {
 		return refused
 	}
-	record, err := call.create(r)
+	body, err := requestJSON(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	record, err := call.create(r, body)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -232,7 +236,11 @@ func (p *panel) apiUpdate(r *web.Request, place apiPlace, key string) *web.Respo
 	if stale {
 		return call.stale(r, key)
 	}
-	err = call.update(r, record, version)
+	body, err := requestJSON(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = call.update(r, record, body, version)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return call.stale(r, key)
 	}

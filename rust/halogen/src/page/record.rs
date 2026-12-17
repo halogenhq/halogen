@@ -19,7 +19,7 @@ use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, Write, WriteKind};
 use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
@@ -356,10 +356,9 @@ where
             &self.form,
             Operation::Edit,
             user,
-            input,
+            Write::sent(WriteKind::Form, input),
             Some(&mounted),
             laravel::validation::Rules::new(),
-            &[],
             &[],
             unique_in(&self.form, Some(record)),
         )
@@ -368,7 +367,7 @@ where
         validated
             .check_relationships(&self.form, user, &related, Some(&mounted), None)
             .await?;
-        Precognition::stop()?;
+        Precognition::stop(validated.check())?;
         let mut values = validated.into_values();
         let stored = Value::Object(mounted.clone());
         let target = UploadTarget::RecordPage(path.to_owned());

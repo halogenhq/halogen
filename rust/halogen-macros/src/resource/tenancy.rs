@@ -281,7 +281,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
 
         fn tenant_ownership() -> ::halogen::tenancy::TenantOwnership {
             ::halogen::tenancy::TenantOwnership::Owned {
-                tenant: ::halogen::tenancy::TenantType::of::<TenantModel>(),
+                tenant: ::halogen::macro_support::TenantType::of::<TenantModel>(),
                 by: tenant_owned_by(),
             }
         }

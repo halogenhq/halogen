@@ -1,6 +1,7 @@
 use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
 use laravel::auth::{Access, policy};
@@ -309,18 +310,18 @@ fn resources_declare_what_their_hooks_say() {
     assert_eq!((input.user_id, input.r#type), (7, None));
 
     assert_eq!(
-        IndirectResource::new().identity().problems()[0],
+        IndirectResource::new().schema().problems()[0],
         "IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`"
     );
     assert_eq!(
-        UserResource::new().identity().problems(),
+        UserResource::new().schema().problems(),
         ["UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type"]
     );
 
     let categories = CategoryResource::new();
     assert_eq!(categories.schema().declared().record_route_key_name, "slug");
     let shelf = ShelfResource::new();
-    assert!(shelf.identity().problems().is_empty());
+    assert!(shelf.schema().problems().is_empty());
     assert!(
         shelf
             .authorization()
@@ -342,13 +343,13 @@ fn resources_declare_what_their_hooks_say() {
     assert_eq!(schema.record_route_key_name, "id");
     assert_eq!(posts.identity().model(), std::any::TypeId::of::<Post>());
     assert_eq!(
-        posts.identity().relationships(),
+        posts.schema().relationships(),
         [("user_id", std::any::TypeId::of::<User>())]
     );
-    assert!(categories.identity().relationships().is_empty());
+    assert!(categories.schema().relationships().is_empty());
     // A relationship filter is keyed by its relation.
     assert_eq!(
-        WholePostResource::new().identity().relationships(),
+        WholePostResource::new().schema().relationships(),
         [("user", std::any::TypeId::of::<User>())]
     );
 

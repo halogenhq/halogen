@@ -601,6 +601,7 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			actual = map[string]any{}
 		}
 		match(want, actual, part.name, &problems)
+		capture(want, actual, captured)
 	}
 
 	return problems, p

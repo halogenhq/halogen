@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"go.laravel.com/web"
-
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -118,15 +116,15 @@ func (b *CustomBlock[C]) BlockForm(ctx context.Context) (schema.Form, error) {
 	return form, err
 }
 
-// BlockConfig validates the values of the block's form that the request
-// sends with the form's rules, and returns the config that they make: the
-// framework's 422 when they fail.
-func (b *CustomBlock[C]) BlockConfig(r *web.Request) (jsontext.Value, error) {
-	_, inputs, err := b.bindForm(r)
+// BlockConfig validates values, the block's form by field, with the form's
+// rules, and returns the config that they make: the framework's 422 when they
+// fail.
+func (b *CustomBlock[C]) BlockConfig(ctx context.Context, values map[string]jsontext.Value) (jsontext.Value, error) {
+	_, inputs, err := b.bindForm(ctx)
 	if err != nil {
 		return nil, err
 	}
-	config, err := validate.Input[C](r, "", inputs)
+	config, err := validate.Input[C](ctx, values, inputs)
 	if err != nil {
 		return nil, err
 	}

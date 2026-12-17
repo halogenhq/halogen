@@ -82,7 +82,7 @@ use laravel::broadcast::{self, Broadcast, Channel};
 use laravel::mail::Address;
 use serde::{Deserialize, Serialize};
 
-pub use self::context::{DiscussionKey, RecordDiscussion};
+pub(crate) use self::context::{DiscussionKey, RecordDiscussion};
 pub use self::notifications::{
     DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason, SendDiscussionEmail,
 };

@@ -77,26 +77,6 @@ macro_rules! editable {
 
 pub(super) use editable;
 
-const WRITTEN_CELL: &str = "halogen.written_cell";
-
-pub(crate) fn write_cell(name: &str) {
-    laravel::context::add_hidden(WRITTEN_CELL, name);
-}
-
-fn written_cell() -> Option<String> {
-    laravel::context::Context::current()?;
-    laravel::context::get_hidden(WRITTEN_CELL)
-}
-
-/// Refuses with a `403` the write of a cell that `table` shows read-only for `record`, when the
-/// current request writes one.
-pub(crate) fn check_written_cell(table: &super::TableSpec, record: &ErasedRecord<'_>) -> laravel::Result<()> {
-    match written_cell() {
-        Some(name) if table.is_cell_disabled(&name, record) => Err(laravel::abort(403)),
-        _ => Ok(()),
-    }
-}
-
 #[derive(Default)]
 pub(crate) struct CellStates {
     pub(crate) tooltip: Option<RecordFn<Option<String>>>,
@@ -189,11 +169,5 @@ mod tests {
             serde_json::json!({ "disabled": true })
         );
         assert_eq!(editable_cell_state(None, &record(&Post)), None);
-    }
-
-    #[test]
-    fn a_write_that_names_no_cell_refuses_nothing() {
-        let table = Table::<Post>::new().columns((ToggleColumn::new(Post::PUBLISHED).disabled_with(|_: &Post| true),));
-        assert!(check_written_cell(&table.spec, &record(&Post)).is_ok());
     }
 }

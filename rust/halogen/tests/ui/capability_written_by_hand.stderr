@@ -10,7 +10,7 @@ help: the trait `StoreResource` is not implemented for `Pages`
 4 | struct Pages;
   | ^^^^^^^^^^^^
   = note: required for `Pages` to implement `halogen::resource::capabilities::sealed::Sealed`
-note: required by a bound in `ResourceTenancy`
+note: required by a bound in `halogen::macro_support::ResourceTenancy`
  --> src/resource/capabilities.rs
   |
   | pub trait ResourceTenancy: Send + Sync + Sealed {

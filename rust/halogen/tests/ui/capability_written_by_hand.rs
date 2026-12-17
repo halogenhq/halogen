@@ -1,4 +1,4 @@
-use halogen::ResourceTenancy;
+use halogen::macro_support::ResourceTenancy;
 use halogen::tenancy::TenantOwnership;
 
 struct Pages;
