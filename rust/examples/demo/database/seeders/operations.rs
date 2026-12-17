@@ -1,23 +1,39 @@
 use laravel::db::{self, values};
 use laravel::time::Timestamp;
+use serde_json::json;
 
 use super::at;
+use crate::models::{Issue, Publication, Subscriber, SubscriberStatus};
 
-// The job of the queued "Send" that failed on #6.
-const FAILED_SEND: &str = "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a01";
-
-/// The work that the Operations plugin shows the editors and the admins: yesterday morning's send of #6, whose job
-/// failed when the mail server refused it, the batches of that send, of #4's and of the export of the subscribers that
-/// is going on, and an import of a meetup's sign-up sheet that stopped at a row. The rows are the queue's and the
+/// The work that the Operations plugin shows the editors and the admins: a reader's email of #6, which its job refused
+/// yesterday morning since #6 is still a draft, the batches of #4's send and of the export of the subscribers that is
+/// going on, and an import of a meetup's sign-up sheet that stopped at a row. The rows are the queue's and the
 /// workflows' tables, as their migrations describe them, with the job and the workflow that each names in this edition.
+/// The email's job is the one that the send queues, with its data, and the workflow the subscribers' import.
 pub async fn operations() -> laravel::Result<()> {
+    let forge = Publication::query()
+        .filter(Publication::slug.eq("forge"))
+        .first_or_fail()
+        .await?;
+    let draft = Issue::query()
+        .filter(Issue::publication_id.eq(forge.id))
+        .filter(Issue::number.eq(6))
+        .first_or_fail()
+        .await?;
+    let reader = Subscriber::query()
+        .filter(Subscriber::publication_id.eq(forge.id))
+        .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
+        .order_by(Subscriber::id.asc())
+        .first_or_fail()
+        .await?;
+    let payload = json!({ "job": "issues.send-email", "data": { "issue": draft.id, "reader": reader.id } });
     db::table("failed_jobs")
         .insert(values! {
-            job_id: FAILED_SEND,
+            job_id: "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a01",
             connection: "database",
             queue: "default",
-            payload: r#"{"job":"app::admin::resources::issues::IssueResourceQueuedRun","data":{}}"#,
-            error: "The mail server refused the connection.",
+            payload: payload.to_string(),
+            error: "issue #6 hasn't been sent, so it goes to no reader",
             failed_at: at(-1, 7, 2)?,
         })
         .await?;
@@ -29,13 +45,6 @@ pub async fn operations() -> laravel::Result<()> {
             at(-28, 1, 0)?,
             Some(at(-28, 1, 3)?),
             &[("019b2f6a-5e10-7c3a-9a41-6f2d0c8e1b01", "succeeded")][..],
-        ),
-        (
-            "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a03",
-            "Send #6",
-            at(-1, 7, 0)?,
-            None,
-            &[(FAILED_SEND, "failed")][..],
         ),
         (
             "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a04",

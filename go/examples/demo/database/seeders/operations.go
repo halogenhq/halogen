@@ -5,30 +5,24 @@ import (
 	"time"
 
 	"go.laravel.com/db"
-)
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
 
-// The job of the queued "Send" that failed on #6.
-const failedSend = "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a01"
+	"demo/admin"
+	"demo/models"
+)
 
 type batchJob struct{ id, status string }
 
-// The work that the Operations plugin shows the editors and the admins:
-// yesterday morning's send of #6, whose job failed when the mail server
-// refused it, the batches of that send, of #4's and of the export of the
+// The work that the Operations plugin shows the editors and the admins: a
+// reader's email of #6, which its job refused yesterday morning since #6 is
+// still a draft, the batches of #4's send and of the export of the
 // subscribers that is going on, and an import of a meetup's sign-up sheet
-// that stopped at a row. The rows are the queue's and the workflows' tables,
-// as their migrations describe them, with the job and the workflow that each
-// names in this edition.
+// that stopped at a row. The batches and the run are rows of the queue's and
+// the workflows' tables, as their migrations describe them, with the
+// workflow that the subscribers' import names in this edition.
 func operations(ctx context.Context) error {
-	err := db.Table("failed_jobs").Insert(ctx, db.Values{
-		"job_id":     failedSend,
-		"connection": "database",
-		"queue":      "default",
-		"payload":    `{"job":"halogen.actions.queued:models.User","data":{}}`,
-		"error":      "The mail server refused the connection.",
-		"failed_at":  at(ctx, -1, 7, 2),
-	})
-	if err != nil {
+	if err := refusedEmail(ctx); err != nil {
 		return err
 	}
 	sent := at(ctx, -28, 1, 3)
@@ -38,7 +32,6 @@ func operations(ctx context.Context) error {
 		jobs              []batchJob
 	}{
 		{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a02", "Send #4", at(ctx, -28, 1, 0), sent, []batchJob{{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1b01", "succeeded"}}},
-		{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a03", "Send #6", at(ctx, -1, 7, 0), time.Time{}, []batchJob{{failedSend, "failed"}}},
 		{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a04", "Export subscribers", at(ctx, -1, 23, 40), time.Time{}, []batchJob{
 			{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1b02", "succeeded"},
 			{"019b2f6a-5e10-7c3a-9a41-6f2d0c8e1b03", "succeeded"},
@@ -53,6 +46,57 @@ func operations(ctx context.Context) error {
 	}
 
 	return importRun(ctx)
+}
+
+// refusedEmail fails the job of a reader's email of #6, a draft, as a worker
+// does, so that its failed job keeps the payload that the queue writes, which
+// a retry reads. A queue of its own on the application's database runs it,
+// since the tests' queue runs each job at once and keeps no failure. It waits
+// for the seed to commit, as the job's dispatch does.
+func refusedEmail(ctx context.Context) error {
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		return err
+	}
+	draft, err := model.Query[models.Issue]().WhereEq("publication_id", forge.ID).WhereEq("number", 6).First(ctx)
+	if err != nil {
+		return err
+	}
+	reader, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", forge.ID).
+		WhereEq("status", models.SubscriberStatusSubscribed).
+		OrderBy("id").
+		First(ctx)
+	if err != nil {
+		return err
+	}
+	jobs, err := queue.New(queue.Config{
+		Default:     "database",
+		Connections: map[string]queue.Connection{"database": {Driver: queue.NewDatabaseDriver(nil, "jobs")}},
+		Jobs:        []any{admin.SendIssueEmail{}},
+		Failed:      queue.NewFailedJobs(nil, "failed_jobs"),
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := jobs.Dispatch(ctx, admin.SendIssueEmail{Issue: draft.ID, Reader: reader.ID}); err != nil {
+		return err
+	}
+
+	return db.AfterCommit(ctx, func(ctx context.Context) error {
+		defer jobs.Close()
+		worker, err := jobs.Worker("database")
+		if err != nil {
+			return err
+		}
+		reserved, err := worker.Reserve(ctx, []string{"default"})
+		if err != nil || reserved == nil {
+			return err
+		}
+		_, err = worker.Process(ctx, reserved)
+
+		return err
+	})
 }
 
 func batch(ctx context.Context, id, name string, created, finished time.Time, jobs []batchJob) error {
