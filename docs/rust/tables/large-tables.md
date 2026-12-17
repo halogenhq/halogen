@@ -24,7 +24,7 @@ Check each query's plan too. [Where a panel spends its time](../concepts/perform
 | Part of the list | What it reads | What bounds it |
 |---|---|---|
 | An exact count | Every match, in the index alone when one holds the filtered columns | A [count that stops early](#stop-the-count-early) |
-| A sort by a related record's column | Every match with its related record, then sorts them | A filter, or a copy of the value in the list's own table, with an index |
+| A sort by a related record's column | The key of every match with its related value, then sorts them | An index on the filtered columns, then the [foreign key and the key](#sorts-by-a-related-record), or a copy of the value in the list's own table, with an index |
 | A summary of every match | The summed value of every match | An index on the filtered columns, then the summed one |
 | A count of records that a [parent's tenant](../tenancy/ownership.md) owns | The parent of every match | The tenant's key on the records themselves |
 | A page far into the list | Every row before it | [Keyset pages](#page-by-keyset) |
@@ -38,6 +38,18 @@ Match the index to the query. In the orders migration, `placed_at` supports a ch
 ::include[../../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#tables/large-tables/1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
 Check indexes on foreign keys and on the keys used to find related records. `halogen:doctor` reports missing foreign-key and sort indexes. On tables with at least 100,000 rows it flags searched columns and [names the index](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) that the list's whole default order lacks, with the column of its tenant or parent first.
+
+### Sorts by a related record
+
+No index holds an order by another table's column, so the database joins and sorts every match. Halogen sorts their keys alone, then reads the page's records by key. Give that sort an index that holds all it reads of your table: the columns that the list always filters by, the foreign key, then the key.
+
+For the orders of a store, sorted by their customer:
+
+```sql
+CREATE INDEX orders_customer ON orders (store_id, customer_id, id);
+```
+
+Over a million posts sorted by their author's name, such an index took the query of The Forge from 187 ms to 90 ms on PostgreSQL, from 2.09 s to 367 ms on MySQL and from 1.91 s to 620 ms on MariaDB. A filter on a column outside the index reads the records again. Where that isn't enough, keep a copy of the value in the list's own table.
 
 ### Filters that keep half of the records
 
@@ -68,7 +80,7 @@ Index the stored sort keys and read after the last values on each page. For the 
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/3]
 
-`Table::cursor_paginate` and `infinite_scroll` require non-null sort and group values. Boot rejects count sorts, named sorts and full-text relevance. Streamed exports also use keyset paging. They break ties by record key and read related sort values with each batch.
+`Table::cursor_paginate` and `infinite_scroll` require non-null sort and group values. Boot rejects count sorts, named sorts and full-text relevance.
 
 ## Search through an index
 

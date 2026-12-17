@@ -10,7 +10,7 @@ use super::finders::find;
 use super::model::ModelFacts;
 use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
-use super::pages::{NumberedPage, counts};
+use super::pages::{Listing, NumberedPage, counts};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys, without_keys};
@@ -83,9 +83,14 @@ async fn paginate(
         loaded.push(group.column);
     }
     let trash = RelatedTrash::read(model, viewer).await?;
-    let matching = model.with_relations(narrowing.narrow(matching), &loaded, &trash);
-    let sort = Sort::of(model, table, &query, trash)?;
-    let (records, page) = read_page(model, table, &query, narrowing, &matching, &sort).await?;
+    let listing = Listing {
+        model,
+        matching: model.with_relations(narrowing.narrow(matching), &loaded, &trash),
+        reachable: model.with_relations(engine.scoped(), &loaded, &trash),
+        sort: Sort::of(model, table, &query, trash)?,
+    };
+    let (records, page) = read_page(table, &query, narrowing, &listing).await?;
+    let matching = listing.matching;
     let (mut groups, sampled) = record_groups(engine, table, &query, &records)?;
     let rows = rows.read(&records).await?;
     let mut page_summaries = None;
@@ -175,15 +180,13 @@ fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
 }
 
 async fn read_page(
-    model: &ModelFacts,
     table: &TableSpec,
     query: &TableQuery,
     narrowing: &Narrowing,
-    matching: &ModelQuery,
-    sort: &Sort<'_>,
+    listing: &Listing<'_>,
 ) -> laravel::Result<(Records, Page)> {
     if let Some(limit) = narrowing.limit() {
-        let (records, page) = sort.apply(matching.clone())?.simple_page(limit, None).await?;
+        let (records, page) = listing.simple_page(limit, None).await?;
         return Ok((records, Page::Limited(page)));
     }
     let per_page = narrowing.per_page(table.per_page(query.per_page));
@@ -195,17 +198,15 @@ async fn read_page(
                 total: query.total,
                 count_limit: table.counts_up_to(),
             };
-            let (records, page) = page.read(model, matching, sort).await?;
+            let (records, page) = page.read(listing).await?;
             (records, Page::Numbered(page))
         }
         PaginationMode::Simple => {
-            let ordered = sort.apply(matching.clone())?;
-            let (records, page) = ordered.simple_page(per_page, query.page).await?;
+            let (records, page) = listing.simple_page(per_page, query.page).await?;
             (records, Page::Simple(page))
         }
         PaginationMode::Cursor | PaginationMode::Infinite => {
-            let ordered = sort.apply(matching.clone())?;
-            let (records, page) = ordered.cursor_page(per_page, query.cursor.clone()).await?;
+            let (records, page) = listing.cursor_page(per_page, query.cursor.clone()).await?;
             (records, Page::Cursor(page))
         }
     };

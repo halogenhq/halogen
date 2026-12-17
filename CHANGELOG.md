@@ -94,6 +94,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
+- Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 
 ### Fixed
 
@@ -110,6 +112,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Go, an entry's `VisibleFunc` on the View page reads the relationships that the infolist shows, as in Rust. It ran before they loaded.
 - In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
 - Go: a relationship select, a filter and a discussion read a key of a type that reads text, such as a `uuid.UUID`, as that text. They read it as JSON, which refused it.
+- In Go, a queued export finishes when 10,000 of its rows hold more than 8 MiB of text. Its last job failed to read them back.
+- In Go, an export writes the source of a Markdown or HTML column, as in Rust. It wrote the HTML that the list shows.
 - `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.

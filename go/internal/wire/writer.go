@@ -5,43 +5,69 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 
 	"halogenhq.dev/halogen/schema"
 )
 
 // Writer writes the attributes of a page's records, each a pointer, as the
-// record's own JSON holds them. It encodes each record once and keeps the
-// members that it was asked for, so a record that changes needs a writer of
-// its own. It isn't safe for concurrent use.
+// record's own JSON holds them. It encodes each record once and reads the
+// members that it was asked for in one pass, so a record that changes needs a
+// writer of its own. It isn't safe for concurrent use.
 type Writer struct {
-	// names are the members asked for so far. A page asks the same of each
+	// members are those asked for so far. A page asks the same of each
 	// record, so only its first is encoded again for a name that comes later.
-	names map[string]bool
+	members map[string]*member
 	// numbers is whether an integer past JavaScript's exact ones stays a number.
 	numbers bool
 	encoded bytes.Buffer
-	// The last record, and those of its members that names names.
-	record  any
-	members schema.ResourceRecord
+	decoder *jsontext.Decoder
+	// The record that the members' values are of, and the array that holds them.
+	record any
+	kept   []byte
+}
+
+// A member of a record's JSON: an attribute, whose value is nil when the JSON
+// leaves it out, or a relationship, of whose records the writer reads columns.
+type member struct {
+	isAttribute bool
+	value       jsontext.Value
+	columns     []*column
+}
+
+type column struct {
+	name  string
+	value jsontext.Value
+	// The values of a relationship to many, each after a comma.
+	list []byte
 }
 
 // NewWriter returns a writer for the browser.
-func NewWriter() *Writer { return &Writer{names: map[string]bool{}} }
+func NewWriter() *Writer {
+	return &Writer{members: map[string]*member{}, decoder: new(jsontext.Decoder)}
+}
 
 // NewNumberWriter returns a writer whose integers are all numbers, as a file
 // holds them.
-func NewNumberWriter() *Writer { return &Writer{names: map[string]bool{}, numbers: true} }
+func NewNumberWriter() *Writer {
+	w := NewWriter()
+	w.numbers = true
+
+	return w
+}
 
 // Attributes returns the attributes of record that names name, without those
 // that its JSON doesn't hold.
 func (w *Writer) Attributes(record any, names []string) (schema.ResourceRecord, error) {
-	members, err := w.read(record, names...)
-	if err != nil {
+	for _, name := range names {
+		w.attribute(name)
+	}
+	if err := w.read(record); err != nil {
 		return nil, err
 	}
 	attributes := make(schema.ResourceRecord, len(names))
 	for _, name := range names {
-		if value, ok := members[name]; ok {
+		if value := w.members[name].value; value != nil {
 			attributes[name] = value
 		}
 	}
@@ -52,105 +78,222 @@ func (w *Writer) Attributes(record any, names []string) (schema.ResourceRecord, 
 // Attribute returns the attribute of record that name names, or nil when its
 // JSON doesn't hold it.
 func (w *Writer) Attribute(record any, name string) (jsontext.Value, error) {
-	members, err := w.read(record, name)
+	attribute := w.attribute(name)
+	if err := w.read(record); err != nil {
+		return nil, err
+	}
 
-	return members[name], err
+	return attribute.value, nil
 }
 
 // Related returns the value of column of the record that relation, a
 // relationship of record by its name in JSON, relates to it, a list of the
 // values when it relates many, and null when it relates none.
 func (w *Writer) Related(record any, relation, column string) (jsontext.Value, error) {
-	related, err := w.Attribute(record, relation)
-	if err != nil {
+	related := w.related(relation, column)
+	if err := w.read(record); err != nil {
 		return nil, err
 	}
+	if related.value == nil {
+		return jsontext.Value("null"), nil
+	}
 
-	return valuesOf(related, column), nil
+	return related.value, nil
 }
 
-func (w *Writer) read(record any, names ...string) (schema.ResourceRecord, error) {
-	for _, name := range names {
-		if !w.names[name] {
-			w.names[name], w.record = true, nil
+func (w *Writer) attribute(name string) *member {
+	asked := w.member(name)
+	if !asked.isAttribute {
+		asked.isAttribute, w.record = true, nil
+	}
+
+	return asked
+}
+
+func (w *Writer) related(relation, name string) *column {
+	asked := w.member(relation)
+	for _, known := range asked.columns {
+		if known.name == name {
+			return known
 		}
 	}
-	if w.record == record {
-		return w.members, nil
+	w.record = nil
+	asked.columns = append(asked.columns, &column{name: name})
+
+	return asked.columns[len(asked.columns)-1]
+}
+
+func (w *Writer) member(name string) *member {
+	asked := w.members[name]
+	if asked == nil {
+		asked = &member{}
+		w.members[name] = asked
+	}
+
+	return asked
+}
+
+func (w *Writer) read(record any) error {
+	if w.record != nil && w.record == record {
+		return nil
+	}
+	w.record = nil
+	for _, asked := range w.members {
+		asked.value = nil
+		for _, column := range asked.columns {
+			column.value = nil
+		}
 	}
 	w.encoded.Reset()
 	if err := json.MarshalWrite(&w.encoded, record); err != nil {
-		return nil, err
+		return err
 	}
-	members, err := w.pick(jsontext.NewDecoder(&w.encoded))
-	if err != nil {
-		return nil, err
+	// The values outlive the buffer, which the next record takes. They need about as much room as the last record's.
+	w.kept = make([]byte, 0, len(w.kept))
+	// The json package wrote each name once.
+	w.decoder.Reset(&w.encoded, jsontext.AllowDuplicateNames(true))
+	if err := w.pick(); err != nil {
+		return err
 	}
-	w.record, w.members = record, members
+	w.record = record
 
-	return members, nil
+	return nil
 }
 
-func (w *Writer) pick(decoder *jsontext.Decoder) (schema.ResourceRecord, error) {
-	start, err := decoder.ReadToken()
-	if err != nil {
-		return nil, err
+func (w *Writer) pick() error {
+	if w.decoder.PeekKind() != '{' {
+		return errors.New("a record's JSON is not an object of its attributes")
 	}
-	if start.Kind() != '{' {
-		return nil, errors.New("a record's JSON is not an object of its attributes")
+	if _, err := w.decoder.ReadToken(); err != nil {
+		return err
 	}
-	members := make(schema.ResourceRecord, len(w.names))
-	for decoder.PeekKind() != '}' {
-		token, err := decoder.ReadToken()
-		if err != nil {
-			return nil, err
+	for {
+		name, ok, err := nextName(w.decoder)
+		if err != nil || !ok {
+			return err
 		}
-		name := token.String()
-		if !w.names[name] {
-			if err := decoder.SkipValue(); err != nil {
-				return nil, err
+		asked := w.members[string(name)]
+		if asked != nil && !asked.isAttribute {
+			if err := w.pickRelated(w.decoder, asked.columns); err != nil {
+				return err
 			}
 			continue
 		}
-		value, err := decoder.ReadValue()
+		value, err := w.decoder.ReadValue()
 		if err != nil {
-			return nil, err
+			return err
 		}
-		// The next record takes the buffer that holds it.
-		value = value.Clone()
-		if !w.numbers {
-			if value, err = Value(value); err != nil {
-				return nil, err
+		if asked == nil {
+			continue
+		}
+		if asked.value, err = w.keep(value); err != nil {
+			return err
+		}
+		if len(asked.columns) > 0 {
+			if err := w.pickRelated(jsontext.NewDecoder(bytes.NewReader(asked.value)), asked.columns); err != nil {
+				return err
 			}
 		}
-		members[name] = value
 	}
-
-	return members, nil
 }
 
-func valuesOf(related jsontext.Value, column string) jsontext.Value {
-	switch related.Kind() {
+func (w *Writer) pickRelated(decoder *jsontext.Decoder, columns []*column) error {
+	switch decoder.PeekKind() {
 	case '{':
-		var record schema.ResourceRecord
-		if json.Unmarshal(related, &record) == nil && record[column] != nil {
-			return record[column]
-		}
+		return w.pickColumns(decoder, columns)
 	case '[':
-		var records []schema.ResourceRecord
-		if json.Unmarshal(related, &records) != nil {
-			break
+		return w.pickLists(decoder, columns)
+	}
+	_, err := decoder.ReadValue()
+
+	return err
+}
+
+func (w *Writer) pickColumns(decoder *jsontext.Decoder, columns []*column) error {
+	if _, err := decoder.ReadToken(); err != nil {
+		return err
+	}
+	for {
+		name, ok, err := nextName(decoder)
+		if err != nil || !ok {
+			return err
 		}
-		values := make([]jsontext.Value, 0, len(records))
-		for _, record := range records {
-			if value, ok := record[column]; ok {
-				values = append(values, value)
+		at := slices.IndexFunc(columns, func(c *column) bool { return c.name == string(name) })
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return err
+		}
+		if at >= 0 {
+			if columns[at].value, err = w.keep(value); err != nil {
+				return err
 			}
 		}
-		if encoded, err := json.Marshal(values); err == nil {
-			return encoded
+	}
+}
+
+func (w *Writer) pickLists(decoder *jsontext.Decoder, columns []*column) error {
+	if _, err := decoder.ReadToken(); err != nil {
+		return err
+	}
+	for _, column := range columns {
+		column.list = column.list[:0]
+	}
+	for decoder.PeekKind() != ']' {
+		for _, column := range columns {
+			column.value = nil
+		}
+		if err := w.pickRelated(decoder, columns); err != nil {
+			return err
+		}
+		for _, column := range columns {
+			if column.value != nil {
+				column.list = append(append(column.list, ','), column.value...)
+			}
+		}
+	}
+	for _, column := range columns {
+		column.value = w.hold([]byte("["), bytes.TrimPrefix(column.list, []byte(",")), []byte("]"))
+	}
+	_, err := decoder.ReadToken()
+
+	return err
+}
+
+// nextName returns the name of an object's next member, until the next read,
+// or false once it has read the object's end.
+func nextName(decoder *jsontext.Decoder) ([]byte, bool, error) {
+	if decoder.PeekKind() == '}' {
+		_, err := decoder.ReadToken()
+		return nil, false, err
+	}
+	quoted, err := decoder.ReadValue()
+	if err != nil {
+		return nil, false, err
+	}
+	name := quoted[1 : len(quoted)-1]
+	if bytes.IndexByte(name, '\\') >= 0 {
+		name, err = jsontext.AppendUnquote(nil, quoted)
+	}
+
+	return name, true, err
+}
+
+func (w *Writer) keep(value jsontext.Value) (jsontext.Value, error) {
+	if !w.numbers {
+		var err error
+		if value, err = Value(value); err != nil {
+			return nil, err
 		}
 	}
 
-	return jsontext.Value("null")
+	return w.hold(value), nil
+}
+
+func (w *Writer) hold(parts ...[]byte) jsontext.Value {
+	start := len(w.kept)
+	for _, part := range parts {
+		w.kept = append(w.kept, part...)
+	}
+
+	return jsontext.Value(w.kept[start:len(w.kept):len(w.kept)])
 }

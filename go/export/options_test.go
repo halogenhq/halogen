@@ -58,7 +58,10 @@ func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 			t.Fatal(err)
 		}
 		with := exporter.With(options)
-		cells := with.Sheet(nil, []string{"", ""}, nil).Cells(&article{Body: "a body"}, map[string]jsontext.Value{"title": jsontext.Value(`"Hello"`)}, nil)
+		cells, err := with.Sheet(nil, []string{"", ""}, nil).Reader(&bind.Table{}, nil, nil).Cells(&article{Title: "Hello", Body: "a body"})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if got := [2]string{cells[0].Text, cells[1].Text}; got != want {
 			t.Errorf("under %s the file holds %q, not %q", sent, got, want)
 		}
