@@ -66,7 +66,7 @@ func TestTheFirstPagePreloadsItsMessagesThenTheChunksOfTheEntryAndOfItsPage(t *t
 
 // A guest's next page is one of the panel's: the login page has the chunk of
 // each, but no guest page's, nor the error page's, nor the shared chunk, which
-// it preloads.
+// it preloads, nor the screens', which load on intent.
 func TestTheFirstPagePrefetchesThePanelsOtherPages(t *testing.T) {
 	body := guestClient(t).Get("/admin/login").AssertOK().Body
 	want := []string{
@@ -78,8 +78,6 @@ func TestTheFirstPagePrefetchesThePanelsOtherPages(t *testing.T) {
 		"assets/Resources-View.js",
 		"assets/Resources-Related.js",
 		"assets/Activity-Index.js",
-		"assets/Screens-Index.js",
-		"assets/Screens-Show.js",
 	}
 	if got := linked(body, `rel="prefetch" as="script"`); !slices.Equal(got, want) {
 		t.Errorf("the login page prefetches %v, not %v", got, want)

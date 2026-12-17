@@ -109,7 +109,7 @@ fn prefetched(html: &str) -> Vec<&str> {
 #[laravel::test(app = create)]
 async fn the_root_view_prefetches_the_panels_other_pages(app: Application) {
     // A guest's next page is one of the panel's: the login page has the chunk of each, but no guest page's, nor the
-    // error page's, nor the shared chunk, which it preloads.
+    // error page's, nor the shared chunk, which it preloads, nor the screens', which load on intent.
     let html = app.get("/admin/login").await.assert_ok().text();
     assert_eq!(
         prefetched(&html),
@@ -122,8 +122,6 @@ async fn the_root_view_prefetches_the_panels_other_pages(app: Application) {
             "assets/Resources-View.js",
             "assets/Resources-Related.js",
             "assets/Activity-Index.js",
-            "assets/Screens-Index.js",
-            "assets/Screens-Show.js",
         ]
     );
 }

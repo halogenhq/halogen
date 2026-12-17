@@ -361,11 +361,13 @@ fn chunks<R: Renderer>(component: &str) -> PageChunks {
     PageChunks { preloads, prefetches }
 }
 
-// A visit opens one without loading the document again. The others are a guest's, an OAuth client's or a failure's.
+// A visit opens one without loading the document again. The others are a guest's, an OAuth client's or a failure's. The
+// screens' pages load on intent, as the assistant does, so that no other page fetches their code.
 fn is_panel_page(component: &str) -> bool {
     component != PageComponent::Error.as_str()
         && !component.starts_with("Halogen/Auth/")
         && !component.starts_with("Halogen/OAuth/")
+        && !component.starts_with("Halogen/Screens/")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
