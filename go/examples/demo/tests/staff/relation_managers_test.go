@@ -471,15 +471,13 @@ func TestAReviewerWalksTheQueueByAuthorThroughItsCursorAndBack(t *testing.T) {
 		return manager.Keys(), manager.Table.Records.Cursor
 	}
 
-	// walk reads the queue from its first page to its last through the cursors, each post once.
+	// walk reads the queue from its first page to its last through the cursors, each post once. An empty sort is the
+	// queue's own order.
 	walk := func(sort string) ([]string, [][]string, *schema.CursorPaginator) {
 		t.Helper()
 		var walked []string
 		var pages [][]string
-		at := reviews
-		if sort != "" {
-			at = reviews.Query("sort", sort)
-		}
+		at := reviews.Query("sort", sort)
 		for {
 			keys, page := read(at)
 			walked, pages = append(walked, keys...), append(pages, keys)
@@ -497,11 +495,7 @@ func TestAReviewerWalksTheQueueByAuthorThroughItsCursorAndBack(t *testing.T) {
 			if len(walked) > 100 {
 				t.Fatalf("the walk by %q never ends: %v", sort, pages[:3])
 			}
-			if sort == "" {
-				at = reviews.Query("cursor", *page.NextCursor)
-			} else {
-				at = reviews.Query("sort", sort).Query("cursor", *page.NextCursor)
-			}
+			at = reviews.Query("sort", sort).Query("cursor", *page.NextCursor)
 		}
 	}
 	queue, _, _ := walk("")
