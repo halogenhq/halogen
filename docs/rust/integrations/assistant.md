@@ -76,7 +76,7 @@ The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, 
 | An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
 | `retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
 
-`without_daily_token_budget` lifts the budget, as a host that bills its provider by other means may.
+The budget counts each step's tokens in `halogen_conversation_tokens`, which the migration creates beside the conversations' tables. Deleting a conversation leaves its tokens counted for the day, and `halogen:prune` deletes the counts older than two days. `without_daily_token_budget` lifts the budget, as a host that bills its provider by other means may.
 
 ## Test it
 
