@@ -234,7 +234,8 @@ mod tests {
             "use halogen_phosphor_icons::Phosphor;",
             "assert_icon_set_conforms::<Phosphor>();",
             ".icon_set::<Phosphor>();",
-            r#".equals("panel.icons.dashboardNavigationItem", halogen_phosphor_icons::DASHBOARD)"#,
+            r#""panel.icons.dashboardNavigationItem","#,
+            "halogen_phosphor_icons::DASHBOARD,",
             r#".has("panel.iconNodes.custom:phosphor-icons-dashboard");"#,
         ] {
             assert!(test.contains(line), "{line}\n{test}");

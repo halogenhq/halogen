@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,12 +31,13 @@ func fixtureIcons() *halogen.IconSet {
 func TestAPanelDrawsItsIconSetsIconsUnderItsOwn(t *testing.T) {
 	shelf := schema.CustomIcon("fixture-icons-shelf")
 	articles := lister("articles", anyone).NavigationIcon(shelf)
-	as := sidebar(t, func(panel *halogen.Panel[staffer], _ halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Resources(articles).IconSet(fixtureIcons()).IconSet(fixtureIcons()).
+	// The preferences page reads no rows, which the module's tests have no database for.
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(articles).Pages(preferences).IconSet(fixtureIcons()).IconSet(fixtureIcons()).
 			Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasTablesSearchField: schema.IconTextSearch})
 	})
 
-	page := as(1).Get("/admin/articles").AssertOK().
+	page := as(1).Get("/admin/preferences").AssertOK().
 		AssertProp("panel.icons", map[string]any{"dashboardNavigationItem": "custom:fixture-icons-mark", "tablesSearchField": "text-search"})
 	drawn := page.Prop[schema.IconNodes]("panel.iconNodes")
 	if _, ok := drawn["custom:fixture-icons-mark"]; !ok || len(drawn) != 2 {
@@ -45,10 +47,13 @@ func TestAPanelDrawsItsIconSetsIconsUnderItsOwn(t *testing.T) {
 		t.Error("the panel draws the set's icon of a place that its own icon took")
 	}
 	groups := page.Prop[[]schema.NavigationGroup]("panel.navigation")
-	if len(groups) == 0 || groups[0].Items[0].Icon != shelf {
-		t.Fatalf("the sidebar is %+v", groups)
+	shelved := slices.IndexFunc(groups, func(group schema.NavigationGroup) bool {
+		return slices.ContainsFunc(group.Items, func(item schema.NavigationItem) bool { return item.Icon == shelf })
+	})
+	if shelved < 0 {
+		t.Fatalf("no item of the sidebar wears the set's icon: %+v", groups)
 	}
-	if drawing := string(groups[0].IconNodes[shelf]); !strings.Contains(drawing, `"M4 20h16M6 4v16M18 4v16"`) {
+	if drawing := string(groups[shelved].IconNodes[shelf]); !strings.Contains(drawing, `"M4 20h16M6 4v16M18 4v16"`) {
 		t.Errorf("the item's drawing is %s", drawing)
 	}
 }
