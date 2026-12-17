@@ -8,10 +8,10 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { recordsTotal } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';

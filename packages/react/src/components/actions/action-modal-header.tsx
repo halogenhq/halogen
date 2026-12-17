@@ -5,12 +5,13 @@ import {
     type Alignment,
     type Translator,
 } from '@halogenhq/core';
+import { postRun, type RunOptions } from '@halogenhq/core/action-run';
 import { TriangleExclamationPointIcon } from 'lucide-react';
 import type { ActionModalProps } from '@/components/actions/action-modal';
-import { runOptimistic, type RunOptions } from '@/components/actions/action-runner';
 import { actionLabel } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { cn } from '@/lib/cn';
+import { toast } from '@/lib/toast';
 
 // Without a `modalAlignment`, a small modal is centred, and any other keeps its header at the start and its buttons at
 // the end.
@@ -60,5 +61,5 @@ export function modalText(action: Action, options: RunOptions, t: Translator, mo
 // The page shows the outcome at once, so the modal closes as the run starts.
 export function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
     onOpenChange(false);
-    runOptimistic(url, slug, options, t);
+    postRun(url, { slug, t, notify: toast }, options);
 }

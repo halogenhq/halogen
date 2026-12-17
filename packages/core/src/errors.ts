@@ -1,4 +1,4 @@
-import type { Page, PageProps } from '@inertiajs/core';
+import type { Page, PageProps, VisitOptions } from '@inertiajs/core';
 import type { MessageKey, Translator } from './i18n';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
@@ -55,4 +55,17 @@ export function refusedWriteToasts({ status, data }: { status: number; data: unk
     const { title } = describeError(t, status);
     const body = errorDescription(t, { status, message: page.props?.error?.message ?? '' });
     return [{ status: 'danger', title, body }];
+}
+
+// The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather
+// than as the error page. `followSession` answers an ended session.
+export function keepPageOnRefusal(
+    t: Translator,
+    notify: (notification: Notification) => void,
+): VisitOptions['onHttpException'] {
+    return (response) => {
+        if (response.status === 401) return;
+        refusedWriteToasts(response, t).forEach(notify);
+        return false;
+    };
 }

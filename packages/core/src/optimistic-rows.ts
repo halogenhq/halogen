@@ -1,5 +1,6 @@
-import { withRecordsPatch, type Records } from '@halogenhq/core';
 import type { OptimisticCallback } from '@inertiajs/core';
+import type { Records } from './contract.gen';
+import { withRecordsPatch } from './writes';
 
 // `patched` takes the route keys of the records that an optimistic action runs on. The rows are the page's `records` on
 // a list, or those of the embedded table in `tableProp`, such as a relation manager's, and none on a page that lists no
