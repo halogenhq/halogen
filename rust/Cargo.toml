@@ -38,6 +38,12 @@ laravel-rust = { version = "0.4.0", default-features = false, features = ["datab
 spatie-laravel-package-tools = "0.1.9"
 tokio = { version = "1", features = ["macros", "rt", "time"] }
 
+# The crates whose library takes another name than the package's.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+spatie-laravel-backup = "spatie_backup"
+spatie-laravel-package-tools = "spatie_package_tools"
+
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
 
