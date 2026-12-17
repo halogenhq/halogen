@@ -11122,6 +11122,43 @@ export interface OpenComponent {
     [k: string]: unknown;
 }
 /**
+ * The content locales of a form with translatable fields: each that the switcher offers, in the
+ * panel's order, and the one that the form shows first. The content locale is apart from the
+ * interface's language: an editor may write Vietnamese in an English panel.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormLocales".
+ */
+export interface FormLocales {
+    /**
+     * The locales that the switcher offers, in the panel's order. The first is the one whose value an
+     * expression over a translatable field reads, in the browser and on the server alike.
+     *
+     * @minItems 1
+     */
+    available: [ContentLocale, ...ContentLocale[]];
+    /**
+     * The locale that the form shows first, one of `available`.
+     */
+    active: string;
+}
+/**
+ * A content locale that a form's switcher offers.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ContentLocale".
+ */
+export interface ContentLocale {
+    /**
+     * Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
+     */
+    code: string;
+    /**
+     * Its name in the interface's language, such as "Vietnamese".
+     */
+    label: string;
+}
+/**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
  * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
  * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
@@ -11454,43 +11491,6 @@ export interface Form {
      * jump to each one.
      */
     tableOfContents?: boolean;
-}
-/**
- * The content locales of a form with translatable fields: each that the switcher offers, in the
- * panel's order, and the one that the form shows first. The content locale is apart from the
- * interface's language: an editor may write Vietnamese in an English panel.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "FormLocales".
- */
-export interface FormLocales {
-    /**
-     * The locales that the switcher offers, in the panel's order. The first is the one whose value an
-     * expression over a translatable field reads, in the browser and on the server alike.
-     *
-     * @minItems 1
-     */
-    available: [ContentLocale, ...ContentLocale[]];
-    /**
-     * The locale that the form shows first, one of `available`.
-     */
-    active: string;
-}
-/**
- * A content locale that a form's switcher offers.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "ContentLocale".
- */
-export interface ContentLocale {
-    /**
-     * Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
-     */
-    code: string;
-    /**
-     * Its name in the interface's language, such as "Vietnamese".
-     */
-    label: string;
 }
 /**
  * The props of a `QueryBuilder` filter, whose rules the query string carries as
