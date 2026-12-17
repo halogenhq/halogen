@@ -181,6 +181,44 @@ func TestMasksHideWhatEntriesComputeOfARecordAndItsItems(t *testing.T) {
 	}
 }
 
+func TestAReadLeavesOutWhatAVisibleFuncRefuses(t *testing.T) {
+	type speaker struct {
+		Name    string `json:"name"`
+		Keynote bool   `json:"keynote"`
+	}
+	entries := []bind.Entry{
+		{Name: "title"},
+		{Name: "fee", VisibleOn: func(record any) bool { return record.(string) == "open" }},
+		{Name: "speakers", Items: []bind.Entry{
+			{Name: "name"},
+			{Name: "github", VisibleOn: func(item any) bool { return item.(*speaker).Keynote }},
+		}, Repeated: func(any, schema.ResourceRecord) ([]any, error) {
+			return []any{&speaker{"Lan", true}, &speaker{"Marco", false}}, nil
+		}},
+	}
+	const speakers = `[{"github":"lan","name":"Lan"},{"github":"marco","name":"Marco"}]`
+	whole := schema.ResourceRecord{"title": jsontext.Value(`"Rust"`), "fee": jsontext.Value("900"), "speakers": jsontext.Value(speakers)}
+	for name, test := range map[string]struct {
+		record, speakers string
+		own              bool
+		want             string
+	}{
+		"a record that shows its fee":    {"open", speakers, true, `{"fee":900,"speakers":[{"github":"lan","name":"Lan"},{"name":"Marco"}],"title":"Rust"}`},
+		"a record that refuses it":       {"closed", speakers, true, `{"speakers":[{"github":"lan","name":"Lan"},{"name":"Marco"}],"title":"Rust"}`},
+		"a representation with its list": {"closed", `[{"name":"Lan","github":"lan"},{"name":"Marco","github":"marco"}]`, false, `{"speakers":[{"github":"lan","name":"Lan"},{"name":"Marco"}],"title":"Rust"}`},
+		"a representation in its order":  {"closed", `[{"github":"marco","name":"Marco"},{"github":"lan","name":"Lan"}]`, false, `{"speakers":[{"name":"Marco"},{"name":"Lan"}],"title":"Rust"}`},
+		"a representation of some items": {"closed", `[{"github":"marco","name":"Marco"}]`, false, `{"speakers":[{"name":"Marco"}],"title":"Rust"}`},
+	} {
+		values := schema.ResourceRecord{"title": jsontext.Value(`"Rust"`), "fee": jsontext.Value("900"), "speakers": jsontext.Value(test.speakers)}
+		if err := bind.HideRefused(entries, test.record, whole, values, test.own); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := json.Marshal(values, json.Deterministic(true)); err != nil || string(got) != test.want {
+			t.Errorf("%s reads %s, not %s: %v", name, got, test.want, err)
+		}
+	}
+}
+
 func TestAColumnThatOneInputWritesOnAPageIsntLockedByAnotherThatDoesnt(t *testing.T) {
 	inputs := []bind.Input{
 		{Field: bind.Field{Column: "summary"}, Unwritten: []schema.Operation{schema.OperationEdit}},

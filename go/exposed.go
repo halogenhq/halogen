@@ -96,8 +96,8 @@ func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 // uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
 // a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
 // page starts with it before any hook, or what an entry shows of the record's relationships. The record's own value may
-// be more than the page shows: a computed entry may mask the column that has its name, and another part of the panel
-// may hide the name, so it leaves both out, of a list's items too.
+// be more than the page shows, so it leaves out what the page doesn't: a column that a computed entry of its name may
+// mask, a name that another part of the panel hides and what a VisibleFunc refuses, in a list's items too.
 func (e exposed) uncomputed(ctx context.Context, record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if e.exposure().KeptOut == nil {
 		return values, nil
@@ -118,6 +118,8 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	if infolist := e.resource.entries.infolist; infolist != nil {
 		shown = infolist.Entries
 	}
+	// What an entry shows of a relationship is the page's own value.
+	drawn := func(entry bind.Entry) bool { return len(entry.Relations) > 0 || entry.Aggregate != nil }
 	kept := schema.ResourceRecord{}
 	for name := range values {
 		if value, ok := own[name]; ok {
@@ -126,9 +128,12 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 			kept[name] = value
 		}
 	}
+	if err := bind.HideRefused(slices.DeleteFunc(slices.Clone(shown), drawn), record, whole, kept, true); err != nil {
+		return nil, err
+	}
 	access.Hiding(bind.Masks(shown)).Hide(kept)
 	for _, entry := range shown {
-		if value, ok := values[entry.Name]; ok && (len(entry.Relations) > 0 || entry.Aggregate != nil) {
+		if value, ok := values[entry.Name]; ok && drawn(entry) {
 			kept[entry.Name] = value
 		}
 	}
@@ -398,7 +403,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, err
 }
 
-// The host's value holds the record whole, so the names that the user may not see in the panel are taken out of it,
+// The host's value holds the record whole, so what the user may not see of the record in the panel is taken out of it,
 // which a record that the user may not view is refused.
 func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord, error) {
 	if err := e.authorizeView(r, record); err != nil {
@@ -407,6 +412,18 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	var represented schema.ResourceRecord
 	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
 		return nil, err
+	}
+	whole, err := wire.Record(record)
+	if err != nil {
+		return nil, err
+	}
+	for _, infolist := range e.resource.infolists() {
+		if infolist == nil {
+			continue
+		}
+		if err := bind.HideRefused(infolist.Entries, record, whole, represented, false); err != nil {
+			return nil, err
+		}
 	}
 	access, err := e.resource.hidingAccess(r)
 	if err != nil {
