@@ -24,7 +24,7 @@ Beside them:
 | File | Responsibility |
 |---|---|
 | `hooks/use-list-query.ts` | The visits, the announcement of their result and the query that the browser remembers |
-| `hooks/use-bulk-selection.ts` | Every change of the selection |
+| `hooks/use-selection.ts`, `hooks/use-snapshot.ts` | The list's `createSelection`, and how a component follows one of core's sessions |
 | `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view and the shadows over the scrolled edges |
 | `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
@@ -35,7 +35,7 @@ Beside them:
 Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinked since the dependency is indirect: `node_modules/@tanstack/table-core/skills/<name>/SKILL.md`.
 
 - **The query and the layout are controlled.** They come from the page, and each `on…Change` turns an updater into a visit or a layout with `functionalUpdate`. TanStack compares a slice by identity, so each one is memoized.
-- **The selection is the table's own atom.** `useTable`'s selector leaves it out, and what shows it subscribes with `Subscribe`: a row's `tr`, its checkbox, the page's checkbox and the toolbar's row. `useBulkSelection` makes every change.
+- **The selection is core's,** not a feature of the table. `createSelection` (`table-selection.ts`) holds it, and what shows it follows it with `WithSnapshot` or `useSnapshot`: a row's `tr`, its checkbox, the page's checkbox and the toolbar's row.
 - **Features** are declared once, in `lib/table-features.ts`. A client-side table adds its own in a chunk that it waits for.
 - **The column definitions** change with the schema alone. A cell reads its record from `RowContext` and what the rows share from `RowsContext`, so a visit doesn't rebuild them.
 - **The store** stays TanStack Table's. `@tanstack/react-store` and `@tanstack/store` aren't dependencies.
@@ -114,7 +114,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 ## Selection, groups, pages
 
-- A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range.
+- A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
 - The selection bar takes the toolbar's place at its height.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
 - The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.

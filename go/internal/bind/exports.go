@@ -23,7 +23,7 @@ import (
 // column sets its own.
 const ExportSeparator = ", "
 
-// ExportFormat is a kind of file that an export writes, such as a CSV file.
+// ExportFormat is an export.Format.
 type ExportFormat interface {
 	// ID is the format's ID on the wire, in kebab case, such as csv.
 	ID() string
@@ -42,9 +42,8 @@ type ExportFormat interface {
 	Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2[[]ExportCell, error]) error
 }
 
-// ExportCell is a cell of an exported row: its text, and whether it is the text
-// of a number, which a workbook keeps as one.
-type ExportCell struct {
+// ExportCell is an export.Cell, the same type, so that a row crosses as it is.
+type ExportCell = struct {
 	Text     string
 	IsNumber bool
 }

@@ -1,0 +1,37 @@
+# P76: One engine and a smaller surface
+
+- **Status:** in progress
+- **Effort:** four large tasks, three medium and four small, over six lanes
+- **Source:** the maintainer asked on 2026-12-17 for an audit of both editions' architecture before 0.5.0, the last release that breaks Rust hosts before the next minor and the first that tags the Go module
+- **Milestone:** M6, beside wave Y6
+- **Depends on:** P73. T76.4, T76.5 and T76.6 break hosts, so they land before 0.5.0 (D75), with P65 T65.26 in the same release. T76.4 feeds P70 T70.44's tag. T76.5 comes after P56 T56.1 and before T56.2's toolbox moves onto it.
+- **Priority:** must-v1
+- **Goal:** each edition has one engine under its pages, its programs and its record stores, a write is a value that the engine takes, and what a host can name is what it can use.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T76.1 | **A record as its reader sees it.** The engine returns one type for a record: the values, the form or the infolist, the labels and the version for a page, a program or the activity log. One type holds what the form, the tables, the infolists and an access leave out, in place of the six that Rust has. Go's `attributes` takes the reader, and the form's access is resolved in one place. | `rust/halogen/src/resource/**`, `rust/halogen/src/http/handlers/{resources,relation_managers,field_options,modal_forms}.rs`, `rust/halogen/src/{entries/infolist,activity_log/timeline,action/record}.rs`, `rust/halogen-macros/src/resource/form_records.rs`, `go/{resource,exposed,store,related_records,page_view}.go` | todo, after T76.2 |
+| T76.2 | **One engine for models and record stores in Rust.** A record source inside the engine finds, lists, inserts, updates, deletes, versions and opens the transaction. A model's query is one, a `RecordStore` the other, and `store/resource.rs` goes. A plugin's additions join the resource's parts as it registers, in place of a resource that wraps another. | `rust/halogen/src/{store,resource}/**`, `rust/halogen-macros/src/{store,resource}/**` | todo, after T76.5 |
+| T76.3 | **A write is a value.** `Write` holds the values, the fields that it names, the version, its kind and Precognition's request. Handlers parse a request into one, and the engine reads neither a request nor the context for it. Go validates a form in one function and runs an action in one. | `go/{writes,store,pages,exposed,imports,resource_undo,action_runs,queued,action_replicate,column_updates,precognition,choices,extra_input}.go`, `go/internal/validate/**`, `rust/halogen/src/{form/input,action/undo,http/precognition}.rs`, `rust/halogen/src/table/columns/mod.rs` | todo |
+| T76.4 | **Go's exported names.** What no host can use moves to `internal` or loses its capital: the helpers of `richcontent`, `i18n`, `export`, `action` and `form`, and the packages `doctor` and `lang`. The conformance half of `halogentest` becomes a package of its own. `halogen.ActivityLog` is a store of rows, as Rust's `ActivityLogStore`, and the panel draws the page and the timeline. | `go/**`, `docs/go/**` | in progress, with P70 T70.44 |
+| T76.5 | **One public door to a resource in Rust.** A host, a plugin and P56's toolbox list, read, create, update, delete and run actions as a user, each write with a check that writes nothing, and one typed error. The capability traits and the names that only generated code uses move to `macro_support`. Abilities are typed. | `rust/halogen/src/{lib,macro_support,relation_manager}.rs`, `rust/halogen/src/resource/{mod,capabilities,exposed}.rs`, `rust/halogen/src/store/mod.rs`, the macros' paths, `docs/rust/reference/server-api.md` | todo |
+| T76.6 | **One order for a write's hook and its event.** The after hook runs first and the event is dispatched last, for a create, an update and a delete in both editions. | `rust/halogen/src/resource/engine/{writes,deletes}.rs`, `rust/halogen/src/store/resource.rs`, `go/writes.go`, `docs/{rust,go}/concepts/writes.md`, the upgrade guide of 0.5 | todo |
+| T76.7 | **A save of links alone moves the version in Rust,** as it does in Go: `updated_at` moves when a belongs-to-many field is all that changed, and the hash of a model without it covers the links. | `rust/halogen/src/resource/engine/{writes,links}.rs`, `docs/rust/resources/stale-saves.md` | todo |
+| T76.8 | **The list and the actions as core's sessions.** The list's query and visits, the selection, an action's run, the record modal, the live record and the notifications are framework-free in core, as `createFormSession` is, and the React hooks subscribe to them. | `packages/core/**`, `packages/react/src/{hooks,lib}/**`, `packages/react/src/components/actions/action-runner.tsx`, `packages/conformance/**` | todo, before P71 |
+| T76.9 | **Values beside the columns, one concept.** Belongs-to-many links, has-many items and the record of a layout over a relation load, check, write, version and report their changes through one trait in Rust and one interface in Go, which a plugin's field can implement. | `rust/halogen/src/resource/engine/{links,children,related}.rs`, `go/{children,related_records,writes}.go` | todo, with P66 T66.11 |
+| T76.10 | **Smaller ones.** A run on every matching record selects the keys alone. A request shares the panel instead of copying it. `rust/halogen/src/resource/mod.rs` splits by what it holds, and Go's `resource` keeps what a host declared apart from what the boot resolved. | `rust/halogen/src/resource/engine/list.rs`, `rust/halogen/src/panel/any_panel.rs`, `rust/halogen/src/http/handlers/**`, `go/{action_runs,resource}.go` | todo |
+| T76.11 | **Go labels a choice and runs an action as Rust does.** A relationship's label comes from the records that its select offers, in a filter, on a dashboard, on a page and in a modal. A run, a bulk run, a delete and a save in a transaction read their record again with its row locked, and authorize it again. | `go/{options,option_form,dashboard,schema_page,action_runs,queued,softdeletes,writes}.go`, `go/internal/{bind,validate}/**`, `conformance/http/{lists/filter-labels,resources/edit-option-labels,widgets/dashboard-filter-scope}.json` | done |
+
+**Acceptance**
+- Every HTTP case, the corpus and both Forges pass with no expected value changed, apart from the events of T76.6.
+- T76.1: each reader of a record takes the engine's type, and a compile-fail case shows that a handler can't read another.
+- T76.2: the record stores' tests pass unchanged. A store's write event holds the form's fields, and `EditAction::save_with` runs over a store.
+- T76.3: two writes of different kinds in one request don't see each other, nor do two reads of one list with different queries.
+- T76.4: `go doc` shows no exported name whose signature a host can't write, and no interface of a store takes a request.
+- T76.5: no item outside `macro_support` names a type that is public only there, and the docs' samples build on the door alone.
+- T76.6: one HTTP case for each verb, whose hook and listener both leave a trace.
+- T76.7: an HTTP case in which two editors change a record's tags from one version, and the second gets the conflict.
+- T76.8: `@halogenhq/conformance` runs the list's and the action's suites against any renderer.
+- T76.9: a fixture field with a value of its own goes through a create, an edit, a conflict, an undo and an import in both editions.
+
+**Order:** T76.11, then T76.7 and T76.6, then T76.5 beside T76.4, then T76.2, then T76.1. T76.3, T76.8 and T76.10 run beside them, each in a lane of its own.

@@ -208,18 +208,12 @@ func (pg *resourcePages) lockForRun(a *bind.Action) bool {
 	return a.Undoable || requiresVersion(a) || pg.resource != nil && pg.resource.hasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
 }
 
-func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, record any) error {
-	if !pg.resource.hasSoftDeletes() {
-		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
-	}
-	return db.Transaction(r, func(ctx context.Context) error {
-		current, err := pg.resource.lockRecord(ctx, record)
+func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any) error {
+	return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
+		current, err := pg.current(r, action, record, nil)
 		if err != nil {
 			return err
 		}
-		if err := pg.resource.authorize(ctx, schema.RecordAbilityDelete, current); err != nil {
-			return err
-		}
-		return pg.deleteWithEvent(ctx, writes, current, "delete", "")
+		return pg.deleteWithEvent(r, writes, current, "delete", "")
 	})
 }

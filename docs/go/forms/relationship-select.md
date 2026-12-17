@@ -98,7 +98,7 @@ The query decides which keys a save accepts. The labels, descriptions and images
 
 ### Restricted record query [#query_with]
 
-The shop's phone line serves Canada. `QueryFunc` takes the related resource's scoped query and the user, and returns the customers in Canada, for the choices and the validation alike:
+The shop's phone line serves Canada. `QueryFunc` takes the related resource's scoped query and the user, and returns the customers in Canada, for the choices, the chosen customer's name and the validation alike:
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/6]{meta='title="admin/orders.go"'}
 

@@ -3336,6 +3336,11 @@
     },
     {
      "depth": 2,
+     "heading": "Keep a secret out of the log",
+     "markdown": "The log stores what each changed field held, so a secret in a plain text field is in the log for everyone who can read the table. Settings pages often hold one, such as a payment gateway's key.\n\n| To keep out | Do |\n|---|---|\n| The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |\n| The value of a schema page's field | Make the field a `password()` input. A repeater with one in its items is redacted whole. |\n| Everything about a resource or a page | Add `without_activity_log` to its declaration. |\n\nHalogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from `activity_log`, and replace the secret."
+    },
+    {
+     "depth": 2,
      "heading": "Authorize record history",
      "markdown": "The timeline loads 20 entries once it comes into view and more as it scrolls. To keep it to admins, add `view_activity` to the order policy beside its other methods.\n\n```rs title=\"src/models/order.rs\"\nuse laravel::auth::policy;\n\nuse crate::models::{Order, User};\n\npub struct OrderPolicy;\n\n#[policy]\nimpl OrderPolicy {\n    /// The staff ship orders; only admins read who changed a total.\n    pub fn view_activity(user: &User, _order: &Order) -> bool {\n        user.is_admin()\n    }\n}\n```\n\nWithout that ability, the timeline follows View access. Each read applies the reader's field visibility, to older changes too: hidden values stay out, secrets read **changed**, and **Show the change** expands a long value. Users who open Activity also get a link to the record's entries there."
     },
@@ -3615,7 +3620,7 @@
     {
      "depth": 2,
      "heading": "Keep two admins from overwriting each other",
-     "markdown": "Two admins may have the settings open at once. Give `SettingsPage` a `version`, such as the time of the row's last change, and the form sends it back with each save.\n\n```rs title=\"src/admin/pages/settings.rs\"\nasync fn version(_user: &User) -> laravel::Result<Option<String>> {\n    let setting = Setting::query().lock_for_update().first().await?;\n    Ok(setting.map(|setting| setting.updated_at.to_string()))\n}\n```\n\nWhen another save came first, the late one writes nothing. The form takes the other admin's changes to the fields that this one left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version. A page whose `version` is `None` takes every save.\n\nA save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it. `lock_for_update` keeps another save waiting until this one ends. The form sends the version under the name `version`, so no field of the page can have that name.\n\nWith an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret a `password` input, whose value the log never stores."
+     "markdown": "Two admins may have the settings open at once. Give `SettingsPage` a `version`, such as the time of the row's last change, and the form sends it back with each save.\n\n```rs title=\"src/admin/pages/settings.rs\"\nasync fn version(_user: &User) -> laravel::Result<Option<String>> {\n    let setting = Setting::query().lock_for_update().first().await?;\n    Ok(setting.map(|setting| setting.updated_at.to_string()))\n}\n```\n\nWhen another save came first, the late one writes nothing. The form takes the other admin's changes to the fields that this one left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version. A page whose `version` is `None` takes every save.\n\nA save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it. `lock_for_update` keeps another save waiting until this one ends. The form sends the version under the name `version`, so no field of the page can have that name.\n\nWith an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret, such as an API key, a `password` input, so the log [never stores its value](../resources/activity-log.md#keep-a-secret-out)."
     },
     {
      "depth": 2,
@@ -5385,7 +5390,7 @@
     {
      "depth": 3,
      "heading": "Restricted record query",
-     "markdown": "The order phone line serves Canada. `query_with` takes the scoped query and `&User`. This callback restricts both the results and valid selections to customers in Canada.\n\n```rs title=\"src/admin/resources/orders.rs\"\n// The phone line serves Canada, so its orders go to Canadian customers.\nSelect::relationship(Order::customer_id, Customer::name).query_with(\n    |query, _user: &User| query.filter(Customer::country.eq(\"Canada\")),\n),\n```\n\n[`query_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.query_with)"
+     "markdown": "The order phone line serves Canada. `query_with` takes the scoped query and `&User`. This callback restricts the results, the name shown for the chosen customer and the valid selections to customers in Canada.\n\n```rs title=\"src/admin/resources/orders.rs\"\n// The phone line serves Canada, so its orders go to Canadian customers.\nSelect::relationship(Order::customer_id, Customer::name).query_with(\n    |query, _user: &User| query.filter(Customer::country.eq(\"Canada\")),\n),\n```\n\n[`query_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.query_with)"
     },
     {
      "depth": 3,
@@ -19478,12 +19483,22 @@
     {
      "depth": 1,
      "heading": "Upgrade to 0.5 from 0.4",
-     "markdown": "Move a Halogen 0.4 panel and its Laravel to 0.5, rename the test kit's call that reads an MCP task, and let core follow the broadcasts in a renderer of yours.\n\nHalogen's own changes ask no edit of Shop. Budget a few minutes if your tests poll a queued action as an MCP client does, or if you wrote a renderer.\n\nHalogen 0.5 runs on [Laravel for Rust 0.5](../../shared/support-policy.md#laravel-versions), so both move in one change. Follow the [upgrade procedure](index.md), and set `laravel-rust`, `halogen` and `halogen-react` to `\"0.5\"`, with any `@halogenhq/core` and `@halogenhq/react` dependencies. Keep your database driver feature. The schema version stays at 1.\n\nThe compiler finds every change to your Rust code, and TypeScript every change to your components."
+     "markdown": "Move a Halogen 0.4 panel and its Laravel to 0.5, rename the test kit's call that reads an MCP task, and let core follow the broadcasts in a renderer of yours.\n\nHalogen's own changes ask no edit of Shop. Budget a few minutes if the panel keeps an activity log and its pages hold secrets, if your tests poll a queued action as an MCP client does, or if you wrote a renderer.\n\nHalogen 0.5 runs on [Laravel for Rust 0.5](../../shared/support-policy.md#laravel-versions), so both move in one change. Follow the [upgrade procedure](index.md), and set `laravel-rust`, `halogen` and `halogen-react` to `\"0.5\"`, with any `@halogenhq/core` and `@halogenhq/react` dependencies. Keep your database driver feature. The schema version stays at 1.\n\nOne change compiles and behaves differently, so check it by hand: [the activity log records a page's saves](#page-saves-in-the-activity-log). The compiler finds the rest in your Rust code, and TypeScript in your components."
+    },
+    {
+     "depth": 2,
+     "heading": "Medium impact",
+     "markdown": "- [Keep a page's secrets out of the activity log](#page-saves-in-the-activity-log)"
     },
     {
      "depth": 2,
      "heading": "Low impact",
      "markdown": "- [Read a task with `task`](#read-a-task)\n- [Update core calls](#core-calls)"
+    },
+    {
+     "depth": 2,
+     "heading": "Keep a page's secrets out of the activity log",
+     "markdown": "**Likelihood of impact** Medium\n\n**You're affected if** the panel has an `activity_log`, and the form of a schema page that saves, such as the store's settings, holds a secret in a plain text field.\n\n**How you'll notice** Each save of a schema page leaves an entry with the fields that it changed. The log stores what a plain `TextInput` held, an API key included.\n\n**What to do** Before you deploy, make each field that holds a secret a `password()` input, whose value the log redacts. To leave a page out of the log, add `without_activity_log` to its `#[halogen::page]`.\n\nSee [keep a secret out of the log](../resources/activity-log.md#keep-a-secret-out)."
     },
     {
      "depth": 2,

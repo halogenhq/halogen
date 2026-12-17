@@ -2,7 +2,7 @@ use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Connection, Expr, IntoExpr, Row};
+use laravel::db::{self, Builder, Condition, Connection, Expr, IntoExpr, Row, Values, col};
 use laravel::model::{Column, Model};
 use laravel::routing::RouteModel;
 use laravel::stream::{BoxStream, StreamExt};
@@ -89,6 +89,13 @@ trait RecordFacts: Send + Sync {
     fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>>;
 
     fn column_value<'a>(&self, record: &'a ErasedRecord<'_>, name: &str) -> laravel::Result<Option<db::Value<'a>>>;
+
+    fn touch<'a>(
+        &'a self,
+        record: &'a mut ErasedRecord<'static>,
+        before: &'a ErasedRecord<'a>,
+        precision: u8,
+    ) -> BoxFuture<'a, ()>;
 }
 
 struct Of<M>(fn() -> Builder<M>);
@@ -176,6 +183,35 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
             .iter()
             .find(|column| column.name == name)
             .map(|column| (column.value)(record)))
+    }
+
+    fn touch<'a>(
+        &'a self,
+        record: &'a mut ErasedRecord<'static>,
+        before: &'a ErasedRecord<'a>,
+        precision: u8,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let Some(stamp) = M::META.updated_at else {
+                return Ok(());
+            };
+            if self.column_value(record, stamp.name)? != self.column_value(before, stamp.name)? {
+                return Ok(());
+            }
+            let key = M::META.key.name();
+            let Some(value) = self.key(&self.attribute(record, key)?) else {
+                return Ok(());
+            };
+            let step = 10_i128.pow(9 - u32::from(precision.min(9)));
+            let now = laravel::now().timestamp().as_nanosecond();
+            let now = Timestamp::from_nanosecond(now - now.rem_euclid(step))?;
+            (self.0)()
+                .filter(col(key).eq(value))
+                .update_values(Values::new().set(stamp.name, now))
+                .await?;
+            (stamp.set)(record.downcast_mut::<M>()?, now);
+            Ok(())
+        })
     }
 }
 
@@ -436,6 +472,17 @@ impl ModelFacts {
         name: &str,
     ) -> laravel::Result<Option<db::Value<'a>>> {
         self.record.column_value(record, name)
+    }
+
+    // Moves the `updated_at` of `record`, if its model has one that a write of its columns hasn't moved since `before`. The
+    // record holds the time as the connection's precision stores it.
+    pub(crate) async fn touch(
+        &self,
+        record: &mut ErasedRecord<'static>,
+        before: &ErasedRecord<'_>,
+    ) -> laravel::Result<()> {
+        let precision = self.connection()?.configuration().time_precision;
+        self.record.touch(record, before, precision).await
     }
 
     // The key of `record`, which a `unique` rule ignores on edit.

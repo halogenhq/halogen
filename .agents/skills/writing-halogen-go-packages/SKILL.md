@@ -170,7 +170,7 @@ A prop that names icons carries their drawings, as `contract/README.md` says: `i
 
 Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash, never a value of the process, so that every instance of a deploy agrees on it: of the contents for the navigation and the user menu, and of what decides them for a schema. The shared `panel` prop's fixed part is encoded as the panel registers. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
-`halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
+`halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/internal/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
 
 ### What a request answers once
 

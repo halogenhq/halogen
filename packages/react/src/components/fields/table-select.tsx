@@ -187,10 +187,8 @@ function ChoiceTable({
     );
     const selected = useMemo(
         () =>
-            Object.fromEntries(
-                [...offered].flatMap(([key, option]) =>
-                    choices.some((choice) => choice.value === option.value) ? [[key, true as const]] : [],
-                ),
+            [...offered].flatMap(([key, option]) =>
+                choices.some((choice) => choice.value === option.value) ? [key] : [],
             ),
         [offered, choices],
     );
@@ -205,14 +203,13 @@ function ChoiceTable({
             visit,
             loading,
             multiple,
-            selected,
-            onSelect: (changed) => {
-                const of = (state: boolean) =>
-                    Object.entries(changed).flatMap(([key, value]) =>
-                        value === state ? (offered.get(key) ?? []) : [],
-                    );
-                if (of(false).length > 0) onChoose(of(false), false);
-                if (of(true).length > 0) onChoose(of(true), true);
+            held: {
+                selected,
+                onSelect: (keys, chosen) =>
+                    onChoose(
+                        keys.flatMap((key) => offered.get(key) ?? []),
+                        chosen,
+                    ),
             },
         },
     };

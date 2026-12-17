@@ -162,8 +162,10 @@ type Input struct {
 	// what it changed.
 	StateUpdated func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
 	// OptionLabels, when set, finds the labels of the options that a
-	// record's value chooses, which the edit and view pages preload.
-	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// record's value chooses, which the edit and view pages preload. A
+	// relationship's are of the records of base, the related model's query
+	// that the user on ctx reaches, and any other select ignores base.
+	OptionLabels func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	// SearchResults is whether a select's Options are what the server finds
 	// as the user types, of no relationship, whose OptionLabels a write's
 	// chosen values must be among.

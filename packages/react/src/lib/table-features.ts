@@ -5,7 +5,6 @@ import {
     columnPinningFeature,
     columnSizingFeature,
     columnVisibilityFeature,
-    rowSelectionFeature,
     rowSortingFeature,
     tableFeatures,
 } from '@tanstack/react-table';
@@ -13,7 +12,6 @@ import {
 // The server sorts, searches and pages the records.
 export const listFeatures = tableFeatures({
     rowSortingFeature,
-    rowSelectionFeature,
     columnVisibilityFeature,
     columnOrderingFeature,
     columnPinningFeature,
