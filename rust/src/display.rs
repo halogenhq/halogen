@@ -1,7 +1,8 @@
 use halogen::custom::{CustomField, HostField};
 use halogen::entries::TextEntry;
-use halogen::table::{Loaded, TextColumn};
-use spatie_tags::HasTags;
+use halogen::table::{ByQuery, Loaded, SelectFilter, TextColumn};
+use laravel::db::Builder;
+use spatie_tags::{HasTags, TagQuery};
 
 use crate::{SpatieTagsInput, TagChoice, Tags};
 
@@ -38,5 +39,41 @@ impl<M: HasTags + Send + Sync + 'static> Tags<M> {
             },
         )
         .badge()
+    }
+
+    /// A filter of the records that carry any of the chosen tags of this type, as Spatie's `with_any_tags` keeps them,
+    /// under `name`, in a panel whose users are `U`s: `topics().filter::<User>("topics")`. It offers this type's tags,
+    /// found as the user types and named in the reader's locale, and a tag of another type in the URL filters by
+    /// nothing.
+    pub fn filter<U: Send + Sync + 'static>(&self, name: &'static str) -> SelectFilter<M, ByQuery> {
+        self.filter_of::<U>(name, false)
+    }
+
+    /// A filter of the records that carry every one of the chosen tags of this type, as Spatie's `with_all_tags` keeps
+    /// them, under `name`, in a panel whose users are `U`s, as [`filter`](Self::filter) offers them.
+    pub fn filter_matching_all<U: Send + Sync + 'static>(&self, name: &'static str) -> SelectFilter<M, ByQuery> {
+        self.filter_of::<U>(name, true)
+    }
+
+    fn filter_of<U: Send + Sync + 'static>(&self, name: &'static str, all: bool) -> SelectFilter<M, ByQuery> {
+        let (found, labelled) = (self.clone(), self.clone());
+        SelectFilter::query(name)
+            .multiple()
+            .search_results_with(move |search: String| {
+                let tags = found.clone();
+                async move { tags.found(&search, &halogen::i18n::locale()).await }
+            })
+            .option_labels_with(move |keys: Vec<String>| {
+                let tags = labelled.clone();
+                async move { tags.labelled(&keys, &halogen::i18n::locale()).await }
+            })
+            .query_with(move |query: Builder<M>, _user: &U, values: &[String]| {
+                let ids: Vec<i64> = values.iter().filter_map(|value| value.parse().ok()).collect();
+                if all {
+                    query.with_all_tags(&ids)
+                } else {
+                    query.with_any_tags(&ids)
+                }
+            })
     }
 }
