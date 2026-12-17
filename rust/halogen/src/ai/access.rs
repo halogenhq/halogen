@@ -1,7 +1,8 @@
 use laravel::auth::Access;
 
 use super::{Grant, ResourceScope, Scope};
-use crate::{Exposure, RecordAbility, Resource};
+use crate::resource::Exposure;
+use crate::{RecordAbility, Resource};
 
 /// What an AI client asks to do with a resource, which [`can`] checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,7 +77,7 @@ impl Decision {
 ///    records does, and the record's own check comes once the record is known. An action's record
 ///    asks `view`, since a client reaches a record only by reading it, and the action's own
 ///    `authorize` runs where the panel runs the action, in
-///    [`ResourceActions::run_action`](crate::ResourceActions::run_action).
+///    [`ResourceActions::run_action`](crate::resource::ResourceActions::run_action).
 ///
 /// # Errors
 ///

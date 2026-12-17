@@ -14,7 +14,6 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,8 +24,9 @@ import (
 // order from page to page. What else it does is the method set of its type:
 // a store that finds its records is a [StoreFinder], one that creates them a
 // [StoreCreator], one that saves them a [StoreUpdater], one that deletes them
-// a [StoreDeleter], and one whose records carry a version a
-// [StoreVersioner]. The panel refuses to boot a resource with a page or an
+// a [StoreDeleter], one whose records carry a version a [StoreVersioner],
+// and one that tells a record that is gone from one that a user may not see
+// a [StoreExister]. The panel refuses to boot a resource with a page or an
 // action that its store can't serve, such as an edit page over a store that
 // doesn't save.
 //
@@ -78,6 +78,17 @@ type StoreVersioner[R any] interface {
 	Version(record *R) string
 }
 
+// StoreExister is a record store that tells a record that is gone from one
+// that the user may not see, which Find answers alike. The activity log asks
+// it about each record that Find doesn't give: the entries of one that is
+// gone, its deletion among them, show to those who may list the resource.
+// Without it, they show to nobody, since the record may be another user's.
+type StoreExister interface {
+	// Exists reports whether the store holds a record whose key is key,
+	// whoever may see it.
+	Exists(ctx context.Context, key string) (bool, error)
+}
+
 // Stored is what a store's Update wrote: the record as it is now, and
 // whether the save was stale, from a version that another save overtook, so
 // that it wrote nothing and Record is the current record.
@@ -98,6 +109,7 @@ type recordStore struct {
 	create  func(ctx context.Context, data any, values *bind.FormValues) (any, error)
 	update  func(ctx context.Context, key, version string, data any, values *bind.FormValues) (record any, stale bool, err error)
 	delete  func(ctx context.Context, key string) error
+	exists  func(ctx context.Context, key string) (bool, error)
 	version func(record any) string
 
 	// What boot makes.
@@ -132,6 +144,9 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 	}
 	if deleter, ok := source.(StoreDeleter[U]); ok {
 		store.delete = func(ctx context.Context, key string) error { return deleter.Delete(ctx, key, auth.User[U](ctx)) }
+	}
+	if exister, ok := source.(StoreExister); ok {
+		store.exists = exister.Exists
 	}
 	if versioner, ok := source.(StoreVersioner[R]); ok {
 		store.version = valueOver(versioner.Version)
@@ -242,25 +257,25 @@ func (r *resource) storedKey(record any) (string, error) {
 }
 
 // The store gets the files' paths, never their tokens, and a store that fails leaves the uploads for another try.
-func (r *resource) createStored(req *web.Request) (_ any, err error) {
+func (r *resource) createStored(ctx context.Context, w write) (_ any, err error) {
 	if r.records.create == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	written, err := r.validate(req, schema.OperationCreate, nil)
+	written, err := r.validate(ctx, schema.OperationCreate, nil, w)
 	if err != nil {
 		return nil, err
 	}
-	uploads, err := r.storeFiles(req, &written, nil)
+	uploads, err := r.storeFiles(ctx, w, &written, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { uploads.Settle(req, err) }()
-	if err := r.fillOnCreate(req, &written); err != nil {
+	defer func() { uploads.Settle(ctx, err) }()
+	if err := r.fillOnCreate(ctx, &written); err != nil {
 		return nil, err
 	}
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationCreate)
 	if r.mutateBeforeCreate != nil {
-		if err := r.mutateBeforeCreate(req, data, values, nil); err != nil {
+		if err := r.mutateBeforeCreate(ctx, data, values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -268,11 +283,11 @@ func (r *resource) createStored(req *web.Request) (_ any, err error) {
 		}
 	}
 	if r.beforeCreate != nil {
-		if err := r.beforeCreate(req); err != nil {
+		if err := r.beforeCreate(ctx); err != nil {
 			return nil, err
 		}
 	}
-	record, err := r.records.create(req, data, values)
+	record, err := r.records.create(ctx, data, values)
 	if err != nil {
 		return nil, err
 	}
@@ -280,10 +295,10 @@ func (r *resource) createStored(req *web.Request) (_ any, err error) {
 		return nil, fmt.Errorf("halogen: the %s resource's store created no record", r.labels.Slug)
 	}
 	// The store holds the files, whatever a hook says from here on.
-	uploads.Hold(req)
-	uploads.Settle(req, nil)
+	uploads.Hold(ctx)
+	uploads.Settle(ctx, nil)
 	if r.afterCreate != nil {
-		if err := r.afterCreate(req, record); err != nil {
+		if err := r.afterCreate(ctx, record); err != nil {
 			return nil, err
 		}
 	}
@@ -296,39 +311,38 @@ func (r *resource) createStored(req *web.Request) (_ any, err error) {
 		return nil, err
 	}
 
-	return record, dispatchWrite(req, RecordCreated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return record, dispatchWrite(ctx, RecordCreated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
-func (r *resource) updateStored(req *web.Request, stored any) (err error) {
+func (r *resource) updateStored(ctx context.Context, stored any, w write) (err error) {
 	if r.records.update == nil {
 		return web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	if err := r.checkFormLock(req, stored); err != nil {
+	if err := r.checkFormLock(ctx, stored); err != nil {
 		return err
 	}
-	sent, carries, err := sentVersion(req)
-	if err != nil {
-		return err
+	version := w.version
+	if r.withoutVersionCheck {
+		version = ""
 	}
-	_, precognitive := validate.PrecognitionOf(req)
-	if carries && r.records.version == nil && !r.withoutVersionCheck && !precognitive {
-		if err := r.checkStoredVersion(req, stored, sent); err != nil {
+	if version != "" && r.records.version == nil && w.check == nil {
+		if err := r.checkStoredVersion(ctx, stored, version); err != nil {
 			return err
 		}
 	}
-	written, err := r.validate(req, schema.OperationEdit, stored)
+	written, err := r.validate(ctx, schema.OperationEdit, stored, w)
 	if err != nil {
 		return err
 	}
-	uploads, err := r.storeFiles(req, &written, stored)
+	uploads, err := r.storeFiles(ctx, w, &written, stored)
 	if err != nil {
 		return err
 	}
-	defer func() { uploads.Settle(req, err) }()
+	defer func() { uploads.Settle(ctx, err) }()
 	data, values := written.scratch.Interface(), r.formValues(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
-		if err := r.mutateBeforeSave(req, data, values, stored); err != nil {
+		if err := r.mutateBeforeSave(ctx, data, values, stored); err != nil {
 			return err
 		}
 		if values.Err != nil {
@@ -336,7 +350,7 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 		}
 	}
 	if r.beforeSave != nil {
-		if err := r.beforeSave(req, stored); err != nil {
+		if err := r.beforeSave(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -344,11 +358,8 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 	if err != nil {
 		return err
 	}
-	if !carries || r.withoutVersionCheck {
-		sent = ""
-	}
 	before := r.model.Copy(stored)
-	saved, stale, err := r.records.update(req, key, sent, data, values)
+	saved, stale, err := r.records.update(ctx, key, version, data, values)
 	if err != nil {
 		return err
 	}
@@ -356,14 +367,14 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 		return fmt.Errorf("halogen: the %s resource's store returned no record of its save", r.labels.Slug)
 	}
 	if stale {
-		return r.storedConflict(req, saved)
+		return r.storedConflict(ctx, saved)
 	}
 	// The store holds the files, whatever a hook says from here on.
-	uploads.Hold(req)
-	uploads.Settle(req, nil)
+	uploads.Hold(ctx)
+	uploads.Settle(ctx, nil)
 	r.model.Set(stored, saved)
 	if r.afterSave != nil {
-		if err := r.afterSave(req, stored); err != nil {
+		if err := r.afterSave(ctx, stored); err != nil {
 			return err
 		}
 	}
@@ -376,7 +387,7 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 		return err
 	}
 
-	return dispatchWrite(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return dispatchWrite(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
 }
 
 func (r *resource) checkStoredVersion(ctx context.Context, stored any, sent string) error {

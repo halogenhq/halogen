@@ -44,7 +44,7 @@ func TestAWizardStepsAfterValidationRunsWhenItsFieldsAloneValidate(t *testing.T)
 		return schema.FormStatePatch{State: map[string]jsontext.Value{"note": jsontext.Value(`"Keep it short"`), "published": jsontext.Value(`true`)}}, nil
 	}}}
 
-	_, err := resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title"), schema.OperationCreate, nil)
+	_, err := resource.validate(requestContext(), schema.OperationCreate, nil, asking(`{"title":"Rust 2026","note":""}`, "title"))
 	step, ok := errors.AsType[*stepValidated](err)
 	if !ok || !errors.Is(err, errPrecognitionValid) {
 		t.Fatalf("the step's validation answers %v", err)
@@ -60,7 +60,7 @@ func TestAWizardStepsAfterValidationRunsWhenItsFieldsAloneValidate(t *testing.T)
 		t.Errorf("the header is %s, not %s", header, want)
 	}
 
-	_, err = resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title", "note"), schema.OperationCreate, nil)
+	_, err = resource.validate(requestContext(), schema.OperationCreate, nil, asking(`{"title":"Rust 2026","note":""}`, "title", "note"))
 	if _, ran := errors.AsType[*stepValidated](err); ran || !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a request that validates more than the step answers %v", err)
 	}

@@ -14,7 +14,8 @@ use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
-use crate::resource::Resource;
+use crate::records::{ResourceError, UserRecords};
+use crate::resource::{Resource, ResourceIdentity};
 use crate::theme::Preset;
 use crate::{PanelUser, i18n, schema, tenancy};
 
@@ -140,9 +141,31 @@ impl<U> AnyPanel<U> {
         self.tenancy.model().map(|(model, _)| model)
     }
 
-    /// The panel's resources, its plugins' among them, in the order they registered.
-    pub fn resources(&self) -> impl Iterator<Item = &dyn Resource<U>> {
-        self.resources.iter().map(|resource| &**resource)
+    /// Who each of the panel's resources is, its plugins' among them, in the order they registered.
+    pub fn resources(&self) -> impl Iterator<Item = &dyn ResourceIdentity<U>> {
+        self.resources.iter().map(|resource| resource.identity())
+    }
+
+    /// The records of the resource at `path` as `user` reaches them: its slug, such as `orders`, or
+    /// `orders/12/items` for a nested resource's, those of one order. A resource that tenants own has
+    /// the records of the request's tenant, and none outside one.
+    ///
+    /// # Errors
+    ///
+    /// [`NotFound`](ResourceError::NotFound) when the panel has no resource there or the user doesn't
+    /// reach its parent record.
+    pub async fn records<'a>(&'a self, user: &'a U, path: &str) -> Result<UserRecords<'a, U>, ResourceError>
+    where
+        U: PanelUser,
+    {
+        let resource = match self.find_at(path) {
+            Ok(resource) => Arc::clone(resource),
+            Err(_) => {
+                let (parent, key, slug) = crate::page::parse_record_page_path(path).ok_or(ResourceError::NotFound)?;
+                self.nested_at(user, self.find_at(parent)?, &key, slug).await?
+            }
+        };
+        Ok(UserRecords::open(self, user, resource))
     }
 
     /// Whether the panel registered the resource `R`.
@@ -387,6 +410,10 @@ impl<U: PanelUser> AnyPanel<U> {
             Some(cluster) => format!("{cluster}/{slug}"),
             None => slug.to_owned(),
         };
+        self.find_at(&path)
+    }
+
+    fn find_at(&self, path: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         let resource = self
             .resources
             .iter()
@@ -418,13 +445,22 @@ impl<U: PanelUser> AnyPanel<U> {
             return Ok(Arc::clone(resource));
         }
         let (parent, key, slug) = crate::page::parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
-        let parent = self.find(parent)?;
+        self.nested_at(user, self.find(parent)?, &key, slug).await
+    }
+
+    async fn nested_at(
+        &self,
+        user: &U,
+        parent: &Arc<dyn Resource<U>>,
+        key: &str,
+        slug: &str,
+    ) -> laravel::Result<Arc<dyn Resource<U>>> {
         let nested = self.find_nested(&**parent, slug).ok_or_else(|| laravel::abort(404))?;
         let owner = parent
             .authorization()
-            .owner(user, crate::ResourcePage::View(&key))
+            .owner(user, crate::ResourcePage::View(key))
             .await?;
-        self.nest(&**parent, &key, nested, owner)
+        self.nest(&**parent, key, nested, owner)
     }
 
     // The resource that the list at `path` shows, with its lens in place for the path of one. What isn't the list's,
@@ -500,7 +536,7 @@ impl<U: PanelUser> AnyPanel<U> {
             .flat_map(|(_, field)| field.related_models())
             .collect();
         resource
-            .identity()
+            .schema()
             .relationships()
             .into_iter()
             .chain(morph_models(resource))
@@ -514,7 +550,7 @@ impl<U: PanelUser> AnyPanel<U> {
 
     pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         resource
-            .identity()
+            .schema()
             .entry_relations()
             .into_iter()
             .filter_map(|(relation, model)| {

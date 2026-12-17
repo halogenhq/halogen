@@ -12,9 +12,10 @@
 //!   single lookup and a revocation holds at the next call. An access token lives an hour and is
 //!   bound to the panel's MCP URL, the RFC 8707 `resource` that every request names.
 //! - **Consent:** the panel's consent page, where the user may untick scopes and narrow them to some
-//!   resources. A consent is kept per user and client, so a client asks again only for a scope it
-//!   didn't have, and the account page revokes it with the client's tokens. An identity provider's
-//!   grant keeps a consent marked with its issuer, which the account page lists and revokes alike.
+//!   resources and tenants. A consent is kept per user and client, so a client asks again only for a
+//!   scope it didn't have, and the account page revokes it with the client's tokens. An identity
+//!   provider's grant keeps a consent marked with its issuer, which the account page lists and
+//!   revokes alike.
 //! - **Revocations hold:** every token stands on a consent. A token is stored first and then checked
 //!   against its consent, which a revocation deletes before it revokes the tokens, and a refresh
 //!   token rotates in one transaction, so that no token issued while a user revokes a client, or
@@ -289,16 +290,24 @@ impl<U: Authenticatable> Oauth<U> {
         resource: &str,
     ) -> Result<TokenResponse, OauthError> {
         let earlier = self.store.consent(user, &client.id).await.map_err(server_error)?;
-        if earlier.is_none_or(|earlier| earlier.issuer.is_some()) {
-            let consent = Consent {
-                grant: grant.clone(),
-                issuer: Some(issuer.to_owned()),
-            };
-            self.store
-                .save_consent(user, &client.id, consent)
-                .await
-                .map_err(server_error)?;
-        }
+        let grant = match earlier {
+            // The tenants that the user limited the client to hold, whoever grants it access.
+            Some(Consent {
+                grant: own,
+                issuer: None,
+            }) => grant.where_allowed(&own),
+            _ => {
+                let consent = Consent {
+                    grant: grant.clone(),
+                    issuer: Some(issuer.to_owned()),
+                };
+                self.store
+                    .save_consent(user, &client.id, consent)
+                    .await
+                    .map_err(server_error)?;
+                grant
+            }
+        };
         let (row, response) = mint(client, grant, resource, true).map_err(server_error)?;
         let token = self.store.create_token(user, row).await.map_err(server_error)?;
         self.held(user, client, &token, response).await
@@ -311,17 +320,14 @@ impl<U: Authenticatable> Oauth<U> {
         token: &OauthToken,
         response: TokenResponse,
     ) -> Result<TokenResponse, OauthError> {
-        if self
-            .store
-            .consent(user, &client.id)
-            .await
-            .map_err(server_error)?
-            .is_some()
-        {
+        let consent = self.store.consent(user, &client.id).await.map_err(server_error)?;
+        if consent.is_some_and(|consent| token.grant.reaches_no_further(&consent.grant)) {
             return Ok(response);
         }
         self.store.revoke_token(&token.id).await.map_err(server_error)?;
-        Err(OauthError::invalid_grant("the user revoked the client's access"))
+        Err(OauthError::invalid_grant(
+            "the user revoked the client's access or limited it further",
+        ))
     }
 
     pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
@@ -391,23 +397,26 @@ impl<U: Authenticatable> Oauth<U> {
                 .await;
             }
             Some(earlier) => {
-                let added: Grant = grant
-                    .scopes()
-                    .filter(|scope| !Grant::from_iter([(*scope).clone()]).is_within(&earlier))
-                    .cloned()
-                    .collect();
-                if added.is_empty() {
+                let consent = grant.over(&earlier);
+                if consent == earlier {
                     return Ok(());
                 }
-                let merged: Grant = earlier.scopes().chain(added.scopes()).cloned().collect();
-                self.store.save_consent(user, &client.id, own(merged)).await?;
-                events::dispatch_security(AiScopeElevated {
-                    panel: panel(),
-                    actor,
-                    client: client.client_id.clone(),
-                    added,
-                })
-                .await;
+                let is_limited_further = !earlier.reaches_no_further(&consent);
+                self.store.save_consent(user, &client.id, own(consent)).await?;
+                // The tokens that the client holds already reach the tenants that the user just took from it.
+                if is_limited_further {
+                    self.store.revoke_tokens(user, &client.id).await?;
+                }
+                let added = grant.beyond(&earlier);
+                if !added.is_empty() {
+                    events::dispatch_security(AiScopeElevated {
+                        panel: panel(),
+                        actor,
+                        client: client.client_id.clone(),
+                        added,
+                    })
+                    .await;
+                }
             }
         }
         Ok(())
@@ -512,7 +521,7 @@ impl<U: Authenticatable> Oauth<U> {
                 "the resource isn't the refresh token's",
             ));
         }
-        let grant = match scope {
+        let grant = match scope.map(|scope| scope.where_allowed(&token.grant)) {
             Some(scope) if !scope.is_within(&token.grant) => {
                 return Err(OauthError::new("invalid_scope", "a refresh can't widen the grant"));
             }

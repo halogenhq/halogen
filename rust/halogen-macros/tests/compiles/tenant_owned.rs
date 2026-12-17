@@ -1,8 +1,9 @@
 use crate::support::User;
+use halogen::Tenant;
 use halogen::form::{Form, Select, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{Table, TextColumn};
 use halogen::tenancy::{Ownership, TenantOwnership};
-use halogen::{Resource, Tenant};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, BelongsToMany, model};
 
@@ -164,9 +165,9 @@ impl halogen::ResourceHooks for SponsorResource {
 fn each_ownership_is_declared() {
     let issues = IssueResource::new();
     assert!(
-        issues.identity().problems().is_empty(),
+        issues.schema().problems().is_empty(),
         "{:?}",
-        issues.identity().problems()
+        issues.schema().problems()
     );
     assert_eq!(
         issues.tenancy().expect("the tenancy").requires_tenant_subscription(),

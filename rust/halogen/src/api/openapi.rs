@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::problem::CONTENT_TYPE as PROBLEM;
 use crate::form::{FieldAccess, Operation as Write, fields_json_schema};
 use crate::panel::AnyPanel;
-use crate::resource::exposed::DescribedRecords;
+use crate::records::DescribedRecords;
 use crate::resource::{Exposure, Resource};
 use crate::{Panel, PanelId, PanelUser};
 

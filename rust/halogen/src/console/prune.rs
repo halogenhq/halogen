@@ -69,9 +69,9 @@ impl<U: 'static> PruneAccessTokens for Oauth<U> {
     }
 }
 
-/// A resource's [`ResourceImports::prune_imported_rows`](crate::ResourceImports::prune_imported_rows)
+/// A resource's [`ResourceImports::prune_imported_rows`](crate::resource::ResourceImports::prune_imported_rows)
 /// and its relation managers'
-/// [`ManagesRelation::prune_imported_rows`](crate::relation_manager::ManagesRelation::prune_imported_rows),
+/// [`ManagesRelation::prune_imported_rows`](crate::resource::engine::managers::ManagesRelation::prune_imported_rows),
 /// for any panel's user.
 trait PruneImportedRows: Send + Sync {
     fn prune<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()>;

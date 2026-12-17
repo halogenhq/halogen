@@ -6,13 +6,13 @@ mod configuration;
 pub(crate) mod decisions;
 mod declared;
 pub(crate) mod engine;
-pub(crate) mod exposed;
 mod exposure;
 mod lens;
 pub(crate) mod pages;
 mod record;
 pub(crate) mod select_table;
 pub(crate) mod withheld;
+mod write;
 pub(crate) mod writes;
 
 use std::any::{TypeId, type_name};
@@ -36,9 +36,9 @@ pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer,
 pub use self::capabilities::ResourceDevelopment;
 pub(crate) use self::capabilities::Sealed;
 pub use self::capabilities::{
-    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
-    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
-    ResourceTenancy, ResourceWrites, RunsOn,
+    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
+    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
@@ -51,17 +51,13 @@ pub use self::engine::finders::reaches_nothing;
 use self::engine::query::AnyQuery;
 pub use self::engine::query::ModelQuery;
 use self::engine::viewer::ErasedUser;
-#[cfg(feature = "dev-mcp")]
-pub(crate) use self::exposed::without_required;
-pub use self::exposed::{
-    ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
-    withheld_title,
-};
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
 pub(crate) use self::lens::{LENSES, lens_items, lens_path};
 pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::record::{ErasedRecord, RecordFn};
+pub use self::write::Write;
+pub(crate) use self::write::WriteKind;
 use crate::Notification;
 use crate::ResourcePage;
 use crate::action::ActionBadges;
@@ -78,7 +74,7 @@ use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, read_filter_key};
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A nested resource's parent record, which [`Resource::nest`] binds the resource to.
+/// A nested resource's parent record, which [`ResourceCapabilities::nest`] binds the resource to.
 pub struct ParentRecord {
     /// The parent record, which its resource found in the user's query scope and authorized.
     pub record: ErasedRecord<'static>,
@@ -590,9 +586,8 @@ mod sealed {
     pub trait Sealed {}
 }
 
-/// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
-/// the policy allows them.
-pub type Abilities = Vec<&'static str>;
+/// What the policy lets a user do to a record, among the abilities that a page shows.
+pub type Abilities = Vec<schema::props::RecordAbility>;
 
 // The fixtures' queries are the clauses that the closures add to them.
 #[cfg(test)]
@@ -618,7 +613,7 @@ pub struct Narrowing {
     keys: Option<Vec<String>>,
     withheld: Vec<&'static str>,
     max_per_page: Option<u64>,
-    interface: Option<exposed::Interface>,
+    interface: Option<crate::records::Interface>,
     client_summaries: bool,
     choices: Option<Choices>,
 }
@@ -692,7 +687,11 @@ impl Narrowing {
         }
     }
 
-    pub(crate) fn of_client(interface: exposed::Interface, withheld: Vec<&'static str>, max_per_page: u64) -> Self {
+    pub(crate) fn of_client(
+        interface: crate::records::Interface,
+        withheld: Vec<&'static str>,
+        max_per_page: u64,
+    ) -> Self {
         Self {
             withheld,
             max_per_page: Some(max_per_page),
@@ -704,7 +703,7 @@ impl Narrowing {
     /// Whether page links carry the request's query. HTTP API clients follow the links, while
     /// the panel keeps its own query and MCP carries it in an encrypted cursor.
     pub fn should_keep_query_string(&self) -> bool {
-        self.interface == Some(exposed::Interface::Api)
+        self.interface == Some(crate::records::Interface::Api)
     }
 
     /// The page size that the list reads of the table's `size`: at most the client's most.
@@ -1118,7 +1117,7 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 
 /// A table's search, sort, group, filters, tab and page, read from a query string such as
 /// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.
@@ -1191,8 +1190,7 @@ impl TableQuery {
 
     /// The query of the table under `namespace` in `query`, such as a relation manager's
     /// `?posts[search]=ann&posts[page]=2&posts[filter][status][]=draft` under `posts`, which keeps
-    /// the state of several tables on one page apart (see
-    /// [`scoped_query`](crate::relation_manager::scoped_query)).
+    /// the state of several tables on one page apart.
     pub fn parse_in(query: &str, namespace: &str) -> Self {
         Self::parse(&scoped_query(query, namespace))
     }

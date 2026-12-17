@@ -2,10 +2,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key, ToolError, truncated};
+use super::{Answer, Key, Refusal, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::resource::exposed::Updated;
+use crate::records::ResourceError;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -22,7 +22,7 @@ pub(super) struct Arguments {
     values: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments {
         resource: slug,
         parent,
@@ -30,13 +30,13 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
         version,
         values,
     } = arguments;
-    let resource = call.resource(&slug, parent, Operation::Update).await?;
-    match call
-        .exposed(&*resource)
-        .update(&key.into_text(), version, values)
-        .await?
-    {
-        Updated::Saved(saved) => Ok(Answer {
+    let resource = toolbox.resource(&slug, parent, Operation::Update).await?;
+    let updated = toolbox
+        .records(&*resource)
+        .update(&key.into_text(), Some(version), values)
+        .await;
+    match updated {
+        Ok(saved) => Ok(Answer {
             about: format!("the record of `{slug}` that was saved"),
             value: super::payload(super::Saved {
                 resource: slug,
@@ -44,8 +44,10 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
                 title: saved.title,
             }),
         }),
-        Updated::Stale { values, version } => {
-            let current: Map<String, Value> = values
+        Err(ResourceError::Stale(stale)) => {
+            let current: Map<String, Value> = stale
+                .values
+                .unwrap_or_default()
                 .into_iter()
                 .map(|(name, value)| (name, truncated(value)))
                 .collect();
@@ -55,8 +57,9 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
                  values, then update it again with its current version if the change still holds.",
             )
             .with("current", Value::Object(current))
-            .with("version", version)
+            .with("version", stale.version.unwrap_or_default())
             .into())
         }
+        Err(error) => Err(error.into()),
     }
 }

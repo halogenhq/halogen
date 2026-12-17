@@ -148,7 +148,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 #[laravel::test]
 async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    use halogen::Resource;
+    use halogen::records::{RecordSelection, RunResult, RunTarget};
     use laravel::model::Deleted;
 
     let editor = staff(Role::Editor).await?;
@@ -190,10 +190,16 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .halogen::<User>()
         .tenant(&forge)
         .scope(async || {
-            PostResource::new()
-                .actions()
-                .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new())
-                .await
+            let panel = halogen::panel::<User>().await?;
+            let selected = RunTarget::Records {
+                selection: RecordSelection::Keys(keys),
+                versions: Default::default(),
+            };
+            let posts = panel.records(&editor, "posts").await?;
+            match posts.run("delete", selected, Map::new()).await? {
+                RunResult::Outcome(outcome) => Ok(outcome),
+                other => panic!("a bulk action answers for each record: {other:?}"),
+            }
         })
         .await?;
     assert_eq!(

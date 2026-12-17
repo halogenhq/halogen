@@ -71,6 +71,7 @@ pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged,
 pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
+pub use crate::resource::TableQuery;
 pub use crate::schema::{
     Alignment, CardRole, ColumnManagerLayout, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight,
     IconSize, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,

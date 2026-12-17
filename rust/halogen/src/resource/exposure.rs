@@ -17,8 +17,8 @@ type Values = Map<String, Value>;
 /// fields kept out of every answer. A call is checked against it before the credential's grant and
 /// the user's policies (see [`ai::can`](crate::ai::can)), so it never widens what a user may do.
 ///
-/// [`ResourceSchema::ai_access`](crate::ResourceSchema::ai_access) and
-/// [`ResourceSchema::api_access`](crate::ResourceSchema::api_access) hand it out.
+/// [`ResourceSchema::ai_access`](crate::resource::ResourceSchema::ai_access) and
+/// [`ResourceSchema::api_access`](crate::resource::ResourceSchema::api_access) hand it out.
 #[derive(Clone)]
 pub struct Exposure {
     pub(crate) reads: bool,
@@ -32,6 +32,8 @@ pub struct Exposure {
     pub(crate) description: Option<String>,
     pub(crate) representation: Option<Representation>,
     pub(crate) input: Option<InputMapping>,
+    // Everything that the resource has is open, as it is to the application's own code.
+    pub(crate) is_whole: bool,
 }
 
 impl Default for Exposure {
@@ -54,7 +56,18 @@ impl Exposure {
             description: None,
             representation: None,
             input: None,
+            is_whole: false,
         }
+    }
+
+    pub(crate) const fn whole() -> Self {
+        let mut exposure = Self::none();
+        exposure.is_whole = true;
+        exposure.reads = true;
+        exposure.creates = true;
+        exposure.updates = true;
+        exposure.deletes = true;
+        exposure
     }
 
     pub(crate) const fn read() -> Self {

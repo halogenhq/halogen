@@ -1,11 +1,11 @@
 package validate
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -246,13 +246,10 @@ func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
 
 // Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
 func validateItem(ctx context.Context, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
-	values = cleaned(ctx, kind.Inputs, values, operation)
+	values = maps.Clone(values)
+	clean(ctx, kind.Inputs, values, operation)
 	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, access)
-	r, err := bodyOf(ctx, values)
-	if err != nil {
-		return bind.Item{}, nil, err
-	}
-	checked, failed := Form{Inputs: kind.Inputs, Operation: operation}.bound(r, values, states, nil, Precognition{})
+	checked, failed := Form{Inputs: kind.Inputs, Operation: operation}.bound(ctx, values, values, states, nil, Precognition{})
 	item := bind.Item{Kind: kind, Wire: checked.Wire, Written: checked.Written}
 	if failed == nil {
 		return item, nil, nil
@@ -263,37 +260,6 @@ func validateItem(ctx context.Context, kind *bind.ItemKind, values map[string]an
 	}
 
 	return item, invalid.Fields, nil
-}
-
-// The framework binds a request's body alone.
-func bodyOf(ctx context.Context, values map[string]any) (*web.Request, error) {
-	body, err := json.Marshal(values)
-	if err != nil {
-		return nil, err
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-
-	// The context of web.NewRequest carries a bare kernel's services, which would shadow the application's.
-	return web.NewRequest(request).WithContext(ctx), nil
-}
-
-func cleaned(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) map[string]any {
-	clean := make(map[string]any, len(values))
-	for column, value := range values {
-		clean[column] = value
-	}
-	for _, input := range inputs {
-		value, sent := clean[input.Field.Column]
-		if sent && input.Clean != nil && input.Writes(operation) {
-			clean[input.Field.Column] = input.Clean(ctx, value)
-		}
-	}
-
-	return clean
 }
 
 // A true, or any other value that isn't empty, that an earlier item of the same kind holds is an error on the later one.

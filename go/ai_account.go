@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -75,11 +76,13 @@ func (r *resource) isOfUsers() bool {
 type tokenOffer struct {
 	scopes    []ai.Scope
 	resources []schema.AIResourceOption
+	// The user's, or nil in a panel without tenants.
+	tenants   []tenant.Current
 	lifetimes []int
 }
 
-func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
-	offer, err := p.aiOffer(ctx, p.ai.api != nil)
+func (p *panel) tokenOffer(ctx context.Context, tenants []tenant.Current) (tokenOffer, error) {
+	offer, err := p.aiOffer(ctx, tenants, p.ai.api != nil)
 	if err != nil {
 		return tokenOffer{}, err
 	}
@@ -90,11 +93,16 @@ func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
 
 // A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
 func (p *panel) clientOffer(ctx context.Context) (tokenOffer, error) {
-	return p.aiOffer(ctx, false)
+	tenants, err := p.tenantsOf(ctx, p.users.Current(ctx))
+	if err != nil {
+		return tokenOffer{}, err
+	}
+
+	return p.aiOffer(ctx, tenants, false)
 }
 
-func (p *panel) aiOffer(ctx context.Context, withAPI bool) (tokenOffer, error) {
-	offer := tokenOffer{resources: []schema.AIResourceOption{}}
+func (p *panel) aiOffer(ctx context.Context, tenants []tenant.Current, withAPI bool) (tokenOffer, error) {
+	offer := tokenOffer{resources: []schema.AIResourceOption{}, tenants: tenants}
 	offered := map[ai.Scope]bool{}
 	for _, resource := range p.resources {
 		exposures := p.openExposures(resource, withAPI)
@@ -144,6 +152,54 @@ func (p *panel) aiOffer(ctx context.Context, withAPI bool) (tokenOffer, error) {
 	return offer, nil
 }
 
+func (p *panel) tenantsOf(ctx context.Context, user auth.Authenticatable) ([]tenant.Current, error) {
+	if p.tenancy == nil {
+		return nil, nil
+	}
+
+	return p.tenancy.memberships(ctx, user)
+}
+
+func (o tokenOffer) tenantOptions() []schema.AITenantOption {
+	if o.tenants == nil {
+		return nil
+	}
+	options := make([]schema.AITenantOption, len(o.tenants))
+	for i, offered := range o.tenants {
+		options[i] = schema.AITenantOption{Value: tenant.KeyText(offered.Key), Label: offered.Name}
+	}
+
+	return options
+}
+
+// The IDs of those of the user's tenants whose keys are keys.
+func (o tokenOffer) tenantIDs(keys []string) []string {
+	ids := []string{}
+	for _, offered := range o.tenants {
+		if slices.Contains(keys, tenant.KeyText(offered.Key)) {
+			ids = append(ids, offered.ID())
+		}
+	}
+
+	return ids
+}
+
+// The keys of the tenants that the user let the client work in before, or nil for wherever they work.
+func (o tokenOffer) selectedTenants(consent ai.Grant) []string {
+	allowed, limited := consent.Tenants()
+	if !limited {
+		return nil
+	}
+	selected := []string{}
+	for _, offered := range o.tenants {
+		if slices.Contains(allowed, offered.ID()) {
+			selected = append(selected, tenant.KeyText(offered.Key))
+		}
+	}
+
+	return selected
+}
+
 // What the resource opens to the MCP server, and to the HTTP API with withAPI, that the panel serves.
 func (p *panel) openExposures(resource *resource, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
@@ -174,11 +230,18 @@ func (o tokenOffer) grant(asked newAccessToken) (grant ai.Grant, field, refusal 
 			return ai.Grant{}, "resources", "ai.tokens.invalid_resources"
 		}
 	}
+	tenants := o.tenantIDs(asked.Tenants)
+	if len(tenants) != len(slices.Compact(slices.Sorted(slices.Values(asked.Tenants)))) {
+		return ai.Grant{}, "tenants", "ai.tokens.invalid_tenants"
+	}
 	if !slices.Contains(o.lifetimes, asked.ExpiresInDays) {
 		return ai.Grant{}, "expiresInDays", "ai.tokens.invalid_expiry"
 	}
 	if grant = ai.NewGrant(scopes...); len(asked.Resources) > 0 {
 		grant = grant.Only(asked.Resources...)
+	}
+	if len(tenants) > 0 {
+		grant = grant.OnlyTenantIDs(tenants...)
 	}
 
 	return grant, "", ""
@@ -188,6 +251,7 @@ func (o tokenOffer) options(confirmURL string) *schema.NewAccessTokenOptions {
 	const usual = 30
 	options := &schema.NewAccessTokenOptions{
 		ConfirmURL: confirmURL, ExpiresInDays: o.lifetimes, Resources: o.resources, Scopes: scopeNames(o.scopes),
+		Tenants: o.tenantOptions(),
 	}
 	if slices.Contains(o.lifetimes, usual) {
 		options.DefaultExpiresInDays = usual
@@ -225,17 +289,22 @@ func scopeNames(scopes []ai.Scope) []string {
 
 // The tokens and the clients of user. record is the path of their View page, which an admin reads, and empty on the
 // user's own page.
-func (p *panel) aiAccess(ctx context.Context, user, record string) (*schema.AIAccessState, error) {
+func (p *panel) aiAccess(ctx context.Context, user auth.Authenticatable, record string) (*schema.AIAccessState, error) {
+	tenants, err := p.tenantsOf(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	id := user.AuthIdentifier()
 	state := &schema.AIAccessState{
 		IsOwn: record == "", MCPURL: p.tokenMCPURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
 	}
 	if p.ai.tokens != nil {
-		tokens, err := p.ai.tokens.List(ctx, user)
+		tokens, err := p.ai.tokens.List(ctx, id)
 		if err != nil {
 			return nil, err
 		}
 		for _, token := range tokens {
-			state.Tokens = append(state.Tokens, p.accessTokenItem(ctx, token))
+			state.Tokens = append(state.Tokens, p.accessTokenItem(ctx, token, tenants))
 		}
 		location, err := p.urlHere(ctx, record+accessTokensPath)
 		if err != nil {
@@ -243,7 +312,7 @@ func (p *panel) aiAccess(ctx context.Context, user, record string) (*schema.AIAc
 		}
 		state.TokensURL = &location
 		if state.IsOwn {
-			offer, err := p.tokenOffer(ctx)
+			offer, err := p.tokenOffer(ctx, tenants)
 			if err != nil {
 				return nil, err
 			}
@@ -251,12 +320,12 @@ func (p *panel) aiAccess(ctx context.Context, user, record string) (*schema.AIAc
 		}
 	}
 	if p.ai.oauth != nil {
-		connections, err := p.ai.oauth.Connections(ctx, user)
+		connections, err := p.ai.oauth.Connections(ctx, id)
 		if err != nil {
 			return nil, err
 		}
 		for _, connection := range connections {
-			state.Clients = append(state.Clients, p.aiClientItem(ctx, connection))
+			state.Clients = append(state.Clients, p.aiClientItem(ctx, connection, tenants))
 		}
 		location, err := p.urlHere(ctx, record+aiClientsPath)
 		if err != nil {
@@ -281,9 +350,9 @@ func instant(at time.Time) string {
 	return at.UTC().Format(time.RFC3339Nano)
 }
 
-func (p *panel) accessTokenItem(ctx context.Context, token ai.AccessToken) schema.AccessTokenItem {
+func (p *panel) accessTokenItem(ctx context.Context, token ai.AccessToken, tenants []tenant.Current) schema.AccessTokenItem {
 	item := schema.AccessTokenItem{
-		ID: token.ID, Name: token.Name, Grant: p.grantSummary(ctx, token.Grant),
+		ID: token.ID, Name: token.Name, Grant: p.grantSummary(ctx, token.Grant, tenants),
 		CreatedAt: instant(token.CreatedAt), ExpiresAt: instant(token.ExpiresAt), IsExpired: !token.ExpiresAt.After(date.Now(ctx)),
 	}
 	if token.LastUsedAt != nil {
@@ -293,10 +362,10 @@ func (p *panel) accessTokenItem(ctx context.Context, token ai.AccessToken) schem
 	return item
 }
 
-func (p *panel) aiClientItem(ctx context.Context, connection oauth.Connection) schema.AIClientItem {
+func (p *panel) aiClientItem(ctx context.Context, connection oauth.Connection, tenants []tenant.Current) schema.AIClientItem {
 	item := schema.AIClientItem{
 		ID: connection.ID, Name: connection.Name, LogoURL: connection.LogoURI,
-		Grant: p.grantSummary(ctx, connection.Grant), ConnectedAt: instant(connection.ConnectedAt),
+		Grant: p.grantSummary(ctx, connection.Grant, tenants), ConnectedAt: instant(connection.ConnectedAt),
 	}
 	if connection.Issuer != "" {
 		item.Issuer = &connection.Issuer
@@ -308,8 +377,8 @@ func (p *panel) aiClientItem(ctx context.Context, connection oauth.Connection) s
 	return item
 }
 
-// A resource that the panel lacks keeps its slug.
-func (p *panel) grantSummary(ctx context.Context, grant ai.Grant) schema.AIGrantSummary {
+// A resource that the panel lacks keeps its slug, and a tenant that the user left its key.
+func (p *panel) grantSummary(ctx context.Context, grant ai.Grant, tenants []tenant.Current) schema.AIGrantSummary {
 	var scopes []ai.Scope
 	var slugs []string
 	everywhere := false
@@ -319,6 +388,9 @@ func (p *panel) grantSummary(ctx context.Context, grant ai.Grant) schema.AIGrant
 		everywhere = everywhere || granted.Resource == ""
 	}
 	summary := schema.AIGrantSummary{Scopes: scopeNames(slices.DeleteFunc(ai.Scopes(), func(scope ai.Scope) bool { return !slices.Contains(scopes, scope) }))}
+	if ids, limited := grant.Tenants(); limited {
+		summary.Tenants = tenantNames(ids, tenants)
+	}
 	if everywhere {
 		return summary
 	}
@@ -336,6 +408,22 @@ func (p *panel) grantSummary(ctx context.Context, grant ai.Grant) schema.AIGrant
 	return summary
 }
 
+// In the order of the user's tenants.
+func tenantNames(ids []string, tenants []tenant.Current) []string {
+	names := []string{}
+	for _, current := range tenants {
+		if i := slices.Index(ids, current.ID()); i >= 0 {
+			names, ids = append(names, current.Name), slices.Delete(slices.Clone(ids), i, i+1)
+		}
+	}
+	for _, left := range ids {
+		_, key, _ := strings.Cut(left, ":")
+		names = append(names, key)
+	}
+
+	return names
+}
+
 // The prop of a page whose form places form.NewAIAccess where the user sees it.
 func (p *panel) pageAIAccess(r *web.Request, form schema.Form) (*inertia.Prop, error) {
 	if !p.keepsAIAccess() {
@@ -346,7 +434,7 @@ func (p *panel) pageAIAccess(r *web.Request, form schema.Form) (*inertia.Prop, e
 		return nil, err
 	}
 
-	return inertia.Lazy(func(context.Context) (*schema.AIAccessState, error) { return p.aiAccess(r, auth.ID(r), "") }), nil
+	return inertia.Lazy(func(context.Context) (*schema.AIAccessState, error) { return p.aiAccess(r, p.users.Current(r), "") }), nil
 }
 
 // The prop of a user's View page, null for a viewer whom the policy's RevokeAIAccess refuses.
@@ -365,7 +453,7 @@ func (pg *resourcePages) aiAccessProp(r *web.Request, record any) *inertia.Prop 
 			return nil, err
 		}
 
-		return pg.panel.aiAccess(r, memberID(record), "/"+pg.resource.labels.Slug+"/"+url.PathEscape(key))
+		return pg.panel.aiAccess(r, record.(auth.Authenticatable), "/"+pg.resource.labels.Slug+"/"+url.PathEscape(key))
 	})
 }
 
@@ -386,6 +474,7 @@ type newAccessToken struct {
 	Name          string   `json:"name"`
 	Scopes        []string `json:"scopes"`
 	Resources     []string `json:"resources"`
+	Tenants       []string `json:"tenants"`
 	ExpiresInDays int      `json:"expiresInDays"`
 }
 
@@ -396,7 +485,11 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&asked, rule.Field(&asked.Name, rule.Required, rule.Max(255))); err != nil {
 		return web.Fail(err)
 	}
-	offer, err := p.tokenOffer(r)
+	tenants, err := p.tenantsOf(r, p.users.Current(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	offer, err := p.tokenOffer(r, tenants)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -417,7 +510,7 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	p.dispatchAI(r, ai.AccessTokenCreated{Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt})
 
 	return web.JSON(schema.CreatedAccessToken{
-		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken), MCPURL: p.tokenMCPURL(r),
+		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken, tenants), MCPURL: p.tokenMCPURL(r),
 	}).WithHeader("Cache-Control", "no-store")
 }
 

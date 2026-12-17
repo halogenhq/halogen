@@ -4,14 +4,15 @@
 
 use std::sync::Mutex;
 
+use halogen::action::{PageAction, PageActions};
 use halogen::activity_log::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity};
 use halogen::events::PageSaved;
 use halogen::form::{Form, TextInput};
 use halogen::store::ActivityLogStore;
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::{ActionResult, Input, Panel, any_user};
-use laravel::auth::policy;
+use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, any_user};
+use laravel::auth::{Access, policy};
 use laravel::event;
 use laravel::inertia::ScrollMetadata;
 use laravel::testing::prelude::*;
@@ -75,15 +76,38 @@ impl halogen::Page for SettingsPage {
     }
 }
 
-/// A page that only the editors open.
+/// A page that only the editors open, which recounts its budget from its header.
 #[halogen::page(policy = DeskPolicy::view_budget, user = User)]
 impl halogen::Page for BudgetPage {
     fn components(form: Form<Desk>) -> Form<Desk> {
         desk(form)
     }
 
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+        actions.add::<Recount>()
+    }
+
     async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
         Ok(ActionResult::none())
+    }
+}
+
+#[derive(Action)]
+pub struct Recount;
+
+impl PageAction<BudgetPage> for Recount {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.label("Recount the budget")
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Recounted."))
     }
 }
 
@@ -266,6 +290,42 @@ async fn a_reader_of_the_log_sees_what_the_page_shows_them(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn a_run_of_a_pages_action_shows_to_whom_the_page_opens(app: Application) {
+    app.post("/admin/budget/actions/recount")
+        .json(json!({}))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    let runs = |reader: &User| {
+        let app = &app;
+        let reader = reader.clone();
+        async move {
+            let activity = app.get("/admin/activity").acting_as(&reader).await.assert_halogen();
+            let rows = activity
+                .prop("records.data")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            rows.into_iter()
+                .filter(|row| row["entry"]["event"] == "recount")
+                .map(|row| {
+                    (
+                        row["label"].clone(),
+                        row["resource"].clone(),
+                        row["entry"]["kind"].clone(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(
+        runs(&EDITOR).await,
+        [(json!("Recount the budget"), json!("budget"), json!("action"))]
+    );
+    assert!(runs(&WRITER).await.is_empty());
+}
+
+#[laravel::test(app = create)]
 async fn a_users_profile_keeps_its_changes_from_the_others(app: Application) {
     save(&app, "account").await;
     assert_eq!(
@@ -290,10 +350,10 @@ async fn a_page_without_activity_log_dispatches_its_event_and_records_nothing(ap
 }
 
 #[test]
-fn the_boot_refuses_to_leave_a_page_that_saves_nothing_out_of_the_log() {
+fn the_boot_refuses_to_leave_a_page_that_does_nothing_out_of_the_log() {
     let report = boot_report(&panel().page::<AboutPage>());
     assert!(
-        report.contains("has no `submit`, so the activity log records none of its saves"),
+        report.contains("has no `submit` and no header actions, so the activity log records nothing of it"),
         "{report}"
     );
 }

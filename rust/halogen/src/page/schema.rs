@@ -17,7 +17,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, Write, WriteKind};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{Admin, PanelId};
@@ -85,8 +85,8 @@ pub trait Page: PanelPage {
     const HAS_DISCUSSIONS: bool = false;
 
     /// Whether the panel's activity log records the page's saves, with the fields that each changed,
-    /// unless `#[halogen::page(.., without_activity_log)]` leaves them out (see
-    /// [`crate::activity_log`]).
+    /// and the runs of its header actions, unless `#[halogen::page(.., without_activity_log)]` leaves
+    /// them out (see [`crate::activity_log`]).
     const HAS_ACTIVITY_LOG: bool = true;
 
     /// How wide the page's content is at most, as in `max_content_width = Width::Full` on
@@ -315,9 +315,10 @@ impl<P: Page> Registered<P> {
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
-        if !P::HAS_SUBMIT && !P::HAS_ACTIVITY_LOG {
+        if !P::HAS_SUBMIT && !P::HAS_ACTIVITY_LOG && self.actions.is_empty() {
             problems.push(format!(
-                "{name} has no `submit`, so the activity log records none of its saves: remove its `without_activity_log`"
+                "{name} has no `submit` and no header actions, so the activity log records nothing of it: remove its \
+                 `without_activity_log`"
             ));
         }
         if !P::HAS_SUBMIT {
@@ -408,10 +409,9 @@ impl<P: Page> Registered<P> {
             &self.form,
             operation,
             user,
-            input,
+            Write::sent(WriteKind::Form, input),
             mounted.as_ref(),
             rules,
-            &[],
             &[],
             unique_in(&self.form, None),
         )
@@ -496,7 +496,11 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn has_activity_log(&self) -> bool {
-        P::HAS_SUBMIT && P::HAS_ACTIVITY_LOG
+        P::HAS_ACTIVITY_LOG
+    }
+
+    fn has_submit(&self) -> bool {
+        P::HAS_SUBMIT
     }
 
     fn title(&self) -> String {
@@ -504,7 +508,13 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing> {
-        Box::pin(Narrowing::of_page(self.title(), &self.form, user))
+        Box::pin(Narrowing::of_page(self.title(), &self.form, self.action_labels(), user))
+    }
+
+    fn action_labels(&self) -> Vec<(String, String)> {
+        let mut labels = self.actions.labels();
+        labels.extend(crate::activity_log::timeline::form_action_labels(self.form.actions()));
+        labels
     }
 
     fn requires_tenant_subscription(&self) -> Option<bool> {

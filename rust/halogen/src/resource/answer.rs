@@ -234,7 +234,7 @@ impl PageAnswer {
         if let Some(cluster) = resource.identity().cluster() {
             self.resource.breadcrumbs.insert(0, cluster.breadcrumb(panel));
         }
-        if resource.identity().lens().is_some() {
+        if resource.navigation().lens().is_some() {
             self.resource.breadcrumbs.push(schema::Breadcrumb {
                 title: resource.navigation().navigation_label(),
                 url: Some(panel.link(&format!("/{}", resource.identity().slug()))),

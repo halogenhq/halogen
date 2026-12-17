@@ -36,7 +36,7 @@ const NAMED_REASONS: usize = 3;
 /// The records that a run of a bulk action selects: the rows that the user ticked, by route key,
 /// or every record that the list's search, filters and tab match, but the rows that the user
 /// unticked since, `{ "all": true, "except": [..] }`. Wherever a selection comes from, the table's
-/// "select all", a test or another client, it [resolves](Self::resolve) to the same keys, under
+/// "select all", a test or another client, it resolves to the same keys, under
 /// the table's [`max_selectable_records`](crate::table::Table::max_selectable_records) (D12).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
@@ -50,26 +50,10 @@ pub enum Selection {
 }
 
 impl Selection {
-    /// The route keys of the records of `resource` that the selection holds for `user`: its keys,
-    /// without repeats, or of every record that the search, filters and tab of `query` match within
-    /// the resource's scope, those that `except` doesn't name, in key order. A key of `except` that
-    /// the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never tells
-    /// whether such a record exists. `None` when the selection holds more records than the table's
-    /// `max_selectable_records`, on which no bulk action runs.
-    pub async fn resolve<U: Send + Sync + 'static>(
-        &self,
-        resource: &dyn Resource<U>,
-        user: &U,
-        query: TableQuery,
-    ) -> laravel::Result<Option<Vec<String>>> {
-        let max = resource.schema().declared().table.max_selectable_records;
-        self.resolve_up_to(resource, user, query, max).await
-    }
-
-    /// The route keys of the records that the selection holds, as [`resolve`](Self::resolve) finds
-    /// them, but under `max` rather than the table's `max_selectable_records`, as a queued run's
-    /// selection is, under [`MAX_QUEUED_RECORDS`](super::queued::MAX_QUEUED_RECORDS).
-    pub async fn resolve_up_to<U: Send + Sync + 'static>(
+    // Its keys without repeats, or of every record that `query` matches within the resource's scope but `except`'s, in key
+    // order. A key of `except` that the scope doesn't hold, or that isn't a key at all, is ignored, so that the run never
+    // tells whether such a record exists. `None` when the selection holds more than `max` records.
+    pub(crate) async fn resolve<U: Send + Sync + 'static>(
         &self,
         resource: &dyn Resource<U>,
         user: &U,
@@ -758,6 +742,14 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         self.actions()
             .find(|action| action.name() == name)
             .ok_or_else(|| laravel::abort(404))
+    }
+
+    pub(crate) fn names(&self) -> Vec<&str> {
+        self.actions().map(BulkRecordAction::name).collect()
+    }
+
+    pub(crate) fn record_less_names(&self) -> Vec<&str> {
+        self.record_less().map(RecordLessAction::name).collect()
     }
 
     /// The names of the bulk actions that `record` allows `user` to run on it.

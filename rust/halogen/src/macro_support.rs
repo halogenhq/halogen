@@ -13,18 +13,29 @@ pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
+pub use crate::activity_log::page::ActivityReach;
+pub use crate::activity_log::store::key_text;
+pub use crate::activity_log::timeline::opened_pages;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
-pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
+pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
+pub use crate::discussions::context::{DiscussionKey, RecordDiscussion};
 pub use crate::entries::infolist::InfolistSpec;
+pub use crate::export::queued::PLAN_TIMEOUT;
+pub use crate::export::spec::{Export, ExportRequest, ExportSpec};
 pub use crate::form::fields::relation::RelatedKeys;
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
+pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
+pub use crate::records::search::FoundRecord;
+pub use crate::records::shape::withheld_title;
+#[cfg(feature = "dev-mcp")]
+pub use crate::resource::ResourceDevelopment;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
@@ -46,6 +57,10 @@ pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
 pub use crate::resource::engine::links::LinkFact;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
+pub use crate::resource::engine::managers::{
+    BoundRelation, LINKED, ManagesRelation, add_join_rows, exchange_actions, join_row_problems, link_problems,
+    needs_update, option_form_problems, page_keys, related_resource, validate_join_row,
+};
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
     can_choose, link_options, linkable, offer_related, record_options, record_options_for,
@@ -64,18 +79,28 @@ pub use crate::resource::engine::writes::{
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
-    Abilities, BoxFuture, Declared, DeclaredResource, ExposedActions, ExposedSchema, FormRecord, FoundRecord,
-    IndexRecords, Labels, LensSpec, Missing, Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader,
-    PageHeaders, Policy, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceFacts,
-    ResourceParts, ResourcePolicy, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer,
-    TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses, configured_labels, decode_key,
-    edit_attributes, exposed_schema, nested_parent, parse_key, registration_slug, withheld_title,
+    Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
+    RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
+    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
+    ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
+    configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
 pub use crate::resource_url::current_url;
+pub use crate::store::hooks::{
+    DataHook, NotificationHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook,
+    StoreAdditions, StoreRegistration, UserHook, WrittenHooks,
+};
+pub use crate::store::resource::{
+    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record as delete_store_record,
+    page_url as store_page_url, row_labels, url as store_url, url_at,
+};
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::spec::TableSpec;
-pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
+pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
 use std::pin::Pin;
@@ -223,7 +248,7 @@ pub fn is_precognitive() -> bool {
 /// Stops a Precognition request before its write, with the `204` that its endpoint answers. Any
 /// other request goes on.
 pub fn stop_precognition() -> laravel::Result<()> {
-    Precognition::stop()
+    Precognition::stop(Precognition::current().as_ref())
 }
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's

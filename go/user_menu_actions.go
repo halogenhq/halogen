@@ -103,29 +103,6 @@ func (p *panel) runUserMenuAction(r *web.Request) *web.Response {
 	return p.runMenuAction(r, action, "panel|"+action.Schema.Name)
 }
 
-func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {
-	pages := &resourcePages{panel: p}
-	if err := pages.offers(r, action, nil); err != nil {
-		return web.Fail(err)
-	}
-	if answer := pages.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := pages.throttle(r, action.RateLimit, throttle); err != nil {
-		return web.Fail(err)
-	}
-	input, err := action.Prepare(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var result *bind.Result
-	err = pages.runTransaction(r, action, false, func(r *web.Request) error {
-		result, err = action.Handle(r, nil, input)
-		return err
-	})
-	if err != nil {
-		return pages.actionFailed(r, err)
-	}
-
-	return p.respond(r, result)
+func (p *panel) runMenuAction(r *web.Request, action *bind.Action, scope string) *web.Response {
+	return (&resourcePages{panel: p}).answerAlone(r, action, onPanel(scope))
 }

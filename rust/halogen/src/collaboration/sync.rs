@@ -156,7 +156,7 @@ pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     let Ok(found) = panel.resource_at(&user, &path).await else {
         return Ok(false);
     };
-    let Some(record) = found.identity().route_key_of(&user, &key).await? else {
+    let Some(record) = found.reads().route_key_of(&user, &key).await? else {
         return Ok(false);
     };
     let joined = join(&panel, &user, &path, &record, &field).await;

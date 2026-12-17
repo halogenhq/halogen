@@ -5,6 +5,8 @@ package tenant
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"go.laravel.com/log"
 )
@@ -32,6 +34,33 @@ type Current struct {
 	// which a job's context doesn't carry.
 	Record any `json:"-"`
 }
+
+// ID returns how a credential's grant names the tenant whose model is called
+// model and whose key is key, such as Publication:1. The model tells it from a
+// tenant of another panel that keeps its credentials in the same table.
+func ID(model string, key any) string {
+	_, name, qualified := strings.Cut(model, ".")
+	if !qualified {
+		name = model
+	}
+
+	return fmt.Sprintf("%s:%s", name, KeyText(key))
+}
+
+// KeyText returns key as a URL and a form write it.
+func KeyText(key any) string {
+	switch key := key.(type) {
+	case string:
+		return key
+	case []byte:
+		return string(key)
+	}
+
+	return fmt.Sprint(key)
+}
+
+// ID returns how a credential's grant names the tenant.
+func (c Current) ID() string { return ID(c.Model, c.Key) }
 
 // Routing is how the request's panel routes its tenants, so that a tenant's
 // URL is built without the panel.

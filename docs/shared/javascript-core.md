@@ -283,12 +283,14 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
 | `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |
 | `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |
+| `./database-notifications` | Run the notifications' drawer with `createDatabaseNotifications` |
 | `./discussions` | Read threads, mentions, unread state and draft keys |
 | `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for column mapping |
-| `./table` | Run a list's selection with `createSelection`, and manage its sorting, grouping, searches, pages, queries, saved views, summaries and lazy columns |
+| `./table` | Run a list's query with `createListSession`, its selection with `createSelection` and its summaries with `createAllSummaries`, and read its sorts, groups, pages, saved views, summaries and lazy columns |
+| `./action-run`, `./action-link` | Run actions with `createActionRun` and `postRun`, tell what opens a modal, read what it shows of its record with `createActionModal`, and read the action that an address names |
 | `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
 | `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
 | `./tenant-menu` | Search tenants |

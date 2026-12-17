@@ -1,19 +1,14 @@
 use std::collections::BTreeMap;
 
-use rmcp::model::CallToolResponse;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, Key, ToolError, can, has_every_action, links};
-use crate::action::version_text;
-use crate::ai::{Operation, ResourceScope, Scope, Tool};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, links};
+use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::precognition;
-use crate::mcp::confirmation::{self, Ask};
-use crate::mcp::server::Caller;
-use crate::mcp::tasks;
 use crate::panel::AnyPanel;
-use crate::resource::exposed::{ActionTarget, ClientSelection, Exposed, ExposedAction, Interface, Ran, RunOn};
+use crate::records::{ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget};
 use crate::{PanelUser, Resource};
 
 const NAMED_RECORDS: usize = 3;
@@ -75,24 +70,29 @@ pub(super) enum Output<'a> {
     Ran {
         resource: Option<&'a str>,
         action: &'a str,
-        #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+        #[schemars(with = "Vec<Map<String, Value>>")]
         outcomes: Vec<Value>,
         data: Option<Value>,
     },
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<CallToolResponse, Failure> {
+pub(super) async fn call<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     match arguments.resource.clone() {
-        Some(slug) => resource_action(call, slug, arguments).await,
-        None => panel_action(call, arguments).await,
+        Some(slug) => resource_action(toolbox, slug, arguments, approval).await,
+        None => panel_action(toolbox, arguments, approval).await,
     }
 }
 
 async fn resource_action<U: PanelUser>(
-    call: &Call<'_, U>,
+    toolbox: &Toolbox<'_, U>,
     slug: String,
     arguments: Arguments,
-) -> Result<CallToolResponse, Failure> {
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let Arguments {
         parent,
         action: name,
@@ -106,33 +106,30 @@ async fn resource_action<U: PanelUser>(
     let keys: Vec<String> = keys.into_iter().map(Key::into_text).collect();
     let run = match (selection, keys.as_slice()) {
         (Some(_), [_, ..]) => return Err(invalid("Send the records in `keys` or in `selection`, not both.")),
-        (Some(selection), []) => RunOn::Records {
+        (Some(selection), []) => RunTarget::Records {
             selection: client_selection(selection)?,
-            versions: version_texts(versions),
+            versions: without_nulls(versions),
         },
-        (None, [key]) if is_record_action(call, &slug, &name) => RunOn::Record {
+        (None, [key]) if is_record_action(toolbox.panel, &slug, &name) => RunTarget::Record {
             key: key.clone(),
-            version: version.filter(|version| !version.is_null()).as_ref().map(version_text),
+            version: version.filter(|version| !version.is_null()),
         },
-        (None, []) => RunOn::Resource,
-        (None, _) => RunOn::Records {
-            selection: ClientSelection::Keys(keys.clone()),
-            versions: version_texts(versions),
+        (None, []) => RunTarget::Resource,
+        (None, _) => RunTarget::Records {
+            selection: RecordSelection::Keys(keys.clone()),
+            versions: without_nulls(versions),
         },
     };
     let operation = match run {
-        RunOn::Records { .. } => Operation::BulkAction(&name),
+        RunTarget::Records { .. } => Operation::BulkAction(&name),
         _ => Operation::Action(&name),
     };
-    let resource = call.resource(&slug, parent, operation).await?;
-    let exposed = call.exposed(&*resource);
-    let action = exposed
-        .action(&name, &run)
-        .await
-        .map_err(|error| match error.status().as_u16() {
-            404 => unknown_action(&slug, &name, &run),
-            _ => Failure::from(error),
-        })?;
+    let resource = toolbox.resource(&slug, parent, operation).await?;
+    let records = toolbox.records(&*resource);
+    let action = records.action(&name, &run).await.map_err(|error| match error {
+        ResourceError::NotFound => unknown_action(&slug, &name, &run),
+        error => Refusal::from(error),
+    })?;
     if action.input.is_none() {
         return Err(ToolError::new(
             "unsupported",
@@ -140,26 +137,29 @@ async fn resource_action<U: PanelUser>(
         )
         .into());
     }
-    let keys = exposed.keys(&action, &run).await?;
+    let keys = records.keys(&action, &run).await?;
     require_versions(&action, &run, &keys)?;
-    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
-        exposed.check_action(&action, &run, &keys, input).await?;
-        let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
-        let ask = Ask {
-            message: message(call, &*resource, &action, &keys, &titles),
-            deep_link: links::of_run(call, &*resource, &action, &run, &keys),
-        };
-        return Err(confirmation::ask(call, Tool::RunAction, ask));
+    if action.needs_confirmation() && !approval.is_given().await? {
+        records.check_action(&action, &run, &keys, input).await?;
+        let titles = records.titles(&keys, NAMED_RECORDS).await?;
+        return Ok(Reply::Proposal(Proposal {
+            message: message(toolbox.panel, &*resource, &action, &keys, &titles),
+            deep_link: links::of_run(toolbox.panel, &*resource, &action, &run, &keys),
+        }));
     }
     let title = match &run {
-        RunOn::Record { .. } => exposed.titles(&keys, 1).await?.pop(),
+        RunTarget::Record { .. } => records.titles(&keys, 1).await?.pop(),
         _ => None,
     };
-    let ran = exposed.run_action(&action, run, keys.clone(), input).await?;
-    reply(call, Some(&slug), &action, &keys, title, ran)
+    let ran = records.run_action(&action, run, keys.clone(), input).await?;
+    reply(Some(&slug), &action, &keys, title, ran)
 }
 
-async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<CallToolResponse, Failure> {
+async fn panel_action<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let has_records = arguments.parent.is_some()
         || !arguments.keys.is_empty()
         || arguments.selection.is_some()
@@ -172,18 +172,18 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
         ));
     }
     let name = arguments.action;
-    let opens = call.panel.mcp_settings().actions.contains(&name.as_str());
-    let open = call.panel.open_action(&name).filter(|_| opens).ok_or_else(|| {
+    let opens = toolbox.actions.contains(&name.as_str());
+    let open = toolbox.panel.open_action(&name).filter(|_| opens).ok_or_else(|| {
         ToolError::new(
             "not_found",
             format!("No action `{name}` of the admin panel is open to you: describe-resources lists those that are."),
         )
     })?;
-    if !call.has_every_action() {
-        return Err(Failure::StepUp(ResourceScope::every(Scope::Actions)));
+    if !toolbox.has_every_action() {
+        return Err(Refusal::StepUp(ResourceScope::every(Scope::Actions)));
     }
-    let user = &call.caller.ai.user;
-    let action = open.exposed(call.panel, user, &name).await?;
+    let Toolbox { panel, user, .. } = *toolbox;
+    let action = open.exposed(panel, user, &name).await?;
     if action.input.is_none() {
         return Err(ToolError::new(
             "unsupported",
@@ -198,15 +198,14 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
         )
         .into());
     }
-    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
-        precognition::check(open.run(call.panel, user, &name, arguments.input.clone())).await?;
-        let ask = Ask {
-            message: call.panel.trans("ai.proposals.run", &[("action", &action.label)]),
-            deep_link: links::of_page(call, &open, &name),
-        };
-        return Err(confirmation::ask(call, Tool::RunAction, ask));
+    if action.needs_confirmation() && !approval.is_given().await? {
+        precognition::check(open.run(panel, user, &name, arguments.input.clone())).await?;
+        return Ok(Reply::Proposal(Proposal {
+            message: panel.trans("ai.proposals.run", &[("action", &action.label)]),
+            deep_link: links::of_page(panel, &open, &name),
+        }));
     }
-    let result = open.run(call.panel, user, &name, arguments.input).await?;
+    let result = open.run(panel, user, &name, arguments.input).await?;
     if result.is_pending_download() {
         return Err(ToolError::new(
             "unsupported",
@@ -214,49 +213,44 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
         )
         .into());
     }
-    reply(call, None, &action, &[], None, Ran::Result(result))
+    reply(None, &action, &[], None, RunResult::Ran(result))
 }
 
-fn reply<U: PanelUser>(
-    call: &Call<'_, U>,
+fn reply(
     slug: Option<&str>,
     action: &ExposedAction,
     keys: &[String],
     title: Option<String>,
-    ran: Ran,
-) -> Result<CallToolResponse, Failure> {
+    ran: RunResult,
+) -> Result<Reply, Refusal> {
     let (outcomes, data) = match ran {
-        Ran::Queued { batch, label, records } => {
-            if call.round.has_tasks() {
-                let task = tasks::started(call.panel, call.caller, batch, &label)?;
-                return Ok(task.into());
-            }
-            return Ok(Answer {
+        RunResult::Queued { batch, label, records } => {
+            let answer = Answer {
                 about: format!("the queued run of `{}`", action.name),
                 value: super::payload(Output::Queued {
                     resource: slug,
                     action: &action.name,
                     queued: true,
                     run: batch.to_string(),
-                    label,
+                    label: label.clone(),
                     records,
                 }),
-            }
-            .into());
+            };
+            return Ok(Reply::Queued { batch, label, answer });
         }
-        Ran::Result(result) => {
+        RunResult::Ran(result) => {
             let outcomes = match keys {
                 [key] => vec![json!({ "key": key, "title": title, "outcome": "succeeded" })],
                 _ => Vec::new(),
             };
             (outcomes, result.data_value()?.cloned())
         }
-        Ran::Outcome(outcome) => {
+        RunResult::Outcome(outcome) => {
             let data = match &outcome.result {
                 Some(result) => result.data_value()?.cloned(),
                 None => None,
             };
-            let records = serde_json::to_value(outcome.to_schema()).map_err(|error| Failure::Internal(error.into()))?;
+            let records = serde_json::to_value(outcome.to_schema()).map_err(|error| Refusal::Internal(error.into()))?;
             let outcomes = match records {
                 Value::Array(records) => records,
                 _ => Vec::new(),
@@ -277,28 +271,25 @@ fn reply<U: PanelUser>(
 }
 
 pub(super) async fn reached<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    caller: &Caller<U>,
+    toolbox: &Toolbox<'_, U>,
     resource: &dyn Resource<U>,
 ) -> laravel::Result<Vec<ExposedAction>> {
     let exposure = Interface::Ai.exposure(resource);
     let mut allowed = Vec::new();
     for &name in exposure.actions() {
-        if can(caller, resource, Operation::Action(name)).await?.is_allowed() {
+        if toolbox.can(resource, Operation::Action(name)).await?.is_allowed() {
             allowed.push((name, false));
         }
     }
     for &name in exposure.bulk_actions() {
-        if can(caller, resource, Operation::BulkAction(name)).await?.is_allowed() {
+        if toolbox.can(resource, Operation::BulkAction(name)).await?.is_allowed() {
             allowed.push((name, true));
         }
     }
     if allowed.is_empty() {
         return Ok(Vec::new());
     }
-    let schema = Exposed::new(panel, &caller.ai.user, resource, Interface::Ai)
-        .schema()
-        .await?;
+    let schema = toolbox.records(resource).schema().await?;
     Ok(schema
         .actions
         .into_iter()
@@ -310,20 +301,16 @@ pub(super) async fn reached<U: PanelUser>(
         .collect())
 }
 
-pub(super) async fn panel_actions<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    caller: &Caller<U>,
-) -> laravel::Result<Vec<ExposedAction>> {
-    let mcp = panel.mcp_settings();
-    if mcp.actions.is_empty() || !has_every_action(caller) {
+pub(super) async fn panel_actions<U: PanelUser>(toolbox: &Toolbox<'_, U>) -> laravel::Result<Vec<ExposedAction>> {
+    if toolbox.actions.is_empty() || !toolbox.has_every_action() {
         return Ok(Vec::new());
     }
     let mut actions = Vec::new();
-    for name in &mcp.actions {
-        let Some(open) = panel.open_action(name) else {
+    for name in toolbox.actions {
+        let Some(open) = toolbox.panel.open_action(name) else {
             continue;
         };
-        match open.exposed(panel, &caller.ai.user, name).await {
+        match open.exposed(toolbox.panel, toolbox.user, name).await {
             Ok(action) => actions.push(action),
             Err(error) if error.status().is_client_error() => {}
             Err(error) => return Err(error),
@@ -332,24 +319,24 @@ pub(super) async fn panel_actions<U: PanelUser>(
     Ok(actions)
 }
 
-fn is_record_action<U: PanelUser>(call: &Call<'_, U>, slug: &str, name: &str) -> bool {
-    call.panel
-        .resources()
+fn is_record_action<U: PanelUser>(panel: &AnyPanel<U>, slug: &str, name: &str) -> bool {
+    panel
+        .resources
+        .iter()
         .find(|resource| resource.identity().slug() == slug)
         .is_some_and(|resource| {
-            let exposure = Interface::Ai.exposure(resource);
+            let exposure = Interface::Ai.exposure(&**resource);
             exposure.actions().contains(&name) || !exposure.bulk_actions().contains(&name)
         })
 }
 
 fn message<U: PanelUser>(
-    call: &Call<'_, U>,
+    panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     action: &ExposedAction,
     keys: &[String],
     titles: &[String],
 ) -> String {
-    let panel = call.panel;
     let quoted: Vec<String> = titles.iter().map(|title| format!("“{title}”")).collect();
     match (action.target, keys.len()) {
         (ActionTarget::Resource, _) | (_, 0) => panel.trans("ai.proposals.run", &[("action", &action.label)]),
@@ -365,10 +352,9 @@ fn message<U: PanelUser>(
                 }
                 _ => named,
             };
-            let labels = resource.identity().labels();
             let label = match count {
-                1 => labels.model_label.text(),
-                _ => labels.plural_model_label.text(),
+                1 => resource.identity().model_label(),
+                _ => resource.identity().plural_model_label(),
             };
             crate::i18n::replace(
                 &panel.trans_choice("ai.proposals.records", count),
@@ -378,7 +364,7 @@ fn message<U: PanelUser>(
     }
 }
 
-fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Failure> {
+fn client_selection(selection: SelectionArgument) -> Result<RecordSelection, Refusal> {
     let SelectionArgument {
         keys,
         all,
@@ -388,14 +374,14 @@ fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Fai
         except,
     } = selection;
     match (all, keys.is_empty()) {
-        (true, true) => Ok(ClientSelection::All {
+        (true, true) => Ok(RecordSelection::All {
             read,
             search,
             filters,
             except: except.into_iter().map(Key::into_text).collect(),
         }),
         (false, false) if read.is_none() && search.is_none() && filters.is_empty() && except.is_empty() => {
-            Ok(ClientSelection::Keys(keys.into_iter().map(Key::into_text).collect()))
+            Ok(RecordSelection::Keys(keys.into_iter().map(Key::into_text).collect()))
         }
         _ => Err(invalid(
             "A selection is `{ keys }`, or `{ all: true }` with an optional `search`, `filters` and `except`.",
@@ -403,25 +389,22 @@ fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Fai
     }
 }
 
-fn version_texts(versions: BTreeMap<String, Value>) -> BTreeMap<String, String> {
+fn without_nulls(mut versions: BTreeMap<String, Value>) -> BTreeMap<String, Value> {
+    versions.retain(|_, version| !version.is_null());
     versions
-        .into_iter()
-        .filter(|(_, version)| !version.is_null())
-        .map(|(key, version)| (key, version_text(&version)))
-        .collect()
 }
 
 // A run without a version would run whatever the record's version, so it is refused before the user is asked to confirm
 // it.
-fn require_versions(action: &ExposedAction, run: &RunOn, keys: &[String]) -> Result<(), Failure> {
+fn require_versions(action: &ExposedAction, run: &RunTarget, keys: &[String]) -> Result<(), Refusal> {
     if !action.requires_version {
         return Ok(());
     }
     match run {
-        RunOn::Record { version: None, .. } => Err(invalid(
+        RunTarget::Record { version: None, .. } => Err(invalid(
             "This action requires the record's `version`, as get-record gave it.",
         )),
-        RunOn::Records { versions, .. } => {
+        RunTarget::Records { versions, .. } => {
             let missing: Vec<&str> = keys
                 .iter()
                 .filter(|key| !versions.contains_key(*key))
@@ -436,15 +419,15 @@ fn require_versions(action: &ExposedAction, run: &RunOn, keys: &[String]) -> Res
                 ))),
             }
         }
-        RunOn::Record { .. } | RunOn::Resource => Ok(()),
+        RunTarget::Record { .. } | RunTarget::Resource => Ok(()),
     }
 }
 
-fn unknown_action(slug: &str, name: &str, run: &RunOn) -> Failure {
+fn unknown_action(slug: &str, name: &str, run: &RunTarget) -> Refusal {
     let what = match run {
-        RunOn::Record { .. } => "on a record",
-        RunOn::Resource => "on no record",
-        RunOn::Records { .. } => "on a selection of records",
+        RunTarget::Record { .. } => "on a record",
+        RunTarget::Resource => "on no record",
+        RunTarget::Records { .. } => "on a selection of records",
     };
     ToolError::new(
         "not_found",
@@ -455,7 +438,7 @@ fn unknown_action(slug: &str, name: &str, run: &RunOn) -> Failure {
     .into()
 }
 
-fn invalid(message: &str) -> Failure {
+fn invalid(message: &str) -> Refusal {
     ToolError::new("invalid", format!("The arguments aren't valid: {message}")).into()
 }
 
@@ -477,9 +460,9 @@ mod tests {
         }
     }
 
-    fn refusal(result: Result<(), Failure>) -> String {
+    fn refusal(result: Result<(), Refusal>) -> String {
         match result {
-            Err(Failure::Tool(error)) => error.message,
+            Err(Refusal::Tool(error)) => error.message,
             Err(_) => panic!("a tool error"),
             Ok(()) => panic!("a refusal"),
         }
@@ -488,29 +471,29 @@ mod tests {
     #[test]
     fn a_run_that_requires_versions_carries_each_record_s() {
         let action = publish(true, ActionTarget::Record);
-        let unversioned = RunOn::Record {
+        let unversioned = RunTarget::Record {
             key: "7".into(),
             version: None,
         };
         assert!(refusal(require_versions(&action, &unversioned, &["7".into()])).contains("`version`"));
-        let versioned = RunOn::Record {
+        let versioned = RunTarget::Record {
             key: "7".into(),
-            version: Some("3".into()),
+            version: Some(json!(3)),
         };
         assert!(require_versions(&action, &versioned, &["7".into()]).is_ok());
 
         let action = publish(true, ActionTarget::Records);
         let keys = ["7".to_owned(), "8".to_owned()];
-        let selection = |versions: BTreeMap<String, String>| RunOn::Records {
-            selection: ClientSelection::Keys(keys.to_vec()),
+        let selection = |versions: BTreeMap<String, Value>| RunTarget::Records {
+            selection: RecordSelection::Keys(keys.to_vec()),
             versions,
         };
-        let incomplete = selection(version_texts(BTreeMap::from([
+        let incomplete = selection(without_nulls(BTreeMap::from([
             ("7".to_owned(), json!(3)),
             ("8".to_owned(), Value::Null),
         ])));
         assert!(refusal(require_versions(&action, &incomplete, &keys)).ends_with("has none for 8."));
-        let complete = selection(BTreeMap::from([("7".into(), "3".into()), ("8".into(), "5".into())]));
+        let complete = selection(BTreeMap::from([("7".into(), json!(3)), ("8".into(), json!(5))]));
         assert!(require_versions(&action, &complete, &keys).is_ok());
 
         let action = publish(false, ActionTarget::Records);

@@ -1,3 +1,4 @@
+import { isBuiltinFilterName } from './components';
 import { isObject, sameJson } from './json';
 import { dateRange } from './date-filter';
 import type { Translator } from './i18n';
@@ -12,21 +13,9 @@ import type {
     Table,
 } from './contract.gen';
 
+export { isBuiltinFilterName } from './components';
+
 export type FilterOf<C extends BuiltinFilter['component']> = Extract<BuiltinFilter, { component: C }>;
-
-// No host's or plugin's filter takes one of these names.
-const builtinFilters: Record<BuiltinFilter['component'], true> = {
-    TernaryFilter: true,
-    TrashedFilter: true,
-    SelectFilter: true,
-    QueryFilter: true,
-    QueryBuilder: true,
-    DateFilter: true,
-};
-
-export function isBuiltinFilterName(name: string): name is BuiltinFilter['component'] {
-    return Object.hasOwn(builtinFilters, name);
-}
 
 export function isBuiltinFilter(filter: Filter): filter is BuiltinFilter {
     return isBuiltinFilterName(filter.component);

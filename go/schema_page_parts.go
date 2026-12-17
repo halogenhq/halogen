@@ -213,6 +213,9 @@ func (pg *schemaPage) formAction(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	result, err := p.runFormAction(r, action, reach, state)
+	if err == nil {
+		err = dispatchWrite(r, PageActionRan{Panel: panelOf(r), Page: pg.path(), Action: name, Actor: auth.ID(r)})
+	}
 	if err != nil {
 		// The browser reads the answer itself, and shows a failure's
 		// message as a toast.

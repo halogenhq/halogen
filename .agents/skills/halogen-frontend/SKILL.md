@@ -76,7 +76,8 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
-| `./chart`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./action-run` | The actions of a page: their modal and their runs |
+| `./chart`, `./heading`, `./record-modal`, `./action-link`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.
@@ -187,7 +188,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 In React, `usePolling` is the one way to poll: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
-- **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`runOptimistic` in `actions/action-runner.tsx`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
+- **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
 
 ### An ended session
@@ -199,7 +200,7 @@ A write and a request that only reads the session get a `401` once the session h
 - **Which forms aren't saved** comes from `useUnsavedChanges`, the hook of the prompt before leaving, through `holdUnsavedForm`. A form that calls the hook needs nothing else.
 - **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
 - **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
-- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `use-record-modal.ts` do.
+- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `createActionModal` do.
 
 ### Realtime
 

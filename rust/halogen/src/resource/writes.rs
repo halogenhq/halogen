@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::events::FieldChange;
 use crate::form::{FormSpec, has_uploads};
+use crate::resource::WriteKind;
 
 /// Whether the panel of the request or the job wraps its resources' writes in a database
 /// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
@@ -24,8 +25,8 @@ pub async fn database_transactions<U: Send + Sync + 'static>(declared: Option<bo
 pub(crate) struct SaveTransactions {
     /// The form has a tree, whose check that the record doesn't nest under itself locks rows.
     pub(crate) has_tree: bool,
-    /// The form links records through a `#[belongs_to_many]` field.
-    pub(crate) has_links: bool,
+    /// The form has a related value, such as the links of a `#[belongs_to_many]` field.
+    pub(crate) has_related_values: bool,
     /// The form has a has-many repeater, whose related records a save writes.
     pub(crate) has_children: bool,
     /// The resource has `form_locked`, which an update checks again on the locked row.
@@ -34,10 +35,9 @@ pub(crate) struct SaveTransactions {
     pub(crate) has_files: bool,
 }
 
-/// Whether a save through `form` may store or replace files. The file of an import, which names the columns it
-/// writes in `imported`, holds no uploads.
-pub(crate) fn takes_files(form: &FormSpec, imported: &[&str]) -> bool {
-    imported.is_empty() && has_uploads(form)
+/// Whether a save through `form` may store or replace files. An import's file holds no uploads.
+pub(crate) fn takes_files(form: &FormSpec, kind: &WriteKind) -> bool {
+    *kind != WriteKind::Import && has_uploads(form)
 }
 
 /// The change of the `#[belongs_to_many]` field `field`, whose relation linked the keys `before`, or
@@ -73,7 +73,7 @@ fn sorted_keys(mut keys: Vec<String>) -> Value {
 impl SaveTransactions {
     /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
     pub(crate) const fn create(self, enabled: bool) -> bool {
-        enabled || self.has_links || self.has_children || self.has_files
+        enabled || self.has_related_values || self.has_children || self.has_files
     }
 
     /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
@@ -146,7 +146,7 @@ mod tests {
         assert!(locked.update(false, false));
 
         let links = SaveTransactions {
-            has_links: true,
+            has_related_values: true,
             ..plain
         };
         let children = SaveTransactions {

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::sync::Arc;
 use std::{iter, ptr};
 
@@ -7,17 +8,18 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
 use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
+use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
+use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
-    BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders,
-    RecordLessPage, ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess,
-    TableAnswer, exposed_schema, index_attributes,
+    BoxFuture, ErasedRecord, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
+    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::spec::TableSpec;
@@ -110,6 +112,30 @@ impl<U: PanelUser> ResourceParts<U> {
 }
 
 impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
+    fn problems(&self) -> &[String] {
+        &self.parts.problems
+    }
+
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
+        self.typed.doctor(self)
+    }
+
+    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+        self.parts.facts.relationships.clone()
+    }
+
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        self.parts.facts.entry_relations.clone()
+    }
+
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.parts.model.foreign_keys()
+    }
+
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        crate::resource::engine::relations::related_links(self.table(), self.parts.model)
+    }
+
     fn declared(&self) -> schema::Resource {
         schema::Resource {
             slug: self.slug().to_owned(),

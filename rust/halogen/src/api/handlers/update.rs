@@ -1,13 +1,12 @@
 use laravel::http::{NoContent, StatusCode};
 use laravel::prelude::*;
-use serde_json::Value;
 
 use super::show::{answer, tag};
 use super::{Call, Place, RouteParams, body};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::panel::AnyPanel;
-use crate::resource::exposed::Updated;
+use crate::records::ResourceError;
 
 // `If-Match: *` writes whatever the version, as RFC 9110 has it.
 pub(crate) async fn update<U: PanelUser>(
@@ -20,20 +19,21 @@ pub(crate) async fn update<U: PanelUser>(
     let key = params.key()?;
     let version = match call.precondition(&request, key).await? {
         Some(precondition) if !precondition.holds() => return call.stale(key).await,
-        Some(precondition) => precondition.current,
-        None => Value::Null,
+        Some(precondition) => Some(precondition.current),
+        None => None,
     };
     let values = body(&mut request).await?;
-    match call.exposed().update(key, version, values).await? {
-        Updated::Saved(saved) => match call.exposed().read(&saved.key).await {
+    match call.records().update(key, version, values).await {
+        Ok(saved) => match call.records().read(&saved.key).await {
             Ok(record) => {
                 let tag = tag(&record);
                 Ok(answer(StatusCode::OK, record, tag.as_deref()))
             }
             // The save moved the record out of what the user may read.
-            Err(error) if [403, 404].contains(&error.status().as_u16()) => Ok(NoContent.into_response()),
-            Err(error) => Err(error),
+            Err(ResourceError::NotFound | ResourceError::Forbidden(_)) => Ok(NoContent.into_response()),
+            Err(error) => Err(error.into()),
         },
-        Updated::Stale { .. } => call.stale(key).await,
+        Err(ResourceError::Stale(_)) => call.stale(key).await,
+        Err(error) => Err(error.into()),
     }
 }

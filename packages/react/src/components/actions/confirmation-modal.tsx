@@ -1,8 +1,8 @@
 import { colorClass } from '@halogenhq/core';
+import { postRun } from '@halogenhq/core/action-run';
 import { useRef, useState } from 'react';
 import { succeeded, type ModalProps } from '@/components/actions/action-modal';
 import { alignmentOf, ModalIcon, modalText, optimistically } from '@/components/actions/action-modal-header';
-import { runAction } from '@/components/actions/action-runner';
 import { controlSurface } from '@/components/fields/control-state';
 import { PendingLabel } from '@/components/submit-button';
 import {
@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
+import { toast } from '@/lib/toast';
 
 // The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It
 // stays a centred card on a phone, where a form's modal is a sheet: UI SDK's alert dialog never presents as one.
@@ -33,7 +34,12 @@ export function ConfirmationModal(props: ModalProps) {
     const run = () =>
         options.optimistic
             ? optimistically(props, t)
-            : void runAction(url, slug, { ...options, onSuccess: () => succeeded(props) }, setProcessing);
+            : postRun(
+                  url,
+                  { slug, t, notify: toast },
+                  { ...options, onSuccess: () => succeeded(props) },
+                  setProcessing,
+              );
     return (
         <AlertDialog
             open={open}

@@ -10,7 +10,6 @@ use serde_json::Value;
 
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
-use super::{ActivityReach, PAGE_SAVED};
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -21,6 +20,23 @@ use crate::table::{
 };
 use crate::tenancy::route_params_in;
 use crate::{Admin, PanelId, PanelUser, Resource};
+
+/// What a viewer may reach of the record of an entry of the activity log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActivityReach {
+    /// The policy's `view` lets the viewer see the record.
+    Viewable {
+        /// The record's route key, which its View page's URL holds, or none when it has no View page.
+        route_key: Option<String>,
+        /// The slugs of the record's pages that the viewer may open on it, whose own fields their
+        /// entries show.
+        pages: Vec<String>,
+    },
+    /// The record exists, and the viewer may not see it, or it is outside their scope.
+    Hidden,
+    /// No record has the key any more, so that the entry links nowhere.
+    Gone,
+}
 
 const CHUNK: u64 = 100;
 
@@ -74,17 +90,23 @@ pub(crate) async fn table<U: PanelUser>(
         .chain(SECURITY)
         .map(|(event, key)| (event.to_owned(), panel.trans(key, &[])))
         .collect();
+    let mut actions = Vec::new();
     for resource in &resources {
         let schema = resource.schema().declared();
-        let actions = [
+        let items = [
             &schema.table.record_actions,
             &schema.table.toolbar_actions,
             &schema.table.header_actions,
         ];
-        for action in actions.into_iter().flatten().flat_map(schema::ActionItem::actions) {
-            if !events.iter().any(|(name, _)| *name == action.name) {
-                events.push((action.name.clone(), action.label.clone()));
-            }
+        let items = items.into_iter().flatten().flat_map(schema::ActionItem::actions);
+        actions.extend(items.map(|action| (action.name.clone(), action.label.clone())));
+        actions.extend(timeline::form_action_labels(resource.schema().form_actions()));
+    }
+    actions.extend(pages.iter().flat_map(|page| page.action_labels()));
+    actions.extend(panel.own_action_labels());
+    for (name, label) in actions {
+        if !events.iter().any(|(event, _)| *event == name) {
+            events.push((name, label));
         }
     }
     let trans = |key: &str| panel.trans(key, &[]);
@@ -146,7 +168,10 @@ async fn listed_pages<'a, U: PanelUser>(
 ) -> laravel::Result<Vec<&'a Arc<dyn AnyPage<U>>>> {
     let mut listed = Vec::new();
     for page in &panel.pages {
-        if page.has_activity_log() && page.can_access(user).await? {
+        let has_entries = page.has_submit() || !page.action_labels().is_empty();
+        // The home dashboard's actions are the panel's own.
+        let is_listed = page.has_activity_log() && has_entries && !page.slug().is_empty();
+        if is_listed && page.can_access(user).await? {
             listed.push(page);
         }
     }
@@ -281,64 +306,59 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.before = chunk.last().map(|entry| entry.id.clone());
             let reach = reach(&resources, user, &chunk).await?;
             for (mut entry, reach) in chunk.into_iter().zip(reach) {
-                let page = entry
-                    .resource
-                    .as_deref()
-                    .filter(|_| entry.event == PAGE_SAVED)
-                    .and_then(|slug| pages.iter().find(|page| page.slug() == slug));
-                if let Some(page) = page {
-                    // The page may hold its tenant's own settings.
-                    if !is_under(&entry, tenant.as_deref()) {
-                        continue;
-                    }
-                    // The profile page shows its viewer their own account alone.
-                    let is_own = entry
+                if !is_shown(&entry, reach.as_ref(), tenant.as_deref()) {
+                    continue;
+                }
+                let place = entry.resource.clone().filter(|_| !timeline::is_security(&entry));
+                let resource = resources
+                    .iter()
+                    .find(|resource| Some(resource.identity().slug()) == place.as_deref());
+                let page = pages.iter().find(|page| Some(page.slug()) == place.as_deref());
+                if place.is_some() && resource.is_none() && page.is_none() {
+                    continue;
+                }
+                // The profile page shows its viewer their own account alone.
+                if page.is_some_and(|page| self.panel.is_profile(page.page_type()))
+                    && !entry
                         .actor
                         .as_ref()
-                        .is_some_and(|actor| actor.auth_id() == user.auth_id());
-                    if self.panel.is_profile(page.page_type()) && !is_own {
-                        entry.changes.clear();
-                    }
+                        .is_some_and(|actor| actor.auth_id() == user.auth_id())
+                {
+                    entry.changes.clear();
                 }
-                let url = match (&entry.resource, reach) {
-                    (_, Some(ActivityReach::Hidden)) => continue,
-                    (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
+                let url = match (resource, &reach) {
                     (
-                        Some(slug),
+                        Some(resource),
                         Some(ActivityReach::Viewable {
                             route_key: Some(route_key),
+                            ..
                         }),
-                    ) => resources
-                        .iter()
-                        .find(|resource| {
-                            resource.identity().slug() == slug && resource.identity().parent_model().is_none()
-                        })
-                        .map(|_| self.panel.url(&format!("/{slug}/{}", key_segment(&route_key)))),
+                    ) if resource.identity().parent_model().is_none() => {
+                        let slug = resource.identity().slug();
+                        Some(self.panel.url(&format!("/{slug}/{}", key_segment(&route_key))))
+                    }
                     _ => None,
                 };
                 if skipped < asked.offset() {
                     skipped += 1;
                     continue;
                 }
-                if let Some(page) = page
-                    && !narrowings.contains_key(page.slug())
+                if let Some(slug) = &place
+                    && !narrowings.contains_key(slug)
                 {
-                    narrowings.insert(page.slug().to_owned(), page.narrowing(user).await?);
+                    let narrowing = match (resource, page) {
+                        (Some(resource), _) => Some(Narrowing::of(&self.panel, &***resource, user).await?),
+                        (None, Some(page)) => Some(page.narrowing(user).await?),
+                        (None, None) => None,
+                    };
+                    narrowings.extend(narrowing.map(|narrowing| (slug.clone(), narrowing)));
                 }
-                let narrowing = match entry.resource.as_deref().filter(|_| entry.record_key.is_some()) {
-                    None => page.and_then(|page| narrowings.get(page.slug())),
-                    Some(slug) => match resources.iter().find(|resource| resource.identity().slug() == slug) {
-                        Some(resource) => {
-                            if !narrowings.contains_key(slug) {
-                                narrowings
-                                    .insert(slug.to_owned(), Narrowing::of(&self.panel, &***resource, user).await?);
-                            }
-                            narrowings.get(slug)
-                        }
-                        None => None,
-                    },
+                let narrowing = place.and_then(|slug| narrowings.get(&slug));
+                let opened = match &reach {
+                    Some(ActivityReach::Viewable { pages, .. }) => pages.as_slice(),
+                    _ => &[],
                 };
-                rows.push(row(&self.panel, entry, narrowing, url)?);
+                rows.push(row(&self.panel, entry, narrowing, opened, url)?);
                 if rows.len() as u64 >= asked.per_page {
                     return Ok(SourcePage { rows, total: None });
                 }
@@ -350,9 +370,17 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
     }
 }
 
-// The policy can't say whose a record was once it is gone, so under a tenant the page keeps only its own tenant's.
-fn is_under<U>(entry: &StoredActivity<U>, tenant: Option<&str>) -> bool {
-    tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant))
+// The policy says who sees the entries of a record. It can't for one that is gone, nor for an entry of no record, so
+// under a tenant the page keeps only its own tenant's.
+fn is_shown<U>(entry: &StoredActivity<U>, reach: Option<&ActivityReach>, tenant: Option<&str>) -> bool {
+    let is_under = tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant));
+    match (reach, &entry.resource) {
+        (Some(ActivityReach::Hidden), _) => false,
+        (Some(ActivityReach::Viewable { .. }), _) => true,
+        (Some(ActivityReach::Gone), _) | (None, Some(_)) => is_under,
+        // A login belongs to no tenant.
+        (None, None) => is_under || entry.tenant.is_none(),
+    }
 }
 
 fn narrow(query: &mut ActivityQuery, constraint: Constraint) {
@@ -432,9 +460,10 @@ fn row<U: PanelUser>(
     panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
+    opened: &[String],
     url: Option<String>,
 ) -> laravel::Result<ActivityRow> {
-    let entry = timeline::entry(panel, entry, narrowing, url)?;
+    let entry = timeline::entry(panel, entry, narrowing, opened, url)?;
     Ok(ActivityRow {
         id: entry.id.clone(),
         created_at: entry.created_at.clone(),
@@ -477,12 +506,33 @@ mod tests {
     }
 
     #[test]
-    fn a_gone_records_entries_show_under_their_own_tenant_alone() {
-        assert!(is_under(&entry(Some("forge")), Some("forge")));
-        assert!(!is_under(&entry(Some("anvil")), Some("forge")));
-        assert!(!is_under(&entry(None), Some("forge")));
-        assert!(is_under(&entry(Some("anvil")), None));
-        assert!(is_under(&entry(None), None));
+    fn what_no_policy_decides_shows_under_its_own_tenant_alone() {
+        let gone = ActivityReach::Gone;
+        let shown =
+            |entry: &StoredActivity<()>, tenant| [Some(&gone), None].map(|reach| is_shown(entry, reach, tenant));
+        assert_eq!(shown(&entry(Some("forge")), Some("forge")), [true; 2]);
+        assert_eq!(shown(&entry(Some("anvil")), Some("forge")), [false; 2]);
+        assert_eq!(shown(&entry(None), Some("forge")), [false; 2]);
+        assert_eq!(shown(&entry(Some("anvil")), None), [true; 2]);
+        assert_eq!(shown(&entry(None), None), [true; 2]);
+
+        let login = |tenant| StoredActivity {
+            resource: None,
+            record_key: None,
+            ..entry(tenant)
+        };
+        assert!(is_shown(&login(None), None, Some("forge")));
+        assert!(!is_shown(&login(Some("anvil")), None, Some("forge")));
+        let viewable = ActivityReach::Viewable {
+            route_key: None,
+            pages: Vec::new(),
+        };
+        assert!(is_shown(&entry(Some("anvil")), Some(&viewable), Some("forge")));
+        assert!(!is_shown(
+            &entry(Some("forge")),
+            Some(&ActivityReach::Hidden),
+            Some("forge")
+        ));
     }
 
     #[derive(Clone, Serialize)]

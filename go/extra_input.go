@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/upload"
@@ -113,18 +112,10 @@ func (r *resource) addExtra(attributes schema.ResourceRecord, values *bind.FormV
 }
 
 // The hooks of a write receive the extra input through their context.
-func (w *written) hooked(req *web.Request) *web.Request {
+func (w *written) hooked(ctx context.Context) context.Context {
 	if w.extra == nil {
-		return req
+		return ctx
 	}
 
-	return req.WithContext(bind.WithExtra(req.Context(), w.extra))
-}
-
-type formlessKey struct{}
-
-// An import's rows and Replicate write no form, so nobody filled an extra input that the form requires, but for what the
-// import's own fills send.
-func formless(ctx context.Context) bool {
-	return ctx.Value(importedKey{}) != nil || ctx.Value(formlessKey{}) != nil
+	return bind.WithExtra(ctx, w.extra)
 }

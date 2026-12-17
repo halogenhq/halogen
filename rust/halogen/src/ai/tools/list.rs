@@ -2,10 +2,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key, truncated};
+use super::{Answer, Key, Refusal, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::resource::exposed::{ListRequest, MAX_PER_PAGE};
+use crate::records::{ListQuery, MAX_PER_PAGE};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -39,24 +39,24 @@ pub(super) struct Arguments {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Output {
     resource: String,
-    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    #[schemars(with = "Vec<Map<String, Value>>")]
     records: Vec<Value>,
     count: Option<u64>,
     count_is_capped: bool,
     next: Option<String>,
-    #[schemars(with = "Option<Vec<rmcp::model::JsonObject>>")]
+    #[schemars(with = "Option<Vec<Map<String, Value>>>")]
     groups: Option<Value>,
-    #[schemars(with = "Option<rmcp::model::JsonObject>")]
+    #[schemars(with = "Option<Map<String, Value>>")]
     summaries: Option<Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
-    let resource = call
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
+    let resource = toolbox
         .resource(&arguments.resource, arguments.parent, Operation::List)
         .await?;
-    let page = call
-        .exposed(&*resource)
-        .list(ListRequest {
+    let page = toolbox
+        .records(&*resource)
+        .list(ListQuery {
             read: arguments.read,
             search: arguments.search,
             filters: arguments.filters,
@@ -67,16 +67,27 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             cursor: arguments.cursor,
         })
         .await?;
+    let records = page
+        .records
+        .into_iter()
+        .map(|record| Ok(truncated(serde_json::to_value(record)?)))
+        .collect::<laravel::Result<_>>()?;
+    let groups = value(page.groups)?;
+    let summaries = value(page.summaries)?;
     Ok(Answer {
         about: format!("a page of the records of `{}`", arguments.resource),
         value: super::payload(Output {
             resource: arguments.resource,
-            records: page.rows.into_iter().map(truncated).collect::<Vec<_>>(),
+            records: records,
             count: page.count,
             count_is_capped: page.is_count_capped,
             next: page.next,
-            groups: page.groups,
-            summaries: page.summaries,
+            groups,
+            summaries,
         }),
     })
+}
+
+fn value(shown: Option<impl Serialize>) -> laravel::Result<Option<Value>> {
+    Ok(shown.map(serde_json::to_value).transpose()?)
 }

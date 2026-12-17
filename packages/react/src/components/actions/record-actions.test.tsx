@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
+import type { RunOptions } from '@halogenhq/core/action-run';
 import { http, router, usePage } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
-import { useActionRunner, type RunOptions } from '@/components/actions/action-runner';
+import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';

@@ -3,7 +3,6 @@ package halogen
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -30,14 +29,16 @@ type pendingUndo struct {
 	Records  []inverse
 }
 
+// Version is the record's after the run, so that the undo overwrites no later change.
 type inverse struct {
 	Key      string
 	Previous schema.ResourceRecord
+	Version  string
 }
 
 type collectingUndo struct {
 	resource *resource
-	changes  map[string]schema.ResourceRecord
+	changes  map[string]inverse
 }
 
 type undoKey struct{}
@@ -46,7 +47,7 @@ func (pg *resourcePages) collectUndo(r *web.Request, a *bind.Action) *web.Reques
 	if !a.Undoable {
 		return r
 	}
-	return r.WithContext(context.WithValue(r.Context(), undoKey{}, collectingUndo{pg.resource, map[string]schema.ResourceRecord{}}))
+	return r.WithContext(context.WithValue(r.Context(), undoKey{}, collectingUndo{pg.resource, map[string]inverse{}}))
 }
 
 // Read the committed values of the run before its transaction releases the record.
@@ -75,16 +76,16 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 		}
 		return err
 	}
+	undo := inverse{Key: key, Previous: previous}
 	if run.resource.checksVersion() {
-		v, err := run.resource.undoVersion(ctx, record, previous)
+		version, err := run.resource.undoVersion(ctx, record, previous)
 		if err != nil {
 			return err
 		}
-		if previous["version"], err = json.Marshal(v); err != nil {
-			return err
-		}
+		undo.Version = version.String()
 	}
-	run.changes[key] = previous
+	run.changes[key] = undo
+
 	return nil
 }
 
@@ -196,8 +197,8 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 	run, _ := r.Value(undoKey{}).(collectingUndo)
 	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.panel.base(r) + "/" + pg.resource.Labels().Slug}
 	for _, key := range keys {
-		previous := run.changes[key]
-		if !restore && len(previous) == 0 {
+		undo := run.changes[key]
+		if !restore && len(undo.Previous) == 0 {
 			continue
 		}
 		record, err := pg.resource.find(r, key)
@@ -217,7 +218,8 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 			return err
 		}
 		if allowed {
-			pending.Records = append(pending.Records, inverse{key, previous})
+			undo.Key = key
+			pending.Records = append(pending.Records, undo)
 		}
 	}
 	if len(pending.Records) == 0 {
@@ -340,14 +342,6 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	if err := formatStates(changed, patch.Previous); err != nil {
 		return err
 	}
-	body, err := json.Marshal(patch.Previous)
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(context.WithValue(ctx, sectionKey{}, true), http.MethodPatch, "/", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	return pg.resource.update(builtRequest(req), record)
+
+	return pg.resource.update(ctx, record, write{kind: writeUndo, values: patch.Previous, version: patch.Version})
 }

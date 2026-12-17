@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key, ToolError, truncated};
+use super::{Answer, Key, Refusal, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
 
@@ -45,15 +45,15 @@ pub(super) struct Related {
     key: String,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments {
         resource: slug,
         parent,
         key,
         field,
     } = arguments;
-    let resource = call.resource(&slug, parent, Operation::Read).await?;
-    let mut record = call.exposed(&*resource).read(&key.into_text()).await?;
+    let resource = toolbox.resource(&slug, parent, Operation::Read).await?;
+    let mut record = toolbox.records(&*resource).read(&key.into_text()).await?;
     let about = format!("the record `{}` of `{slug}`", record.key);
     if let Some(field) = field {
         let value = record.attributes.remove(&field).ok_or_else(|| {

@@ -249,7 +249,7 @@ func TestAPagesStepRunsItsAfterValidationWhereThePageSubmits(t *testing.T) {
 			PatchJSON("/admin/greetings", map[string]any{"name": name, "message": ""})
 	}
 
-	next(7, "name", "Ada").AssertSuccessfulPrecognition().
+	next(7, "name", " Ada ").AssertSuccessfulPrecognition().
 		AssertHeader("Halogen-Form-State", "%7B%22state%22%3A%7B%22message%22%3A%22Hello%2C%20Ada%22%7D%7D")
 	next(7, "name", "").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")
 	next(7, "message", "Ada").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")
@@ -366,7 +366,7 @@ func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly, named))
 	for _, want := range []string{
 		"halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc",
-		"halogen: the gateway page has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog",
+		"halogen: the gateway page has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog",
 		"halogen: the billing page has a VersionFunc, whose version its form sends under the name of its field version: rename the field",
 	} {
 		if !strings.Contains(message, want) {
