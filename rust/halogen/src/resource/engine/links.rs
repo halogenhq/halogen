@@ -5,7 +5,7 @@ use laravel::model::{IntoKeys, JoinItem, ManyToMany, Model};
 use serde_json::{Map, Value};
 
 use super::finders::finds_every_key;
-use super::related_values::{RelatedValue, RelatedWrite, Taken};
+use super::related_values::{RelatedFiles, RelatedValue, RelatedWrite, Taken};
 use super::writer::Writer;
 use super::writes::EditForm;
 use crate::events::FieldChange;
@@ -71,6 +71,7 @@ impl RelatedValue for LinkFact {
         writer: &'a dyn Writer,
         input: &'a FormInput,
         stored: Option<&'a Map<String, Value>>,
+        _: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             if writer.has_related(self.name) {

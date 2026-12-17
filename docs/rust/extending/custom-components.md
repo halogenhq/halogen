@@ -154,8 +154,11 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
 | `labels` | `async fn(&self, &[String], &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the labels of the keys that the form holds outside the page that it searched. |
+| `replicate` | `async fn(&self, &M, &M, &Save<'_>) -> laravel::Result<()>` | Gives the copy that a `ReplicateAction` made the source's value, in the copy's save. The copy goes without it by default. |
+| `IMPORTS` | `bool`, `false` by default | Whether an import's column may write the value, which `import` reads. |
+| `import` | `async fn(&self, &str, &Check<'_>) -> laravel::Result<Self::Value>` | Returns the value that an import's cell writes, which the save then checks and writes as any other. |
 
-`Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
+`Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
 
 ### Give a field, a column and an entry the value
 
@@ -178,6 +181,23 @@ The route keeps the gates of a select's options. A user whom the field isn't sho
 
 The server doesn't hold a saved key to the search's results, since the value may hold an item that the save creates, such as a tag. Refuse a key that the field doesn't keep in `check`, with an [`InvalidInput`](https://laravel.com/rust/docs/0.x/validation#adding-errors-after-validation) that names the item by its place, such as `tags.2`, as a repeater's errors do.
 
+### Take files
+
+`HostField::uploads` lets the field upload files through the panel's upload route, each checked against its [`FileRules`](https://docs.rs/halogen/latest/halogen/form/struct.FileRules.html), as a `FileUpload`'s are: `FileRules::new().image().accepted_file_types(["image/jpeg", "image/png"]).max_size(10_240)`. The field's schema carries the rules as `upload`, and its component or custom element gets `upload`, core's `FieldUpload`. `upload(file)` sends the file and resolves to its token, which the value holds in the file's place. A save waits for the uploads that are on their way.
+
+The value's code takes the file at the save:
+
+- `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
+- `Save::upload(token)` takes it. `Upload::name()` is the file's name on the user's device, and `Upload::read()` opens it as a stream, with its size and MIME type, never read into memory whole.
+
+The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `Save::on_rollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
+
+### Copy and import the value
+
+A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless `replicate` writes it, as tags copy their assignments and a media collection copies its files. `replicate` runs in the copy's save, after the copy's row and its related values.
+
+Set `IMPORTS` to `true` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names. `import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. An `InvalidInput` that names the field fails the row with its message.
+
 ### Checks at boot
 
 The boot refuses a field named like a column or a relation of the model:
@@ -186,10 +206,16 @@ The boot refuses a field named like a column or a relation of the model:
 ProductResource's field `stock` keeps a related value in rows of its own under the name of a column or a relation of Product: name the field apart from them
 ```
 
-It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. An [import](../resources/imports.md) can't write the field either, since a file's text can't give its value:
+It also reports each string that `problems` returns, as ``ProductResource's field `reorder_below`: <problem>``. An [import](../resources/imports.md) can't write a value whose `IMPORTS` is `false`:
 
 ```text
-the import writes `reorder_below`, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+the import writes `reorder_below`, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
+```
+
+A field that a column holds takes no uploads, since the column would keep their tokens:
+
+```text
+ProductResource's field `manual` takes uploads, whose tokens a column would keep in the files' place: give the uploads to a field over a related value, with `CustomField::related`
 ```
 
 A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:

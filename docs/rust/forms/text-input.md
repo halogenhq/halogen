@@ -135,6 +135,8 @@ Call `revealable` after `password` for a button that shows and hides the typed t
 
 `Secret::new` wraps a text, `expose` returns it to the code that needs it, such as the gateway's client, and `is_empty` tells whether it holds any. Its debug output is `Secret([redacted])`, and it has no `Display`, so a log line can't print it. Its JSON Schema is `{"type":"string","writeOnly":true}`, and an action's modal that `fill_with` fills leaves it out.
 
+The input's JSON Schema keeps a `Secret` `writeOnly` wherever the input holds one: in an `Option`, a nested input, a `Json<Vec<_>>` of inputs, a map such as `BTreeMap<String, Secret>`, or a struct that derives `schemars::JsonSchema`. A member that no form field writes takes its schema from its `JsonSchema`, and `#[derive(Input)]` refuses one without it, so a store that finds its secrets by the schema, as the settings' store does, misses none.
+
 A `Secret` belongs to an input: a schema page's data, an action's modal or a page store's. It serializes as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in an [`Encrypted`](https://laravel.com/rust/docs/0.x/encryption#encrypting-model-columns) column of Laravel for Rust, which the database stores encrypted, which never serializes and which the log redacts. That column takes no field, so a page's store or an action's handler writes it from a `Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
 A table's rows are what its list, the HTTP API and the MCP server read, so the row of a [table source](../tables/custom-data.md) holds no `Secret`, and `#[derive(Row)]` refuses one:

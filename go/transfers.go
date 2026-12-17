@@ -170,8 +170,8 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its import writes %s through the form, which has no field for it: add one", column.Name))
 			continue
 		}
-		if form.Inputs[at].RelatedValue != nil {
-			problems = append(problems, fmt.Errorf("its import writes %s, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import", column.Name))
+		if related := form.Inputs[at].RelatedValue; related != nil && !related.Imports() {
+			problems = append(problems, fmt.Errorf("its import writes %s, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import", column.Name))
 			continue
 		}
 		if column.Label.Key() == "" {

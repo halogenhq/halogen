@@ -13,7 +13,7 @@ import (
 )
 
 func TestAClientShipsAnOrderAndNeverReadsItsNotes(t *testing.T) {
-	client := client(t, admin.ContentLocales(mcpserver.Panel()))
+	client := client(t, admin.ForProducts(mcpserver.Panel()))
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order, func(o *models.Order) { o.Notes = new("Leave at the door") })
 	mcp := halogentest.NewMCP(t, client, "admin", "/admin/mcp", &staff).Scopes(ai.ScopeRead, ai.ScopeActions)
@@ -27,7 +27,7 @@ func TestAClientShipsAnOrderAndNeverReadsItsNotes(t *testing.T) {
 }
 
 func TestTheServerTakesTwentyWritesAMinute(t *testing.T) {
-	client := client(t, admin.ContentLocales(mcpserver.Panel()).MCP(mcpserver.Server())).FreezeSecond()
+	client := client(t, admin.ForProducts(mcpserver.Panel()).MCP(mcpserver.Server())).FreezeSecond()
 	staff := client.Create(factories.User.State(factories.Staff))
 	mcp := halogentest.NewMCP(t, client, "admin", "/admin/mcp", &staff).Scopes(ai.ScopeRead, ai.ScopeActions)
 	run := func() *halogentest.MCPToolResult {

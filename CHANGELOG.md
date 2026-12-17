@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- In Rust, an input's JSON Schema keeps a `Secret` `writeOnly` wherever the input holds one. `#[derive(Input)]` gave a member that no form field writes, such as `BTreeMap<String, Secret>` or a plain serde struct holding a `Secret`, the schema `true`, so a store that finds its secrets by the schema, as the Settings plugin's does, could keep such a secret unencrypted. Such a member takes its schema from its `schemars::JsonSchema` (`Secret` has one), and the derive refuses a member with neither. Go's schema follows the types, and its tests cover the same depths.
 - In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
 - In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
 - In Go, the label of a record that a relationship select or filter holds comes from the records that it offers the user, in its resource's scope and to a user who may list them, as in Rust. A list's filter, a dashboard's and an edit page named any record by its key, and a dashboard filtered by a record that its select never offers.
@@ -69,6 +70,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
+- A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
+- A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 
 ### Changed
 
