@@ -1,4 +1,4 @@
-package halogentest
+package conformance
 
 import (
 	"bytes"
@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
+	"halogenhq.dev/halogen/internal/contract"
 )
 
 // The name under which a case accepts a difference of Go's on purpose.
@@ -94,7 +95,7 @@ func compileCaseFormat(path string) (*jsonschema.Schema, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, _ := dig(doc, "$id").(string)
+	id, _ := contract.Dig(doc, "$id").(string)
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	if err := compiler.AddResource(id, doc); err != nil {
@@ -170,10 +171,10 @@ func ReadKnownMissing(t testing.TB, path string) KnownMissing {
 // its subtest once it passes, so that the list shrinks as the backend catches up; every other case
 // runs as [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
 //
-//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http")
-//	cases.RunEach(t, cases.Names(), nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+//	cases := conformance.ReadHTTPCases(t, "../../../conformance/http")
+//	cases.RunEach(t, cases.Names(), nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {
 //		client := newApp(t, laraveltest.Env(env))
-//		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+//		return client, conformance.ActAsFirst[models.User](t, client.Context(), "role")
 //	})
 func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T, env map[string]string) (*laraveltest.Client, ActAs)) {
 	t.Helper()
@@ -240,7 +241,7 @@ func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
-	last, renderer, captured := &page{}, "", map[string]string{}
+	last, renderer, captured := &contract.Page{}, "", map[string]string{}
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -363,13 +364,13 @@ func text(value any) string {
 		return s
 	}
 
-	return encode(value)
+	return contract.Encode(value)
 }
 
 // Every language serves the bundle of the renderer that draws a page at the same path.
 var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
 
-func (r *request) build(root string, last *page, renderer string, captured map[string]string) (*http.Request, error) {
+func (r *request) build(root string, last *contract.Page, renderer string, captured map[string]string) (*http.Request, error) {
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
@@ -387,7 +388,7 @@ func (r *request) build(root string, last *page, renderer string, captured map[s
 	case r.JSON != nil:
 		kept := make(map[string]string, len(captured))
 		for name, text := range captured {
-			inQuotes := encode(text)
+			inQuotes := contract.Encode(text)
 			kept[name] = inQuotes[1 : len(inQuotes)-1]
 		}
 		body.WriteString(filled(string(r.JSON), kept))
@@ -499,12 +500,12 @@ func (e expected) expected() (expected, error) {
 	if err != nil {
 		return e, err
 	}
-	response, err := decode(data)
+	response, err := contract.Decode(data)
 	if err != nil {
 		return e, err
 	}
 	for _, at := range slices.Sorted(maps.Keys(e.Go.Replace)) {
-		value, err := decode(e.Go.Replace[at])
+		value, err := contract.Decode(e.Go.Replace[at])
 		if err != nil {
 			return e, err
 		}
@@ -513,25 +514,14 @@ func (e expected) expected() (expected, error) {
 		}
 	}
 	var replaced expected
-	if err := json.Unmarshal([]byte(encode(response)), &replaced); err != nil {
+	if err := json.Unmarshal([]byte(contract.Encode(response)), &replaced); err != nil {
 		return e, fmt.Errorf("an accepted difference changes the response's shape: %w", err)
 	}
 
 	return replaced, nil
 }
 
-type page struct {
-	Component string                    `json:"component"`
-	Props     map[string]jsontext.Value `json:"props"`
-	Version   string                    `json:"version"`
-	Flash     jsontext.Value            `json:"flash"`
-	OnceProps map[string]jsontext.Value `json:"onceProps"`
-}
-
-// The Inertia client finds the script by its data-page attribute.
-var pageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
-
-func (e expected) check(r *request, response *webtest.Response, captured map[string]string) ([]string, *page) {
+func (e expected) check(r *request, response *webtest.Response, captured map[string]string) ([]string, *contract.Page) {
 	var problems []string
 	if response.Status != e.Status {
 		if location := response.Header.Get("Location"); location != "" {
@@ -568,8 +558,8 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 		}
 	}
 	if e.JSON != nil {
-		want, _ := decode(e.JSON)
-		body, err := decode([]byte(response.Body))
+		want, _ := contract.Decode(e.JSON)
+		body, err := contract.Decode([]byte(response.Body))
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("the body isn't JSON: %s", response.Body))
 		} else {
@@ -581,14 +571,14 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 	if !isPage || response.Status >= 300 && response.Status < 400 {
 		return problems, nil
 	}
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		return append(problems, err.Error()), nil
 	}
 	if e.Component != nil && p.Component != *e.Component {
 		problems = append(problems, fmt.Sprintf("the component is %s, not %s", p.Component, *e.Component))
 	}
-	problems = append(problems, checkPage(p, r.Partial != nil)...)
+	problems = append(problems, contract.CheckPage(p, r.Partial != nil)...)
 	errors := p.Props["errors"]
 	delete(p.Props, "errors")
 	if errors == nil {
@@ -606,8 +596,8 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 		if part.want == nil {
 			continue
 		}
-		want, _ := decode(part.want)
-		actual, err := decode([]byte(encode(part.actual)))
+		want, _ := contract.Decode(part.want)
+		actual, err := contract.Decode([]byte(contract.Encode(part.actual)))
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("the page's %s aren't JSON: %v", part.name, err))
 			continue
@@ -619,58 +609,4 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 	}
 
 	return problems, p
-}
-
-func readPage(response *webtest.Response) (*page, error) {
-	body := response.Body
-	if response.Header.Get("X-Inertia") == "" {
-		found := pageScript.FindStringSubmatch(body)
-		if found == nil {
-			return nil, fmt.Errorf("the response isn't an Inertia page")
-		}
-		body = found[1]
-	}
-	var p page
-	if err := json.Unmarshal([]byte(body), &p); err != nil {
-		return nil, fmt.Errorf("the response's Inertia page isn't JSON: %w", err)
-	}
-	if p.Props == nil {
-		p.Props = map[string]jsontext.Value{}
-	}
-
-	return &p, nil
-}
-
-// Laravel's Inertia middleware adds them, and the contract describes the errors on their own.
-var frameworkProps = []string{"errors", "head"}
-
-func checkPage(p *page, isPartial bool) []string {
-	var problems []string
-	own := maps.Clone(p.Props)
-	for _, name := range frameworkProps {
-		delete(own, name)
-	}
-	props, err := json.Marshal(own, json.Deterministic(true))
-	if err != nil {
-		return []string{err.Error()}
-	}
-	validate := ValidatePage
-	if isPartial {
-		validate = ValidatePartialPage
-	}
-	if err := validate(p.Component, props); err != nil {
-		problems = append(problems, fmt.Sprintf("the props of the page %s: %v", p.Component, err))
-	}
-	if p.Flash != nil && string(p.Flash) != "null" {
-		if err := Validate(DefinitionFlash, p.Flash); err != nil {
-			problems = append(problems, fmt.Sprintf("the flash of the page %s: %v", p.Component, err))
-		}
-	}
-	if errors, ok := p.Props["errors"]; ok {
-		if err := Validate(DefinitionValidationErrors, errors); err != nil {
-			problems = append(problems, fmt.Sprintf("the errors of the page %s: %v", p.Component, err))
-		}
-	}
-
-	return problems
 }

@@ -111,36 +111,25 @@ async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Appl
             .acting_as_past_challenge(&editor)
     };
     let save = |site_name: &str, version: &Value| {
-        app.patch(&url)
-            .json(json!({
-                "site_name": site_name,
-                "tagline": null,
-                "contact_email": "desk@example.com",
-                "comments_enabled_by_default": true,
-                "structured_data": null,
-                "version": version,
-            }))
-            .submitted_from(&url)
+        app.halogen()
+            .tenant(&forge)
+            .submit::<SettingsPage>(settings(site_name, "{}").version(version.clone()))
             .acting_as_past_challenge(&editor)
+            .from(&url)
     };
     let opened = open().await.assert_halogen().prop("record.version").cloned();
     let opened = opened.expect("the page's record has a version");
 
     app.travel(1.minute());
     save("The Anvil", &opened).await.assert_redirect_to(&url);
-    save("The Kiln", &opened)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .flash("conflict.theirs.site_name", "The Anvil")
+    let late = save("The Kiln", &opened).follow_redirects().await.assert_halogen();
+    late.flash("conflict.theirs.site_name", "The Anvil")
         .missing_flash("toasts");
     assert_eq!(Setting::current().await?.site_name, "The Anvil");
 
     // The merged save carries the version that the conflict brought.
-    let current = open().await.assert_halogen().prop("record.version").cloned();
-    save("The Kiln", &current.expect("the page's record has a version"))
-        .await
-        .assert_redirect_to(&url);
+    let current = &late.page().flash["conflict"]["version"];
+    save("The Kiln", current).await.assert_redirect_to(&url);
     assert_eq!(Setting::current().await?.site_name, "The Kiln");
     Ok(())
 }

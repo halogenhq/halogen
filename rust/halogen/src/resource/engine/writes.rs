@@ -324,6 +324,9 @@ pub(crate) async fn store_record(
         changes.extend(related);
         changes.extend(sync_links(&edit, &record, links, true).await?);
         changes.extend(write_children(&edit, writer, &record, children, true, None).await?);
+        if let Some(hook) = save.after_create(&record) {
+            hook.await?;
+        }
         let (panel, actor, origin) = writer.written_by()?;
         dispatch_write(RecordCreated {
             panel,
@@ -334,9 +337,6 @@ pub(crate) async fn store_record(
             changes,
         })
         .await?;
-        if let Some(hook) = save.after_create(&record) {
-            hook.await?;
-        }
         saved(engine, &record, true).await
     })
     .await;
@@ -449,6 +449,9 @@ pub(crate) async fn update_record(
         }
         changes.extend(linked);
         changes.extend(write_children(&edit, writer, &record, children, false, checked).await?);
+        if let Some(hook) = save.after_save(&record) {
+            hook.await?;
+        }
         if !changes.is_empty() {
             let (panel, actor, origin) = writer.written_by()?;
             dispatch_write(RecordUpdated {
@@ -460,9 +463,6 @@ pub(crate) async fn update_record(
                 changes,
             })
             .await?;
-        }
-        if let Some(hook) = save.after_save(&record) {
-            hook.await?;
         }
         Ok(Update::Saved(saved(engine, &record, false).await?))
     })

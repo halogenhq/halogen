@@ -36,7 +36,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `go/schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
 | `go/react` | The React renderer's Go package, with its bundle in `dist/` and its generator stubs in `stubs/` |
 | `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
-| `go/halogentest` | The test kit: the HTTP case runner, the assertions of a list, a form and an action, and builder parity's declarations in `parity/` |
+| `go/halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
 | `go/examples/demo` | The Forge in Go, on the Rust Forge's domain and seed, a module of its own. Its plugin, `plugins/redirects`, is another |
 | `go/examples/shop` | Shop in Go, a module of its own, with the Go edition's samples between `//#region` markers |
 | `go/tools` | The module that pins golangci-lint and govulncheck |

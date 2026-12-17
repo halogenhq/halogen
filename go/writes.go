@@ -438,18 +438,18 @@ func (r *resource) destroy(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
-	key, err := r.recordKeyOf(record)
+	// The event tells of the record as it was, whatever the hook does with it.
+	deleted, err := r.deletedEvent(ctx, record)
 	if err != nil {
 		return err
 	}
-	if err := r.dispatchDeleted(ctx, record, key); err != nil {
-		return err
-	}
 	if r.afterDelete != nil {
-		return r.afterDelete(ctx, record)
+		if err := r.afterDelete(ctx, record); err != nil {
+			return err
+		}
 	}
 
-	return nil
+	return dispatchWrite(ctx, deleted)
 }
 
 // A hook sets any of the form's columns but a relationship's, whose links and related records are the request's.

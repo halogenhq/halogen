@@ -97,10 +97,9 @@ func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, 
 	return snapshot.dispatch(ctx, nil, pg.resource.Labels().Slug, "", name, batch)
 }
 
-func (r *resource) dispatchDeleted(ctx context.Context, record any, key any) error {
-	changes, err := snapshotOf(r, record).changes(nil)
-	if err != nil {
-		return err
-	}
-	return dispatchWrite(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+func (r *resource) deletedEvent(ctx context.Context, record any) (RecordDeleted, error) {
+	snapshot := snapshotOf(r, record)
+	changes, err := snapshot.changes(nil)
+
+	return RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: snapshot.id, Actor: auth.ID(ctx), Changes: changes}, err
 }

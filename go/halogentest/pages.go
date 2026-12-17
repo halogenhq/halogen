@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -108,7 +109,7 @@ func AssertActionHalted(t testing.TB, response *webtest.Response) {
 func ReadPage[P any](t testing.TB, response *webtest.Response) P {
 	t.Helper()
 	p := readCheckedPage(t, response)
-	definition, err := PageDefinition(p.Component)
+	definition, err := contract.PageDefinition(p.Component)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func ReadPage[P any](t testing.TB, response *webtest.Response) P {
 		t.Fatalf("expected a page whose props are %s, but the page is %s", name, p.Component)
 	}
 	own := maps.Clone(p.Props)
-	for _, name := range frameworkProps {
+	for _, name := range contract.FrameworkProps {
 		delete(own, name)
 	}
 	encoded, err := json.Marshal(own)
@@ -132,14 +133,14 @@ func ReadPage[P any](t testing.TB, response *webtest.Response) P {
 	return props
 }
 
-func readCheckedPage(t testing.TB, response *webtest.Response) *page {
+func readCheckedPage(t testing.TB, response *webtest.Response) *contract.Page {
 	t.Helper()
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		t.Fatalf("expected a page of the panel: %v", err)
 	}
 	isPartial := response.Request != nil && response.Request.Header.Get("X-Inertia-Partial-Component") != ""
-	if problems := checkPage(p, isPartial); len(problems) > 0 {
+	if problems := contract.CheckPage(p, isPartial); len(problems) > 0 {
 		t.Fatalf("the page %s breaks the contract: %v", p.Component, problems)
 	}
 
@@ -224,7 +225,7 @@ func readTable(t testing.TB, response *webtest.Response) *table {
 	return listed
 }
 
-func tableOf(t testing.TB, p *page) (*table, bool) {
+func tableOf(t testing.TB, p *contract.Page) (*table, bool) {
 	if _, ok := p.Props["can"]; !ok {
 		return nil, false
 	}

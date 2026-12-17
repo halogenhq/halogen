@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 
 	"demo/models"
 	"demo/tests"
@@ -20,7 +21,7 @@ import (
 func TestEachToolAnswersAsEveryEditionDoes(t *testing.T) {
 	client := tests.New(t)
 	cases := filepath.Join("..", "..", "..", "..", "..", "conformance", "dev-mcp", "cases.json")
-	halogentest.NewDevMCP(t, client).AssertCases[models.User](t, cases, "role")
+	conformance.AssertDevMCPCases[models.User](t, client, cases, "role")
 }
 
 func TestTheDoctorToolFindsAWritersPostsWithoutAnIndex(t *testing.T) {
