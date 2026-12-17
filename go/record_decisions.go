@@ -59,8 +59,16 @@ func (pg *resourcePages) authorize(r *web.Request, ability schema.RecordAbility,
 	return pg.decisions.of(record, string(ability), func() error { return pg.resource.authorize(r, ability, record) })
 }
 
+func (pg *resourcePages) authorizeViewPage(r *web.Request, record any) error {
+	if pg.resource.withoutView {
+		return pg.resource.authorizeViewPage(r, record)
+	}
+
+	return pg.authorize(r, schema.RecordAbilityView, record)
+}
+
 // viewsByUpdate reports whether the policy's Update answers for View, as it
 // does for a user when the policy has no View of its own.
 func (r *resource) viewsByUpdate(ctx context.Context) bool {
-	return r.policy.view == nil && r.policy.guestView == nil && !r.withoutView && !accountflows.IsGuest(ctx)
+	return r.policy.view == nil && r.policy.guestView == nil && !accountflows.IsGuest(ctx)
 }

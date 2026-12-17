@@ -8,8 +8,8 @@
 //!
 //! The plugin knows nothing of the application's models. The application implements
 //! [`RedirectsUser`] for its user, which says who keeps and who reads the links, and [`PostLinks`]
-//! for the resource of its posts, which says which field a post's link follows and which posts the
-//! website serves; then it adds the plugin to its panel:
+//! for the resource of its posts, which says which field a post's link follows, which posts the
+//! website serves and what each is titled; then it adds the plugin to its panel:
 //!
 //! ```ignore
 //! Panel::new(AdminPolicy::view_panel)
@@ -30,6 +30,8 @@ mod resource;
 #[cfg(test)]
 mod tests;
 
+use std::any::TypeId;
+use std::collections::{BTreeMap, HashMap};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -38,8 +40,8 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::i18n::Label;
 use halogen::schema::PageComponent;
 use halogen::{
-    AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelId,
-    PanelUser, Plugin, RenderHook, Resource,
+    AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
+    PanelId, PanelUser, Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -76,6 +78,10 @@ pub trait PostLinks: Default + Send + Sync + 'static {
 
     /// The slugs of the posts that the website serves, which the redirects that lead nowhere miss.
     fn slugs() -> impl Future<Output = laravel::Result<Vec<String>>> + Send;
+
+    /// The titles of the posts whose keys are `ids`, by key, which the list of the redirects shows
+    /// beside the links that each post kept.
+    fn titles(ids: Vec<i64>) -> impl Future<Output = laravel::Result<HashMap<i64, String>>> + Send;
 }
 
 /// The plugin's settings, which the deploy sets.
@@ -198,6 +204,17 @@ where
         };
         panel
             .configured_resource(RedirectResource::<U>::with_configuration(placement))
+            // Only the application reads its posts' titles, so the list gets their column here.
+            .resources_with(|resource, additions| {
+                if resource.model() != TypeId::of::<Redirect>() {
+                    return additions;
+                }
+                additions.add_column(
+                    PanelColumn::new("post", post_titles::<U, R>)
+                        .label("Post")
+                        .placeholder("Added by an editor"),
+                )
+            })
             .page_with::<CheckLinkPage<U>>(move |page| match (cluster, group) {
                 (Some(cluster), _) => page.cluster(cluster),
                 (None, Some(group)) => page.navigation_group(group),
@@ -280,6 +297,27 @@ async fn notice(post_path: String, page: HookPage) -> laravel::Result<RedirectsN
 impl HookComponent for RedirectsNotice {
     const COMPONENT: &'static str = "RedirectsNotice";
     type Props = RedirectsNoticeProps;
+}
+
+/// The title of the post that kept each of the redirects whose keys are `keys`.
+async fn post_titles<U, R: PostLinks>(
+    _slug: &str,
+    keys: &[String],
+    _user: Option<&U>,
+) -> laravel::Result<BTreeMap<String, Value>> {
+    let ids: Vec<i64> = keys.iter().filter_map(|key| key.parse().ok()).collect();
+    let kept: Vec<(i64, i64)> = Redirect::query()
+        .filter(Redirect::id.is_in(ids))
+        .get()
+        .await?
+        .into_iter()
+        .filter_map(|redirect| Some((redirect.id, redirect.post_id?)))
+        .collect();
+    let titles = R::titles(kept.iter().map(|(_, post)| *post).collect()).await?;
+    Ok(kept
+        .into_iter()
+        .filter_map(|(redirect, post)| Some((redirect.to_string(), titles.get(&post)?.as_str().into())))
+        .collect())
 }
 
 /// Keeps the old link of a post whose title, and with it its slug, a save of the panel changed, in

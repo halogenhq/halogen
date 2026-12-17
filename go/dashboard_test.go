@@ -52,11 +52,10 @@ func TestAPanelRefusesADashboardWithoutATitleAndAWidgetPlacedOnAResourcesPage(t 
 	}
 }
 
-func TestAPanelRefusesWidgetsWithoutAHomeDashboard(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone).Widgets(widgets.New(tally{})))
-	if !strings.Contains(message, "the admin panel's widgets show on its home dashboard, which it has none of") {
-		t.Errorf("the boot error doesn't refuse the panel's widgets:\n%s", message)
-	}
+func TestAPanelWithoutAHomeDashboardBootsWithWidgets(t *testing.T) {
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Widgets(widgets.New(tally{})))
 }
 
 // Its Name calls it tally, as the tally widget is.
