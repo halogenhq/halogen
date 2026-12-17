@@ -22,7 +22,7 @@ import (
 type notedClippings struct{ clippings }
 
 func (notedClippings) Capabilities() halogen.SourceCapabilities {
-	return halogen.SourceCapabilities{Filterable: []string{"note"}}
+	return halogen.SourceCapabilities{Sortable: []string{"name"}, Filterable: []string{"note"}}
 }
 
 func (c notedClippings) Records(_ context.Context, query halogen.SourceQuery, _ *staffer) (halogen.SourcePage[clipping], error) {

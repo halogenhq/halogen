@@ -1,6 +1,6 @@
 ---
 title: Panel and integration boot errors
-description: Find exact diagnostics, their causes and configuration fixes for this declaration area.
+description: Match a renderer, asset, navigation, feature, language, plugin or panel boot error to the setting that fixes it.
 type: reference
 related:
   - reference/index
@@ -10,7 +10,16 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel reports, then correct the setting that it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types and boot checks](../concepts/type-safety.md) explains when each check runs.
+
+The panel's provider fails the application's boot with every problem that its checks find, one per line under the panel's path, and `halogen::testing::assert_panel_boots` panics with the same report:
+
+```text
+the panel at `/admin` can't boot:
+- no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports
+```
+
+The messages below are the report's lines.
 
 ## The renderer and asset modules
 
@@ -20,7 +29,7 @@ Find the message reported by your declaration, then correct the named configurat
 no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports
 ```
 
-Register the renderer with `.renderer::<halogen_react::React>()` after adding its crate.
+Add the renderer's crate and register its type, as Shop's `.renderer::<halogen_react::React>()` does.
 
 ### A renderer ID that cannot name its assets
 
@@ -28,7 +37,7 @@ Register the renderer with `.renderer::<halogen_react::React>()` after adding it
 the renderer React's ID `react/ui` isn't a plain name, such as `fixture`, which its vendor namespace needs
 ```
 
-Set `Renderer::ID` to a plain vendor name such as `react`; slashes cannot identify the asset namespace.
+`Renderer::ID` also names the vendor namespace that serves the renderer's files. Use a plain name such as `react`, without slashes.
 
 ### A renderer of another schema version
 
@@ -36,7 +45,7 @@ Set `Renderer::ID` to a plain vendor name such as `react`; slashes cannot identi
 the renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
 ```
 
-The bundle's `version.json` names the schema version of the `@halogenhq/core` that built it. Update server and renderer together so both read the same schema version.
+The bundle's `version.json` names the schema version of the `@halogenhq/core` that built it. Update the renderer's crate with Halogen's, so both read the same schema version.
 
 ### A renderer's version file that names no version
 
@@ -52,7 +61,7 @@ Rebuild the renderer, whose build writes the file from core's `VERSION`, and emb
 the renderer `react` (React)'s bundle has no `app.css`: build it, and embed the directory that holds it
 ```
 
-Build the renderer and embed its complete output, including styles, script, fonts, manifest, `version.json` and shared entries.
+The bundle needs its script, styles, fonts, Vite manifest, `version.json` and the entry of each shared module. Build the renderer and embed its whole output.
 
 ### A renderer that can't render on the server
 
@@ -60,7 +69,7 @@ Build the renderer and embed its complete output, including styles, script, font
 the renderer `react` (React)'s bundle has no `ssr.js`, which `ssr()` renders the pages with: update the renderer, or drop `ssr()`
 ```
 
-Update to a release of the renderer that has the file. Without `ssr()` the panel paints its shell and [the browser draws the page](../deployment/server-rendering.md).
+Update to a release of the renderer that ships `ssr.js`. Without `ssr()`, the panel sends its shell and [the browser draws the page](../deployment/server-rendering.md).
 
 ### An asset module for another renderer
 
@@ -68,7 +77,7 @@ Update to a release of the renderer that has the file. Without `ssr()` the panel
 the asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new(React, url)`, or as custom elements
 ```
 
-Rebuild the module for the selected renderer, or target `CustomElements` for renderer-independent components. The type's name stands in parentheses only when the module names its renderer by its value.
+Rebuild the module for the panel's renderer, or target `CustomElements` for components that work on any renderer. The type's name stands in parentheses only when the module names its renderer by its value.
 
 ### A renderer ID that isn't a name
 
@@ -84,7 +93,7 @@ Give `RendererId` the renderer's `ID`, such as `react`, rather than its npm pack
 the asset module `/build/halogen-extensions/extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen
 ```
 
-Install matching core packages and rebuild the module against the server's wire version.
+Install the `@halogenhq/core` of the Halogen release that the application requires and rebuild the module.
 
 ### A component no asset module lists
 
@@ -92,7 +101,7 @@ Install matching core packages and rebuild the module against the server's wire 
 ProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new(R, url).components(["StockGauge"])`
 ```
 
-Add the component to its module's `.components([..])`; list custom page components in `.pages([..])`.
+Add the name to its module's `.components([..])`. A custom page's component goes in `.pages([..])`.
 
 ### An asset module, stylesheet or theme missing from the public directory
 
@@ -104,7 +113,7 @@ the asset module `/build/halogen-extensions/extensions.js` isn't in the public d
 the theme `/build/halogen/theme.css` isn't in the public directory, at `/srv/shop/public/build/halogen/theme.css`: compile it before the server starts
 ```
 
-Build the module or compile the stylesheet before starting the application. Keep local URLs inside the public directory.
+Build the module or compile the theme before the application starts, and deploy the whole build directory. A local URL stays inside the public directory.
 
 ### An asset module whose Vite manifest lacks it
 
@@ -112,7 +121,7 @@ Build the module or compile the stylesheet before starting the application. Keep
 the asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it
 ```
 
-The `manifest.json` beside the module belongs to another build, such as the application's own, which shares its directory. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way, saying so.
+The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way and says so.
 
 ### A stylesheet on an origin the policy refuses
 
@@ -124,7 +133,7 @@ the stylesheet `https://cdn.example.com/print.css` is on an origin that the pane
 
 ## Navigation and clusters
 
-A navigation item that the panel adds with `navigation_item` is named by its resource's or page's type, as `ProductResource`, or by its label. A resource or a page that declares its own parent with `navigation_parent_item` is named by its slug, as `categories`.
+A message names an item that the panel adds with `navigation_item` by its resource's or page's type, as `ProductResource`, or by its label. A resource or a page that declares its own place in the navigation goes by its slug, as `categories` or `catalog/stock-count`.
 
 ### Shell options that leave no place for navigation
 
@@ -140,7 +149,7 @@ it has `top_navigation` and `without_navigation`: drop one of them
 it has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of the sidebar and the topbar
 ```
 
-Keep the topbar when selecting top navigation, and retain either the sidebar or the topbar for the user menu.
+Keep the topbar with `top_navigation`, and keep the sidebar or the topbar for the user menu.
 
 ### A navigation item without a URL
 
@@ -148,7 +157,7 @@ Keep the topbar when selecting top navigation, and retain either the sidebar or 
 a navigation item has no URL: give it one, as in `NavigationItem::new("Reports").url("/reports")`
 ```
 
-Give the item `.url("/reports")` or a typed resource or page destination.
+Give the item `.url("/reports")`, or a resource or page that it leads to.
 
 ### A navigation item names an unregistered resource
 
@@ -156,7 +165,7 @@ Give the item `.url("/reports")` or a typed resource or page destination.
 a navigation item names `ProductResource`, which the panel doesn't register: add it with `resource` or `page`
 ```
 
-Register the destination type on this panel before linking to it.
+Register the destination on this panel before the item names it.
 
 ### Two navigation items name one resource
 
@@ -164,7 +173,7 @@ Register the destination type on this panel before linking to it.
 two navigation items name `ProductResource`: keep one
 ```
 
-Remove the duplicate item so the resource has one navigation entry.
+Remove the duplicate item so the resource has one place in the navigation.
 
 ### A navigation item names a cluster's member
 
@@ -172,7 +181,7 @@ Remove the duplicate item so the resource has one navigation entry.
 a navigation item names `ProductResource`, which joins the cluster `CatalogCluster` and shows in its sub-navigation: name the cluster with `NavigationItem::cluster::<CatalogCluster>()`
 ```
 
-A member of a cluster shows in the cluster's sub-navigation rather than the sidebar. Place the cluster's item, or remove the item.
+A member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for. Place the cluster's item, or remove the item.
 
 ### A cluster's item without a member
 
@@ -196,7 +205,7 @@ Open the page with `activity_log_page(..)` after `activity_log::<S>()`, or remov
 two navigation items lead to the Activity page: keep one
 ```
 
-Keep one `NavigationItem::activity()`, with the group and sort the page belongs at.
+Keep one `NavigationItem::activity()`, with the group and sort that the page belongs at.
 
 ### An item is its own parent
 
@@ -204,7 +213,7 @@ Keep one `NavigationItem::activity()`, with the group and sort the page belongs 
 the navigation item `ProductResource` is its own parent
 ```
 
-Choose another parent, or remove `parent_item` or `navigation_parent_item`; an item can't contain itself.
+Give `parent_item` or `navigation_parent_item` another parent, or remove it.
 
 ### An item's parent is absent
 
@@ -220,7 +229,7 @@ Register the parent resource or page on this panel.
 the navigation item `categories` is in another group than its parent `ProductResource`: put it in its parent's group
 ```
 
-Assign the child to its parent's navigation group, on the resource or on the panel's item.
+Put the child in its parent's group, on the resource or on the panel's item.
 
 ### Navigation nested more than one level
 
@@ -228,7 +237,7 @@ Assign the child to its parent's navigation group, on the resource or on the pan
 the parent of the navigation item `ProductResource`, `CategoryResource`, is itself under another item: the navigation nests one level
 ```
 
-Attach children to top-level items alone; the navigation nests one level.
+Nest children under top-level items alone, since the navigation nests one level.
 
 ### A cluster's member under a parent
 
@@ -236,7 +245,7 @@ Attach children to top-level items alone; the navigation nests one level.
 the navigation item `catalog/stock-count` joins the cluster `CatalogCluster`, whose sub-navigation doesn't nest: leave out its parent `OrderResource`
 ```
 
-Remove the page's `NAVIGATION_PARENT_ITEM`, or take it out of the cluster.
+A cluster's sub-navigation lists its members side by side. The macros reject `navigation_parent_item` beside `cluster`, so the boot reports a member whose cluster comes from its configuration or its registration, or a `PanelPage` written by hand. Remove the parent, or take the member out of the cluster.
 
 ### A parent in a cluster
 
@@ -244,7 +253,23 @@ Remove the page's `NAVIGATION_PARENT_ITEM`, or take it out of the cluster.
 the parent of the navigation item `categories`, `ProductResource`, joins the cluster `CatalogCluster` and shows in its sub-navigation: nest the item under another
 ```
 
-Choose a parent that shows in the sidebar, or let the child join the cluster too.
+The parent shows in the cluster's sub-navigation rather than the sidebar, so the child has no item to nest under. Choose a parent that shows in the sidebar, or let the child join the cluster too, without its parent.
+
+### A cluster's member in a navigation group
+
+```text
+the resource `catalog/products` joins the cluster `CatalogCluster` and the navigation group `Sales`: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
+```
+
+A page or a dashboard reports the same, as ``the page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel``, whether it declares the group or its registration gives it one. Move the group to the cluster's `navigation_group`, or remove the member's. A page's registration drops a declared group with `without_navigation_group()`. A [`halogen::Placement`](../plugins/reference.md#placement) gives no group in a cluster, so a plugin that files its resources and pages with one never reports this.
+
+### A cluster's member with an active icon
+
+```text
+the navigation item `catalog/categories` joins the cluster `CatalogCluster`, whose sub-navigation keeps its items' icons: leave out its active icon
+```
+
+A member's link in the sub-navigation keeps its icon while its pages are open. The macros reject `navigation_active_icon` beside `cluster`, so the boot reports a member whose cluster comes from its configuration or its registration, or a `PanelPage` written by hand. Remove the active icon, or take the member out of the cluster.
 
 ### A cluster has an empty label
 
@@ -252,7 +277,7 @@ Choose a parent that shows in the sidebar, or let the child join the cluster too
 the cluster `CatalogCluster` has an empty label: give it a title
 ```
 
-Supply a nonempty navigation label and breadcrumb for the cluster.
+Give the cluster a title, which names its item and breadcrumb unless `navigation_label` or `breadcrumb` sets its own.
 
 ### Two clusters share a slug
 
@@ -260,7 +285,7 @@ Supply a nonempty navigation label and breadcrumb for the cluster.
 the clusters `CatalogCluster` and `SalesCluster` share the slug `catalog`: give one another
 ```
 
-Declare a distinct slug for each cluster.
+Give each cluster its own `slug`.
 
 ### A nested resource joins a cluster
 
@@ -276,7 +301,7 @@ Put the cluster on the parent resource, whose record path holds the nested resou
 the resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`
 ```
 
-Include the cluster's prefix in a hand-written resource slug. The resource macro supplies it.
+`#[halogen::resource]` gives a clustered resource the prefix. A resource whose slug is written by hand includes the cluster's, as `catalog/products`.
 
 ### The home dashboard in a cluster
 
@@ -298,7 +323,7 @@ the `customers` resource's import tells its user how it went in a database notif
 the `orders` resource's export is queued, or writes an XLSX file, whose link a database notification sends: add `database_notifications` to the panel
 ```
 
-Install and register database notifications before enabling imports, queued exports or XLSX delivery.
+Give the panel `database_notifications::<S>()` with its store before it offers an import, a queued export or a workbook.
 
 ### Multi-factor authentication without a profile
 
@@ -306,7 +331,7 @@ Install and register database notifications before enabling imports, queued expo
 it has multi-factor authentication but no profile, where users turn it on and off: add one with `.profile::<EditProfile>()`
 ```
 
-Register a profile page where users can manage their second factors.
+Give the panel a profile page, where users turn their second factors on and off.
 
 ### Social login without providers
 
@@ -314,7 +339,7 @@ Register a profile page where users can manage their second factors.
 its social login has no providers: pass at least one, such as `Provider::github()`
 ```
 
-Pass at least one configured provider to `social_login`.
+Pass `social_login` at least one provider.
 
 ### A social login provider listed twice
 
@@ -322,7 +347,7 @@ Pass at least one configured provider to `social_login`.
 its social login offers the provider `github` twice: list each provider once
 ```
 
-List each social provider once so its identifier names one sign-in button.
+List each provider once, so that its name identifies one sign-in button.
 
 ### Duplicate second-factor provider IDs
 
@@ -330,7 +355,7 @@ List each social provider once so its identifier names one sign-in button.
 its multi-factor authentication has two providers with the ID `app`, which the challenge can't tell apart: give each its own
 ```
 
-Give each second-factor provider a unique ID and register it once.
+Give each second-factor provider its own ID, and add it once.
 
 ### Social login without a login page
 
@@ -338,7 +363,7 @@ Give each second-factor provider a unique ID and register it once.
 it has a social login and no login page, where its buttons show: drop `without_login()`
 ```
 
-Retain a login page so social sign-in buttons have a page to occupy.
+Keep the panel's login page, where the sign-in buttons show.
 
 ### Database notifications that poll too often
 
@@ -346,7 +371,7 @@ Retain a login page so social sign-in buttons have a page to occupy.
 the database notifications can't poll more often than every millisecond
 ```
 
-Select a database-notification polling interval of at least one millisecond.
+Give the polling interval a millisecond or more.
 
 ### An Activity page without an activity log
 
@@ -354,7 +379,7 @@ Select a database-notification polling interval of at least one millisecond.
 the Activity page lists the panel's activity log: call `activity_log::<S>()` first
 ```
 
-Register the activity store before its page.
+Register the activity log's store before its page.
 
 ### The global search
 
@@ -366,7 +391,7 @@ the global search can't wait more than 5 seconds for the typing to stop
 the global search needs a key binding that opens the palette
 ```
 
-Keep global-search debounce within five seconds and provide a palette-opening key binding.
+Keep the global search's debounce within five seconds, and give it at least one key binding that opens the palette.
 
 ### A retention without its store
 
@@ -374,7 +399,7 @@ Keep global-search debounce within five seconds and provide a palette-opening ke
 the retention prunes the panel's activity log: call `activity_log::<S>()` first
 ```
 
-Register the activity or draft store before configuring its retention.
+Register the activity log's or the drafts' store before its retention.
 
 ### Discussions without database notifications
 
@@ -390,7 +415,7 @@ Register database notifications before discussions.
 the discussions' mail sends their notifications: call `discussions::<S>()` first
 ```
 
-Register discussions before configuring discussion mail.
+Register discussions before their mail.
 
 ### A user menu item without a URL
 
@@ -398,7 +423,7 @@ Register discussions before configuring discussion mail.
 a user menu item has no URL: give it one, as in `MenuItem::new("Billing").url("/billing")`
 ```
 
-Supply a URL for the user-menu link.
+Give the user menu's link a URL.
 
 ### Duplicate user menu actions
 
@@ -406,7 +431,7 @@ Supply a URL for the user-menu link.
 the user menu has the action `refresh-account` twice
 ```
 
-Place each user-menu action once.
+Place each user menu action once.
 
 ## Files and configuration
 
@@ -416,7 +441,7 @@ Place each user-menu action once.
 the panel's files disk is `uploads`, which the `filesystems` configuration doesn't have: add the disk, or name another
 ```
 
-Configure the selected filesystem disk or point `files_disk` at an existing private disk.
+Add the disk to the `filesystems` configuration, or point `files_disk` at a private disk that exists.
 
 ### A public files disk
 
@@ -424,7 +449,7 @@ Configure the selected filesystem disk or point `files_disk` at an existing priv
 the panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`
 ```
 
-Select private working storage. Use `allow_public_files_disk()` only when public download access is intended.
+[Keep the files disk private](../deployment/files.md#keep-the-files-disk-private). Use `allow_public_files_disk()` only when public downloads are what you want.
 
 ### A plugin's config section isn't set
 
@@ -432,7 +457,7 @@ Select private working storage. Use `allow_public_files_disk()` only when public
 the `reviews` plugin: its config section `ReviewsConfig` isn't set: derive `laravel::config::Section` for it, and discover it from the plugin crate's service provider
 ```
 
-Derive the framework configuration section and discover it through the plugin service provider.
+Derive the framework's configuration section for the plugin's config, and discover it from the plugin's service provider.
 
 ## Languages and time zones
 
@@ -442,7 +467,7 @@ Derive the framework configuration section and discover it through the plugin se
 the panel's locale `vi` has no messages: add them with `Panel::translations("vi", ..)`
 ```
 
-Register the locale's messages before selecting that locale.
+Load the locale's messages with `translations` before choosing it.
 
 ### Translations of keys Halogen doesn't have
 
@@ -450,7 +475,7 @@ Register the locale's messages before selecting that locale.
 the `vi` translations name messages that Halogen doesn't have: `resources.craeted`
 ```
 
-Correct unknown message keys against the shared catalog and supply a JSON object of string messages.
+Correct the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), and pass a JSON object of string messages.
 
 ### An app catalog that misses a locale or a key
 
@@ -466,7 +491,7 @@ the `ShopText` catalog's `vi` messages lack `low_stock`
 the `ShopText` catalog's `vi` messages name keys that it doesn't declare: `low_stok`
 ```
 
-Supply every declared application key in each panel locale and remove misspelled undeclared keys.
+Give the catalog the messages of every locale of the panel, with every key that it declares, and remove the misspelled keys.
 
 ### A time zone the database lacks
 
@@ -474,7 +499,7 @@ Supply every declared application key in each panel locale and remove misspelled
 the panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: failed to find time zone `Asia/Saigon City` in time zone database
 ```
 
-Choose a valid IANA zone such as `Asia/Ho_Chi_Minh`.
+Choose a zone of the IANA database, such as `Asia/Ho_Chi_Minh`.
 
 ### An invalid formatting locale
 
@@ -482,7 +507,7 @@ Choose a valid IANA zone such as `Asia/Ho_Chi_Minh`.
 the panel's formatting locale: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
 ```
 
-Use a BCP 47 tag such as `vi-VN`; a formatting-only locale needs no message catalog.
+Pass a BCP 47 tag such as `vi-VN`. A formatting locale needs no message catalog.
 
 ### An invalid currency code
 
@@ -490,7 +515,7 @@ Use a BCP 47 tag such as `vi-VN`; a formatting-only locale needs no message cata
 the currency of the `price` field is an ISO 4217 code, such as "EUR", not "euro"
 ```
 
-Pass a three-letter ISO 4217 code such as `EUR` to the money builder.
+Pass the money builder a three-letter ISO 4217 code, such as `EUR`.
 
 ## Plugins
 
@@ -500,7 +525,7 @@ Pass a three-letter ISO 4217 code such as `EUR` to the money builder.
 the `reviews` plugin (Reviews) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
 ```
 
-Select a plugin release whose `SCHEMA` matches the server's schema version.
+Require a release of the plugin whose `SCHEMA` is this Halogen's schema version.
 
 ### Two plugins share an ID
 
@@ -508,7 +533,7 @@ Select a plugin release whose `SCHEMA` matches the server's schema version.
 the plugins Reviews and ProductReviews share the ID `reviews`: give each its own
 ```
 
-Register each plugin once and assign distinct `Plugin::ID` values.
+Register each plugin once, and give each plugin type its own `Plugin::ID`.
 
 ### A plugin that loosens the panel's security
 
@@ -524,7 +549,7 @@ Remove the call from the plugin's `register`. The application makes it on its ow
 the `reviews` plugin's asset module `/build/reviews.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`
 ```
 
-Declare the asset module's compiled schema version with `.schema(halogen::schema::VERSION)`.
+Declare the schema version that the module's bundle was built for, as `.schema(halogen::schema::VERSION)`.
 
 ### A plugin module with a different schema declaration
 
@@ -532,7 +557,7 @@ Declare the asset module's compiled schema version with `.schema(halogen::schema
 the `reviews` plugin says its bundle was built for schema version 1, but its asset module `/build/reviews.js` lists version 2: rebuild the bundle with the `@halogenhq/core` of this Halogen, and set the plugin's `SCHEMA` and the module's `schema` to its version
 ```
 
-Rebuild with matching core packages and align plugin and asset-module schema declarations.
+Rebuild the bundle with the matching core packages, then set the plugin's `SCHEMA` and each module's `schema` to the version it was built for.
 
 ### A component the plugin's modules don't list
 
@@ -540,7 +565,7 @@ Rebuild with matching core packages and align plugin and asset-module schema dec
 the `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new(React, url).components(["RatingStars"])` or `AssetModule::new(CustomElements, url).components(["RatingStars"])`
 ```
 
-List the plugin's rendered component in a module for the panel renderer or custom elements.
+List the component in the plugin's module for the panel's renderer or in its custom-element module.
 
 ## Several panels
 
@@ -550,7 +575,7 @@ List the plugin's rendered component in a module for the panel renderer or custo
 its domain `https://shop.example.com` isn't a host, such as `write.example.com`
 ```
 
-Pass a host without scheme or path to `domain`, such as `shop.example.com`.
+Pass `domain` a host without a scheme or a path, such as `shop.example.com`.
 
 ### Duplicate panel IDs
 
@@ -558,7 +583,7 @@ Pass a host without scheme or path to `domain`, such as `shop.example.com`.
 two panels of the users `User` have the ID `admin`: give each its own with `.id::<W>()`
 ```
 
-Give each panel of the same user model its own panel ID type.
+Give each panel of one user model its own panel ID type.
 
 ### Duplicate paths and domains
 
@@ -566,7 +591,7 @@ Give each panel of the same user model its own panel ID type.
 the panels `admin` and `wholesale` are both at `/admin`: give each its own path or domain
 ```
 
-Choose a distinct path or domain for each mounted panel.
+Give the second panel its own path, or mount it on its own domain.
 
 ### An ID set after its pages
 
@@ -574,10 +599,11 @@ Choose a distinct path or domain for each mounted panel.
 `.id::<Wholesale>()` comes right after `Panel::new`, but its pages came before it, bound to the panel `admin`: call `.id` first
 ```
 
-Set the panel ID immediately after `Panel::new`, before registering any pages.
+Set the panel's ID right after `Panel::new`, before any page.
 
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
+- How-to: [Group resources in a cluster](../panels/clusters.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

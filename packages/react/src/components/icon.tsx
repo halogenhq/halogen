@@ -18,9 +18,17 @@ function Placeholder() {
     return <svg aria-hidden="true" width={24} height={24} />;
 }
 
+// React names an SVG attribute that a drawing writes as SVG does, such as `fill-rule`, in camel case.
+const camelCase = (name: string) => name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
 // React's children each need a key, which lucide's published drawings leave out.
 function keyed(node: IconNode) {
-    return node.map(([tag, attributes], key) => [tag, { ...attributes, key }] as LucideIconNode);
+    return node.map(([tag, attributes], key) => {
+        const props = Object.fromEntries(
+            Object.entries(attributes).map(([name, value]) => [camelCase(name), value] as const),
+        );
+        return [tag, { ...props, key }] as LucideIconNode;
+    });
 }
 
 // The icon's drawing loads after its chunk, and counts as loading meanwhile.
@@ -33,11 +41,14 @@ function LoadingPlaceholder() {
     );
 }
 
-// A lucide icon is drawn from the server's drawing, and a host's as lucide draws its own, with its place empty when no
-// asset module registers it.
+// An icon is drawn from the server's drawing, lucide's or an icon set's, and a host's as lucide draws its own, with its
+// place empty when no asset module registers it.
 export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
-    if (name.startsWith(CUSTOM)) return <HostIcon name={name.slice(CUSTOM.length)} {...props} />;
     const node = iconNode(name);
+    if (name.startsWith(CUSTOM)) {
+        if (node) return <NodeIcon iconNode={keyed(node)} aria-hidden="true" {...props} />;
+        return <HostIcon name={name.slice(CUSTOM.length)} {...props} />;
+    }
     // Lucide takes the name for the class that its own components have.
     if (node) return <NodeIcon icon={{ name, node: keyed(node) }} {...props} />;
     return (

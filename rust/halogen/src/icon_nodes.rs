@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use crate::icon_set;
 use crate::schema::{Icon, IconNodes, RecordActionState};
 
 // Lucide's published drawings, `lucide-static`'s `icon-nodes.json`, of which a response parses the ones it sends.
@@ -13,8 +14,8 @@ static DRAWINGS: LazyLock<HashMap<&'static str, &'static RawValue>> = LazyLock::
     serde_json::from_str(include_str!("../resources/icon-nodes.json")).expect("lucide's drawings are a JSON object")
 });
 
-/// The drawings of the lucide icons that `value` names, by the contract's naming rule: an icon is a property named
-/// `icon` or `..Icon`, or a value of a map named `icons`.
+/// The drawings of the icons that `value` names, lucide's and those of the application's icon sets, by the contract's
+/// naming rule: an icon is a property named `icon` or `..Icon`, or a value of a map named `icons`.
 pub(crate) fn of(value: &impl Serialize) -> IconNodes {
     let mut nodes = IconNodes::new();
     if let Ok(value) = serde_json::to_value(value) {
@@ -24,7 +25,15 @@ pub(crate) fn of(value: &impl Serialize) -> IconNodes {
 }
 
 pub(crate) fn of_icons(icons: impl IntoIterator<Item = Icon>) -> IconNodes {
-    of_names(icons.into_iter().filter(|icon| !icon.is_custom()).map(Icon::name))
+    let mut nodes = IconNodes::new();
+    for icon in icons {
+        if icon.is_custom() {
+            add(&format!("{CUSTOM}{}", icon.name()), &mut nodes);
+        } else {
+            add(icon.name(), &mut nodes);
+        }
+    }
+    nodes
 }
 
 pub(crate) fn of_names<'a>(names: impl IntoIterator<Item = &'a str>) -> IconNodes {
@@ -76,14 +85,17 @@ fn collect(value: &Value, nodes: &mut IconNodes) {
     }
 }
 
+const CUSTOM: &str = "custom:";
+
 fn add(name: &str, nodes: &mut IconNodes) {
     if nodes.contains_key(name) {
         return;
     }
-    if let Some(drawing) = DRAWINGS
-        .get(name)
-        .and_then(|drawing| serde_json::from_str(drawing.get()).ok())
-    {
+    let drawing = match name.strip_prefix(CUSTOM) {
+        Some(custom) => icon_set::drawing(custom),
+        None => DRAWINGS.get(name).copied(),
+    };
+    if let Some(drawing) = drawing.and_then(|drawing| serde_json::from_str(drawing.get()).ok()) {
         nodes.insert(name.to_owned(), drawing);
     }
 }
@@ -141,5 +153,29 @@ mod tests {
         let nodes = of(&json!({ "icon": Icon::custom("forge-anvil"), "activeIcon": "no-such-icon" }));
         assert!(nodes.is_empty());
         assert!(of_icons([Icon::custom("forge-anvil")]).is_empty());
+    }
+
+    struct Marks;
+
+    impl crate::IconSet for Marks {
+        const ID: &'static str = "nodes-marks";
+        const DRAWINGS: &'static str = r#"{"nodes-marks-anvil": [["path", {"d": "M4 9h16l-4 6H8z"}]]}"#;
+        const ICONS: &'static [(crate::schema::IconAlias, Icon)] = &[];
+    }
+
+    #[test]
+    fn draws_an_icon_of_a_set_that_a_panel_added() {
+        type User = crate::testing::FixtureUser;
+        let panel = crate::Panel::new(crate::any_user::<User>).icon_set::<Marks>();
+        assert!(crate::icon_set::problems::<User>(&panel).is_empty());
+        let nodes = of(&json!({ "icon": Icon::custom("nodes-marks-anvil"), "actions": [{ "icon": "check" }] }));
+        assert_eq!(
+            serde_json::to_value(&nodes).unwrap(),
+            json!({
+                "check": [["path", { "d": "M20 6 9 17l-5-5" }]],
+                "custom:nodes-marks-anvil": [["path", { "d": "M4 9h16l-4 6H8z" }]],
+            })
+        );
+        assert_eq!(of_icons([Icon::custom("nodes-marks-anvil")]).len(), 1);
     }
 }
