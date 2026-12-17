@@ -36,7 +36,15 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/products/bamboo-cutting-board",
-                "json": { "reorder_below": 0, "version": "{created}" }
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "reorder_below": 0,
+                    "version": "{created}"
+                }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "reorder_below": "$any" } } }
         },
@@ -46,7 +54,15 @@
                 "path": "/admin/products/bamboo-cutting-board",
                 "inertia": true,
                 "from": "/admin/products/bamboo-cutting-board/edit",
-                "json": { "reorder_below": 40, "version": "{created}" }
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "reorder_below": 40,
+                    "version": "{created}"
+                }
             },
             "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
         },
@@ -56,7 +72,15 @@
                 "path": "/admin/products/bamboo-cutting-board",
                 "inertia": true,
                 "from": "/admin/products/bamboo-cutting-board/edit",
-                "json": { "reorder_below": 30, "version": "{created}" }
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "reorder_below": 30,
+                    "version": "{created}"
+                }
             },
             "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
         },
@@ -86,7 +110,15 @@
                 "path": "/admin/products/halo-smart-speaker",
                 "inertia": true,
                 "from": "/admin/products/halo-smart-speaker/edit",
-                "json": { "reorder_below": 5, "version": "{archived}" }
+                "json": {
+                    "name": "Halo Smart Speaker",
+                    "slug": "halo-smart-speaker",
+                    "sku": "AUD-2003",
+                    "price": "119.00",
+                    "category_id": 6,
+                    "reorder_below": 5,
+                    "version": "{archived}"
+                }
             },
             "response": { "status": 303, "redirect": "/admin/products/halo-smart-speaker/edit" }
         },
