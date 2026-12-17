@@ -1161,9 +1161,10 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         })
     }
 
-    /// Queues `run`, a queued action's run that the request checked, as a batch of
-    /// [`QueuedRunJob`](crate::action::QueuedRunJob)s planned by its action, follows it among
-    /// `user`'s runs, and answers the batch's ID. A `404` for a resource without queued actions.
+    /// Queues `run`, a queued action's run that the request checked, as a batch of the panel's
+    /// notification store's jobs (see [`QueuedActions`](crate::action::QueuedActions)), planned by
+    /// its action, follows it among `user`'s runs, and answers the batch's ID. A `404` for a
+    /// resource without queued actions.
     fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
         let _ = (user, run);
         Box::pin(async { Err(laravel::abort(404)) })
