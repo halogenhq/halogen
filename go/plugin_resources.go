@@ -339,10 +339,17 @@ func (a *boundAdditions) shownColumns(ctx context.Context) ([]schema.Column, err
 	return columns, nil
 }
 
-func (pg *resourcePages) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {
-	added := pg.panel.addedTo(pg.resource)
-	if added == nil || pg.manager != nil || len(added.columns) == 0 {
+func (pg *resourcePages) addedValues(r *web.Request, listing recordList) error {
+	added, rows := pg.panel.addedTo(pg.resource), recordRows(listing.Records)
+	if added == nil || pg.manager != nil || len(added.columns) == 0 || len(rows) != len(listing.Rows) {
 		return nil
+	}
+	keys := make([]string, len(listing.Rows))
+	for i, record := range listing.Rows {
+		var err error
+		if keys[i], err = pg.resource.routeKeyOf(record); err != nil {
+			return err
+		}
 	}
 	slug := pg.resource.Labels().Slug
 	for _, column := range added.columns {

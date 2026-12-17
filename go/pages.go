@@ -220,13 +220,11 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	}
 	pg = pg.reading()
 	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordURLs: schema.RecordURLs{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
-	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
 		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return indexRows{}, err
 		}
-		keys = append(keys, key)
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
@@ -254,18 +252,7 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 			read.bulkActions[key] = bulk
 		}
 	}
-	if err := pg.labelCells(r, listing.Records); err != nil {
-		return indexRows{}, err
-	}
-	if err := pg.linkCells(r, listing); err != nil {
-		return indexRows{}, err
-	}
-	if rows := recordRows(listing.Records); len(rows) == len(keys) {
-		if err := pg.addedValues(r, rows, keys); err != nil {
-			return indexRows{}, err
-		}
-	}
-	if err := pg.imageURLs(r, listing.Rows, &read.listing.Records); err != nil {
+	if err := pg.completeRows(r, listing); err != nil {
 		return indexRows{}, err
 	}
 	names, err := pg.resource.lazyColumns(r)
@@ -275,6 +262,23 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	withoutLazy(read.listing.Records, names)
 
 	return read, nil
+}
+
+// completeRows adds to the rows of listing what its query doesn't read: the labels of the related records that cells
+// choose, the links to those that cells show, the values of plugins' columns and the URLs of images. Every answer that
+// draws the resource's table takes its rows through it, so that a cell reads the same wherever the table shows.
+func (pg *resourcePages) completeRows(r *web.Request, listing recordList) error {
+	if err := pg.labelCells(r, listing.Records); err != nil {
+		return err
+	}
+	if err := pg.linkCells(r, listing); err != nil {
+		return err
+	}
+	if err := pg.addedValues(r, listing); err != nil {
+		return err
+	}
+
+	return pg.imageURLs(r, listing.Rows, &listing.Records)
 }
 
 // A filter whose related records the user may not list offers none.

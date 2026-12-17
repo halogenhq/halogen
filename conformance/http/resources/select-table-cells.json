@@ -1,0 +1,95 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor who chooses a comment's post from the posts' own table reads each cell as the posts list shows it: the name of the section that the post's category holds, the link to its writer's page, the pin of a featured post, the count of its comments and the URL of its cover.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "1.92 practice"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 1,
+                                "title": "Rust 1.92 in practice",
+                                "category_id": 1,
+                                "user__name": "An Pham",
+                                "comments_count": 5,
+                                "featured": true,
+                                "cover": "$any",
+                                "$cells": {
+                                    "title": {
+                                        "icon": "pin"
+                                    },
+                                    "category_id": {
+                                        "label": "News"
+                                    },
+                                    "user__name": {
+                                        "url": "http://localhost/admin/forge/staff/3"
+                                    },
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/fields/post_id/table",
+                "query": {
+                    "search": "1.92 practice"
+                },
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 1,
+                                "title": "Rust 1.92 in practice",
+                                "category_id": 1,
+                                "user__name": "An Pham",
+                                "comments_count": 5,
+                                "featured": true,
+                                "cover": "$any",
+                                "$cells": {
+                                    "title": {
+                                        "icon": "pin"
+                                    },
+                                    "category_id": {
+                                        "label": "News"
+                                    },
+                                    "user__name": {
+                                        "url": "http://localhost/admin/forge/staff/3"
+                                    },
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
