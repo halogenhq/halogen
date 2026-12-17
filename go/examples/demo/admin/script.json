@@ -15,7 +15,11 @@
                                     {
                                         "type": "table",
                                         "resource": "posts",
-                                        "read": "needs_review",
+                                        "filters": {
+                                            "stage": [
+                                                "in_review"
+                                            ]
+                                        },
                                         "columns": [
                                             "title",
                                             "stage"
@@ -28,7 +32,7 @@
                     ]
                 },
                 {
-                    "text": "Here are the posts that wait for a reviewer."
+                    "text": "Here are the posts in review."
                 }
             ]
         },
@@ -42,7 +46,13 @@
                             "tool": "list-records",
                             "input": {
                                 "resource": "posts",
-                                "read": "needs_review"
+                                "filters": {
+                                    "stage": [
+                                        "ready"
+                                    ],
+                                    "published": false
+                                },
+                                "per_page": 50
                             }
                         }
                     ]
@@ -53,17 +63,19 @@
                             "tool": "run-action",
                             "input": {
                                 "resource": "posts",
-                                "action": "publish",
-                                "selection": {
-                                    "all": true,
-                                    "read": "needs_review"
+                                "action": "publish-selected",
+                                "keys": "{0/records/*/key}",
+                                "versions": {
+                                    "$each": "{0/records}",
+                                    "key": "key",
+                                    "value": "version"
                                 }
                             }
                         }
                     ]
                 },
                 {
-                    "text": "Published the {0/count} posts that waited for a review."
+                    "text": "Published the {0/count} posts that were ready."
                 }
             ]
         },
@@ -120,7 +132,7 @@
                                                 "label": "Published",
                                                 "resource": "posts",
                                                 "filters": {
-                                                    "published": "1"
+                                                    "published": true
                                                 },
                                                 "aggregate": "count",
                                                 "date": "published_at",
@@ -135,7 +147,7 @@
                                         "width": "half",
                                         "resource": "posts",
                                         "filters": {
-                                            "published": "1"
+                                            "published": true
                                         },
                                         "aggregate": "count",
                                         "by": "category_id"
@@ -145,7 +157,7 @@
                                         "heading": "The latest",
                                         "resource": "posts",
                                         "filters": {
-                                            "published": "1"
+                                            "published": true
                                         },
                                         "sort": "-published_at",
                                         "columns": [
