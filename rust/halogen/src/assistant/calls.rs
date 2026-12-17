@@ -201,16 +201,14 @@ impl<U: PanelUser> Calls<'_, U> {
             return self.refused(call, ToolError::new("invalid", "The arguments must be a JSON object."));
         };
         if call.name == SHARED_CONTEXT && !self.shared.is_empty() {
-            return match self.shared_context().await {
-                Ok(value) => self.ran(
-                    call,
-                    value,
-                    self.panel.trans("assistant.did.shared", &[]),
-                    Vec::new(),
-                    None,
-                ),
-                Err(refusal) => self.refusal(call, refusal),
-            };
+            let value = self.shared_context().await;
+            return self.ran(
+                call,
+                value,
+                self.panel.trans("assistant.did.shared", &[]),
+                Vec::new(),
+                None,
+            );
         }
         if call.name == SUGGEST_EDITS
             && let Some(form) = self.form()
@@ -548,10 +546,9 @@ impl<U: PanelUser> Calls<'_, U> {
     }
 
     // What the message shares, each read again as the user through the panel's tools.
-    async fn shared_context(&self) -> Result<Value, Refusal> {
+    async fn shared_context(&self) -> Value {
         let mut read = Vec::new();
         for shared in self.shared {
-            let reference = serde_json::to_value(shared).map_err(|error| Refusal::Internal(error.into()))?;
             let answer = match shared {
                 SharedContext::Record(record) => {
                     let mut arguments = Map::new();
@@ -599,9 +596,9 @@ impl<U: PanelUser> Calls<'_, U> {
                     ToolError::new("unsupported", "A shared screen can't be read in this conversation.").into_value()
                 }
             };
-            read.push(json!({ "shared": reference, "read": answer }));
+            read.push(json!({ "shared": identity(shared), "read": answer }));
         }
-        Ok(json!({ "shared": read }))
+        json!({ "shared": read })
     }
 
     // A read for the shared context: its answer, or its error, as the model reads either.
@@ -619,6 +616,55 @@ impl<U: PanelUser> Calls<'_, U> {
             }
         }
     }
+}
+
+// What names a shared reference, which the answer repeats beside what reading it gave: a form's values stay out, since
+// only the read gives what the user may read of them.
+fn identity(shared: &SharedContext) -> Value {
+    let mut named = Map::new();
+    let mut name = |key: &str, value: Option<Value>| {
+        if let Some(value) = value.filter(|value| !value.is_null()) {
+            named.insert(key.to_owned(), value);
+        }
+    };
+    match shared {
+        SharedContext::Record(record) => {
+            name("type", Some(json!("record")));
+            name("resource", Some(json!(record.resource)));
+            name("key", Some(record.key.clone()));
+            name("parent", record.parent.clone());
+        }
+        SharedContext::List(list) => {
+            name("type", Some(json!("list")));
+            name("resource", Some(json!(list.resource)));
+            name("parent", list.parent.clone());
+            name("query", Some(json!(list.query)));
+        }
+        SharedContext::Selection(selection) => {
+            name("type", Some(json!("selection")));
+            name("resource", Some(json!(selection.resource)));
+            name("parent", selection.parent.clone());
+            match &selection.selection {
+                schema::props::BulkSelection::Keys { keys, .. } => name("keys", Some(json!(keys))),
+                schema::props::BulkSelection::All { except, .. } => {
+                    name("all", Some(json!(true)));
+                    name("except", Some(json!(except)));
+                    name("query", selection.query.clone().map(Value::String));
+                }
+            }
+        }
+        SharedContext::Form(form) => {
+            name("type", Some(json!("form")));
+            name("resource", Some(json!(form.resource)));
+            name("key", form.key.clone());
+            name("parent", form.parent.clone());
+        }
+        SharedContext::Screen(screen) => {
+            name("type", Some(json!("screen")));
+            name("id", Some(json!(screen.id)));
+        }
+    }
+    Value::Object(named)
 }
 
 // The arguments of `list-records` that read a list as its query string shows it.
