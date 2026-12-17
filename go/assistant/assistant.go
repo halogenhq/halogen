@@ -94,5 +94,18 @@ func (a *Assistant) KeyBindings(bindings ...string) *Assistant {
 	return a
 }
 
+// Action lets the assistant propose A, an action that the panel's Actions
+// adds or the header action of one of the panel's pages, through run-action
+// with no resource, under the page's access check and the action's own:
+//
+//	assistant.New().Action[actions.PurgeCache]()
+//
+// The panel fails to boot when nothing of it runs A, or when several do.
+func (a *Assistant) Action[A any]() *Assistant {
+	a.settings.Actions = bind.AddActionRef(a.settings.Actions, bind.ActionRefOf(reflect.TypeFor[A]()))
+
+	return a
+}
+
 // BindAssistant returns the settings as the panel reads them.
 func (a *Assistant) BindAssistant() bind.Assistant { return a.settings }

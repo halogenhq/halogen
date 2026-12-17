@@ -64,7 +64,9 @@ func TestAMessageOfSpacesAloneOpensNoConversation(t *testing.T) {
 		AssertStatus(http.StatusUnprocessableEntity)
 	tests.AsUser(client, editor).PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": strings.Repeat("é", 10_001)}).
 		AssertStatus(http.StatusUnprocessableEntity)
-	provider.AssertNotPrompted()
+	if sent := provider.Sent(); len(sent) > 0 {
+		t.Errorf("%d steps reached the provider", len(sent))
+	}
 }
 
 func TestTheAssistantReadsWhatTheMessageSharesAsItsUser(t *testing.T) {

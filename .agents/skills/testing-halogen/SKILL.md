@@ -1,6 +1,6 @@
 ---
 name: testing-halogen
-description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that both editions answer, builder parity against the frozen corpus, the contract's three suites, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios, accessibility and screenshots, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
+description: Tests Halogen in Rust, Go and the browser. Covers where each kind of test goes, the HTTP cases that both editions answer, builder parity against the frozen corpus, the contract's three suites, the assistant's stream and provider cases and The Forge's script, the programs that the macros accept and reject, renderer conformance, The Forge's feature tests with halogen::testing and halogentest, the assistant's fake provider and its screens, tenants, Precognition, uploads, queued work and its fakes, package fixtures, the docs' samples and frozen previews, Playwright scenarios, accessibility and screenshots, and the command that reproduces each CI job. Use when adding or changing a test, a fixture, an HTTP case, a corpus file, a stream or provider case, a parity declaration or a preview scene, when a CI job fails, or when deciding which checks a change needs.
 ---
 
 # Testing Halogen
@@ -30,6 +30,8 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
 | Expressions, field states, wire names | `conformance/vectors/` | Each backend's and core's unit tests |
+| What a run streams, and the message that core builds of it | `conformance/assistant/streams/` | `cargo test -p halogen --lib assistant::transcript`, `go test . -run StreamCase`, `npm test --workspace @halogenhq/core -- assistant-stream` |
+| What a provider sends and reads on its wire | `conformance/assistant/providers/<wire>/` | `cargo test -p halogen --lib assistant::providers`, `go test ./assistant` |
 | A rejected program | `tests/ui/` of `halogen` and `halogen-macros` | `cargo test -p halogen-macros --test ui` |
 | An accepted program | `tests/compiles/` of both crates | `cargo test -p halogen-macros --test compiles` |
 | A macro's own error | Unit tests in `rust/halogen-macros/src/` | `cargo test -p halogen-macros --lib` |
@@ -122,7 +124,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
-- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, `{"$capture": "token"}` a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body (`"{token}"` alone in a body is the value itself), a `null` header is absent, and everything else matches exactly.
+- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, `{"$capture": "token"}` a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body (`"{token}"` alone in a body is the value itself), a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
@@ -136,6 +138,37 @@ The runners keep each persona's cookies, send the asset version of the last page
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
 - The Go Forge's `known-missing.json` lists `{case, phase}`. A listed case that passes fails the run.
 - A new resource of The Forge brings its walk.
+
+## The assistant's suites
+
+The assistant's run, its providers and The Forge's script each have neutral data, which every backend and core read.
+
+### Stream cases
+
+A file of `conformance/assistant/streams/`, in the format of its `case.schema.json`, gives a run's `events`, the `chunks` that a backend writes of them as the AI SDK's UI message stream, and the `message` that core's reader builds of the chunks.
+
+- **Rust** writes the chunks in `assistant::transcript`'s tests, and **Go** in `TestARunWritesTheChunksAndKeepsTheMessageOfEachStreamCase`.
+- **Core** reads them in `assistant-stream.test.ts`, whole, and again after losing the stream at each chunk and following it from its `start`.
+- **The contract's suite** checks every chunk against `MessageChunk` and every message against the contract.
+
+A change to what a run streams starts with its case. A chunk that the wire lacks fails all three.
+
+### Provider cases
+
+A directory of `conformance/assistant/providers/` holds one wire's cases: `anthropic` for the Messages API, `openai` for the Responses API and `openai-compatible` for Chat Completions. A case builds the provider from `provider`'s settings, gives it `request`, and expects it to send `sends` once for each of `answers`, which the edition's HTTP fake gives in order. The provider then gives `events`, and fails with `error` when the case has one.
+
+- **Rust** runs them in `assistant::providers`' tests, and **Go** in `TestEachWireAnswersItsCases` of `go/assistant`.
+- **`limits.json`** holds the attempts and the idle time that both editions' constants must equal.
+- **A key** never shows in an error, a log or `Debug`: each wire's `key-hidden.json` holds it.
+
+Write a case from the provider's documented wire, never from what an edition sent.
+
+### The script
+
+`conformance/assistant/script.json` is The Forge's scripted provider: for each question, its steps' calls and words, where `{n/pointer}` reads the `n`-th call's output, `*` takes each item of a list, and `$each` maps a list to an object. `script.schema.json` describes it, and the contract's suite validates it and each `show-screen` input in it.
+
+- The Go Forge embeds a copy in `admin/script.json`, which `npm run copies:check` compares.
+- The HTTP cases of `assistant/`, the browser's `closing()` and each scripted provider's unit tests read it. A change to a question's words, or to the questions, changes the cases that list them in the same commit.
 
 ## The development server
 
@@ -170,6 +203,7 @@ Each Forge has a test crate or package per area of the magazine. The [coverage m
 | `posts`, `comments`, `taxonomy`, `media` | The newsroom: forms, lists, actions, bulk runs, saved views, uploads, exports, imports, discussions, collaboration, the trash |
 | `events`, `audience` | Meetups with their agenda, slides and venues; subscribers and issues |
 | `staff`, `portal`, `activity` | People and their access, the contributors' panel, the log |
+| `assistant` | The assistant's runs, approvals and guards, over a scripted provider |
 | `tenancy` | The two titles: membership, isolation, ownership |
 | `panel`, `pages` | The shell, security, localisation, plugins, the settings, the dashboards |
 | `generate.rs`, `conformance.rs` | `--generate` on real tables, and the HTTP cases |
@@ -241,6 +275,15 @@ Run the job as the worker would, rather than the code inside it:
 - **Events and the log** have `assert_write_event`, `assert_security_event`, and `assert_activity_logged` on the test panel.
 - **Parties with keys.** `FakeAuthenticator` answers passkeys and `FakeIdentityProvider` signs identity assertions, behind the `testing` feature.
 
+### The assistant and its screens
+
+A test replaces the provider with a script, so it sends no request and needs no key. A step that the script doesn't answer fails the test.
+
+- **Rust.** `app.fake_assistant().script([..])` takes a `Reply` for each step: `text`, `call`, `calls`, `step`, `failure`, with `usage` and `held`. `app.halogen().tenant(&forge).assistant(&user)` holds one conversation through the panel's routes: `share_record`, `share_list`, `share_selection` and `share_form` attach context, `send`, `approve`, `decline`, `stop` and `follow` read each stream to its end, and the answer asserts `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed` and `assert_nothing_proposed`. The fake's `assert_sent` and `assert_not_prompted(text)` read what reached the provider.
+- **Go.** `halogentest.FakeAssistant(t, client).Script(..)` takes `TextReply` and `CallReply`. `halogentest.NewAssistant(t, client, "/admin/forge", user)` sends, approves and declines, and its answer asserts `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed` and `AssertNothingProposed`. `halogentest.ResolveScreen` resolves a screen for one viewer with no conversation, and asserts its faults by path.
+- **A model that obeys an attacker.** A guard's test scripts the call that a hostile record asks for, and asserts the proposal and the rows that stay, as `tests/assistant/approvals.rs` does with a comment that orders a delete.
+- **What reaches the provider.** A field that `fn ai` keeps is asserted with `assert_not_prompted`, over a tool's result, a shared record and a shared form.
+
 ### The stack of a debug build
 
 A test and a server's worker thread each have 2 MiB of stack, and a panel's request nests some twenty-five middlewares on it. A debug build keeps room in each of them for every future it awaits, so:
@@ -254,5 +297,6 @@ A test and a server's worker thread each have 2 MiB of stack, and a panel's requ
 - The test fails without the change.
 - The denied role, the other tenant and the invalid input each have a case.
 - A new builder state has its corpus case and both parity declarations, or a `known-missing` entry with its phase.
+- A change to the assistant's stream or a provider's wire has its case in `conformance/assistant/`.
 - Stop only the processes you started, and drop the databases you made. Never use port 8000 or the `laravel` database.
 - Label the pull request `e2e` when it changes what the browser suite covers, and `update snapshots` when its look changes on purpose.

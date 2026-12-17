@@ -1,21 +1,22 @@
 ---
-title: "MCP tools, results and confirmation"
-description: Look up MCP tool arguments, scopes, response fields, confirmation requests, task status and errors.
+title: "AI tools, results and confirmation"
+description: Look up the tools that MCP clients and the assistant call, with their arguments, scopes, results, confirmations, tasks and errors.
 type: reference
 related:
   - shared/connect-clients
-  - shared/http-api
+  - integrations/resource-access
   - integrations/mcp-server
+  - integrations/assistant
   - testing/mcp
 prerequisites:
   - concepts/three-doors
 ---
 
-A panel's MCP server has eight tools, which work on the records of the resources that the panel opens. The 1.0 compatibility promise covers them. `tools/list` gives a [connected client](connect-clients.md) the tools that its credential and its user reach.
+A panel has eight tools, which work on the records of the resources that it opens to AI. Its MCP server offers them to a [connected client](connect-clients.md), and its assistant calls them in process, as the signed-in user. The 1.0 compatibility promise covers them. Each resource's [`fn ai`](../rust/integrations/resource-access.md) decides what both reach.
 
 ## Tools
 
-| Tool | Scope | Required arguments | Optional arguments |
+| Tool | MCP scope | Required arguments | Optional arguments |
 |---|---|---|---|
 | `describe-resources` | `read` | None | `resource` |
 | `list-records` | `read` | `resource` | `parent`, `read`, `search`, `filters`, `sort`, `group`, `summaries`, `per_page`, `cursor` |
@@ -28,13 +29,13 @@ A panel's MCP server has eight tools, which work on the records of the resources
 
 `resource` is a resource's slug, and `parent` the key of the parent record of a nested one. A tool refuses an argument that its input schema doesn't have, with the error `invalid`.
 
-Each tool in the listing has its input and output schemas, whose choices of `resource` follow the caller's grant and policies. `ttlMs: 0` and `cacheScope: "private"` keep a client from reusing the listing for another caller.
+`tools/list` gives a client the tools that its credential and its user reach, each with its input and output schemas, whose choices of `resource` follow the caller's grant and policies. `ttlMs: 0` and `cacheScope: "private"` keep a client from reusing the listing for another caller. The assistant offers its model the same schemas, for its user, with no scope: every write it makes waits for that user instead.
 
 `readOnlyHint` marks the read tools. `destructiveHint` marks `delete-record`, and `run-action` while an action within reach needs confirmation. `openWorldHint` is `false` on all eight. Hints inform the client alone, and the server authorizes every call.
 
 ## Transport
 
-A client sends stateless Streamable HTTP: one `POST` a message, to `{panel}/mcp` or `{panel}/{tenant}/mcp`, with a bearer credential on each. The server answers JSON, and a `GET` or a `DELETE` gets a `405`.
+An MCP client sends stateless Streamable HTTP: one `POST` a message, to `{panel}/mcp` or `{panel}/{tenant}/mcp`, with a bearer credential on each. The server answers JSON, and a `GET` or a `DELETE` gets a `405`.
 
 Under MCP 2026-07-28, a client asks `server/discover` and puts the protocol version and its capabilities in each request's `_meta`. Clients of the earlier revisions that the SDK supports start with its initialization handshake.
 
@@ -89,7 +90,7 @@ A resource can keep fields from its clients, and then keeps back what would tell
 
 ## Results
 
-A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds.
+A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds. The assistant's model reads the same result as a tool's output, and its user reads a line of what the call did, such as “Read 12 records of orders”, with links to the records.
 
 A date is ISO 8601, and an option may hold its `value` with its `label`. Text past 2,000 characters is cut, as `text` with `truncated: true` and the `length` of the whole.
 
@@ -121,7 +122,7 @@ A completed run returns `data` and `outcomes`. Each outcome has the record's `ke
 
 ## Confirmation
 
-A delete, and an action that asks for confirmation, first returns `resultType: "input_required"` and changes nothing. With form elicitation, the client finds an `elicitation/create` request under `inputRequests.confirm`, a form of one required checkbox.
+Over MCP, a delete, and an action that asks for confirmation, first returns `resultType: "input_required"` and changes nothing. With form elicitation, the client finds an `elicitation/create` request under `inputRequests.confirm`, a form of one required checkbox.
 
 To go on, it calls the tool again under a fresh JSON-RPC ID. It sends the same arguments, the `requestState` as it came, and the user's answer in `inputResponses.confirm`, beside the usual `_meta`:
 
@@ -140,9 +141,11 @@ The state is encrypted, lasts five minutes and serves one acceptance. It binds t
 
 With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself or about more records.
 
+The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records and each change. The model's arguments, keys and versions are frozen with it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
+
 ## Tasks
 
-A client that declares the extension `io.modelcontextprotocol/tasks` gets `resultType: "task"` for a queued action, with a `taskId` to poll at the interval that the result gives.
+An MCP client that declares the extension `io.modelcontextprotocol/tasks` gets `resultType: "task"` for a queued action, with a `taskId` to poll at the interval that the result gives.
 
 | Method | Result |
 |---|---|
@@ -151,11 +154,27 @@ A client that declares the extension `io.modelcontextprotocol/tasks` gets `resul
 
 A completed task holds `action`, `records` and `jobs` in `structuredContent`. Each of `records` has a `key`, an `outcome` and a `reason`, and a `title` by the rule of [Describe and read](#describe-and-read). `jobs` counts the batch, in `total`, `processed`, `failed` and `progress`.
 
-A task answers the panel, the tenant, the user and the credential that started it. Any other caller, and an unknown ID, get `-32602`. A client without the extension gets `queued: true`, the batch's handle in `run`, a label and the number of records. The panel's notification then tells the user each record's outcome.
+A task answers the panel, the tenant, the user and the credential that started it. Any other caller, and an unknown ID, get `-32602`. A client without the extension gets `queued: true`, the batch's handle in `run`, a label and the number of records. The panel's notification then tells the user each record's outcome. The assistant answers a queued action as that client does, and its user reads “Started” and the action's label.
+
+## The assistant's tools
+
+The assistant has three tools of its own, which an MCP client never sees.
+
+| Tool | Offered | Arguments | The model reads | The user reads |
+|---|---|---|---|---|
+| `get-shared-context` | When the message shares something | None | `shared`: each item that the user shared, and what reading it again as the user gave | “Read what you shared” |
+| `suggest-edits` | When the message shares a form | `suggestions`, each a `field` and a `value` | The suggestions, checked | Each value beside its field, to accept or dismiss |
+| `show-screen` | Always | A screen: its `title` and up to 12 `parts` | The screen's `url`, and each part's `path`, `type` and figures | The screen, drawn as the user may read it |
+
+`get-shared-context` reads a shared record with `get-record`, a list or a whole selection with `list-records`, and up to 20 selected records one by one. A shared form gives the values of the fields that its write takes from the user, without a secret, and a field that `fn ai` keeps stays out.
+
+`suggest-edits` names each field once, by its name or an item's field by its path, such as `chapters.2.title`. Each value is checked as the form's input, and a field that the user can't fill, hidden, locked or kept from AI, is `invalid`. Nothing is saved until the user saves the form.
+
+`show-screen` takes the [screen](../rust/integrations/screens.md) that the contract's `screens.schema.json` describes, and refuses a screen with a fault whole, as `invalid` with each fault's path in its message.
 
 ## Errors
 
-A tool's error is a result with `isError: true`, whose `structuredContent` holds an `error` code and a `message`.
+A tool's error is a result with `isError: true`, whose `structuredContent` holds an `error` code and a `message`. The assistant's model reads the same, and its user reads the message.
 
 | Code | Meaning |
 |---|---|
@@ -170,9 +189,9 @@ A tool's error is a result with `isError: true`, whose `structuredContent` holds
 | `confirmation_unavailable` | The client can't ask its user in a way that the server supports, or no page of the panel can. |
 | `confirm_in_panel` | The action finishes in the panel. |
 | `password_confirmation_required` | The user enters a password in the panel. |
-| `unsupported` | The operation opens a page or returns a file. |
+| `unsupported` | The operation opens a page or returns a file, or the assistant can't read what was shared. |
 
-Other failures come before any tool runs:
+Over MCP, other failures come before any tool runs:
 
 | Cause | Answer |
 |---|---|
@@ -182,7 +201,7 @@ Other failures come before any tool runs:
 
 ## See also
 
+- How-to | [Choose what each resource opens to AI](../rust/integrations/resource-access.md)
 - How-to | [Serve an MCP server](../rust/integrations/mcp-server.md)
-- How-to | [Give clients scoped access](../rust/integrations/access.md)
-- Testing | [Test the MCP server](../rust/testing/mcp.md)
+- How-to | [Add the in-panel assistant](../rust/integrations/assistant.md)
 - Explanation | [One panel, three interfaces](../rust/concepts/three-doors.md)
