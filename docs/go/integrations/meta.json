@@ -5,6 +5,7 @@
     "oauth",
     "enterprise",
     "mcp-server",
-    "http-api"
+    "http-api",
+    "providers"
   ]
 }
