@@ -113,6 +113,8 @@ func resourceOf[U User](p *Page) *halogen.Resource[spatie.Tag, U] {
 		QueryFunc(func(query *model.Builder[spatie.Tag], _ *U) *model.Builder[spatie.Tag] {
 			return query.WhereNotDistinctFrom("type", tagType)
 		}).
+		// A title reads no request, so a tag goes by its name in its first language.
+		RecordTitleFunc(func(tag *spatie.Tag) string { return nameOf(*tag, "") }).
 		Table(func(t *spatie.Tag) *table.Table {
 			return table.New(
 				table.NewLoadedTextColumn("name", tagKey, tagNames).Label("Name"),
