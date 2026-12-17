@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The admin asks how publishing went this quarter: the script's screen groups the published posts by section through their `category_id`, the column of the related category that the posts list shows, and the step names its call in the catalog's words.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "How did publishing go this quarter?" }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "running" }
+                    },
+                    { "type": "start-step" },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "show-screen",
+                        "input": "$any",
+                        "dynamic": true,
+                        "title": "Show a screen"
+                    },
+                    { "type": "tool-output-available", "toolCallId": "call-1-0", "output": "$any" },
+                    { "type": "finish-step" },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    { "type": "text-delta", "id": "text-1", "delta": "Here is this quarter's publishing, by section." },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        }
+    ]
+}
