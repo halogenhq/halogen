@@ -256,7 +256,7 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
 		map[string]any{"names": map[string]string{"en": "Go"}}).AssertInvalid("names")
 
-	halogentest.Reorder(client.ActingAs(&ada).Client, "/admin/topic-tags", golang.ID, rust.ID).AssertRedirectBack()
+	halogentest.Reorder(client.ActingAs(&ada).WithoutRedirects().From("/admin/topic-tags").Client, "/admin/topic-tags", golang.ID, rust.ID).AssertFound()
 	if first, second := find(golang.ID), find(rust.ID); first.OrderColumn == nil || *first.OrderColumn != 1 || second.OrderColumn == nil || *second.OrderColumn != 2 {
 		t.Errorf("the topics are in the order %v, %v", first.OrderColumn, second.OrderColumn)
 	}
