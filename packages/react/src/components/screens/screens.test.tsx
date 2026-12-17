@@ -37,7 +37,7 @@ function table(params: Record<string, unknown>): TableWidgetData {
                 paginationPageOptions: [2],
                 tabs: [
                     { name: 'all', label: 'All' },
-                    { name: 'needs_review', label: 'Needs a reviewer' },
+                    { name: 'needs_review', label: 'No reviewer' },
                 ],
             },
         },

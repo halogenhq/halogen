@@ -325,7 +325,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				table.NewTab("all").Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label("Needs a reviewer").Icon(schema.IconScanEye).
+				table.NewTab("needs_review").Label("No reviewer").Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
