@@ -17,6 +17,7 @@ import (
 // withStatusSection serves the page's orders, whose status saves on its own.
 var withStatusSection = laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		DatabaseNotifications(shop.Notifications).
 		Resources(admin.Orders().Form(admin.StatusForm), shop.Customers())
 	options.Packages = []laravel.Package{panel}
 })

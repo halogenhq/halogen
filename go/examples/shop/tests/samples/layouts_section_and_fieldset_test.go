@@ -32,7 +32,10 @@ func TestEachSectionFormBoots(t *testing.T) {
 		"collapsed": section.CollapsedForm, "fieldset": section.FieldsetForm, "borderless": section.BorderlessForm,
 		"columns": section.ColumnsForm, "inline labels": section.InlineLabelsForm,
 	} {
-		t.Run(name, func(t *testing.T) { halogentest.AssertResourceBoots(t, shop.Customers().Form(build)) })
+		t.Run(name, func(t *testing.T) {
+			halogentest.AssertResourceBoots(t, panels.NewResource[models.Customer]().Policy(allowed[models.Customer]()).Form(build).
+				Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
+		})
 	}
 	halogentest.AssertResourceBoots(t, section.Orders())
 	halogentest.AssertResourceBoots(t, section.Orders().Form(section.ShipmentForm))
@@ -148,11 +151,13 @@ func TestAUserWhoMayNotViewTheCustomerDoesntSeeThem(t *testing.T) {
 	open.browser.Get("/admin/orders/" + open.order.Number + "/edit").AssertPropMissing("record.customer")
 	open.save(map[string]any{"number": "40502"}).AssertValid()
 
+	// Every order has a customer, so a user who may make none can't make an order either.
 	nobody := func() auth.Ability[models.User] { return denies(nil) }
 	client := serve(t, section.Orders().Form(section.OrderCustomerForm), customersFor(policies.UpdateCustomer, policies.UpdateCustomer, nobody))
 	staff := client.Create(factories.User.State(factories.Staff))
-	halogentest.ReadFormPage(t, client.ActingAs(&staff).Get("/admin/orders/create").AssertOK()).
-		AssertFormFieldExists("number").AssertFormFieldDoesNotExist("customer")
+	browser := client.ActingAs(&staff)
+	browser.Get("/admin/orders/create").AssertForbidden()
+	browser.PostJSON("/admin/orders", map[string]any{"number": "40503"}).AssertForbidden()
 }
 
 func TestASaveOverACustomerWhomTheOrderNoLongerHasWritesNeither(t *testing.T) {

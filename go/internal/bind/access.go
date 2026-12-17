@@ -169,7 +169,7 @@ func (a Access) Form(form schema.Form) schema.Form {
 		if a.hidden[column] {
 			return false
 		}
-		if _, isLayout := component.Props["relationship"]; a.readOnly[column] && !isLayout {
+		if a.readOnly[column] && !EditsRelated(*component) {
 			setProp(component, "readOnly", jsontext.Value("true"))
 		}
 		a.itemsForm(column, component)
@@ -311,6 +311,12 @@ func FieldOf(component schema.Component) string {
 	}
 
 	return ""
+}
+
+// EditsRelated reports whether component is a layout over one related record,
+// rather than a field, whose relationship holds the records that it offers.
+func EditsRelated(component schema.Component) bool {
+	return nameOf(component) == "" && FieldOf(component) != ""
 }
 
 func nameOf(component schema.Component) string {

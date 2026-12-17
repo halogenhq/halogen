@@ -153,7 +153,7 @@ func changesOf(fields []schema.Component, old, current schema.ResourceRecord) []
 		if old[name] == nil || current[name] == nil {
 			continue
 		}
-		if c.Props["relationship"] != nil {
+		if bind.EditsRelated(c) {
 			shown = append(shown, relatedChanges(c, old[name], current[name])...)
 			continue
 		}

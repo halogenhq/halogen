@@ -464,6 +464,10 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 	if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
+	form, err := pg.resource.recordForm(r, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
 	formActions, err := pg.formActionStates(r, schema.OperationCreate, nil)
 	if err != nil {
 		return web.Fail(err)
@@ -478,12 +482,9 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 	}
 
 	page := pages.ResourcesCreate{
-		Resource: schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (changes schemaChanges, err error) {
-			if changes.Form, err = pg.resource.recordForm(r, nil); err != nil {
-				return changes, err
-			}
-			changes.Fill, err = pg.resource.filledWith(r, fillOf(r.URL.Query()))
-			return changes, err
+		Resource: schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
+			fill, err := pg.resource.filledWith(r, fillOf(r.URL.Query()))
+			return schemaChanges{Form: form, Fill: fill}, err
 		}),
 		ActionBadges:  actionBadges(pg.placed(placeCreateHeader), actionStates),
 		ActionStates:  actionStates,

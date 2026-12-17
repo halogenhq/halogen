@@ -22,7 +22,8 @@ func editsRelated(input bind.Input) bool {
 
 // onRecord narrows access, the user's to the form's fields, by what they may do with the related records that its
 // layouts edit: of record, or of one that a create makes without it. A layout whose save the related resource's policy
-// would refuse is read-only, or hidden from a user who may not view its record or has none to view.
+// would refuse is read-only, or hidden from a user who may not view its record or has none to view. It fails with the
+// policy's denial of a related record that a new one can't do without.
 func (r *resource) onRecord(ctx context.Context, access bind.Access, record any) (bind.Access, error) {
 	for _, input := range r.inputs {
 		column := input.Field.Column
@@ -38,9 +39,13 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 			held = related.heldChildren(input.Children, record)
 		}
 		if len(held) == 0 {
-			creates, err := isAllowed(related.authorizeChildCreate(ctx))
+			denial := related.authorizeChildCreate(ctx)
+			creates, err := isAllowed(denial)
 			if err != nil {
 				return bind.Access{}, err
+			}
+			if !creates && record == nil && r.needs(input.Children) {
+				return bind.Access{}, denial
 			}
 			if !creates {
 				access = access.Without(column)
@@ -66,6 +71,12 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 	}
 
 	return access, nil
+}
+
+// needs reports whether a record can't be created without the one of children, whose key its foreign key holds.
+func (r *resource) needs(children *bind.Children) bool {
+	return children.Precedes() && r.createRecord == nil &&
+		slices.Contains(requiredColumns(r.model.Type(), r.keyColumn), children.Local.Column)
 }
 
 // recordForm is the form that the page of record shows, or the create page without it, or nil where it is the one that

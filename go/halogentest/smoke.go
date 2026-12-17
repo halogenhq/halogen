@@ -478,8 +478,9 @@ func fieldsOf(components []jsontext.Value) []smokeField {
 		if json.Unmarshal(component, &field) != nil {
 			continue
 		}
-		// The values of a related record's layout are the record's, under its relationship.
-		if field.Relationship != nil {
+		// The values of a related record's layout are the record's, under its relationship. A select has one too, beside
+		// its name.
+		if field.Name == "" && field.Relationship != nil {
 			field.Name, field.Children = field.Relationship.Name, nil
 		}
 		fields = append(fields, field)
