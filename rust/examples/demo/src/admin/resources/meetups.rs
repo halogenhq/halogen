@@ -129,7 +129,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     ])
                     .disabled_options_with(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
-                    // Venues book their rooms by the quarter hour.
+                    // Venues book their rooms by the quarter hour, and the registration closes on one too.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
                         .label("When")
                         .timezone(TIMEZONE)
@@ -137,6 +137,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         .column_span_full(),
                     DateTimePicker::new(Meetup::registration_closes_at)
                         .timezone(TIMEZONE)
+                        .minutes_step(15)
                         .before_or_equal(Meetup::starts_at)
                         .helper_text("Registration closes by the start."),
                 )),
