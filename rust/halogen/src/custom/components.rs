@@ -472,6 +472,7 @@ impl ColumnSpec for HostColumnSpec {
             description: self.description.map(Into::into),
             custom: Custom::Column,
             props: self.props.clone(),
+            lazy: false,
         }
         .into()
     }
