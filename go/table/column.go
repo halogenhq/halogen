@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -22,11 +23,12 @@ type column[C any] struct {
 	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
 	// A computed column's name, the model whose records state receives, the type that it computes, and the function
-	// that computes it.
+	// that computes it, or the one that loads a page's values at once.
 	name     string
 	model    reflect.Type
 	computed reflect.Type
 	state    func(record any) any
+	load     func(ctx context.Context, records []any) ([]any, error)
 	sortBy   []any
 	searchBy []any
 	// A join row's column: the join row's struct, and a function that returns a new one with a pointer to the field
@@ -482,7 +484,10 @@ func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
 	}
-	shown := source{field: bind.Field{Column: c.name, Type: c.computed}, computed: &bind.Computed{Name: c.name, State: c.state}}
+	if c.load != nil && (c.sortable || c.searchable) {
+		return source{}, fmt.Errorf("the %s column loads its values after the rows, so the list can't sort by it or search it: leave it unsortable and unsearchable", c.name)
+	}
+	shown := source{field: bind.Field{Column: c.name, Type: c.computed}, computed: &bind.Computed{Name: c.name, State: c.state, Load: c.load}}
 	var problems []error
 	for _, ptr := range c.sortBy {
 		field, err := probe.Resolve(ptr)
