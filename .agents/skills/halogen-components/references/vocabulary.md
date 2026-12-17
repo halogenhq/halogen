@@ -15,12 +15,13 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | ownership | How a record belongs to a tenant, through a column, parent or join table. Rust's `tenancy::Ownership` describes that link | owner type, scope |
 | resource | A declaration of a list, form and record pages over a model or record store | model admin, CRUD, entity |
 | resource slug | The resource's path in the panel, such as `posts`. Panel-wide actions identify the resource by this slug | model name, resource ID, table name |
-| page | A panel screen served through Inertia, including resource pages, record pages, schema pages, custom pages and dashboards | view, route |
+| page | What the panel serves through Inertia at a URL, including resource pages, record pages, schema pages, custom pages, dashboards and screens | view, route |
 | cluster | Resources and pages sharing a path prefix, navigation item and sub-navigation | group, module |
 | navigation item | A destination in the sidebar, top bar or sub-navigation | menu item, link |
 | navigation group | A labelled set of navigation items. Its label is its identity: two items share a group when their labels have the same catalog key, or the same words outside a catalog | section, category, menu |
 | navigation parent | The resource or page whose navigation item contains another item | parent resource, group |
 | active icon | The icon shown while that navigation item is active | selected icon, current icon |
+| side panel | The place beside the page that the assistant or a record's discussion takes, one at a time, and that stays open across visits | drawer, sidebar |
 | plugin | A package that adds resources, pages, assets or settings to the panels that install it | extension, add-on |
 | renderer | The frontend that draws a panel's schema | theme, UI |
 | theme | What a panel's renderer looks like: a package's stylesheet that `theme_preset` or `ThemePreset` layers over the renderer's, or the application's compiled stylesheet that `theme` or `Theme` loads in its place. It has no component, script or markup | skin, template, style, renderer |
@@ -84,7 +85,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | password field | A field whose value no page sends to the browser, which a blank input leaves as it was and the activity log stores as `[redacted]`: a text input after `password()` or `Password()`, and every field over a secret | masked input, hidden field, secret field |
 | encrypted column | A model column that the database stores encrypted with the application's key and that never serializes: the framework's `laravel::crypt::Encrypted<T>` in Rust and `crypt.Encrypted[T]` in Go. It takes no field, so a page store or an action's handler writes it from a secret | secret, encrypted field |
 
-A secret is plain text in memory and in JSON, and whatever keeps it decides how: a store that writes one to the database encrypts it there. A model's secret stays an encrypted column, and a table source's row holds no secret, since the lists, the API and MCP read its rows. A secret is made, read and tested with `Secret::new`, `expose` and `is_empty` in Rust, and `form.NewSecret`, `Expose` and `IsZero` in Go.
+A secret is plain text in memory and in JSON, and whatever keeps it decides how: a store that writes one to the database encrypts it there. A model's secret stays an encrypted column, and a table source's row holds no secret, since the lists, the API, MCP and the assistant read its rows. A secret is made, read and tested with `Secret::new`, `expose` and `is_empty` in Rust, and `form.NewSecret`, `Expose` and `IsZero` in Go.
 
 ### Rules and decisions
 
@@ -99,6 +100,24 @@ A secret is plain text in memory and in JSON, and whatever keeps it decides how:
 | query | A database query a callback can narrow | scope, filter |
 | scope | The resource restriction every read and write observes | query, filter, tenant |
 | boot check | A declaration check at startup. Rust panics and Go returns joined errors from `Register` | request validation, assertion |
+
+### The assistant
+
+| Term | Meaning | Never |
+|---|---|---|
+| assistant | The panel's own AI, which acts as the signed-in user | chat, bot, agent, copilot |
+| provider | The service that runs the model | driver, vendor, LLM |
+| conversation | A user's messages with the assistant, in one panel and tenant | chat, thread, session |
+| run | The work that one message starts, until it answers, asks or stops | turn, job |
+| step | One call of the model in a run, with the tools that it called | iteration |
+| tool | An operation that an AI may call, through any interface | function, command |
+| proposal | A write that the assistant asks to make, with its records and values frozen | request, pending call |
+| approval | The user's yes to a proposal. A confirmation is the panel's own question before an action | confirmation, consent |
+| shared context | What the user shares of the page with a message | attachment, grounding |
+| screen | A page that the assistant composed and a user may keep | report, view, dashboard |
+| part | One block of a screen | widget, card |
+
+A resource's AI access is what `fn ai()` or `AI` opens to the tools: its reads, its writes, its actions and the columns that it keeps out. The tools reach a record through the same gates in the assistant and in the MCP server.
 
 ### The wire and the frontend
 
@@ -130,9 +149,9 @@ Name each setter by the argument it takes. Keep fixed values, server callbacks a
 | `without_x()` | `WithoutX()` | Turn off a default, as in `without_grammarly()` |
 | `x_on(operation)` | `XOn(operation)` | Apply on the server for an operation, as in `hidden_on(Operation::Edit)` |
 | `x_when(expression)` | `XWhen(expression)` | Evaluate against form state in the browser and on the server, as in `visible_when` |
-| `x_with(closure)` | `XFunc(function)` | Run on the server, as in `label_with`, `default_with` and `query_with` |
+| `x_with(closure)` | `XFunc(function)` | Run on the server, as in `label_with`, `default_with`, `query_with` and `provider_with` |
 | `x_with_options(closure)` | `XOptionsFunc(function)` | Run on the server with the options that the dialog of an export or an import collected, which the closure takes last, as in `state_with_options` |
-| `x_for(ability)` | `XFor(ability)` | Ask a policy on the server, as in `visible_for` |
+| `x_for(ability)` | `XFor(ability)` | Ask a policy on the server, as in `visible_for` and `share_screens_for` |
 | `x_from(size)` | `XFrom(size)` | Apply from a container width upwards, as in `visible_from` |
 
 Flags take no boolean argument. Where panel defaults control a field, offer both choices, as in `trim()` and `without_trim()`. Use an enum for a choice among several values. Macro arguments can carry literal booleans.
@@ -141,12 +160,13 @@ Follow [the contract](../../../../contract/README.md) for schema booleans. Use t
 
 ### What an argument takes
 
-- **Shown words take a label.** Every setter whose argument the renderer shows as text takes `impl Into<Label>` in Rust and a type parameter `T i18n.Words` in Go: words, or a catalog's key read in the request's locale. That covers labels, headings, descriptions, placeholders, helper text, hints, tooltips, prefixes, suffixes, messages and modal texts. A text that may also be Markdown takes `impl Into<form::Text>` in Rust and `string`, `form.Markdown(..)` or an `i18n.Label` in Go. Store the label and resolve it when the request's schema is built.
+- **Shown words take a label.** Every setter whose argument the renderer shows as text takes `impl Into<Label>` in Rust and a type parameter `T i18n.Words` in Go: words, or a catalog's key read in the request's locale. That covers labels, headings, descriptions, placeholders, helper text, hints, tooltips, prefixes, suffixes, messages, modal texts and the assistant's suggestions. A text that may also be Markdown takes `impl Into<form::Text>` in Rust and `string`, `form.Markdown(..)` or an `i18n.Label` in Go. Store the label and resolve it when the request's schema is built.
+- **Words for a model stay strings.** What only the provider reads, as the assistant's `instructions` and a resource's AI `description`, takes `impl Into<String>` or `string`, since the user never sees it in their locale.
 - **Data and identities stay strings.** Values that come from records or options, storage names, URLs, CSS lengths and formats take `impl Into<String>` or `string`. A layout's constructor, such as a tab's, takes plain words because they give the component its key.
-- **Lengths of time take a length of time.** Rust takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, which a `Span` such as `30.days()` or a `std::time::Duration` gives, as the framework's own setters do. Go takes `time.Duration`. The setter's name carries no unit, so it is `code_expiry`, never `code_expiry_minutes`.
-- **Other units stay in the parameter.** `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`.
+- **Lengths of time take a length of time.** Rust takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, which a `Span` such as `30.days()` or a `std::time::Duration` gives, as the framework's own setters do. Go takes `time.Duration`. The setter's name carries no unit, so it is `code_expiry` and `retention`, never `code_expiry_minutes`.
+- **Other units stay in the parameter.** `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. `daily_token_budget` takes tokens.
 - **Additive settings add.** A setting that collects values, such as a panel's Content Security Policy, its navigation groups or its plugins' assets, adds with each call and never hands the caller the whole collection. `content_security_policy(directive, sources)` and `ContentSecurityPolicy(directive, sources...)` allow sources; `content_security_policy_report_to` and `_report_to_panel` each set one value, which a plugin can't change after the host.
-- **Only the host loosens security.** A setting that weakens the panel, such as `guest_access` or `without_session_lock`, fails the boot when a plugin sets it, whatever the host set. A new one calls `BootChecks::host_only` in Rust and `bootChecks.hostOnly` in Go.
+- **Only the host loosens security.** A setting that weakens the panel or sends its data out, such as `guest_access`, `without_session_lock` or `assistant`, fails the boot when a plugin sets it, whatever the host set. A new one calls `BootChecks::host_only` in Rust and `bootChecks.hostOnly` in Go.
 
 ### Methods and types
 
@@ -156,6 +176,7 @@ Follow [the contract](../../../../contract/README.md) for schema booleans. Use t
 - Name a replaced write for the write. Resources use `create_record`, `save_record` and `delete_record`. Individual actions take `create_with`, `save_with` or `delete_with`.
 - Keep Laravel validation names, including `required_if`, `required_with`, `starts_with` and `unique_where`. Here `with` names the rule. In a test kit or catalog, a suffix can name extra arguments, as in `export_with` and `message_with`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
 - Declare a page, cluster or navigation item through one set of names. A Rust page or cluster has `title()`, `navigation_label()` and `navigation_group()`, which return a `Label` or an `Option<Label>` since a label can't be a constant, beside the constants `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT`. Go's `Title`, `NavigationLabel`, `NavigationGroup`, `NavigationIcon` and `NavigationSort` take the same values.
+- A tool's name is kebab-case, as `list-records` and `suggest-edits`, the same in every interface.
 
 ## Where Go's shape differs
 
@@ -163,7 +184,7 @@ Keep the same concept when a language requires a different declaration. Go check
 
 | Concept | Rust | Go and reason |
 |---|---|---|
-| Constructors | `TextInput::new`, `TextColumn::count`, `TextEntry::computed` | `form.NewTextInput`, `table.NewCountTextColumn`, `entries.NewComputedTextEntry`. The constructor and type share a namespace. Use `New` for a package's principal type, as in `form.New`, `table.New` and `entries.New` |
+| Constructors | `TextInput::new`, `TextColumn::count`, `TextEntry::computed` | `form.NewTextInput`, `table.NewCountTextColumn`, `entries.NewComputedTextEntry`. The constructor and type share a namespace. Use `New` for a package's principal type, as in `form.New`, `table.New`, `entries.New` and `assistant.New` |
 | Package names | `NavigationItem`, `NavigationGroup`, `form::FormActions`, `table::CollapsiblePanel` | `navigation.Item`, `navigation.Group`, `form.Actions`, `table.Panel`. The package supplies the context. Use `imports` because `import` is reserved |
 | Case and enums | `UrlAction`, `Operation::Edit`, `form::Date` | `URLAction`, `schema.OperationEdit`, `form.RelativeDate`. Keep initialisms together, prefix constants with their type and distinguish a relative date from Laravel's `date.Date`. Wire enums live in `schema` |
 | Comparisons | `gt`, `gte`, `lt`, `lte` | `GT`, `GTE`, `LT`, `LTE` take values. `GTField`, `GTEField`, `LTField`, `LTEField` name the field operand explicitly |
@@ -181,6 +202,8 @@ Keep the same concept when a language requires a different declaration. Go check
 | Callbacks | `_with` takes a server closure or configures a builder | `Func` runs on the server. Pass configured builders directly, as in `RecordActions`. A callback doing I/O or reading the request takes `ctx context.Context` first and returns an error. A pure formatter needs neither |
 | Query closures | `Tab::query_with`, `TernaryFilter::query(..).query_with`, `QueryFilter::new(..).query_with`, `CustomFilter::new(..).query_with`, `Sort::named(..).query_with` and `Table::search_with`. Each closure takes the model's query first | `QueryFunc` on a tab, ternary filter, query filter, custom filter, select filter or named sort, and `SearchFunc` on a table. A filter whose form collects an input passes the input to its function last |
 | Action | `add::<Publish>()`, `call_action::<Publish>()` | `action.NewRecordAction(Publish{})` infers types from the value's methods. The interfaces are `action.Record`, `action.Bulk`, `action.Form`, `action.Resource` and `action.Page`. A reference to an action already offered takes its type, as in `SuffixAction[Publish]()` |
+| AI access | `fn ai() -> AiAccess<Self>` of `ResourceHooks`, as `AiAccess::read().update().without_fields([Post::fee])` | `AI(func(p *models.Post) *ai.Access)` on the resource, as `ai.NewReadAccess().Update().WithoutFields(&p.Fee)`, so that the probe names the columns |
+| The assistant's widgets | `widget::<PostsPerWeek>()`, by type | `Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))`, the values that a dashboard takes, since a Go widget is a value |
 | Table assertions | `assert_can_see_table_records`, `assert_record_action_has_url(&action, key, url)` on the page a test reads | `halogentest.ReadList(t, response)` and `ReadRelationManager(t, response, relation)` return values that share one set of chained assertions, such as `AssertCanSeeTableRecords(58)` and `AssertRecordActionHasURL(58, "preview", url)`. A record page's header keeps its package functions, such as `halogentest.AssertRecordActionHasURL(t, page, "preview", url)`. A key is any value that names a record |
 | Section actions | `InfolistActions` groups record actions and URLs | `entries.HeaderAction` and `entries.HeaderURLAction` distinguish record actions on the shared `form.Section` from form actions |
 | Resource reference | `resource::<PostResource>()` | Go passes the registered resource value to `Resources` and `NavigationParentItem` because resources are values |
