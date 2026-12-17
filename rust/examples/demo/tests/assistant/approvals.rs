@@ -170,6 +170,47 @@ async fn an_approved_save_of_a_post_changed_since_writes_nothing(app: Applicatio
 }
 
 #[laravel::test]
+async fn an_approved_bulk_approval_by_keys_leaves_a_comment_that_its_card_left_out(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Arenas without tears").await?;
+    let waiting = [pending_comment(&post).await?, pending_comment(&post).await?];
+    let approved = create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "run-action",
+            json!({
+                "resource": "comments",
+                "action": "approve-selected",
+                "keys": [waiting[0].id, waiting[1].id, approved.id],
+            }),
+        ),
+        Reply::text("Approved."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&moderator);
+    let asked = assistant.send("Approve these three comments").await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+    // The card names the two that the approval takes: the third is approved already.
+    assert_eq!(proposals(&asked)[0].records.len(), 2);
+
+    // A moderator sends the third back to the queue while the proposal waits: the card didn't name it.
+    let mut queued = Comment::find_or_fail(approved.id).await?;
+    queued.update().status(CommentStatus::Pending).await?;
+    assistant
+        .approve(&asked)
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called(Tool::RunAction);
+    for comment in &waiting {
+        assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
+    }
+    assert_eq!(Comment::find_or_fail(approved.id).await?.status, CommentStatus::Pending);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_approved_bulk_approval_leaves_a_comment_that_matched_since(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;

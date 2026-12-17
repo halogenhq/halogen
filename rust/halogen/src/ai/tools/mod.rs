@@ -298,6 +298,8 @@ pub(crate) struct Writes {
     pub(crate) records: Vec<ProposalRecord>,
     pub(crate) changes: Vec<ActivityChange>,
     pub(crate) is_destructive: bool,
+    /// The record's version as the proposal found it, at which an approval writes it alone.
+    pub(crate) version: Option<Value>,
 }
 
 /// The records that a proposal names.
@@ -588,6 +590,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
             records,
             changes,
             is_destructive: false,
+            version: None,
         })
     }
 
