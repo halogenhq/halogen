@@ -14018,7 +14018,7 @@ export interface QueuedRun {
      */
     progress: number;
     /**
-     * How many records or rows it runs on.
+     * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
     /**

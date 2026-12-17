@@ -102,8 +102,9 @@ impl<U: PanelUser> AnyPanelAction<U> {
             A::NAME,
         );
         assert!(
-            !definition.queued,
-            "the action `{}` runs on no record: only a record or bulk action runs on the queue",
+            !definition.queued && definition.run == super::queued::RunOptions::default(),
+            "the action `{}` is the panel's own, which runs during the request: only a resource's or a page's \
+             action runs on the queue",
             A::NAME,
         );
         Self {

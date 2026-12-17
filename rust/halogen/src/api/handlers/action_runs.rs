@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
+use laravel::queue::BatchId;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
@@ -92,18 +93,7 @@ pub(crate) async fn store<U: PanelUser>(
         Err(error) => return Err(problem::under("input", error.into())),
     };
     match ran {
-        RunResult::Queued { batch, .. } => {
-            let location = call.panel.url(&format!("/api/runs/{batch}"));
-            Ok((
-                StatusCode::ACCEPTED,
-                [
-                    (header::LOCATION, location.as_str()),
-                    (header::CACHE_CONTROL, "no-store"),
-                ],
-                Json(AcceptedRun { run: location.clone() }),
-            )
-                .into_response())
-        }
+        RunResult::Queued { batch, .. } => Ok(accepted(call.panel, batch)),
         RunResult::Ran(result) => {
             let mut outcome = BulkOutcome::new(&keys);
             for key in &keys {
@@ -117,6 +107,20 @@ pub(crate) async fn store<U: PanelUser>(
             answered(&outcome, data.flatten().cloned())
         }
     }
+}
+
+// The run that the queue took, which `GET /api/runs/{batch}` follows.
+pub(super) fn accepted<U: PanelUser>(panel: &AnyPanel<U>, batch: BatchId) -> Response {
+    let location = panel.url(&format!("/api/runs/{batch}"));
+    (
+        StatusCode::ACCEPTED,
+        [
+            (header::LOCATION, location.as_str()),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        Json(AcceptedRun { run: location.clone() }),
+    )
+        .into_response()
 }
 
 fn input(body: &Map<String, Value>) -> laravel::Result<Map<String, Value>> {

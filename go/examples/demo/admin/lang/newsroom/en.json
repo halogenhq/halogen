@@ -55,5 +55,7 @@
     "staff.navigation": "Staff",
     "dashboard.section": "Section",
     "dashboard.every_section": "Every section",
-    "calendar.title": "Calendar"
+    "calendar.title": "Calendar",
+    "settings.rebuild_search_index": "Rebuild the search index",
+    "subscribers.remind_pending_readers": "Remind pending readers"
 }

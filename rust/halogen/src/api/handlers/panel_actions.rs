@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::ai::{Decision, ResourceScope, Scope};
 use crate::api::{auth, problem};
+use crate::panel::ai::OpenRun;
 use crate::schema::PanelActionResult;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser};
@@ -34,10 +35,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 .into());
         }
     };
-    let result = open
-        .run(&panel, &caller.user, &action, input)
+    let ran = open
+        .run_or_queue(&panel, &caller.user, &action, input)
         .await
         .map_err(|error| problem::under("input", error))?;
+    let result = match ran {
+        OpenRun::Queued { batch, .. } => return Ok(super::action_runs::accepted(&panel, batch)),
+        OpenRun::Ran(result) => *result,
+    };
     if result.is_pending_download() {
         return Err(laravel::abort_with(
             406,

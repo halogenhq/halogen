@@ -1,8 +1,8 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
 /// desks of the sidebar with the links that the panel adds, the names of the newsroom's records, the
 /// dashboard's filter, the details under the global search's results, the posts' shelves, tabs and
-/// search, the comments' tabs and titles, the calendar's title and the line above the current title in
-/// the tenant menu. Its English messages are the catalog's fallback.
+/// search, the comments' tabs and titles, the calendar's title, the line above the current title in
+/// the tenant menu and the queued tools' labels. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
@@ -127,4 +127,8 @@ pub enum Newsroom {
     DashboardEverySection,
     #[key("calendar.title")]
     CalendarTitle,
+    #[key("settings.rebuild_search_index")]
+    RebuildSearchIndex,
+    #[key("subscribers.remind_pending_readers")]
+    RemindPendingReaders,
 }

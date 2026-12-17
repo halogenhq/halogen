@@ -11,5 +11,6 @@ pub use contact_details::{Contact, ContactDetailsPage};
 pub use publications::{EditPublicationProfilePage, NewPublication, PublicationProfile, RegisterPublicationPage};
 pub use seo_preview::{SearchListing, SeoPreviewPage};
 pub use settings::{
-    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
+    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, RebuildSearchIndex, SendTestEmail,
+    Settings, SettingsPage,
 };

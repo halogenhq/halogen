@@ -55,5 +55,7 @@
     "staff.navigation": "Nhân sự",
     "dashboard.section": "Chuyên mục",
     "dashboard.every_section": "Mọi chuyên mục",
-    "calendar.title": "Lịch"
+    "calendar.title": "Lịch",
+    "settings.rebuild_search_index": "Xây dựng lại chỉ mục tìm kiếm",
+    "subscribers.remind_pending_readers": "Nhắc độc giả chưa xác nhận"
 }
