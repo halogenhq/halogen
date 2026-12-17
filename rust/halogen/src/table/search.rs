@@ -43,8 +43,8 @@ const INNODB_STOPWORDS: [&str; 35] = [
     "www",
 ];
 
-// InnoDB's default (`innodb_ft_min_token_size`).
-const INNODB_MIN_WORD: usize = 3;
+// InnoDB's defaults (`innodb_ft_min_token_size` and `innodb_ft_max_token_size`).
+const INNODB_WORD_LENGTHS: std::ops::RangeInclusive<usize> = 3..=84;
 
 /// A column that a table's search looks in, which [`Table::searchable`] takes: a column of the
 /// model, as `Post::slug`, or a related record's column, written as the relation and the related
@@ -395,29 +395,54 @@ pub(crate) fn postgres_full_text_query(terms: &[String]) -> String {
     quoted_terms(terms)
 }
 
-/// The search's `terms` as MySQL's and MariaDB's boolean mode reads them: each a quoted phrase,
-/// required with `+` unless InnoDB's index can't hold it, as a stop word or a word shorter than its
-/// default `innodb_ft_min_token_size`, which a record then need not hold.
-pub(crate) fn mysql_full_text_query(terms: &[String]) -> String {
-    let mut query = String::new();
+/// What a search of MySQL's and MariaDB's full-text index asks for (see [`mysql_full_text`]).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MySqlFullText {
+    /// The terms as the boolean mode reads them, each a quoted phrase that a record must hold.
+    pub(crate) query: String,
+    /// The terms that InnoDB's index holds no word of, which a record's text must contain instead,
+    /// since a required phrase without an indexed word matches nothing.
+    pub(crate) unindexed: Vec<String>,
+}
+
+/// The search's `terms` for MySQL's and MariaDB's index. A term of stop words alone is left out
+/// beside other terms, as Postgres leaves it out.
+pub(crate) fn mysql_full_text(terms: &[String]) -> MySqlFullText {
+    let (mut phrases, mut unindexed, mut stopped) = (Vec::new(), Vec::new(), Vec::new());
     for term in terms {
         let term = unquoted(term);
         if term.is_empty() {
             continue;
         }
-        if !query.is_empty() {
-            query.push(' ');
+        if innodb_words(&term).any(is_indexed) {
+            phrases.push(format!("+\"{term}\""));
+        } else if innodb_words(&term).next().is_some() && innodb_words(&term).all(is_stopword) {
+            stopped.push(term);
+        } else {
+            unindexed.push(term);
         }
-        let lowercase = term.to_lowercase();
-        let indexed = term.chars().count() >= INNODB_MIN_WORD && !INNODB_STOPWORDS.contains(&lowercase.as_str());
-        if indexed {
-            query.push('+');
-        }
-        query.push('"');
-        query.push_str(&term);
-        query.push('"');
     }
-    query
+    if phrases.is_empty() && unindexed.is_empty() {
+        unindexed = stopped;
+    }
+    MySqlFullText {
+        query: phrases.join(" "),
+        unindexed,
+    }
+}
+
+// InnoDB's parser ends a word at any character but a letter, a digit and an underscore, so `1.92` is two words.
+fn innodb_words(term: &str) -> impl Iterator<Item = &str> {
+    term.split(|character: char| !character.is_alphanumeric() && character != '_')
+        .filter(|word| !word.is_empty())
+}
+
+fn is_indexed(word: &str) -> bool {
+    INNODB_WORD_LENGTHS.contains(&word.chars().count()) && !is_stopword(word)
+}
+
+fn is_stopword(word: &str) -> bool {
+    INNODB_STOPWORDS.contains(&word.to_lowercase().as_str())
 }
 
 /// The search's `terms` as an FTS5 query in `columns` of the FTS5 table alone, which are named after
@@ -502,7 +527,13 @@ mod tests {
             fts5_query(&["title", "content"], &search),
             r#"{title content} : ("rust release" "notes" "say hi")"#
         );
-        assert_eq!(mysql_full_text_query(&search), r#"+"rust release" +"notes" +"say hi""#);
+        assert_eq!(
+            mysql_full_text(&search),
+            MySqlFullText {
+                query: r#"+"rust release" +"notes" +"say hi""#.into(),
+                unindexed: Vec::new(),
+            }
+        );
     }
 
     #[test]
@@ -513,11 +544,30 @@ mod tests {
     }
 
     #[test]
-    fn mysql_requires_only_the_words_that_its_index_holds() {
-        assert_eq!(mysql_full_text_query(&terms(&["ha", "noi"])), r#""ha" +"noi""#);
-        assert_eq!(mysql_full_text_query(&terms(&["The", "rust"])), r#""The" +"rust""#);
-        assert_eq!(mysql_full_text_query(&terms(&["phở"])), r#"+"phở""#);
-        assert_eq!(mysql_full_text_query(&terms(&["c++"])), r#"+"c++""#);
+    fn mysql_looks_for_the_terms_that_its_index_leaves_out_in_the_text() {
+        let long = "a".repeat(85);
+        let cases: [(&[&str], &str, &[&str]); 10] = [
+            (&["The", "phở", "release"], r#"+"phở" +"release""#, &[]),
+            (&["ha", "noi"], r#"+"noi""#, &["ha"]),
+            (&["rust", "1.92"], r#"+"rust""#, &["1.92"]),
+            (&["in practice", "node.js"], r#"+"in practice" +"node.js""#, &[]),
+            (&["c++"], "", &["c++"]),
+            (&["1.92"], "", &["1.92"]),
+            (&["the", "go"], "", &["go"]),
+            (&["la", "in the"], "", &["la", "in the"]),
+            (&[&long], "", &[&long]),
+            (&["\"\""], "", &[]),
+        ];
+        for (search, query, unindexed) in cases {
+            assert_eq!(
+                mysql_full_text(&terms(search)),
+                MySqlFullText {
+                    query: query.into(),
+                    unindexed: terms(unindexed),
+                },
+                "{search:?}"
+            );
+        }
     }
 
     #[test]
