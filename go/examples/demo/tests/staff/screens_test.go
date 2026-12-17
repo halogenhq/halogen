@@ -3,6 +3,7 @@ package staff_test
 import (
 	"encoding/json/v2"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,4 +161,61 @@ func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 	if !strings.HasSuffix(*view.Parts[0].DataURL, "/screen/0") {
 		t.Errorf("the part's data is at %s", *view.Parts[0].DataURL)
 	}
+}
+
+func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, contributor := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleContributor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
+			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
+		}}),
+		halogentest.TextReply("Done."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	call := ""
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			call = part.Tool.ToolCallID
+		}
+	}
+	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": call}
+
+	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+		AssertStatus(http.StatusNotFound)
+	saved := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
+		AssertStatus(http.StatusSeeOther)
+	screen := saved.Header.Get("Location")
+	count := func(user *models.User) string {
+		t.Helper()
+		var part schema.ScreenPartData
+		if err := json.Unmarshal([]byte(client.ActingAs(user).Get(screen+"/0").AssertOK().Body), &part); err != nil {
+			t.Fatal(err)
+		}
+		return string(part.Stats.Stats.Stats[0].Value)
+	}
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	every, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("user_id", contributor.ID).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := count(editor); got != strconv.Itoa(every) {
+		t.Errorf("the editor counts %s posts, not %d", got, every)
+	}
+	if got := count(contributor); got != strconv.Itoa(own) {
+		t.Errorf("the contributor counts %s posts, not his own %d", got, own)
+	}
+
+	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"title": "Mine"}).AssertStatus(http.StatusForbidden)
+	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
+	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
+		AssertStatus(http.StatusSeeOther)
 }
