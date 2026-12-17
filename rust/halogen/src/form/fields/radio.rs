@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled};
+use super::select::{as_text, labelled, unmatched_option};
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
@@ -196,11 +196,12 @@ impl<M, V: FormValue> Radio<M, V> {
 
 impl<M, V> Radio<M, V> {
     /// Shows text under the labels of some options, as `(value, text)` pairs, such as
-    /// `[("private", "Only you can see it.")]`.
+    /// `[("private", "Only you can see it.")]`, before or after the options. The panel fails to boot
+    /// when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
     pub fn descriptions<O: Serialize, D: Into<String>>(
         mut self,
@@ -208,14 +209,12 @@ impl<M, V> Radio<M, V> {
     ) -> Self {
         let name = self.spec.field.name();
         for (value, text) in descriptions {
-            let value = serde_json::to_value(value)
-                .ok()
-                .and_then(choice)
-                .map(|(value, _)| value)
-                .filter(|value| self.spec.values().contains(value))
-                .unwrap_or_else(|| panic!("a description of the `{name}` radio isn't for one of its options"));
+            let (value, _) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
+                panic!("a description of the `{name}` radio is for a value that isn't a string, a number or a boolean")
+            });
             self.spec.descriptions.insert(value, text.into());
         }
+        self.spec.settle_details();
         self
     }
 
@@ -261,6 +260,13 @@ impl RadioSpec {
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
         let allowed = labelled(values, &self.options);
         self.field.rules_mut().one_of_options(allowed, false);
+        self.settle_details();
+    }
+
+    fn settle_details(&mut self) {
+        let details = [("a description", self.descriptions.keys().collect())];
+        let problem = unmatched_option(&self.field, &self.values(), details);
+        self.field.set_option_problem(problem);
     }
 
     fn values(&self) -> Vec<String> {
@@ -306,7 +312,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponentSpec, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
 
     struct Column<T>(&'static str, PhantomData<T>);
@@ -398,15 +404,28 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a description of the `visibility` radio isn't for one of its options")]
     fn a_description_is_for_an_option() {
-        let _ = visibility().descriptions([("secret", "Nobody.")]);
+        let form = Form::<Post>::new().components((visibility().descriptions([("secret", "Nobody.")]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::UnmatchedOption {
+                field: ["visibility"],
+                detail: "a description",
+                value: "secret".into(),
+            })
+        );
     }
 
     #[test]
-    #[should_panic(expected = "a description of the `visibility` radio isn't for one of its options")]
-    fn descriptions_follow_the_options() {
-        let _ = Radio::<Post, _>::new(VISIBILITY).descriptions([(Visibility::Public, "Everyone.")]);
+    fn descriptions_may_come_before_the_options() {
+        let radio = Radio::<Post, _>::new(VISIBILITY)
+            .descriptions([(Visibility::Public, "Everyone.")])
+            .options([(Visibility::Public, "Public"), (Visibility::Private, "Private")]);
+        assert_eq!(schema(radio)["descriptions"], json!({ "public": "Everyone." }));
+        let form = Form::<Post>::new().components((Radio::<Post, _>::new(VISIBILITY)
+            .descriptions([(Visibility::Public, "Everyone.")])
+            .options([(Visibility::Public, "Public")]),));
+        assert_eq!(form.spec.check(&[]), Ok(()));
     }
 
     #[test]
