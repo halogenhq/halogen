@@ -108,8 +108,15 @@ impl Workplace {
                 return Err(laravel::abort(403));
             }
         }
-        // As the panel's middleware does, which a job's own writes are told by.
+        // As the panel's middleware does, which a job's own writes are told by, and whose content locales name an
+        // export's and an import's columns of a translatable field.
         context::add_hidden(PANEL, panel.path.clone());
+        crate::form::translatable::share(
+            &panel.localization.content_locales,
+            None,
+            panel.localization.translation_driver.as_ref(),
+        )
+        .await;
         Ok(panel)
     }
 

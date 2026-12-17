@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -10,10 +11,11 @@ use serde_json::{Number, Value};
 use super::ExportedColumn;
 use crate::action::Input;
 use crate::dialog_options::{FromOptions, Options, OptionsForm, Setting};
+use crate::form::translatable;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::{ErasedRecord, RecordFn};
-use crate::schema::{self, BuiltinColumn};
+use crate::schema::{self, BuiltinColumn, ContentLocale};
 use crate::table::{ColumnSpec, TableSpec};
 use crate::{ModelColumn, i18n};
 
@@ -331,6 +333,8 @@ impl std::fmt::Debug for Sheet {
 
 struct SheetColumn {
     name: &'static str,
+    // A translatable column's content locale, whose value the column writes under `{name}_{locale}`.
+    locale: Option<String>,
     label: String,
     table: Format,
     is_protected: bool,
@@ -345,16 +349,25 @@ struct SheetColumn {
 }
 
 impl Sheet {
-    // An image column has no text to write.
+    // An image column has no text to write, and a translatable column writes a column for each of the panel's content
+    // locales.
     pub(super) fn new(table: &TableSpec, overrides: &[Column], selected: bool, options: Option<&Options>) -> Self {
-        let mut columns: Vec<SheetColumn> = table
-            .shown_columns()
-            .filter_map(|column| {
-                let schema = column.to_schema();
+        let locales = translatable::current()
+            .map(|locales| locales.available)
+            .unwrap_or_default();
+        let mut columns: Vec<SheetColumn> = Vec::new();
+        for column in table.shown_columns() {
+            let schema = column.to_schema();
+            let shown = |locale: Option<&ContentLocale>| {
                 let table = Format::of(&schema)?;
+                let label = table.label(schema.label.clone());
                 Some(SheetColumn {
                     name: column.column().name(),
-                    label: table.label(schema.label),
+                    locale: locale.map(|locale| locale.code.clone()),
+                    label: match locale {
+                        Some(locale) => format!("{label} ({})", locale.label),
+                        None => label,
+                    },
                     table,
                     is_protected: true,
                     selected: selected && !schema.toggled_hidden_by_default,
@@ -366,15 +379,23 @@ impl Sheet {
                     limit: None,
                     separator: None,
                 })
-            })
-            .collect();
+            };
+            if column.column().is_translatable() {
+                columns.extend(locales.iter().filter_map(|locale| shown(Some(locale))));
+            } else {
+                columns.extend(shown(None));
+            }
+        }
         for column in overrides {
-            let shown = match columns.iter_mut().find(|shown| shown.name == column.name) {
-                Some(shown) => shown,
-                None if table.is_withheld(column.name) => continue,
-                None => {
+            let overridden: Vec<&mut SheetColumn> =
+                columns.iter_mut().filter(|shown| shown.name == column.name).collect();
+            let overridden = match overridden {
+                shown if !shown.is_empty() => shown,
+                _ if table.is_withheld(column.name) => continue,
+                _ => {
                     columns.push(SheetColumn {
                         name: column.name,
+                        locale: None,
                         label: label_for(column.name),
                         table: Format::Raw,
                         is_protected: true,
@@ -387,19 +408,28 @@ impl Sheet {
                         limit: None,
                         separator: None,
                     });
-                    columns.last_mut().expect("a column was pushed")
+                    vec![columns.last_mut().expect("a column was pushed")]
                 }
             };
-            if let Some(label) = &column.label {
-                shown.label = label.text();
+            for shown in overridden {
+                if let Some(label) = &column.label {
+                    let label = label.text();
+                    shown.label = match locales
+                        .iter()
+                        .find(|locale| Some(&locale.code) == shown.locale.as_ref())
+                    {
+                        Some(locale) => format!("{label} ({})", locale.label),
+                        None => label,
+                    };
+                }
+                shown.is_protected = column.is_protected;
+                shown.state = column.state.as_ref().and_then(|state| state.of(options));
+                shown.format = column.format.as_ref().and_then(|format| format.of(options));
+                shown.prefix.clone_from(&column.prefix);
+                shown.suffix.clone_from(&column.suffix);
+                shown.limit = column.limit;
+                shown.separator.clone_from(&column.separator);
             }
-            shown.is_protected = column.is_protected;
-            shown.state = column.state.as_ref().and_then(|state| state.of(options));
-            shown.format = column.format.as_ref().and_then(|format| format.of(options));
-            shown.prefix.clone_from(&column.prefix);
-            shown.suffix.clone_from(&column.suffix);
-            shown.limit = column.limit;
-            shown.separator.clone_from(&column.separator);
         }
         Self { columns }
     }
@@ -409,28 +439,35 @@ impl Sheet {
             Some(names) => {
                 if let Some(unknown) = names
                     .iter()
-                    .find(|name| !self.columns.iter().any(|column| column.name == *name))
+                    .find(|name| !self.columns.iter().any(|column| column.key() == **name))
                 {
                     return Err(Some(unknown.clone()));
                 }
                 self.columns
-                    .retain(|column| names.iter().any(|name| name == column.name));
+                    .retain(|column| names.iter().any(|name| *name == column.key()));
             }
             None => self.columns.retain(|column| column.selected),
         }
         if self.columns.is_empty() { Err(None) } else { Ok(self) }
     }
 
-    /// The names of the columns, which name the relations whose values a row needs loaded.
+    /// The names of the columns that the sheet reads, which name the relations whose values a row
+    /// needs loaded: a translatable column's once, for all of its locales.
     pub fn names(&self) -> Vec<&'static str> {
-        self.columns.iter().map(|column| column.name).collect()
+        let mut names: Vec<&'static str> = Vec::new();
+        for column in &self.columns {
+            if !names.contains(&column.name) {
+                names.push(column.name);
+            }
+        }
+        names
     }
 
     pub(crate) fn to_schema(&self) -> Vec<schema::ExportColumn> {
         self.columns
             .iter()
             .map(|column| schema::ExportColumn {
-                name: column.name.to_owned(),
+                name: column.key().into_owned(),
                 label: column.label.clone(),
                 selected: column.selected,
             })
@@ -448,7 +485,12 @@ impl Sheet {
                     (None, Some(computed)) => computed.state(record),
                     (None, None) => None,
                 };
-                let value = computed.as_ref().unwrap_or(&attributes[column.name]);
+                let stored = &attributes[column.name];
+                let value = match (&computed, &column.locale) {
+                    (Some(computed), _) => computed,
+                    (None, Some(locale)) => stored.get(locale).unwrap_or(&Value::Null),
+                    (None, None) => stored,
+                };
                 let text = column.text(value, &zone);
                 match value {
                     Value::Number(number) if number.to_string() == text => Value::Number(number.clone()),
@@ -462,7 +504,7 @@ impl Sheet {
         self.columns
             .iter()
             .map(|column| ExportedColumn {
-                name: column.name.to_owned(),
+                name: column.key().into_owned(),
                 label: column.label.clone(),
                 is_protected: column.is_protected,
             })
@@ -471,6 +513,15 @@ impl Sheet {
 }
 
 impl SheetColumn {
+    // The name that the export's dialog and request give the column: a translatable column's locale follows its name,
+    // as `summary_vi`.
+    fn key(&self) -> Cow<'static, str> {
+        match &self.locale {
+            Some(locale) => Cow::Owned(format!("{}_{locale}", self.name)),
+            None => Cow::Borrowed(self.name),
+        }
+    }
+
     fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
         let text = match &self.format {
@@ -859,6 +910,40 @@ mod tests {
         assert_eq!(Sheet::new(&table, &[], false, None).select(None).err(), Some(None));
         let offered: Vec<bool> = sheet().to_schema().iter().map(|column| column.selected).collect();
         assert_eq!(offered, [true, false, true]);
+    }
+
+    #[laravel::test]
+    async fn a_translatable_column_writes_a_column_for_each_content_locale() {
+        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| translatable::ContentLocaleSpec {
+            code: code.into(),
+            label: label.into(),
+        });
+        translatable::share(&locales, None, None).await;
+        let table = || {
+            Table::<Post>::new().columns((
+                TextColumn::new(Post::TITLE),
+                TextColumn::new(Post::HEADLINE).translatable(),
+            ))
+        };
+        let shown = sheet(table(), Vec::<ExportColumn<Post>>::new());
+        assert_eq!(shown.names(), ["title", "headline"]);
+        let names: Vec<String> = shown.to_schema().into_iter().map(|column| column.name).collect();
+        assert_eq!(names, ["title", "headline_en", "headline_vi"]);
+        assert_eq!(
+            header(&shown),
+            "\u{feff}Title,Headline (English),Headline (Vietnamese)\r\n"
+        );
+        let record = json!({ "title": "Linen", "headline": { "en": "Soft linen", "vi": null } });
+        assert_eq!(row(&shown, &record), "Linen,Soft linen,\r\n");
+        assert_eq!(row(&shown, &json!({ "title": "Jute", "headline": null })), "Jute,,\r\n");
+
+        let chosen = shown.select(Some(&["headline_vi".to_owned()])).unwrap();
+        assert_eq!(chosen.exported_columns()[0].name, "headline_vi");
+        let relabelled = sheet(table(), [ExportColumn::new(Post::HEADLINE).label("Summary")]);
+        assert_eq!(
+            header(&relabelled),
+            "\u{feff}Title,Summary (English),Summary (Vietnamese)\r\n"
+        );
     }
 
     #[test]
