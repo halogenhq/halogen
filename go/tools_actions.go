@@ -222,7 +222,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, err
 	}
-	run.asks = !confirmed
+	run.asks, run.offersUndo = !confirmed, confirmed && b.asksEveryWrite
 	ready, err := e.ready(r, action, run, input)
 	if err != nil {
 		return toolReply{}, runRefused(run.target, err)
@@ -403,5 +403,8 @@ func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {
 		return toolReply{}, err
 	}
 
-	return answered(fmt.Sprintf("what the action `%s` did", name), answer)
+	reply, err := answered(fmt.Sprintf("what the action `%s` did", name), answer)
+	reply.notification = ran.toast
+
+	return reply, err
 }

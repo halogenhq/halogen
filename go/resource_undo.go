@@ -118,6 +118,19 @@ func (pg *resourcePages) bulkToast(r *web.Request, a *bind.Action, outcomes []sc
 	return pg.offerUndo(r, toast, keys, a.Builtin == bind.BuiltinDelete, false)
 }
 
+// offerRecordUndo sends the toast of a record's undoable run, its own or else the result's notification, with its
+// Undo.
+func (pg *resourcePages) offerRecordUndo(r *web.Request, toast *Notification, result *bind.Result, key string) error {
+	if toast == nil && result.Notification != nil {
+		toast = &Notification{toast: *result.Notification}
+	}
+	if result.Undo != nil {
+		return pg.offerReversal(r, toast, key, result.Undo)
+	}
+
+	return pg.offerUndo(r, toast, []string{key}, false, false)
+}
+
 func (pg *resourcePages) respondWithUndo(r *web.Request, a *bind.Action, result *bind.Result, key string) *web.Response {
 	if result == nil {
 		result = &bind.Result{}
@@ -126,15 +139,8 @@ func (pg *resourcePages) respondWithUndo(r *web.Request, a *bind.Action, result 
 		toast := pg.panel.toastOf(r, result)
 		if toast != nil {
 			result.Partial = nil
-		} else if result.Notification != nil {
-			toast = &Notification{toast: *result.Notification}
 		}
-		return pg.panel.respondSending(r, result, func(context.Context) error {
-			if result.Undo != nil {
-				return pg.offerReversal(r, toast, key, result.Undo)
-			}
-			return pg.offerUndo(r, toast, []string{key}, false, false)
-		})
+		return pg.panel.respondSending(r, result, func(context.Context) error { return pg.offerRecordUndo(r, toast, result, key) })
 	}
 	return pg.panel.respond(r, result)
 }
