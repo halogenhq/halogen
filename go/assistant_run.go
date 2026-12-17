@@ -538,7 +538,14 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		span.End()
 	}()
 	x.emit(runEvent{Event: "step-start"})
-	text := "text-" + str.ULID()
+	// A text's ID is its rank among the answer's texts, which a replay gives again.
+	texts := 1
+	for _, part := range x.built.message.Parts {
+		if part.Text != nil {
+			texts++
+		}
+	}
+	text := "text-" + strconv.Itoa(texts)
 	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
 		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.Messages...), Tools: tools,
 	}) {
