@@ -5,6 +5,7 @@ use halogen::form::{DateRangePicker, Form, Select};
 use halogen::i18n::Label;
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
+use halogen_health::HealthSummary;
 use laravel::auth::Access;
 use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
@@ -89,6 +90,8 @@ impl Dashboard for AdminDashboard {
             // place as it loads. Where no Reverb server reaches the panel, it polls instead.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
             .add::<NextMeetup>()
+            // The home page is the editor-in-chief's morning. The sidebar's Health item tells the admins what fails.
+            .without::<HealthSummary<User>>()
     }
 }
 

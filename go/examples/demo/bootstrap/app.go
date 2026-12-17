@@ -3,6 +3,8 @@
 package bootstrap
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/schedule"
 
 	"halogenhq.dev/halogen/console"
 
@@ -40,7 +43,14 @@ func Options() laravel.Options {
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
 		Packages:   []laravel.Package{console.New[models.User](), admin.Panel(), write.Panel()},
+		Schedule:   tasks,
 		Listeners:  append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
 		Jobs:       []any{admin.ReindexPost{}, login.WarnOfGuesses{}},
 	}
+}
+
+// The panels sweep their stale files on a schedule of their own.
+func tasks(_ context.Context, s *schedule.Schedule) {
+	// What the admins' Health page shows, and who hears of a check that fails.
+	s.Command("health:check").EveryMinute()
 }

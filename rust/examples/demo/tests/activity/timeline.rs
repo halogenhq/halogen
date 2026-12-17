@@ -1,15 +1,25 @@
 //! A post's timeline on its View page: it loads only when asked for, shows each viewer the changes
 //! to the fields that they may see now, and names the AI client that wrote through a staff member.
 
+use std::borrow::Cow;
+
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
-use app::models::{ActivityEntry, Post, Role};
+use app::models::{ActivityEntry, Post, PostPolicy, Role, User};
 use halogen::activity_log::NewActivity;
+use halogen::api::ApiAccess;
+use halogen::entries::{Infolist, TextEntry};
 use halogen::events::{FieldChange, Origin};
+use halogen::form::{Form, TextInput};
 use halogen::store::ActivityLogStore;
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
+use laravel::foundation::Providers;
+use laravel::http::Method;
 use laravel::testing::prelude::*;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::edit_of;
@@ -215,6 +225,127 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
     for page in [&timeline, &page] {
         let props = serde_json::to_string(&page.page().props)?;
         assert!(!props.contains(token), "a page's props hold the token: {props}");
+    }
+    Ok(())
+}
+
+/// The View page shows the fee to the admins alone. The form has no rule of its own, since whoever opens it may set
+/// the fee.
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "commissions")]
+impl halogen::ResourceHooks for CommissionResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(), TextInput::new(Post::fee)))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title),
+            TextEntry::new(Post::fee).visible_for(PostPolicy::view_fee),
+        ))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().representation::<Commission>()
+    }
+}
+
+#[derive(Serialize)]
+struct Commission {
+    id: i64,
+    title: String,
+    fee: Option<i64>,
+}
+
+impl From<&Post> for Commission {
+    fn from(post: &Post) -> Self {
+        Self {
+            id: post.id,
+            title: post.title.clone(),
+            fee: post.fee,
+        }
+    }
+}
+
+impl JsonSchema for Commission {
+    fn schema_name() -> Cow<'static, str> {
+        "Commission".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "object" })
+    }
+}
+
+fn with_commissions() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<CommissionResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_commissions)]
+async fn a_reader_who_never_opens_the_form_learns_nothing_that_the_view_page_hides(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let post = draft(&staff(Role::Contributor).await?, "Field notes from Da Nang").await?;
+    let edit = FormData::new()
+        .set(Post::title, "Field notes from Hoi An")
+        .set(Post::fee, 1_500_000);
+    app.halogen()
+        .tenant(&forge)
+        .update::<CommissionResource>(post.id, edit)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    let viewer = staff(Role::Viewer).await?;
+    app.halogen()
+        .tenant(&forge)
+        .edit::<CommissionResource>(post.id)
+        .acting_as_past_challenge(&viewer)
+        .await
+        .assert_forbidden();
+
+    for (reader, expected) in [(admin, vec!["title", "fee"]), (viewer, vec!["title"])] {
+        let timeline = app
+            .halogen()
+            .tenant(&forge)
+            .show::<CommissionResource>(post.id)
+            .acting_as_past_challenge(&reader)
+            .await
+            .assert_halogen()
+            .reload_only(&["activity"])
+            .await;
+        let changed: Vec<&str> = timeline_entry(&timeline, "updated")["changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|change| change["field"].as_str())
+            .collect();
+        assert_eq!(changed, expected, "{:?}'s timeline", reader.role);
+
+        let api = app.halogen().tenant(&forge).api(&reader);
+        let read = api.get::<CommissionResource>(post.id).await;
+        read.assert_ok();
+        let listed = api.request(Method::GET, "/commissions").await;
+        listed.assert_ok();
+        for (place, post) in [("record", &read.json()), ("list", &listed.json()["data"][0])] {
+            assert_eq!(post["title"], "Field notes from Hoi An", "{place}");
+            assert_eq!(
+                post.get("fee").is_some(),
+                expected.contains(&"fee"),
+                "{:?} reads the fee in the {place}",
+                reader.role
+            );
+        }
     }
     Ok(())
 }

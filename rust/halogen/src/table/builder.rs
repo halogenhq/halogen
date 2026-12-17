@@ -15,7 +15,7 @@ use super::{ColumnSpec, IntoColumns, IntoFilters, RecordUrl, Table, TableAccess,
 use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
-use crate::entries::Infolist;
+use crate::entries::{Infolist, InfolistSpec};
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
@@ -603,6 +603,10 @@ impl TableSpec {
             }
             None => Ok(None),
         }
+    }
+
+    pub(crate) fn expansion(&self) -> Option<&InfolistSpec> {
+        self.expansion.as_deref()
     }
 
     pub(crate) fn is_expandable(&self) -> bool {
