@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use halogen::action::{PageAction, PageActions, PanelAction};
 use halogen::form::Form;
+use halogen::i18n::Label;
 use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Page, Panel, PanelPage, any_user};
 use laravel::auth::Access;
 use laravel::testing::prelude::*;
@@ -22,6 +23,10 @@ struct Partners;
 impl PanelPage for Partners {
     type User = User;
     const SLUG: &'static str = "partners";
+
+    fn title() -> Label {
+        "Partners".into()
+    }
 }
 
 impl Page for Partners {
