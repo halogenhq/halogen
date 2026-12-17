@@ -586,10 +586,13 @@ mod tests {
             }
         );
         // Spaced as the tokens print, which splits `>>` or not by how syn and proc-macro2 build them.
-        let tokens = expand(quote!(policy = SettingsPolicy::view, store = SiteSettings), page)
-            .unwrap()
-            .to_string()
-            .replace(' ', "");
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view, store = SiteSettings),
+            page.clone(),
+        )
+        .unwrap()
+        .to_string()
+        .replace(' ', "");
         for expected in [
             "constHAS_SUBMIT:bool=true;",
             "<SiteSettingsas::halogen::PageStore<Self::User>>::mount(user)",
@@ -598,6 +601,19 @@ mod tests {
         ] {
             assert!(tokens.contains(expected), "{expected} in {tokens}");
         }
+
+        // A store's type with several arguments, whose comma doesn't end the argument.
+        let tenant = expand(
+            quote!(store = TenantStore<Settings, Shop>, policy = SettingsPolicy::view),
+            page.clone(),
+        )
+        .unwrap()
+        .to_string()
+        .replace(' ', "");
+        assert!(
+            tenant.contains("<TenantStore<Settings,Shop>as::halogen::PageStore<Self::User>>::mount(user)"),
+            "{tenant}"
+        );
 
         let written = expand(
             quote!(policy = SettingsPolicy::view, store = SiteSettings),
