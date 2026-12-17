@@ -90,9 +90,9 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .assert_notified(Status::Success, "Tag saved");
-    app.assert_database_has("tags", json!({ "name": "WebAssembly", "handle": "webassembly" }))
+    app.assert_database_has("post_tags", json!({ "name": "WebAssembly", "handle": "webassembly" }))
         .await;
-    app.assert_database_has("tags", json!({ "id": rust.id, "handle": "rustlang" }))
+    app.assert_database_has("post_tags", json!({ "id": rust.id, "handle": "rustlang" }))
         .await;
     Ok(())
 }

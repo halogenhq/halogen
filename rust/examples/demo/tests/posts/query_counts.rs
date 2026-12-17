@@ -215,7 +215,7 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
     let labels: Vec<String> = log
         .take()
         .into_iter()
-        .filter(|sql| names(sql, "tags") && !names(sql, "post_tag"))
+        .filter(|sql| names(sql, "post_tags") && !names(sql, "post_tag"))
         .collect();
     assert_eq!(labels.len(), 1, "{labels:#?}");
     assert!(labels[0].contains(" in ("), "{labels:#?}");

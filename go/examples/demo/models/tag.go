@@ -25,3 +25,6 @@ type Tag struct {
 	Posts       []Post       `json:"posts,omitzero" model:"belongs_to_many"`
 	PostsCount  *int64       `json:"posts_count,omitzero" model:"count"`
 }
+
+// TableName leaves tags to the meetups' topics, which are Spatie's.
+func (Tag) TableName() string { return "post_tags" }
