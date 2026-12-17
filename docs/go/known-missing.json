@@ -30,16 +30,6 @@
       "reason": "its assistant provider settings need T70.53"
     },
     {
-      "page": "resources/exports",
-      "phase": "P70",
-      "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
-    },
-    {
-      "page": "resources/imports",
-      "phase": "P70",
-      "reason": "the page collects typed import options, which neither edition builds yet (T17.7)"
-    },
-    {
       "page": "testing/assistant",
       "phase": "P56"
     },

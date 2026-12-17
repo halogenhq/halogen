@@ -81,6 +81,7 @@ type panelColumn struct {
 	name            string
 	label           string
 	labelKey        *i18n.Label
+	placeholder     *i18n.Label
 	toggleable      bool
 	hiddenByDefault bool
 	values          func(ctx context.Context, slug string, keys []string) (map[string]any, error)
@@ -103,6 +104,14 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
 	c.engine.label, c.engine.labelKey = i18n.WordsOf(label)
+
+	return c
+}
+
+// Placeholder shows text, words or a catalog's label, in the cell of a
+// record without a value.
+func (c *PanelColumn[U]) Placeholder[T i18n.Words](text T) *PanelColumn[U] {
+	c.engine.placeholder = new(i18n.LabelOf(text))
 
 	return c
 }
@@ -131,6 +140,9 @@ func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 		label = bind.Field{Column: c.name}.Label()
 	}
 	column := schema.TextColumn{ColumnBase: schema.ColumnBase{Name: c.name, Label: label, Toggleable: c.toggleable}}
+	if c.placeholder != nil {
+		column.Placeholder = new(c.placeholder.Message(ctx))
+	}
 	if c.hiddenByDefault {
 		column.ToggledHiddenByDefault = new(true)
 	}
@@ -335,10 +347,17 @@ func (a *boundAdditions) shownColumns(ctx context.Context) ([]schema.Column, err
 	return columns, nil
 }
 
-func (pg *resourcePages) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {
-	added := pg.panel.addedTo(pg.resource)
-	if added == nil || pg.manager != nil || len(added.columns) == 0 {
+func (pg *resourcePages) addedValues(r *web.Request, listing recordList) error {
+	added, rows := pg.panel.addedTo(pg.resource), recordRows(listing.Records)
+	if added == nil || pg.manager != nil || len(added.columns) == 0 || len(rows) != len(listing.Rows) {
 		return nil
+	}
+	keys := make([]string, len(listing.Rows))
+	for i, record := range listing.Rows {
+		var err error
+		if keys[i], err = pg.resource.routeKeyOf(record); err != nil {
+			return err
+		}
 	}
 	slug := pg.resource.Labels().Slug
 	for _, column := range added.columns {

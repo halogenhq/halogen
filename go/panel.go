@@ -363,8 +363,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 		return err
 	}
 	if p.broadcasting.enabled {
-		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
+		app.Listeners(p.recordListeners()...)
 	}
+	app.Listeners(p.importListeners()...)
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": layout.Of} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })

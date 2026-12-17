@@ -1,8 +1,10 @@
-import { colorClass, resourceCacheTag, type Importer } from '@halogenhq/core';
+import { colorClass, errorsUnder, resourceCacheTag, type FormStore, type Importer } from '@halogenhq/core';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { chunks } from '@/components/actions/action-chunks';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -20,8 +22,11 @@ import { DescriptionList } from '@/components/patterns/description-list';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
+
+const TransferOptions = lazyExport(chunks.transferOptions, 'TransferOptions');
 
 // CSV files and Excel workbooks.
 const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -30,6 +35,8 @@ type Props = {
     importer: Importer;
     // The import's example file is under it too.
     url: string;
+    // Under which the options' fields find what they show.
+    resourceUrl: string;
     // An import invalidates the resource's cached pages.
     slug: string;
     // Plural, for the heading.
@@ -40,7 +47,7 @@ type Props = {
 
 // The dialog reads a CSV file's header row, and the server a workbook's, by the same rules. The server reads the file
 // again and checks it before any row is written, then writes the rows over a queue batch.
-export function ImportDialog({ importer, url, slug, label, open, onOpenChange }: Props) {
+export function ImportDialog({ importer, url, resourceUrl, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const id = useId();
@@ -49,6 +56,9 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
     const [picked, setPicked] = useState<Record<string, string>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    // None until the options' fields show. The next import's start from their defaults again.
+    const [options, setOptions] = useState<FormStore | null>(null);
+    const [started, setStarted] = useState(0);
 
     const choose = async (chosen: File | null) => {
         setFile(chosen);
@@ -61,19 +71,28 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
     const submit = () =>
         router.post(
             url,
-            { file, mapping: importMapping(importer, headers, picked) },
+            {
+                file,
+                mapping: importMapping(importer, headers, picked),
+                // As JSON, since a form's body sends each value as text.
+                ...(options ? { options: JSON.stringify(options.getSnapshot().submitted) } : {}),
+            },
             {
                 forceFormData: true,
                 preserveScroll: true,
                 invalidateCacheTags: resourceCacheTag(slug),
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onError: (failed) => setErrors(failed),
+                onError: (failed) => {
+                    setErrors(failed);
+                    options?.setErrors(errorsUnder(failed, 'options'));
+                },
                 onSuccess: () => {
                     onOpenChange(false);
                     setFile(null);
                     setHeaders([]);
                     setPicked({});
+                    setStarted((imports) => imports + 1);
                 },
             },
         );
@@ -201,6 +220,17 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                             })}
                         </FieldSet>
                     )}
+                    {importer.options && (
+                        <Suspense>
+                            <TransferOptions
+                                key={started}
+                                components={importer.options}
+                                url={url}
+                                resourceUrl={resourceUrl}
+                                storeRef={setOptions}
+                            />
+                        </Suspense>
+                    )}
                 </FieldGroup>
                 <DialogFooter>
                     <Button variant="ghost" className="sm:me-auto" render={<a href={`${url}/example`} download />}>
@@ -217,7 +247,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     </Button>
                     <Button
                         className={cn('h-control', colorClass('primary', 'solid'))}
-                        disabled={!file || processing}
+                        disabled={!file || processing || (!!importer.options && !options)}
                         aria-busy={processing || undefined}
                         onClick={submit}
                     >

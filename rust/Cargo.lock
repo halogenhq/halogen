@@ -2359,6 +2359,7 @@ dependencies = [
  "halogen-react",
  "halogen-shop",
  "laravel-rust",
+ "serde",
 ]
 
 [[package]]

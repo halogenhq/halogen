@@ -453,10 +453,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        let mapping: Vec<(String, String)> = mapping
-            .into_pairs()
-            .map(|(column, header)| (format!("mapping[{column}]"), header))
-            .collect();
         let name = if file.as_ref().starts_with(b"PK\x03\x04") {
             "import.xlsx"
         } else {
@@ -464,7 +460,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         };
         self.app
             .post(self.url::<R>("/imports"))
-            .form(mapping)
+            .form(mapping.into_form())
             .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
     }
 
@@ -1681,10 +1677,6 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// [`TestPanel::import`] does into a resource's.
     #[track_caller]
     pub fn import(&self, file: impl AsRef<[u8]>, mapping: ImportMapping<M::Model>) -> TestRequest {
-        let mapping: Vec<(String, String)> = mapping
-            .into_pairs()
-            .map(|(column, header)| (format!("mapping[{column}]"), header))
-            .collect();
         let name = if file.as_ref().starts_with(b"PK\x03\x04") {
             "import.xlsx"
         } else {
@@ -1693,7 +1685,7 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app
             .post(self.url("/imports"))
             .from(&self.page_url())
-            .form(mapping)
+            .form(mapping.into_form())
             .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
     }
 

@@ -131,7 +131,7 @@ var (
 	// of the import's batch writes it: headers are the file's headers, cells
 	// the row's, and mapping the header that each of the import's columns
 	// reads. It reports whether it wrote the row, and else why not.
-	ImportRow func(ctx context.Context, panel, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error)
+	ImportRow func(ctx context.Context, panel, tenant, resource string, user any, headers, cells []string, mapping map[string]string, options any) (bool, string, error)
 	// InstalledPlugins returns what panel, a *halogen.Panel, holds of each of
 	// its plugins, in the order they were added, once its check has bound
 	// their resources.

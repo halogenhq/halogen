@@ -3,6 +3,7 @@ package table_test
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -339,6 +340,54 @@ func TestARelatedOrComputedColumnFormatsWhatItsTypeHolds(t *testing.T) {
 		if column[prop] != want {
 			t.Errorf("the stories' column's %s is %v, want %v", prop, column[prop], want)
 		}
+	}
+}
+
+func TestALoadedColumnReadsAPagesValuesInOneCall(t *testing.T) {
+	var asked [][]string
+	views := func(_ context.Context, names []string) (map[string]int, error) {
+		asked = append(asked, names)
+		return map[string]int{"News": 120}, nil
+	}
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewTextColumn(&d.Name),
+		table.NewComputedTextColumn("initial", func(d *desk) string { return d.Name[:1] }).Lazy(),
+		table.NewLoadedTextColumn("views", func(d *desk) string { return d.Name }, views).Numeric(0),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lazy := bound.LazyColumns(); !slices.Equal(lazy, []string{"initial", "views"}) {
+		t.Errorf("the lazy columns are %v", lazy)
+	}
+	states, err := bound.LazyStates(t.Context(), []any{&desk{Name: "News"}, &desk{Name: "Events"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at, want := range []map[string]string{{"initial": `"N"`, "views": "120"}, {"initial": `"E"`, "views": "null"}} {
+		for name, value := range want {
+			if got := string(states[at][name]); got != value {
+				t.Errorf("record %d's %s is %s, want %s", at, name, got, value)
+			}
+		}
+	}
+	if len(asked) != 1 || !slices.Equal(asked[0], []string{"News", "Events"}) {
+		t.Errorf("the values were read for %v, want one call for the page", asked)
+	}
+
+	failing := func(context.Context, []string) (map[string]int, error) { return nil, errors.New("analytics is down") }
+	bound, err = table.New(table.NewLoadedTextColumn("views", func(d *desk) string { return d.Name }, failing)).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bound.LazyStates(t.Context(), []any{&desk{Name: "News"}}); err == nil || err.Error() != "analytics is down" {
+		t.Errorf("a service that fails gives %v", err)
+	}
+
+	_, err = table.New(table.NewLoadedTextColumn("views", func(d *desk) string { return d.Name }, views).SortableBy(&d.Name)).BindTable(probe, "name")
+	if want := "the views column loads its values after the rows, so the list can't sort by it or search it"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a loaded column that sorts says %v", err)
 	}
 }
 

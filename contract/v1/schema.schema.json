@@ -3990,6 +3990,13 @@
                         "$ref": "#/$defs/ExportFormat"
                     },
                     "type": "array"
+                },
+                "options": {
+                    "description": "The components of the options that the dialog asks for under the columns and the kinds of file,\nwhose values the request sends as `options`.",
+                    "items": {
+                        "$ref": "#/$defs/Component"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -5875,6 +5882,13 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
+                },
+                "options": {
+                    "description": "The components of the options that the dialog asks for under the file's columns. The request\nsends their values as `options`, a JSON object as text, since its body holds the file.",
+                    "items": {
+                        "$ref": "#/$defs/Component"
+                    },
+                    "type": "array"
                 }
             },
             "required": [

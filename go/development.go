@@ -298,11 +298,8 @@ func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, erro
 	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
 		return schema.Resource{}, err
 	}
-	if d.export != nil {
-		answer.ExportLabels = d.export.Labels(ctx)
-	}
-	if d.imports != nil {
-		answer.ImportLabels = d.imports.Labels(ctx)
+	if err := answer.transfers(ctx, d); err != nil {
+		return schema.Resource{}, err
 	}
 	if answer.Form.Adjusted, err = bind.ResolveAdjustments(ctx, forEveryone(d.adjustments)); err != nil {
 		return schema.Resource{}, err

@@ -379,6 +379,15 @@ func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *R
 	return m
 }
 
+// ImportWithExtra sets the import as Import does, with the probe of the
+// extra input that FormWithExtra gave the manager's form, as a resource's
+// ImportWithExtra does.
+func (m *RelationManager[O, R, U]) ImportWithExtra[E any, I ImportSchema](build func(p *R, in *E) I) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).ImportWithExtra(build)
+
+	return m
+}
+
 // RecordActions sets the actions of each row, by default a menu of the
 // built-in Edit and Delete, which open the manager's form in a modal and
 // delete the record: any record action, and action.NewDetachAction() or

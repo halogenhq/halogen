@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -30,6 +31,21 @@ type SubscriberInput struct {
 	// SendConfirmation mails a reader whom the team adds the link that
 	// confirms their address. One who already confirmed by phone or at a
 	// meetup doesn't need it.
+	SendConfirmation bool `json:"send_confirmation"`
+}
+
+// SubscriberExportOptions is what the team chooses as it exports the list.
+type SubscriberExportOptions struct {
+	// MaskAddresses hides the readers' addresses, as a sponsor's report
+	// does. The mailing service needs them.
+	MaskAddresses bool `json:"mask_addresses"`
+}
+
+// SubscriberImportOptions is what the team chooses as it imports a sign-up
+// sheet.
+type SubscriberImportOptions struct {
+	// SendConfirmation mails each new reader the link that confirms their
+	// address.
 	SendConfirmation bool `json:"send_confirmation"`
 }
 
@@ -180,28 +196,62 @@ func Subscribers() *Resource[models.Subscriber] {
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook
 		// can't stream, so the list opens again and the file arrives as a
-		// notification.
-		Export(func(*models.Subscriber) *export.Exporter {
-			return export.New().Formats(xlsx.Workbook{}, export.CSV{})
+		// notification. A sponsor's report shows who reads the edition, and
+		// not how to write to them.
+		Export(func(s *models.Subscriber) *export.Exporter {
+			return export.New(
+				export.NewColumn(&s.Email).StateOptionsFunc(func(s *models.Subscriber, options SubscriberExportOptions) any {
+					if options.MaskAddresses {
+						return masked(s.Email)
+					}
+					return s.Email
+				}),
+			).Formats(xlsx.Workbook{}, export.CSV{}).Options(func(in *SubscriberExportOptions) []form.Component {
+				return []form.Component{
+					form.NewToggle(&in.MaskAddresses).
+						Label("Mask the addresses").
+						HelperText("For a sponsor's report. The mailing service needs the whole addresses."),
+				}
+			})
 		}).
 		// The sign-up sheets of the meetups and the lists of partner
 		// newsletters. A reader already on the list keeps their address and
 		// gets their name and editions updated, and a sheet without their
 		// last name keeps the one on the list; a new one starts the double
-		// opt-in, as one the team adds does.
-		Import(func(s *models.Subscriber) *imports.Importer {
+		// opt-in, and gets its email when the team asks for it, as a
+		// partner's list may have confirmed its readers already.
+		ImportWithExtra(func(s *models.Subscriber, in *SubscriberInput) *imports.Importer {
 			return imports.New(
 				imports.NewColumn(&s.Email).RequiredMapping().Guess("E-mail", "Email address").Example("ann@example.com"),
 				imports.NewColumn(&s.FirstName).RequiredMapping().Example("Ann"),
 				imports.NewColumn(&s.LastName).IgnoreBlankState().Example("Lee"),
 				imports.NewColumn(&s.Interests).Example("weekly, events"),
 				imports.NewColumn(&s.Locale).Example("en"),
-			).ResolveRecord(&s.Email).FillOnCreate(&s.Source, "import")
+			).
+				ResolveRecord(&s.Email).
+				FillOnCreate(&s.Source, "import").
+				FillOnCreate(&s.Status, models.SubscriberStatusPending).
+				FillOnCreateFunc(&in.SendConfirmation, func(options SubscriberImportOptions) bool { return options.SendConfirmation }).
+				Options(func(in *SubscriberImportOptions) []form.Component {
+					return []form.Component{
+						form.NewToggle(&in.SendConfirmation).
+							Label("Send the confirmation email").
+							HelperText("Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it."),
+					}
+				})
 		}).
 		// A sponsor's report holds the readers who opted into its edition,
 		// which the team selects, emails and exports, and a partner's closed list
 		// is unsubscribed whole.
 		ToolbarActions(action.NewExportBulkAction(), action.NewBulkAction(UnsubscribeSelected{}), action.NewBulkCollectionAction(EmailSelectedSubscribers{}), action.NewDeleteBulkAction())
+}
+
+// Such as m•••@example.com.
+func masked(email string) string {
+	name, domain, _ := strings.Cut(email, "@")
+	_, first := utf8.DecodeRuneInString(name)
+
+	return name[:first] + "•••@" + domain
 }
 
 func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
@@ -214,7 +264,7 @@ func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error 
 	}
 	if err := mail.To(mail.Addr(subscriber.Email)).Queue(ctx, mail.Message{
 		Subject: "Confirm your subscription to The Forge",
-		Text:    fmt.Sprintf("Hi %s,\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n%s", subscriber.FirstName, link),
+		Text:    fmt.Sprintf("Hi %s,\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n%s\n\nIf you didn't sign up for it, ignore this email and you won't get the newsletter.", subscriber.FirstName, link),
 	}); err != nil {
 		return err
 	}

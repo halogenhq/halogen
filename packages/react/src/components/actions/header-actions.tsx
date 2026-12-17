@@ -345,6 +345,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                     <ImportDialog
                         importer={importer}
                         url={`${base}/imports`}
+                        resourceUrl={base}
                         slug={resource.slug}
                         label={resource.pluralModelLabel}
                         open={importing}
@@ -357,6 +358,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                     <ExportDialog
                         exporter={exporter}
                         url={`${url ?? listUrl(panel.path, resource)}/exports`}
+                        resourceUrl={base}
                         label={resource.pluralModelLabel}
                         keys={exporting.keys}
                         except={exporting.except}

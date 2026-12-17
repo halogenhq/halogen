@@ -623,6 +623,9 @@ type Exporter struct {
 	// user picks another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's
 	// own.
 	Formats []ExportFormat `json:"formats"`
+	// Options is the components of the options that the dialog asks for under the columns and the
+	// kinds of file, whose values the request sends as `options`.
+	Options []Component `json:"options,omitzero"`
 }
 
 // Expr is a condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen`
@@ -993,6 +996,10 @@ type Importer struct {
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`
 	// MaxRows is the most rows that a file may hold.
 	MaxRows int64 `json:"maxRows"`
+	// Options is the components of the options that the dialog asks for under the file's columns.
+	// The request sends their values as `options`, a JSON object as text, since its body holds the
+	// file.
+	Options []Component `json:"options,omitzero"`
 }
 
 // Infolist is what the View page shows of a record: entries, and layouts that hold them.

@@ -200,6 +200,35 @@ type ImportStarted struct {
 	Rows int
 }
 
+// ImportEnd is how an import ended.
+type ImportEnd string
+
+// The values of ImportEnd.
+const (
+	// ImportEndFinished is an import that wrote or refused each of its rows.
+	ImportEndFinished ImportEnd = "finished"
+	// ImportEndFailed is an import whose run stopped on an error. "Try
+	// again" resumes it while its files are kept, and it ends once more.
+	ImportEndFailed ImportEnd = "failed"
+	// ImportEndCancelled is an import that its user cancelled.
+	ImportEndCancelled ImportEnd = "cancelled"
+)
+
+// ImportEnded is an import that ended, with the rows that it wrote and
+// refused by then.
+type ImportEnded struct {
+	Panel    string
+	Resource string
+	// Actor is the key of the user who started it.
+	Actor string
+	End   ImportEnd
+	// Written is how many rows it wrote.
+	Written int
+	// Refused is how many rows it refused, such as those that fail their
+	// validation.
+	Refused int
+}
+
 type writeEvent interface{ from(origin Origin) any }
 
 func (e RecordCreated) from(origin Origin) any { e.Origin = origin; return e }
@@ -262,4 +291,12 @@ func (e ExportDownloaded) log(ctx context.Context) {
 
 func (e ImportStarted) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel import started", "panel", e.Panel, "resource", e.Resource, "actor", e.Actor, "rows", e.Rows)
+}
+
+func (e ImportEnded) log(ctx context.Context) {
+	level := slog.LevelInfo
+	if e.End == ImportEndFailed {
+		level = slog.LevelWarn
+	}
+	slog.Log(ctx, level, "Panel import "+string(e.End), "panel", e.Panel, "resource", e.Resource, "actor", e.Actor, "written", e.Written, "refused", e.Refused)
 }

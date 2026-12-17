@@ -2,7 +2,10 @@
 //! workspace in `plugins/redirects`): who keeps the website's links, and the posts whose old links
 //! the plugin keeps as their headlines change.
 
+use std::collections::HashMap;
+
 use halogen_redirects::{PostLinks, RedirectsUser};
+use laravel::db::{self, col};
 
 use crate::admin::resources::PostResource;
 use crate::models::{Post, Role, User};
@@ -25,5 +28,15 @@ impl PostLinks for PostResource {
 
     async fn slugs() -> laravel::Result<Vec<String>> {
         Post::query().pluck(Post::slug).await
+    }
+
+    // The titles alone: a model's query would read each post's article too.
+    async fn titles(ids: Vec<i64>) -> laravel::Result<HashMap<i64, String>> {
+        let titles = db::table("posts")
+            .select(["id", "title"])
+            .filter(col("id").is_in(ids))
+            .get::<(i64, String)>()
+            .await?;
+        Ok(titles.into_iter().collect())
     }
 }

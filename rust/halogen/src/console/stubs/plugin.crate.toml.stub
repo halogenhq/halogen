@@ -1,16 +1,16 @@
 [package]
-name = "{{ crate_name }}"
+name = "{{ name }}"
 version = "0.1.0"
 description = "The {{ title }} plugin of Halogen panels."
 readme = "README.md"
 edition = "2024"
 rust-version = "{{ rust_version }}"
-license = "MIT OR Apache-2.0"{{ repository }}
+license = "MIT"{{ repository }}
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
 # What the crate publishes: its sources, the bundle in `dist`, which it embeds, and `resources`, with its components'
 # props schemas{{ include_note }}. `cargo package --list` shows them.
-include = ["/src", "/dist"{{ include_database }}, "/resources", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = ["/src", "/dist"{{ include_database }}, "/resources", "/README.md", "/LICENSE"]
 
 [dependencies]
 halogen = { version = "{{ halogen }}", default-features = false }

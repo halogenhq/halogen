@@ -1,0 +1,58 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An import's dialog asks for the options that the import reads, which the request sends as `options`, a JSON object as text, since its body holds the file: a moderator asks the new readers of a sheet to confirm their address, and an option that isn't valid is the 422 of its field, under `options`, before any row is written.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "importer": {
+                                "options": [
+                                    {
+                                        "component": "Toggle",
+                                        "name": "send_confirmation",
+                                        "label": "Send the confirmation email",
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "headers": { "accept": "application/json" },
+                "form": { "options": "{\"send_confirmation\":\"sometimes\"}" },
+                "files": { "file": { "name": "import.csv", "content": "Email,First name\r\nmai@example.com,Mai\r\n" } }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "options.send_confirmation": ["$any"] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "options": "{\"send_confirmation\":true}" },
+                "files": { "file": { "name": "import.csv", "content": "Email,First name\r\nmai@example.com,Mai\r\n" } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        }
+    ]
+}
