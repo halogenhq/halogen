@@ -4,7 +4,7 @@ use laravel::Application;
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Panel, PanelId};
 
@@ -12,7 +12,8 @@ use crate::{Panel, PanelId};
 /// host's user implements its user trait for it, as a host does for its own `User`, and each request
 /// is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one. The implementation lives in
 /// the crate's unit tests, under `src/`: Rust's orphan rule refuses it in `tests/`, where both the
-/// trait and the type belong to other crates.
+/// trait and the type belong to other crates. It serializes and deserializes, so a job that carries
+/// the user, as a resource's queued work may, runs with it.
 ///
 /// ```ignore
 /// impl announcements::AnnouncementsUser for FixtureUser {
@@ -21,7 +22,7 @@ use crate::{Panel, PanelId};
 ///     }
 /// }
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureUser {
     /// The user's key, which the session holds.
     pub id: i64,
@@ -125,4 +126,17 @@ pub fn plugin_app<I: PanelId>(base_path: impl AsRef<Path>, panel: Panel<FixtureU
         .with_providers(|providers| {
             providers.add(panel);
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FixtureUser;
+
+    #[test]
+    fn a_fixture_user_comes_back_from_a_jobs_payload() {
+        let user = FixtureUser::new(7, "Ada");
+        let payload = serde_json::to_string(&user).unwrap();
+        assert_eq!(payload, r#"{"id":7,"name":"Ada"}"#);
+        assert_eq!(serde_json::from_str::<FixtureUser>(&payload).unwrap(), user);
+    }
 }
