@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The identity of the request's tenant whatever its model, `Publication:3`, which a plugin keeps its own rows apart by: `halogen::tenancy::id()` in Rust and `tenancy.ID(ctx)` in Go.
 - A text entry of values that another service holds, such as where a carrier has an order: `TextEntry::loaded` in Rust and `entries.NewLoadedTextEntry` in Go. It takes the loaded column's key and function, so one function serves both, and the View page, the HTTP API and the MCP server load it with the record. A form refuses one, at compile time in Rust and at boot in Go.
 - A custom field that offers options, such as a plugin's tags, finds them through its `options` prop, `@halogenhq/core`'s `FieldOptions`, in a component or a custom element: `options.search(text)` and `options.labels(values)` ask the field's options route, which the related value's `search` and `labels` answer in Rust and `Search` and `Labels` in Go. The route keeps a select's gates, and `runElements` and `runPluginElements` check the prop.
 - A plugin's field that keeps its value in rows of its own, such as a media collection or a type of tags: `RelatedValue` with `CustomField::related`, `TextColumn::related` and `TextEntry::related` in Rust, and `form.RelatedValue` with `form.NewRelatedCustomField`, `table.NewRelatedTextColumn` and `entries.NewRelatedTextEntry` in Go. The field's rules, visibility and conditions gate the value as they do a column's, its save runs in the record's transaction, the edit page's version covers it, a field may search its options, and the boot refuses an import of it, a name that a column has, or a resource over a record store.
@@ -68,9 +69,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
 - A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
+- A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
 
 ### Changed
 
+- Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
+- A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes checks its dependencies with cargo-machete and with cargo-deny over its own `deny.toml` (advisories, licenses, sources, and no database driver outside its tests), in place of `rustsec/audit-check`, and runs Cargo on its committed `Cargo.lock`. Its `package` and `semver` jobs and the directory's Rust check wait while its manifest patches crates.io, and its release refuses a patched manifest. On a Halogen between two releases, the generator writes the renderer of its tests and a `[patch.crates-io]` from the commit that the application's lock holds. A Go module's `lint` job runs `go mod tidy -diff`.
+- Rust: `halogen::testing::plugin_app` takes a panel of any user type, so a plugin crate's tests declare users of their own, which implement the plugin's user trait under `tests/`. The Redirects plugin's tests move to its `tests/` on such users.
 - **Breaking:** Rust: `Panel::oauth` turns the OAuth server on alone, for the MCP server and the HTTP API, and `Panel::dynamic_client_registration` lets clients register. `Mcp::oauth` and `Mcp::dynamic_client_registration` are gone.
 - **Breaking:** a consent belongs to one server, the MCP server or the HTTP API: `halogen_oauth_consents` takes a `resource` column, and its unique key covers it. Rust's `OauthConsent` takes `resource`, and `OauthStore::consent` takes the server's URL. The 0.5 upgrade guides give the migration.
 - **Breaking:** `AiClientItem` in the contract lists what a connected client may do at each server in `servers`, in place of its `grant` and `issuer`.
@@ -85,6 +90,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
 - **Breaking:** `PageComponent` is `#[non_exhaustive]` in Rust, so a patch may add a page.
 - **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
+- **Breaking:** Go: a query's, a record title's and a computed value's function takes the request's `ctx context.Context` first: `QueryFunc` of a resource, a lens, a select, a filter, a tab and an action's record picker, `SearchFunc`, `RecordTitleFunc`, `GlobalSearchResultTitleFunc`, `table.NewComputedTextColumn` and `entries.NewComputedTextEntry`. A function reads the request's locale or what a middleware put on it from `ctx`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, the lines of a CSV file in `export`, the limits of `imports` but `MaxRows`, the doctor's inspection, package `lang`, `FormDataOf`, `RunState`, `EntryOf` and `EntryBinder` of package `form`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `DiscussionKey`, `RecordDiscussion`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** Go's activity log is a store of entries, `halogen.ActivityLogStore`, in the shape of Rust's: `Record`, `Timeline`, `List`, `Actors`, `Prune` and `HasTable`. The panel draws the timeline and the Activity page itself, so a log kept outside the database no longer does. `halogen.Activity` is an entry to write and `halogen.StoredActivity` one read back, in place of `activitylog.Entry`.
 - **Breaking:** Go's `halogentest/conformance` holds what tests Halogen itself: the runners of the HTTP cases, of builder parity and of the development server's cases. `halogentest` keeps what tests a panel, and checks a value against the contract with `Validate`, in place of `ValidatePage` and its kin.
@@ -114,7 +120,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
+- In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
@@ -154,6 +160,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
+- In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
 
 ## [0.4.1] - 2026-12-17
 

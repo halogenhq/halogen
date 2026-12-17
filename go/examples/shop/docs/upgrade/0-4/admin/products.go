@@ -2,6 +2,8 @@ package admin
 
 //#region upgrade/0-4/form-filter
 import (
+	"context"
+
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
@@ -20,7 +22,7 @@ type PriceCap struct {
 func PriceFilter() *table.FormQueryFilter[PriceCap] {
 	return table.NewFormQueryFilter("price", func(p *PriceCap) *form.Form {
 		return form.New(form.NewTextInput(&p.Max).Label("Up to").Prefix("$").MinValue(0))
-	}).QueryFunc(func(query *model.Builder[models.Product], _ *models.User, input *PriceCap) *model.Builder[models.Product] {
+	}).QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User, input *PriceCap) *model.Builder[models.Product] {
 		if input.Max == nil {
 			return query
 		}

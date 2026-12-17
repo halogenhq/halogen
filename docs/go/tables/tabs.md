@@ -38,7 +38,7 @@ A [count limit](large-tables.md#stop-the-count-early) applies to the badges too.
 
 ## Keep records through a method
 
-`QueryFunc` keeps the tab's records to those of the query that its function returns, for a condition that no column holds, such as one on the time of the request. The function receives the list's query and the panel's user, so it can narrow by who asks, and it combines with the tab's constraints. A function over another model or another user type than the resource's fails the boot:
+`QueryFunc` keeps the tab's records to those of the query that its function returns, for a condition that no column holds, such as one on the time of the request. The function receives the request's context, the list's query and the panel's user, so it can narrow by who asks, and it combines with the tab's constraints. A function over another model or another user type than the resource's fails the boot:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table's late tab's function narrows a *model.Builder[Customer] for the user type *User, but the resource lists Order for *User: write it over *model.Builder[Order] and *User

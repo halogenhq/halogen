@@ -139,7 +139,7 @@ The application gives its `User` the method and lists `announcements.New[models.
 
 If you need application records, take them as an argument of `New`, as an interface that the application implements. Redirects takes the posts' resource and a `PostLinks`, and stores the posts' keys in `post_id`.
 
-Tests and [the plugin directory's check](#check-a-plugin-that-needs-the-applications-types) have no application to implement these interfaces, so the module implements them with types of its own.
+The module's tests have no application to implement these interfaces, so they declare users of their own, which [Test the module](#test-the-crate) shows. [The plugin directory's check](#check-a-plugin-that-needs-the-applications-types) signs in a user that the module exports.
 
 ## Ship the plugin's tables
 
@@ -210,7 +210,19 @@ git ls-files go
 
 ## Build the module on its own [#build-the-crate-on-its-own]
 
-Require Halogen by the commit that you build on. In `go/`, take the latest one of its `main` branch:
+The generated `go.mod` requires the Halogen version that generated it, and `go mod tidy` adds Laravel for Go at the version that Halogen requires. Commit `go.sum` with `go.mod`, and keep both as `go mod tidy` writes them, which the `lint` job checks. A `replace` directive applies to your own builds alone, so an application never sees it.
+
+The module imports no database driver, which the application normally supplies in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database.
+
+```shell
+go mod tidy
+go vet ./...
+go test ./...
+```
+
+### Build on Halogen between two releases
+
+A plugin that needs what Halogen's `main` branch holds before its next release requires a commit of that branch. In `go/`, take the latest one:
 
 ```shell
 cd go
@@ -218,7 +230,7 @@ go get halogenhq.dev/halogen@main
 go mod tidy
 ```
 
-Go writes the commit as a pseudo-version, with its time and its hash, and adds Laravel for Go at the version that Halogen requires.
+Go writes the commit as a pseudo-version, with its time and its hash. Before Halogen's first tag it starts `v0.0.0-`, and after a release such as `v0.5.0` it starts `v0.5.1-0.`, above that release.
 
 ```text {title="go/go.mod"}
 module github.com/acme/halogen-maintenance-banner/go
@@ -228,18 +240,7 @@ go 1.27
 require halogenhq.dev/halogen v0.0.0-20261216213021-4bf327af4907
 ```
 
-An application builds one Halogen, the highest version that it or any of its plugins requires. One on a later commit builds your plugin against that commit. One on an earlier commit moves up to yours when it installs the plugin. So keep the requirement at the oldest commit that has what you use, and raise it with a release of your own, tested on the commit that you raise it to.
-
-Every release of the Halogen module is higher than a `v0.0.0` pseudo-version. When the first one appears, require it, and follow its tags from there.
-
-Commit `go.sum` with `go.mod`. A `replace` directive applies to your own builds alone, so an application never sees it.
-
-The module imports no database driver, which the application normally supplies in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database.
-
-```shell
-go vet ./...
-go test ./...
-```
+An application builds one Halogen, the highest version that it or any of its plugins requires. One on a later commit builds your plugin against that commit. One on an earlier commit moves up to yours when it installs the plugin. So keep the requirement at the oldest commit that has what you use, and raise it with a release of your own, tested on the commit that you raise it to. Once the release that you build on is out, require it, and follow its tags from there.
 
 ## Test the module [#test-the-crate]
 
@@ -262,7 +263,7 @@ The generated workflows run on pull requests and pushes to `main`. `go.yml` and 
 
 | Workflow | Job | Checks |
 |---|---|---|
-| `go.yml` | `lint` | Formatting, `go vet`, golangci-lint and the Go vulnerability database with `govulncheck` |
+| `go.yml` | `lint` | Formatting, `go.mod` and `go.sum` as `go mod tidy` writes them, `go vet`, golangci-lint and the Go vulnerability database with `govulncheck` |
 | | `test` | Feature and conformance tests across the database matrix |
 | `ui.yml` | `build` | Element tests, and each edition's copies, as git tracks them, against what `ui/` builds |
 | | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
@@ -276,7 +277,9 @@ The directory runs the same check on a listed plugin, so a failure here shows be
 
 ### Check a plugin that needs the application's types
 
-The check's application signs in a user with the three methods of `auth.Authenticatable` and has the plugin's tables, with no model or resource of a host. A plugin whose interface asks more of the user exports a type that implements it, with an `ID` field, by which the panel's queued work keeps the user.
+The check's application signs in a user of its own and has the plugin's tables, with no model or resource of a host. Its user has the three methods of `auth.Authenticatable`, so a plugin that asks nothing more names its constructor alone, as `maintenancebanner.New`.
+
+A plugin whose interface asks more of the user exports a type that implements it, with every ability that the check opens and an `ID` field, by which the panel's queued work keeps the user.
 
 ::include[../../../go/examples/shop/docs/plugins/publish/announcements/plugin.go#plugins/publish/directory-check]{meta='title="go/plugin.go"'}
 
@@ -288,6 +291,8 @@ with:
   package: github.com/acme/halogen-announcements/go
   plugin: announcements.New[announcements.CheckUser]
 ```
+
+Run your conformance test over it too, as `halogentest.AssertPluginConforms` over a panel of `announcements.New[announcements.CheckUser]()`, so a missing method or a change that breaks the check fails your own tests first.
 
 The check calls the constructor without arguments. A plugin whose `New` takes the application's resource exports a second constructor, which passes a resource of the module's own. Redirects would name `redirects.NewCheck[redirects.CheckUser]`. If such a plugin asks nothing of the user, leave the brackets out.
 

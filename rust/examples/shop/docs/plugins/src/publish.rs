@@ -187,9 +187,32 @@ pub mod make_generic_over_applications {
     //#endregion plugins/publish/7
 
     //#region plugins/publish/directory-check
-    use halogen::testing::FixtureUser;
+    use laravel::hash::PasswordHash;
+    use serde::Deserialize;
 
-    impl AnnouncementsUser for FixtureUser {
+    /// The user whom the plugin directory's check signs in: its `Default`.
+    #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+    pub struct CheckUser {
+        pub id: i64,
+    }
+
+    impl Authenticatable for CheckUser {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            self.id
+        }
+
+        fn auth_password(&self) -> Option<&PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    impl AnnouncementsUser for CheckUser {
         fn can_publish_announcements(&self) -> bool {
             true
         }

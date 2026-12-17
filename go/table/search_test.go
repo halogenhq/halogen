@@ -1,6 +1,7 @@
 package table_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -127,7 +128,7 @@ func TestAnEngineSearchTellsNothingOfAColumnThatTheUserMayNotSee(t *testing.T) {
 			func(p *indexed) *table.Table {
 				return table.New(
 					table.NewTextColumn(&p.Name).Searchable(),
-					table.NewComputedTextColumn("code", func(p *indexed) any { return p.SKU }).SearchableBy(&p.SKU, &p.Name).VisibleFor(admins),
+					table.NewComputedTextColumn("code", func(_ context.Context, p *indexed) any { return p.SKU }).SearchableBy(&p.SKU, &p.Name).VisibleFor(admins),
 				)
 			},
 			schema.SearchModeEngine, schema.SearchModeContains, []string{"name"},

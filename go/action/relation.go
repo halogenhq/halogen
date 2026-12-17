@@ -102,13 +102,13 @@ func (p *picker[T]) SearchColumns(columns ...string) T {
 // link, to those of the query that narrow returns from the related
 // resource's scope, for the user, such as the drafts alone:
 //
-//	action.NewAssociateAction().QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//	action.NewAssociateAction().QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 //		return query.Where("published", "=", false)
 //	})
 //
 // The manager checks R against its related model and U against the panel's
 // user when the panel registers.
-func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) T {
+func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) T {
 	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
 	p.picked.Narrow = bind.NarrowedFor(narrow)
 

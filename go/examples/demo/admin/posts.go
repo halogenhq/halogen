@@ -68,7 +68,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		// The list's many columns and the form's two use the whole window.
 		MaxContentWidth(schema.WidthFull).
-		QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 			if user.Role.IsWriter() {
 				return query.Where("user_id", "=", user.ID)
 			}
@@ -161,7 +161,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
 							Label("Reviewer").
 							EditableFor(policies.AssignReviewer).
-							QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+							QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 								return query.WhereNotNull("email_verified_at")
 							}).
 							SearchableColumns("name", "email").
@@ -293,7 +293,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				// Only writers sign posts, and the desk tells the freelancers
 				// from the staff writers.
 				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
-					QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 					}).
 					OptionLabelFunc(func(writer *models.User) string {
@@ -473,12 +473,12 @@ func publishNow(data *form.FormData[models.Post]) {
 	}
 }
 
-func mine(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+func mine(_ context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 	return query.WhereEq("user_id", user.ID)
 }
 
 // Without the comments in the trash.
-func hasComments(query *model.Builder[models.Post], _ *models.User, answered bool) *model.Builder[models.Post] {
+func hasComments(_ context.Context, query *model.Builder[models.Post], _ *models.User, answered bool) *model.Builder[models.Post] {
 	kept := func(comments *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 		return comments.WhereNull("deleted_at")
 	}
@@ -496,7 +496,7 @@ type ReadingTime struct {
 	Max *int32 `json:"max"`
 }
 
-func readingTime(query *model.Builder[models.Post], _ *models.User, input *ReadingTime) *model.Builder[models.Post] {
+func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models.User, input *ReadingTime) *model.Builder[models.Post] {
 	if input.Min != nil {
 		query = query.WhereGe("reading_time", *input.Min)
 	}
@@ -519,7 +519,7 @@ func readingTimeChips(input *ReadingTime) []*table.Indicator {
 	return chips
 }
 
-func scheduled(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+func scheduled(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 	return query.WhereGt("published_at", time.Now())
 }
 
