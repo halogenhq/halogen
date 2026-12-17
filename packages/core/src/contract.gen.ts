@@ -479,7 +479,7 @@ export interface Flash {
     toasts?: Notification[];
 }
 /**
- * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.
+ * A lucide icon, by its kebab-case name, or a custom one, as `custom:<name>` with a kebab-case name: one that an icon set draws, whose name starts with the set's ID, or one that the host's asset module registers.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
  * via the `definition` "Icon".
@@ -2703,6 +2703,24 @@ export type IconAlias =
     | 'restoreAction'
     | 'forceDeleteAction';
 /**
+ * An element of a drawing: one of SVG's basic shapes, and its geometry and paint attributes by their SVG names. Each attribute overrides lucide's defaults: no fill, a stroke of the text's color 2 wide, round caps and joins.
+ *
+ * @minItems 2
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconElement".
+ */
+export type IconElement = [tag: string, attributes: Record<string, string>];
+/**
+ * An icon's drawing: its SVG elements, in order, in a view box of 24 by 24, in the format of lucide-static's `icon-nodes.json`.
+ *
+ * @minItems 1
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconNode".
+ */
+export type IconNode = [IconElement, ...IconElement[]];
+/**
  * The lucide release whose icons `LucideIcon` lists. Every lucide package has the same releases, and each renderer pins its framework's at this one.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
@@ -2717,13 +2735,13 @@ export interface HalogenContractV1Icons {
     [k: string]: unknown;
 }
 /**
- * The drawings of lucide icons, by name: each icon's SVG elements in a view box of 24 by 24, as the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package holds them. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon has no drawing here, since the host's asset module draws it.
+ * The drawings of the icons that a response names, by icon: a lucide icon's from the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package, and a custom icon's from the icon set that draws it. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon that no icon set draws has no drawing here, since the host's asset module draws it.
  *
  * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
  * via the `definition` "IconNodes".
  */
 export interface IconNodes {
-    [k: string]: [tag: string, attributes: Record<string, string>][];
+    [k: string]: IconNode;
 }
 /**
  * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest

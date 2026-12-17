@@ -4,7 +4,7 @@
     "description": "The icons: lucide's release that the panel draws, a custom icon's name, the drawings that a response carries beside the names, and the places where the panel shows icons of its own.",
     "$defs": {
         "Icon": {
-            "description": "A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.",
+            "description": "A lucide icon, by its kebab-case name, or a custom one, as `custom:<name>` with a kebab-case name: one that an icon set draws, whose name starts with the set's ID, or one that the host's asset module registers.",
             "anyOf": [
                 {
                     "$ref": "#/$defs/LucideIcon"
@@ -105,31 +105,82 @@
                 }
             ]
         },
+        "IconElement": {
+            "description": "An element of a drawing: one of SVG's basic shapes, and its geometry and paint attributes by their SVG names. Each attribute overrides lucide's defaults: no fill, a stroke of the text's color 2 wide, round caps and joins.",
+            "type": "array",
+            "prefixItems": [
+                {
+                    "enum": [
+                        "circle",
+                        "ellipse",
+                        "line",
+                        "path",
+                        "polygon",
+                        "polyline",
+                        "rect"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "propertyNames": {
+                        "enum": [
+                            "clip-rule",
+                            "cx",
+                            "cy",
+                            "d",
+                            "fill",
+                            "fill-opacity",
+                            "fill-rule",
+                            "height",
+                            "opacity",
+                            "pathLength",
+                            "points",
+                            "r",
+                            "rx",
+                            "ry",
+                            "stroke",
+                            "stroke-dasharray",
+                            "stroke-dashoffset",
+                            "stroke-linecap",
+                            "stroke-linejoin",
+                            "stroke-miterlimit",
+                            "stroke-opacity",
+                            "stroke-width",
+                            "transform",
+                            "width",
+                            "x",
+                            "x1",
+                            "x2",
+                            "y",
+                            "y1",
+                            "y2"
+                        ]
+                    },
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            ],
+            "items": false,
+            "minItems": 2,
+            "tsType": "[tag: string, attributes: Record<string, string>]"
+        },
+        "IconNode": {
+            "description": "An icon's drawing: its SVG elements, in order, in a view box of 24 by 24, in the format of lucide-static's `icon-nodes.json`.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/IconElement"
+            },
+            "minItems": 1
+        },
         "IconNodes": {
-            "description": "The drawings of lucide icons, by name: each icon's SVG elements in a view box of 24 by 24, as the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package holds them. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon has no drawing here, since the host's asset module draws it.",
+            "description": "The drawings of the icons that a response names, by icon: a lucide icon's from the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package, and a custom icon's from the icon set that draws it. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon that no icon set draws has no drawing here, since the host's asset module draws it.",
             "type": "object",
             "propertyNames": {
-                "$ref": "#/$defs/LucideIcon"
+                "$ref": "#/$defs/Icon"
             },
             "additionalProperties": {
-                "type": "array",
-                "items": {
-                    "type": "array",
-                    "prefixItems": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    ],
-                    "items": false,
-                    "minItems": 2
-                },
-                "tsType": "[tag: string, attributes: Record<string, string>][]"
+                "$ref": "#/$defs/IconNode"
             }
         },
         "LucideIcon": {

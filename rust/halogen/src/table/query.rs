@@ -546,17 +546,9 @@ impl TableSpec {
         let mut constraints: Vec<Constraint> = lens
             .map(|(name, query)| Constraint::Query(query.bind(name, Argument::None)))
             .collect();
-        let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {
-            let (name, value) = (name.as_ref(), value.borrow());
-            if let Some(filter) = self.filter_named(name) {
-                set.push(filter.filter().name());
-                constraints.extend(filter.constraint(value).or_else(|| filter.blank_constraint()));
-            }
-        }
-        for filter in self.shown_filters() {
-            if !set.contains(&filter.filter().name()) {
-                constraints.extend(filter.blank_constraint());
+            if let Some(filter) = self.filter_named(name.as_ref()) {
+                constraints.extend(filter.constraint(value.borrow()));
             }
         }
         let tab = tab.and_then(|name| self.tab_named(name)).or_else(|| self.open_tab());

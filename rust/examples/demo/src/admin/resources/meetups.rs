@@ -488,8 +488,9 @@ impl halogen::ResourceHooks for MeetupResource {
                         vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
                     }),
             ))
-            // Organisers look up what is on in a city, which the list shows only as the venue's name.
-            .searchable([(Meetup::venue, Venue::city)])
+            // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
+            // meetup of a talk on its agenda.
+            .searchable(((Meetup::venue, Venue::city), (Meetup::agenda_items, AgendaItem::title)))
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
                 |query: Builder<Meetup>, direction: Direction| {

@@ -105,7 +105,7 @@ The theme is a repository with [a plugin's layout](../plugins/publish.md#lay-out
 | `go/README.md` | The install section and the compatibility table |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the changelog and the MIT license |
 | `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
-| `.github/` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
+| `.github/` | The checks of each pull request, the plugin directory's check of the theme on each Halogen release that it allows, the release of both packages on a version's tag, and weekly updates |
 
 Run `go mod tidy` in `go/` to resolve the module's dependencies. The command prints the `go mod edit -replace` line for the application where you try the theme.
 
@@ -187,7 +187,7 @@ npx stylelint@18.2.0 'ui/src/**/*.css'
 
 ## Publish the module and its npm package [#publish-the-crate-and-its-npm-package]
 
-Keep the theme in the repository whose `go/` directory the module path names. The generated CI formats, vets, lints and tests the module, checks its dependencies for vulnerabilities, lints the stylesheet, and checks that the npm package carries it.
+Keep the theme in the repository whose `go/` directory the module path names. The generated CI formats, vets, lints and tests the module, checks its dependencies for vulnerabilities, lints the stylesheet, and checks that the npm package carries it. Its `compatibility.yml` runs the [plugin directory's](../plugins/publish.md#list-it-in-the-plugin-directory) check of a theme, `halogentest.AssertThemeConforms` on each Halogen release that the module allows, on each change and each week, as the directory's own runs do before they list the theme's marks.
 
 Publish the first version of the npm package by hand, then configure `release.yml` as its trusted publisher on npm. Tag every version, the first one included.
 

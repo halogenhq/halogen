@@ -105,7 +105,7 @@ func GlobalSearchRelationship[R, V any](relation **R, field func(*R) *V) any {
 		if typ.Kind() != reflect.String {
 			return bind.RelatedColumn{}, fmt.Errorf("global search needs a text column on %s", rel.Name)
 		}
-		return bind.RelatedColumn{Relation: rel.Name, Table: related.Table(), Key: rel.OwnerKey, Owner: probe.Table(), ForeignKey: rel.ForeignKey, Column: col.Column, Text: true}, nil
+		return bind.RelatedColumn{Relation: rel.Name, Kind: rel.Kind, Table: related.Table(), Key: rel.OwnerKey, Owner: probe.Table(), ForeignKey: rel.ForeignKey, Column: col.Column, Text: true}, nil
 	})
 }
 

@@ -1,16 +1,17 @@
 // Package doctor holds the report of a panel's checkup, as halogen:doctor
 // prints it and Panel.Checkup returns it: the panel's defaults that are
-// unsafe outside local development, its plugins and themes, and each
-// resource's problems with the policy function that decides each of its
+// unsafe outside local development, its plugins, themes and icon sets, and
+// each resource's problems with the policy function that decides each of its
 // abilities.
 package doctor
 
 // Report is what halogen:doctor found of a panel: its own problems, its
-// plugins and themes, and each resource's problems.
+// plugins, themes and icon sets, and each resource's problems.
 type Report struct {
 	Findings  []string   `json:"findings"`
 	Plugins   []Plugin   `json:"plugins"`
 	Themes    []Theme    `json:"themes"`
+	IconSets  []IconSet  `json:"iconSets"`
 	Resources []Resource `json:"resources"`
 }
 
@@ -89,6 +90,12 @@ type Theme struct {
 	ID string `json:"id"`
 	// Contract is the version of the theme contract that it targets.
 	Contract int `json:"contract"`
+}
+
+// IconSet is one of the panel's icon sets.
+type IconSet struct {
+	// ID is the set's ID, such as phosphor-icons.
+	ID string `json:"id"`
 }
 
 // Count returns how many problems the report holds, the panel's, its
