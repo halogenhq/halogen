@@ -11,7 +11,7 @@ mod settings;
 mod steps;
 mod store;
 mod stream;
-mod transcript;
+pub(crate) mod transcript;
 
 use std::fmt;
 use std::future::Future;
@@ -56,7 +56,7 @@ pub struct Assistant<U> {
     pub(crate) instructions: Option<String>,
     pub(crate) actions: Vec<&'static str>,
     pub(crate) rate_limit: Limit,
-    pub(crate) daily_token_budget: u64,
+    pub(crate) daily_token_budget: Option<u64>,
     pub(crate) retention: ZonedDateTimeArithmetic,
     pub(crate) max_steps: u32,
 }
@@ -101,6 +101,29 @@ where
     type Future = Fut;
 }
 
+/// The start of the current day of the panel's time zone `zone`, and of the next, which a daily
+/// budget counts between.
+pub(crate) fn budget_day(zone: &str) -> laravel::Result<(laravel::time::Timestamp, laravel::time::Timestamp)> {
+    let zone = laravel::time::tz::TimeZone::get(zone).unwrap_or(laravel::time::tz::TimeZone::UTC);
+    let failed = |error: laravel::time::Error| laravel::Error::msg(error.to_string());
+    let today = laravel::now().with_time_zone(zone).start_of_day().map_err(failed)?;
+    let tomorrow = today.tomorrow().map_err(failed)?.start_of_day().map_err(failed)?;
+    Ok((today.timestamp(), tomorrow.timestamp()))
+}
+
+/// The provider that answers in every panel's place, which the test kit's fake sets with `app.swap`.
+#[derive(Clone, Default)]
+pub(crate) struct Answering(pub(crate) Option<BoxTextProvider>);
+
+impl Answering {
+    async fn provider() -> Option<BoxTextProvider> {
+        laravel::resolve::<Self>()
+            .await
+            .ok()
+            .and_then(|answering| answering.0.clone())
+    }
+}
+
 /// The most suggestions that an empty conversation shows.
 const MAX_SUGGESTIONS: usize = 6;
 /// The steps of a run unless set, and the most that `max_steps` allows.
@@ -119,7 +142,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             instructions: None,
             actions: Vec::new(),
             rate_limit: Limit::per_minute(10),
-            daily_token_budget: 1_000_000,
+            daily_token_budget: Some(1_000_000),
             retention: 90.days().into(),
             max_steps: MAX_STEPS,
         }
@@ -191,12 +214,19 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         self
     }
 
-    /// The tokens that the provider may read and write for each user in a day, from midnight UTC,
-    /// 1,000,000 unless set. A message once they're spent is a `429` until the next day, and a run
-    /// that spends them ends before its next step.
+    /// The tokens that the provider may read and write for each user in a day of the panel's
+    /// [time zone](crate::Panel::timezone), 1,000,000 unless set. A message once they're spent is a
+    /// `429` until the next day, and a run that spends them ends before its next step.
     #[must_use]
     pub fn daily_token_budget(mut self, tokens: u64) -> Self {
-        self.daily_token_budget = tokens;
+        self.daily_token_budget = Some(tokens);
+        self
+    }
+
+    /// Lets each user spend any number of tokens, as a host that bills its provider itself may.
+    #[must_use]
+    pub fn without_daily_token_budget(mut self) -> Self {
+        self.daily_token_budget = None;
         self
     }
 
@@ -249,6 +279,9 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     /// The provider that answers `user`: [`provider_with`](Self::provider_with)'s, the one that
     /// [`provider`](Self::provider) sets, or the environment's, which may be none.
     pub(crate) async fn provider_for(&self, user: &U) -> laravel::Result<Option<BoxTextProvider>> {
+        if let Some(provider) = Answering::provider().await {
+            return Ok(Some(provider));
+        }
         match &self.provider {
             Some(Source::PerUser(provider)) => Ok(Some(provider(user).await?)),
             Some(Source::Fixed(provider)) => Ok(Some(provider.clone())),
@@ -274,7 +307,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
                 self.max_steps
             ));
         }
-        if self.daily_token_budget == 0 {
+        if self.daily_token_budget == Some(0) {
             problems.push("its assistant's daily token budget is 0, which no message fits: raise it".to_owned());
         }
         problems
@@ -289,8 +322,8 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     }
 
     /// Whether the panel can answer: a provider set in code, or one that the environment names.
-    pub(crate) fn has_provider(&self) -> bool {
-        self.provider_problem().is_none()
+    pub(crate) async fn has_provider(&self) -> bool {
+        Answering::provider().await.is_some() || self.provider_problem().is_none()
     }
 
     /// Why the assistant has no provider, which `halogen:doctor` reports.
@@ -316,7 +349,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         path: &str,
         has_screens: bool,
     ) -> laravel::Result<Option<AssistantPanel>> {
-        if !self.has_provider() || !self.is_visible_to(user).await? {
+        if !self.has_provider().await || !self.is_visible_to(user).await? {
             return Ok(None);
         }
         Ok(Some(AssistantPanel {

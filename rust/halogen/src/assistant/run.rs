@@ -57,7 +57,7 @@ pub(crate) struct Run<U> {
     pub(crate) actions: Vec<&'static str>,
     pub(crate) instructions: Option<String>,
     pub(crate) max_steps: u32,
-    pub(crate) budget: u64,
+    pub(crate) budget: Option<u64>,
     pub(crate) conversation: String,
     pub(crate) row: MessageRow,
     /// The conversation before the answer, as a step sends it.
@@ -230,7 +230,9 @@ impl<U: PanelUser> Working<U> {
         if self.started.elapsed() >= RUN_TIME {
             return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[]))));
         }
-        if self.spent().await? >= self.run.budget {
+        if let Some(budget) = self.run.budget
+            && self.spent().await? >= budget
+        {
             return Ok(Some(End::Failed(panel.trans("assistant.errors.budget", &[]))));
         }
         self.steps.steps += 1;
@@ -283,7 +285,9 @@ impl<U: PanelUser> Working<U> {
         if response.tool_calls.is_empty() {
             return Ok(Some(End::Completed));
         }
-        let (results, waits) = self.make_calls(&response.tool_calls).await?;
+        let Some((results, waits)) = self.make_calls(&response.tool_calls).await? else {
+            return Ok(Some(self.halted().await?));
+        };
         if waits {
             self.steps.results = results;
             return Ok(Some(End::Waiting));
@@ -359,8 +363,9 @@ impl<U: PanelUser> Working<U> {
         self.emit(chunks);
     }
 
-    // Makes a step's calls, four at a time, within the limits. Says whether a proposal waits.
-    async fn make_calls(&mut self, calls: &[ToolCall]) -> laravel::Result<(Vec<ToolResult>, bool)> {
+    // Makes a step's calls, four at a time, within the limits. Says whether a proposal waits, or nothing once the row
+    // stopped running.
+    async fn make_calls(&mut self, calls: &[ToolCall]) -> laravel::Result<Option<(Vec<ToolResult>, bool)>> {
         let mut allowed = Vec::new();
         let mut called = Vec::new();
         for (index, call) in calls.iter().enumerate() {
@@ -413,10 +418,10 @@ impl<U: PanelUser> Working<U> {
                 }
             }
             if !self.save(true).await? {
-                return Err(laravel::abort(409));
+                return Ok(None);
             }
         }
-        Ok((results, waits))
+        Ok(Some((results, waits)))
     }
 
     // The user's answers to the waiting step's proposals: the approved ones run, frozen, through every gate again; the
@@ -551,13 +556,8 @@ impl<U: PanelUser> Working<U> {
     }
 
     async fn spent(&self) -> laravel::Result<u64> {
-        let today = laravel::now()
-            .start_of_day()
-            .map_err(|error| laravel::Error::msg(error.to_string()))?;
-        self.run
-            .store
-            .spent_tokens(&self.run.user, &today.timestamp().to_string())
-            .await
+        let (today, _) = super::budget_day(&self.run.panel.localization.timezone)?;
+        self.run.store.spent_tokens(&self.run.user, &today.to_string()).await
     }
 
     async fn end(&mut self, end: End) -> laravel::Result<()> {

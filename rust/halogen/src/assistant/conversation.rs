@@ -159,7 +159,11 @@ impl<U: PanelUser> Assisted<U> {
             return Err(laravel::abort(404));
         };
         let outside_tenant = panel.tenancy.is_enabled() && crate::tenancy::current_key().is_none();
-        if is_impersonating || outside_tenant || !assistant.has_provider() || !assistant.is_visible_to(&user).await? {
+        if is_impersonating
+            || outside_tenant
+            || !assistant.has_provider().await
+            || !assistant.is_visible_to(&user).await?
+        {
             return Err(laravel::abort(404));
         }
         let store = Arc::clone(store);
@@ -625,24 +629,17 @@ impl<U: PanelUser> Assisted<U> {
         }
     }
 
-    // A `429` until the next day, once the user's tokens of the day are spent.
+    // A `429` until the next day of the panel's time zone, once the user's tokens of the day are spent.
     async fn over_budget(&self) -> laravel::Result<Option<Response>> {
-        let now = laravel::now();
-        let today = now
-            .start_of_day()
-            .map_err(|error| laravel::Error::msg(error.to_string()))?;
-        let spent = self
-            .store
-            .spent_tokens(&self.user, &today.timestamp().to_string())
-            .await?;
-        if spent < self.assistant().daily_token_budget {
+        let Some(budget) = self.assistant().daily_token_budget else {
+            return Ok(None);
+        };
+        let (today, tomorrow) = super::budget_day(&self.panel.localization.timezone)?;
+        let spent = self.store.spent_tokens(&self.user, &today.to_string()).await?;
+        if spent < budget {
             return Ok(None);
         }
-        let tomorrow = today
-            .tomorrow()
-            .map_err(|error| laravel::Error::msg(error.to_string()))?
-            .timestamp();
-        let seconds = tomorrow.duration_since(now.timestamp()).as_secs().max(1);
+        let seconds = tomorrow.duration_since(laravel::now().timestamp()).as_secs().max(1);
         let message = self.panel.trans("assistant.errors.budget", &[]);
         Ok(Some(
             (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "message": message })))
@@ -718,4 +715,68 @@ fn shown(conversation: &str, row: &MessageRow) -> ConversationMessage {
 fn read<T: DeserializeOwned>(body: Map<String, Value>) -> laravel::Result<T> {
     serde_json::from_value(Value::Object(body))
         .map_err(|error| InvalidInput::new().with("body", error.to_string()).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_title_is_the_first_message_on_one_line_cut_at_a_word() {
+        assert_eq!(title_of("  What waits\nfor   a review?  "), "What waits for a review?");
+        let long = "Publish every post that waits for a review today, then tell the writers which ones went out \
+                    and which ones still need edits";
+        let title = title_of(long);
+        assert_eq!(
+            title,
+            "Publish every post that waits for a review today, then tell the writers which"
+        );
+        assert!(title.chars().count() <= TITLE_LENGTH);
+        let word = "a".repeat(100);
+        assert_eq!(title_of(&word).chars().count(), TITLE_LENGTH);
+        let exact = format!("{} b", "a".repeat(78));
+        assert_eq!(title_of(&exact), exact);
+    }
+
+    #[test]
+    fn a_title_counts_characters_rather_than_bytes() {
+        let vietnamese = "Những bài nào đang chờ duyệt và ai đang giữ chúng trong bàn biên tập của tòa soạn hôm nay";
+        let title = title_of(vietnamese);
+        assert!(title.chars().count() <= TITLE_LENGTH);
+        assert!(vietnamese.starts_with(&title));
+        assert!(!title.ends_with(' '));
+    }
+
+    fn row(status: &str, updated_at: &str) -> MessageRow {
+        MessageRow {
+            id: "01KCV8Y41B7H2C9D3E5F6G8H0J".to_owned(),
+            position: 1,
+            role: "assistant".to_owned(),
+            status: status.to_owned(),
+            parts: json!([]),
+            steps: json!({}),
+            input_tokens: 0,
+            output_tokens: 0,
+            created_at: "2026-12-17T09:30:00Z".to_owned(),
+            updated_at: updated_at.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_running_answer_that_nothing_wrote_for_30_seconds_reads_as_interrupted() {
+        let now = laravel::now().timestamp();
+        assert_eq!(
+            MessageState::of(&row("running", &now.to_string())),
+            MessageState::Running
+        );
+        let silent = now.checked_sub(laravel::time::SignedDuration::from_secs(31)).unwrap();
+        assert_eq!(
+            MessageState::of(&row("running", &silent.to_string())),
+            MessageState::Interrupted
+        );
+        assert_eq!(
+            MessageState::of(&row("awaiting_approval", &silent.to_string())),
+            MessageState::AwaitingApproval
+        );
+    }
 }

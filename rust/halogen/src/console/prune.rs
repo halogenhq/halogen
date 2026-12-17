@@ -458,6 +458,7 @@ mod tests {
             imports: Vec::new(),
             discussions: None,
             collaboration_drafts: None,
+            conversations: None,
             access_tokens: None,
             oauth: None,
         }
