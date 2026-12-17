@@ -1,14 +1,20 @@
 //! A plugin's field whose value names rows that belong to the record, as a media
-//! collection names its files: an edit's check reads the record that the edit changes.
+//! collection names its files: an edit's check reads the record that the edit changes, and
+//! a test names the field by its path to upload for it.
 
 use app::models::{Customer, CustomerPolicy, Order, User};
 use app::policies::AdminPolicy;
 use halogen::custom::CustomField;
-use halogen::form::{Change, Check, Form, Read, RelatedValue, Save, TextInput};
+use halogen::form::{
+    Change, Check, FileRules, Form, Read, RelatedValue, Save, TextInput,
+};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{AssetModule, CustomElements, Panel};
 use halogen_react::React;
+use laravel::http::client::Attachment;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::json;
@@ -70,12 +76,72 @@ impl RelatedValue<Customer> for PinnedOrder {
     }
 }
 
+/// The field of a customer's scanned receipts, which it uploads.
+struct ReceiptsInput;
+
+impl CustomField for ReceiptsInput {
+    const COMPONENT: &'static str = "ReceiptsInput";
+    type Props = ();
+    type Value = Vec<String>;
+}
+
+/// A customer's scanned receipts, each named in the value by its upload's token.
+struct Receipts;
+
+impl RelatedValue<Customer> for Receipts {
+    type Value = Vec<String>;
+
+    async fn load(
+        &self,
+        customers: &[&Customer],
+        _read: &Read,
+    ) -> laravel::Result<Vec<Vec<String>>> {
+        Ok(vec![Vec::new(); customers.len()])
+    }
+
+    async fn check(
+        &self,
+        _customer: Option<&Customer>,
+        tokens: &Vec<String>,
+        check: &Check<'_>,
+    ) -> laravel::Result<()> {
+        let mut invalid = InvalidInput::new();
+        for (place, token) in tokens.iter().enumerate() {
+            if check.upload(token).await?.is_none() {
+                invalid.add(
+                    format!("{}.{place}", check.field()),
+                    "Upload the receipt again.",
+                );
+            }
+        }
+        if invalid.is_empty() {
+            Ok(())
+        } else {
+            Err(invalid.into())
+        }
+    }
+
+    async fn save(
+        &self,
+        _customer: &Customer,
+        tokens: Vec<String>,
+        save: &Save<'_>,
+    ) -> laravel::Result<Option<Change>> {
+        for token in &tokens {
+            save.upload(token).await?;
+        }
+        Ok(None)
+    }
+}
+
 #[halogen::resource(model = Customer, policy = CustomerPolicy, user = User)]
 impl halogen::ResourceHooks for CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             TextInput::new(Customer::name).required(),
             OrderPicker::related("pinned_order", (), PinnedOrder),
+            ReceiptsInput::related("receipts", (), Receipts)
+                .uploads(FileRules::new().image()),
         ))
     }
 
@@ -91,7 +157,7 @@ fn customers() -> Application {
             .resource::<CustomerResource>()
             .asset_module(
                 AssetModule::new(CustomElements, "/build/fixtures/elements.js")
-                    .components(["OrderPicker"]),
+                    .components(["OrderPicker", "ReceiptsInput"]),
             ),
     )
 }
@@ -131,6 +197,51 @@ async fn an_edits_check_reads_the_record_that_the_edit_changes(
     app.halogen()
         .update_raw::<CustomerResource>(order.customer_id, pinning(order.id))
         .acting_as(&staff)
+        .await
+        .assert_redirect();
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn a_related_values_field_takes_its_uploads_by_its_path(
+    app: Application,
+) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let staff = User::factory().staff().create().await?;
+    let customer = Customer::factory().create().await?;
+    let receipts = FieldPath::related_value("receipts");
+
+    app.halogen()
+        .edit::<CustomerResource>(customer.id)
+        .acting_as(&staff)
+        .await
+        .assert_halogen()
+        .resource::<CustomerResource>()
+        .assert_form_field_exists(receipts.clone())
+        .assert_form_field_exists(FieldPath::related_value("pinned_order"));
+    let uploaded = app
+        .halogen()
+        .edit_upload::<CustomerResource>(
+            customer.id,
+            receipts,
+            Attachment::fake_image("receipt.png", 64, 48),
+        )
+        .acting_as(&staff)
+        .await;
+    let token = uploaded.assert_upload_token();
+
+    let saving = |token: &str| json!({ "name": "Ada", "receipts": [token] });
+    app.halogen()
+        .update_raw::<CustomerResource>(customer.id, saving("another session's"))
+        .acting_as(&staff)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["receipts.0"]);
+    app.halogen()
+        .update_raw::<CustomerResource>(customer.id, saving(&token))
+        .acting_as(&staff)
+        .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
     Ok(())

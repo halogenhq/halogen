@@ -17,6 +17,7 @@ use crate::{HasRelation, ModelColumn};
 /// FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo); // sections.sponsor.logo
 /// FieldPath::relationship(Post::tags); // tags
 /// FieldPath::related(Order::customer, Customer::email); // customer.email
+/// FieldPath::related_value("photos"); // photos
 /// ```
 pub struct FieldPath<M> {
     path: Cow<'static, str>,
@@ -76,6 +77,12 @@ impl<M> FieldPath<M> {
         Self::new(format!("{}.{}", relation_name::<R>(), field.name()))
     }
 
+    /// The field that [`CustomField::related`](crate::custom::CustomField::related) declares under
+    /// `name`, whose related value no column of `M` holds: `related_value("photos")` is `photos`.
+    pub fn related_value(name: &'static str) -> Self {
+        Self::new(name)
+    }
+
     pub(super) fn as_str(&self) -> &str {
         &self.path
     }
@@ -105,8 +112,9 @@ impl<M> fmt::Display for FieldPath<M> {
     message = "`{Self}` isn't a field of `{M}`'s form",
     label = "expected a column of `{M}`, a key of its input or a `FieldPath<{M}>`",
     note = "a field in a repeater's items is `FieldPath::item(Meetup::speakers, Speaker::headshot)`, in a builder's \
-            blocks `FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo)`, and a relationship \
-            select `FieldPath::relationship(Post::tags)`"
+            blocks `FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo)`, a relationship \
+            select `FieldPath::relationship(Post::tags)`, and a related value's field \
+            `FieldPath::related_value(\"photos\")`"
 )]
 pub trait IntoFieldPath<M> {
     /// The field's path.
@@ -337,6 +345,12 @@ mod tests {
     #[test]
     fn a_computed_entry_is_its_declared_name() {
         assert_eq!(EntryName::<Post>::computed("word_count").as_str(), "word_count");
+    }
+
+    #[test]
+    fn a_related_values_field_is_its_declared_name() {
+        let path: FieldPath<Meetup> = FieldPath::related_value("photos");
+        assert_eq!(path.into_field_path().as_str(), "photos");
     }
 
     #[test]
