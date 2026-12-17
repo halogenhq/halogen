@@ -121,8 +121,8 @@ impl TableSpec {
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
     /// that it can't have, as a page larger than a selection, a filter or a named sort without its
     /// `query_with`, a count limit on a table that doesn't count, a search mode that the table's
-    /// `search_with` or paging leaves unused, a polling toggle on a table that doesn't poll, and an
-    /// order kept across pages or groups.
+    /// `search_with` or paging leaves unused, a polling toggle on a table that doesn't poll, an
+    /// order kept across pages or groups, and an entry of the row expansion that can't show.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
         problems.extend(self.closure_problems(owner));
@@ -134,6 +134,8 @@ impl TableSpec {
                 "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"
             ));
         }
+        let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());
+        problems.extend(expansion.map(|problem| format!("{owner}'s row expansion: {problem}")));
         problems
     }
 
