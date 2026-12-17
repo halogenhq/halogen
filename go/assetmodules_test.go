@@ -1,12 +1,17 @@
 package halogen_test
 
 import (
+	"encoding/json/v2"
+	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -189,6 +194,41 @@ func TestAModuleOfThePublicDirectoryMustBeBuilt(t *testing.T) {
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil || !strings.Contains(err.Error(), "the asset module /build/missing.js isn't in the public directory") {
 		t.Errorf("the panel registers a module that isn't built: %v", err)
+	}
+}
+
+func TestARebuiltModuleReloadsAnOpenPageInDebugModeAlone(t *testing.T) {
+	for debug, answer := range map[bool]int{true: http.StatusConflict, false: http.StatusOK} {
+		base := t.TempDir()
+		build := func(content string) {
+			file := filepath.Join(base, "public", "build", "extensions.js")
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		build("export {};")
+		renderer := halogentest.NewFixtureRenderer()
+		client := laraveltest.New(t, laravel.Options{
+			Packages:  []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(halogen.NewAssetModule(renderer, "/build/extensions.js"))},
+			Configure: func(cfg *config.Config, _ *config.Env) { cfg.App.BasePath, cfg.App.Debug = base, debug },
+		})
+		page := pageScript.FindStringSubmatch(client.Get("/admin/login").AssertOK().Body)
+		if page == nil {
+			t.Fatal("the visit answered no page")
+		}
+		var read struct {
+			Version string `json:"version"`
+		}
+		if err := json.Unmarshal([]byte(page[1]), &read); err != nil {
+			t.Fatal(err)
+		}
+		open := client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", read.Version)
+		open.Get("/admin/login").AssertOK()
+		build("export const rebuilt = true;")
+		open.Get("/admin/login").AssertStatus(answer)
 	}
 }
 

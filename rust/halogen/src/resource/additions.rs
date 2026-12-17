@@ -20,11 +20,13 @@ use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
+use crate::broadcast::LiveEvent;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
+use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
@@ -485,6 +487,8 @@ fn is_bulk(placement: Placement) -> bool {
 
 impl<U> Sealed for Added<U> {}
 
+// A default answers for a resource without the feature, so each method asks the inner resource.
+#[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     fn identity(&self) -> &dyn ResourceIdentity<U> {
         self.inner.identity()
@@ -552,6 +556,7 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     }
 }
 
+#[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         self.inner.schema().attribute_schema(name)
@@ -563,6 +568,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn computed_entries(&self) -> Vec<Vec<&'static str>> {
         self.inner.schema().computed_entries()
+    }
+
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        self.inner.schema().other_tables()
     }
 
     fn declared(&self) -> schema::Resource {
@@ -736,6 +745,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().footer_widgets()
     }
 
+    fn live_events(&self) -> &[LiveEvent] {
+        self.inner.schema().live_events()
+    }
+
     fn mcp_access(&self) -> &Exposure {
         self.inner.schema().mcp_access()
     }
@@ -749,6 +762,7 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     }
 }
 
+#[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
     fn index<'a>(
         &'a self,
@@ -964,6 +978,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
     }
 }
 
+#[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
     fn run_action<'a>(
         &'a self,

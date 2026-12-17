@@ -2,6 +2,7 @@ use std::any::{Any, TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
 
+use laravel::auth::Access;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
@@ -61,12 +62,7 @@ impl<M, N: HasQuery> Repeater<M, N> {
         N: HasKey,
     {
         let mut repeater = Self::list(relation_name::<R>(), false);
-        repeater.spec.relation = Some(Relation {
-            related: TypeId::of::<N>(),
-            key: N::KEY_COLUMN,
-            order_column: None,
-            hooks: ChildHooks::default(),
-        });
+        repeater.spec.relation = Some(Relation::new(TypeId::of::<N>(), N::KEY_COLUMN));
         // Without an order column, the order of the items isn't kept.
         repeater.spec.without_reordering = true;
         repeater.spec.settle_items();
@@ -280,17 +276,30 @@ impl fmt::Debug for ChildHooks {
 
 #[derive(Debug, Clone)]
 pub(crate) struct Relation {
-    related: TypeId,
+    pub(super) related: TypeId,
     key: &'static str,
     order_column: Option<&'static str>,
     hooks: ChildHooks,
 }
 
+impl Relation {
+    pub(crate) fn new(related: TypeId, key: &'static str) -> Self {
+        Self {
+            related,
+            key,
+            order_column: None,
+            hooks: ChildHooks::default(),
+        }
+    }
+}
+
 /// What `#[halogen::resource]` writes the items of a has-many repeater with (see
-/// [`Repeater::has_many`]), which the form finds by the field's path.
+/// [`Repeater::has_many`]), or the one record of a layout over a relation (see
+/// [`Group::belongs_to`](crate::form::Group::belongs_to)), which the form finds by the field's path.
 #[derive(Debug, Clone)]
 pub struct HasMany {
     pub(super) relation: Relation,
+    pub(super) is_one: bool,
     pub(super) fields: Vec<&'static str>,
     pub(super) shown: Vec<&'static str>,
     pub(super) is_deletable: bool,
@@ -302,6 +311,12 @@ impl HasMany {
     /// The related model, whose resource in the panel authorizes the writes.
     pub fn related_model(&self) -> TypeId {
         self.relation.related
+    }
+
+    /// Whether the field edits the one record of its relation, whose values are an object rather than a
+    /// list of items.
+    pub fn is_one(&self) -> bool {
+        self.is_one
     }
 
     /// The name of the related model's key column, under which an item carries its record's key.
@@ -387,11 +402,8 @@ impl HasMany {
         problems
     }
 
-    fn keys(&self, list: Option<&Value>) -> Vec<ItemKeys> {
-        let Some(Value::Array(items)) = list else {
-            return Vec::new();
-        };
-        items
+    fn keys(&self, held: Option<&Value>) -> Vec<ItemKeys> {
+        held.map_or(&[][..], |held| entries(held, self.is_one))
             .iter()
             .map(|item| ItemKeys {
                 key: item.get(self.relation.key).and_then(option_text),
@@ -464,6 +476,12 @@ impl ItemKeys {
                 Some(outer) => outer.has_many(field),
                 None => form.has_many(field),
             }?;
+            if has_many.is_one {
+                keys = keys.list(field).first()?;
+                stored = stored.get(field)?.as_object()?;
+                outer = Some(has_many);
+                continue;
+            }
             keys = keys.list(field).get(steps.next()?.parse::<usize>().ok()?)?;
             let key = keys.key()?;
             stored = stored
@@ -498,7 +516,11 @@ impl Children {
     /// the key that `keys` read from the input before validation, in order. None when the input
     /// doesn't write the field.
     pub(crate) fn take(form: &mut FormInput, field: &'static str, has_many: &HasMany, keys: &ItemKeys) -> Option<Self> {
-        let items = form.take::<ItemValues>(field)?;
+        let items = if has_many.is_one {
+            vec![form.take::<RecordValues>(field)?]
+        } else {
+            form.take::<ItemValues>(field)?
+        };
         Some(Self::of(field, items, has_many, keys.list(field)))
     }
 
@@ -518,7 +540,11 @@ impl Children {
                         })
                         .collect();
                     Child {
-                        path: format!("{path}.{index}"),
+                        path: if has_many.is_one {
+                            path.to_owned()
+                        } else {
+                            format!("{path}.{index}")
+                        },
                         index,
                         key: keys.key.clone(),
                         keys,
@@ -529,6 +555,16 @@ impl Children {
                 })
                 .collect(),
         }
+    }
+
+    /// The one item of a related record's layout over `stored`, the record that the relation has, with
+    /// its JSON, whose key column is `key`: it updates that record whether or not it carries its key,
+    /// or creates one where the relation has none.
+    pub(crate) fn pair_one<N>(mut self, stored: Option<(N, Value)>, key: &str) -> Option<ChildWrite<N>> {
+        if let (Some(item), Some((_, json))) = (self.items.first_mut(), &stored) {
+            item.key = json.get(key).and_then(option_text);
+        }
+        self.pair(stored.into_iter().collect(), key, None).writes.pop()
     }
 
     /// Keeps the records of `stored`, each with its JSON, whose keys under `key` are among `checked`:
@@ -687,8 +723,7 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     pub(crate) fn new(related: &[(&str, &'a dyn Resource<U>)], path: &str, user: &'a U) -> laravel::Result<Self> {
         let (_, resource) = related.iter().find(|(name, _)| *name == path).ok_or_else(|| {
             laravel::Error::msg(format!(
-                "the `{path}` repeater's related records have no resource in the panel, whose policy authorizes \
-                 their writes"
+                "the related records of `{path}` have no resource in the panel, whose policy authorizes their writes"
             ))
         })?;
         Ok(Self {
@@ -701,24 +736,32 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     /// Fails with a `403` unless the policy lets the user create a related record, which it asks
     /// once per policy.
     pub(crate) async fn authorize_create(&mut self) -> laravel::Result<()> {
-        let allowed = match self.can_create {
+        if self.can_create().await? {
+            Ok(())
+        } else {
+            Err(laravel::abort(403))
+        }
+    }
+
+    pub(crate) async fn can_create(&mut self) -> laravel::Result<bool> {
+        Ok(match self.can_create {
             Some(allowed) => allowed,
             None => *self
                 .can_create
                 .insert(self.resource.authorization().can_create(self.user).await?),
-        };
-        if allowed { Ok(()) } else { Err(laravel::abort(403)) }
+        })
     }
 
     /// Fails with the policy's denial, a `403`, unless it lets the user `ability` `record`, a
     /// related record.
     pub(crate) async fn authorize(&self, record: &ErasedRecord<'_>, ability: RecordAbility) -> laravel::Result<()> {
+        self.access(record, ability).await?.authorize()
+    }
+
+    /// What the policy says of `ability` on `record`, a related record.
+    pub(crate) async fn access(&self, record: &ErasedRecord<'_>, ability: RecordAbility) -> laravel::Result<Access> {
         let record = record.of_resource(self.resource.identity().slug());
-        self.resource
-            .authorization()
-            .access(self.user, &record, ability)
-            .await?
-            .authorize()
+        self.resource.authorization().access(self.user, &record, ability).await
     }
 }
 
@@ -735,6 +778,40 @@ fn object(value: Value) -> Option<Map<String, Value>> {
     match value {
         Value::Object(values) => Some(values),
         _ => None,
+    }
+}
+
+// The items that `value` holds: a list's, or where a layout edits one related record, that record alone.
+pub(crate) fn entries(value: &Value, one: bool) -> &[Value] {
+    match value {
+        Value::Array(items) if !one => items,
+        Value::Object(_) if one => std::slice::from_ref(value),
+        _ => &[],
+    }
+}
+
+pub(crate) fn entries_mut(value: &mut Value, one: bool) -> &mut [Value] {
+    if one {
+        return if value.is_object() {
+            std::slice::from_mut(value)
+        } else {
+            &mut []
+        };
+    }
+    value.as_array_mut().map_or(&mut [], Vec::as_mut_slice)
+}
+
+struct RecordValues;
+
+impl FormValue for RecordValues {
+    type Input = Map<String, Value>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        object(value)
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        Value::Object(input)
     }
 }
 
@@ -781,7 +858,7 @@ mod tests {
     }
 
     impl Comment {
-        fn replies(&self) -> Vec<Post> {
+        pub(crate) fn replies(&self) -> Vec<Post> {
             Vec::new()
         }
     }
@@ -1069,6 +1146,21 @@ mod tests {
             "the first item to carry a record's key, which changes nothing, keeps it"
         );
         assert_eq!(left_out, ["three"]);
+    }
+
+    #[test]
+    fn a_layouts_values_update_the_one_record_whatever_key_they_carry() {
+        let one = |key: Option<&str>, votes: i64| Children {
+            items: vec![child(0, key, json!({ "votes": votes }))],
+        };
+        let stored = || Some(("one", json!({ "id": 1, "votes": 1 })));
+        let shape = |write: Option<ChildWrite<&'static str>>| shapes(write.as_slice());
+        assert_eq!(shape(one(None, 5).pair_one(stored(), "id")), [(0, Some("one"), false)]);
+        assert_eq!(
+            shape(one(Some("1"), 1).pair_one(stored(), "id")),
+            [(0, Some("one"), true)]
+        );
+        assert_eq!(shape(one(None, 5).pair_one(None, "id")), [(0, None, false)]);
     }
 
     #[test]

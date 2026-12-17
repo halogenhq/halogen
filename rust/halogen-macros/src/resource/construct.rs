@@ -99,7 +99,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let infolist = &infolist.build;
     let hooks = declaration.hooks();
     let write_checks = &saving.write_checks;
-    let is_manager = declaration.manager.is_some();
+    let (is_manager, is_simple) = (declaration.manager.is_some(), args.simple);
     // A configurable resource builds each registration with its configuration, and `new` the one of
     // the configuration's `Default`.
     let (new, build) = match &args.configuration {
@@ -183,6 +183,14 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 }
                 #check_version_field
                 #child_checks
+                problems.extend(::halogen::macro_support::related_problems(
+                    ::core::stringify!(#resource),
+                    &form,
+                    model_facts(),
+                    &write_facts().children,
+                    &required(),
+                    #is_simple,
+                ));
                 if let ::core::result::Result::Err(error) = form.check(&required()) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }

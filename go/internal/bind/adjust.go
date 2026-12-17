@@ -453,8 +453,19 @@ func (a Access) LockAll(inputs []Input) Access {
 		readOnly = map[string]bool{}
 	}
 	for _, input := range inputs {
-		if !a.hidden[input.Field.Column] {
-			readOnly[input.Field.Column] = true
+		column := input.Field.Column
+		if a.hidden[column] {
+			continue
+		}
+		readOnly[column] = true
+		// A layout shows its record's fields read-only one by one.
+		if input.Items != nil && input.Items.One {
+			items := maps.Clone(a.items)
+			if items == nil {
+				items = map[string]Access{}
+			}
+			items[column] = items[column].LockAll(input.Items.Kinds[0].Inputs)
+			a.items = items
 		}
 	}
 	a.readOnly = readOnly

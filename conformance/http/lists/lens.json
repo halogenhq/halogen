@@ -11,8 +11,8 @@
                 "props": {
                     "resource": { "slug": "staff", "lens": "$absent", "$etc": true },
                     "subNavigation": [
-                        { "label": "Staff", "icon": "users", "url": "$any", "isActive": true },
-                        { "label": "Top writers", "icon": "trophy", "url": "$any" }
+                        { "label": "Staff", "icon": "users", "url": "/admin/forge/staff", "isActive": true },
+                        { "label": "Top writers", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers" }
                     ],
                     "$etc": true
                 }
@@ -28,7 +28,7 @@
                         "slug": "staff",
                         "lens": "top-writers",
                         "navigationLabel": "Staff",
-                        "breadcrumbs": [{ "title": "Staff", "url": "$any" }],
+                        "breadcrumbs": [{ "title": "Staff", "url": "/admin/forge/staff" }],
                         "table": {
                             "columns": [
                                 { "name": "avatar", "$etc": true },
@@ -42,8 +42,8 @@
                     },
                     "heading": { "title": "Top writers", "breadcrumb": "Top writers" },
                     "subNavigation": [
-                        { "label": "Staff", "icon": "users", "url": "$any" },
-                        { "label": "Top writers", "icon": "trophy", "url": "$any", "isActive": true }
+                        { "label": "Staff", "icon": "users", "url": "/admin/forge/staff" },
+                        { "label": "Top writers", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers", "isActive": true }
                     ],
                     "headerWidgets": [],
                     "footerWidgets": [],

@@ -1,6 +1,7 @@
 package halogentest
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -262,13 +263,25 @@ type formComponent struct {
 	blocks                                map[string][]*formComponent
 }
 
-// A repeater's children are its items' own.
+// The children of a repeater are its items' own, and those of a related record's layout the record's.
 func (c *formComponent) nested() []*formComponent {
-	if c.kind == "Repeater" {
+	if c.kind == "Repeater" || c.isRelated() {
 		return nil
 	}
 
 	return c.children
+}
+
+func (c *formComponent) isRelated() bool {
+	return relationshipOf(c.props) != ""
+}
+
+// The name of the relationship whose record a layout edits, or "".
+func relationshipOf(component map[string]any) string {
+	relationship, _ := component["relationship"].(map[string]any)
+	name, _ := relationship["name"].(string)
+
+	return name
 }
 
 func formComponents(components []any) ([]*formComponent, error) {
@@ -280,6 +293,7 @@ func formComponents(components []any) ([]*formComponent, error) {
 		}
 		component := &formComponent{props: props, blocks: map[string][]*formComponent{}}
 		component.name, _ = props["name"].(string)
+		component.name = cmp.Or(component.name, relationshipOf(props))
 		component.kind, _ = props["component"].(string)
 		for prop, expr := range map[string]**schema.Expr{"visibleWhen": &component.visibleWhen, "hiddenWhen": &component.hiddenWhen, "disabledWhen": &component.disabledWhen} {
 			value, ok := props[prop]
@@ -347,7 +361,7 @@ func shownFields(components []*formComponent, operation schema.Operation) []*for
 
 	return slices.DeleteFunc(shown, func(component *formComponent) bool {
 		_, children := component.props["children"]
-		return component.name == "" || children && component.kind != "Repeater" || strings.HasSuffix(component.kind, "Entry")
+		return component.name == "" || children && component.kind != "Repeater" && !component.isRelated() || strings.HasSuffix(component.kind, "Entry")
 	})
 }
 
@@ -464,6 +478,9 @@ func (f *formState) isEveryItem(list *formComponent, path string, holds func(*fo
 		children = list.blocks[block]
 	}
 	items, _ := f.values[list.name].([]any)
+	if list.isRelated() {
+		items = []any{f.values[list.name]}
+	}
 	found := false
 	for _, item := range items {
 		values, _ := item.(map[string]any)
@@ -603,6 +620,11 @@ func initialValue(component *formComponent, value any, present bool) (any, bool)
 	}
 	multiple := field["multiple"] == true
 	switch kind := component.kind; {
+	case component.isRelated():
+		if record, ok := value.(map[string]any); ok {
+			return initialItem(record, component.children), true
+		}
+		return initialValues(shownFields(component.children, ""), nil), true
 	case kind == "TextInput" && field["type"] == "number":
 		switch value := value.(type) {
 		case float64:
@@ -715,6 +737,10 @@ func findField(components []any, path string) map[string]any {
 	if field == nil || !inItems {
 		return field
 	}
+	if relationshipOf(field) != "" {
+		children, _ := field["children"].([]any)
+		return findField(children, path)
+	}
 	switch field["component"] {
 	case "Repeater":
 		children, _ := field["children"].([]any)
@@ -736,10 +762,11 @@ func findField(components []any, path string) map[string]any {
 func namedField(components []any, name string) map[string]any {
 	for _, item := range components {
 		component, _ := item.(map[string]any)
-		if component["name"] == name {
+		related := relationshipOf(component)
+		if component["name"] == name || related == name {
 			return component
 		}
-		if component["component"] == "Repeater" {
+		if component["component"] == "Repeater" || related != "" {
 			continue
 		}
 		children, _ := component["children"].([]any)
@@ -760,6 +787,10 @@ func fieldPaths(components []any, prefix string, paths *[]string) {
 			if kind := component["component"]; kind == "Repeater" || kind == "Builder" {
 				within = prefix + name + "."
 			}
+		}
+		if name := relationshipOf(component); name != "" {
+			*paths = append(*paths, prefix+name)
+			within = prefix + name + "."
 		}
 		children, _ := component["children"].([]any)
 		fieldPaths(children, within, paths)

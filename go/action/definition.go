@@ -37,6 +37,7 @@ type Definition[M, I any] struct {
 
 	name                 string
 	requiresConfirmation bool
+	destructive          bool
 	confirmPassword      bool
 	schema               func(in *I) []form.Component
 	visible              func(record *M) bool
@@ -88,6 +89,17 @@ func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 // RequiresConfirmation asks the user to confirm before the action runs.
 func (d *Definition[M, I]) RequiresConfirmation() *Definition[M, I] {
 	d.requiresConfirmation = true
+
+	return d
+}
+
+// Destructive marks the action as one that destroys or unlinks what it runs
+// on, as the built-in delete, force delete, detach and dissociate actions
+// do, so that a client that runs it without the panel's pages, such as an
+// MCP client, asks before it does. The panel's own trigger asks only when
+// RequiresConfirmation says so.
+func (d *Definition[M, I]) Destructive() *Definition[M, I] {
+	d.destructive = true
 
 	return d
 }
@@ -337,10 +349,11 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			InModal:                        optional.Of(d.inModal),
 			RequiresVersion:                optional.Of(d.requiresVersion),
 		},
-		Denied:    d.denied,
-		Downloads: d.downloads,
-		Atomic:    d.atomic,
-		Undoable:  d.undoable,
+		Denied:      d.denied,
+		Destructive: d.destructive,
+		Downloads:   d.downloads,
+		Atomic:      d.atomic,
+		Undoable:    d.undoable,
 	}
 	var problems []error
 	if d.rateLimit != nil {
@@ -354,6 +367,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	var inputs []bind.Input
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
+		probe.AllowStepHooks()
 		bound, err := form.New(d.schema(in)...).BindForm(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
@@ -365,7 +379,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, problem))
 		}
 		problems = append(problems, bind.ModalProblems(bound.Inputs, fmt.Sprintf("the %s action's modal", name))...)
-		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
+		action.Schema.Schema, action.Adjustments, action.StepHooks, inputs = bound.Schema.Components, bound.Adjustments, bound.StepHooks, bound.Inputs
 	}
 	action.Inputs = inputs
 	problems = append(problems, d.bindSelection(action))

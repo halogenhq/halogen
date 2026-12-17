@@ -29,7 +29,7 @@ pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
 pub use crate::resource::engine::boot::table_problems;
-pub use crate::resource::engine::children::ChildFact;
+pub use crate::resource::engine::children::{ChildFact, tenant_create};
 pub use crate::resource::engine::columns::{
     ColumnFact, ColumnType, DescribedColumn, Named, NullableColumn, RequiredColumn, TextColumnType, TypedColumn,
     UndescribedColumn, UnsearchedColumnType, UntypedColumn, ValueColumnType,
@@ -51,6 +51,7 @@ pub use crate::resource::engine::options::{
     can_choose, link_options, linkable, offer_related, record_options, record_options_for,
 };
 pub use crate::resource::engine::records::Records;
+pub use crate::resource::engine::related::related_problems;
 pub use crate::resource::engine::relations::{
     ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn, RelationFact,
     related_links,
@@ -85,11 +86,12 @@ use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{Origin, PANEL};
-use crate::form::{FieldAccess, FormData, FormValue, Operation, SelectModals};
+use crate::form::{Field, FieldAccess, FormData, FormValue, Operation, SelectModals};
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
-use crate::resource::{Asker, UserTable};
+use crate::resource::engine::related::Withheld;
+use crate::resource::{Asker, ErasedRecord, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
 
@@ -237,7 +239,11 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     if reason.is_none() && !form.is_disabled_for(record) {
         return Ok(None);
     }
-    let mut access = form.access(user).await?;
+    let access = form.access(user).await?;
+    Ok(Some(locked_by(form, access, reason)))
+}
+
+fn locked_by(form: &FormSpec, mut access: FieldAccess, reason: Option<String>) -> (schema::Form, FieldAccess) {
     access.lock_others(form, &[]);
     let mut locked = schema::Form {
         locked: true,
@@ -251,7 +257,65 @@ pub async fn locked_form<U: Send + Sync + 'static>(
         };
         locked.components.insert(0, notice.into());
     }
-    Ok(Some((locked, access)))
+    (locked, access)
+}
+
+/// The form of `operation`'s page of `record`, where it isn't the one that the resource's other pages
+/// show `user`: locked, as [`locked_form`] gives it for an edit, or with the layouts of related
+/// records as the policies of their resources let the user see them.
+pub async fn record_form<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    edit: &EditForm<'_>,
+    user: &U,
+    operation: Operation,
+    record: &ErasedRecord<'_>,
+    attributes: &Map<String, Value>,
+    reason: Option<String>,
+) -> laravel::Result<Option<(schema::Form, FieldAccess)>> {
+    let form = edit.form;
+    let is_locked = operation == Operation::Edit && (reason.is_some() || form.is_disabled_for(attributes));
+    let withheld = withheld(resource, edit, user, Some(record)).await?;
+    if !is_locked && withheld.is_empty() {
+        return Ok(None);
+    }
+    if is_locked {
+        let mut access = form.access(user).await?;
+        access.withhold(&withheld);
+        return Ok(Some(locked_by(form, access, reason)));
+    }
+    let mut access = FieldAccess::clone(&*form_access(resource, form, user).await?);
+    access.withhold(&withheld);
+    Ok(Some((form.to_schema_for(&access), access)))
+}
+
+async fn withheld<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    edit: &EditForm<'_>,
+    user: &U,
+    record: Option<&ErasedRecord<'_>>,
+) -> laravel::Result<Vec<(&'static str, Withheld)>> {
+    if !edit.form.fields().any(Field::edits_related_record) {
+        return Ok(Vec::new());
+    }
+    let panel = crate::panel::current::<U>().await?;
+    let related = panel.related_resources(resource);
+    edit.withheld(&Writing::new(user, &related), record).await
+}
+
+/// `access`, what `user` may do with the fields of a create by `resource`, without the layouts of the
+/// related records that they may not create.
+///
+/// # Errors
+///
+/// A `403` when the record can't do without one of them.
+pub async fn create_access<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    edit: &EditForm<'_>,
+    user: &U,
+    mut access: FieldAccess,
+) -> laravel::Result<FieldAccess> {
+    access.withhold(&withheld(resource, edit, user, None).await?);
+    Ok(access)
 }
 
 /// Gives `table` what it needs of `model`: the foreign keys of its relations, and what its indexes

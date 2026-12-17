@@ -293,6 +293,9 @@ func (r *resource) managedProblems() error {
 			problems = append(problems, fmt.Errorf("its form can't open an option form from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", input.Field.Column))
 		}
 	}
+	if problem := r.managedRelatedProblem(); problem != nil {
+		problems = append(problems, problem)
+	}
 	if r.list.Reorder != nil {
 		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))
 	}

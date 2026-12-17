@@ -316,7 +316,9 @@ impl Field {
     /// Whether the field writes `value`. A password is only written when filled, so it keeps the
     /// record's value when its input is blank.
     pub fn is_dehydrated(&self, value: &Value) -> bool {
-        !self.password || !is_blank(value)
+        // A layout whose related record is `null`, as in the edit page's record without one, writes none.
+        let names_no_record = self.edits_related_record() && value.is_null();
+        (!self.password || !is_blank(value)) && !names_no_record
     }
 
     /// The JSON Schema 2020-12 of the value that the field takes, which a client that writes without
@@ -941,6 +943,11 @@ impl Field {
 
     pub(crate) fn items(&self) -> Option<&Items> {
         self.items.as_ref()
+    }
+
+    // Whether the field is a layout over the one record of a relation.
+    pub(crate) fn edits_related_record(&self) -> bool {
+        self.items.as_ref().is_some_and(Items::is_one)
     }
 
     pub(crate) fn set_items(&mut self, items: Items) {

@@ -136,7 +136,9 @@ The browser applies the hook's changes before it opens the next step. As with a 
 
 The hook runs when Precognition validates exactly the step's visible fields. A step of a single field can also run it when that field validates on blur. Keep writes for the final submit.
 
-The hook runs on the create and edit form of a resource or a relation manager. The boot refuses it in an action's modal, a page's form and the items of a repeater or a builder.
+The hook runs on the create and edit form of a resource or a relation manager, in an action's modal and on the form of a schema page that submits. In a modal, the pointers are into the action's own input type.
+
+The other forms send no step to the server, so the boot refuses the hook there: a read-only page's, a record page's, the join row's of an attach modal, the options' of an export or an import, a dashboard's filters and the items of a repeater or a builder.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Step.AfterValidation).
 

@@ -44,6 +44,9 @@ type Relation struct {
 	FieldName string
 	// Index is the relationship's field's index path in the model.
 	Index []int
+	// OfMany is whether a has-one relationship picks its record among several,
+	// by the tag's of_many.
+	OfMany bool
 }
 
 // Relation returns the relationship that ptr, a pointer to a field of the
@@ -77,7 +80,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 			key, value, _ := strings.Cut(option, "=")
 			tagged[key] = value
 		}
-		relation.Scope = tagged["scope"]
+		relation.Scope, relation.OfMany = tagged["scope"], tagged["of_many"] != ""
 		switch kind {
 		case "belongs_to_many":
 			names := []string{db.ColumnName(model.Name()), db.ColumnName(relation.Related.Name())}
@@ -206,30 +209,41 @@ func fieldName(column string) string {
 // belongs-to relationship, in the order of its fields.
 func BelongsToKeys(t reflect.Type) []string {
 	var keys []string
-	for _, key := range belongsTo(t) {
-		keys = append(keys, key)
+	for relation := range BelongsTo(t) {
+		keys = append(keys, relation.ForeignKey)
 	}
 
 	return keys
 }
 
-// The belongs-to relationships of the model t by name, each with its foreign key, in the order of its fields.
-func belongsTo(t reflect.Type) iter.Seq2[string, string] {
-	return func(yield func(relation, foreignKey string) bool) {
+// BelongsTo returns the belongs-to relationships of the model t, in the order
+// of its fields, each with its name, its foreign key, the related model and
+// the column of it that the foreign key holds, "" for a model without a key.
+func BelongsTo(t reflect.Type) iter.Seq[Relation] {
+	return func(yield func(relation Relation) bool) {
 		for _, field := range reflect.VisibleFields(t) {
 			tag, ok := field.Tag.Lookup("model")
 			kind, options, _ := strings.Cut(tag, ",")
 			if !ok || !field.IsExported() || kind != "belongs_to" {
 				continue
 			}
-			relation := db.ColumnName(field.Name)
-			key := relation + "_id"
+			relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}
+			for relation.Related.Kind() == reflect.Pointer {
+				relation.Related = relation.Related.Elem()
+			}
+			relation.ForeignKey = relation.Name + "_id"
 			for option := range strings.SplitSeq(options, ",") {
-				if name, value, _ := strings.Cut(option, "="); name == "foreign_key" {
-					key = value
+				switch name, value, _ := strings.Cut(option, "="); name {
+				case "foreign_key":
+					relation.ForeignKey = value
+				case "owner_key":
+					relation.OwnerKey = value
 				}
 			}
-			if !yield(relation, key) {
+			if relation.OwnerKey == "" {
+				relation.OwnerKey, _ = KeyColumn(relation.Related)
+			}
+			if !yield(relation) {
 				return
 			}
 		}

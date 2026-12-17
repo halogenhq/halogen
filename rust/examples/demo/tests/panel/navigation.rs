@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::support::{Masthead, forge};
 
-const WEBSITE: &str = "http://localhost/admin/forge/website";
+const WEBSITE: &str = "/admin/forge/website";
 
 /// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {
@@ -99,11 +99,12 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .missing("panel.navigation.0.items.2.openUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
         .equals("panel.navigation.3.items.1.icon", "globe")
-        .equals("panel.navigation.3.items.2.url", "https://analytics.google.com/")
-        .equals("panel.navigation.3.items.2.icon", "chart-line")
-        .equals("panel.navigation.3.items.2.openUrlInNewTab", true)
-        .equals("panel.navigation.3.items.3.url", "/admin/forge/activity")
-        .equals("panel.navigation.3.items.3.icon", "activity");
+        .equals("panel.navigation.3.items.2.url", "/admin/forge/health")
+        .equals("panel.navigation.3.items.3.url", "https://analytics.google.com/")
+        .equals("panel.navigation.3.items.3.icon", "chart-line")
+        .equals("panel.navigation.3.items.3.openUrlInNewTab", true)
+        .equals("panel.navigation.3.items.4.url", "/admin/forge/activity")
+        .equals("panel.navigation.3.items.4.icon", "activity");
     Ok(())
 }
 

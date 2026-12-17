@@ -9,7 +9,7 @@ import type { Component, FieldPatch, FormAction, Operation, RecordActionState } 
 // A failed save leaves the form's changes unsaved.
 export type AutosaveStatus = 'saving' | 'saved' | 'failed';
 
-// What a form shows, or an item of one of its list fields, whose names are then the item's own.
+// What a form shows, or an item of one of its list fields or a related record, whose names are then its own.
 export type FormSnapshot = {
     components: Component[];
     operation: Operation;
@@ -60,6 +60,8 @@ export type FormStore = {
     getField: (name: string) => FieldSnapshot;
     // The item of the list field `list`, or the data of its block, as a form of its own.
     item: (list: string, index: number) => FormStore;
+    // The related record that a layout edits under the name `relationship`, as a form of its own.
+    related: (relationship: string) => FormStore;
     // Writes what the user gave the field, and the fields that still follow it derive theirs.
     setValue: (name: string, value: FormDataConvertible) => void;
     setErrors: (errors: Record<string, string>) => void;

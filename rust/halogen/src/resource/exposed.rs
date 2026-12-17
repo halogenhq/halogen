@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
-    view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableAnswer, TableQuery, Update, UserTable,
+    index_attributes, view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -131,6 +131,16 @@ pub struct ExposedAction {
     pub is_queued: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
+}
+
+impl ExposedSchema {
+    /// The schema of a resource without its version check, whose reads give no version for a run to carry.
+    pub(crate) fn without_versions(mut self) -> Self {
+        for action in &mut self.actions {
+            action.requires_version = false;
+        }
+        self
+    }
 }
 
 impl ExposedAction {
@@ -525,7 +535,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         } else {
             None
         };
-        let declared = self.resource.schema().declared();
+        let declared = with_every_column(self.resource);
         let labels = column_labels(&declared.table);
         let rows = index
             .records
@@ -654,7 +664,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     async fn withheld(&self) -> laravel::Result<Withheld> {
-        Withheld::of(self.resource, self.user).await
+        Withheld::of(self.panel, self.resource, self.user).await
     }
 
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
@@ -726,8 +736,17 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
+        // The policies of the related records that the form's layouts edit narrow the form on this record.
+        let access = match record.locked_form {
+            Some((_, access)) => access,
+            None => FieldAccess::clone(&*self.resource.schema().form_access(self.user).await?),
+        };
         let mut attributes = match self.exposure().represent(owner).transpose()? {
-            Some(represented) => self.withheld().await?.left_out_of(represented),
+            Some(represented) => {
+                let mut represented = self.withheld().await?.left_out_of(represented);
+                access.hide_in(&mut represented);
+                represented
+            }
             None => {
                 let mut drawn = match record.record {
                     Value::Object(attributes) => attributes,
@@ -735,7 +754,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 };
                 // The View page shows the form then, whose hidden fields its handler takes out too.
                 if record.infolist.is_none() {
-                    let access = self.resource.schema().form_access(self.user).await?;
                     access.hide_in(&mut drawn);
                 }
                 self.uncomputed(owner, drawn).await?
@@ -1278,6 +1296,18 @@ fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
         .unwrap_or(wanted)
 }
 
+// What the resource declares leaves out the columns that its table shows to some users alone.
+fn with_every_column<U>(resource: &dyn Resource<U>) -> crate::schema::Resource {
+    let mut declared = resource.schema().declared();
+    let columns = &mut declared.table.columns;
+    for column in resource.schema().table_schema_for(&TableAnswer::default()).columns {
+        if !columns.iter().any(|declared| declared.name == column.name) {
+            columns.push(column);
+        }
+    }
+    declared
+}
+
 fn column_labels(table: &crate::schema::Table) -> Map<String, Value> {
     table
         .columns
@@ -1357,7 +1387,7 @@ pub(crate) struct DescribedRecords {
 
 impl DescribedRecords {
     pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
-        let declared = resource.schema().declared();
+        let declared = with_every_column(resource);
         let kept_out = KeptOut::of(resource, exposure.excluded_fields());
         let relations = resource.identity().entry_relations();
         let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
@@ -1384,7 +1414,7 @@ impl DescribedRecords {
         let mut row = index_attributes(&declared);
         for lens in resource.navigation().lenses() {
             if let Some(shown) = resource.lens(lens.name()) {
-                row.extend(index_attributes(&shown.schema().declared()));
+                row.extend(index_attributes(&with_every_column(&*shown)));
             }
         }
         Self {

@@ -142,3 +142,50 @@ func TestABulkDeleteSkipsAWriterWhosePostsArentHandedOver(t *testing.T) {
 	halogentest.AssertNotified(t, admin.Get(list).AssertOK(), schema.StatusWarning, "Deleted 1, skipped 1.")
 	client.AssertModelExists(writer).AssertModelMissing(departed)
 }
+
+func TestAnAIClientReadsALensByItsName(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	emptyQuarter(t, ctx)
+	author, contributor := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleContributor)
+	publish(t, ctx, contributor, 1)
+	publish(t, ctx, author, 2)
+	mcp := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", tests.Staff(t, ctx, models.RoleEditor))
+
+	described := mcp.Tool("describe-resources", map[string]any{"resource": "staff"}).AssertOK().Structured[struct {
+		Resources []struct {
+			Reads []struct {
+				Name   string `json:"name"`
+				Label  string `json:"label"`
+				Search struct {
+					Columns []string `json:"columns"`
+				} `json:"search"`
+			} `json:"reads"`
+		} `json:"resources"`
+	}]()
+	if len(described.Resources) != 1 || len(described.Resources[0].Reads) != 1 {
+		t.Fatalf("the staff are described as %+v", described)
+	}
+	if read := described.Resources[0].Reads[0]; read.Name != "top-writers" || read.Label != "Top writers" || !slices.Equal(read.Search.Columns, []string{"name"}) {
+		t.Errorf("the lens is described as %+v", read)
+	}
+
+	type page struct {
+		Count   int `json:"count"`
+		Records []struct {
+			Key        string         `json:"key"`
+			Title      string         `json:"title"`
+			Attributes map[string]any `json:"attributes"`
+		} `json:"records"`
+	}
+	listed := mcp.Tool("list-records", map[string]any{"resource": "staff", "read": "top-writers"}).AssertOK().Structured[page]()
+	if listed.Count != 2 || len(listed.Records) != 2 || listed.Records[0].Key != fmt.Sprint(author.ID) || listed.Records[0].Title != author.Name || listed.Records[1].Key != fmt.Sprint(contributor.ID) {
+		t.Fatalf("the lens lists %+v", listed)
+	}
+	for name, shown := range map[string]bool{"posts_this_quarter_count": true, "posts_this_quarter_sum_fee": false, "api_token": false} {
+		if _, ok := listed.Records[0].Attributes[name]; ok != shown {
+			t.Errorf("an editor's client reads %v", listed.Records[0].Attributes)
+		}
+	}
+	mcp.Tool("list-records", map[string]any{"resource": "staff", "read": "worst-writers"}).AssertToolError("invalid")
+}

@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::form::{field_paths, find_field, number_value};
+use super::form::{FormState, field_paths, find_field, number_value};
 use super::*;
 use crate::action::InputField;
 use crate::schema::{Color, Status};
@@ -116,6 +116,35 @@ fn table_records_are_counted_by_the_total_or_else_on_the_page() {
         .assert_count_table_records(3);
     page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }], "next_cursor": null } }))
         .assert_count_table_records(1);
+}
+
+#[test]
+fn the_fields_of_a_related_records_layout_are_that_records() {
+    let components = json!([
+        { "component": "TextInput", "name": "title" },
+        {
+            "component": "Group",
+            "relationship": { "name": "user", "key": "id", "label": "Author" },
+            "children": [{ "component": "TextInput", "name": "name", "readOnly": true }],
+        },
+    ]);
+    let mut paths = Vec::new();
+    field_paths(&components, "", &mut paths);
+    assert_eq!(paths, ["title", "user", "user.name"]);
+    assert!(find_field(&components, "name").is_none());
+    assert_eq!(find_field(&components, "user.name").unwrap()["readOnly"], true);
+    let submitted = |record: Value| {
+        let state = FormState::new(&components, Operation::Edit, record.as_object());
+        Value::Object(state.submitted)
+    };
+    assert_eq!(
+        submitted(json!({ "title": "Rust", "user": { "id": 4, "name": "Ann" } })),
+        json!({ "title": "Rust", "user": { "id": 4, "name": "Ann" } })
+    );
+    assert_eq!(
+        submitted(json!({ "title": "Rust", "user": null })),
+        json!({ "title": "Rust", "user": { "name": "" } })
+    );
 }
 
 #[test]

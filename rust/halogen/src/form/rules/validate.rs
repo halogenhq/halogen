@@ -7,8 +7,14 @@ use crate::form::{Field, FieldAccess, FormSpec, Operation};
 
 impl FormSpec {
     #[cfg(test)]
-    pub(crate) fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
-        self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
+    pub(crate) fn rules<R: Into<Rule>>(
+        &self,
+        operation: Operation,
+        mut unique: impl FnMut(&'static str) -> R,
+    ) -> Rules {
+        self.extend_rules(Rules::new(), operation, &FieldStates::default(), |name| {
+            Some(unique(name))
+        })
     }
 
     // On edit it must ignore the record being edited, so that the record can keep its own value.
@@ -17,7 +23,7 @@ impl FormSpec {
         rules: Rules,
         operation: Operation,
         states: &FieldStates,
-        mut unique: impl FnMut(&'static str) -> R,
+        mut unique: impl FnMut(&'static str) -> Option<R>,
     ) -> Rules {
         self.fields()
             .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
@@ -33,10 +39,9 @@ impl FormSpec {
                 } else {
                     rules.each_value(name, field_rules.each.clone())
                 };
-                let rules = if field.is_unique() {
-                    rules.field(name, [field_rules.with_message(RuleKind::Unique, unique(name).into())])
-                } else {
-                    rules
+                let rules = match field.is_unique().then(|| unique(name)).flatten() {
+                    Some(unique) => rules.field(name, [field_rules.with_message(RuleKind::Unique, unique.into())]),
+                    None => rules,
                 };
                 if field.is_nullable() {
                     rules.nullable(name)
@@ -68,10 +73,10 @@ impl FormSpec {
         input: &mut Map<String, Value>,
         access: &FieldAccess,
         rules: Rules,
-        unique: impl FnMut(&'static str) -> R,
+        mut unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<()> {
         let mut errors = match self
-            .extend_rules(rules, operation, states, unique)
+            .extend_rules(rules, operation, states, |name| Some(unique(name)))
             .validate(input)
             .await
         {

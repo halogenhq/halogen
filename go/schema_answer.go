@@ -232,11 +232,7 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
 	})
 	parts := [][]bind.Entry{form}
-	infolists := []*bind.Infolist{view.resource.entries.infolist}
-	for _, list := range view.resource.everyList() {
-		infolists = append(infolists, list.list.Expansion)
-	}
-	for _, infolist := range infolists {
+	for _, infolist := range view.resource.infolists() {
 		if infolist != nil {
 			parts = append(parts, infolist.Entries)
 		}
@@ -255,6 +251,8 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 type schemaView struct {
 	viewer
 	resource *resource
+	// What a program's access keeps out, or nil.
+	without *bind.KeptOut
 }
 
 var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (*schemaAnswer, error) {
@@ -491,7 +489,7 @@ type schemaChanges struct {
 	// What the create page's URL fills its fields with.
 	Fill map[string]jsontext.Value `json:"fill,omitempty"`
 	Lock *formLock                 `json:"lock,omitzero"`
-	// The form that a guest reads on the View page.
+	// The form that a guest reads on the View page, or one whose related records' layouts follow the page's record.
 	Form     *formAnswer      `json:"form,omitzero"`
 	Infolist *schema.Infolist `json:"infolist,omitzero"`
 }
@@ -502,7 +500,6 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 		return schema.Resource{}, err
 	}
 	declared.Breadcrumbs = slices.Concat(changes.Crumbs, declared.Breadcrumbs)
-	declared.Form = bind.Fill(declared.Form, changes.Fill)
 	if changes.Infolist != nil {
 		declared.Infolist = changes.Infolist
 	}
@@ -512,6 +509,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	case changes.Form != nil:
 		declared.Form, err = changes.Form.form(a.declaration.schema.Form)
 	}
+	declared.Form = bind.Fill(declared.Form, changes.Fill)
 
 	return declared, err
 }
@@ -605,7 +603,7 @@ func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
 }
 
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
-	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r})
+	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r, r.keptOut(ctx)})
 }
 
 // The request's readers share what it returns, so they replace its slices and maps rather than write to them.

@@ -42,10 +42,10 @@ Each path below is relative to the module. Application code imports these public
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |
-| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the [HTTP API's client](../testing/http-api.md) |
+| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
-| `mcp` | The panel's MCP server, which `mcp.New` configures, and what each resource opens to AI clients through `mcp.NewAccess` or `mcp.NewReadAccess` |
+| `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures, and what each resource opens to AI clients through `mcp.NewAccess` or `mcp.NewReadAccess` |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New` creates the storage of saved list settings and the changes to them |

@@ -38,10 +38,11 @@ func childResource(ctx context.Context, children *bind.Children) (*resource, err
 		}
 	}
 
-	return nil, fmt.Errorf("halogen: the %s repeater's records have no resource in the panel, whose policy decides their writes", children.Relation.Name)
+	return nil, fmt.Errorf("halogen: the %s relationship's records have no resource in the panel, whose policy decides their writes", children.Relation.Name)
 }
 
-// loadChildren reads the related records of each has-many repeater of inputs into record's fields of the relationships.
+// loadChildren reads the related records that the repeaters and the layouts of inputs write into record's fields of the
+// relationships.
 func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock bool) error {
 	for _, input := range inputs {
 		children := input.Children
@@ -52,14 +53,12 @@ func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock boo
 		if err != nil {
 			return err
 		}
-		query := related.childrenOf(children, record)
-		if children.Position != nil {
-			query = query.OrderByDirection(children.Position.Column, db.Asc)
-		}
-		query = query.OrderByDirection(children.Key.Column, db.Asc)
+		query := inOrder(children, related.childrenOf(children, record))
 		// One record too many is the 413 of a list that holds too many items.
 		if most := input.Items.MaxItemsForProcessing; most > 0 {
 			query = query.Limit(most + 1)
+		} else if children.One() {
+			query = query.Limit(1)
 		}
 		if lock {
 			query = query.LockForUpdate()
@@ -79,8 +78,66 @@ func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock boo
 	return nil
 }
 
+// loadListedChildren is loadChildren for a list's records, in one query for each field. It caps no record's items, as
+// the load of a relationship doesn't.
+func loadListedChildren(ctx context.Context, inputs []bind.Input, records []any) error {
+	for _, input := range inputs {
+		children := input.Children
+		if children == nil || len(records) == 0 {
+			continue
+		}
+		related, err := childResource(ctx, children)
+		if err != nil {
+			return err
+		}
+		// A key that nothing holds is nil, which no child's foreign key equals.
+		keyOf := func(record any, field bind.Field) any {
+			if key := reflect.Indirect(reflect.ValueOf(record).Elem().FieldByIndex(field.Index)); key.IsValid() {
+				return key.Interface()
+			}
+
+			return nil
+		}
+		keys := make([]any, 0, len(records))
+		for _, record := range records {
+			if key := keyOf(record, children.Local); key != nil {
+				keys = append(keys, key)
+			}
+		}
+		found, err := inOrder(children, related.childRows(children).WhereIn(children.Foreign.Column, keys)).Get(ctx)
+		if err != nil {
+			return err
+		}
+		if err := loadListedChildren(ctx, children.Inputs, found); err != nil {
+			return err
+		}
+		held := map[string][]any{}
+		for _, child := range found {
+			key := fmt.Sprint(keyOf(child, children.Foreign))
+			held[key] = append(held[key], child)
+		}
+		for _, record := range records {
+			holdChildren(children, record, held[fmt.Sprint(keyOf(record, children.Local))])
+		}
+	}
+
+	return nil
+}
+
+func inOrder(children *bind.Children, query rows.Rows) rows.Rows {
+	if children.Position != nil {
+		query = query.OrderByDirection(children.Position.Column, db.Asc)
+	}
+
+	return query.OrderByDirection(children.Key.Column, db.Asc)
+}
+
+func (r *resource) childRows(children *bind.Children) rows.Rows {
+	return r.untrashed(r.model.Scoped(r.model.Query(), children.Relation.Scope))
+}
+
 func (r *resource) childrenOf(children *bind.Children, record any) rows.Rows {
-	query := r.untrashed(r.model.Scoped(r.model.Query(), children.Relation.Scope))
+	query := r.childRows(children)
 	key := reflect.ValueOf(record).Elem().FieldByIndex(children.Local.Index)
 	if key.Kind() == reflect.Pointer && key.IsNil() {
 		return query.WhereRaw("1 = 0")
@@ -91,6 +148,13 @@ func (r *resource) childrenOf(children *bind.Children, record any) rows.Rows {
 
 func holdChildren(children *bind.Children, record any, held []any) {
 	field := reflect.ValueOf(record).Elem().FieldByIndex(children.Relation.Index)
+	if children.One() {
+		field.SetZero()
+		if len(held) > 0 {
+			field.Set(reflect.ValueOf(held[0]))
+		}
+		return
+	}
 	records := reflect.MakeSlice(field.Type(), len(held), len(held))
 	for i, child := range held {
 		records.Index(i).Set(reflect.ValueOf(child).Elem())
@@ -101,6 +165,12 @@ func holdChildren(children *bind.Children, record any, held []any) {
 // heldChildren returns copies of the related records that record holds.
 func (r *resource) heldChildren(children *bind.Children, record any) []any {
 	records := reflect.ValueOf(record).Elem().FieldByIndex(children.Relation.Index)
+	if children.One() {
+		if records.IsNil() {
+			return nil
+		}
+		return []any{r.model.Copy(records.Interface())}
+	}
 	held := make([]any, records.Len())
 	for i := range held {
 		held[i] = r.model.Copy(records.Index(i).Addr().Interface())
@@ -121,20 +191,27 @@ func storedItems(children *bind.Children, record any) (jsontext.Value, error) {
 	return children.Items(encoded, false)
 }
 
-// The validated items that a save writes through a has-many repeater, whose values the scratch record holds.
+// The validated items that a save writes through a has-many repeater, or the one of a related record's layout, whose
+// values the scratch record holds.
 type childList struct {
 	input bind.Input
 	items []any
+	// What a belongs-to's record was, and whether writePreceding changed it.
+	old   jsontext.Value
+	wrote bool
 }
 
-// writeChildren writes the items of the has-many repeaters as the related records of record, once it is written
-// itself, and returns a change for each repeater whose records changed.
+// writeChildren writes the items of the has-many repeaters, and the record of each has-one's layout, as the related
+// records of record, once it is written itself, and returns a change for each field whose records changed, those of
+// writePreceding among them.
 func (r *resource) writeChildren(ctx context.Context, record any, written written, created bool) ([]FieldChange, error) {
 	var changes []FieldChange
 	for _, list := range written.children {
 		children, old := list.input.Children, jsontext.Value("null")
 		held := reflect.ValueOf(record).Elem().FieldByIndex(children.Relation.Index)
-		if created {
+		if children.Precedes() {
+			old = list.old
+		} else if created {
 			held.SetZero()
 		} else {
 			if held.IsNil() {
@@ -147,8 +224,14 @@ func (r *resource) writeChildren(ctx context.Context, record any, written writte
 				return nil, err
 			}
 		}
-		values := written.scratch.Elem().FieldByIndex(children.Relation.Index)
-		wrote, err := writeItems(ctx, children.Relation.Name, children, record, list.items, values)
+		wrote, err := list.wrote, error(nil)
+		switch {
+		case children.Precedes():
+		case children.One():
+			_, wrote, err = writeRelated(ctx, list, record, written)
+		default:
+			wrote, err = writeItems(ctx, children.Relation.Name, children, record, list.items, written.scratch.Elem().FieldByIndex(children.Relation.Index))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -299,12 +382,11 @@ func (r *resource) createChild(ctx context.Context, children *bind.Children, par
 	for _, value := range values {
 		fields.FieldByIndex(value.field.Index).Set(value.value)
 	}
-	key := reflect.ValueOf(parent).Elem().FieldByIndex(children.Local.Index)
-	if key.Kind() == reflect.Pointer && !key.IsNil() {
-		key = key.Elem()
-	}
-	if err := setField(fields.FieldByIndex(children.Foreign.Index), key.Interface()); err != nil {
-		return nil, fmt.Errorf("halogen: the %s repeater's foreign key: %w", children.Relation.Name, err)
+	if !children.Precedes() {
+		key := reflect.ValueOf(parent).Elem().FieldByIndex(children.Local.Index)
+		if err := setField(fields.FieldByIndex(children.Foreign.Index), heldKey(key)); err != nil {
+			return nil, fmt.Errorf("halogen: the %s relationship's foreign key: %w", children.Relation.Name, err)
+		}
 	}
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		if err := setField(fields.FieldByIndex(r.ownerField.Index), tenant.Key); err != nil {

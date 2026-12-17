@@ -30,7 +30,6 @@ import {
     type ListFieldProps,
     ListItem,
     useItem,
-    useItemContext,
     useItemKeys,
 } from '@/components/fields/item-list';
 import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
@@ -39,6 +38,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormSelector } from '@/hooks/use-form-store';
+import { useItemContext } from '@/hooks/use-item-context';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 

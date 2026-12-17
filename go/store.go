@@ -142,7 +142,8 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 func (r *resource) storeProblems() []error {
 	store := r.records
 	deleting, acting := false, false
-	var undoing, atomic []string
+	undoing := false
+	var atomic []string
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placeToolbar} {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
 			switch action.Builtin {
@@ -152,9 +153,7 @@ func (r *resource) storeProblems() []error {
 			default:
 				acting = true
 			}
-			if action.Undoable && !slices.Contains(undoing, action.Schema.Name) {
-				undoing = append(undoing, action.Schema.Name)
-			}
+			undoing = undoing || action.Undoable
 			if action.Atomic && !slices.Contains(atomic, action.Schema.Name) {
 				atomic = append(atomic, action.Schema.Name)
 			}
@@ -172,6 +171,7 @@ func (r *resource) storeProblems() []error {
 		{deleting, store.find != nil, "a delete action", "Find", "", "StoreFinder"},
 		{deleting, store.delete != nil, "a delete action", "Delete", "", "StoreDeleter"},
 		{acting, store.find != nil, "a record action", "Find", "", "StoreFinder"},
+		{undoing, store.update != nil, "an Undoable action", "Update", "", "StoreUpdater"},
 	}
 	var problems []error
 	seen := map[string]bool{}
@@ -189,12 +189,11 @@ func (r *resource) storeProblems() []error {
 		}
 	}
 	for _, input := range r.inputs {
-		if input.Children != nil {
+		if editsRelated(input) {
+			problems = append(problems, fmt.Errorf("its store writes the record alone, not the record of its form's %s relationship: edit that record in its own resource", input.Field.Column))
+		} else if input.Children != nil {
 			problems = append(problems, fmt.Errorf("its store writes the record alone, not the related records of its %s repeater: repeat a list of the record's own with NewRepeater, whose items the store saves", input.Field.Column))
 		}
-	}
-	for _, name := range undoing {
-		problems = append(problems, fmt.Errorf("its store's records have no model's table, whose row its %s action reads to undo its run: remove its Undoable", name))
 	}
 	for _, name := range atomic {
 		problems = append(problems, fmt.Errorf("its store has no transaction, which its %s bulk action's Atomic writes every record or none in: remove its Atomic", name))

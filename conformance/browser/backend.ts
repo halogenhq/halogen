@@ -20,9 +20,8 @@ const backends = {
         // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
         catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang/halogen', import.meta.url)),
-        // P55's MCP server comes to Go with T70.50, and T70.55 empties this list. A pattern reads the project, the file,
-        // the run's E2E_TAG and then the title.
-        missing: [/^\S+ mcp\.spec\.ts /],
+        // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
+        missing: [] as RegExp[],
     },
 };
 

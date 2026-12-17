@@ -461,7 +461,7 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
 - **Fields are what the panel shows that user:** lists carry the table's projection and reads the View page's (D11), narrowed by `visible_for` (P27). `PasswordHash` and `Encrypted<T>` values, hidden fields and undeclared columns never leave the server, and `.without_fields([Post::fee])` keeps a field that the user may see away from AI clients.
 - **Destructive work is confirmed by the user:** a delete, and an action that requires confirmation or is marked destructive, answers `input_required` with a form elicitation that names what will change, its state signed and bound to the user (MCP's multi-round-trip requests). A client without form elicitation gets a URL elicitation to the panel's own confirmation modal (P8 T8.11's deep links); a client with neither is refused. A consent or a token's scope is not a confirmation.
 - **Annotations tell the truth:** `readOnlyHint`, `destructiveHint` and `idempotentHint` per tool, and `openWorldHint: false`, since a tool never reaches outside the application.
-- **Rate limits:** per credential and per user, after authentication, and per address before it, through the framework's limiter; MCP's tools page requires them.
+- **Rate limits:** per user across their credentials, after authentication, and per address before it, through the framework's limiter; MCP's tools page requires them.
 - **Every write keeps its origin:** write events carry the origin (the panel, an MCP token or OAuth client, or the panel's assistant), and the activity log shows it, such as "Minh Nguyen via Claude" (P53). Creating a token, a consent, a step-up and a revocation are security events (P46 T46.4).
 - **Record content is data, never instructions:**
   - a result carries `structuredContent` and a text block that marks record values as untrusted data from the application;
@@ -470,7 +470,7 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
   - no tool runs SQL, code or a URL that the model supplies;
   - state between calls is a signed handle bound to the user, never a credential.
 
-The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
+The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05, and on 2026-12-17 that the limits count per user, where each credential had a count as well: an OAuth client that a team shares had one budget for all of them. The 120 calls a minute stay. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
 
 ### D50: Generative UI is Halogen's schema, emitted by the model
 

@@ -74,12 +74,12 @@ test('an editor’s client publishes a post in review once he confirms it', asyn
     const listed = await callTool(request, token, 'list-records', {
         arguments: { resource: 'posts', read: 'needs_review', per_page: 5 },
     });
-    expect(listed.isError).toBe(false);
+    expect(listed.isError ?? false).toBe(false);
     const [post] = listed.structuredContent.records;
     expect(post).toBeDefined();
     expect(post.title).toBe(title);
     const read = await callTool(request, token, 'get-record', { arguments: { resource: 'posts', key: post.key } });
-    expect(read.isError).toBe(false);
+    expect(read.isError ?? false).toBe(false);
     const args = { resource: 'posts', action: 'publish', keys: [post.key], version: read.structuredContent.version };
 
     // Publishing asks Minh first, in a form that names the post, and runs once he accepts.
@@ -91,7 +91,7 @@ test('an editor’s client publishes a post in review once he confirms it', asyn
         inputResponses: { confirm: { action: 'accept', content: { confirm: true } } },
         requestState: asked.requestState,
     });
-    expect(published.isError).toBe(false);
+    expect(published.isError ?? false).toBe(false);
     expect(published.structuredContent.outcomes).toEqual([
         expect.objectContaining({ key: post.key, outcome: 'succeeded' }),
     ]);

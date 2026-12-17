@@ -15,6 +15,10 @@ import (
 func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.ResourcesView) error {
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		form, err := answerForm(r, pg.resource)
+		if err != nil {
+			return schemaChanges{}, err
+		}
+		form.Access, err = pg.resource.onRecord(r, form.Access, record)
 		return schemaChanges{Form: &form}, err
 	})
 	attributes, err := pg.resource.attributes(r, record)

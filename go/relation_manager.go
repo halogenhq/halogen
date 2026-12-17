@@ -604,9 +604,6 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path))
 		}
 	}
-	if len(form.StepHooks) > 0 {
-		problems = append(problems, fmt.Errorf("its JoinRowForm runs a step's AfterValidation, which the attach modal doesn't send: remove it"))
-	}
 	if problem := bind.FormActionsProblem(form.Actions, "its JoinRowForm"); problem != nil {
 		problems = append(problems, problem)
 	}

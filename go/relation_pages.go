@@ -661,12 +661,11 @@ func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, re
 	if answer := mp.asked(r, action); answer != nil {
 		return answer
 	}
-	input, err := mp.prepare(r, action)
-	if err != nil {
+	if err := mp.throttleRun(r, action, key); err != nil {
 		return web.Fail(err)
 	}
-	slug := mp.resource.Labels().Slug
-	if err := mp.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
+	input, err := mp.prepare(r, action)
+	if err != nil {
 		return web.Fail(err)
 	}
 	if isQueued(action) {
@@ -684,7 +683,7 @@ func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, re
 		if err != nil {
 			return err
 		}
-		return before.dispatch(r, current, slug, key, action.Schema.Name, "")
+		return before.dispatch(r, current, mp.resource.Labels().Slug, key, action.Schema.Name, "")
 	})
 	if err != nil {
 		return mp.actionFailed(r, err)

@@ -180,6 +180,28 @@ the tags select chooses several records, whose EditOptionForm can't tell which t
 the category_id select's CreateOptionFormWith builds a form of models.Product, but the select chooses records of models.Category: take a *Category
 ```
 
+### A layout that can't edit its related record
+
+```text
+halogen: the admin panel's orders resource: its form edits the customer relationship's record and writes its foreign key customer_id too, which would relate another record: keep the layout or the field
+```
+
+A [layout over a related record](../layouts/section-and-fieldset.md#groupbelongs_to) is the one field of its form that relates the record. Remove the select or the hidden field of the foreign key, or choose an existing record with that select and drop the layout. Two layouts over one relationship fail too:
+
+```text
+halogen: the admin panel's orders resource: its form edits the customer relationship's record in two layouts: put its fields in one
+```
+
+```text
+halogen: the admin panel's coupons resource: its form edits the customer relationship's record, but the one modal of a simple resource can't follow each record's policy: give the resource its own create and edit pages, or edit the record in its own resource
+```
+
+Drop `Simple` from the resource, or edit the customers in theirs. The same goes for a relation manager's form, whose modal can't follow a policy either. A repeater's items and the fields of another related record hold no such layout, and a relationship of another kind is refused with the place that edits its records:
+
+```text
+a group edits the items relationship, a has_many, but a layout edits the record of a has_one or a belongs_to: edit this one in its own resource
+```
+
 ### An action's select of a model without a resource
 
 ```text
@@ -256,7 +278,7 @@ A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record
 
 ### A record page's form that sends no state
 
-A record page answers its show, its save and its fields' options, with no route for form state or form actions. So its form can't have a field's `AfterStateUpdated` or a server form action, whether the page has a `SubmitFunc` or not:
+A record page answers its show, its save and its fields' options, with no route for form state or form actions. So its form can't have a field's `AfterStateUpdated`, a step's `AfterValidation` or a server form action, whether the page has a `SubmitFunc` or not:
 
 ```text
 halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state

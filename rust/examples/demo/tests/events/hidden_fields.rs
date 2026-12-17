@@ -3,17 +3,19 @@
 //! resources are these tests'.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
-use app::models::{Meetup, MeetupPolicy, PostPolicy, Role, Speaker, User};
+use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, User, Venue};
 use halogen::action::Actions;
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
-use halogen::form::{Form, Repeater, TextInput};
+use halogen::form::{Form, Group, Repeater, TextInput};
 use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, Lens, Panel};
+use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel, PanelColumn};
 use laravel::auth::Access;
+use laravel::db::Builder;
 use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
@@ -174,7 +176,8 @@ impl JsonSchema for Evening {
     }
 }
 
-/// Its record has no View page entries, so a program reads the form's fields, and it keeps the level from everyone.
+/// Its record has no View page entries, so a program reads the form's fields, and an agent reads no reserved seats. The
+/// list shows the kind to the admins alone.
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "bookings")]
 impl halogen::ResourceHooks for BookingResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
@@ -193,7 +196,12 @@ impl halogen::ResourceHooks for BookingResource {
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((TextColumn::new(Meetup::title),))
+        table.columns((
+            TextColumn::new(Meetup::title),
+            TextColumn::new(Meetup::kind)
+                .labels(MeetupKind::options())
+                .visible_for(PostPolicy::view_fee),
+        ))
     }
 
     fn api() -> ApiAccess<Self> {
@@ -236,6 +244,69 @@ impl halogen::ResourceHooks for TeaserResource {
     }
 }
 
+/// Its form edits the meetup's venue, whose phone number the admins alone see.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "gatherings")]
+impl halogen::ResourceHooks for GatheringResource {
+    fn query(query: Builder<Meetup>, _user: Option<&User>, _: &()) -> Builder<Meetup> {
+        query.with(Meetup::venue)
+    }
+
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            Group::belongs_to(Meetup::venue).schema(|venue: Form<Venue>| {
+                venue.components((
+                    TextInput::new(Venue::name).required(),
+                    TextInput::new(Venue::address).required(),
+                    TextInput::new(Venue::city).required(),
+                    TextInput::new(Venue::country_code).required(),
+                    TextInput::new(Venue::capacity).required(),
+                    TextInput::new(Venue::phone).visible_for(PostPolicy::view_fee),
+                ))
+            }),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().representation::<Gathering>()
+    }
+
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+    }
+}
+
+#[derive(Serialize)]
+struct Gathering {
+    id: i64,
+    title: String,
+    venue: Option<Venue>,
+}
+
+impl From<&Meetup> for Gathering {
+    fn from(meetup: &Meetup) -> Self {
+        Self {
+            id: meetup.id,
+            title: meetup.title.clone(),
+            venue: meetup.venue.as_ref().cloned(),
+        }
+    }
+}
+
+impl JsonSchema for Gathering {
+    fn schema_name() -> Cow<'static, str> {
+        "Gathering".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "object" })
+    }
+}
+
 fn serving(panel: Panel<User>) -> Application {
     app::testing::configure()
         .with_providers(|providers| {
@@ -254,12 +325,30 @@ fn with_evenings() -> Application {
     serving(app::admin::panel().resource::<EveningResource>())
 }
 
+/// With a plugin's column on the resource.
+fn with_extended_evenings() -> Application {
+    serving(app::admin::panel().resource::<EveningResource>().resources_with(
+        |resource, additions| match resource.slug() {
+            "evenings" => additions.add_column(PanelColumn::new("attendees", attendees).label("Attendees")),
+            _ => additions,
+        },
+    ))
+}
+
+async fn attendees(_slug: &str, keys: &[String], _user: Option<&User>) -> laravel::Result<BTreeMap<String, Value>> {
+    Ok(keys.iter().map(|key| (key.clone(), json!(40))).collect())
+}
+
 fn with_bookings() -> Application {
     serving(app::admin::panel().resource::<BookingResource>())
 }
 
 fn with_teasers() -> Application {
     serving(app::admin::panel().resource::<TeaserResource>())
+}
+
+fn with_gatherings() -> Application {
+    serving(app::admin::panel().resource::<GatheringResource>())
 }
 
 /// Lan Phan gives the keynote, and Marco Rossi a talk.
@@ -418,6 +507,17 @@ async fn a_program_reads_no_speakers_email_that_its_users_view_page_hides(app: A
 async fn a_representation_leaves_out_what_each_part_of_the_panel_hides_from_its_user(
     app: Application,
 ) -> laravel::Result<()> {
+    evenings_hold_what_each_role_sees(&app).await
+}
+
+#[laravel::test(app = with_extended_evenings)]
+async fn a_representation_of_a_resource_that_a_plugin_extends_leaves_out_as_much(
+    app: Application,
+) -> laravel::Result<()> {
+    evenings_hold_what_each_role_sees(&app).await
+}
+
+async fn evenings_hold_what_each_role_sees(app: &Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let evening = line_up().await?;
     let private = ["price", "capacity", "reserved_seats", "keywords"];
@@ -508,6 +608,41 @@ async fn a_program_reads_no_field_that_the_form_hides_from_its_user(app: Applica
     Ok(())
 }
 
+#[laravel::test(app = with_bookings)]
+async fn a_column_for_some_users_alone_is_described_and_labelled_as_any_other(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut booking = line_up().await?;
+    booking.update().kind(MeetupKind::Workshop).await?;
+    for (role, kind) in [
+        (Role::Admin, json!({ "value": "workshop", "label": "Workshop" })),
+        (Role::Editor, Value::Null),
+    ] {
+        let reader = staff(role).await?;
+        // One document describes the resource to every script.
+        let described = app.halogen().tenant(&forge).api(&reader).openapi().await;
+        described.assert_ok();
+        let row = &described.json()["components"]["schemas"]["bookings.row"]["properties"];
+        assert!(row["title"].is_object() && row["kind"].is_object(), "{row}");
+
+        let listed = app
+            .halogen()
+            .tenant(&forge)
+            .mcp(&reader)
+            .tool(Tool::ListRecords, json!({ "resource": "bookings" }))
+            .await;
+        listed.assert_ok();
+        let (records, key) = (&listed.structured()["records"], booking.id.to_string());
+        let record = records
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|record| record["key"] == key);
+        let record = record.expect("the booking is on the page");
+        assert_eq!(record["attributes"]["kind"], kind, "{role:?} reads {record}");
+    }
+    Ok(())
+}
+
 #[laravel::test(app = with_teasers)]
 async fn a_program_reads_no_column_that_an_entry_masks(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -537,6 +672,109 @@ async fn a_program_reads_no_column_that_an_entry_masks(app: Application) -> lara
                 "{role:?} reads {sent}"
             );
         }
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_gatherings)]
+async fn every_way_out_hides_a_field_of_the_related_record_that_a_layout_edits(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let venue = Venue::factory().create().await?;
+    let mut gathering = line_up().await?;
+    gathering.update().venue_id(Some(venue.id)).await?;
+    let opened = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<GatheringResource>(gathering.id)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen()
+        .resource::<GatheringResource>();
+    let phone = "+84 24 3936 0000";
+    let moved = FormData::new()
+        .set(Venue::id, venue.id)
+        .set(Venue::name, "The Old Barn")
+        .set(Venue::address, &venue.address)
+        .set(Venue::city, &venue.city)
+        .set(Venue::country_code, &venue.country_code)
+        .set(Venue::capacity, venue.capacity)
+        .set(Venue::phone, Some(phone.to_owned()));
+    app.halogen()
+        .tenant(&forge)
+        .update::<GatheringResource>(gathering.id, opened.submitted().set_related(Meetup::venue, moved))
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+
+    for (role, is_shown) in [(Role::Admin, true), (Role::Editor, false)] {
+        let reader = staff(role).await?;
+        let view = app
+            .halogen()
+            .tenant(&forge)
+            .show::<GatheringResource>(gathering.id)
+            .acting_as_past_challenge(&reader)
+            .await
+            .assert_halogen();
+        let timeline = view.reload_only(&["activity"]).await;
+        let changes = timeline
+            .prop("activity.data.0.changes")
+            .expect("the changes of the save");
+        let changed: Vec<&Value> = changes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|change| &change["field"])
+            .collect();
+        assert!(changed.contains(&&json!("venue.name")), "{role:?} sees {changed:?}");
+        assert_eq!(
+            changed.contains(&&json!("venue.phone")),
+            is_shown,
+            "{role:?} sees {changed:?}"
+        );
+
+        let api = app.halogen().tenant(&forge).api(&reader);
+        let over_http = api.get::<GatheringResource>(gathering.id).await;
+        over_http.assert_ok();
+        let listed = api.request(Method::GET, "/gatherings").await;
+        listed.assert_ok();
+        let page: Value = listed.json();
+        let of_the_list = page["data"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|listed| listed["id"] == gathering.id);
+        let over_mcp = app
+            .halogen()
+            .tenant(&forge)
+            .mcp(&reader)
+            .tool(
+                Tool::GetRecord,
+                json!({ "resource": "gatherings", "key": gathering.id }),
+            )
+            .await;
+        over_mcp.assert_ok();
+        for (place, venue) in [
+            ("the View page", view.prop("record.venue").cloned().unwrap_or_default()),
+            ("the HTTP API's record", over_http.json()["venue"].clone()),
+            (
+                "the HTTP API's list",
+                of_the_list.expect("the gathering is on the page")["venue"].clone(),
+            ),
+            ("the MCP server", over_mcp.structured()["attributes"]["venue"].clone()),
+        ] {
+            assert_eq!(venue["name"], "The Old Barn", "{place} gives {role:?} {venue}");
+            assert_eq!(venue.get("phone").is_some(), is_shown, "{place} gives {role:?} {venue}");
+        }
+        assert_eq!(
+            timeline
+                .prop("activity")
+                .is_some_and(|log| log.to_string().contains(phone)),
+            is_shown,
+            "the timeline of {role:?}"
+        );
     }
     Ok(())
 }

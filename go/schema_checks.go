@@ -337,7 +337,11 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
 		}
 		for _, children := range unrelatedChildren(part.inputs, p.hasResourceOf) {
-			problems = append(problems, fmt.Errorf("halogen: %s: its %s repeater writes the records of %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, children.Relation.Related))
+			what := "repeater writes the records of"
+			if children.One() {
+				what = "relationship's layout writes a record of"
+			}
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s %s %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, what, children.Relation.Related))
 		}
 		for _, field := range unrelatedSelects(part.inputs, p.hasResourceOf) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))

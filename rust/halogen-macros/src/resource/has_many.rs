@@ -5,9 +5,11 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, LitStr};
 
-use crate::columns::{chain_root, is_has_many};
+use crate::columns::{RelatedKind, chain_root, is_has_many, related_layout, writes_related};
 
+// A has-many repeater, or a layout over the one record of a relation, whose fields are written the same way.
 pub(super) struct HasManyRepeater {
+    pub(super) layout: Option<RelatedKind>,
     pub(super) relation: Ident,
     pub(super) parent: Option<syn::Path>,
     pub(super) related: Option<syn::Path>,
@@ -33,6 +35,11 @@ pub(super) struct HasManyFinder<'a> {
 }
 
 impl HasManyFinder<'_> {
+    // Only the form's own layouts edit a related record: the form fails the boot with one in its items.
+    fn repeats(&self, call: &ExprCall) -> bool {
+        is_has_many(call) || (!self.nested && related_layout(call).is_some())
+    }
+
     fn add(&mut self, root: &ExprCall, chain: Option<&ExprMethodCall>) {
         let Some((parent, relation)) = split_path(root.args.first()).filter(|(parent, _)| {
             self.model
@@ -89,6 +96,7 @@ impl HasManyFinder<'_> {
         }
         if !self.found.iter().any(|known| known.relation == relation) {
             self.found.push(HasManyRepeater {
+                layout: related_layout(root),
                 relation,
                 parent: self.nested.then_some(parent),
                 related,
@@ -103,13 +111,13 @@ impl HasManyFinder<'_> {
 impl<'ast> Visit<'ast> for HasManyFinder<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
         match chain_root(call) {
-            Some(root) if is_has_many(root) => self.add(root, Some(call)),
+            Some(root) if self.repeats(root) => self.add(root, Some(call)),
             _ => visit::visit_expr_method_call(self, call),
         }
     }
 
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        if is_has_many(call) {
+        if self.repeats(call) {
             self.add(call, None);
         } else {
             visit::visit_expr_call(self, call);
@@ -126,7 +134,7 @@ pub(super) struct ItemColumns {
 
 impl<'ast> Visit<'ast> for ItemColumns {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        if is_has_many(call) {
+        if writes_related(call) {
             return;
         }
         if let Some((model, column)) = split_path(call.args.first()) {
@@ -137,7 +145,7 @@ impl<'ast> Visit<'ast> for ItemColumns {
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        if !chain_root(call).is_some_and(is_has_many) {
+        if !chain_root(call).is_some_and(writes_related) {
             visit::visit_expr_method_call(self, call);
         }
     }
@@ -203,12 +211,17 @@ impl<'a> Node<'a> {
             .collect()
     }
 
-    // The field must be a `HasMany`: a `#[belongs_to]` or `#[has_one]` relation's method returns the same query.
-    fn is_has_many(&self) -> TokenStream {
+    // Every relation's method returns the same query, so the model's field tells which one it is.
+    fn relates(&self) -> TokenStream {
         let (parent, relation) = (&self.parent, &self.repeater.relation);
+        let kind = match self.repeater.layout {
+            None => quote!(HasMany),
+            Some(RelatedKind::BelongsTo) => quote!(BelongsTo),
+            Some(RelatedKind::HasOne) => quote!(HasOne),
+        };
         quote_spanned!(relation.span()=>
             const _: fn(&#parent) = |model| {
-                let _: &::laravel::model::HasMany<_> = &model.#relation;
+                let _: &::laravel::model::#kind<_> = &model.#relation;
             };
         )
     }
@@ -229,15 +242,18 @@ impl<'a> Node<'a> {
             |related| quote!(#related).to_string().replace(' ', ""),
         );
         let path = &self.path;
+        let holder = match repeater.layout {
+            None => format!("the `{}` repeater's items", path.value()),
+            Some(_) => format!("the `{}` relation's record", path.value()),
+        };
         quote! {
             if let ::core::option::Option::Some(field) = form.has_many(#path) {
                 let columns: &[&str] = &[#columns];
                 for item in field.fields().iter().filter(|item| !columns.contains(*item)) {
                     problems.push(::std::format!(
-                        "{} can't save the `{item}` field of the `{}` repeater's items: write its column as `{}::{item}` \
-                         in the repeater's `schema`",
+                        "{} can't save the `{item}` field of {}: write its column as `{}::{item}` in its `schema`",
                         ::core::stringify!(#resource),
-                        #path,
+                        #holder,
                         #related,
                     ));
                 }
@@ -272,29 +288,68 @@ impl<'a> Node<'a> {
             relation
         });
         let nested = self.nested.iter().map(Node::fact);
+        let writes = quote! {
+            |query, item| ::std::boxed::Box::pin(async move {
+                let #builder_mut create = ::halogen::macro_support::tenant_create(query)?;
+                #create_setters
+                item.finish()?;
+                create.await
+            }),
+            |child, item| ::std::boxed::Box::pin(async move {
+                let #builder_mut update = child.update();
+                #update_setters
+                item.finish()?;
+                update.await?;
+                ::core::result::Result::<(), ::laravel::Error>::Ok(())
+            }),
+            |child| ::std::boxed::Box::pin(child.delete())
+        };
+        let unique = self.unique_rules();
+        let fact = match (repeater.layout, &repeater.related) {
+            (Some(RelatedKind::BelongsTo), Some(related)) => quote! {
+                ::halogen::macro_support::ChildFact::belongs_to(
+                    #name,
+                    #relation,
+                    || #related::query(),
+                    #writes,
+                    #unique,
+                )
+            },
+            (Some(_), _) => quote! {
+                ::halogen::macro_support::ChildFact::new(#path, #name, #relation, #writes).has_one(#unique)
+            },
+            (None, _) => quote!(::halogen::macro_support::ChildFact::new(#path, #name, #relation, #writes)),
+        };
+        quote!(#fact.nested(::std::vec![#(#nested),*]))
+    }
+
+    fn unique_rules(&self) -> TokenStream {
+        let columns = self.repeater.related.iter().flat_map(|related| {
+            self.repeater.columns.iter().map(move |column| {
+                quote_spanned!(column.span()=>
+                    if column == ::laravel::model::Column::name(&#related::#column) {
+                        return (&Lookup(#related::#column)).rule();
+                    }
+                )
+            })
+        });
         quote! {
-            ::halogen::macro_support::ChildFact::new(
-                #path,
-                #name,
-                #relation,
-                |query, item| ::std::boxed::Box::pin(async move {
-                    let #builder_mut create = query.create();
-                    #create_setters
-                    item.finish()?;
-                    create.await
-                }),
-                |child, item| ::std::boxed::Box::pin(async move {
-                    let #builder_mut update = child.update();
-                    #update_setters
-                    item.finish()?;
-                    update.await?;
-                    ::core::result::Result::<(), ::laravel::Error>::Ok(())
-                }),
-                |child| ::std::boxed::Box::pin(child.delete()),
-            )
-            .nested(::std::vec![#(#nested),*])
+            |column| {
+                let _ = column;
+                #(#columns)*
+                ::core::option::Option::None
+            }
         }
     }
+}
+
+// The `#[belongs_to]` relations whose records the form's layouts edit, which a save writes before the form's record.
+pub(super) fn preceding(repeaters: &[HasManyRepeater]) -> Vec<Ident> {
+    repeaters
+        .iter()
+        .filter(|repeater| repeater.layout == Some(RelatedKind::BelongsTo) && repeater.related.is_some())
+        .map(|repeater| repeater.relation.clone())
+        .collect()
 }
 
 pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeater]) -> HasManyCode {
@@ -310,7 +365,7 @@ pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[Has
         };
     }
     let all: Vec<&Node> = roots.iter().flat_map(Node::all).collect();
-    let is_has_many = all.iter().map(|node| node.is_has_many());
+    let relates = all.iter().map(|node| node.relates());
     let column_checks = all.iter().map(|node| node.column_check(resource));
     let hook_checks = roots.iter().map(|root| {
         let name = &root.name;
@@ -321,7 +376,7 @@ pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[Has
         }
     });
     let items = quote! {
-        #(#is_has_many)*
+        #(#relates)*
 
         fn related_type<P, N: 'static>(_: fn(&P) -> ::laravel::db::Builder<N>) -> ::core::any::TypeId {
             ::core::any::TypeId::of::<N>()
@@ -333,6 +388,16 @@ pub(super) fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[Has
             column: ::laravel::model::Column<N, T>,
         ) -> ::core::option::Option<T::Input> {
             item.take::<T>(column.name())
+        }
+
+        /// The record that the save created for the form's layout over a `#[belongs_to]` relation.
+        #[allow(dead_code)]
+        fn take_related<N: ::core::marker::Send + ::core::marker::Sync + 'static>(
+            form: &mut ::halogen::macro_support::FormInput,
+            name: &str,
+            _: fn(&ResourceModel) -> ::laravel::db::Builder<N>,
+        ) -> ::laravel::Result<::core::option::Option<N>> {
+            form.take_related::<N>(name)
         }
 
         /// An item's position, as the type of the order column.
@@ -405,6 +470,65 @@ mod tests {
             talks.order_column.as_ref().map(ToString::to_string).as_deref(),
             Some("position")
         );
+    }
+
+    #[test]
+    fn a_layout_over_a_related_record_is_the_forms_own_and_binds_the_records_columns() {
+        let form: syn::ImplItemFn = syn::parse_quote! {
+            fn form(form: Form<Order>) -> Form<Order> {
+                form.components((
+                    Group::belongs_to(Order::customer)
+                        .label("Buyer")
+                        .schema(|customer: Form<Customer>| {
+                            customer.components((
+                                TextInput::new(Customer::email).unique(),
+                                Repeater::has_many(Customer::addresses)
+                                    .schema(|address: Form<Address>| address.components((TextInput::new(Address::city),))),
+                            ))
+                        })
+                        .visible_when(field(Order::status).eq("open"))
+                        .columns(2),
+                    layouts::Fieldset::has_one(Order::invoice)
+                        .schema(|invoice| invoice.components((TextInput::new(Invoice::number),))),
+                ))
+            }
+        };
+        let found = has_many_repeaters(&syn::parse_quote!(Order), &form);
+        let [customer, invoice] = &found[..] else {
+            panic!("found {} layouts", found.len());
+        };
+        assert_eq!(customer.layout, Some(RelatedKind::BelongsTo));
+        assert_eq!(customer.columns, ["email"]);
+        assert_eq!(customer.nested.len(), 1);
+        assert!(
+            customer
+                .related
+                .as_ref()
+                .is_some_and(|related| related.is_ident("Customer"))
+        );
+        assert_eq!(invoice.layout, Some(RelatedKind::HasOne));
+        assert_eq!(invoice.columns, ["number"]);
+        assert_eq!(preceding(&found), ["customer"]);
+        let own = crate::columns::bound_columns(&syn::parse_quote!(Order), &form);
+        assert!(own.columns.is_empty(), "the order's columns are {:?}", own.columns);
+    }
+
+    #[test]
+    fn a_layout_over_a_related_record_in_the_items_is_left_to_the_boot() {
+        let form: syn::ImplItemFn = syn::parse_quote! {
+            fn form(form: Form<Meetup>) -> Form<Meetup> {
+                form.components((Repeater::has_many(Meetup::agenda_items).schema(|item| {
+                    item.components((
+                        TextInput::new(AgendaItem::title),
+                        Group::belongs_to(AgendaItem::speaker)
+                            .schema(|speaker| speaker.components((TextInput::new(Speaker::name),))),
+                    ))
+                }),))
+            }
+        };
+        let agenda = &repeaters(form)[0];
+        assert!(agenda.nested.is_empty());
+        assert_eq!(agenda.columns, ["title"]);
     }
 
     #[test]

@@ -31,3 +31,31 @@ func TestReplicateLeavesItsExcludedColumnsOutOfTheCopy(t *testing.T) {
 		t.Errorf("a mutation of another model binds with %v", err)
 	}
 }
+
+func TestAnActionSaysWhetherItDestroys(t *testing.T) {
+	for _, builtin := range []bind.Builtin{bind.BuiltinDelete, bind.BuiltinForceDelete, bind.BuiltinDetach, bind.BuiltinDissociate} {
+		for _, kind := range []bind.ActionKind{bind.ActionRecord, bind.ActionBulk} {
+			if !bind.NewBuiltinAction(builtin, kind).Destructive {
+				t.Errorf("the built-in %s destroys nothing", builtin)
+			}
+		}
+	}
+	if bind.NewBuiltinAction(bind.BuiltinReplicate, bind.ActionRecord).Destructive {
+		t.Error("the built-in replicate destroys what it copies")
+	}
+
+	archive, err := newDefinition[note, struct{}]().Destructive().bind("archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !archive.Destructive || archive.Schema.RequiresConfirmation {
+		t.Errorf("Destructive binds as %t, and asks in the panel: %t", archive.Destructive, archive.Schema.RequiresConfirmation)
+	}
+	publish, err := newDefinition[note, struct{}]().RequiresConfirmation().bind("publish")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if publish.Destructive {
+		t.Error("an action that only asks first destroys something")
+	}
+}

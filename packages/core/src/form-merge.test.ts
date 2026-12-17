@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FieldComponent } from './components';
+import type { FieldComponent, FormField } from './components';
 import type { FieldBase } from './contract.gen';
 import { keepEdits, keepLater, mergeConflict, mergeSaved } from './form-merge';
 import { initialValues } from './form-values';
@@ -9,6 +9,39 @@ const base: FieldBase = { name: 'field', label: 'Field', required: false };
 function field(component: FieldComponent['component'], props: Partial<FieldComponent> = {}): FieldComponent {
     return { ...base, ...props, component } as FieldComponent;
 }
+
+describe("a related record's layout", () => {
+    const customer: FormField = {
+        component: 'RelatedRecord',
+        name: 'customer',
+        key: 'id',
+        label: 'Customer',
+        required: false,
+        children: [field('TextInput', { name: 'email' })],
+    };
+    const fields = [customer];
+    const ada = { id: 7, email: 'ada@example.com' };
+    const mine = { customer: { ...ada, email: 'ada@lovelace.dev' } };
+
+    it("takes their record once another save relates another, since the user's values were the last one's", () => {
+        const grace = { id: 8, email: 'grace@example.com' };
+        const merged = { base: { customer: grace }, values: { customer: grace }, conflicts: [] };
+        expect(mergeConflict({ fields, base: { customer: ada }, mine, theirs: { customer: grace } })).toEqual(merged);
+        const reloaded = { fields, base: { customer: ada }, snapshot: mine, latest: mine, theirs: { customer: grace } };
+        expect(mergeSaved(reloaded)).toEqual(merged);
+    });
+
+    it('starts blank once the record is gone', () => {
+        const { values } = mergeConflict({ fields, base: { customer: ada }, mine, theirs: { customer: null } });
+        expect(values).toEqual({ customer: { email: '' } });
+    });
+
+    it('asks which values to keep of the record that both changed', () => {
+        const theirs = { customer: { ...ada, email: 'ada@babbage.dev' } };
+        const { conflicts } = mergeConflict({ fields, base: { customer: ada }, mine, theirs });
+        expect(conflicts).toEqual([{ field: customer, mine: mine.customer, theirs: theirs.customer }]);
+    });
+});
 
 describe('mergeConflict', () => {
     const fields = [

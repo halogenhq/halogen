@@ -51,6 +51,11 @@ type Filter struct {
 	// WithoutQuery is true for a filter that applies a query of its own
 	// but was given none, which the resource refuses when it boots.
 	WithoutQuery bool
+	// Input is the type of the object that a custom filter's value holds, and
+	// Inputs are the fields of a query filter's form, for a client without the
+	// panel's pages to send them.
+	Input  reflect.Type
+	Inputs []Input
 	// Related is the model whose records a relationship's filter chooses, or
 	// nil.
 	Related reflect.Type

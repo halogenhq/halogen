@@ -57,6 +57,10 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	}
 	previous := schema.ResourceRecord{}
 	for _, change := range changes {
+		// Undoing the edit that made a related record keeps the record, as no save deletes one.
+		if input, _ := run.resource.input(change.Field, schema.OperationEdit); editsRelated(input) && string(change.Old) == "null" {
+			continue
+		}
 		if !bytes.Equal(change.Old, masked) && !bytes.Equal(change.New, masked) {
 			previous[change.Field] = change.Old
 		}
@@ -259,10 +263,15 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	}
 	ctx, tell := gather(r)
 	defer tell()
+	transaction := db.Transaction
+	if pg.resource.isStored() {
+		// A store saves each record on its own.
+		transaction = func(ctx context.Context, write func(ctx context.Context) error) error { return write(ctx) }
+	}
 	var restored, kept, refused int
-	err = db.Transaction(ctx, func(ctx context.Context) error {
+	err = transaction(ctx, func(ctx context.Context) error {
 		for _, patch := range pending.Records {
-			err := db.Transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
+			err := transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {
 			case err == nil:
 				restored++

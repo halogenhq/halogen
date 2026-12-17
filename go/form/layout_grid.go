@@ -86,6 +86,7 @@ type Group struct {
 	inlineLabel bool
 	withoutGrow bool
 	components  []Component
+	related     *relatedRecord
 }
 
 // NewGroup returns a group of one column:
@@ -101,6 +102,34 @@ func NewGroup() *Group {
 // Schema adds components to the group.
 func (g *Group) Schema(components ...Component) *Group {
 	g.components = append(g.components, components...)
+
+	return g
+}
+
+// Relationship makes the group edit the one record of relation, a pointer to
+// the field of a has_one or a belongs_to relationship of the probe that the
+// resource's form function receives, in place of holding components of the
+// form's own. build receives a probe of the related model, and returns its
+// fields:
+//
+//	form.NewGroup().Relationship(&o.Customer, func(c *models.Customer) []form.Component {
+//		return []form.Component{form.NewTextInput(&c.Email).Email().Required()}
+//	})
+//
+// The form takes the group as one field, named for the relationship, so an
+// error of the record's is at customer.email. The edit page starts with the
+// record that the relationship relates. A save validates its fields and writes
+// them in the same transaction, through the related model's own hooks and
+// events, and creates the record when there is none: a belongs_to's before the
+// form's record, whose foreign key takes its key, and a has_one's after it.
+// It deletes none.
+//
+// The policy of the related model's resource decides, and the panel refuses to
+// boot without that resource. A user who may not update the record sees its
+// fields read-only, and one who may not view it either, or who may not create
+// the one that is missing, doesn't see the group.
+func (g *Group) Relationship[R any](relation **R, build func(related *R) []Component) *Group {
+	g.related = relatedRecordOf(relation, build)
 
 	return g
 }
@@ -139,18 +168,21 @@ func (g *Group) WithoutGrow() *Group {
 
 func (g *Group) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := g.visibility(probe, outer, "a group")
-	children, inputs, childErr := bindChildren(probe, shown, "a group", g.components)
+	content, contentErr := g.related.bindIn(probe, shown, "a group", "", g.components)
+	component, inputs, err := builtin(schema.BuiltinComponent{Group: &schema.Group{
+		Visibility:   shown.schema(),
+		Children:     content.children,
+		ColumnOrder:  g.columnOrder,
+		ColumnSpan:   g.columnSpan,
+		ColumnStart:  g.columnStart,
+		Columns:      g.columns,
+		Grow:         grows(g.withoutGrow),
+		InlineLabel:  optional.Of(g.inlineLabel),
+		Relationship: content.relationship,
+	}}, content.inputs, err, contentErr)
+	content.adjust(&component, shown)
 
-	return builtin(schema.BuiltinComponent{Group: &schema.Group{
-		Visibility:  shown.schema(),
-		Children:    children,
-		ColumnOrder: g.columnOrder,
-		ColumnSpan:  g.columnSpan,
-		ColumnStart: g.columnStart,
-		Columns:     g.columns,
-		Grow:        grows(g.withoutGrow),
-		InlineLabel: optional.Of(g.inlineLabel),
-	}}, inputs, err, childErr)
+	return component, inputs, err
 }
 
 // Flex lays its components out in a row once its container is wide enough,

@@ -427,6 +427,43 @@ jobs:
           diff -r -x rust.yml -x go.yml -x rust -x go -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
           diff -r plugin-rust/rust/dist plugin-go/go/dist
           diff -r plugin-rust/rust/resources plugin-go/go/resources
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: halogenhq/plugin-template
+          path: plugin-template
+          persist-credentials: false
+      # The template holds both editions, with what the printed commands add to its manifests. Its migration is named after
+      # the day it was written, its Halogen is that day's, and its README links no package, since it publishes none.
+      - name: Check that halogenhq/plugin-template holds what the generators write
+        run: |
+          for tree in plugin-rust plugin-go plugin-template; do
+            cp -R "$tree" "undated-$tree"
+            find "undated-$tree" -depth -name '20*_create_example_table.*' -execdir sh -c 'mv "$1" "migration.${1##*.}"' _ {} \;
+            find "undated-$tree" -type f -not -path '*/.git/*' -exec perl -pi -e '
+              s/20[0-9_]{15}_create_example_table/migration/g;
+              s/(halogen\S*(?: = | )"?v?)\d[\w.-]*/$1VERSION/;
+              s/^\s*(require )?// if $ARGV =~ /go\.mod$/;
+              s/,$//' {} +
+          done
+          stale=
+          manifests=(-x Cargo.toml -x Cargo.lock -x go.mod -x go.sum -x package.json -x package-lock.json)
+          diff -r "${manifests[@]}" undated-plugin-rust/rust undated-plugin-template/rust || stale=1
+          diff -r "${manifests[@]}" undated-plugin-go/go undated-plugin-template/go || stale=1
+          diff -r "${manifests[@]}" undated-plugin-rust/ui undated-plugin-template/ui || stale=1
+          for file in CHANGELOG.md LICENSE stylelint.config.mjs .github/workflows/{rust,ui,zizmor}.yml; do
+            diff "undated-plugin-rust/$file" "undated-plugin-template/$file" || stale=1
+          done
+          diff {undated-plugin-go,undated-plugin-template}/.github/workflows/go.yml || stale=1
+          for tree in plugin-rust plugin-go; do
+            for file in README.md .github/dependabot.yml .github/workflows/{release,compatibility}.yml ui/package.json rust/Cargo.toml go/go.mod; do
+              [ -f "undated-$tree/$file" ] || continue
+              if grep -vE '^\| \[Laravel for (Rust|Go)\]' "undated-$tree/$file" | grep -vxFf "undated-plugin-template/$file"; then
+                echo "::error::halogenhq/plugin-template's $file lacks the lines above, which $tree has."
+                stale=1
+              fi
+            done
+          done
+          [ -z "$stale" ]
       - name: Check that the build copies what the generators wrote
         run: |
           for edition in rust go; do

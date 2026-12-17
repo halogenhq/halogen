@@ -128,7 +128,7 @@ pub use file_upload::{AspectRatio, FileUpload, ImageDimensions, PanelLayout};
 pub use flex::Flex;
 pub use fused_group::FusedGroup;
 pub use grid::Grid;
-pub use group::{Group, Visibility};
+pub use group::{Group, LayoutRelationship, Visibility};
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, IconSize, ValueIcon};
 pub use icon_entry::IconEntry;

@@ -132,6 +132,17 @@ func (r *resource) everyList() []*resource {
 	return append([]*resource{own}, own.lensLists...)
 }
 
+// What shows a record's entries: the View page, and a row's expansion in each of the lists. One that the resource lacks
+// is nil.
+func (r *resource) infolists() []*bind.Infolist {
+	shown := []*bind.Infolist{r.entries.infolist}
+	for _, list := range r.everyList() {
+		shown = append(shown, list.list.Expansion)
+	}
+
+	return shown
+}
+
 // The resource with its lens name in place of its list, or nil for a name that no lens of it has.
 func (r *resource) lensNamed(name string) *resource {
 	for _, list := range r.lensLists {

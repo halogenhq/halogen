@@ -11,6 +11,7 @@ use super::deletes::Trash;
 use super::finders::{find, find_locked};
 use super::links::{LinkFact, add_links, sync_links, take_links};
 use super::model::ModelFacts;
+use super::related::{Withheld, check_unique, names_another, write_preceding};
 use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -49,7 +50,7 @@ pub struct WriteFacts {
     pub changed: Vec<(&'static str, bool)>,
     /// The form's `#[belongs_to_many]` fields.
     pub links: Vec<LinkFact>,
-    /// The form's has-many repeaters.
+    /// The form's has-many repeaters and its layouts over related records.
     pub children: Vec<ChildFact>,
     /// The writes of the resource's trash, when it soft-deletes its records.
     pub trash: Option<Trash>,
@@ -280,6 +281,10 @@ pub(crate) async fn store_record(
     let imported = imported.unwrap_or_default();
     engine.authorize_create(trace).await?;
     let edit = engine.edit_form();
+    let mut input = input;
+    for (field, _) in edit.withheld(writer, None).await? {
+        input.remove(field);
+    }
     let item_keys = item_keys(&edit, &input);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit.transactions(declared, imported).create(enabled);
@@ -290,15 +295,17 @@ pub(crate) async fn store_record(
         let save = engine.save(&mut form, replaceable)?;
         files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
         let links = take_links(&edit, &mut form);
-        let children = take_children(&edit, &mut form, &item_keys);
+        let mut children = take_children(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
         }
         if let Some(hook) = save.before_create() {
             hook.await?;
         }
+        let related = write_preceding(&edit, writer, None, &mut children, &mut form, None).await?;
         let record = trace.write(save.insert(form)).await?;
         let mut changes = changes(edit.model, edit.writes, None, Some(&record))?;
+        changes.extend(related);
         changes.extend(sync_links(&edit, &record, links, true).await?);
         changes.extend(write_children(&edit, writer, &record, children, true, None).await?);
         let (panel, actor, origin) = writer.written_by()?;
@@ -353,6 +360,9 @@ pub(crate) async fn update_record(
     let imported = imported.unwrap_or_default();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
+    for (field, _) in edit.withheld(writer, Some(&record)).await? {
+        input.remove(field);
+    }
     let item_keys = item_keys(&edit, &input);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
@@ -378,15 +388,8 @@ pub(crate) async fn update_record(
                     checked = Some(ItemKeys::of(edit.form, theirs));
                 }
             }
-            let current = edit.version_of(&record, &theirs)?;
-            if current != *version {
-                // A conflict's record holds the keys, so that merging it never sends back keys that another save
-                // changed.
-                add_links(&edit, &record, &mut theirs).await?;
-                return Ok(Update::Conflict(schema::Conflict {
-                    theirs: record_object(edit.model, theirs)?,
-                    version: current,
-                }));
+            if edit.version_of(&record, &theirs)? != *version {
+                return conflict(&edit, writer, &record, theirs).await;
             }
         }
         check_written_cell(engine.table(), &record)?;
@@ -404,11 +407,16 @@ pub(crate) async fn update_record(
             imported,
         );
         let mut form = trace.validate(validated).await?;
+        if names_another(&edit, &form, &item_keys, &stored) {
+            let mut theirs = edit.edit_record(&record)?;
+            add_children(&edit, &record, &mut theirs, false, true).await?;
+            return conflict(&edit, writer, &record, theirs).await;
+        }
         let save = engine.save(&mut form, replaceable)?;
         let key = edit.model.key_of(&record)?;
         files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
         let links = take_links(&edit, &mut form);
-        let children = take_children(&edit, &mut form, &item_keys);
+        let mut children = take_children(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
         }
@@ -416,8 +424,10 @@ pub(crate) async fn update_record(
             hook.await?;
         }
         let before = edit.model.copy(&record)?;
+        let related = write_preceding(&edit, writer, Some(&record), &mut children, &mut form, checked.as_ref()).await?;
         trace.write(save.update(&mut record, form)).await?;
         let mut changes = changes(edit.model, edit.writes, Some(&before), Some(&record))?;
+        changes.extend(related);
         changes.extend(sync_links(&edit, &record, links, false).await?);
         changes.extend(write_children(&edit, writer, &record, children, false, checked).await?);
         if !changes.is_empty() {
@@ -440,6 +450,26 @@ pub(crate) async fn update_record(
     .await;
     files.settle(&updated).await;
     updated
+}
+
+// The save over `theirs`, the record as another save left it, with the items that the user may see of it.
+async fn conflict(
+    edit: &EditForm<'_>,
+    writer: &dyn Writer,
+    record: &ErasedRecord<'_>,
+    theirs: Value,
+) -> laravel::Result<Update> {
+    let version = edit.version_of(record, &theirs)?;
+    let mut theirs = theirs;
+    // The record holds the keys, so that merging it never sends back keys that another save changed.
+    add_links(edit, record, &mut theirs).await?;
+    let mut theirs = record_object(edit.model, theirs)?;
+    for (field, how) in edit.withheld(writer, Some(record)).await? {
+        if how == Withheld::Hidden {
+            theirs.remove(field);
+        }
+    }
+    Ok(Update::Conflict(schema::Conflict { theirs, version }))
 }
 
 // Fails unless the viewer may update `record`, whose form the resource's `form_locked` leaves open.
@@ -521,7 +551,9 @@ fn validate<'a>(
         let required = if edit.writes.creates_itself {
             Vec::new()
         } else {
-            model.required_columns()
+            let gives = edit.writes.children.iter().filter(|fact| fact.is_required_by(model));
+            let gives: Vec<_> = gives.map(ChildFact::name).collect();
+            [model.required_columns(), gives].concat()
         };
         let input = writer
             .validate(
@@ -548,6 +580,7 @@ fn validate<'a>(
         writer
             .check_relationships(&input, form, stored.as_ref(), except.as_deref())
             .await?;
+        check_unique(&edit, &input, record).await?;
         // A Precognition request decodes the values as the write takes them, and stops before it.
         let mut decode = |form: &mut FormInput| {
             engine.decode(form);

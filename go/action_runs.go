@@ -50,7 +50,7 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 		return nil, err
 	}
 
-	return current, r.loadLinks(ctx, current)
+	return current, r.loadLinks(ctx, []any{current})
 }
 
 func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
@@ -393,14 +393,17 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	case bind.BuiltinReplicate:
 		return pg.replicate(r, trace, action, record)
 	}
+	// A download counts as its link runs it.
+	if !action.Downloads {
+		if err := pg.throttleRun(r, action, key); err != nil {
+			return web.Fail(err)
+		}
+	}
 	input, err := pg.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if isQueued(action) {
-		if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name+"|"+key); err != nil {
-			return web.Fail(err)
-		}
 		return pg.queue(r, action, queuedRecord, []string{key}, nil)
 	}
 	if action.Downloads {
@@ -428,10 +431,6 @@ func (pg *resourcePages) run(r *web.Request, action *bind.Action, key string, re
 
 // A download's run holds no transaction, since its file streams once the run has returned.
 func (pg *resourcePages) runAction(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, error) {
-	slug := pg.resource.Labels().Slug
-	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
-		return nil, err
-	}
 	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
 		return nil, err
@@ -445,7 +444,7 @@ func (pg *resourcePages) runAction(r *web.Request, action *bind.Action, key stri
 		if result, err = action.Handle(r, current, input); err != nil {
 			return err
 		}
-		return before.dispatch(r, current, slug, key, action.Schema.Name, "")
+		return before.dispatch(r, current, pg.resource.Labels().Slug, key, action.Schema.Name, "")
 	}
 	if action.Downloads {
 		current := record
@@ -564,6 +563,9 @@ func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
 	}
 	request.Header.Set("Content-Type", "application/json")
 	run := builtRequest(request)
+	if err := pg.throttleRun(run, action, pending.Key); err != nil {
+		return web.Fail(err)
+	}
 	input, err := pg.prepare(run, action)
 	if err != nil {
 		return web.Fail(err)
@@ -594,7 +596,7 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	if answer := pg.asked(r, action); answer != nil {
 		return answer
 	}
-	if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
+	if err := pg.throttleRun(r, action, ""); err != nil {
 		return web.Fail(err)
 	}
 	input, err := pg.prepare(r, action)
@@ -809,6 +811,17 @@ func (p *panel) toastOf(ctx context.Context, result *bind.Result) *Notification 
 	return toast.Body(strings.Join(lines, " ")).Status(schema.StatusWarning)
 }
 
+// throttleRun counts a run of an action of the resource, on the record of key alone where it runs on one. It counts the
+// run before its input is checked, so that what a refused input says of the records is limited too.
+func (pg *resourcePages) throttleRun(r *web.Request, action *bind.Action, key string) error {
+	scope := pg.resource.Labels().Slug + "|" + action.Schema.Name
+	if key != "" {
+		scope += "|" + key
+	}
+
+	return pg.throttle(r, action.RateLimit, scope)
+}
+
 func (pg *resourcePages) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
@@ -864,10 +877,6 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 		}
 		return pg.asked(r, action)
 	}
-	input, err := pg.prepare(r, action)
-	if err != nil {
-		return web.Fail(err)
-	}
 	if err := pg.panel.accounts.CheckAction(r, action.Schema, nil, false); err != nil {
 		return web.Fail(err)
 	}
@@ -890,8 +899,11 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if keys == nil {
 		return web.Back()
 	}
-	slug := pg.resource.Labels().Slug
-	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
+	if err := pg.throttleRun(r, action, ""); err != nil {
+		return web.Fail(err)
+	}
+	input, err := pg.prepare(r, action)
+	if err != nil {
 		return web.Fail(err)
 	}
 	if isQueued(action) {

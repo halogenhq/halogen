@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
@@ -46,8 +45,10 @@ func withDesk() laravel.Options {
 	return options
 }
 
-func callMCP(client *laraveltest.Client, panel, bearer string) *webtest.Response {
-	return client.NewBrowser().WithToken(bearer).PostJSON("/"+panel+"/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+func callMCP(t *testing.T, client *laraveltest.Client, panel, bearer string) *halogentest.MCPResponse {
+	t.Helper()
+
+	return halogentest.NewMCP(t, client, panel, "/"+panel+"/mcp", nil).Token(bearer).Call("tools/list", nil)
 }
 
 func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
@@ -60,9 +61,11 @@ func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
 		panel, bearer string
 		admitted      bool
 	}{{"admin", author, true}, {"desk", author, false}, {"desk", editor, true}} {
-		if status := callMCP(client, call.panel, call.bearer).Status; status == http.StatusUnauthorized || (status != http.StatusForbidden) != call.admitted {
-			t.Errorf("%s answers the call with %d, want it admitted: %t", call.panel, status, call.admitted)
+		want := http.StatusForbidden
+		if call.admitted {
+			want = http.StatusOK
 		}
+		callMCP(t, client, call.panel, call.bearer).AssertStatus(want)
 	}
 }
 
@@ -74,5 +77,5 @@ func TestACredentialWhoseUserIsGoneAuthenticatesNobody(t *testing.T) {
 	if err := model.Delete(client.Context(), leaving); err != nil {
 		t.Fatal(err)
 	}
-	callMCP(client, "admin", bearer).AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
+	callMCP(t, client, "admin", bearer).AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
 }

@@ -192,7 +192,7 @@ pub(crate) async fn join<'a, U: PanelUser>(
         locked_form,
         ..
     } = resource.reads().edit_record(user, record).await?;
-    if locked_form.is_some() {
+    if locked_form.is_some_and(|(form, _)| form.locked) {
         return Err(laravel::abort(403));
     }
     let access = resource.schema().form_access(user).await?;

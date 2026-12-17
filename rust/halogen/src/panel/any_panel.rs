@@ -72,6 +72,12 @@ impl<U> AnyPanel<U> {
         format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
     }
 
+    /// The path of one of the panel's pages under the request's tenant, which the sidebar, the breadcrumbs and a
+    /// sub-navigation link to.
+    pub(crate) fn link(&self, path: &str) -> String {
+        format!("{}{path}", self.base_path())
+    }
+
     fn tenant_path(&self) -> Option<String> {
         if !self.tenancy.is_enabled() || !self.is_current() {
             return None;
@@ -456,11 +462,11 @@ impl<U: PanelUser> AnyPanel<U> {
         let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {
                 title: parent.navigation().navigation_label(),
-                url: Some(self.url(&format!("/{}", parent.identity().slug()))),
+                url: Some(self.link(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {
                 title: parent.identity().record_title(&owner)?,
-                url: Some(self.url(&format!("/{path}"))),
+                url: Some(self.link(&format!("/{path}"))),
             },
         ]);
         Arc::clone(nested).nest(crate::resource::ParentRecord {

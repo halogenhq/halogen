@@ -18,7 +18,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// updateState takes a list item's field by its path, as speakers.1.name, or sections.2.data.title for a block's.
+// updateState takes a list item's field by its path, as speakers.1.name, sections.2.data.title for a block's, or
+// customer.email for a related record's layout.
 func updateState(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateIn(ctx, inputs, operation, field, state, false)
 }
@@ -83,6 +84,16 @@ type stateItem struct {
 }
 
 func itemAt(items *bind.Items, list string, raw jsontext.Value, path string) (stateItem, string, bool) {
+	if items.One {
+		var values map[string]jsontext.Value
+		if len(raw) > 0 && json.Unmarshal(raw, &values) != nil {
+			return stateItem{}, "", false
+		}
+		if values == nil {
+			values = map[string]jsontext.Value{}
+		}
+		return stateItem{inputs: items.Kinds[0].Inputs, values: values, path: list}, path, true
+	}
 	index, rest, ok := strings.Cut(path, ".")
 	position, err := strconv.Atoi(index)
 	var listed []jsontext.Value
@@ -316,7 +327,7 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	}
 	_, err := pg.prepare(r, action)
 
-	return prepared(r, err)
+	return prepared(r, action.Inputs, action.StepHooks, schema.OperationCreate, err)
 }
 
 const formStateSegment = "form-state"

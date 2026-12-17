@@ -1,6 +1,6 @@
 ---
 title: "Section, Fieldset and Group"
-description: Group typed fields and entries with headings, legends, visibility rules and optional section-level saves.
+description: Group typed fields and entries with headings, legends, visibility rules, saves of their own and the fields of one related record.
 type: reference
 related:
   - layouts/compose
@@ -10,7 +10,6 @@ related:
 prerequisites:
   - forms
 filament: Section
-roadmap: [P32]
 ---
 
 Use a `Section` for a heading and controls, a `Fieldset` for a legend or a `Group` to arrange fields without a frame.
@@ -21,7 +20,7 @@ In `OrderResource::form`, split the work between **Order** and **Status**. The f
 
 ::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."'}
 
-**Binds to:** The child fields or entries. Grouping them leaves their values on `Order`. The resource uses `OrderPolicy` and makes the order number searchable.
+**Binds to:** The child fields or entries. Grouping them leaves their values on `Order`, unless [`belongs_to` or `has_one`](#groupbelongs_to) gives the layout a related record. The resource uses `OrderPolicy` and makes the order number searchable.
 
 **Compiles only on:** Children that implement the form or infolist component trait for the enclosing model.
 
@@ -49,7 +48,7 @@ At 48rem the [Flex row](grid-and-flex.md#flex-rows) puts **Status** beside **Ord
 | [Inline labels](#inline_label) | `inline_label` | Flag | Inherit side labels. |
 | [Grid placement](#column_span) | `column_span / column_span_full / column_start / column_order` | Fixed or responsive values | Place the layout. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for / visible_with` | Operation, expression, ability or record closure | Restrict the layout and children. |
-| [Related record](#groupbelongs_to) | `Group::belongs_to / Fieldset::has_one` | Typed relation | Edit a singular related record. |
+| [Related record](#groupbelongs_to) | `belongs_to / has_one` on a Group or Fieldset | Typed relation | Edit one related record. |
 | [Deferred entries](#lazy) | `lazy` | Flag | Load an infolist section when visible. |
 
 Appearance and action settings on `Section` apply to the section itself. For options on individual fields, see [Field basics](../forms/field-basics.md).
@@ -214,9 +213,36 @@ The resource checks update access. Only the submitted section's fields take part
 
 ### Related record [#groupbelongs_to]
 
-Use `Group::belongs_to` or `Fieldset::has_one` to edit one related record. In the order form, `Order::customer` gives the closure a `Form<Customer>`. Bind both inputs to `Customer` columns inside it.
+A `Group` or a `Fieldset` edits one related record when it starts with `belongs_to` or `has_one`, the kind of the relation. `schema` then gives the closure a form of the related model, whose columns lay the fields out. This order form writes the order and the customer who placed it in one save.
 
-::include[../../../rust/examples/shop/samples/roadmap/layouts/section-and-fieldset.rs#layouts/section-and-fieldset/15]
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/15]{meta='title="src/admin/resources/orders.rs"'}
+
+The form treats the layout as one field named after the relation. The customer's email is at `customer.email` in the input, in a validation error and in a test, where `FieldPath::related` names it and `FormData::set_related` sets it. A condition on the layout hides the whole record, and a hidden one is neither validated nor written. `label` names the record in a conflict and in a fieldset's legend, which the relation's name does otherwise.
+
+One transaction holds both writes, and the order of the two follows the foreign key:
+
+| Relation | Without a related record | With one |
+|---|---|---|
+| `belongs_to` | Creates it before the form's record, whose foreign key takes its key and can be `NOT NULL` | Updates it when a field changed |
+| `has_one` | Creates it after the form's record | Updates it when a field changed |
+
+No save deletes the related record. Each write runs the related model's hooks and events, and `unique` checks the related table without counting the record itself.
+
+Register the related model's resource, whose policy decides what the user can do. The page asks it first, so no save fails over the related record once the user has typed:
+
+| The policy | The layout |
+|---|---|
+| Allows `update`, or `create` when there is no record yet | Takes input |
+| Denies `update` and allows `view` | Shows the fields read-only |
+| Denies both, or denies `create` when there is no record yet | Is left out, with its values |
+
+An order can't do without a customer. A user who may not create one gets a `403` from the order's Create page and from its save.
+
+A save names the related record that the user edited. When another save has given the order a different customer, nothing is written, and the form takes that customer's values.
+
+Use the layout on a resource's own create and edit pages. A relation manager's form doesn't compile with one, and the boot refuses it in a simple resource, in a repeater's items and in a form that writes the same foreign key with another field. [A layout that can't edit its related record](../reference/boot-resources.md#a-layout-that-cant-edit-its-related-record) lists the messages.
+
+To choose among existing records, use a [relationship select](../forms/relationship-select.md). To edit several records with their owner, use a [repeater of related records](../forms/repeater.md#repeaterhas_many).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Group.html#method.belongs_to).
 
