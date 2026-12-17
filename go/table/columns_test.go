@@ -438,7 +438,8 @@ func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	for at, want := range []string{`["front.jpg"]`, "null"} {
+	// A list with no rows is empty, as Rust's Vec of the same value serializes.
+	for at, want := range []string{`["front.jpg"]`, "[]"} {
 		if got := string(states[at]["photos"]); got != want {
 			t.Errorf("record %d's photos are %s, want %s", at, got, want)
 		}
