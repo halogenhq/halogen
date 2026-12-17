@@ -210,7 +210,7 @@ pub fn panel() -> Panel<User> {
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",
                 )
-                .suggestions(assistant::suggestions())
+                .suggestions_with(|user: &User| assistant::suggestions(user.role))
                 .provider_with(async |_: &User| assistant::provider().await),
         )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
