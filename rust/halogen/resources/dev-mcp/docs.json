@@ -2638,7 +2638,7 @@
     {
      "depth": 2,
      "heading": "Show the join row's columns",
-     "markdown": "`IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager loads each page's join rows with one more query.\n\nThe manager's `join_row_form` over `Form<Supply>` collects the link's values as the user attaches. The attribute reads its join row and makes it the `JoinRow` of the manager's hooks. Without it, the link takes the columns' defaults.\n\nJoin columns don't sort or search. The boot check refuses a join type that doesn't match, a name that the product has too and a join column in a resource's table."
+     "markdown": "`IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager loads each page's join rows with one more query.\n\nThe manager's `join_row_form` over `Form<Supply>` lays out the link's values. The attach modal shows its fields below the picker. The Edit and View modals show them in a group below the product's own fields, which the form holds under `join_row`, so one save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's fields, and the product's version covers it, so two saves of one link ask which to keep. The attribute reads the join row and makes it the `JoinRow` of the manager's hooks. Without the form, the link takes the columns' defaults, and the boot refuses a field of the manager's own form named `join_row`.\n\nJoin columns don't sort or search. The boot check refuses a join type that doesn't match, a name that the product has too and a join column in a resource's table."
     },
     {
      "depth": 2,
@@ -19513,7 +19513,7 @@
     {
      "depth": 2,
      "heading": "Low impact",
-     "markdown": "- [Let an after hook run before the event](#hook-before-event)\n- [Read a resource through its identity](#resource-identity)\n- [Import `Tool` from `halogen::ai`](#tool)\n- [Rename the messages of a confirmation](#confirmation-messages)\n- [Read the conversation of the assistant's origin](#assistant-origin)\n- [Match the pages that you don't name](#page-components)\n- [Move a resource off `assistant` and `screens`](#reserved-slugs)\n- [Read a task with `task`](#read-a-task)\n- [Update core calls](#core-calls)"
+     "markdown": "- [Let an after hook run before the event](#hook-before-event)\n- [Read a resource through its identity](#resource-identity)\n- [Import `Tool` from `halogen::ai`](#tool)\n- [Rename the messages of a confirmation](#confirmation-messages)\n- [Read the conversation of the assistant's origin](#assistant-origin)\n- [Match the pages that you don't name](#page-components)\n- [Move a resource off `assistant` and `screens`](#reserved-slugs)\n- [Read a task with `task`](#read-a-task)\n- [Keep what you read of the panel](#any-panel)\n- [Update core calls](#core-calls)"
     },
     {
      "depth": 2,
@@ -19564,6 +19564,11 @@
      "depth": 2,
      "heading": "Read a task with task",
      "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a test reads the task of a queued action through `app.halogen().mcp(&user)`.\n\n**How you'll notice** Rust finds no method named `get_task`.\n\n**What to do** Call it by what it returns. `cancel_task` keeps its name.\n\n| 0.4 | 0.5 |\n|---|---|\n| `client.get_task(&id)` | `client.task(&id)` |\n\nSee [test the MCP server](../testing/mcp.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Keep what you read of the panel",
+     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a plugin's `boot` or the panel's `on_boot` clones the `&AnyPanel` that it gets.\n\n**How you'll notice** Rust reports that `AnyPanel` doesn't implement `Clone`.\n\n**What to do** Keep the values that you need, such as `panel.path().to_owned()`."
     },
     {
      "depth": 2,
