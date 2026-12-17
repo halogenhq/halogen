@@ -175,7 +175,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 let query = #ident::query()
                     .filter(#ident::id.eq(#conversation_id))
                     .filter(#ident::running_message_id.eq(#claimed));
-                ::laravel::model::update!(query { running_message_id: ::core::option::Option::None }).await?;
+                let released: ::core::option::Option<<#ident as ::laravel::model::Model>::Key> = ::core::option::Option::None;
+                ::laravel::model::update!(query { running_message_id: released }).await?;
                 #ok(())
             }
 
@@ -268,9 +269,9 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             async fn has_table() -> ::laravel::Result<bool> {
-                let schema = ::halogen::macro_support::connection::<#ident>()?.schema();
-                #ok(schema.has_table(<#ident as ::laravel::model::Model>::META.table).await?
-                    && schema.has_table(<#messages as ::laravel::model::Model>::META.table).await?)
+                let connection = ::halogen::macro_support::connection::<#ident>()?;
+                #ok(connection.schema().has_table(<#ident as ::laravel::model::Model>::META.table).await?
+                    && connection.schema().has_table(<#messages as ::laravel::model::Model>::META.table).await?)
             }
         }
     })
