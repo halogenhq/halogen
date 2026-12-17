@@ -594,7 +594,7 @@ func (x *run) instructions() string {
 func (x *run) toolbox() *toolbox {
 	grant := ai.NewGrant(ai.ScopeRead, ai.ScopeWrite, ai.ScopeDelete, ai.ScopeActions)
 
-	return &toolbox{panel: x.panel, caller: &caller{user: x.panel.users.Current(x.r), grant: grant, credential: "assistant:" + x.conversation}}
+	return &toolbox{panel: x.panel, caller: &caller{user: x.panel.users.Current(x.r), grant: grant, credential: "assistant:" + x.conversation}, asksEveryWrite: true}
 }
 
 // callTools calls each tool: the reads four at a time, and each write as a
@@ -653,18 +653,47 @@ func assistantTool(name string) (aiTool, bool) {
 
 // propose checks a write without running it, and freezes it for the user.
 func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (assistant.ContentPart, bool) {
-	reply, err := x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
-	if err != nil || reply.proposal == nil {
-		return x.replied(call, reply, err), false
+	var proposed schema.Proposal
+	var err error
+	switch tool.name {
+	// A create's and an update's check write nothing, where the toolbox's own call would save.
+	case createRecord:
+		proposed, err = x.toolbox().proposeCreate(r, call.Arguments)
+	case updateRecord:
+		proposed, err = x.toolbox().proposeUpdate(r, call.Arguments)
+	default:
+		var reply toolReply
+		reply, err = x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+		if err == nil && reply.proposal == nil {
+			return x.replied(call, reply, nil), false
+		}
+		if err == nil {
+			proposed = x.writeProposal(r, call)
+		}
+	}
+	if err != nil {
+		return x.replied(call, toolReply{}, err), false
 	}
 	frozen := frozenProposal{ID: str.ULID(), ToolCallID: call.ID, Tool: call.Name, Arguments: call.Arguments, ExpiresAt: date.Now(x.r).Add(proposalLifetime)}
 	x.steps.Proposals = append(x.steps.Proposals, frozen)
-	x.emit(runEvent{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &schema.Proposal{
-		Label: reply.proposal.message, Records: []schema.ProposalRecord{}, ExpiresAt: frozen.ExpiresAt.UTC().Format(time.RFC3339),
-		Destructive: call.Name == deleteRecord,
-	}})
+	proposed.ExpiresAt = frozen.ExpiresAt.UTC().Format(time.RFC3339)
+	x.emit(runEvent{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &proposed})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: "The user is asked to approve this call. It hasn't run."}, true
+}
+
+// writeProposal words a delete's or an action's proposal: the catalog's Delete, or the action's own label.
+func (x *run) writeProposal(r *web.Request, call assistant.ToolCall) schema.Proposal {
+	if call.Name == deleteRecord {
+		return schema.Proposal{Label: x.panel.trans(r, "actions.delete", nil), Records: []schema.ProposalRecord{}, Destructive: true}
+	}
+	var asked struct {
+		Resource string `json:"resource"`
+		Action   string `json:"action"`
+	}
+	_ = json.Unmarshal(call.Arguments, &asked)
+
+	return schema.Proposal{Label: x.panel.calledAction(r, asked.Resource, asked.Action), Records: []schema.ProposalRecord{}}
 }
 
 // replied tells the stream and the model a tool's answer or its error.
