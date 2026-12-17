@@ -1022,7 +1022,7 @@ test.describe("the panel's details hold (P72)", () => {
                 });
             await draft.getByRole('button', { name: 'Publish', exact: true }).click();
             const publish = page.getByRole('dialog', { name: 'Publish' });
-            await publish.getByText('Leave it empty to publish now.').waitFor();
+            await publish.getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             expect(await banded(publish), "the publish modal's footer is the dialog's own surface").toEqual([]);
             await page.keyboard.press('Escape');
             await publish.waitFor({ state: 'detached' });

@@ -9,58 +9,56 @@ related:
   - concepts/request-lifecycle
 ---
 
-Start with the visit that feels slow. Measure the query, response size and browser work separately. In The Forge, reloading the notification bell on a page of a million posts takes two queries. Opening the list takes 15. The difference comes from the props each visit asks the server to compute.
+Start with the visit that feels slow, and measure its queries, its response and the browser's work apart. In The Forge, at a million posts, the notification bell's reload runs two queries and the posts list runs 15. The difference is the props that each visit asks the server for.
 
-The [benchmark](#the-benchmark) measures the server at 10,000 and 1,000,000 records. Use its cases to choose a comparable visit in your panel. Keep the user's scope, filters, sort order and visible columns in the measurement.
+The [benchmark](#the-benchmark) measures the server at 10,000 and 1,000,000 rows. Pick the case closest to your slow visit, and measure it with the user's scope, filters, sort and visible columns in place.
 
 ## Work per visit
 
-Every protected request runs middleware and checks access. Halogen builds page props with closures, so a partial reload can skip unrelated work. The bell asks for the unread count. Its compressed response is 0.2 kB. The posts list sends 10.5 kB, including records, query state and row abilities. A browser that kept the schema and the navigation from an earlier page gets 3.7 kB instead.
+Every request to a panel's pages runs its middleware and asks the policy. Halogen computes the costly page props in closures, so a partial reload runs only those of the props it names. The bell's reload asks for the unread count alone, and its gzipped response is 0.2 kB. The whole posts list sends 10.5 kB: the records, the query and each row's abilities. A visit back to the list sends 3.7 kB, since the browser kept the schema and the navigation from the first.
 
-Tab counts arrive later. One query counts every tab with a badge, without loading models. The [summaries](../tables/summaries.md) of every matching record arrive in another request, so the rows wait for neither. Eager widgets arrive with the page. A chart can wait until it enters the viewport. A lazy computed column can fetch values for the rows in view.
+Some props follow the page. The tabs' badge counts arrive after it, all from one query that selects keys and loads no model. The [summaries](../tables/summaries.md) of every matching record come in a request of their own, so the rows wait for neither. A widget's data arrives right after the page, a chart's once it scrolls into view, and an `eager()` widget's with the page. A `lazy()` column computes its values for the rows of the page once the table shows.
 
-A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws the page before fetching its records. Check the partial reload when measuring the list query. In the subscriber case a page of 50 records takes four queries and 2.1 kB compressed.
+A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws its page first, then fetches its records in a partial reload. Measure that reload for the list's queries. In The Forge's subscribers list, it reads a page of 50 records in four queries and sends 2.1 kB.
 
-Inertia can reuse the schema and navigation. Relationship filter options depend on the request's permissions, so they stay separate. Halogen fetches selected labels together with one `IN` query.
+The browser keeps the schema and the navigation across visits. A relationship filter's options depend on the user, so they travel in a prop of their own beside them.
 
-A list loads whole models for policies, hooks and computed columns. The fields that reach the browser are a separate [projection](schema-and-renderers.md#schema-and-request-values). If the list never uses a large document or binary value, consider keeping it on a related model.
+A list loads whole models, since policies, hooks and computed columns take the record. What reaches the browser is a separate [projection](schema-and-renderers.md#schema-and-request-values) of the shown columns. Move a large document or a binary value that no list needs onto a related model.
 
-A [relationship column](../tables/relationship-columns.md) on a belongs-to relation can read the displayed column through the relation's owner key and filter. Counts, presence checks, sums and averages use subqueries or a query for the page when the list already joins another table. A different relation kind or a value that can't be ordered can require a batch of related records.
+A [relationship column](../tables/relationship-columns.md) of a belongs-to relation, over a column whose type has an order, reads that column alone for the page's rows, in one query. Another relation, or another column type, loads the page's related records in one query. A count, a presence check, a sum or an average of a relation also takes one query for the page.
 
-Look for application callbacks that issue one query per row. Bulk operations also grow with the selection because each record has its own authorization, write and events. Deleting 50 subscribers took 203 queries.
+Look for a closure of yours that queries once per row. A bulk action grows with its selection, since each record has its own policy check, write and events. Deleting 50 subscribers ran 203 queries on PostgreSQL.
 
 ## Counts and pagination
 
-Choose pagination by what the user needs to know before moving on.
+Choose the pagination by what the user needs to know before moving on.
 
-| User needs | Table choice |
+| The user needs | The table's choice |
 |---|---|
-| Numbered pages and an exact total | Default pagination |
-| Previous and next without a total | `simple_paginate` |
-| Navigation without deep offsets | `cursor_paginate` |
-| Exact counts up to a threshold on the list and its tabs | `count_limit` |
+| Numbered pages and an exact total | The default pagination |
+| Previous and next, without a total | `simple_paginate` |
+| No deep offsets | `cursor_paginate` |
+| Exact counts up to a limit, on the list and its tabs | `count_limit` |
 
-This `CustomerResource` names `CustomerPolicy` and uses the customer's name as the record title. Its form requires the name. Its table makes that column searchable and sortable and sets the count limit on the table itself.
+This `CustomerResource` searches and sorts its customers by name, and counts 10,000 of them at most.
 
 ::include[../../../rust/examples/shop/docs/concepts/src/performance.rs#concepts/performance/1]{meta='title="src/admin/resources/customers.rs"'}
 
-Keep the other fields required on Create, including email and country, in the full customer form. The count setting affects list queries independently of those fields.
+Up to 10,000 matches, the count is exact. Past that, the count reads 10,001 keys and stops, the pager shows **10000+** with previous and next pages, and no last page. The count still has to find those keys, which takes long when few rows pass the filters.
 
-At most 10,000 matches give an exact count. One more match lets the panel display **10000+**. The database can stop counting there. Finding those matches can still be expensive if few rows pass the filters.
+At a million rows, The Forge's capped subscriber count took 3.5 ms on PostgreSQL and 1.5 ms on SQLite. The exact posts count reads every post of the publication, and took 30.6 ms and 18.7 ms. A turn to another page carries the total in its URL, so the list doesn't count again.
 
-The Forge's capped subscriber count took 3.5 ms on PostgreSQL and 1.5 ms on SQLite at a million rows. The exact posts count reads all matching posts, and took 30.6 ms and 18.7 ms. Page turns can reuse a count while the query stays the same.
+When a numbered page lies in the second half of a list sorted by columns, Halogen reads it from the end, in the reverse order. On PostgreSQL the posts list's last page uses a backward index scan rather than walking the 99,999 pages before it.
 
-When a numbered page falls in the second half of a list ordered by columns, Halogen can read from the end in reverse order. The last page of posts uses a backward index scan on PostgreSQL. That avoids walking the preceding 99,999 pages.
-
-The default page choices are 10, 25, 50 and 100. `max_selectable_records` defaults to 1,000 and bounds both larger page choices and bulk selections. Raising a page size increases the number of records the server loads and authorizes.
+A table offers pages of 10, 25, 50 and 100 records. `max_selectable_records`, 1,000 unless set, bounds both the largest page and a bulk action's selection. A larger page is more records that the server loads and asks the policy about.
 
 ## Search modes and their plans
 
-A contains search can scan the table. PostgreSQL [trigram search](../tables/search.md#trigram) can use a `gin_trgm_ops` index for each searchable column. Other engines use contains matching for that mode. [Engine search](../tables/search.md#engine) obtains a bounded set of keys and applies the resource scope.
+A contains search can scan the table. A [trigram search](../tables/search.md#trigram) uses a `gin_trgm_ops` index of each searchable column on PostgreSQL, and contains matching on the other engines. An [engine search](../tables/search.md#engine) takes at most 1,000 keys from the search engine and applies the resource's scope to them.
 
-Search accepts up to 1,000 characters. Beyond 50 terms Halogen searches the input as a whole. Neither limit bounds the number of rows the database must examine. Check the plan with the user's sort and filters in place.
+Halogen cuts a search to 1,000 characters, and searches one of more than 50 words as a whole. Neither limit bounds the rows that the database examines, so check the plan with the user's sort and filters in place.
 
-The subscriber count combines three trigram indexes with `BitmapOr`. The `BitmapAnd` narrows the matches to the publication and filter. The page needs 50 matches alone. Its query took 8.9 ms in the same request, against 54.0 ms for the count. MySQL and MariaDB walk the primary key until they find the 50, and read 1,748 rows for them.
+The subscribers' count joins their three trigram indexes with a `BitmapOr`, and a `BitmapAnd` narrows the matches to the publication and the default filter. The page needs its first 50 matches alone. In the request whose plans the report keeps, the page's query took 8.9 ms and the count 54.0 ms. MySQL and MariaDB walk the primary key until they hold the page, and read 1,748 rows for it.
 
 ```text
 Aggregate
@@ -74,7 +72,7 @@ Aggregate
                     ->  Bitmap Index Scan on subscribers_publication_id_status_created_at_index
 ```
 
-Without an explicit sort, [full-text search](../tables/search.md#fulltext) puts the highest-scoring matches first. The server reads such a search as a union of key sets, one for the full-text index and one for each column or relationship beside it. It scores only what the index finds. A post found through its author's name alone follows the ranked posts in list order, and the count skips scoring.
+Without a sort of the user's, a [full-text search](../tables/search.md#fulltext) lists the best matches first. The server reads it as a union of key sets: one from the full-text index, and one for each column or relationship searched beside it. It scores only what the index finds. A post found by its author's name alone follows the ranked posts in the list's order, and the count scores nothing.
 
 ```sql
 select posts.id
@@ -89,31 +87,31 @@ where posts.publication_id = ?
 order by /* the score, then the list's order */
 ```
 
-Each set starts from its own index, and the plan of neither depends on the other. Reading both indexes into one bitmap costs PostgreSQL far more once a search matches many rows. A bitmap that outgrows `work_mem` forgets which rows of a block matched, so PostgreSQL rechecks every row there and parses its text again. Check [server settings](../deployment/performance.md) against your workload before changing them.
+Each set starts from its own index, and neither's plan depends on the other's. Reading both indexes into one bitmap costs PostgreSQL far more once a search matches many rows. A bitmap that outgrows `work_mem` forgets which rows of a block matched, so PostgreSQL rechecks every row of the block and parses its text again. Check the [server's settings](../deployment/performance.md) against your workload before you change them.
 
-Ranking parses the text of each match on PostgreSQL too. A [stored search vector](../tables/search.md#fulltext) holds the parsed words in a column that your migration adds, as The Forge's posts have.
+Ranking parses the text of each match on PostgreSQL. A [stored search vector](../tables/search.md#fulltext) keeps the parsed words in a column that your migration adds, as The Forge's posts have.
 
-On SQLite, an FTS5 subquery gives the `rank` values once and the search joins them by key. MySQL and MariaDB compute relevance with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log when you inspect its plan.
+On SQLite, an FTS5 subquery gives each match's `rank` once, and the search joins it by key. MySQL and MariaDB score with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log to read its plan.
 
 ## Exports
 
-An [export](../resources/exports.md) can stream up to `ExportAction::max_rows`, 50,000 rows by default. It reads the keys of its records in one query, in the list's order, then the records 500 at a time. The server writes the file as it reads, without holding all its rows in memory. Streaming 10,000 posts took 86 queries and 216 ms on PostgreSQL.
+An [export](../resources/exports.md) streams up to `ExportAction::max_rows`, 50,000 rows unless set. It reads the keys of its records in one query, in the list's order, then the records 500 at a time, and writes the file as it reads them, never holding the whole file in memory. Streaming 10,000 posts took 86 queries and 216 ms on PostgreSQL.
 
-Larger exports, formats such as XLSX and actions marked `queued` use a batch of jobs. A planning job freezes the matching keys in ranges of 10,000. Each range job writes its part a page at a time. A database notification links to the assembled file. At a million posts, the queued case took 8,223 queries and peaked at 9,106 KiB on PostgreSQL. The benchmark fails the case above 16 MiB of heap.
+A larger export, a format that can't stream, such as XLSX, and an action marked `queued` run as a queue batch. A planning job freezes the matching keys in ranges of 10,000. Each range's job writes its part a page at a time, and the batch's callback streams the parts into the file. A database notification links the user to it. At a million posts, the queued case ran 8,223 queries and peaked at 9,106 KiB of heap on PostgreSQL, running the plan, the 100 range jobs and the callback one after another, as one worker would. The benchmark fails the case above 16 MiB of heap.
 
 ## Browser loading and budgets
 
-The renderer splits pages and optional controls with dynamic imports. Editors, charts and modal content can load on demand. Versioned asset URLs let the browser cache unchanged files across visits.
+The renderer splits pages and optional controls into chunks that load with dynamic imports, so editors, charts and modals load when they're used. Every file's URL names its content, so the browser keeps unchanged files across visits and deploys.
 
-The renderer keeps a [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) for the login, the dashboard, a list and the Create, Edit and View pages. Each counts the JavaScript that the page loads before it shows, with its layout and every file they import. The [per-page figures](#initial-javascript-per-page) show one build.
+The renderer's [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) bounds the entry, the login page, the dashboard, a list, the Create, Edit and View pages and the server-rendering bundle. Each page's budget counts the entry's and the page's chunks with every chunk that they import statically, in Brotli. The [per-page figures](#initial-javascript-per-page) show one build.
 
-The Forge has a second set of [budgets](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace-budgets.ts), for the round trips, requests and bytes that a browser needs to open its dashboard, posts list and post form. They cover a first visit and a repeat visit with a warm cache. The trace opens the same pages [rendered on the server](../deployment/server-rendering.md#decide-whether-you-need-it) too, whose content shows with the document. Measure your own extensions separately.
+The Forge's [trace budgets](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace-budgets.ts) bound the round trips, requests and bytes that a browser needs to show and use its dashboard, posts list and post form, on a first visit and a repeat visit with a warm cache. The trace opens the same pages [rendered on the server](../deployment/server-rendering.md#decide-whether-you-need-it) too, whose content paints with the document. Measure your own components apart.
 
 ## The benchmark
 
-The Forge's [panel benchmark](https://github.com/halogenhq/halogen/tree/main/rust/examples/demo/benches/panel) runs the release build through routing, middleware, policies, Halogen and the database without opening a network socket. It grows the subscribers, posts and comments tables to each requested size.
+The Forge's [panel benchmark](https://github.com/halogenhq/halogen/tree/main/rust/examples/demo/benches/panel) sends each request through the release build's routing, middleware, policies, Halogen and database, without a socket. It grows the subscribers, posts and comments to each requested number of rows, and measures the visits and writes that the magazine's staff make most.
 
-Each case reports median and 99th-percentile latency, CPU time, queries, policy calls, payload, peak heap and allocations, with the plans of its queries. It takes at least five samples and up to 30, with a ten-second sampling budget after the minimum. MySQL and MariaDB also report the rows that the queries read.
+Each case reports its median and 99th-percentile latency, CPU time, queries, policy calls, payload, peak heap and allocations, with the plans of its queries. It takes at least 5 samples and at most 30, and stops past the fifth once it has sampled for ten seconds. On MySQL and MariaDB it also reports the rows that its queries read.
 
 ### Machine and engines
 
@@ -127,11 +125,11 @@ Each case reports median and 99th-percentile latency, CPU time, queries, policy 
 | MariaDB | 12.3.4 with 8 GB `innodb_buffer_pool_size`, 256 KB `join_buffer_size`, 2 MB `sort_buffer_size`, 16 MB `tmp_table_size` |
 | SQLite | 3.54.1 |
 
-Hosted runners share their hardware, and each engine ran on a runner of its own. Compare sizes and cases within an engine before you compare engines. InnoDB got a buffer pool of 8 GB, half of the runner's memory, where its default is 128 MB.
+Hosted runners share their hardware, and each engine ran on a runner of its own. Compare sizes and cases within one engine before you compare engines. InnoDB's buffer pool was set to 8 GB, half of the runner's memory, against its default of 128 MB.
 
 ### Latency at 1,000,000 rows
 
-Each cell gives p50 followed by p99.
+Each cell gives the p50, then the p99.
 
 | Case | PostgreSQL | MySQL | MariaDB | SQLite |
 |---|--:|--:|--:|--:|
@@ -161,7 +159,7 @@ Each cell gives p50 followed by p99.
 
 ### Latency at 10,000 rows
 
-These are the corresponding p50 and p99 values for the smaller dataset.
+The same cases, p50 then p99, at 10,000 rows of each table.
 
 | Case | PostgreSQL | MySQL | MariaDB | SQLite |
 |---|--:|--:|--:|--:|
@@ -191,7 +189,7 @@ These are the corresponding p50 and p99 values for the smaller dataset.
 
 ### Work per request
 
-These measurements use PostgreSQL at a million rows except for the streamed export.
+On PostgreSQL at a million rows, but the streamed export's at 10,000. The peak heap is the most that the median request held above what was live before it.
 
 | Case | Queries | gzip | Peak heap |
 |---|--:|--:|--:|
@@ -222,7 +220,7 @@ These measurements use PostgreSQL at a million rows except for the streamed expo
 
 ### Initial JavaScript per page
 
-The bundle of `3296bcfe4`. Each row counts the files that one page and its layout import, with the entry's. Pages share most of them, so adding the rows would count those more than once. Both backends send the Brotli copies that the build writes.
+The bundle of `3296bcfe4`. Each row counts the files that one page and its layout import, with the entry's. Pages share most of them, so the rows don't add up. Both backends send the Brotli copy that the build writes beside each file of 1 KiB or more, and a smaller file as it is. The Brotli column counts what they send.
 
 | Page | Files | Size | Brotli |
 |---|--:|--:|--:|
@@ -236,46 +234,46 @@ The bundle of `3296bcfe4`. Each row counts the files that one page and its layou
 
 ### What the numbers show
 
-- **Partial reloads.** At a million posts the bell's p99 stayed under 2 ms on every engine. The whole list took 32.4 ms at the median on PostgreSQL and 244 ms on MariaDB, which counts the posts with a scan of the whole table once its connection runs the count's prepared statement again ([MySQL and MariaDB](../reference/databases.md#mysql-and-mariadb)).
-- **Exact counts.** Counting every post is most of that list. On PostgreSQL the count took 30.6 ms in the request whose plans the report keeps, and the page's posts 2.0 ms. A count limit, or a pagination without a total, spares it.
-- **Deep offsets.** Page 10,000 of the subscribers took 302 ms on PostgreSQL and 2.44 s on MySQL, against 5.1 ms and 40.9 ms for the first page. The database reads and drops half a million rows before it. Cursor pagination starts where the last page ended.
-- **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 149 ms on PostgreSQL, 254 ms on MySQL, 1.51 s on MariaDB and 63.3 ms on SQLite. MariaDB runs the keys' prepared statement again without that index, and reads each post's row. SQLite also sorted the titles in a temporary B-tree, at 215 ms.
-- **Contains searches.** The trigram indexes kept the subscriber search at 45.7 ms on PostgreSQL. MySQL and MariaDB have none for it, and took 822 ms and 658 ms.
-- **Ranked searches.** The search for an author found 143,000 posts and the one for a word of the text 50,000. Each match is sorted, and they took 655 ms and 329 ms on PostgreSQL.
-- **Pages of one record.** Opening a post to edit took 4.4 ms on PostgreSQL at a million posts and 4.3 ms at 10,000.
+- **Partial reloads.** At a million posts, the bell's p99 stayed under 2 ms on every engine. The whole list's median was 32.4 ms on PostgreSQL and 244 ms on MariaDB, which scans the whole table for the count once its connection runs the count's prepared statement again ([MySQL and MariaDB](../reference/databases.md#mysql-and-mariadb)).
+- **Exact counts.** The count is most of that list. On PostgreSQL it took 30.6 ms in the request whose plans the report keeps, and the page's posts 2.0 ms. A count limit, or a pagination without a total, spares it.
+- **Deep offsets.** Page 10,000 of the subscribers took 302 ms on PostgreSQL and 2.44 s on MySQL, against 5.1 ms and 40.9 ms for the first page. The database reads and drops 499,950 rows before it. Cursor pagination starts where the last page ended.
+- **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 149 ms on PostgreSQL, 254 ms on MySQL, 1.51 s on MariaDB and 63.3 ms on SQLite. MariaDB runs the keys' prepared statement again without that index, and reads each post's row. SQLite sorted the titles in a temporary B-tree, at 215 ms.
+- **Contains searches.** The trigram indexes kept the subscriber search at 45.7 ms on PostgreSQL. MySQL and MariaDB have no such index, and took 822 ms and 658 ms.
+- **Ranked searches.** The search for an author's name found 143,000 posts, and the search for a word of the text 50,000. Every match is scored and sorted: 655 ms and 329 ms on PostgreSQL.
+- **Pages of one record.** Opening a post to edit took 4.4 ms on PostgreSQL at a million posts, and 4.3 ms at 10,000.
 
 ### Running the benchmark
 
 :::warning
-The benchmark recreates the database in `DATABASE_URL`. Use a disposable database whose name contains `bench`.
+The benchmark empties the database in `DATABASE_URL` with `migrate:fresh --seed`, and refuses one whose name doesn't contain `bench`. Use a disposable database.
 :::
 
-Run from the Cargo workspace.
+Run it from the Cargo workspace:
 
 ```shell
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     cargo bench -p halogen-demo --bench panel
 ```
 
-Choose `--no-default-features --features mysql` for MySQL or MariaDB and `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark settings](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) control sampling, the cases to run, seed reuse, output location and baseline comparisons. The default report is `target/bench/<engine>.json`. Standard output includes Markdown tables.
+Build it with `--no-default-features --features mysql` for MySQL or MariaDB, and with `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark's variables](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) set the samples, the cases to run, the reuse of an earlier seed, the report's path and the baseline. The report goes to `target/bench/<engine>.json`, and the tables to standard output. `bench.yml` runs both editions' benchmarks on PostgreSQL each Monday and on demand, against the last passing report.
 
-Against a baseline, the run fails when a case's queries or policy calls grow, its payload by more than 5% or its peak heap by more than 25%. The report lists slower medians without failing, because latency depends on the machine.
+Against a baseline, a run fails when a case's queries or policy calls grow, its payload by more than 5%, or its peak heap by more than 25% and 256 KiB. It lists the medians more than 30% and 5 ms slower without failing, since latency follows the machine.
 
-The query listener sees placeholders without their bound values. PostgreSQL supplies generic plans and SQLite runs `EXPLAIN QUERY PLAN` with null placeholders. For MySQL and MariaDB, the benchmark turns on the server's slow query log, sends one request of each case on the connections that the log opens, and reads the statements of the next request with their values from it. That request runs each statement again, as every sample does, and its times are those of the statements in the report. The benchmark then runs each one as a query under `EXPLAIN ANALYZE` on MySQL and `ANALYZE FORMAT=JSON` on MariaDB, which plan it as a first run. Those runs share a limit of 20 minutes, past which the report shows the server's estimate. Open the folded block for a case to see its three slowest plans.
+A query listener sees placeholders without their values. On PostgreSQL each plan is the statement's generic plan, and on SQLite `EXPLAIN QUERY PLAN` with each placeholder bound to `NULL`. On MySQL and MariaDB, the benchmark turns on the server's slow query log, sends a request of the case to prepare its statements, and reads the next request's statements from the log with their values. That request runs each statement again, as every sample does, and its times are the report's. The benchmark then runs each statement as a query under `EXPLAIN ANALYZE` on MySQL and `ANALYZE FORMAT=JSON` on MariaDB, which plan it as a first run. These runs share 20 minutes, past which a plan is the server's estimate. Each case's folded block shows the plans of its three slowest queries.
 
-Missing expected plan nodes fail the run. Checks include the full-text index, an author search without a `BitmapOr`, SQLite's `posts_fts` scan, an index that serves the whole order of the posts list, its filter and its last page without a sort, and the index of the posts by author that covers the keys of the sort by author. At 100,000 subscribers and above the count must use the trigram indexes.
+A plan without a node that the case counts on fails the run: the full-text index of the posts' searches, an author search without a `BitmapOr`, SQLite's scan of `posts_fts`, the index that serves the posts list's whole order, its filter's and its last page's without a sort, and the index of the posts by author that covers the sort by author's keys. From 100,000 subscribers up, their search's count must use the trigram indexes.
 
-Compare runs with equivalent data, build settings and database state. Measure network and browser time separately.
+Compare runs over the same data, build settings and database state, and measure the network and the browser apart.
 
 ## Why it works this way
 
-Inertia partial reloads and deferred props let the server skip unrelated work. The table declaration controls whether a user needs a total or a ranked search. Those choices affect which records appear and how users move through them.
+Inertia's partial reloads and deferred props let the server skip the work that a visit doesn't need. The table's declaration says whether the user needs a total, and whether a search ranks its matches. Those choices change which records the user sees and how they move through them, so Halogen leaves them to the declaration rather than switching on its own past a row count.
 
-Ranking every direct text match preserves relevance across the result set. An arbitrary cap could hide the best match. Scoring posts found only by author would parse text unrelated to the match. Halogen keeps those posts in list order after the ranked results.
+Ranking every match of the text keeps the best one first, where a cap on the matches could hide it. Scoring a post found by its author alone would parse text that didn't match, so those posts follow the ranked ones in the list's order.
 
-Filament's default word search uses `LIKE` and the table's sort. A `searchUsing()` callback can supply other results. For a useful comparison, measure the same task with the same permitted records and include what the browser receives.
+Filament's default search runs `LIKE` over each searchable column and keeps the table's sort, and a `searchUsing()` callback replaces it. To compare the two, measure the same task over the same permitted records, with what the browser receives.
 
-Halogen reads a related label through the declared relationship, while policies and hooks receive whole models for the main list. A small page can still be slow if each policy makes a costly query. Measure those checks before changing pagination.
+A related label reads through the declared relationship, while policies and hooks receive whole models. A small page is still slow when each policy check runs a costly query, so measure the checks before you change the pagination.
 
 ## See also
 

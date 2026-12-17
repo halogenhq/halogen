@@ -94,7 +94,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     )}
                 >
                     {ends.map(({ end, isEnd, label, timeLabel }) => {
-                        const choose = t('forms.fields.date.choose', { label: isEnd ? label : filter.label });
+                        const choose = t('forms.fields.date.choose', { label });
                         // Each end is named by a label of its own, as a form's From and To are, not by its placeholder.
                         return (
                             <div key={label} className="flex min-w-0 flex-1 flex-col gap-1.5">

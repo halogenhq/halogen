@@ -324,6 +324,7 @@ impl halogen::ResourceHooks for PostResource {
                     RichEditor::new(Post::content)
                         .collaborative()
                         .disabled_when(field(Post::stage).eq("ready"))
+                        .hint("Locked while the post is Ready.")
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),
@@ -710,10 +711,12 @@ impl halogen::ResourceHooks for PostResource {
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),
                 // The comments in the trash don't count as answers.
                 TernaryFilter::query("has_comments").label("Has comments").query_with(
-                    |query: Builder<Post>, _user: &User, value| match value {
-                        Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
-                        Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
-                        None => query,
+                    |query: Builder<Post>, _user: &User, value| {
+                        if value {
+                            query.has_where(Post::comments, Comment::deleted_at.is_null())
+                        } else {
+                            query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null())
+                        }
                     },
                 ),
                 QueryFilter::new("reading_time")

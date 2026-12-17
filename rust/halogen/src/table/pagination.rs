@@ -152,9 +152,9 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Sets the page size of a request that asks for none, or for one that the table doesn't offer.
-    /// It must be one of the [`paginated`](Self::paginated) sizes; otherwise the first of them is
-    /// the default.
+    /// Sets the page size of a request that asks for none, or for one that the table doesn't offer,
+    /// in place of the first of the [`paginated`](Self::paginated) sizes. The panel fails to boot
+    /// when it isn't one of them.
     pub fn default_pagination_page_option(mut self, size: u64) -> Self {
         self.spec.pagination.default_option = Some(size);
         self
@@ -215,11 +215,7 @@ impl TableSpec {
 
     /// The page size of a request that asks for none, or for one that the table doesn't offer.
     pub fn default_per_page(&self) -> u64 {
-        let options = &self.pagination.options;
-        self.pagination
-            .default_option
-            .filter(|size| options.contains(size))
-            .unwrap_or(options[0])
+        self.pagination.default_option.unwrap_or(self.pagination.options[0])
     }
 
     /// The page size for a request's `per_page`: the size it asks for when the table offers it,
@@ -238,6 +234,15 @@ impl TableSpec {
         let pagination = &self.pagination;
         let cap = pagination.max_selectable_records;
         let mut problems = Vec::new();
+        if let Some(size) = pagination.default_option
+            && !pagination.options.contains(&size)
+        {
+            problems.push(format!(
+                "{owner}'s default page size, {size}, isn't one of its page sizes {:?}: add it to `paginated`, or \
+                 remove `default_pagination_page_option`",
+                pagination.options
+            ));
+        }
         for size in pagination.options.iter().filter(|&&size| size > cap) {
             problems.push(format!(
                 "{owner} can't show {size} records a page: no page may hold more than the {cap} that a selection \
@@ -360,10 +365,21 @@ mod tests {
         assert_eq!(table.spec.per_page(Some(100)), 25);
         assert_eq!(table.spec.per_page(Some(50)), 50);
 
+        assert!(table.spec.list_problems("Posts").is_empty());
+    }
+
+    #[test]
+    fn a_default_page_size_outside_the_sizes_fails_the_boot() {
         let unlisted_default = Table::<Post>::new()
             .paginated([5, 15])
             .default_pagination_page_option(25);
-        assert_eq!(unlisted_default.spec.per_page(None), 5);
+        assert_eq!(
+            unlisted_default.spec.list_problems("Posts"),
+            [
+                "Posts's default page size, 25, isn't one of its page sizes [5, 15]: add it to `paginated`, or remove \
+              `default_pagination_page_option`"
+            ]
+        );
     }
 
     #[test]

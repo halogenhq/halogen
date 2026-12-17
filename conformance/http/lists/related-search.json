@@ -1,0 +1,51 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list's search looks in a column of the records that a has-many relationship relates, which no column of the list shows: the meetups by a talk on their agenda, whatever its case, and none for a word that no talk holds.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[upcoming]": "false", "search": "EXECUTOR" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [{ "id": 8, "title": "Masterclass: async Rust internals", "$etc": true }],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[upcoming]": "false", "search": "welcome", "sort": "title" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 3, "title": "The Forge summer social", "$etc": true },
+                            { "id": 7, "title": "Year-end editors' social", "$etc": true }
+                        ],
+                        "total": 2,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "filter[upcoming]": "false", "search": "keynote" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [], "total": 0, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

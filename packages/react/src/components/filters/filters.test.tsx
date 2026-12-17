@@ -58,14 +58,14 @@ describe('DateFilter', () => {
         }
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Until' }));
         expect(await screen.findByRole('grid')).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Choose a date for Received' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Choose a date for From' })).toBeTruthy();
     });
 
     it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
         render(<Filtered filter={{ ...received, time: false }} control={DateFilter} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for From' }));
         const today = await screen.findByRole('button', { name: 'Today' });
         expect(today.getAttribute('data-selected')).toBe('');
         expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);
