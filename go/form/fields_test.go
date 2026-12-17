@@ -117,12 +117,12 @@ func TestARelationshipSelectNarrowsSearchesAndLabelsItsOptions(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
-				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
+				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }).
 				SearchableColumns("name", "id").
 				OptionLabelFunc(func(a *author) string { return strings.ToUpper(a.Name) }).
 				OptionsLimit(5),
 			form.NewBelongsToManySelect(&s.Editors, "name").
-				QueryFunc(func(query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
+				QueryFunc(func(_ context.Context, query *model.Builder[author], _ *member) *model.Builder[author] { return query }),
 		)
 	})
 	if err != nil {
@@ -155,7 +155,7 @@ func TestARelationshipSelectRefusesSettingsItCantApply(t *testing.T) {
 		"a query of another model": {
 			func(s *story) *form.Form {
 				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
-					QueryFunc(func(query *model.Builder[story], _ *member) *model.Builder[story] { return query }))
+					QueryFunc(func(_ context.Context, query *model.Builder[story], _ *member) *model.Builder[story] { return query }))
 			},
 			"narrows a query of form_test.story",
 		},

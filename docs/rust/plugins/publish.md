@@ -32,6 +32,7 @@ The command writes a repository in `packages/halogen-maintenance-banner`, with t
 | `rust/src/lib.rs` | Plugin, service provider, version, crate directory and embedded module |
 | `rust/tests/plugin.rs` | Conformance and application tests |
 | `rust/dist/`, `rust/resources/js/` | Copies of what `ui/` builds: the files that the crate embeds and the props schemas |
+| `rust/deny.toml` | cargo-deny's rules for the dependencies: advisories, licenses, sources and no database driver |
 | `rust/README.md`, `rust/LICENSE` | Installation and compatibility, and the license, for crates.io |
 | `rust/rustfmt.toml` | Your application's formatting settings, which the crate's source follows |
 | `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, and a private `package.json` with the build and test scripts |
@@ -53,7 +54,7 @@ laravel make:halogen-plugin LinkChecker --crate --element --migration
 | `rust/Cargo.toml` | Packages the migrations and build script and adds the MySQL driver for tests |
 | `.github/workflows/rust.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
 
-For local development, run the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you left out `--repository`. The generated workflows run once the directory is a repository of its own.
+The command prints what it leaves to you. Run its `cargo generate-lockfile` and commit `rust/Cargo.lock`, since the workflows build on the lock file. For local development, run the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you left out `--repository`. The generated workflows run once the directory is a repository of its own.
 
 The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in both editions for a plugin named Example. Read it to see the whole repository and its workflows at work. Start your own plugin with the command, which writes your names in the place of Example's throughout.
 
@@ -64,10 +65,11 @@ The [plugin template](https://github.com/halogenhq/plugin-template) holds what t
 ```text
 halogen-redirects/
 ├── rust/
-│   ├── Cargo.toml
+│   ├── Cargo.toml, Cargo.lock
 │   ├── build.rs                  the migrations directory, watched by Cargo
+│   ├── deny.toml                 the dependencies' rules
 │   ├── src/                      the plugin, its model, resource and service provider
-│   ├── tests/                    its own tests
+│   ├── tests/                    its own tests, with users of their own
 │   ├── database/migrations/      the plugin's tables
 │   ├── dist/                     a copy of the built modules, embedded
 │   ├── resources/js/halogen/     a copy of the props schemas
@@ -112,7 +114,7 @@ Each Halogen minor runs on its own Laravel minor, so a plugin release supports o
 ```md {title="rust/README.md"}
 | halogen | halogen-maintenance-banner |
 |---|---|
-| 0.4 | 0.1 |
+| 0.5 | 0.1 |
 ```
 
 ## Make it a plugin of any panel
@@ -141,7 +143,7 @@ Keep the policy methods on a plain implementation. `#[policy]` rejects a generic
 
 If you need application records, define a trait the application implements for its resource, and take that resource as a type parameter of the plugin. Redirects uses `PostLinks` to read posts and stores their keys in `post_id`.
 
-Tests and [the plugin directory's check](#check-a-plugin-that-needs-the-applications-types) have no application to implement these traits, so the crate implements them for types of its own.
+The crate's tests have no application to implement these traits, so they declare users of their own, which [Test the crate](#test-the-crate) shows. [The plugin directory's check](#check-a-plugin-that-needs-the-applications-types) signs in a user that the crate exports.
 
 ## Ship the plugin's tables
 
@@ -223,25 +225,41 @@ Halogen enables the `database` feature of `laravel-rust`. The application normal
 cargo clippy --all-targets --features database-sqlite -- -D warnings
 ```
 
-The generated manifest requires the Halogen and Laravel for Rust releases that generated it, selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB.
+The generated manifest requires the Halogen and Laravel for Rust versions that generated it, selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB. Leave default features off so the application decides whether to include optional support such as workbooks or passkeys.
+
+### Build on Halogen between two releases
+
+A plugin that needs what Halogen's `main` branch holds before its next release requires that branch's version, such as `0.5.0-dev.0`. crates.io never has such a version, so the manifest builds Halogen's crates from one commit of their repository, the renderer of its tests included, and `Cargo.lock` holds that commit. The generator writes it so when your application builds Halogen from git, from the commit that the application's lock holds. On a checkout of Halogen it prints the section for you to fill in.
 
 ```toml {title="rust/Cargo.toml"}
 [features]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.4.0", default-features = false }
+halogen = { version = "0.5.0-dev.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
 
 [dev-dependencies]
-halogen = { version = "0.4.0", default-features = false, features = ["contract-checks"] }
+halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.5.0-dev.0"
 laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
+
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
+# its repository until it requires a release.
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "<commit>" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "<commit>" }
 ```
 
-Leave default features off so the application decides whether to include optional support such as workbooks or passkeys.
+Pin the commit with `rev`, never a branch, so that each build and CI's runs build the commit that your tests passed on. Raise it with a change of your own, and commit the lock file that `cargo update -p halogen` writes beside it.
+
+A package leaves `[patch]` out and builds on crates.io's releases alone. While the manifest patches Halogen, the `package` and `semver` jobs and the directory's compatibility check skip, since each builds the crate without its `[patch]`, and the release refuses to publish. Once the release that you build on is out, require it, as `halogen = "0.5.0"`, and drop the section.
 
 ## Test the crate
 
@@ -250,51 +268,55 @@ Test the crate with `halogen::testing`.
 - Run `assert_plugin_conforms::<U, R>(plugin)` for each supported renderer, with each value of the plugin that your README shows. It checks schema versions and module registrations and round-trips resource and hook schemas on an admin panel.
 - Enable `contract-checks` to check fixed props against `resources/js/halogen/<name>.schema.json` under `MANIFEST_DIR`. A mismatch names the owner, component, JSON Pointer and failed rule.
 - Use `assert_plugin_conforms_in::<P, R, _, _>(panel)` for another panel ID, tenancy or a required application resource. The panel adds the plugin, as an application's does.
-- Use `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` to run feature tests with `FixtureUser`. The application registers the plugin's service provider and migrates its tables. The generated test uses in-memory SQLite unless it passes `DATABASE_URL` through `with_env`.
+- Use `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` to run feature tests without an application. The application registers the plugin's service provider and migrates its tables. The generated test uses in-memory SQLite unless it passes `DATABASE_URL` through `with_env`.
 
 Test a configured banner message too. Its default value leaves the module unloaded. For computed `props_with` values, inspect `renderHookProps` in a request.
 
-A plugin with a user trait implements it for `FixtureUser` in its library. In an integration test under `tests/` both the trait and the type are external, and Rust's orphan rule refuses the implementation there. See [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate).
+A plugin that asks nothing of its users beyond `PanelUser` tests with `FixtureUser`. A plugin with a user trait declares a user type in its tests, which implements `Authenticatable` and the trait under `tests/`, with the abilities that each test needs: an editor who may and a reader who may not, whose denials are tests too. See [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate).
 
 Run `npm test` in `ui/` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
 
 ## Check each change in CI
 
-The generated workflows run on pull requests and pushes to `main`. `rust.yml` and `compatibility.yml` run each week as well.
+The generated workflows run on pull requests and pushes to `main`. `rust.yml` and `compatibility.yml` run each week as well, so a new advisory shows without a change of yours.
 
 | Workflow | Job | Checks |
 |---|---|---|
-| `rust.yml` | `lint` | Formatting and Clippy with SQLite |
+| `rust.yml` | `lint` | Formatting, Clippy with SQLite, no unused dependency with cargo-machete, and `deny.toml`'s advisories, licenses, sources and bans with cargo-deny |
 | | `test` | Feature and conformance tests across the database matrix |
-| | `package` | Archive contents and compilation of the packaged crate |
-| | `semver` | Public API compatibility against the pull request's base |
-| | `audit` | RustSec advisories |
+| | `manifest` | Whether `Cargo.toml` patches crates.io, which the `package` and `semver` jobs wait on |
+| | `package` | Archive contents and compilation of the packaged crate, once the manifest patches nothing |
+| | `semver` | Public API compatibility against the pull request's base, once the manifest patches nothing |
 | `ui.yml` | `build` | Element tests, and each edition's copies against what `ui/` builds |
 | | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor.yml` | `zizmor` | Workflow permissions and injection risks |
 
+Cargo runs with `--locked`, so a change that would rewrite `Cargo.lock` fails until you commit the lock file. `deny.toml` allows the licenses of Halogen's own dependencies and the git source of Halogen's repository. Add a license there when a dependency of yours needs one. The bans keep database drivers out of the crate's own graph, since the application picks its driver.
+
 With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`. The workflows pin actions by commit and Dependabot proposes updates.
 
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. It fails when the requirement allows no such release.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. It fails when the requirement allows no such release, so it skips while the manifest patches Halogen.
 
 The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
 
 ### Check a plugin that needs the application's types
 
-The check's application signs in `FixtureUser` and has the plugin's tables, with no model or resource of a host. A plugin that asks the application for more exports types that answer it. Implement the user trait where the crate always compiles it, outside `#[cfg(test)]`.
+The check's application signs in a user of its own and has the plugin's tables, with no model or resource of a host. A plugin whose user trait asks more exports a user type that implements it, with every ability that the check opens. The check signs in its `Default`.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/directory-check]{meta='title="rust/src/lib.rs"'}
 
-The crate's tests use this implementation too. `plugin` in `compatibility.yml` stays the type that the generator wrote.
-
-A plugin with a type parameter exports an alias that fills it with a resource of the crate's own. Redirects would name one over its own posts:
+Name that type in brackets after the plugin's. A check that names one needs Halogen 0.5 or later.
 
 ```yaml {title=".github/workflows/compatibility.yml"}
 with:
   edition: rust
-  package: halogen-redirects
-  plugin: halogen_redirects::check::Checked
+  package: halogen-announcements
+  plugin: halogen_announcements::Announcements[halogen_announcements::CheckUser]
 ```
+
+Run your conformance test over it too, as `assert_plugin_conforms::<CheckUser, React>(Announcements)`, so a change that breaks the check fails your own tests first.
+
+A plugin with a type parameter exports an alias that fills it with a resource of the crate's own. Redirects would name one over its own posts, as `halogen_redirects::check::Checked[halogen_redirects::check::CheckUser]`.
 
 The check's database has no table but the plugin's, so let that resource answer the plugin with fixed values. Give every setting a default as well, since the check sets none. The directory's guide has [an alias and its module](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
 
@@ -306,8 +328,8 @@ crates.io trusts a workflow only for a crate that it has, so publish the first v
 
 ```shell
 cd rust
-cargo publish --dry-run --features database-sqlite
-cargo publish --features database-sqlite
+cargo publish --locked --dry-run --features database-sqlite
+cargo publish --locked --features database-sqlite
 ```
 
 On crates.io, configure the repository, `release.yml` and the `release` environment as the trusted publisher. Then tag the version, the first one included:
@@ -317,7 +339,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-One tag releases every edition. The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version, the manifest is at it and every package builds. The `rust` job then publishes the crate, or finds the version on crates.io and leaves it. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a short-lived publishing token. In a plugin of both editions, the `go` job tags the module `go/v0.1.0` on the same commit.
+One tag releases every edition. The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version, the manifest is at it and patches nothing, and every package builds. The `rust` job then publishes the crate, or finds the version on crates.io and leaves it. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a short-lived publishing token. In a plugin of both editions, the `go` job tags the module `go/v0.1.0` on the same commit.
 
 The jobs of the editions don't wait for each other. When one fails after `check`, run it again, so the editions stay at one version.
 

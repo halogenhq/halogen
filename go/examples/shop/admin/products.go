@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
@@ -243,7 +245,7 @@ func Products() *Resource[models.Product] {
 				table.NewQueryFilter("low_stock").
 					Label("Low stock").
 					Toggle().
-					QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
 						return query.WhereLt("stock", 10)
 					}),
 			)

@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 
@@ -27,7 +28,7 @@ func lazyColumnState(t testing.TB) []conformance.Parts {
 	columns := func(p *post) *table.Table {
 		return table.New(
 			table.NewTextColumn(&p.Title),
-			table.NewComputedTextColumn("reach", func(*post) any { return "Trending" }).Lazy(),
+			table.NewComputedTextColumn("reach", func(context.Context, *post) any { return "Trending" }).Lazy(),
 		)
 	}
 	return []conformance.Parts{

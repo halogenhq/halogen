@@ -766,15 +766,19 @@ impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
 }
 
-/// An integer column that keeps an order, `i16`, `i32` or `i64`: what a has-many repeater's
+/// An integer column that keeps an order, `i16`, `i32` or `i64`, or an `Option` of one, which a write
+/// fills, as Spatie's `order_column`: what a has-many repeater's
 /// [`order_column`](crate::form::Repeater::order_column) writes each item's position to, and a
 /// [`reorderable`](crate::table::Table::reorderable) table each record's.
 #[diagnostic::on_unimplemented(
     message = "can't keep an order in a column of type `{Self}`",
     label = "this column isn't an integer",
-    note = "`order_column` and `reorderable` take an `i16`, `i32` or `i64` column, which holds each record's position"
+    note = "`order_column` and `reorderable` take an `i16`, `i32` or `i64` column, or an `Option` of one, which holds each record's position"
 )]
-pub trait Position: TryFrom<usize> + position_sealed::Sealed {}
+pub trait Position: position_sealed::Sealed + Sized {
+    /// The column's value at `position`, from 1, or none when the position doesn't fit the column.
+    fn at(position: usize) -> Option<Self>;
+}
 
 mod position_sealed {
     pub trait Sealed {}
@@ -784,12 +788,24 @@ macro_rules! position {
     ($($ty:ty),*) => {
         $(
             impl position_sealed::Sealed for $ty {}
-            impl Position for $ty {}
+            impl Position for $ty {
+                fn at(position: usize) -> Option<Self> {
+                    Self::try_from(position).ok()
+                }
+            }
         )*
     };
 }
 
 position!(i16, i32, i64);
+
+impl<T: Position> position_sealed::Sealed for Option<T> {}
+
+impl<T: Position> Position for Option<T> {
+    fn at(position: usize) -> Option<Self> {
+        T::at(position).map(Some)
+    }
+}
 
 /// A column type that holds a file's path or URL, a JSON array of them, or an `Option` of either:
 /// what `FileUpload` writes and `ImageColumn` shows.

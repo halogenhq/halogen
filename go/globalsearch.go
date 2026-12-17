@@ -64,7 +64,7 @@ type globalSearch struct {
 	split   *bool
 	modify  func(query rows.Rows, text string) rows.Rows
 	details func(ctx context.Context, record any) []GlobalSearchDetail
-	title   func(record any) string
+	title   func(ctx context.Context, record any) string
 	url     func(record any) string
 	actions func(ctx context.Context, record any) ([]GlobalSearchAction, error)
 	parent  bind.Relation
@@ -155,9 +155,10 @@ func (r *Resource[M, U]) GlobalSearchResultDetailsFunc(details func(context.Cont
 	return r
 }
 
-// GlobalSearchResultTitleFunc replaces the record's usual title.
-func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(*M) string) *Resource[M, U] {
-	r.engine.search.title = valueOver(title)
+// GlobalSearchResultTitleFunc replaces the record's usual title with what
+// title words for the request on ctx.
+func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(context.Context, *M) string) *Resource[M, U] {
+	r.engine.search.title = valueIn(title)
 	return r
 }
 
@@ -320,8 +321,8 @@ func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchR
 	}
 	result := &GlobalSearchResult{URL: location}
 	if s.title != nil {
-		result.Title = s.title(record)
-	} else if result.Title, err = r.recordTitle(record); err != nil {
+		result.Title = s.title(ctx, record)
+	} else if result.Title, err = r.recordTitle(ctx, record); err != nil {
 		return nil, err
 	}
 	if s.details != nil {

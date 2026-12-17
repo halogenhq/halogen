@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/core",
-    "version": "0.4.1",
+    "version": "0.5.0-dev.0",
     "description": "Framework-free frontend code for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
     "keywords": [
         "admin-panel",
@@ -142,6 +142,11 @@
             "@halogenhq/source": "./src/form-session.ts",
             "types": "./dist/form-session.d.ts",
             "import": "./dist/form-session.js"
+        },
+        "./form-locales": {
+            "@halogenhq/source": "./src/form-locales.ts",
+            "types": "./dist/form-locales.d.ts",
+            "import": "./dist/form-locales.js"
         },
         "./page-cards": {
             "@halogenhq/source": "./src/page-cards.ts",

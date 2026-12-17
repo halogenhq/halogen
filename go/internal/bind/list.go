@@ -230,6 +230,9 @@ type RelatedColumn struct {
 	// Text is whether the column holds text, which a sort compares in a
 	// collation.
 	Text bool
+	// Nullable is whether a record may have no value of it: its own column
+	// or the foreign key may hold NULL.
+	Nullable bool
 	// Exact is whether a search matches the column's exact text, telling
 	// case and accents apart, rather than folding them.
 	Exact bool

@@ -106,7 +106,7 @@ func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 	if chosen, unknown, ok := sheet.Select([]string{"summary_vi"}); !ok || unknown != "" || len(chosen) != 1 {
 		t.Errorf("choosing summary_vi gave %v, %q, %v", chosen.Names(), unknown, ok)
 	}
-	reader := sheet.Reader(&Table{}, nil, time.UTC)
+	reader := sheet.Reader(t.Context(), &Table{}, nil, time.UTC)
 	for _, c := range []struct {
 		record *product
 		want   []ExportCell
@@ -129,7 +129,7 @@ func textOf(name string, column schema.TextColumn) SheetColumn {
 func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.T) {
 	table := &Table{
 		Related:  map[string]RelatedColumn{"editor__name": {Relation: "editor", Column: "name"}},
-		Computed: []Computed{{Name: "shout", State: func(record any) any { return strings.ToUpper(record.(*newsletter).Notes) }}},
+		Computed: []Computed{{Name: "shout", State: func(_ context.Context, record any) any { return strings.ToUpper(record.(*newsletter).Notes) }}},
 		Render:   map[string]func(string) string{"notes": func(text string) string { return "<p>" + text + "</p>" }},
 		Cells:    []Cell{{Name: "stage", State: func(any) *schema.CellState { t.Error("a file shows no icon"); return nil }}},
 	}
@@ -153,7 +153,7 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 		{Name: "missing"},
 	}
 	saigon := time.FixedZone("", 7*60*60)
-	reader := sheet.Reader(table, aggregates, saigon)
+	reader := sheet.Reader(t.Context(), table, aggregates, saigon)
 	for _, c := range []struct {
 		record *newsletter
 		want   []ExportCell
