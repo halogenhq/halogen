@@ -32,7 +32,7 @@ Each path below is relative to the module. Application code imports these public
 |---|---|
 | `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
-| `activitylog` | `New` creates the [activity log](../resources/activity-log.md) over a table, with its entries, record timelines and the Activity page |
+| `activitylog` | `New` creates the [activity log](../resources/activity-log.md) over a table, which writes its entries and reads them for the panel's timelines and Activity page |
 | `ai` | [Scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
@@ -67,7 +67,7 @@ Each path below is relative to the module. Application code imports these public
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
-| Stores of optional features | `ActivityLog`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
+| Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
 | AI and script access | `MCPServer`, `MCPAccess`, `APIServer` and `APIAccess`, which the `mcp` and `api` packages' constructors return, for `Panel.MCP`, `Panel.API`, `Resource.MCP` and `Resource.API` |
 | Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
 | Requests | `IsSessionReadOnly` |

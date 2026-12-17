@@ -3,7 +3,12 @@
     "description": "A moderator's AI client deletes a comment once she confirms it. The first call deletes nothing: it asks her, with a state for the client to send back with her answer. Her yes to one comment deletes no other. With the same arguments it deletes the comment, and the same answer again runs nothing.",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "moderator" },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "persona": "moderator"
+            },
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
         },
         {

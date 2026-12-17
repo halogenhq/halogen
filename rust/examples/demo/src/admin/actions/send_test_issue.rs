@@ -59,9 +59,10 @@ fn lead(issue: &Issue) -> laravel::Result<Option<Lead<'_>>> {
     Ok(match &*issue.lead {
         Some(Leadable::Post(post)) => Some(Lead {
             title: &post.title,
-            url: match post.is_public() {
-                true => Some(posts::url(&issue.publication, post)?),
-                false => None,
+            url: if post.is_public() {
+                Some(posts::url(&issue.publication, post)?)
+            } else {
+                None
             },
             summary: post.excerpt.clone(),
         }),

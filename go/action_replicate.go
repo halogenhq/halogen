@@ -6,7 +6,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
-	"reflect"
 	"slices"
 
 	"go.laravel.com/web"
@@ -43,12 +42,11 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 	copied := r.model.Copy(record)
 	var inputs []bind.Input
 	for _, input := range r.inputs {
-		// A related record stays the record's own.
-		if input.Writes(schema.OperationCreate) && input.Children == nil && !input.Field.Extra && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
+		// The related records stay the record's own.
+		if input.Writes(schema.OperationCreate) && input.Children == nil && input.Link == nil && !input.Field.Extra && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
 	}
-	copyValue := reflect.ValueOf(copied).Elem()
 	if action.Mutate != nil {
 		values := &bind.FormValues{Written: inputs, Field: func(column string) (bind.Input, bool) {
 			input, ok := r.input(column, schema.OperationCreate)
@@ -60,13 +58,15 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 		}
 		inputs = values.Written
 	}
+	attributes, err := r.editAttributes(copied)
+	if err != nil {
+		return nil, err
+	}
 	values := map[string]jsontext.Value{}
 	for _, input := range inputs {
-		encoded, err := json.Marshal(copyValue.FieldByIndex(input.Field.Index).Interface())
-		if err != nil {
-			return nil, err
+		if value, ok := attributes[input.Field.Column]; ok {
+			values[input.Field.Column] = value
 		}
-		values[input.Field.Column] = encoded
 	}
 	body, err := json.Marshal(values)
 	if err != nil {

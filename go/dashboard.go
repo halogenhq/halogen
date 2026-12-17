@@ -171,7 +171,13 @@ func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Das
 // VisibleFor shows the dashboard, its page and its sidebar item, only to
 // the users whom ability allows; any other gets a 403.
 func (d *Dashboard[U, F]) VisibleFor(ability func() auth.Ability[U]) *Dashboard[U, F] {
-	d.engine.visible = users.CheckOf(ability)
+	engine, check := d.engine, users.CheckOf(ability)
+	if check == nil {
+		return d
+	}
+	engine.visible = func(ctx context.Context) error {
+		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return check(ctx) })
+	}
 
 	return d
 }
@@ -575,22 +581,11 @@ func (d *dashboard) filtersFor(ctx context.Context, values map[string]jsontext.V
 	if err != nil {
 		return schema.Form{}, nil, err
 	}
-	labels := schema.OptionLabels{}
-	for _, input := range d.form.Inputs {
-		column := input.Field.Column
-		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(column) {
-			continue
-		}
-		label, ok, err := chosenLabel(ctx, input, values[column])
-		if err != nil {
-			return schema.Form{}, nil, err
-		}
-		if ok {
-			labels[column] = label
-		}
-	}
+	shown := maps.Clone(values)
+	access.Hide(shown)
+	labels, err := formLabels(ctx, d.form.Inputs, shown)
 
-	return form, labels, nil
+	return form, labels, err
 }
 
 func (d *dashboard) options(r *web.Request, panel *panel) *web.Response {

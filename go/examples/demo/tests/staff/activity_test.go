@@ -8,13 +8,11 @@ import (
 	"time"
 
 	"go.laravel.com/cache"
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -31,9 +29,9 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 	queue := queuetest.New(c)
 	const path = "/admin/forge/posts/2"
 	chief.WithoutRedirects().PatchJSON(path, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
-	updated := func(e activitylog.Entry) bool { return e.Event == "updated" }
+	updated := func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" }
 	entry := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, updated)
-	if entry.UserID == nil || *entry.UserID != "1" || entry.Tenant == nil || *entry.Tenant != "1" {
+	if entry.Actor != "1" || entry.User == nil || entry.Tenant != "1" {
 		t.Fatalf("wrong actor or tenant: %+v", entry)
 	}
 	view := chief.Get(path).AssertOK().AssertProp("hasActivity", true).AssertPropMissing("activity").
@@ -107,7 +105,7 @@ func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
 	chief.Get("/admin/forge/activity?filter[created_at]=.."+before).AssertOK().AssertProp("records.data.0.record_key", "1")
 	c.Command("halogen:prune").AssertSuccessful()
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "tags", 1)
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 2, func(e activitylog.Entry) bool { return e.Event == "updated" })
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 2, func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" })
 }
 
 func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
@@ -122,7 +120,7 @@ func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
 		t.Fatalf("the prune's lock: held %v, %v", held, err)
 	}
 	c.Command("halogen:prune").AssertSuccessful().AssertOutputContains("The [halogen:prune] command is already running.")
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 1, func(e activitylog.Entry) bool { return e.Event == "updated" })
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 1, func(e halogen.StoredActivity[models.User]) bool { return e.Event == "updated" })
 	if _, err := running.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +131,7 @@ func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
 func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	c := tests.New(t)
 	for range 130 {
-		if err := admin.Activity.Record(c.Context(), activitylog.Entry{Panel: "/admin", Event: "indexed"}); err != nil {
+		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Event: "indexed"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -162,10 +160,10 @@ func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 	editor := tests.As(t, c, models.RoleEditor)
 	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []any{"1", "2", "4", "12"}, nil).AssertFound()
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", 2)
-	entry := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 4, func(e activitylog.Entry) bool {
-		return e.Event == "publish-selected" && e.Batch != nil && *e.Batch != ""
+	entry := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 4, func(e halogen.StoredActivity[models.User]) bool {
+		return e.Event == "publish-selected" && e.Batch != ""
 	})
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 12, func(e activitylog.Entry) bool { return e.Batch != nil && *e.Batch == *entry.Batch })
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 12, func(e halogen.StoredActivity[models.User]) bool { return e.Batch == entry.Batch })
 	editor.Get("/admin/forge/posts/4").AssertOK().AssertPropMissing("activityUrl").ReloadOnly("activity").AssertOK().
 		AssertProp("activity.data.0.kind", "bulkAction").AssertProp("activity.data.0.batchSize", 2)
 }
@@ -208,8 +206,8 @@ func TestADeletedPostLeavesItsHistoryOnlyWithItsOwnTitle(t *testing.T) {
 	ctx := c.Context()
 	chief := tests.As(t, c, models.RoleAdmin)
 	chief.WithoutRedirects().PostJSON("/admin/forge/posts/5/actions/delete", map[string]any{}).AssertFound()
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 5, func(e activitylog.Entry) bool {
-		return e.Event == "deleted" && slices.ContainsFunc(e.Changes.V, func(change halogen.FieldChange) bool {
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 5, func(e halogen.StoredActivity[models.User]) bool {
+		return e.Event == "deleted" && slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool {
 			return change.Field == "title" && string(change.Old) != "null" && string(change.New) == "null"
 		})
 	})
@@ -251,9 +249,9 @@ func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
 
 	of := func(event string) halogen.Origin {
 		t.Helper()
-		return halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
-			return e.Event == event && e.Origin != nil
-		}).Origin.V
+		return halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e halogen.StoredActivity[models.User]) bool {
+			return e.Event == event && e.Origin != (halogen.Origin{})
+		}).Origin
 	}
 	origin := of("updated")
 	if origin.Kind != schema.ActivityOriginKindAPI || origin.Client != "API client" {
@@ -268,8 +266,8 @@ func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
 	byHand := halogentest.ReadFormPage(t, browser.Get("/admin/forge/posts/2/edit").AssertOK()).Submitted()
 	byHand["seo_title"] = "By hand"
 	browser.WithoutRedirects().PatchJSON("/admin/forge/posts/2", byHand).AssertFound()
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
-		return e.Event == "updated" && e.Origin == nil
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e halogen.StoredActivity[models.User]) bool {
+		return e.Event == "updated" && e.Origin == (halogen.Origin{})
 	})
 }
 
@@ -278,9 +276,8 @@ func TestAnEditThroughClaudeReadsViaClaude(t *testing.T) {
 	ctx := c.Context()
 	editor := tests.Staff(t, ctx, models.RoleEditor)
 	claude := halogen.Origin{Kind: schema.ActivityOriginKindMCP, Client: "Claude", Token: "01kcj2q3nb4s1v3w9x7y5z6a8m"}
-	if err := admin.Activity.Record(ctx, activitylog.Entry{
-		UserID: new(editor.AuthIdentifier()), Panel: "/admin", Resource: new("posts"), RecordKey: new("2"), Event: "updated", Tenant: new("1"),
-		Origin: new(db.NewJSON(claude)), Changes: db.NewJSON([]halogen.FieldChange{}),
+	if err := admin.Activity.Record(ctx, halogen.Activity{
+		Actor: editor.AuthIdentifier(), Panel: "/admin", Resource: "posts", RecordKey: "2", Event: "updated", Tenant: "1", Origin: claude,
 	}); err != nil {
 		t.Fatal(err)
 	}

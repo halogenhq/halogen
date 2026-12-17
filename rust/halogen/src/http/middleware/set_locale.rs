@@ -1,6 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use crate::http::user_decisions;
 use crate::i18n;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -8,6 +9,7 @@ pub(crate) struct SetLocale<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for SetLocale<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        user_decisions::enter(request.method()).await;
         laravel::context::add_hidden(crate::panel::CURRENT, self.0.name());
         if let Ok(url) = (self.0.root)() {
             laravel::context::add_hidden(crate::panel::CURRENT_URL, url);

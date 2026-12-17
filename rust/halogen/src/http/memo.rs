@@ -34,6 +34,15 @@ where
     cell(id).await.get_or_try_init(|| compute).await.cloned()
 }
 
+// A job has memos of its own, so what marks a request doesn't reach the jobs that it dispatches.
+pub(crate) async fn mark<K: Hash + Send + 'static>(id: K) {
+    cell::<K, ()>(id).await.get_or_init(async || ()).await;
+}
+
+pub(crate) async fn is_marked<K: Hash + Send + 'static>(id: K) -> bool {
+    cell::<K, ()>(id).await.initialized()
+}
+
 async fn cell<K, T>(id: K) -> Arc<OnceCell<T>>
 where
     K: Hash + Send + 'static,

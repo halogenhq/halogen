@@ -73,7 +73,7 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
     request: Request,
 ) -> laravel::Result<inertia::Page> {
     let dashboard = dashboard::find::<D>(&panel)?;
-    D::authorize(&user).await?.authorize()?;
+    dashboard::authorize::<D>(&user).await?.authorize()?;
     let props = dashboard
         .props(&panel, &user, request.uri().query().unwrap_or_default())
         .await?;
@@ -87,7 +87,7 @@ pub(crate) async fn options<D: Dashboard, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
     let dashboard = dashboard::find::<D>(&panel)?;
-    D::authorize(&user).await?.authorize()?;
+    dashboard::authorize::<D>(&user).await?.authorize()?;
     let query = OptionsQuery::of(&request);
     Ok(Json(dashboard.options(&panel, &user, &field, query).await?))
 }

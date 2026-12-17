@@ -17,7 +17,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Requests | `stack.go`, the middleware and the session's lock; `internal/panelsession`, which requests write the session; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
 | Accounts | `login.go`, `password_reset.go`, `email_verification.go`, `account_pages.go`, `auth_options.go`. What a host configures is package `accounts`, the flows themselves `internal/accountflows` |
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
-| What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page |
+| What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page; `user_decisions.go`, what it says of the user alone |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go` and `internal/wire`, which write the rows, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
 | Its writes | `writes.go`, `children.go`, the related records of a has-many repeater, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
 | Actions | `actions.go` places them, `action_runs.go` and `selection.go` run them, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
@@ -180,6 +180,8 @@ Props that read the same rows share one `sync.OnceValues`, so a partial reload o
 - **The schema** is built from the declaration and an answer, inside the once prop, so only for a browser that lacks the key. The key hashes the canonical JSON of the answer over the declaration's `revision`.
 
 Whatever shapes the schema is in the declaration or in the answer. A function that ran while the schema is built would show one user's schema to another under the same key. When an input has no value that names it, put its output in the answer. The Forge's `tests/panel/schema_keys_test.go` proves the rule over the personas and the locales.
+
+A `GET` or `HEAD` asks what a policy or a page says of the user alone once: `decidedOnce` (`user_decisions.go`) keeps the answer by user, tenant, panel, policy or page, and ability. `asksOnce` marks the request's context, for the panel's pages and the HTTP API. A write has no mark and asks each time, since a policy may count what the write changed. Inertia shares its props before the route identifies the tenant, so a shared prop that asks a policy goes through `pageOf`, which gives it the page's own request.
 
 A page starts with `pg.reading()`, after which `pg.authorize` asks the policy once about each record and ability. The page's props take the record that the page found, and none finds it again: the relation managers, the sub-navigation, the discussion. A write runs on pages without a reading and asks each time, since its record may have changed.
 

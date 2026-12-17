@@ -41,7 +41,7 @@ An error ends the write at its stage. Whether an earlier database change survive
 
 The files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
 
-A version comparison needs a locked row. Without the lock, two saves could read the same version, both pass and overwrite each other. The save reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again before it compares.
+A save in a transaction reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again, since another write may have come first. A version is compared with that row. Without the lock, two saves could read the same version, both pass and overwrite each other.
 
 A rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries. An action whose user waits for a service's answer [leaves the transaction](../actions/write-an-action.md#call-a-service).
 

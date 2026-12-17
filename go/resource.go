@@ -1697,27 +1697,34 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 		columns = append(columns, input.Field.Column)
 	}
 	projected := project(all, columns)
+
+	return projected, formatStates(inputs, projected)
+}
+
+// formatStates turns the values of inputs in attributes from what the record stores into what the form starts with.
+func formatStates(inputs []bind.Input, attributes schema.ResourceRecord) error {
 	for _, input := range inputs {
 		if input.Format == nil {
 			continue
 		}
-		formatted, err := input.Format(projected[input.Field.Column])
+		formatted, err := input.Format(attributes[input.Field.Column])
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if formatted == nil {
-			delete(projected, input.Field.Column)
+			delete(attributes, input.Field.Column)
 		} else {
-			projected[input.Field.Column] = formatted
+			attributes[input.Field.Column] = formatted
 		}
 	}
 
-	return projected, nil
+	return nil
 }
 
 func (r *resource) authorizeViewAny(ctx context.Context) error {
 	if r.policy.guestViewAny != nil {
-		return r.policy.guestViewAny(ctx, r.users.Current(ctx), nil)
+		user := r.users.Current(ctx)
+		return decidedOnce(ctx, r.policy.declared, user, "view_any", func() error { return r.policy.guestViewAny(ctx, user, nil) })
 	}
 	if r.policy.viewAny == nil {
 		return auth.DenyAsNotFound()
@@ -1773,26 +1780,4 @@ func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, 
 	}
 
 	return r.asks(ctx, name, of, record)
-}
-
-// A related model is left out when its policy denies a guest the list.
-func (r *resource) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
-	labels, err := r.optionLabels(ctx, record)
-	if err != nil {
-		return nil, err
-	}
-	for _, input := range r.inputs {
-		if _, ok := labels[input.Field.Column]; !ok || input.Related == nil {
-			continue
-		}
-		allowed, err := lists(input.Related)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			delete(labels, input.Field.Column)
-		}
-	}
-
-	return labels, nil
 }
