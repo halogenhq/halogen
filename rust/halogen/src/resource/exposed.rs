@@ -133,6 +133,16 @@ pub struct ExposedAction {
     pub input: Option<Value>,
 }
 
+impl ExposedSchema {
+    /// The schema of a resource without its version check, whose reads give no version for a run to carry.
+    pub(crate) fn without_versions(mut self) -> Self {
+        for action in &mut self.actions {
+            action.requires_version = false;
+        }
+        self
+    }
+}
+
 impl ExposedAction {
     pub(crate) fn of(
         definition: crate::schema::Action,

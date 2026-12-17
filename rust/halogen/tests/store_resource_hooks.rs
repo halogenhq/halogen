@@ -6,10 +6,13 @@
 use std::sync::Mutex;
 
 use halogen::action::{Actions, DeleteAction, ResourceAction};
+use halogen::ai::{Mcp, Scope};
+use halogen::api::{Api, ApiAccess};
 use halogen::cluster::ClusterInfo;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::i18n::Label;
+use halogen::mcp::{McpAccess, Tool};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;
@@ -26,6 +29,7 @@ use serde_json::json;
 
 pub mod support;
 
+use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
 use support::{EDITOR, User, WRITER, boot_report};
 
@@ -457,6 +461,81 @@ impl halogen::StoreHooks for MisplacedTicketResource {
     }
 }
 
+/// Opens a closed ticket again, as the reader saw it.
+#[derive(Action)]
+pub struct Reopen;
+
+impl Action<ClosedTicketResource> for Reopen {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Ticket, ()>) -> ActionDefinition<Ticket, ()> {
+        definition.label("Reopen").requires_version()
+    }
+
+    async fn authorize(_user: &User, _ticket: &Ticket) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(ticket: &mut Ticket, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        note(format!("reopened {}", ticket.reference)).await?;
+        Ok(ActionResult::success("Reopened."))
+    }
+}
+
+/// What the help desk wrote to the reader of a closed ticket.
+#[halogen::page(resource = ClosedTicketResource, slug = "replies", title = "Replies", policy = TicketPolicy::view)]
+impl halogen::RecordPage for ClosedRepliesPage {
+    fn components(form: Form<Reply>) -> Form<Reply> {
+        form.components((TextEntry::new(Reply::text),))
+    }
+
+    async fn mount(_user: &User, ticket: &Ticket) -> laravel::Result<Reply> {
+        Ok(Reply {
+            text: format!("We closed {}.", ticket.reference),
+        })
+    }
+}
+
+/// The closed tickets, which no View page shows and no save compares.
+#[halogen::resource(
+    store = Desk,
+    policy = TicketPolicy,
+    user = User,
+    slug = "closed-tickets",
+    without_create_page,
+    without_view_page,
+    without_version_check
+)]
+impl halogen::StoreHooks for ClosedTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+
+    fn record_title(ticket: &Ticket) -> String {
+        ticket.reference.clone()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Reopen>()
+    }
+
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.edit().page::<ClosedRepliesPage>()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().action::<Reopen>()
+    }
+
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read().action::<Reopen>()
+    }
+}
+
 fn ticket(reference: &str, subject: &str, is_closed: bool) -> Ticket {
     Ticket {
         reference: reference.to_owned(),
@@ -466,11 +545,28 @@ fn ticket(reference: &str, subject: &str, is_closed: bool) -> Ticket {
 }
 
 fn create() -> Application {
-    let panel = Panel::new(any_user::<User>)
-        .renderer::<Fixture>()
-        .resource::<TicketResource>()
-        .configured_resource(FiledTicketResource::with_configuration(Place::InSupport))
-        .resource::<QuickTicketResource>();
+    serving(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<TicketResource>()
+            .configured_resource(FiledTicketResource::with_configuration(Place::InSupport))
+            .resource::<QuickTicketResource>(),
+    )
+}
+
+/// The closed tickets, opened to scripts and AI clients.
+fn create_closed() -> Application {
+    serving(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<ClosedTicketResource>()
+            .access_tokens::<AccessTokens>()
+            .api(Api::new())
+            .mcp(Mcp::new()),
+    )
+}
+
+fn serving(panel: Panel<User>) -> Application {
     support::configure(panel)
         .with_services(|app| {
             app.instance(Desk {
@@ -549,6 +645,44 @@ async fn a_record_has_its_title_and_the_pages_of_its_sub_navigation(app: Applica
         .await
         .assert_ok()
         .assert_see("We look into T-1.");
+}
+
+#[laravel::test(app = create_closed)]
+async fn the_crumb_of_a_record_without_a_view_page_leads_nowhere(app: Application) {
+    app.halogen()
+        .record_page::<ClosedRepliesPage>("T-2")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals(
+            "breadcrumbs",
+            json!([
+                { "title": "Tickets", "url": "/admin/closed-tickets" },
+                { "title": "T-2" },
+                { "title": "Replies" },
+            ]),
+        );
+}
+
+#[laravel::test(app = create_closed)]
+async fn a_run_sends_no_version_where_the_resource_checks_none(app: Application) {
+    app.halogen()
+        .mcp(&EDITOR)
+        .scopes([Scope::Read, Scope::Actions])
+        .tool(
+            Tool::RunAction,
+            json!({ "resource": "closed-tickets", "action": "reopen", "keys": ["T-2"] }),
+        )
+        .await
+        .assert_ok();
+    app.halogen()
+        .api(&EDITOR)
+        .scopes([Scope::Read, Scope::Actions])
+        .action::<Reopen>(json!({ "selection": { "keys": ["T-1"] } }))
+        .await
+        .assert_ok();
+    assert_eq!(log(&app).await, ["reopened T-2", "reopened T-1"]);
 }
 
 #[laravel::test(app = create)]
