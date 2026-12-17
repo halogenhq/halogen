@@ -384,10 +384,37 @@ pub trait TextInputValue: sealed::Sealed {
     /// The rule that the column's IP address needs, `ip`, `ipv4` or `ipv6`, which the input then
     /// requires, or `None` for a column of another type.
     const IP: Option<Rule> = None;
+
+    /// Whether the column is JSON, which holds a [`translatable`](crate::form::TextInput::translatable)
+    /// field's text for each content locale.
+    const LOCALE_MAP: bool = false;
 }
 
 mod sealed {
     pub trait Sealed {}
+}
+
+impl sealed::Sealed for Json<Value> {}
+
+// A translatable field's column, which no other text input takes, so a misuse isn't pointed to it.
+#[diagnostic::do_not_recommend]
+impl TextInputValue for Json<Value> {
+    const NULLABLE: bool = false;
+    const NUMBER: bool = false;
+    const INTEGER: bool = false;
+    const PASSWORD: bool = false;
+    const LOCALE_MAP: bool = true;
+}
+
+impl sealed::Sealed for Option<Json<Value>> {}
+
+#[diagnostic::do_not_recommend]
+impl TextInputValue for Option<Json<Value>> {
+    const NULLABLE: bool = true;
+    const NUMBER: bool = false;
+    const INTEGER: bool = false;
+    const PASSWORD: bool = false;
+    const LOCALE_MAP: bool = true;
 }
 
 macro_rules! text_input_value {
@@ -474,6 +501,10 @@ typed_text_input_value! {
 pub trait Text {
     /// Whether the column takes `null`, which an empty input then writes.
     const NULLABLE: bool;
+
+    /// Whether the column is JSON, which holds a [`translatable`](crate::form::TextInput::translatable)
+    /// field's text for each content locale.
+    const LOCALE_MAP: bool = false;
 }
 
 impl Text for String {
@@ -482,6 +513,19 @@ impl Text for String {
 
 impl Text for Option<String> {
     const NULLABLE: bool = true;
+}
+
+/// A JSON column, whose text a translatable field keeps for each content locale.
+#[diagnostic::do_not_recommend]
+impl Text for Json<Value> {
+    const NULLABLE: bool = false;
+    const LOCALE_MAP: bool = true;
+}
+
+#[diagnostic::do_not_recommend]
+impl Text for Option<Json<Value>> {
+    const NULLABLE: bool = true;
+    const LOCALE_MAP: bool = true;
 }
 
 impl Text for PasswordHash {
@@ -1032,6 +1076,7 @@ pub(crate) mod fixtures {
         pub const PRICES: Column<Json<[f64; 2]>> = Column("prices", PhantomData);
         pub const PUBLISHED_UNTIL: Column<Option<Timestamp>> = Column("published_until", PhantomData);
         pub const SCHEMA: Column<serde_json::Value> = Column("schema", PhantomData);
+        pub const HEADLINE: Column<Json<serde_json::Value>> = Column("headline", PhantomData);
     }
 }
 

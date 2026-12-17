@@ -41,6 +41,9 @@ impl<M> Textarea<M> {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
         field.set_json_schema(<String as FormValue>::json_schema);
         field.set_trims();
+        if <C::Value as Text>::LOCALE_MAP {
+            field.set_locale_map();
+        }
         Self {
             spec: TextareaSpec {
                 field,
