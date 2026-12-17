@@ -1,6 +1,6 @@
 ---
 title: Translate a field's values
-description: Keep a text field's value in each content locale, show it in lists and on the View page, and list what has no translation.
+description: Keep a text field's value in each content locale, and show, find, import and export it by locale in lists and on the View page.
 type: how-to
 related:
   - forms/text-input
@@ -35,7 +35,9 @@ The first locale matters twice. An expression reads its value, and `Required` as
 
 ::include[../../../go/examples/shop/admin/products.go#forms/translatable-fields/field]{meta='title="admin/products.go"'}
 
-The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The create, edit and View pages show the switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. The switcher marks a locale in which a field has an error, and one in which a field that the form shows has no value.
+The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The create, edit and View pages show the switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. It writes the locale into the page's address as `?locale=vi`, so a reload opens on it. The switcher marks a locale in which a field has an error, and one in which a field that the form shows has no value.
+
+A relation manager's create, edit and view modals, and a simple resource's, show the switcher above their own fields. Each opens on the locale that its page's address names, so an editor who switched the product's page to Vietnamese edits a related record in Vietnamese too. A switch inside the modal leaves the page as it is.
 
 ## Require more than one locale
 
@@ -54,7 +56,11 @@ Every save validates each content locale, never the shown one alone:
 | The map holds a locale that the panel doesn't list, such as `fr` | The save keeps the stored `fr` and ignores the one sent |
 | An edit's map leaves a locale out | The record keeps that locale's stored value |
 
-The version that a save checks covers the whole map, as it covers any column. The activity log, a draft, the HTTP API and the MCP server see the whole map too. A client of the HTTP API or the MCP server sends the map.
+As the user leaves the field, a Precognition request checks the locale that they typed in alone. It names the locale's value in `Precognition-Validate-Only`, as `summary.vi`, so a locale that they haven't reached yet shows no error until the save.
+
+The version that a save checks covers the whole map, as it covers any column. A draft, the HTTP API and the MCP server see the whole map too. A client of the HTTP API or the MCP server sends the map.
+
+The activity log keeps the whole map, and shows a change for each locale that a write changed: `summary.vi`, labelled "Summary (Vietnamese)", with that locale's values before and after. A reader who may not see the field sees none of its locales.
 
 ## Read a translatable field in an expression
 
@@ -77,7 +83,7 @@ Each row carries the locale's text, which the panel's translation driver reads w
 
 The database reads the locale's text through its own JSON function, as each engine's manual words it: `summary ->> 'vi'` on PostgreSQL, `json_extract(summary, '$."vi"')` on SQLite, and `json_unquote(json_extract(..))` on MySQL and MariaDB. MySQL and MariaDB return that text in `utf8mb4_bin`, so the sort names `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci` for alphabetical order. No index on the column covers a locale's text, so `halogen:doctor` asks for none, and a full-text search matches a translatable column as `Contains` does, beside its index.
 
-A table that another page embeds, as a relation manager's, shows the page's content locale.
+A table that another page embeds, as a relation manager's, has no switcher of its own and shows its page's content locale. A switch on the edit page reloads it in the new one.
 
 ## Find the records without a translation
 
@@ -94,6 +100,20 @@ A value that isn't one of the panel's content locales keeps every record.
 ::include[../../../go/examples/shop/admin/products.go#forms/translatable-fields/entry]{meta='title="admin/products.go"'}
 
 The infolist's schema carries `locales`, and the View page shows the switcher above the entries. The server reads the entries in the page's `?locale=`, so a switch visits the page in the other locale. The entries of a lazy section and of a modal follow the request's locale too.
+
+## Import and export a translatable column
+
+An export writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's stored value, with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `export.NewColumn` of a translatable column changes each locale's column, and the locale follows its `Label`.
+
+An `imports.NewColumn` of a translatable field reads a column of the file for each content locale, named and labelled as the export's, so a file that an export wrote imports as it is. A row gathers the cells into the field's map, which the form validates and writes as an edit's:
+
+| Cell | Result |
+|---|---|
+| The file has no column for a locale | The record keeps that locale's value |
+| A blank cell | The save removes the locale, unless the column is `IgnoreBlankState` |
+| Any other text | The locale's value, as it is |
+
+`RequiredMapping` requires the first locale's column alone, the one that `Required` asks for. A queued export or import names its columns in the panel's content locales, as the request that queued it did.
 
 ## Write a driver
 

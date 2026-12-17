@@ -434,6 +434,14 @@ describe('the topbar (U9)', () => {
         const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
         expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
         expect(search).not.toContain('max-md:size-control');
+        // Without the field's box there, as the bell beside it has none.
+        expect([...search]).toEqual(
+            expect.arrayContaining([
+                'max-md:border-transparent',
+                'max-md:bg-transparent',
+                'max-md:dark:border-transparent',
+            ]),
+        );
     });
 
     it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {

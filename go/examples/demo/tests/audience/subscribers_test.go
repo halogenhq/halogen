@@ -291,3 +291,9 @@ func TestTheNameSortsByFirstNameThenAddressAndIsSearched(t *testing.T) {
 	halogentest.ReadList(t, list("search_columns[status]=tran").AssertPropMissing("query.searchColumns.status")).
 		AssertCountTableRecords(4)
 }
+
+func TestStripesPartTheReadersLongList(t *testing.T) {
+	client := tests.New(t)
+	tests.As(t, client, models.RoleModerator).Get("/admin/forge/subscribers").AssertOK().
+		AssertProp("resource.table.striped", true)
+}

@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { filterTenants, isOtherOrigin, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
+import { CheckIcon, ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { Icon } from '@/components/icon';
@@ -132,7 +132,7 @@ function TenantPopover({
                 <PopoverContent className="min-w-56 gap-1 p-1" side="bottom" align="start">
                     <PopoverTitle className="sr-only">{t('tenancy.menu.label')}</PopoverTitle>
                     <RenderHook hook="tenantMenuItemsBefore" />
-                    {!menu.withoutSwitcher && <TenantSwitcher open={open} onVisit={close} />}
+                    {!menu.withoutSwitcher && <TenantSwitcher current={tenant} open={open} onVisit={close} />}
                     {items.length > 0 && (
                         <>
                             {!menu.withoutSwitcher && <Separator />}
@@ -175,7 +175,8 @@ function RailInitials({ name }: { name: string }) {
     return collapsed && <TenantAvatar name={name} className="size-8" fallbackClassName="bg-card" />;
 }
 
-function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void }) {
+// The current tenant leads, checked, and the others follow under "Switch to".
+function TenantSwitcher({ current, open, onVisit }: { current: PanelTenant; open: boolean; onVisit: () => void }) {
     const t = useTranslator();
     const page = usePage();
     const tenants = page.props.tenants;
@@ -208,6 +209,11 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
     const shown = searchable ? filterTenants(all, search) : all;
     return (
         <div className="flex flex-col gap-1">
+            <p aria-current="true" className={cn(ENTRY, 'pointer-events-none')}>
+                <TenantAvatar name={current.name} avatarUrl={current.avatarUrl} className="size-6" />
+                <span className="truncate">{current.name}</span>
+                <CheckIcon aria-hidden="true" className="ms-auto size-4" />
+            </p>
             {searchable && (
                 <Input
                     type="search"

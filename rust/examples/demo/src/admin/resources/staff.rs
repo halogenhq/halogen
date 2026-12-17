@@ -276,7 +276,6 @@ impl halogen::ResourceHooks for StaffResource {
                     .tooltip("Counted from the content of their posts")
                     .toggleable(),
             ))
-            .column_borders()
             .filters((
                 TernaryFilter::new(User::email_verified_at)
                     .name("verified")
