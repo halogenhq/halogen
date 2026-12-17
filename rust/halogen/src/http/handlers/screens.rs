@@ -1,6 +1,5 @@
 // A screen is read again as each viewer opens it, through the reads of the assistant's tools, so a shared one never shows
-// what the viewer may not read. Each change is filtered by the owner's key, so another user's screen, shared or not, is a
-// `404`. Tenants keep theirs apart.
+// what the viewer may not read. Only its owner changes it. Tenants keep theirs apart.
 
 use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
@@ -84,7 +83,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateScreen>,
 ) -> laravel::Result<Redirect> {
-    let store = admitted(&panel, &user).await?;
+    let store = owned(&panel, &user, &id).await?;
     let shared = input.shared.present().copied();
     if shared == Some(true) && !assistant(&panel)?.can_share_screens(&user).await? {
         return Err(laravel::abort(403));
@@ -105,10 +104,21 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
-    let store = admitted(&panel, &user).await?;
+    let store = owned(&panel, &user, &id).await?;
     store.delete(&user, &place(&panel), &id).await?;
     notify(&panel, "screens.deleted")?;
     Ok(Redirect::to(format!("{}/screens", base_url(&panel))))
+}
+
+// The panel's screens, when the user owns the screen `id`: another user's that they may open is a `403`, and one that they
+// may not a `404`.
+async fn owned<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: &str) -> laravel::Result<Screens<U>> {
+    let store = admitted(panel, user).await?;
+    match store.screen(user, &place(panel), id).await? {
+        Some(screen) if screen.is_own => Ok(store),
+        Some(_) => Err(laravel::abort(403)),
+        None => Err(laravel::abort(404)),
+    }
 }
 
 fn assistant<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&crate::assistant::Assistant<U>> {

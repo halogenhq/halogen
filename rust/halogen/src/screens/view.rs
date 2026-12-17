@@ -101,8 +101,15 @@ mod tests {
     fn a_part_with_a_fault_shows_a_notice_and_the_others_their_data() {
         let screen = screen();
         let mut faults = Faults::default();
-        faults.add("parts[2].column", "These records have no column `fee` that you may read.");
-        let parts = [Some(Resolved::Text("Where the desk stands.".into())), Some(figures()), None];
+        faults.add(
+            "parts[2].column",
+            "These records have no column `fee` that you may read.",
+        );
+        let parts = [
+            Some(Resolved::Text("Where the desk stands.".into())),
+            Some(figures()),
+            None,
+        ];
         let view = view(&screen, &parts, &faults, "This part isn't available to you.", |index| {
             format!("/admin/screens/01/{index}")
         });
