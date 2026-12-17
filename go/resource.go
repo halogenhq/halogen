@@ -1321,7 +1321,7 @@ func (r *resource) formLock(ctx context.Context, record any) (*formLock, error) 
 	if err != nil {
 		return nil, err
 	}
-	disabled, err := r.isDisabledFor(stored)
+	disabled, err := r.isDisabledFor(ctx, stored)
 	if err != nil || reason == "" && !disabled {
 		return nil, err
 	}
@@ -1337,7 +1337,7 @@ func (r *resource) formLock(ctx context.Context, record any) (*formLock, error) 
 	return &formLock{Reason: reason, Form: cmp.Or(form, &answer.Form).locked(r.inputs)}, nil
 }
 
-func (r *resource) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
+func (r *resource) isDisabledFor(ctx context.Context, stored schema.ResourceRecord) (bool, error) {
 	if r.disabledWhen == nil {
 		return false, nil
 	}
@@ -1350,7 +1350,7 @@ func (r *resource) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
 		values[column] = decoded
 	}
 
-	return r.disabledWhen.Evaluate(values), nil
+	return r.disabledWhen.Evaluate(bind.InLocale(r.inputs, values, bind.FirstContentLocale(ctx))), nil
 }
 
 // The tenant's records first, then the resource's scope.

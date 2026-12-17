@@ -10,6 +10,27 @@ import (
 	"unicode"
 )
 
+// InLocale returns values as an expression reads them in a form with translatable fields: the
+// value of each of translatable, a map from content locale to value, is the one that it holds in
+// locale, the form's first content locale, or nil without one, in the browser and on the server
+// alike.
+func InLocale(values map[string]any, translatable []string, locale string) map[string]any {
+	read := make(map[string]any, len(values))
+	for name, value := range values {
+		read[name] = value
+	}
+	for _, name := range translatable {
+		value, ok := read[name]
+		if !ok {
+			continue
+		}
+		translations, _ := value.(map[string]any)
+		read[name] = translations[locale]
+	}
+
+	return read
+}
+
 // Evaluate reports whether the expression holds over values, the form's values by field name, as
 // encoding/json decodes them into an any: a missing name reads as null. It agrees with the
 // browser's evaluator on every case of conformance/vectors/expr-cases.json.

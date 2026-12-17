@@ -69,7 +69,7 @@ pub use components::*;
 pub use discussion::{
     Discussion, DiscussionMessage, DiscussionMessageWrite, DiscussionPosted, DiscussionThread, DiscussionUser,
 };
-pub use expr::{Expr, Operand};
+pub use expr::{Expr, Operand, in_locale};
 pub use filter::*;
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};

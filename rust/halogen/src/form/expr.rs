@@ -386,11 +386,12 @@ impl FieldStates {
             return Ok(states);
         }
         let values_without = |excluded: &HashSet<&str>| -> Map<String, Value> {
-            fields
+            let values = fields
                 .iter()
                 .filter(|field| !excluded.contains(field.name()))
                 .filter_map(|field| Some((field.name().to_owned(), values.get(field.name())?.clone())))
-                .collect()
+                .collect();
+            super::translatable::expression_values(fields.iter().copied(), &values).unwrap_or(values)
         };
         let mut changed = Vec::new();
         for _ in 0..=fields.len() {
