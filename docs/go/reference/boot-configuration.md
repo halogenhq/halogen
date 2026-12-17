@@ -132,7 +132,7 @@ halogen: the admin panel's stylesheet "https://cdn.example.com/print.css" needs 
 
 ## Navigation and clusters
 
-A message names an item by the resource it leads to, as `the products resource`, or by its label, as `the Reports navigation item`. A page goes by its path or slug, as `the store/settings page`, a dashboard by its slug, and a target that is neither by its type, as `a *halogen.Cluster`. The panel matches an item to its target by the value that it registers, so pass the same `products` to `Resources` and to `navigation.NewResourceItem` or `NavigationParentItem`.
+A message names an item by the resource it leads to, as `the products resource`, or `the catalog/products resource` in a cluster, or by its label, as `the Reports navigation item`. A page goes by its path or slug, as `the store/settings page`, a dashboard by its slug, and a target that is neither by its type, as `a *halogen.Cluster`. The panel matches an item to its target by the value that it registers, so pass the same `products` to `Resources` and to `navigation.NewResourceItem` or `NavigationParentItem`.
 
 ### Shell options that leave no place for navigation
 
@@ -177,7 +177,7 @@ Remove the duplicate item so the resource has one place in the navigation.
 ### A navigation item names a cluster's member
 
 ```text
-halogen: a navigation item names the products resource, which joins the cluster "Catalog" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem
+halogen: a navigation item names the catalog/products resource, which joins the cluster "Catalog" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem
 ```
 
 A member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for. Place the cluster with `navigation.NewClusterItem(CatalogCluster)`, or remove the item.
@@ -233,7 +233,7 @@ Nest children under top-level items alone, since the navigation nests one level.
 ### A cluster's member under a parent
 
 ```text
-halogen: the categories resource joins the admin panel's cluster "Catalog", whose sub-navigation doesn't nest: drop its parent, the products resource
+halogen: the catalog/categories resource joins the admin panel's cluster "Catalog", whose sub-navigation doesn't nest: drop its parent, the products resource
 ```
 
 A cluster's sub-navigation lists its members side by side, so a clustered resource takes no `NavigationParentItem`. Drop it, or take the resource out of the cluster to nest it in the sidebar.
@@ -241,7 +241,7 @@ A cluster's sub-navigation lists its members side by side, so a clustered resour
 ### A parent in a cluster
 
 ```text
-halogen: the categories resource's item is under the products resource's, which joins the cluster "Catalog" and shows in its sub-navigation: nest it under another item
+halogen: the categories resource's item is under the catalog/products resource's, which joins the cluster "Catalog" and shows in its sub-navigation: nest it under another item
 ```
 
 The parent shows in the cluster's sub-navigation rather than the sidebar, so the child has no item to nest under. Choose a parent that shows in the sidebar, or let the child join the cluster too, without its parent.
@@ -249,7 +249,7 @@ The parent shows in the cluster's sub-navigation rather than the sidebar, so the
 ### A cluster's member in a navigation group
 
 ```text
-halogen: the products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
+halogen: the catalog/products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
 ```
 
 A page or a dashboard reports the same. Move the group to the cluster's own `NavigationGroup`, or remove the member's. A [`halogen.Placement`](../plugins/reference.md#placement) passes its group only outside a cluster, so a plugin that files its values with one never reports this, while a value that sets its own `NavigationGroup` does.
@@ -257,7 +257,7 @@ A page or a dashboard reports the same. Move the group to the cluster's own `Nav
 ### A cluster's member with an active icon
 
 ```text
-halogen: the categories resource joins the admin panel's cluster "Catalog", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon
+halogen: the catalog/categories resource joins the admin panel's cluster "Catalog", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon
 ```
 
 A member's link in the sub-navigation keeps its `NavigationIcon` while its pages are open. Remove the `NavigationActiveIcon`, or take the resource out of the cluster.

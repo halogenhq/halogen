@@ -108,7 +108,7 @@ The [boot checks](../reference/boot-configuration.md#navigation-and-clusters) re
 - A cluster's item has no registered member.
 
 ```text
-halogen: the products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
+halogen: the catalog/products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
 ```
 
 Access to Products never grants access to Categories.
