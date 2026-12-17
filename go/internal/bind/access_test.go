@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"reflect"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -93,6 +94,90 @@ func TestAListsItemsLeaveOutTheFieldsAndValuesThatAccessHides(t *testing.T) {
 		if string(record[column]) != want {
 			t.Errorf("the record's %s are %s, not %s", column, record[column], want)
 		}
+	}
+}
+
+func TestARecordLeavesOutWhatAnyOfItsFieldsAndEntriesHides(t *testing.T) {
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
+	fields, err := bind.ResolveAccess(t.Context(), []bind.Input{{
+		Field: bind.Field{Column: "speakers"},
+		Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: []bind.Input{{Field: bind.Field{Column: "email"}, VisibleFor: deny}}}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := bind.ResolveEntryAccess(t.Context(), []bind.Entry{
+		{Name: "title"},
+		{Name: "fee", VisibleFor: deny},
+		{Name: "speakers", Items: []bind.Entry{{Name: "name"}, {Name: "phone", VisibleFor: deny}}},
+		{Name: "speakers", Items: []bind.Entry{{Name: "github", VisibleFor: deny}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, test := range map[string]struct {
+		hide func(record schema.ResourceRecord)
+		want string
+	}{
+		"what either hides":       {fields.Hiding(entries).Hide, `{"speakers":[{"name":"Ann"}],"title":"Rust"}`},
+		"the items' fields alone": {fields.Hiding(entries).HideItems, `{"fee":900,"speakers":[{"name":"Ann"}],"title":"Rust"}`},
+		"the fields' own access":  {fields.Hide, `{"fee":900,"speakers":[{"github":"ann","name":"Ann","phone":"1"}],"title":"Rust"}`},
+	} {
+		record := schema.ResourceRecord{
+			"title": jsontext.Value(`"Rust"`), "fee": jsontext.Value("900"),
+			"speakers": jsontext.Value(`[{"name":"Ann","email":"ann@forge.test","phone":"1","github":"ann"}]`),
+		}
+		test.hide(record)
+		if got, err := json.Marshal(record, json.Deterministic(true)); err != nil || string(got) != test.want {
+			t.Errorf("%s leaves %s, not %s: %v", name, got, test.want, err)
+		}
+	}
+}
+
+func TestEntriesHideANameThatTheyDeclareAndShowNoneOf(t *testing.T) {
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
+	allow := &bind.Ability{Allows: func(context.Context) (bool, error) { return true, nil }}
+	for name, test := range map[string]struct {
+		entries []bind.Entry
+		want    string
+	}{
+		"a name with no rule":        {[]bind.Entry{{Name: "fee"}}, `{"fee":900,"speakers":[{"email":"ann@forge.test","name":"Ann"}]}`},
+		"a name that the user sees":  {[]bind.Entry{{Name: "fee", VisibleFor: allow}}, `{"fee":900,"speakers":[{"email":"ann@forge.test","name":"Ann"}]}`},
+		"two entries of one name":    {[]bind.Entry{{Name: "fee", VisibleFor: deny}, {Name: "fee", VisibleFor: allow}}, `{"speakers":[{"email":"ann@forge.test","name":"Ann"}]}`},
+		"a list that one entry cuts": {[]bind.Entry{{Name: "speakers", Items: []bind.Entry{{Name: "name"}, {Name: "email", VisibleFor: deny}}}}, `{"fee":900,"speakers":[{"name":"Ann"}]}`},
+		"a list that another shows": {[]bind.Entry{
+			{Name: "speakers", Items: []bind.Entry{{Name: "name"}, {Name: "email", VisibleFor: deny}}},
+			{Name: "speakers", Items: []bind.Entry{{Name: "email"}}},
+		}, `{"fee":900,"speakers":[{"email":"ann@forge.test","name":"Ann"}]}`},
+	} {
+		access, err := bind.ResolveEntryAccess(t.Context(), test.entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record := schema.ResourceRecord{"fee": jsontext.Value("900"), "speakers": jsontext.Value(`[{"email":"ann@forge.test","name":"Ann"}]`)}
+		access.Hide(record)
+		if got, err := json.Marshal(record, json.Deterministic(true)); err != nil || string(got) != test.want {
+			t.Errorf("%s leaves %s, not %s: %v", name, got, test.want, err)
+		}
+	}
+}
+
+func TestMasksHideWhatEntriesComputeOfARecordAndItsItems(t *testing.T) {
+	column := reflect.TypeFor[string]()
+	masks := bind.Masks([]bind.Entry{
+		{Name: "title", Type: column},
+		{Name: "price"},
+		{Name: "author", Relations: []bind.Relation{{Name: "author"}}},
+		{Name: "speakers", Type: column, Items: []bind.Entry{{Name: "name", Type: column}, {Name: "email"}}},
+	})
+	record := schema.ResourceRecord{
+		"title": jsontext.Value(`"Rust"`), "price": jsontext.Value("900"), "author": jsontext.Value(`"Ann"`),
+		"speakers": jsontext.Value(`[{"email":"lan@forge.test","name":"Lan"}]`),
+	}
+	masks.Hide(record)
+	if got, err := json.Marshal(record, json.Deterministic(true)); err != nil || string(got) != `{"author":"Ann","speakers":[{"name":"Lan"}],"title":"Rust"}` {
+		t.Errorf("the record reads %s: %v", got, err)
 	}
 }
 

@@ -63,6 +63,7 @@ pub use reorder::ReorderColumn;
 pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub(crate) use source::SourceOffer;
+pub(crate) use source::records_of;
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub(crate) use spec::{ColumnSpec, FilterSpec, TableSpec};
 pub use spec::{RecordUrl, TableAccess};

@@ -67,7 +67,10 @@ func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Mee
 			halogenwidgets.New(widgets.NextMeetup{Calendar: func(ctx context.Context) (string, error) {
 				return halogen.PageURL(ctx, CalendarPage{})
 			}}),
-		)
+		).
+		// The home page is the editor-in-chief's morning. The sidebar's
+		// Health item tells the admins what fails.
+		WithoutPanelWidgets("health-summary")
 	audience := panels.NewDashboard[widgets.DashboardFilters]("audience").
 		Title(deskAudience).
 		NavigationLabel(newsroomCatalog.Label("desks.overview")).

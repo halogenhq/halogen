@@ -62,7 +62,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
                 "Administration",
-                ["Staff", "Website", "Analytics", "Activity", "Search Console"]
+                ["Staff", "Website", "Health", "Analytics", "Activity", "Search Console"]
             ],
         ])
     );

@@ -15,6 +15,7 @@ use crate::form::FieldAccess;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
+use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -122,6 +123,7 @@ pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
+    withheld: Withheld,
     actions: BTreeMap<String, String>,
 }
 
@@ -140,14 +142,6 @@ impl Narrowing {
         user: &U,
     ) -> laravel::Result<Self> {
         let access = resource.schema().form_access(user).await?;
-        let mut access = FieldAccess::clone(&access);
-        // The timeline has no related record to ask its policy about.
-        let related = resource.schema().form_fields().into_iter();
-        for layout in related.filter(|field| field.edits_related_record()) {
-            if panel.related(user, resource, layout.name()).await?.is_none() {
-                access.hide(layout.name());
-            }
-        }
         let form = resource.schema().form_schema_for(&access);
         let mut fields = Vec::new();
         for component in &form.components {
@@ -167,7 +161,8 @@ impl Narrowing {
         Ok(Self {
             model_label: schema.model_label,
             fields,
-            access: Arc::new(access),
+            access,
+            withheld: Withheld::of(panel, resource, user).await?,
             actions,
         })
     }
@@ -175,6 +170,7 @@ impl Narrowing {
     fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
         self.fields
             .iter()
+            .filter(|shown| !self.withheld.holds(&shown.name))
             .flat_map(|shown| match &shown.related {
                 Some(fields) => self.related_changes(shown, fields, changes),
                 None => self.change(shown, changes).into_iter().collect(),
@@ -192,7 +188,7 @@ impl Narrowing {
         let Some(change) = changes.iter().find(|change| change.field == layout.name) else {
             return Vec::new();
         };
-        let shown = |value: &Value| self.access.shown_value(&layout.name, value.clone());
+        let shown = |value: &Value| self.shown_value(&layout.name, value);
         let (old, new) = (shown(&change.old), shown(&change.new));
         let value = |record: &Value, name: &str| record.get(name).cloned().unwrap_or_default();
         fields
@@ -209,6 +205,11 @@ impl Narrowing {
             .collect()
     }
 
+    fn shown_value(&self, field: &str, value: &Value) -> Value {
+        let value = self.access.shown_value(field, value.clone());
+        self.withheld.left_out_of_field(field, value)
+    }
+
     fn change(&self, shown: &Shown, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
         let change = changes.iter().find(|change| change.field == shown.name)?;
         let masked = [&change.old, &change.new]
@@ -218,7 +219,7 @@ impl Narrowing {
             if masked {
                 Value::Null
             } else {
-                self.access.shown_value(&shown.name, value.clone())
+                self.shown_value(&shown.name, value)
             }
         };
         Some(schema::ActivityChange {
@@ -383,6 +384,7 @@ mod tests {
             model_label: "post".into(),
             fields,
             access: Arc::default(),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         }
     }
@@ -439,6 +441,21 @@ mod tests {
     }
 
     #[test]
+    fn a_change_to_a_field_that_another_part_of_the_panel_hides_stays_out() {
+        let entries = |names: &[&str]| -> Value { names.iter().map(|name| json!({ "name": name })).collect() };
+        let narrowing = Narrowing {
+            withheld: Withheld::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
+            ..narrowing()
+        };
+        let changes = narrowing.changes(&[
+            change("title", json!("Draft"), json!("Final")),
+            change("password", json!(MASKED), json!(MASKED)),
+        ]);
+        let fields: Vec<_> = changes.iter().map(|change| change.field.as_str()).collect();
+        assert_eq!(fields, ["password"]);
+    }
+
+    #[test]
     fn a_masked_change_shows_only_that_it_changed() {
         let changes = narrowing().changes(&[change("password", Value::Null, json!(MASKED))]);
         assert!(changes[0].masked);
@@ -465,6 +482,7 @@ mod tests {
                 &["members", "sections.sponsor"],
                 &["email", "fee"],
             )),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         };
         let changes = narrowing.changes(&[

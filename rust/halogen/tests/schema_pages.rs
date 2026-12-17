@@ -10,9 +10,9 @@ use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, Widgets};
 use halogen::{
-    Action, ActionDefinition, ActionResult, Input, Page, PageTable, Panel, PanelPage, Row, any_user, is_panel,
+    Action, ActionDefinition, ActionResult, Icon, Input, Page, PageTable, Panel, PanelPage, Row, any_user, is_panel,
 };
-use laravel::auth::Access;
+use laravel::auth::{Access, policy};
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -173,6 +173,86 @@ impl Page for Overclaimed {
     }
 }
 
+/// A message that a stranger sent to the site's contact form, which keeps it elsewhere.
+#[derive(Serialize, Row)]
+struct Message {
+    #[row(key)]
+    id: i64,
+    sender: String,
+    body: String,
+    signature: String,
+    spam_score: i64,
+    ip: String,
+}
+
+struct Inbox;
+
+impl TableSource<User> for Inbox {
+    type Row = Message;
+
+    async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Message>> {
+        Ok(SourcePage {
+            rows: vec![Message {
+                id: 1,
+                sender: "mallory".to_owned(),
+                body: "<p>Hi</p><script>steal()</script><img src=x onerror=\"steal()\">".to_owned(),
+                signature: "**Mallory** <img src=x onerror=\"steal()\">".to_owned(),
+                spam_score: 93,
+                ip: "203.0.113.7".to_owned(),
+            }],
+            total: None,
+        })
+    }
+}
+
+struct MessagePolicy;
+
+#[policy]
+impl MessagePolicy {
+    pub fn view_spam_score(user: &User) -> bool {
+        user.id == USER.id
+    }
+}
+
+/// A page that every user opens, over the messages.
+struct Messages;
+
+impl PanelPage for Messages {
+    type User = User;
+    const SLUG: &'static str = "messages";
+
+    fn title() -> halogen::i18n::Label {
+        "Messages".into()
+    }
+}
+
+impl Page for Messages {
+    type Data = ();
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+
+    fn table() -> Option<PageTable<User>> {
+        Some(PageTable::source(
+            Inbox,
+            Table::new()
+                .columns((
+                    TextColumn::new(Message::sender).icon_with(|_: &Message| Some(Icon::Mail)),
+                    TextColumn::new(Message::body).html(),
+                    TextColumn::new(Message::signature).markdown(),
+                    TextColumn::new(Message::spam_score).visible_for(MessagePolicy::view_spam_score),
+                    TextColumn::computed("initial", |message: &Message| message.sender[..1].to_uppercase()),
+                ))
+                .without_pagination(),
+        ))
+    }
+}
+
 /// What the greetings page's form holds.
 #[derive(Input, Serialize, Deserialize)]
 struct Greeting {
@@ -258,6 +338,7 @@ fn panel() -> Panel<User> {
         .renderer::<Fixture>()
         .page::<Usage>()
         .page::<Greetings>()
+        .page::<Messages>()
 }
 
 fn create() -> Application {
@@ -375,6 +456,55 @@ async fn the_pages_table_reads_its_own_query(app: Application) {
     page.component("Halogen/Pages/Show")
         .equals("table.records.current_page", 2)
         .equals("table.records.data.0.url", "/c");
+}
+
+#[laravel::test(app = create)]
+async fn a_source_tables_html_is_sanitized(app: Application) {
+    let page = app
+        .get("/admin/messages")
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let row = page.prop("table.records.data.0").expect("the message");
+    let (body, signature) = (row["body"].as_str().unwrap(), row["signature"].as_str().unwrap());
+    assert!(body.contains("<p>Hi</p>"), "{body}");
+    assert!(signature.contains("<strong>Mallory</strong>"), "{signature}");
+    for html in [body, signature] {
+        assert!(!html.contains("<script") && !html.contains("onerror"), "{html}");
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_source_tables_row_holds_what_its_user_may_see_alone(app: Application) {
+    let message = async |user: &User| {
+        let page = app
+            .get("/admin/messages")
+            .acting_as(user)
+            .await
+            .assert_ok()
+            .assert_halogen();
+        let columns = page.prop("table.resource.table.columns").expect("the columns");
+        let shown = columns.as_array().unwrap().iter().map(|column| column["name"].clone());
+        (
+            Value::Array(shown.collect()),
+            page.prop("table.records.data.0").expect("the message").clone(),
+        )
+    };
+    let keys = |row: &Value| row.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+
+    let (columns, row) = message(&User::new(8, "Bob")).await;
+    for hidden in ["spam_score", "ip"] {
+        assert!(row.get(hidden).is_none(), "{hidden} is among {:?}", keys(&row));
+    }
+    assert_eq!(row["id"], json!(1));
+    assert_eq!(columns, json!(["sender", "body", "signature", "initial"]));
+
+    let (columns, row) = message(&USER).await;
+    assert_eq!(columns, json!(["sender", "body", "signature", "spam_score", "initial"]));
+    assert_eq!((&row["spam_score"], &row["initial"]), (&json!(93), &json!("M")));
+    assert_eq!(row["$cells"]["sender"]["icon"], json!("mail"));
+    assert!(row.get("ip").is_none(), "no column shows the address: {:?}", keys(&row));
 }
 
 #[laravel::test(app = create)]

@@ -68,6 +68,83 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 	return access, nil
 }
 
+// ResolveEntryAccess asks the abilities of entries about the user on ctx, for
+// an Access that hides each name that entries declare and show none of. An
+// ability that denies one entry leaves out every entry of its name, as the
+// pages do. The items of a list that several entries repeat hide a name that
+// one of them denies and no other shows.
+func ResolveEntryAccess(ctx context.Context, entries []Entry) (Access, error) {
+	return entryAccess(ctx, [][]Entry{entries})
+}
+
+func entryAccess(ctx context.Context, lists [][]Entry) (Access, error) {
+	hidden, shown := map[string]bool{}, map[string]bool{}
+	repeated := map[string][][]Entry{}
+	for _, entries := range lists {
+		denied := map[string]bool{}
+		for _, entry := range entries {
+			if entry.VisibleFor == nil {
+				continue
+			}
+			visible, err := entry.VisibleFor.Allows(ctx)
+			if err != nil {
+				return Access{}, err
+			}
+			if !visible {
+				denied[entry.Name], hidden[entry.Name] = true, true
+			}
+		}
+		for _, entry := range entries {
+			if denied[entry.Name] {
+				continue
+			}
+			shown[entry.Name] = true
+			if len(entry.Items) > 0 {
+				repeated[entry.Name] = append(repeated[entry.Name], entry.Items)
+			}
+		}
+	}
+	maps.DeleteFunc(hidden, func(name string, _ bool) bool { return shown[name] })
+	access := Access{hidden: hidden, items: map[string]Access{}}
+	for name, lists := range repeated {
+		items, err := entryAccess(ctx, lists)
+		if err != nil {
+			return Access{}, err
+		}
+		if items.isRestricted() {
+			access.items[name] = items
+		}
+	}
+
+	return access, nil
+}
+
+// HidingNames returns the access that hides names.
+func HidingNames(names []string) Access {
+	access := Access{hidden: map[string]bool{}}
+	for _, name := range names {
+		access.hidden[name] = true
+	}
+
+	return access
+}
+
+// Hiding returns the access that also hides what other hides, of each list's
+// items too.
+func (a Access) Hiding(other Access) Access {
+	hidden := map[string]bool{}
+	maps.Copy(hidden, a.hidden)
+	maps.Copy(hidden, other.hidden)
+	items := map[string]Access{}
+	maps.Copy(items, a.items)
+	for key, access := range other.items {
+		items[key] = items[key].Hiding(access)
+	}
+	a.hidden, a.items = hidden, items
+
+	return a
+}
+
 // MarshalJSONTo writes the fields that the access hides and locks, which the
 // key of a schema that it shapes holds.
 func (a Access) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -121,6 +198,12 @@ func (a Access) Hide(record schema.ResourceRecord) {
 	for column := range a.hidden {
 		delete(record, column)
 	}
+	a.HideItems(record)
+}
+
+// HideItems removes the values of the hidden fields of each list's items
+// from record, and leaves its own.
+func (a Access) HideItems(record schema.ResourceRecord) {
 	for key, items := range a.items {
 		column, block, _ := strings.Cut(key, ".")
 		if record[column].Kind() == '{' {

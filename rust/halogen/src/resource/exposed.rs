@@ -1,7 +1,7 @@
 // The entry points of both the MCP server and the HTTP API, so that neither has a second implementation of the
 // policies, the projection or the hooks (D47).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, field_name,
-    index_attributes, view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
+    view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -26,6 +26,7 @@ use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::refuse_read_only;
+use crate::resource::withheld::Withheld;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::{FilterValue, PaginationMode};
@@ -611,7 +612,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     // A record that the user may list but not view is left out of the page.
                     keys.iter()
                         .filter_map(|key| represented.remove(key))
-                        .map(|value| Value::Object(shaped(without(value, &withheld), &kept_out, &Map::new())))
+                        .map(|value| Value::Object(shaped(withheld.left_out_of(value), &kept_out, &Map::new())))
                         .collect()
                 }
                 None => listed
@@ -652,21 +653,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(represented)
     }
 
-    // The host's type serializes the record whole, so its hidden attributes are taken out by name.
-    async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
-        let schema = self.resource.schema();
-        let declared = schema.declared();
-        let access = schema.form_access(self.user).await?;
-        let form = schema.form_schema_for(&access);
-        let shown = schema.schema_for(&schema.schema_answer(Some(self.user)).await?);
-        let mut withheld = names(&serde_json::to_value((
-            &declared.form,
-            &declared.table.columns,
-            &declared.infolist,
-        ))?);
-        let visible = names(&serde_json::to_value((&form, &shown.table.columns, &shown.infolist))?);
-        withheld.retain(|name| !visible.contains(name));
-        Ok(withheld)
+    async fn withheld(&self) -> laravel::Result<Withheld> {
+        Withheld::of(self.panel, self.resource, self.user).await
     }
 
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
@@ -738,18 +726,30 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let projected = match self.exposure().represent(owner).transpose()? {
-            Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
-            None => record.record,
+        // The policies of the related records that the form's layouts edit narrow the form on this record.
+        let access = match record.locked_form {
+            Some((_, access)) => access,
+            None => FieldAccess::clone(&*self.resource.schema().form_access(self.user).await?),
         };
-        let mut attributes = match projected {
-            Value::Object(attributes) => attributes,
-            _ => Map::new(),
+        let mut attributes = match self.exposure().represent(owner).transpose()? {
+            Some(represented) => {
+                let mut represented = self.withheld().await?.left_out_of(represented);
+                access.hide_in(&mut represented);
+                represented
+            }
+            None => {
+                let mut drawn = match record.record {
+                    Value::Object(attributes) => attributes,
+                    _ => Map::new(),
+                };
+                // The View page shows the form then, whose hidden fields its handler takes out too.
+                if record.infolist.is_none() {
+                    access.hide_in(&mut drawn);
+                }
+                self.uncomputed(owner, drawn).await?
+            }
         };
         attributes.remove(RECORD_TITLE);
-        if self.exposure().representation.is_none() {
-            attributes = self.uncomputed(owner, attributes)?;
-        }
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {
@@ -774,7 +774,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     // A closure or a hook may read a field that the exposure keeps out, which Halogen can't see, so a
     // client kept from some fields reads the record's own attributes, as the model serializes them,
     // and what the infolist shows of its relations.
-    fn uncomputed(
+    async fn uncomputed(
         &self,
         record: &crate::ErasedRecord<'_>,
         values: Map<String, Value>,
@@ -782,8 +782,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         if self.exposure().excluded_fields().is_empty() {
             return Ok(values);
         }
-        let names: Vec<&str> = values.keys().map(String::as_str).collect();
-        let mut own = self.resource.reads().record_attributes(record, &names)?;
+        // A name that an entry or a column computes may mask the attribute of that name, an item's too.
+        let schema = self.resource.schema();
+        let names = values.keys().map(String::as_str);
+        let names: Vec<&str> = names.filter(|name| schema.attribute_schema(name).is_some()).collect();
+        let own = self.resource.reads().record_attributes(record, &names)?;
+        let mut withheld = self.withheld().await?;
+        withheld.add_paths(&schema.computed_entries());
+        let mut own = withheld.left_out_of(Value::Object(own));
         let relations = self.resource.identity().entry_relations();
         for (name, value) in values {
             if relations.iter().any(|(relation, _)| shows_relation(&name, relation)) {
@@ -807,6 +813,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
         let kept_out = self.kept_out();
         let resources = self.panel.related_resources(self.resource);
+        if resources.is_empty() {
+            return Ok(Vec::new());
+        }
+        let withheld = self.withheld().await?;
         let columns: Vec<&str> = resources.iter().map(|(column, _)| *column).collect();
         let values = self.resource.reads().record_attributes(record, &columns)?;
         let mut related = Vec::new();
@@ -815,6 +825,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 continue;
             };
             let reachable = !kept_out.holds(column)
+                && !withheld.holds(column)
                 && resource.identity().parent_model().is_none()
                 && self.interface.exposure(resource).reads
                 && resource.authorization().can_view_any(Some(self.user)).await?;
@@ -1391,34 +1402,6 @@ impl DescribedRecords {
     }
 }
 
-fn names(schema: &Value) -> BTreeSet<String> {
-    fn collect(value: &Value, names: &mut BTreeSet<String>) {
-        match value {
-            Value::Object(component) => match field_name(component) {
-                Some(name) => {
-                    names.insert(name.to_owned());
-                }
-                None => component.values().for_each(|value| collect(value, names)),
-            },
-            Value::Array(items) => items.iter().for_each(|item| collect(item, names)),
-            _ => {}
-        }
-    }
-    let mut names = BTreeSet::new();
-    collect(schema, &mut names);
-    names
-}
-
-fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value> {
-    match represented {
-        Value::Object(mut attributes) => {
-            attributes.retain(|name, _| !withheld.contains(name));
-            attributes
-        }
-        _ => Map::new(),
-    }
-}
-
 // What an interface keeps from its clients: the fields that its resource names, and the relations whose foreign key is
 // one of them, since the related record tells whom the key names.
 struct KeptOut<'a> {
@@ -1630,35 +1613,6 @@ mod tests {
             Value::Object(field_labels(&[role, bio])),
             json!({ "role": { "admin": "Admin", "viewer": "Viewer" } })
         );
-    }
-
-    #[test]
-    fn a_representation_leaves_out_what_the_user_may_not_see_and_the_interface_keeps_out() {
-        let declared = json!([
-            { "components": [{ "component": "Section", "children": [
-                { "component": "TextInput", "name": "title" },
-                { "component": "TextInput", "name": "fee" },
-                { "component": "Repeater", "name": "speakers", "children": [{ "component": "TextInput", "name": "bio" }] },
-            ] }] },
-            [{ "name": "title" }, { "name": "reviewer_notes" }],
-        ]);
-        let shown = json!([
-            { "components": [{ "component": "TextInput", "name": "title" }, { "component": "TextInput", "name": "fee" }] },
-            [{ "name": "title" }],
-        ]);
-        let mut withheld = names(&declared);
-        assert_eq!(
-            withheld,
-            BTreeSet::from(["title", "fee", "speakers", "reviewer_notes"].map(String::from))
-        );
-        let visible = names(&shown);
-        withheld.retain(|name| !visible.contains(name));
-        let represented = json!({ "title": "Rust", "fee": 300, "reviewer_notes": "Too long", "bio": "Kept" });
-        assert_eq!(
-            Value::Object(shaped(without(represented, &withheld), &without_fee(), &Map::new())),
-            json!({ "title": "Rust", "bio": "Kept" })
-        );
-        assert!(without(json!("a title"), &withheld).is_empty());
     }
 
     #[test]

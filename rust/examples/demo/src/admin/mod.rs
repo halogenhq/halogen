@@ -3,6 +3,7 @@ pub mod auth;
 pub mod blocks;
 pub mod components;
 pub mod dashboard;
+pub mod health;
 pub mod navigation;
 pub mod newsroom;
 pub mod pages;
@@ -248,6 +249,7 @@ pub fn panel() -> Panel<User> {
         // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
         // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
         .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
+        .plugin_with(health::health())
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)

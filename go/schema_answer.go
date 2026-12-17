@@ -220,6 +220,38 @@ var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (b
 	return bind.ResolveAccess(ctx, view.resource.formInputs())
 })
 
+// What the form, the View page or a row's expansion hides from the viewer, asked once per request. Each of them hides a
+// name that it declares and shows none of.
+var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (bind.Access, error) {
+	fields, err := view.resource.fieldAccess(ctx)
+	if err != nil {
+		return bind.Access{}, err
+	}
+	// The form shows a name that an entry has beside a field as the field's own ability has it.
+	form := slices.DeleteFunc(slices.Clone(view.resource.entries.form), func(entry bind.Entry) bool {
+		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
+	})
+	parts := [][]bind.Entry{form}
+	infolists := []*bind.Infolist{view.resource.entries.infolist}
+	for _, list := range view.resource.everyList() {
+		infolists = append(infolists, list.list.Expansion)
+	}
+	for _, infolist := range infolists {
+		if infolist != nil {
+			parts = append(parts, infolist.Entries)
+		}
+	}
+	for _, entries := range parts {
+		hidden, err := bind.ResolveEntryAccess(ctx, entries)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		fields = fields.Hiding(hidden)
+	}
+
+	return fields, nil
+})
+
 type schemaView struct {
 	viewer
 	resource *resource
@@ -552,6 +584,24 @@ func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {
 	return formAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
+}
+
+// hidingAccess hides from a record what any part of the panel hides from the viewer, its lists' tables among them: a program
+// and the timeline read more of a record than the part that shows it.
+func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
+	access, err := hidingAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
+	if err != nil {
+		return bind.Access{}, err
+	}
+	for _, list := range r.everyList() {
+		seen, err := list.tableFor(ctx)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		access = access.Hiding(bind.HidingNames(seen.hidden))
+	}
+
+	return access, nil
 }
 
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {

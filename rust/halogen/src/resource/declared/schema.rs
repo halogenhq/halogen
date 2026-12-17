@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::{iter, ptr};
 
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -14,9 +15,9 @@ use crate::macro_support::{
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
-    BoxFuture, ExposedActions, ExposedSchema, Exposure, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
-    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, exposed_schema,
-    index_attributes,
+    BoxFuture, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage,
+    ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer,
+    exposed_schema, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::spec::TableSpec;
@@ -24,6 +25,11 @@ use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> ResourceParts<U> {
+    // The resource's own, then its lenses'.
+    fn tables(&self) -> impl Iterator<Item = &TableSpec> {
+        iter::once(&self.table).chain(self.lenses.iter().map(LensSpec::table))
+    }
+
     /// The resource's schema with every field, column and action, which its revision hashes.
     pub fn declared_schema(&self) -> schema::Resource {
         self.declared_schema_of(&self.table)
@@ -127,6 +133,17 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     fn formats_state(&self, name: &str) -> bool {
         let mut fields = self.parts.form.fields();
         fields.any(|field| field.name() == name && field.formats_state())
+    }
+
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        let expansions = self.parts.tables().filter_map(TableSpec::expansion);
+        let infolists = self.parts.infolist.iter().chain(expansions);
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    }
+
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        let tables = self.parts.tables();
+        tables.filter(|table| !ptr::eq(*table, self.table())).collect()
     }
 
     fn revision(&self) -> laravel::Result<Arc<str>> {

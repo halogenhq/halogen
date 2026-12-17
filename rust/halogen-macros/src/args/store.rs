@@ -26,6 +26,8 @@ pub(crate) struct StoreArgs {
     pub without_sticky_form_actions: bool,
     pub autosave: Option<Expr>,
     pub cluster: Option<Path>,
+    pub configuration: Option<Path>,
+    pub simple: bool,
     pub without_create_page: bool,
     pub without_edit_page: bool,
     pub without_view_page: bool,
@@ -42,7 +44,9 @@ struct StoreResourceArgs {
     max_content_width: Option<PreservedStrExpr>,
     autosave: Option<PreservedStrExpr>,
     cluster: Option<Path>,
+    configuration: Option<Path>,
     requires_tenant_subscription: Option<bool>,
+    simple: Flag,
     without_version_check: Flag,
     without_activity_log: Flag,
     without_sticky_form_actions: Flag,
@@ -53,14 +57,12 @@ struct StoreResourceArgs {
     labels: Labels<Navigation<()>>,
 }
 
-const MODEL_ARGUMENTS: [(&str, &str); 14] = [
+const MODEL_ARGUMENTS: [(&str, &str); 12] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
     ("parent", "a model's relation to its parent"),
     ("parent_relationship", "a model's relation to its parent"),
     ("soft_deletes", "a model's deletion time"),
-    ("simple", "a model's list modals"),
-    ("configuration", "a model's query scope"),
     ("database_transactions", "a model's database transaction"),
     ("without_projection", "a model's serialized record"),
     ("discussions", "a model's records"),
@@ -100,7 +102,9 @@ impl StoreArgs {
             max_content_width,
             autosave,
             cluster,
+            configuration,
             requires_tenant_subscription,
+            simple,
             without_version_check,
             without_activity_log,
             without_sticky_form_actions,
@@ -146,6 +150,8 @@ impl StoreArgs {
             without_sticky_form_actions: without_sticky_form_actions.is_present(),
             autosave: expr(autosave),
             cluster,
+            configuration,
+            simple: simple.is_present(),
             without_create_page: without_create_page.is_present(),
             without_edit_page: without_edit_page.is_present(),
             without_view_page: without_view_page.is_present(),
@@ -177,6 +183,15 @@ mod tests {
         };
         assert!(store.store.is_ident("MediaStore"));
         assert!(store.navigation_parent_item.is_some() && store.navigation_active_icon.is_some());
+        let Ok(Declared::Store(store)) = declared(quote!(
+            policy = MediaPolicy,
+            store = MediaStore,
+            configuration = Placement,
+            simple
+        )) else {
+            panic!("a store-backed resource in its list's modals");
+        };
+        assert!(store.simple && store.configuration.is_some());
         assert!(matches!(
             declared(quote!(model = Post, policy = PostPolicy)),
             Ok(Declared::Model(_))
@@ -210,6 +225,8 @@ mod tests {
             navigation_active_icon = Icon::Image
         ));
         assert!(clustered.contains("a member of `WebsiteCluster`"), "{clustered}");
+        let input = error(quote!(store = MediaStore, policy = MediaPolicy, input = MediaInput));
+        assert!(input.starts_with("`input` needs a model's write hooks"), "{input}");
         let view = error(quote!(store = MediaStore, policy = MediaPolicy, view = true));
         assert!(view.starts_with("Unknown field: `view`"), "{view}");
     }

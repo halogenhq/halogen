@@ -38,6 +38,7 @@ use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, Icon, props::ColumnSummaries};
+use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
 
@@ -350,6 +351,19 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn formats_state(&self, name: &str) -> bool {
         let _ = name;
         false
+    }
+
+    /// The names that the entries of the View page and of a row's expansion compute, which may mask the
+    /// attributes of those names: each behind the repeatable entries that hold it, as in
+    /// `["speakers", "email"]`.
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        Vec::new()
+    }
+
+    /// The tables that list the resource's records beside the one that it shows: its lenses', and for a
+    /// lens its resource's own. None by default.
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        Vec::new()
     }
 
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its

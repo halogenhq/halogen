@@ -658,9 +658,10 @@ pub trait RelationManagerHooks: ModelResource + Sized {
 /// }
 /// ```
 ///
-/// The store lists, finds and writes the records, and filters, searches and sorts them itself, so a
-/// store-backed resource has the hooks that lay out its pages, and those that open it to the MCP
-/// server and the HTTP API. Read the
+/// The store lists, finds and writes the records, and filters, searches and sorts them itself, so
+/// its resource has every hook of [`ResourceHooks`] but those that read a model's table, such as
+/// `query`, and those that write in its place. A store has no transaction: a hook that fails before
+/// the write stops it, and one that fails after leaves the record as the store wrote it. Read the
 /// [record stores guide](https://halogenhq.dev/rust/docs/0.x/resources/record-stores).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a resource over a record store",
@@ -696,7 +697,18 @@ pub trait StoreHooks: StoreResource {
         actions
     }
 
-    /// The edit page's header actions. Without it, View and Delete.
+    /// The actions in the list's header. None by default.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions in the create page's header. None by default.
+    fn create_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The edit page's header actions. Without it, View and Delete, and a simple resource's edit modal
+    /// shows none.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }
@@ -704,6 +716,21 @@ pub trait StoreHooks: StoreResource {
     /// The View page's header actions. Without it, Edit.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
+    }
+
+    /// The record's pages in its sub-navigation, beside its edit and View pages. None by default.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+    }
+
+    /// The widgets above the list. None by default.
+    fn header_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The widgets below the list. None by default.
+    fn footer_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
     }
 
     /// What the resource opens to the panel's MCP server: its reads under the policies by default.
@@ -714,5 +741,139 @@ pub trait StoreHooks: StoreResource {
     /// What the resource opens to the panel's HTTP API: nothing by default.
     fn api() -> ApiAccess<Self> {
         ApiAccess::none()
+    }
+
+    /// The badge of the resource's sidebar item for `user`, such as a count, which loads after the
+    /// page. None by default.
+    fn navigation_badge(user: &Self::User) -> impl Future<Output = laravel::Result<Option<Badge>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
+    /// The heading of the list or the create page for `user`, which loads no record. The resource's
+    /// labels by default.
+    fn page_heading(
+        page: RecordLessPage,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
+        let _ = (page, user);
+        async { Ok(PageHeading::default()) }
+    }
+
+    /// The heading of each of the resource's pages, the edit and View pages with their record, in
+    /// place of `page_heading`: a resource writes one of the two.
+    fn record_heading(
+        page: ResourcePage<'_, Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
+        let _ = (page, user);
+        async { Ok(PageHeading::default()) }
+    }
+
+    /// The title of `record` on its pages, in its breadcrumbs and in its row. Without it, the record's
+    /// title is the value of its `record_title_attribute`, or else its key.
+    fn record_title(record: &Self::Model) -> String {
+        let _ = record;
+        String::new()
+    }
+
+    /// The reason that locks `record`'s form for `user`, which the edit page shows read-only under it
+    /// and an update answers with a `409`. The store has no row to lock, so a record that another
+    /// process locks meanwhile is the store's `update` to refuse. Never by default.
+    fn form_locked(record: &Self::Model, user: &Self::User) -> impl Future<Output = Option<String>> + Send {
+        let _ = (record, user);
+        async { None }
+    }
+
+    /// Changes the values that the edit form shows of `record`.
+    fn mutate_before_fill(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before the store creates a record from them.
+    fn mutate_before_create(
+        data: &mut FormData<Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before the store writes them to `record`.
+    fn mutate_before_save(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before the store creates a record for `user`.
+    fn before_create(user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = user;
+        async { Ok(()) }
+    }
+
+    /// Runs once the store created `record`.
+    fn after_create(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before the store saves `record`, as it was before the save.
+    fn before_save(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once the store saved `record`.
+    fn after_save(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before the store deletes `record`.
+    fn before_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once the store deleted `record`, with a copy of it as it was.
+    fn after_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// The page that the create page leads to once the store created `record`. Without it, the
+    /// record's edit page, or the list when the user may not edit it.
+    fn create_page_redirect(record: &Self::Model) -> ResourcePage<'_, Self::Model> {
+        let _ = record;
+        ResourcePage::Index
+    }
+
+    /// The page that the edit page leads to once the store saved `record`. Without it, the edit page
+    /// stays.
+    fn edit_page_redirect(record: &Self::Model) -> ResourcePage<'_, Self::Model> {
+        let _ = record;
+        ResourcePage::Index
+    }
+
+    /// The toast once `record` is created, or `None` for no toast. Without it, the page toasts
+    /// "Created.".
+    fn created_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
+    }
+
+    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved.".
+    fn saved_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
     }
 }
