@@ -966,7 +966,8 @@ func (r *resource) boot() error {
 	declared := *r
 	r.booted = true
 	problems := r.bootProblems()
-	if len(problems) == 0 {
+	// The problems may hold nil, of the checks that found none.
+	if errors.Join(problems...) == nil {
 		problems = r.bootLenses(declared)
 	}
 	r.bootErr = errors.Join(problems...)

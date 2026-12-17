@@ -1,8 +1,9 @@
 //! What the reference app has no place for yet: a custom page and a dashboard that join a cluster.
 //! They live under the cluster's path, start their breadcrumbs with its, show its sub-navigation,
 //! whose badges load after the page, and run their header actions there. The cluster's own item
-//! takes a badge, and the home dashboard stays out of a cluster, as a page that its registration
-//! files in a cluster stays out of a navigation group.
+//! takes a badge, and the home dashboard stays out of a cluster, as a member of one stays out of a
+//! navigation group, whether it declares one or its registration gives it one. A plugin's placement in
+//! a cluster drops its group.
 
 use std::future::Future;
 
@@ -14,7 +15,7 @@ use halogen::testing::prelude::*;
 use halogen::widgets::Widgets;
 use halogen::{
     Action, ActionDefinition, ActionResult, AssetModule, Badge, Cluster, Dashboard, NavigationItem, Panel, PanelPage,
-    any_user,
+    Placement, any_user,
 };
 use laravel::auth::Access;
 use laravel::testing::prelude::*;
@@ -187,6 +188,31 @@ impl Dashboard for Home {
     }
 }
 
+/// A dashboard of the cluster that names a sidebar group too, which the boot refuses.
+struct Trends;
+
+impl PanelPage for Trends {
+    type User = User;
+    const SLUG: &'static str = "trends";
+    const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<Insights>());
+
+    fn title() -> halogen::i18n::Label {
+        "Trends".into()
+    }
+
+    fn navigation_group() -> Option<halogen::i18n::Label> {
+        Some(Desk::Reading.into())
+    }
+}
+
+impl Dashboard for Trends {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+    }
+}
+
 /// A panel whose cluster has a dashboard and a custom page, with a badge on the cluster's item that
 /// counts the user's id.
 fn panel() -> Panel<User> {
@@ -212,6 +238,15 @@ fn create() -> Application {
     support::create(panel())
 }
 
+/// The panel, with the archive where a plugin's placement files it: in the cluster, though the
+/// placement holds a group too.
+fn placed() -> Application {
+    let placement = Placement::default()
+        .navigation_group(Desk::Reading)
+        .cluster::<Insights>();
+    support::create(panel().custom_page_with::<ArchivePage>(move |page| page.placement(&placement)))
+}
+
 fn breadcrumbs(title: &str) -> serde_json::Value {
     json!([{ "title": "Insights", "url": INSIGHTS }, { "title": title }])
 }
@@ -226,7 +261,7 @@ fn the_boot_keeps_the_home_dashboard_out_of_a_cluster() {
 }
 
 #[test]
-fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navigation_group() {
+fn the_boot_keeps_a_clusters_member_out_of_a_navigation_group() {
     assert_panel_boots(&panel().custom_page_with::<ArchivePage>(|page| page.cluster(ClusterInfo::of::<Insights>())));
     let report = boot_report(&panel().custom_page_with::<ArchivePage>(|page| {
         page.cluster(ClusterInfo::of::<Insights>())
@@ -236,6 +271,24 @@ fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navig
         report.contains("the page `ArchivePage` joins the cluster `Insights` and the navigation group `Reading`"),
         "{report}"
     );
+    let report = boot_report(&panel().dashboard::<Trends>());
+    assert!(
+        report.contains("the dashboard `Trends` joins the cluster `Insights` and the navigation group `Reading`"),
+        "{report}"
+    );
+}
+
+#[laravel::test(app = placed)]
+async fn a_placement_in_a_cluster_files_the_page_there_without_its_group(app: Application) {
+    app.get(format!("{INSIGHTS}/archive"))
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("breadcrumbs", breadcrumbs("Archive"))
+        .equals("panel.navigation.0.items.0.url", INSIGHTS)
+        .missing("panel.navigation.0.items.1")
+        .missing("panel.navigation.1");
 }
 
 #[laravel::test(app = create)]

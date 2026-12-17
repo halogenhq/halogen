@@ -1,6 +1,6 @@
 ---
 title: Table and data-source boot errors
-description: Find exact diagnostics, their causes and configuration fixes for this declaration area.
+description: Match a table, table source or import boot error to the column, filter, paging setting or source capability that the panel refuses.
 type: reference
 related:
   - reference/index
@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message reported by your declaration, then correct the named configuration. Examples use Shop's names; your report substitutes your types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel's boot reports, then change the setting it names. The report starts with ``the panel at `/admin` can't boot:`` and gives each problem a line of its own, which names the resource or page that has it. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
 
 ## Tables
 
@@ -20,7 +20,7 @@ Find the message reported by your declaration, then correct the named configurat
 ProductResource's `low_stock` filter keeps every record: give it its query with `query_with`
 ```
 
-A `QueryFilter`, a `TernaryFilter::query` or a custom filter keeps the records through its `query_with` alone. Give the filter its closure, which takes the model's query and the panel's user.
+A [`QueryFilter`](../tables/query-filter.md), a `TernaryFilter::query`, a `SelectFilter::query` and a custom filter keep the records through their `query_with` alone. Give the filter its closure, which takes the model's query and the panel's user.
 
 ### A named sort without its order
 
@@ -28,7 +28,7 @@ A `QueryFilter`, a `TernaryFilter::query` or a custom filter keeps the records t
 OrderResource's `waiting_first` sort orders nothing: give `Sort::named("waiting_first", ..)` its order with `query_with`
 ```
 
-Give the named sort a closure that orders the query in the direction it receives.
+Give the named sort a closure that orders the query in the direction it receives, as [Sort a table](../tables/sort.md) shows.
 
 ### A closure of another user type
 
@@ -36,7 +36,7 @@ Give the named sort a closure that orders the query in the direction it receives
 OrderResource's `late` tab's `query_with` takes a `app::models::Customer`, but the panel's user is a `app::models::User`
 ```
 
-A filter's, a tab's or the search's closure takes the panel's user. Annotate the closure's user argument with the type that the panel registers, such as `_user: &User`.
+A filter's, a tab's, the search's and a lens's closure take the panel's user. Annotate the closure's user argument with the type that the panel registers, such as `_user: &User`.
 
 ### A relation hidden from the macro
 
@@ -44,7 +44,7 @@ A filter's, a tab's or the search's closure takes the panel's user. Annotate the
 ProductResource can't filter through `category`: write its relation as `Product::category` in `table()`
 ```
 
-Write the typed relation in the relationship filter's declaration, where the macro reads it.
+`#[halogen::resource]` reads the relations that `table()` names. Write the typed relation in the relationship filter's declaration, where the macro reads it.
 
 ### A search column hidden from the macro
 
@@ -60,7 +60,7 @@ Name the searchable model column in `table()` itself.
 ProductResource searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`
 ```
 
-Pass the searchable model's query to [`search_engine`](../tables/search.md), here `Product::search`. It sets the mode too.
+The message names `Post::search` as its example. Pass your searchable model's query to [`search_engine`](../tables/search.md#engine), here `Product::search`, which sets the mode too. `search_engine` needs Halogen's `search` feature.
 
 ### A column action absent from the row actions
 
@@ -90,7 +90,7 @@ Register `CustomerResource` in the panel, or link the cell with [`url_with`](../
 ProductResource's table offers `create` in its empty state, which isn't among its `index_header_actions`
 ```
 
-Add the action to `index_header_actions`, or remove it from the [empty state](../tables/empty-state.md).
+Add the action to `index_header_actions`, or remove it from the [empty state](../tables/empty-state.md), which offers the actions of the list's header alone.
 
 ### A filter laid out twice
 
@@ -98,7 +98,7 @@ Add the action to `index_header_actions`, or remove it from the [empty state](..
 ProductResource's filters form lays the `status` filter out twice
 ```
 
-Place the filter once in the [filter layout](../tables/filter-layout.md).
+Name the filter in one grid or section of the [filter layout](../tables/filter-layout.md).
 
 ### A layout names an absent filter
 
@@ -106,7 +106,15 @@ Place the filter once in the [filter layout](../tables/filter-layout.md).
 ProductResource's filters form lays out a `status` filter, which isn't among its table's filters
 ```
 
-Declare the filter in the table, or remove it from the layout.
+Declare the filter in the table, or remove its name from the layout.
+
+### A default tab that no tab has
+
+```text
+the table's `default_tab` names `everything`, which isn't one of its tabs
+```
+
+The boot panics with this message as it builds the table's schema. Name one of the table's [tabs](../tables/tabs.md#open-another-tab-first) in `default_tab`, or remove it to open the first.
 
 ### A polling toggle without polling
 
@@ -122,7 +130,7 @@ Set a polling interval before you offer its toggle, or remove the toggle.
 OrderResource counts no records, which `simple_paginate()` pages without: remove `count_limit(500)` or `simple_paginate()`
 ```
 
-Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. See [Paginate and count](../tables/pagination.md).
+Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `cursor_paginate()`, `infinite_scroll()` and `without_pagination()` count no records either, and the message names the one you set. See [Paginate and count](../tables/pagination.md).
 
 ### One page combined with a cursor
 
@@ -130,7 +138,7 @@ Keep numbered pages with a count limit, or drop the limit from a list that pages
 OrderResource shows its records on one page, which pages by no cursor: remove `without_pagination()` or `infinite_scroll()`
 ```
 
-Choose one page of every record, or cursor pages.
+`without_pagination()` followed by `infinite_scroll()` or `cursor_paginate()` reports this, and the message names the setter. Choose one page of every record, or cursor pages. `infinite_scroll()` appends each page's records to those the list holds, so beside `lazy_loaded()` it fails with ``OrderResource can't load its records after its page and scroll infinitely, which appends each page's records to those it holds: remove `lazy_loaded()` or `infinite_scroll()` ``.
 
 ### Full-text relevance combined with a cursor
 
@@ -146,7 +154,7 @@ Keep numbered pages for relevance order, or choose another search mode for a cur
 ProductResource reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, or remove `search_vector()`
 ```
 
-Search in full text through [the stored vector](../tables/search.md#fulltext), or drop the setter from a list that matches substrings.
+Search in full text through [the stored vector](../tables/search.md#fulltext), or drop `search_vector()` from a list that matches substrings.
 
 ### An editable column without its form field
 
@@ -154,7 +162,7 @@ Search in full text through [the stored vector](../tables/search.md#fulltext), o
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
-A cell's write is the Edit page's save of that field alone. Add the field to the form that the Edit page writes. See [Edit records in the table](../tables/editable-cells.md).
+A cell's write is the Edit page's save of that field alone, so the form needs a field of the column's name that the Edit page writes. Shop's product form has `Toggle::new(Product::featured)` beside the list's `ToggleColumn`. See [Edit records in the table](../tables/editable-cells.md).
 
 ### A cursor-paginated table sorted by a nullable column
 
@@ -162,7 +170,7 @@ A cell's write is the Edit page's save of that field alone. Add the field to the
 OrderResource can't sort by `shipped_at`: a cursor-paginated table can't sort by a column that holds NULL. Remove `sortable()` or `cursor_paginate()`
 ```
 
-Sort cursor pages only by columns that hold no `NULL`, or page by number.
+Sort cursor pages only by columns that hold no `NULL`, or page by number. A column sorted by other columns, one of which holds `NULL`, fails with its own message that names both.
 
 ### Cursor groups ordered by labels
 
@@ -170,7 +178,7 @@ Sort cursor pages only by columns that hold no `NULL`, or page by number.
 OrderResource can't order its `status` groups by their labels: a cursor-paginated table orders by columns alone. Remove the group's `labels(..)` or `cursor_paginate()`
 ```
 
-Remove the group's order by labels, or keep numbered pages.
+Shop's orders [group](../tables/grouping.md) by status in its labels' order, which numbered pages allow. Remove the group's `labels(..)`, or keep numbered pages.
 
 ### Cursor groups on a nullable column
 
@@ -202,7 +210,7 @@ Leave the count column unsortable, or keep numbered pages.
 OrderResource can't show 2000 records a page: no page may hold more than the 1000 that a selection may. Lower the page size or raise `max_selectable_records`
 ```
 
-Keep every page size within the selection cap, or raise the cap.
+Keep every page size within the selection cap, or raise the cap with `max_selectable_records`.
 
 ### A client-side table the browser can't serve
 
@@ -270,7 +278,9 @@ Give the resource soft deletes over a nullable timestamp, or remove `TrashedFilt
 
 ## Tables backed by a source
 
-A schema page's `PageTable::source` checks its table against what its `TableSource` declares in `SORTABLE`, `SEARCHABLE` and `FILTERABLE`. Its problems start with the page's type and its table, as below for Shop's [shipping rates](../tables/custom-data.md), whose source is `CarrierRates`. A resource over a [record store](../resources/record-stores.md) reports the same problems under its own name.
+A schema page's `PageTable::source` checks its table against what its `TableSource` declares in `SORTABLE`, `SEARCHABLE` and `FILTERABLE`. Its problems start with the page's type and its table, as below for Shop's [shipping rates](../tables/custom-data.md), whose source is `CarrierRates`.
+
+A resource over a [record store](../resources/record-stores.md) reports the same problems under its own name. It also refuses what only a model's query serves: tabs, groups, `reorderable(..)`, cursor pagination, a filter's or the search's closure and a named sort, as in ``ProductPhotoResource's table has tabs, which narrow a model's query: its store lists the records itself, from the list's query``.
 
 ### A source cannot sort a column
 
@@ -318,7 +328,7 @@ List the filter's name in `FILTERABLE` and apply it from `query.filters`, or rem
 ShippingRatesPage's table summarizes the `price` column, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't
 ```
 
-A summary aggregates a model's query, which a source has none of. Remove the column's summaries.
+A [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries.
 
 ### A source table that expands its rows
 
@@ -329,6 +339,8 @@ ShippingRatesPage's table expands its rows, which a page's source table has no e
 A row's expansion loads through a resource's record endpoint, and a page's source table has none. Remove `expand` from the table, or show the details in a column.
 
 ## Imports
+
+The boot reports an import's first problem, after the resource's name.
 
 ### An import without columns
 
@@ -368,7 +380,7 @@ Use a relationship import column for a related record's fallback, or remove the 
 CustomerResource: the import only updates records, which it finds by `resolve_record`: add it
 ```
 
-Set `resolve_record`, so that an update-only import finds the records it updates.
+Set `resolve_record`, so that an `update_only` import finds the records it updates.
 
 ### An import resolver absent from its columns
 
@@ -389,5 +401,5 @@ Call `options::<I>` on the import with the input that its closures read. A colum
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- How-to: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

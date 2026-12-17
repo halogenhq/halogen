@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"io/fs"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -437,7 +438,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.layoutProblems()...)
-	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
+	navigationAt := len(problems)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
@@ -483,6 +484,9 @@ func (p *panel) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.createFormProblems(booted)...)
+	// The navigation reads the resources once they boot, which gives a cluster's member its path, so that every
+	// message names it alike, and reports where it always has.
+	problems = slices.Insert(problems, navigationAt, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)

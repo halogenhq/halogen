@@ -21,11 +21,21 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialogoptions"
+	"halogenhq.dev/halogen/internal/importrun"
 )
 
 // MaxRows is how many rows a file holds at most, unless the import sets its
 // own.
 const MaxRows = 10_000
+
+// IsRun reports whether the workflow run whose labels are attributes, as
+// workflow.Runs and workflow.Find return them, is a panel's import. Its
+// retry is the import's "Try again", which checks whose import it is and
+// that its files are kept, so a plugin that lists the application's runs
+// offers neither a retry nor a cancel of one.
+func IsRun(attributes map[string]string) bool {
+	return importrun.Is(attributes)
+}
 
 // chunkSize is how many rows each queued job of an import writes, unless
 // the import sets its own.

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -26,6 +28,7 @@ type languages struct {
 	localeFunc           func(r *web.Request, user auth.Authenticatable) (string, error)
 	translations         []translation
 	applicationCatalogs  []i18n.AnyCatalog
+	catalogTranslations  []catalogTranslation
 	timezone             string
 	timezoneFunc         func(user auth.Authenticatable) string
 	formattingLocale     string
@@ -41,6 +44,8 @@ type languages struct {
 	zone        *time.Location
 	modules     map[string]assets.Generated
 	offered     []string
+	// The host's catalog translations, by catalog name and by locale, which each request's and job's ctx carries.
+	translated localize.Translations
 }
 
 type translation struct {
@@ -152,6 +157,32 @@ func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
 	return p
 }
 
+// CatalogTranslations gives catalog, such as a plugin's, the messages of
+// locale that the application keeps, as Laravel keeps a package's in
+// lang/vendor/<package>/<locale>.json, in this panel alone: a locale that the
+// catalog lacks, or the rewording of some of its messages, which the catalog,
+// its labels and its counted messages read before their own:
+//
+//	//go:embed lang/vendor/halogen-backup/vi.json
+//	var backupVi []byte
+//
+//	panel.CatalogTranslations(backup.Catalog, "vi", backupVi)
+//
+// The panel fails to boot when the JSON isn't an object of messages, when it
+// names a key that the catalog doesn't declare, and when one of the panel's
+// locales still lacks a message of the catalog's.
+func (p *Panel[U]) CatalogTranslations(catalog i18n.AnyCatalog, locale string, messages []byte) *Panel[U] {
+	p.engine.languages.catalogTranslations = append(p.engine.languages.catalogTranslations, catalogTranslation{catalog: catalog, locale: locale, messages: messages})
+
+	return p
+}
+
+type catalogTranslation struct {
+	catalog  i18n.AnyCatalog
+	locale   string
+	messages []byte
+}
+
 // Timezone shows and reads dates in the IANA time zone zone, such as
 // Asia/Ho_Chi_Minh, whatever the browser's: the date and time columns and
 // entries, and the pickers that set no zone of their own. It is UTC unless
@@ -207,6 +238,34 @@ func (p *Panel[U]) FormattingLocaleFunc(locale func(r *web.Request, user *U) (st
 	return p
 }
 
+// A translation of a catalog that the panel doesn't register checks nothing, so it fails the boot.
+func (l *languages) catalogTranslated() (localize.Translations, []error) {
+	translated := localize.Translations{}
+	var problems []error
+	for _, added := range l.catalogTranslations {
+		name := added.catalog.Name()
+		if !slices.Contains(l.applicationCatalogs, added.catalog) {
+			problems = append(problems, fmt.Errorf("the %s catalog's %s translations are for a catalog that the panel doesn't register: add it with Catalog", name, added.locale))
+			continue
+		}
+		var messages map[string]string
+		if err := json.Unmarshal(added.messages, &messages); err != nil {
+			problems = append(problems, fmt.Errorf("the panel's %s translations of the %s catalog aren't a JSON object of messages: %w", added.locale, name, err))
+			continue
+		}
+		tag := strings.ReplaceAll(added.locale, "_", "-")
+		if translated[name] == nil {
+			translated[name] = map[string]map[string]string{}
+		}
+		if translated[name][tag] == nil {
+			translated[name][tag] = map[string]string{}
+		}
+		maps.Copy(translated[name][tag], messages)
+	}
+
+	return translated, problems
+}
+
 func (l *languages) boot() []error {
 	var problems []error
 	translator, err := messages.New()
@@ -241,8 +300,10 @@ func (l *languages) boot() []error {
 			problems = append(problems, fmt.Errorf("the panel's formatting locale: %w", err))
 		}
 	}
+	translated, translationProblems := l.catalogTranslated()
+	problems = append(problems, translationProblems...)
 	for _, catalog := range l.applicationCatalogs {
-		problems = append(problems, catalog.Problems(translator.Locales())...)
+		problems = append(problems, catalog.Problems(translator.Locales(), translated[catalog.Name()])...)
 	}
 	modules := map[string]assets.Generated{}
 	for _, locale := range translator.Locales() {
@@ -253,7 +314,7 @@ func (l *languages) boot() []error {
 		}
 		modules[locale] = assets.Generate(locale+".js", fmt.Appendf(nil, "export default %s;\n", messages))
 	}
-	l.translator, l.panelLocale, l.zone, l.modules, l.offered = translator, panelLocale, zone, modules, offered
+	l.translator, l.panelLocale, l.zone, l.modules, l.offered, l.translated = translator, panelLocale, zone, modules, offered, translated
 
 	return problems
 }
@@ -333,7 +394,7 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 			formatting = requested
 		}
 	}
-	ctx := i18n.WithTimezone(i18n.WithLocale(r, locale), zone)
+	ctx := localize.WithTranslations(i18n.WithTimezone(i18n.WithLocale(r, locale), zone), l.translated)
 	if formatting != "" {
 		ctx = i18n.WithFormattingLocale(ctx, formatting)
 	}
