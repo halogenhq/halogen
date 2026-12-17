@@ -13,19 +13,23 @@ import (
 )
 
 // Conversations keeps the users' conversations with a panel's assistant in
-// two tables of the application's database, which halogen:install
-// --assistant writes. Each query filters by the owner and the place, and the
-// texts are encrypted with the application's key.
+// tables of the application's database, which halogen:install --assistant
+// writes, beside the tokens that each user's steps spent. Each query filters
+// by the owner and the place, and the texts are encrypted with the
+// application's key.
 type Conversations struct {
-	conversations, messages string
+	conversations, messages, tokens string
 }
 
 // NewConversations returns the conversations kept in table, such as
-// halogen_conversations, and their messages in the table of the same name
-// whose last word is singular and followed by _messages, such as
-// halogen_conversation_messages.
+// halogen_conversations. Their messages and the tokens that their steps spent
+// are in the tables of the same name whose last word is singular and followed
+// by _messages and _tokens, such as halogen_conversation_messages and
+// halogen_conversation_tokens.
 func NewConversations(table string) *Conversations {
-	return &Conversations{conversations: table, messages: strings.TrimSuffix(table, "s") + "_messages"}
+	one := strings.TrimSuffix(table, "s")
+
+	return &Conversations{conversations: table, messages: one + "_messages", tokens: one + "_tokens"}
 }
 
 // Conversation is a user's conversation in one place: a panel, or a
@@ -405,6 +409,14 @@ func (c *Conversations) Write(ctx context.Context, id string, written Written) (
 	return changed > 0, err
 }
 
+// Touch marks the answer id as alive while its run waits, and reports false
+// when it no longer runs, as after Stop.
+func (c *Conversations) Touch(ctx context.Context, id string) (bool, error) {
+	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, db.Values{"updated_at": now(ctx)})
+
+	return changed > 0, err
+}
+
 // End keeps the answer id's last writing with its status, which is
 // completed, awaitingApproval or failed, and lets the conversation run again.
 // It reports false when the answer no longer ran.
@@ -464,21 +476,23 @@ func (c *Conversations) Resume(ctx context.Context, conversation, id string) (bo
 	})
 }
 
-// TokensSince returns the tokens of user's answers since since, in every
-// place.
-func (c *Conversations) TokensSince(ctx context.Context, user string, since time.Time) (int64, error) {
-	ids, err := db.Table(c.conversations).WhereEq("user_id", user).Pluck[string](ctx, "id")
-	if err != nil || len(ids) == 0 {
-		return 0, err
-	}
-	rows, err := db.Table(c.messages).WhereIn("conversation_id", ids).Where("updated_at", ">=", since).
-		Get[struct{ InputTokens, OutputTokens int64 }](ctx)
-	var total int64
-	for _, row := range rows {
-		total += row.InputTokens + row.OutputTokens
-	}
+// Spend keeps the tokens that a step of user's read and wrote, which no
+// deletion of a conversation takes back.
+func (c *Conversations) Spend(ctx context.Context, user string, tokens int64) error {
+	return db.Table(c.tokens).Insert(ctx, db.Values{"user_id": user, "tokens": tokens, "created_at": now(ctx)})
+}
 
-	return total, err
+// TokensSince returns the tokens of user's steps since since, in every place.
+func (c *Conversations) TokensSince(ctx context.Context, user string, since time.Time) (int64, error) {
+	return db.Table(c.tokens).WhereEq("user_id", user).Where("created_at", ">=", since).Sum[int64](ctx, "tokens")
+}
+
+// PruneSpent forgets the tokens spent before before, which no day's budget
+// reads any more.
+func (c *Conversations) PruneSpent(ctx context.Context, before time.Time) error {
+	_, err := db.Table(c.tokens).Where("created_at", "<", before).Delete(ctx)
+
+	return err
 }
 
 func (w Written) values(ctx context.Context) db.Values {
