@@ -84,7 +84,7 @@ pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
-pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema};
+pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema, format_states};
 pub use state::{FormState, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
