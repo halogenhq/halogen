@@ -70,7 +70,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	// and the Operations cluster the queue's. The panel's own items and the
 	// plugin's link to Search Console close the desk.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "/admin/forge/backups", "/admin/forge/operations", "/admin/forge/health", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/backups", "/admin/forge/website", "/admin/forge/health", "/admin/forge/operations", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
 	if analytics := administration.Items[5]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
