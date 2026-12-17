@@ -109,7 +109,7 @@ func TestACursorSortsByARelatedColumnOnlyWhereNoneOfItsValuesIsNull(t *testing.T
 
 	stories, s := bind.NewProbe[story]()
 	_, err = table.New(table.NewRelationshipTextColumn(&s.Writer, "name").Sortable()).CursorPaginate().BindTable(stories, "")
-	want := "the table pages by cursor, which can't sort by the writer__name column, a related record's that may have no value, where the foreign key or the related column may hold NULL: leave it unsortable, or page by number"
+	want := "the table pages by cursor, which can't sort by the writer__name column, which may hold NULL: leave it unsortable, or page by number"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a cursor sorts by the writer's name over a key that may be null: %v", err)
 	}
