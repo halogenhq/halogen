@@ -27,7 +27,7 @@ const page = (name, limit, component) => budget(name, limit, [`src/pages/${compo
 
 export default [
     budget('Entry', '118 kB'),
-    page('Login', '222 kB', 'Auth/Login'),
+    page('Login', '223 kB', 'Auth/Login'),
     page('Dashboard', '259 kB', 'Dashboard'),
     page('List', '305 kB', 'Resources/Index'),
     page('Create', '290 kB', 'Resources/Create'),

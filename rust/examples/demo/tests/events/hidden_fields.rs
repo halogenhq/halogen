@@ -631,12 +631,12 @@ async fn a_column_for_some_users_alone_is_described_and_labelled_as_any_other(ap
             .tool(Tool::ListRecords, json!({ "resource": "bookings" }))
             .await;
         listed.assert_ok();
-        let records = &listed.structured()["records"];
+        let (records, key) = (&listed.structured()["records"], booking.id.to_string());
         let record = records
             .as_array()
             .into_iter()
             .flatten()
-            .find(|record| record["key"] == booking.id.to_string());
+            .find(|record| record["key"] == key);
         let record = record.expect("the booking is on the page");
         assert_eq!(record["attributes"]["kind"], kind, "{role:?} reads {record}");
     }
