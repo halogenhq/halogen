@@ -266,18 +266,18 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
                 .placeholder("No error"),
             RepeatableEntry::new(WorkflowRun::steps)
                 .column_span_full()
-                .table([
-                    TableColumn::new("Step"),
-                    TableColumn::new("Status"),
-                    TableColumn::new("Tries"),
-                    TableColumn::new("Error"),
-                ])
                 .schema((
                     TextEntry::new(Step::name),
                     TextEntry::new(Step::status),
                     TextEntry::new(Step::tries),
                     TextEntry::new(Step::error).placeholder("None"),
-                )),
+                ))
+                .table([
+                    TableColumn::new("Step"),
+                    TableColumn::new("Status"),
+                    TableColumn::new("Tries"),
+                    TableColumn::new("Error"),
+                ]),
         ))
     }
 
