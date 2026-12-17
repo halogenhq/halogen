@@ -241,7 +241,7 @@ func (s *anthropicStream) decode(event httpclient.Event) ([]StepEvent, bool, err
 }
 
 func (s *anthropicStream) ended() ([]StepEvent, error) {
-	return nil, unended
+	return nil, errUnended
 }
 
 // count keeps the counts that usage holds, and gives them.

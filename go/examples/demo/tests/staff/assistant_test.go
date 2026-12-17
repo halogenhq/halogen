@@ -117,7 +117,7 @@ func TestARunsSpansNameItsToolsAndCountsAndHoldNoneOfItsText(t *testing.T) {
 	for _, span := range recorder.Ended() {
 		named[span.Name()] = true
 		for _, held := range span.Attributes() {
-			if strings.Contains(strings.ToLower(held.Value.Emit()), "zebra") {
+			if strings.Contains(strings.ToLower(held.Value.String()), "zebra") {
 				t.Errorf("the span %s holds the run's text in %s", span.Name(), held.Key)
 			}
 		}
