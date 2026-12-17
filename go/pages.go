@@ -265,7 +265,7 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 			return indexRows{}, err
 		}
 	}
-	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
+	if err := pg.imageURLs(r, listing.Rows, &read.listing.Records); err != nil {
 		return indexRows{}, err
 	}
 	names, err := pg.resource.lazyColumns(r)
@@ -565,7 +565,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	pg = pg.reading()
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -675,7 +675,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
 	}
-	canView := sync.OnceValues(func() (bool, error) {
+	mayRead := sync.OnceValues(func() (bool, error) {
 		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
 	})
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
@@ -697,17 +697,17 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
 		FormActions:              inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return formActions() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
-		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return canView() }),
+		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return isAllowed(pg.authorizeViewPage(r, record)) }),
 		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := canView()
+			viewer, err := mayRead()
 			if err != nil {
 				return nil, err
 			}
 			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
 		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			viewer, err := canView()
+			viewer, err := mayRead()
 			if err != nil {
 				return nil, err
 			}
@@ -922,6 +922,9 @@ func (pg *resourcePages) canCreate(r *web.Request) (bool, error) {
 func (pg *resourcePages) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
 	abilities := []schema.RecordAbility{}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+		if ability == schema.RecordAbilityView && pg.resource.withoutView {
+			continue
+		}
 		allowed, err := isAllowed(pg.authorize(r, ability, record))
 		if err != nil {
 			return nil, err
@@ -984,7 +987,7 @@ func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) er
 	if title != "" {
 		toast.Body(title)
 	}
-	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {
 		return err
 	}
@@ -1016,7 +1019,7 @@ func (pg *resourcePages) savedRedirect(r *web.Request, record any, created, sect
 	if section {
 		page = RedirectPageEdit
 	}
-	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {
 		return web.Fail(err)
 	}
