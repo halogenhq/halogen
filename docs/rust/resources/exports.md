@@ -41,7 +41,7 @@ Give the file a layout of its own with `ExportAction::columns`. This list displa
 | `label` | Header text or catalog key |
 | `prefix`, `suffix`, `separator`, `limit` | Affixes for nonempty cells, list separator and length limit |
 
-The file follows declaration order, whatever order users check the columns in. Inaccessible columns stay out. Use `without_default_selection()` to start with nothing checked.
+The file follows declaration order, whatever order users check the columns in. A column that the table's `visible_for` hides from the user stays out. Every other column that you list here reaches whoever may export, even if the form or the View page hides its field from them. Use `without_default_selection()` to start with nothing checked.
 
 Formula-like text gets a leading quote. Keep `without_formula_injection_protection()` for trusted values.
 
