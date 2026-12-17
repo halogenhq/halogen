@@ -64,28 +64,35 @@ func NewScripted() *Scripted {
 // at, or says what the script knows.
 func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
 	return func(yield func(assistant.StepEvent, error) bool) {
-		asked, taken, outputs, failure := s.read(request.Messages)
-		text := s.otherwise()
+		read := s.read(request.Messages)
+		text := ""
 		var calls []assistant.ToolCall
 		switch {
-		case failure != "":
-			text = strings.ReplaceAll(s.script.Failed, "{error}", failure)
-		case asked >= 0 && taken < len(s.script.Questions[asked].Steps):
-			step := s.script.Questions[asked].Steps[taken]
-			text = fill(step.Text, outputs)
+		case read.asked < 0 && read.users > 0:
+			text = s.otherwise()
+		case read.asked < 0:
+		case read.failure != "":
+			text = strings.ReplaceAll(s.script.Failed, "{error}", read.failure)
+		case read.taken < len(s.script.Questions[read.asked].Steps):
+			step := s.script.Questions[read.asked].Steps[read.taken]
+			text = fill(step.Text, read.outputs)
 			for i, call := range step.Calls {
-				arguments, err := resolve(call.Input, outputs)
+				arguments, err := resolve(call.Input, read.outputs)
 				if err != nil {
 					yield(nil, err)
 					return
 				}
-				calls = append(calls, assistant.ToolCall{ID: callID(request.Messages, i), Name: call.Tool, Arguments: arguments})
+				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", read.users, read.made+i), Name: call.Tool, Arguments: arguments})
 			}
-		case asked >= 0:
-			text = ""
 		}
 		reason := assistant.FinishReasonStop
-		if text != "" && !yield(assistant.TextDelta{Delta: text}, nil) {
+		// The words come in two deltas, the first half of them, then a space and the rest, which the HTTP cases compare.
+		words := strings.Split(text, " ")
+		half := (len(words) + 1) / 2
+		if text != "" && !yield(assistant.TextDelta{Delta: strings.Join(words[:half], " ")}, nil) {
+			return
+		}
+		if text != "" && half < len(words) && !yield(assistant.TextDelta{Delta: " " + strings.Join(words[half:], " ")}, nil) {
 			return
 		}
 		for _, call := range calls {
@@ -98,46 +105,58 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 	}
 }
 
-// read finds the question of the last user message, the steps that its run
-// took, the outputs of the run's calls in order, and the error of the first
-// call since the question that failed or was declined.
-func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Value, string) {
+// asked is what the conversation's messages tell the script: the question of the last user message, the steps that
+// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, the
+// user messages and the calls since the question.
+type asked struct {
+	asked, taken, users, made int
+	outputs                   []jsontext.Value
+	failure                   string
+}
+
+func (s *Scripted) read(messages []assistant.Message) asked {
+	read := asked{asked: -1}
 	last := -1
 	for i, message := range messages {
 		if message.Role == assistant.RoleUser {
 			last = i
+			read.users++
 		}
 	}
 	if last < 0 {
-		return -1, 0, nil, ""
+		return read
 	}
-	asked := -1
 	for i, question := range s.script.Questions {
 		for _, part := range messages[last].Content {
-			if text, ok := part.(assistant.TextPart); ok && strings.EqualFold(strings.TrimSpace(text.Text), strings.TrimSpace(question.Ask)) {
-				asked = i
+			text, ok := part.(assistant.TextPart)
+			question := strings.TrimSpace(question.Ask)
+			if ok && strings.EqualFold(strings.TrimSpace(strings.SplitN(text.Text, "\n\n<context>", 2)[0]), question) {
+				read.asked = i
 			}
 		}
 	}
-	taken, failure := 0, ""
-	var outputs []jsontext.Value
 	for _, message := range messages[last+1:] {
 		switch message.Role {
 		case assistant.RoleAssistant:
-			taken++
+			read.taken++
+			for _, part := range message.Content {
+				if _, ok := part.(assistant.ToolCall); ok {
+					read.made++
+				}
+			}
 		case assistant.RoleTool:
 			for _, part := range message.Content {
 				if result, ok := part.(assistant.ToolResult); ok {
-					outputs = append(outputs, jsontext.Value(result.Output))
-					if (result.Failed || result.Denied) && failure == "" {
-						failure = errorOf(result.Output)
+					read.outputs = append(read.outputs, jsontext.Value(result.Output))
+					if (result.Failed || result.Denied) && read.failure == "" {
+						read.failure = errorOf(result.Output)
 					}
 				}
 			}
 		}
 	}
 
-	return asked, taken, outputs, failure
+	return read
 }
 
 // Screen is the screen that the script shows under title, as show-screen
@@ -159,33 +178,19 @@ func Screen(title string) (jsontext.Value, bool) {
 	return nil, false
 }
 
-// callID names the i-th call of a step as Rust's script does: by the user's
-// messages so far, then by the calls made since the last one.
-func callID(messages []assistant.Message, i int) string {
-	asked, made := 0, 0
-	for _, message := range messages {
-		switch message.Role {
-		case assistant.RoleUser:
-			asked, made = asked+1, 0
-		case assistant.RoleAssistant:
-			for _, part := range message.Content {
-				if _, ok := part.(assistant.ToolCall); ok {
-					made++
-				}
-			}
-		}
-	}
-
-	return fmt.Sprintf("call-%d-%d", asked, made+i)
+func (s *Scripted) otherwise() string {
+	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(s.Questions(), ", "))
 }
 
-func (s *Scripted) otherwise() string {
+// Questions are the questions that the script answers, which an empty
+// conversation suggests.
+func (s *Scripted) Questions() []string {
 	asks := make([]string, len(s.script.Questions))
 	for i, question := range s.script.Questions {
 		asks[i] = question.Ask
 	}
 
-	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
+	return asks
 }
 
 // errorOf is a failed call's message, which its JSON holds, or its text.

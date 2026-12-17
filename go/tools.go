@@ -48,8 +48,13 @@ type toolReply struct {
 	proposal *proposal
 }
 
-// proposal is what the user is asked to approve, with the URL of the panel's own modal for it, or "".
-type proposal struct{ message, page string }
+// proposal is what the user is asked to approve: the question, the URL of the panel's own modal for it, or "", and
+// the write's label with the keys of the records that it writes and whether it destroys them.
+type proposal struct {
+	message, page, label string
+	keys                 []string
+	destructive          bool
+}
 
 // answered is the reply of a tool that did what it was asked.
 func answered(about string, value any) (toolReply, error) {

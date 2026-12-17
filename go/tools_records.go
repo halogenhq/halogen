@@ -744,14 +744,13 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		if err != nil {
 			return toolReply{}, err
 		}
-		message := b.panel.trans(r, "ai.proposals.record", map[string]string{
-			"action": b.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
-		})
+		label := b.panel.trans(r, "actions.delete", nil)
+		message := b.panel.trans(r, "ai.proposals.record", map[string]string{"action": label, "record": "“" + title + "”"})
 		page, err := e.recordActionPage(r, string(bind.BuiltinDelete), key, "")
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message, page}}, nil
+		return toolReply{proposal: &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true}}, nil
 	}
 	if err := run(); err != nil {
 		return toolReply{}, err

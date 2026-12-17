@@ -236,7 +236,9 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message, page}}, nil
+		return toolReply{proposal: &proposal{
+			message: message, page: page, label: b.panel.actionLabel(r, action), keys: ready.keys, destructive: action.Destructive,
+		}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -284,7 +286,9 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{b.panel.trans(r, "ai.proposals.run", map[string]string{"action": b.panel.actionLabel(r, opened.action)}), page}}, nil
+		label := b.panel.actionLabel(r, opened.action)
+		message := b.panel.trans(r, "ai.proposals.run", map[string]string{"action": label})
+		return toolReply{proposal: &proposal{message: message, page: page, label: label, destructive: opened.action.Destructive}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
