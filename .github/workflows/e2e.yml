@@ -112,8 +112,11 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/${{ inputs.update-snapshots && 1 || 4 }}
           PROJECTS: ${{ inputs.update-snapshots && '--project=*-visual-*' || !inputs.webkit && '--project=*-chromium' || '' }}
+          # Both Forges share the baselines. Chromium's show a page that the Go edition describes otherwise, and WebKit's
+          # would show it again.
+          SKIP: ${{ matrix.backend == 'go' && 'visual-webkit' || '' }}
           UPDATE: ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
-        run: npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${UPDATE:+"$UPDATE"}
+        run: npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${SKIP:+--grep-invert="$SKIP"} ${UPDATE:+"$UPDATE"}
       - if: ${{ !cancelled() && !inputs.update-snapshots }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
