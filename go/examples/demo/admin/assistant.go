@@ -140,6 +140,25 @@ func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Valu
 	return asked, taken, outputs, failure
 }
 
+// Screen is the screen that the script shows under title, as show-screen
+// takes it.
+func Screen(title string) (jsontext.Value, bool) {
+	for _, question := range NewScripted().script.Questions {
+		for _, step := range question.Steps {
+			for _, call := range step.Calls {
+				var shown struct {
+					Title string `json:"title"`
+				}
+				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
+					return call.Input, true
+				}
+			}
+		}
+	}
+
+	return nil, false
+}
+
 // callID names the i-th call of a step as Rust's script does: by the user's
 // messages so far, then by the calls made since the last one.
 func callID(messages []assistant.Message, i int) string {
