@@ -1,5 +1,6 @@
 import {
     layoutSlot,
+    type CustomColumn,
     type HalogenFieldElement,
     type RenderHook,
     type RenderHookComponent,
@@ -65,6 +66,17 @@ const field: FormScene = {
     props: { live: { url: '/admin/posts/form-state', action: 'update', key: '1' } },
 };
 
+const readingTime: CustomColumn = {
+    component: names.column,
+    custom: 'column',
+    props: null,
+    name: 'reading_time',
+    label: 'Reading time',
+    sortable: false,
+    searchable: false,
+    toggleable: false,
+};
+
 const resource: Resource = {
     v: 1,
     slug: 'posts',
@@ -75,18 +87,7 @@ const resource: Resource = {
     recordTitleAttribute: 'headline',
     form: { columns: { default: 1, md: 2 }, components: [] },
     table: {
-        columns: [
-            {
-                component: names.column,
-                custom: 'column',
-                props: null,
-                name: 'reading_time',
-                label: 'Reading time',
-                sortable: false,
-                searchable: false,
-                toggleable: false,
-            },
-        ],
+        columns: [readingTime],
         filters: [],
         filtersLayout: 'dropdown',
         filtersFormColumns: { default: 1, md: 2, '2xl': 3, '4xl': 4 },
@@ -101,6 +102,16 @@ const resource: Resource = {
 };
 
 const column: ListScene = { resource, records: [record] };
+
+// The page's lazy states hold the first record's reading time, and the second record's row waits for its own.
+const lazyColumn: ListScene = {
+    resource: { ...resource, table: { ...resource.table, columns: [{ ...readingTime, lazy: true }] } },
+    records: [
+        { id: 1, headline: 'Rust in production' },
+        { id: 2, headline: 'Async traits' },
+    ],
+    props: { lazyStates: { '1': { reading_time: 7 } } },
+};
 
 // The query string's `filter[reading][min]=5` sets the filter.
 const filter: ListScene = {
@@ -392,6 +403,18 @@ export function runElements({ mount }: ElementsOptions): void {
             await find({ role: 'columnheader', name: 'Reading time' });
             const [cell] = await find({ role: 'cell', name: '7' });
             expect(cell.querySelector(tags.column)).not.toBeNull();
+            await scene.audit();
+        });
+
+        it("as a lazy table's cell: in place of a placeholder, once the page's lazy states hold the value", async () => {
+            await scene.show(lazyColumn);
+            const [cell] = await find({ role: 'cell', name: '7' });
+            expect(cell.querySelector(tags.column)).not.toBeNull();
+            const [waiting] = await find({
+                role: 'cell',
+                name: { message: 'table.lazy_value', replace: { label: 'Reading time' } },
+            });
+            expect(waiting.querySelector(tags.column), 'the element waits for its value').toBeNull();
             await scene.audit();
         });
 

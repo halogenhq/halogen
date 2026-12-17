@@ -30,7 +30,7 @@ allow = [
 unknown-registry = "deny"
 unknown-git = "deny"
 # The Forge's official plugins, each from a repository of its own until its first release.
-allow-git = ["https://github.com/halogenhq/halogen-health"]
+allow-git = ["https://github.com/halogenhq/halogen-health", "https://github.com/halogenhq/halogen-settings"]
 
 [bans]
 multiple-versions = "warn"

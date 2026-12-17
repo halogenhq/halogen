@@ -13,11 +13,11 @@ prerequisites:
 filament: searchable
 ---
 
-Let staff find an order by its number or its customer's name, and search other targets of the [resource's table](index.md) without giving each one a visible column.
+Let staff find an order by its number or its customer's name, and search other columns of the [resource's table](index.md) without giving each one a visible column.
 
 ## Make a column searchable
 
-In the orders resource's `Table`, `Searchable` on a column adds the order's number and the related customer's name to the search box, and `Searchable` on the table adds the order's ID and shipping country. The dollar total stays out of the search.
+In the orders' table, `Searchable` on a column adds the order's number and the related customer's name to the search box. `Searchable` on the table adds the order's ID and shipping country, which no column shows. The dollar total stays out of the search.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/1]{meta='title="admin/orders.go"'}
 
@@ -33,7 +33,7 @@ For a phrase that must occur whole in the notes, `WithoutSplitSearchTerms` on th
 
 ## Word the box and pace the search
 
-The default placeholder names the search's targets, such as **Search Number or Customer**. `SearchPlaceholder` takes words or a catalog's label. This table names the two targets, and `SearchDebounce` shortens the pause after the last keystroke from 500 ms to 250 ms with a `time.Duration`. A negative delay fails the boot.
+The default placeholder names the search's columns, as **Search Number or Customer**. `SearchPlaceholder` takes words or a catalog's label. This table names its two columns in its own words, and `SearchDebounce` shortens the pause after the last keystroke from 500 ms to 250 ms. It takes a `time.Duration`, and a negative one fails the boot.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/worded.go#tables/search/3]{meta='title="admin/orders.go"'}
 
@@ -66,27 +66,27 @@ These columns of the customers' table each take `SearchableIndividually`, which 
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/6]{meta='title="admin/customers.go"'}
 
-The URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user receives and that takes its own search. A computed column names the stored fields to search with `SearchableBy`.
+The URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user sees and that has its own search. A computed column names the stored fields to search with `SearchableBy`.
 
 ## Search a related record's column
 
-The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a relation and a column of its target. This orders table shows the order's number alone, and also searches its ID and its customer's email.
+The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a `belongs_to` relationship and a column of its related model. This orders table shows the order's number alone, and also searches its ID and its customer's email.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
 
-The default placeholder names the target **Customer email**, after the relation and the column. The panel looks the column's name up on the related model when it boots. A name that the model lacks fails the boot, and so does a relation other than a `belongs_to`.
+The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot, as does a relationship other than a `belongs_to`.
 
-Each term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, and past them it filters through the subquery.
+Each term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, so that the foreign key's index finds the orders, and past 1,000 it filters through the subquery.
 
 ## Choose a search mode
 
-`SearchMode` takes a `schema.SearchMode`, `schema.SearchModeContains` by default, which matches substrings. The other modes change how the model's text columns match. A related record's column keeps matching substrings.
+`SearchMode` takes a `schema.SearchMode`, `schema.SearchModeContains` by default, which matches substrings. The other modes change how the model's own text columns match. A related record's column keeps matching substrings.
 
 A [browser table](client-side.md) and a [`SearchFunc`](#search-through-a-closure-of-yours) search in `SearchModeContains` alone, and the panel refuses to boot with another mode. A browser table takes no `SearchFunc` either.
 
 ### Trigram matching [#trigram]
 
-`schema.SearchModeTrigram` searches substrings through an index on PostgreSQL. This customer table searches the email.
+`schema.SearchModeTrigram` matches substrings through an index on PostgreSQL. This customer table searches the email.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/8]{meta='title="admin/customers.go"'}
 
@@ -98,7 +98,7 @@ A column with `WithoutSearchFolding` can't use that folded index. Other database
 
 ### Full-text matching [#fulltext]
 
-For words and phrases in products' names and descriptions, `schema.SearchModeFullText` lists the most relevant records first, until the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. A number or a boolean outside the index matches a term equal to its value. Each column's own box keeps matching substrings.
+For words and phrases in products' names and descriptions, `schema.SearchModeFullText` lists the most relevant records first, until the user chooses a sort. A record found only through a column outside the index, such as a related record's name, follows them in the table's default sort. A number or a boolean outside the index matches a term equal to its value. Each column's own box keeps matching substrings.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/10]{meta='title="admin/products.go"'}
 
@@ -108,11 +108,11 @@ Index the same columns in the same order, with the index that the migration choo
 
 | Database | Search |
 |---|---|
-| PostgreSQL | `websearch_to_tsquery` in the language that `SearchLanguage` names, `english` by default, which matches the index's |
+| PostgreSQL | `websearch_to_tsquery` in the configuration that `SearchLanguage` names, `english` by default, which matches the index's |
 | MySQL, MariaDB | `MATCH ... AGAINST` in boolean mode, over the words that InnoDB's index holds by default: three to 84 characters and no stop word |
 | SQLite | The `products_fts` table, whose triggers keep it current and whose rebuild includes the existing products |
 
-InnoDB's index leaves out `go`, and both halves of `1.92`. A search term with no word in the index matches the records whose indexed columns contain its text, and the other terms still read the index. A stop word counts only when the search has nothing else.
+InnoDB's index leaves out `go`, and both halves of `1.92`. A term with no word in the index matches the records whose indexed columns contain its text, and the other terms still read the index. A stop word counts only when the search has nothing else.
 
 Relevance can't page by a cursor. A full-text table with `CursorPaginate` or `InfiniteScroll` fails the boot:
 
@@ -132,9 +132,9 @@ When `VisibleFor` withholds an indexed column from a user, their search matches 
 
 ### Search-engine matching [#engine]
 
-`schema.SearchModeEngine` hands the search to the model's search engine in Laravel for Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:"text"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.
+`schema.SearchModeEngine` hands the search to the model's search engine, in Laravel for Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:"text"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.
 
-Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
+Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past 1,000, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
 
 The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, whether or not a searchable column shows it. What it finds could then tell the value of a column that the user doesn't see:
 
@@ -145,7 +145,7 @@ The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, w
 
 A tagged field that the table never declares stays with the engine. Tag only text that every searcher of the list may learn, or declare the field as a column with its policy.
 
-A model that tags no field for its text fails the boot. The boot can't see the `Searchable` option, so a panel over a model that the option leaves out boots, and the list's first search answers a `500`:
+A model that tags no field as text fails the boot. The boot can't see the `Searchable` option, so a panel over a model that the option leaves out boots, and the list's first search answers a `500`:
 
 ```text
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable
@@ -157,7 +157,7 @@ search: models.Product isn't searchable: list models.Product{} in laravel.Option
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/number_or_notes.go#tables/search/13]{meta='title="admin/orders.go"'}
 
-The function gives the search's conditions, which stay within the list's own, and the table shows its search box without a searchable column. Set `SearchPlaceholder` to tell users what to enter, since the default can't name the function's targets.
+The function gives the search's conditions, which stay grouped within the list's own, and the table shows its search box without a searchable column. Set `SearchPlaceholder` to tell users what to enter, since the default can't name the function's targets.
 
 The panel refuses to boot when the function's model isn't the resource's, its user isn't the panel's, or the table also sets a search mode other than `SearchModeContains`. On a list open to guests, the function receives a `nil` user.
 
@@ -173,7 +173,7 @@ Order numbers are unique, and the seed numbers its orders from `10001` to `10320
 
 ### The search box doesn't show
 
-Check what the user can see. The list needs a searchable column, a table's search target or a `SearchFunc`, and a column that a policy hides gives that user no target.
+Check what the user can see. The list needs a searchable column, a table's search column or a `SearchFunc`, and a column that a policy withholds gives that user nothing to search.
 
 ### "pho" doesn't find "Phở" on SQLite
 

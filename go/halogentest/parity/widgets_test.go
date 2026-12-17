@@ -16,6 +16,7 @@ func init() {
 	maps.Copy(declarations, conformance.Declarations{
 		"v1/chart-widgets.json": chartWidgets,
 		"v1/dashboards.json":    dashboards,
+		"v1/stat-values.json":   statValues,
 	})
 }
 
@@ -74,6 +75,16 @@ func chartWidgets(t testing.TB) []conformance.Parts {
 		{Data: map[string]any{"audience-growth": empty.Schema(t.Context())}},
 		{Data: map[string]any{"posts-overview": stats.Schema(t.Context())}},
 	}
+}
+
+func statValues(t testing.TB) []conformance.Parts {
+	archives := widgets.NewStat("Archives", widgets.Bytes(1_250_000_000)).
+		Description("Newest on :newest, after :took").
+		DescriptionValue("newest", widgets.Date(time.Date(2026, 12, 17, 9, 30, 0, 0, time.UTC))).
+		DescriptionValue("took", widgets.Duration(125*time.Second))
+	ends := widgets.NewStat("Ends at", widgets.Time(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC)))
+
+	return []conformance.Parts{{Data: map[string]any{"backups-overview": widgets.NewStatsOverview(archives, ends).Schema(t.Context())}}}
 }
 
 // Every section counts unless one is set.
