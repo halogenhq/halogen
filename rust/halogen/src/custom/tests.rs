@@ -67,6 +67,12 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
 /// The labels of each post, which a table of their own would hold.
 struct Labels;
 
+impl CustomField for Labels {
+    const COMPONENT: &'static str = "LabelPicker";
+    type Props = ();
+    type Value = Vec<String>;
+}
+
 impl RelatedValue<Post> for Labels {
     type Value = Vec<String>;
 
@@ -86,7 +92,7 @@ impl RelatedValue<Post> for Labels {
 
 #[test]
 fn a_related_custom_field_keeps_its_value_under_its_name_alone() {
-    let labels = <Picker as CustomField>::related::<Post, _>("labels", PickerProps { zoom: 1 }, Labels).required();
+    let labels = Labels::related::<Post, _>("labels", (), Labels).required();
     let labels = Box::new(labels).into_spec();
     assert_eq!(serde_json::to_value(labels.to_schema()).unwrap()["name"], "labels");
     let fields = labels.fields();
