@@ -7,8 +7,8 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/internal/textformat"
-	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -211,7 +211,7 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if e.attachments == nil {
 				return render(source), nil
 			}
-			return richcontent.ShowAttachments(render(source), func(path string) (string, error) {
+			return richtext.ShowAttachments(render(source), func(path string) (string, error) {
 				return e.attachments.URL(ctx, path)
 			})
 		}

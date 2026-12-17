@@ -1,4 +1,4 @@
-package richcontent
+package richtext
 
 import (
 	"encoding/json/v2"

@@ -1,4 +1,4 @@
-package richcontent
+package richtext
 
 import (
 	"encoding/json/jsontext"
@@ -123,7 +123,7 @@ func IsBlankHTML(content string) bool {
 			}
 		case html.StartTagToken, html.SelfClosingTagToken:
 			token := tokens.Token()
-			if token.DataAtom == atom.Img || token.DataAtom == atom.Hr || attribute(token, "data-type") == "customBlock" {
+			if token.DataAtom == atom.Img || token.DataAtom == atom.Hr || Attribute(token, "data-type") == "customBlock" {
 				return false
 			}
 		}
@@ -153,7 +153,7 @@ func settle(content string, rules *Rules) string {
 		}
 		switch kind {
 		case html.TextToken:
-			settled.WriteString(escapeText(token.Data))
+			settled.WriteString(EscapeText(token.Data))
 		case html.EndTagToken:
 			settled.WriteString("</" + token.Data + ">")
 		case html.StartTagToken, html.SelfClosingTagToken:
@@ -246,7 +246,8 @@ func compactStyle(style string) string {
 	return strings.Join(declarations, ";")
 }
 
-func attribute(token html.Token, key string) string {
+// Attribute returns the value of token's attribute key, or "".
+func Attribute(token html.Token, key string) string {
 	for _, a := range token.Attr {
 		if a.Key == key {
 			return a.Val
@@ -278,7 +279,8 @@ var (
 	attributeEscaper = strings.NewReplacer("&", "&amp;", " ", "&nbsp;", `"`, "&quot;")
 )
 
-func escapeText(text string) string {
+// EscapeText returns text as an element's content holds it.
+func EscapeText(text string) string {
 	return textEscaper.Replace(text)
 }
 

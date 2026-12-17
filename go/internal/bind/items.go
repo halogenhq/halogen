@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
@@ -127,8 +128,8 @@ func ProbeValue[I any](probe *Probe) *I {
 // rich editor's saves keep, with its custom blocks, and the records its
 // mentions search.
 type Content struct {
-	Format   richcontent.Format
-	Rules    *richcontent.Rules
+	Format   richtext.Format
+	Rules    *richtext.Rules
 	Mentions *Mentions
 	// Collaborative is whether the users who may edit a record write the
 	// editor together, in a draft that a save takes.

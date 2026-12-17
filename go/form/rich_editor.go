@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
@@ -298,7 +299,7 @@ func (e *RichEditor) Collaborative() *RichEditor {
 func (e *RichEditor) LinkProtocols(protocols ...string) *RichEditor {
 	e.linkProtocols = protocols
 	for _, protocol := range protocols {
-		e.problems = append(e.problems, richcontent.CheckLinkProtocol(protocol))
+		e.problems = append(e.problems, richtext.CheckLinkProtocol(protocol))
 	}
 
 	return e
@@ -453,7 +454,13 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if e.upload.Rules.MaxSize > 0 {
 		editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 	}
-	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Extensions: e.extensions, Mentions: e.mentions != nil}
+	rules := &richtext.Rules{Schemes: e.linkProtocols, Mentions: e.mentions != nil}
+	for _, block := range e.blocks {
+		rules.Blocks = append(rules.Blocks, block)
+	}
+	for _, extension := range e.extensions {
+		rules.Extensions = append(rules.Extensions, richtext.Extension(extension))
+	}
 	for _, extension := range e.extensions {
 		editor.Extensions = append(editor.Extensions, extension.Name)
 	}
@@ -473,13 +480,13 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	}
 	input := resolved.input
 	input.Upload = new(e.upload)
-	input.Content = &bind.Content{Format: richcontent.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
+	input.Content = &bind.Content{Format: richtext.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
 	switch inner, isJSON := bind.JSONValue(valueType(column.Type)); {
 	case valueType(column.Type).Kind() == reflect.String:
 		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))
 	case isJSON && inner == reflect.TypeFor[map[string]any]():
 		editor.JSON = new(true)
-		input.Content.Format = richcontent.FormatDocument
+		input.Content.Format = richtext.FormatDocument
 		wire, dehydrate := unwrapped(column.Type)
 		input.Wire, input.Dehydrate = wire, sanitizedDocument(rules, dehydrate)
 	default:
@@ -494,7 +501,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 }
 
 // An empty editor is null, or an empty text for a column that doesn't take null.
-func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column reflect.Value) error {
+func sanitizedHTML(rules *richtext.Rules, nullable bool) func(wire, column reflect.Value) error {
 	return func(wire, column reflect.Value) error {
 		text := wire
 		if nullable {
@@ -504,11 +511,11 @@ func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column re
 			}
 			text = wire.Elem()
 		}
-		content := richcontent.SanitizeHTML(text.String(), rules)
+		content := richtext.SanitizeHTML(text.String(), rules)
 		switch {
-		case richcontent.IsBlankHTML(content) && nullable:
+		case richtext.IsBlankHTML(content) && nullable:
 			column.SetZero()
-		case richcontent.IsBlankHTML(content):
+		case richtext.IsBlankHTML(content):
 			column.SetString("")
 		case nullable:
 			column.Set(reflect.ValueOf(&content).Convert(column.Type()))
@@ -520,7 +527,7 @@ func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column re
 }
 
 // An empty editor is null, or an empty document for a column that doesn't take null.
-func sanitizedDocument(rules *richcontent.Rules, dehydrate func(wire, column reflect.Value) error) func(wire, column reflect.Value) error {
+func sanitizedDocument(rules *richtext.Rules, dehydrate func(wire, column reflect.Value) error) func(wire, column reflect.Value) error {
 	return func(wire, column reflect.Value) error {
 		document := wire
 		if wire.Kind() == reflect.Pointer {
@@ -529,8 +536,8 @@ func sanitizedDocument(rules *richcontent.Rules, dehydrate func(wire, column ref
 			}
 			document = wire.Elem()
 		}
-		clean := richcontent.SanitizeDocument(document.Interface().(map[string]any), rules)
-		if richcontent.IsBlankDocument(clean) && wire.Kind() == reflect.Pointer {
+		clean := richtext.SanitizeDocument(document.Interface().(map[string]any), rules)
+		if richtext.IsBlankDocument(clean) && wire.Kind() == reflect.Pointer {
 			return dehydrate(reflect.Zero(wire.Type()), column)
 		}
 		value := reflect.ValueOf(clean)
