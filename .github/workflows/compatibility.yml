@@ -6,8 +6,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -17,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Red until Halogen 0.5.0 is on crates.io: it checks the published releases, and 0.4.1 lacks what the crate needs.
   rust:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:

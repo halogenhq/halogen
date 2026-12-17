@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -96,6 +94,7 @@ jobs:
       - run: cargo test
 
   # What crates.io gets, the packaged crate, builds.
+  # Red until Halogen 0.5.0 is on crates.io, since a packaged crate leaves out the patch to Halogen's main.
   package:
     runs-on: ubuntu-latest
     steps:

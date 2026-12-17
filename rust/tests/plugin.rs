@@ -5,6 +5,7 @@
 use std::fs::{self, File};
 use std::path::PathBuf;
 
+use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, Panel, any_user};
@@ -172,6 +173,28 @@ async fn a_download_asks_for_the_password_and_for_the_ability(app: Application) 
         .with_password_confirmed(&ada())
         .await
         .assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn the_last_backup_of_a_destination_stays(app: Application) -> laravel::Result<()> {
+    let panel = app.halogen::<FixtureUser>();
+    let denied = [(NEW, ada()), (OLD, bao())];
+    for (name, user) in denied {
+        panel
+            .call_action::<Backups, DeleteAction>(key(name), ())
+            .acting_as(&user)
+            .await
+            .assert_forbidden();
+    }
+    panel
+        .call_action::<Backups, DeleteAction>(key(OLD), ())
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    let disk = laravel::storage::disk("backups")?;
+    assert!(!disk.exists(&format!("shop/{OLD}")).await?);
+    assert!(disk.exists(&format!("shop/{NEW}")).await?);
+    Ok(())
 }
 
 #[laravel::test(app = create)]
