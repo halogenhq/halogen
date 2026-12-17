@@ -680,7 +680,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		return written{}, err
 	}
 	if precognitive {
-		return written{}, r.stepValidation(req, operation, precognition, input)
+		return written{}, stepValidation(req, r.inputs, r.stepHooks, operation, precognition, input)
 	}
 	if err := checkCurrentPasswords(req, validated, input); err != nil {
 		return written{}, err

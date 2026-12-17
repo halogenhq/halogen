@@ -25,7 +25,12 @@ type meetupPlan struct {
 func (scheduleMeetup) Definition(d *action.Definition[struct{}, meetupPlan]) *action.Definition[struct{}, meetupPlan] {
 	return d.Schema(func(in *meetupPlan) []form.Component {
 		return []form.Component{form.NewWizard().
-			Step(form.NewStep("Venue").Schema(form.NewTextInput(&in.Venue).Required())).
+			Step(form.NewStep("Venue").Schema(form.NewTextInput(&in.Venue).Required()).
+				AfterValidation(func(_ context.Context, state *form.State) error {
+					venue, _ := state.Get(&in.Venue)
+					state.Set(&in.Title, "Meetup at "+venue)
+					return nil
+				})).
 			Step(form.NewStep("Meetup").Schema(form.NewTextInput(&in.Title).Required()))}
 	})
 }
@@ -53,9 +58,11 @@ func TestAWizardInAModalValidatesEachStepBeforeTheRun(t *testing.T) {
 	// next step opens.
 	step := editor.WithPrecognition().WithHeader("Precognition-Validate-Only", "venue")
 	step.PostJSON("/admin/tally/actions/schedule-meetup", map[string]any{"venue": "The Hall"}).
-		AssertSuccessfulPrecognition()
+		AssertSuccessfulPrecognition().
+		AssertHeader("Halogen-Form-State", "%7B%22state%22%3A%7B%22title%22%3A%22Meetup%20at%20The%20Hall%22%7D%7D")
 	step.PostJSON("/admin/tally/actions/schedule-meetup", map[string]any{"venue": ""}).
-		AssertStatus(http.StatusUnprocessableEntity)
+		AssertStatus(http.StatusUnprocessableEntity).
+		AssertHeaderMissing("Halogen-Form-State")
 	if len(scheduled) != 0 {
 		t.Fatalf("a step's check ran the action: %v", scheduled)
 	}

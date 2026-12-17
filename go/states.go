@@ -327,7 +327,7 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	}
 	_, err := pg.prepare(r, action)
 
-	return prepared(r, err)
+	return prepared(r, action.Inputs, action.StepHooks, schema.OperationCreate, err)
 }
 
 const formStateSegment = "form-state"

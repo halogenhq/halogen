@@ -224,6 +224,65 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 	}
 }
 
+// greetInSteps names whom to greet, whose message the next step opens with.
+func greetInSteps(p *greeting) *form.Form {
+	return form.New(form.NewWizard().
+		Step(form.NewStep("Who").Schema(form.NewTextInput(&p.Name).Required()).AfterValidation(greet(p))).
+		Step(form.NewStep("What").Schema(form.NewTextInput(&p.Message).Required())))
+}
+
+func TestAPagesStepRunsItsAfterValidationWhereThePageSubmits(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	submitted := 0
+	page := halogen.NewPage[greeting]("Greetings", everyone).Form(greetInSteps).
+		SubmitFunc(func(context.Context, *staffer, greeting) (*halogen.Notification, error) {
+			submitted++
+			return nil, nil
+		}).
+		SubmitFor(func() auth.Ability[staffer] {
+			return func(_ context.Context, u *staffer) error { return auth.Allow(u.ID == 7) }
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)}})
+	next := func(id int64, fields, name string) *webtest.Response {
+		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) }).
+			WithPrecognition().WithHeader("Precognition-Validate-Only", fields).
+			PatchJSON("/admin/greetings", map[string]any{"name": name, "message": ""})
+	}
+
+	next(7, "name", "Ada").AssertSuccessfulPrecognition().
+		AssertHeader("Halogen-Form-State", "%7B%22state%22%3A%7B%22message%22%3A%22Hello%2C%20Ada%22%7D%7D")
+	next(7, "name", "").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")
+	next(7, "message", "Ada").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")
+	next(8, "name", "Ada").AssertForbidden().AssertHeaderMissing("Halogen-Form-State")
+	if submitted != 0 {
+		t.Errorf("a step's check submitted the page %d times", submitted)
+	}
+}
+
+func TestAStepsAfterValidationFailsTheBootOfAPageThatSendsNoStep(t *testing.T) {
+	panels := halogen.For[staffer]()
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	saved := panels.NewRecordPage[greeting, clipping]("Welcome").Form(greetInSteps).
+		SubmitFunc(func(context.Context, *staffer, *clipping, greeting) (*halogen.Notification, error) { return nil, nil })
+	resource := clippingResource(editableClippings{versions: map[string]string{}}).
+		WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+		RecordSubNavigation(panels.NewSubNavigation[clipping]().Edit().Page(saved))
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(resource).
+			Pages(halogen.NewPage[greeting]("Greetings", everyone).Form(greetInSteps)),
+	}})
+	if err == nil {
+		t.Fatal("the application started")
+	}
+	const refused = `the "Who" step can't run its AfterValidation: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, run it`
+	for _, place := range []string{"halogen: the greetings page's form: ", "its welcome record page's form: "} {
+		at := strings.Index(err.Error(), place)
+		if line, _, _ := strings.Cut(err.Error()[max(at, 0):], "\n"); at < 0 || !strings.HasSuffix(line, refused) {
+			t.Errorf("the boot error doesn't say %q of %q:\n%v", refused, place, err)
+		}
+	}
+}
+
 func TestAPagesFormRefusesAUniqueRule(t *testing.T) {
 	page := halogen.NewPage[preferences]("Preferences", everyone).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme).Unique()) }).

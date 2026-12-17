@@ -212,6 +212,8 @@ type Action struct {
 	// Inputs are the fields of the action's modal, which Prepare validates
 	// and whose files a run stores.
 	Inputs []Input
+	// StepHooks are the AfterValidation of the modal's wizard's steps.
+	StepHooks []StepHook
 	// Prepare validates the input of the action's modal in the request's
 	// body, and returns it for Handle.
 	Prepare func(r *web.Request) (any, error)
