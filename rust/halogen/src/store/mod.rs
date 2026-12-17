@@ -42,8 +42,8 @@ mod resource;
 use std::future::Future;
 
 pub use hooks::{
-    DataHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook, StoreAdditions,
-    StoreRegistration, UserHook, WrittenHooks,
+    DataHook, NotificationHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook,
+    StoreAdditions, StoreRegistration, UserHook, WrittenHooks,
 };
 pub use query::{Stored, record_key};
 

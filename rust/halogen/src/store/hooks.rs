@@ -27,6 +27,8 @@ pub type PageHeadingHook<R> = for<'a> fn(RecordLessPage, &'a User<R>) -> BoxFutu
 pub type RecordHeadingHook<R> = for<'a> fn(ResourcePage<'a, Record<R>>, &'a User<R>) -> BoxFuture<'a, PageHeading>;
 /// A hook that names the page that a save leads to.
 pub type RedirectHook<R> = for<'a> fn(&'a Record<R>) -> ResourcePage<'a, Record<R>>;
+/// A hook that words the toast of a save, or leaves it out.
+pub type NotificationHook<R> = fn(&Record<R>) -> Option<Notification>;
 
 /// The hooks that the `impl` of [`StoreHooks`](crate::StoreHooks) writes, beside what its
 /// [`StoreDeclaration`](super::StoreDeclaration) builds, which
@@ -53,8 +55,8 @@ pub struct WrittenHooks<R: StoreResource> {
     pub after_delete: Option<RecordHook<R>>,
     pub create_page_redirect: Option<RedirectHook<R>>,
     pub edit_page_redirect: Option<RedirectHook<R>>,
-    pub created_notification: Option<fn(&Record<R>) -> Option<Notification>>,
-    pub saved_notification: Option<fn(&Record<R>) -> Option<Notification>>,
+    pub created_notification: Option<NotificationHook<R>>,
+    pub saved_notification: Option<NotificationHook<R>>,
 }
 
 impl<R: StoreResource> Default for WrittenHooks<R> {
