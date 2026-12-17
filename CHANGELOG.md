@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `CustomColumn` in the contract takes `lazy`, which `awaitsLazyState` and `awaitingLazyStates` of `@halogenhq/core/table` read as a `TextColumn`'s, and `runElements` checks. In Rust, that is the optional field `lazy` of `halogen::schema::CustomColumn`: end a literal of the struct with `..Default::default()`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 - Go: a related value checks its whole value beside the field's rules with `form.RelatedChecker`, whose `form.Check` finds the field's uploads, as Rust's `check` does. Both editions check an upload against the field's rules again at the save, and a precognitive request gets a check's errors of the fields that it asks about alone.
+- A custom component's props hold a catalog's label for the words that the component shows itself, which it receives in the request's locale, with the `:name` placeholders for it to fill: `halogen::i18n::Label` serializes as its text in Rust, and an `i18n.Label` encodes as its message in Go. The panel serializes a custom field's, column's, entry's, filter's and layout's props as it builds each request's schema, and a render hook's computed props in the request.
 
 ### Changed
 
@@ -94,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** Rust: the `Props` of `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` are `Send + Sync + 'static`, since the panel keeps them and serializes them for each request.
 - A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
@@ -116,6 +118,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.

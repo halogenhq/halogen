@@ -66,6 +66,14 @@ Generate the TypeScript declarations after each schema change. `--unreachableDef
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
+## Give the component words
+
+The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props, as an [`i18n.Label`](https://pkg.go.dev/halogenhq.dev/halogen/i18n#Label) of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog). The panel encodes the props with `encoding/json/v2` each time it builds a request's schema, and a label encodes as its message in that request's locale, in a struct's field, behind a pointer or in a map alike. Its schema describes it as a `string`. Props that hold no label encode once, as the panel binds the component.
+
+A message keeps its `:name` placeholders, such as `:count of :max units`, which the component fills from what it shows. Register the catalog on each panel that shows the component with `Panel.Catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `Register`, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
+
+The panel encodes the props once as it binds the component too, so props that don't encode keep it from booting, as `the stock field's props: ...`.
+
 ## Bind the field to a column
 
 Call the constructor with a pointer to the probe's field. This products resource makes the name searchable and adds a required stepper that moves in tens.
