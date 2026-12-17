@@ -39,7 +39,7 @@ impl Publish {
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
-                .helper_text("Leave it empty to publish now."),))
+                .helper_text("The date readers see, now if empty. To publish later, choose Schedule instead."),))
             .visible_with(|post| !post.published)
             .requires_version()
     }

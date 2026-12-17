@@ -88,12 +88,6 @@ pub trait FilterSpec: Send + Sync + 'static {
     /// doesn't understand.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
 
-    /// What the filter asks of the list query while the query string sets no value of it: nothing,
-    /// unless its `query_with` also runs on either choice, as a ternary filter's does.
-    fn blank_constraint(&self) -> Option<Constraint> {
-        None
-    }
-
     /// What reads the filter's value as its typed input, and validates it before the list reads it: a
     /// custom filter's. None by default.
     fn input(&self) -> Option<&FilterInput> {

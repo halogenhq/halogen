@@ -17,15 +17,16 @@ export const outlineDisclosureToggle =
 // compact control.
 export const chipsBox = 'min-h-control py-0.5';
 
-// An editable control keeps the foreground for its value where the registry's invalid field colours it. Read-only
-// and disabled ones read as text: a dashed edge, or a hairline and muted text at full opacity, where the registry
-// fades the control. They win over the registry's states as important utilities.
+// An editable control keeps the foreground for its value where the registry's invalid field colours it. A field that
+// the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge, at
+// full opacity where the registry fades the control. It wins over the registry's states as important utilities.
 export function controlState({ readOnly, disabled }: { readOnly?: boolean | null; disabled?: boolean }) {
-    if (disabled) return 'border-border bg-transparent! text-muted-foreground opacity-100!';
-    return readOnly ? 'border-dashed bg-transparent! text-foreground' : `text-foreground ${fieldSurface}`;
+    return readOnly || disabled
+        ? 'border-dashed bg-transparent! text-foreground opacity-100!'
+        : `text-foreground ${fieldSurface}`;
 }
 
 // The control inside an input group, whose group draws the state.
 export function groupControlState({ disabled }: { disabled?: boolean }) {
-    return disabled ? 'text-muted-foreground opacity-100!' : 'text-foreground';
+    return disabled ? 'text-foreground opacity-100!' : 'text-foreground';
 }
