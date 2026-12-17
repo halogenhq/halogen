@@ -708,7 +708,7 @@ Within Halogen, `form`, `table`, `entries`, `action` and `widgets` import only `
 
 On 2026-12-14 the maintainer decided that a pull request merges when CI passes. Each pull request turns auto-merge on, and GitHub merges it once `ci`, the only required check (D73), passes. A ruleset on `main` requires that check, and Halogen Bot, which commits the build output after each merge, is on its bypass list.
 
-The maintainer's machine runs no heavy process. Before a push, an agent runs what is cheap there and dear in CI: the formatter, `cargo clippy` on the changed crates in place of `cargo check`, golangci-lint on the changed Go packages, and `npm run check` with `npm run types:check`. Formats, lints and types had made about 90 of CI's jobs red in the three days to 2026-12-17. One test of the change may follow. Rust's and Go's builds and suites, npm's builds and tests and the browser suite are CI's. A release branch passes `ci`, with the full matrix, before `craft publish` releases it.
+The maintainer's machine runs no heavy process. Before a push, an agent runs what is cheap there and dear in CI: the formatter, `cargo clippy` on the changed crates in place of `cargo check`, golangci-lint on the changed Go packages, and `npm run check` with `npm run types:check`. Formats, lints and types made 89 of CI's jobs red in the 22 hours to 2026-12-17 01:44 UTC. One test of the change may follow. Rust's and Go's builds and suites, npm's builds and tests and the browser suite are CI's. A release branch passes `ci`, with the full matrix, before `craft publish` releases it.
 
 Amends:
 - **D8:** CI decides when a pull request merges and when a release is published.
@@ -724,7 +724,7 @@ On 2026-12-14 the maintainer decided how CI is gated, and on 2026-12-17 asked fo
 - **Build output.** `build.yml` commits the copies as Halogen Bot after each merge that changes their sources. `deploy.yml` deploys The Forge once a day, since each deploy puts the visitors' data back to the seed.
 - **Caches** are for the jobs that each push runs, and one job writes each, on `main` alone.
 
-Why: the first workflows ran 53 legs and about 1,921 job-minutes on every push, and on the Free plan's 20 concurrent jobs a run queued for up to five hours. Their required checks were the jobs' own names, which a path filter would have left pending. In the three days to 2026-12-17, 963 runs took 386 hours, and a fifth of that was in green runs. The browser suite's 24 shards on MySQL, MariaDB and SQLite found no failure that a database caused, 73 deploys each wiped the demo, 46 of the 79 runs that started on `main` were cancelled by hand, and `ci.yml` had finished on the commit of two nightly runs in nine, so a night didn't prove a release.
+Why: the first workflows ran 53 legs and about 1,921 job-minutes on every push, and on the Free plan's 20 concurrent jobs a run queued for up to five hours. Their required checks were the jobs' own names, which a path filter would have left pending. In the 22 hours to 2026-12-17 01:44 UTC, about a thousand runs took 386 runner hours, under a quarter of them in green runs. The browser suite's 24 shards on MySQL, MariaDB and SQLite found no failure that a database caused, 73 deploys each wiped the demo, 46 of the 79 runs that started on `main` were cancelled by hand, and `ci.yml` had finished on the commit of two nightly runs in nine, so a night didn't prove a release.
 
 Amends:
 - **D8:** the release branch's CI is ci.yml with the full matrix, and `craft publish` waits for its `ci` and `pack` checks alone.
