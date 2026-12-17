@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -18,7 +20,8 @@ defaults:
 
 jobs:
   # halogen enables laravel-rust's `database` feature and leaves the driver to the application, and that feature compiles
-  # only beside a driver, so the crate alone is checked with SQLite's.
+  # only beside a driver, so the crate alone is checked with SQLite's. The dependencies are checked too: none unused, and
+  # their advisories, licenses and sources by `deny.toml`, on each change and each week.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -29,8 +32,19 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+          fallback: none
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets --features database-sqlite -- -D warnings
+      - run: cargo clippy --all-targets --features database-sqlite --locked -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo machete
+      - if: ${{ !cancelled() }}
+        run: cargo deny --locked check advisories licenses sources
+      # What the crate ships, without the drivers and the renderer that its tests take.
+      - if: ${{ !cancelled() }}
+        run: cargo deny --locked --exclude-dev check bans
 
   # The plugin's tests, `assert_plugin_conforms` among them, on every engine that an application may run its migrations
   # on: SQLite, PostgreSQL, MySQL and MariaDB. Each leg starts the one service it names, since a service whose image is
@@ -91,21 +105,29 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - run: cargo test
+      - run: cargo test --locked
 
-  # What crates.io gets, the packaged crate, builds.
-  # Red until Halogen 0.5.0 is on crates.io, since a packaged crate leaves out the patch to Halogen's main.
+  # What crates.io gets, the packaged crate, builds. A packaged crate leaves out `[patch.crates-io]`, so the job waits
+  # while the manifest builds on Halogen's main, until the Halogen release that the crate requires is on crates.io.
   package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - id: manifest
+        run: |
+          if grep -q '^\[patch\.crates-io\]' Cargo.toml; then
+            echo "patched=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.manifest.outputs.patched != 'true'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: steps.manifest.outputs.patched != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - run: cargo package --features database-sqlite
+      - if: steps.manifest.outputs.patched != 'true'
+        run: cargo package --features database-sqlite
 
   # A pull request's public API against its base branch's, which a semver-compatible release keeps.
   semver:
@@ -123,20 +145,3 @@ jobs:
           baseline-rev: ${{ github.event.pull_request.base.sha }}
           feature-group: only-explicit-features
           features: database-sqlite
-
-  # RustSec's advisories against the dependencies, on each change and each week.
-  audit:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      issues: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: test -f Cargo.lock || cargo generate-lockfile
-      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: rust

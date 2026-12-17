@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -15,17 +17,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Red until Halogen 0.5.0 is on crates.io: it checks the published releases, and 0.4.1 lacks what the crate needs.
+  # The check builds the crate on Halogen's releases on crates.io, without the manifest's `[patch.crates-io]`, so the
+  # Rust edition's waits while the manifest builds on Halogen's main, until the release that the crate requires is out.
+  manifest:
+    runs-on: ubuntu-latest
+    outputs:
+      patched: ${{ steps.manifest.outputs.patched }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: manifest
+        run: |
+          if grep -q '^\[patch\.crates-io\]' rust/Cargo.toml; then
+            echo "patched=true" >> "$GITHUB_OUTPUT"
+          fi
+
   rust:
+    needs: manifest
+    if: needs.manifest.outputs.patched != 'true'
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: rust
       package: halogen-settings
-      plugin: halogen_settings::SettingsPlugin
+      plugin: halogen_settings::Settings
 
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: go
       package: github.com/halogenhq/halogen-settings/go
-      plugin: settings.New[settings.CheckUser]
+      plugin: settings.New
