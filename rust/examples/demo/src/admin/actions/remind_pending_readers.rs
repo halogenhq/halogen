@@ -3,6 +3,7 @@ use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::mail;
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{SubscriberResource, confirmation_email};
 use crate::models::{Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
@@ -17,7 +18,7 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Remind pending readers")
+            .label(Newsroom::RemindPendingReaders)
             .icon(Icon::MailCheck)
             .requires_confirmation()
             .modal_description("Each reader who hasn't confirmed their address gets the link again.")

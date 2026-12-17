@@ -279,7 +279,7 @@ type RemindPendingReaders struct{}
 
 // Definition queues the reminder on the mail queue, one at a time.
 func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Remind pending readers").
+	return d.Label(newsroomCatalog.Label("subscribers.remind_pending_readers")).
 		Icon(schema.IconMailCheck).
 		RequiresConfirmation().
 		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").

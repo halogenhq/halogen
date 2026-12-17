@@ -19,5 +19,7 @@
     "posts.archived": "Archived posts",
     "posts.archived_subheading": "Posts published more than 90 days ago, for corrections and search updates.",
     "comments.title": "Comment by :author on :post",
-    "publications.current": "Current publication"
+    "publications.current": "Current publication",
+    "settings.rebuild_search_index": "Rebuild the search index",
+    "subscribers.remind_pending_readers": "Remind pending readers"
 }

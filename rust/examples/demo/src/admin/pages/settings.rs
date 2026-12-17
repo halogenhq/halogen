@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
+use crate::admin::newsroom::Newsroom;
 use crate::models::{Post, Publication, Role, User};
 use crate::policies::AdminPolicy;
 use crate::{invitations, jobs};
@@ -146,7 +147,7 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
-            .label("Rebuild the search index")
+            .label(Newsroom::RebuildSearchIndex)
             .icon(Icon::ScanSearch)
             .requires_confirmation()
             .modal_description("Every post of the title goes into the website's search again, in the background.")

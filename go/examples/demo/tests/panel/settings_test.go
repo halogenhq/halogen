@@ -187,7 +187,8 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 // Rebuilding the search index runs from the page's header on the search
 // queue, as one job on no record that puts every post of the title back,
 // and none of its sister title's, then tells the editor how many it holds.
-// A second rebuild meanwhile is refused.
+// A second rebuild meanwhile is refused. The editor reads the panel in
+// Vietnamese, the action's label from The Forge's catalog included.
 func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -207,8 +208,8 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 		return halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "rebuild-search-index", nil)
 	}
 
-	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Rebuild the search index is running in the background.")
-	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Rebuild the search index is running already.")
+	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Xây dựng lại chỉ mục tìm kiếm đang chạy ở chế độ nền.")
+	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Xây dựng lại chỉ mục tìm kiếm đang chạy rồi.")
 	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
 		t.Fatalf("the rebuilds queued %d batches", len(batches))
 	}
