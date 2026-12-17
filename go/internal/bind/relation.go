@@ -216,6 +216,22 @@ func BelongsToKeys(t reflect.Type) []string {
 	return keys
 }
 
+// MorphToKeys returns the columns of each morph_to relationship of the model
+// t, its type's and its key's, by which its record is looked up, in the order
+// of its fields.
+func MorphToKeys(t reflect.Type) [][]string {
+	var keys [][]string
+	for _, field := range reflect.VisibleFields(t) {
+		tag, ok := field.Tag.Lookup("model")
+		if kind, _, _ := strings.Cut(tag, ","); ok && field.IsExported() && kind == "morph_to" {
+			name := db.ColumnName(field.Name)
+			keys = append(keys, []string{name + "_type", name + "_id"})
+		}
+	}
+
+	return keys
+}
+
 // BelongsTo returns the belongs-to relationships of the model t, in the order
 // of its fields, each with its name, its foreign key, the related model and
 // the column of it that the foreign key holds, "" for a model without a key.
