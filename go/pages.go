@@ -28,6 +28,7 @@ import (
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -536,7 +537,7 @@ func (pg *resourcePages) store(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := precognitionOf(r); ok {
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return validateOnly(r, func(r *web.Request) error {
 			_, err := writes.store(r)
 			return err
@@ -787,7 +788,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if section {
 		r = r.WithContext(context.WithValue(r.Context(), sectionKey{}, true))
 	}
-	if _, ok := precognitionOf(r); ok {
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
 	}
 	ctx, attached := upload.WithAttached(r.Context())
@@ -795,7 +796,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
 	})
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
 	}
@@ -831,7 +832,7 @@ func validateOnly(r *web.Request, write func(r *web.Request) error) *web.Respons
 
 // A toast keeps the page and its form; a precognitive request, which no page follows, gets the failure as it is.
 func (pg *resourcePages) failed(r *web.Request, err error) *web.Response {
-	_, precognitive := precognitionOf(r)
+	_, precognitive := validate.PrecognitionOf(r)
 	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
 	switch {
 	case web.StatusOf(err) == http.StatusUnprocessableEntity || precognitive:

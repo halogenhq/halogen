@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -25,7 +26,7 @@ type (
 )
 
 // Each builds the builder's part of the cases of a file of conformance/corpus, by its path.
-var declarations = halogentest.Declarations{
+var declarations = conformance.Declarations{
 	"v1/resource-names.json": resourceNames,
 }
 
@@ -97,7 +98,7 @@ func schemaOf(t testing.TB, resource halogen.PanelResource[staff]) schema.Resour
 }
 
 // Its slug and labels derive from its model's name by the contract's naming rule.
-func resourceNames(t testing.TB) []halogentest.Parts {
+func resourceNames(t testing.TB) []conformance.Parts {
 	resource := panels.NewResource[HTTPLogEntry]().
 		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
@@ -107,7 +108,7 @@ func resourceNames(t testing.TB) []halogentest.Parts {
 		ToolbarActions().
 		WithoutStickyFormActions()
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(schemaOf(t, resource))},
 	}
 }

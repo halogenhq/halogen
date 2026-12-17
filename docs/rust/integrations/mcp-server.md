@@ -29,9 +29,9 @@ its MCP server accepts no credential: keep personal access tokens with `.access_
 
 ## Choose what each resource opens
 
-A resource opens its reads to MCP unless it says otherwise, so review all four before you hand out a credential. `McpAccess::none()` keeps a resource out of discovery and refuses every tool on it.
+A resource opens its reads to AI clients unless its `fn ai` says otherwise, so review all four before you hand out a credential. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
 
-Declare `fn mcp() -> McpAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
+Declare `fn ai() -> AiAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/mcp-server/3]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -78,7 +78,7 @@ A delete, an action marked `destructive()` and one that [requires confirmation](
 
 It then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
-A client that supports URL elicitation alone opens the panel's confirmation modal where the action has one, and its user finishes there. A client that supports neither gets `confirmation_unavailable`.
+A client that supports URL elicitation alone gets a [link](../../shared/query.md#links-to-actions) to the page of the panel that shows the action, and its user confirms there. A link holds up to 100 records. Where no page can ask, as for an action that the panel adds itself or a panel `without_ui`, and for a client that supports neither, the call answers `confirmation_unavailable`.
 
 ## Follow queued actions
 

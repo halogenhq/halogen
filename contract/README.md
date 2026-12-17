@@ -109,6 +109,19 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
 
+## Open an action from a link
+
+A page’s address opens the modal of an action that the page shows, as the link of a notification or of an AI client does. Its keys sit beside the table’s.
+
+| Key | What the page opens |
+|---|---|
+| `action`, `record` | The action of a row or of the record page’s header, on the record of that route key |
+| `action`, `records[]` | The toolbar’s bulk action, on the records of those route keys, which the list selects |
+| `action` | The action of the page’s header or of the toolbar that runs on no record |
+| `version`, `versions[key]` | With either of the first two, the version that the run sends of each record, for an action that requires one |
+
+A link runs nothing: an action without a modal asks for confirmation. A renderer takes the keys out of the address as it opens the modal.
+
 ## Derive wire IDs
 
 A wire ID comes from the name that the code declares, without its package or module. In Go that is the name on the declaration. In Rust it is the type of the action or widget, the resource’s model, or the row type of a page’s table. A page’s or a cluster’s type loses its `Page` or `Cluster` suffix.

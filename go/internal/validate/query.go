@@ -44,7 +44,7 @@ func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, targe
 			sent[input.Field.Column] = value
 		}
 	}
-	defaults, _, err := startValues(ctx, inputs, submitted, true)
+	defaults, _, err := Form{Inputs: inputs, Operation: schema.OperationCreate}.startValues(ctx, submitted)
 	if err != nil {
 		return nil, nil, err
 	}

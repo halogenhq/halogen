@@ -538,10 +538,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         &[]
     }
 
-    /// What the resource opens to AI clients through the panel's MCP server, which a resource's
-    /// `fn mcp` declares with [`McpAccess`](crate::mcp::McpAccess), and which is its reads unless it
-    /// does. Nothing by default, as a relation manager's records are reached through its owner's.
-    fn mcp_access(&self) -> &Exposure {
+    /// What the resource opens to AI, such as the clients of the panel's MCP server, which a
+    /// resource's `fn ai` declares with [`AiAccess`](crate::ai::AiAccess), and which is its reads
+    /// unless it does. Nothing by default, as a relation manager's records are reached through its
+    /// owner's.
+    fn ai_access(&self) -> &Exposure {
         static CLOSED: Exposure = Exposure::none();
         &CLOSED
     }
@@ -1064,6 +1065,15 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     ) -> BoxFuture<'a, schema::ActionModal> {
         let _ = (user, key, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The page that shows the action named `action`, which its address opens the action's modal on: the
+    /// list for an action of the rows, of the table's toolbar or of the list's header, and else the
+    /// create, the edit or the View page whose header holds it. `None` by default, as for a relation
+    /// manager.
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        let _ = (on, action);
+        None
     }
 
     /// The form of the modal of the action named `action`, which a request about the modal's fields

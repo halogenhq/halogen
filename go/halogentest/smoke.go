@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
@@ -354,7 +355,7 @@ func (s *smoke[M, U]) refusedWrite(denied *webtest.Client, response *webtest.Res
 		return
 	}
 	s.saved(response, step, func(to string) bool { return to == back })
-	page, err := readPage(denied.Get(back))
+	page, err := contract.ReadPage(denied.Get(back))
 	if err != nil {
 		s.t.Fatalf("the %s smoke test failed at %s: the page it goes back to: %v", s.slug, step, err)
 	}
@@ -369,15 +370,15 @@ func (s *smoke[M, U]) refusedWrite(denied *webtest.Client, response *webtest.Res
 	}
 }
 
-func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step string) *page {
+func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step string) *contract.Page {
 	s.t.Helper()
 	response := browser.Get(path)
 	s.expect(response, step, http.StatusOK)
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		s.t.Fatalf("the %s smoke test failed at %s: %v", s.slug, step, err)
 	}
-	for _, problem := range checkPage(p, false) {
+	for _, problem := range contract.CheckPage(p, false) {
 		s.t.Errorf("the %s smoke test at %s: %s", s.slug, step, problem)
 	}
 	if _, ok := p.Props["records"]; component == pageIndex && !ok {
@@ -442,7 +443,7 @@ type smokeField struct {
 	Relationship *schema.LayoutRelationship `json:"relationship"`
 }
 
-func (s *smoke[M, U]) form(p *page) smokeForm {
+func (s *smoke[M, U]) form(p *contract.Page) smokeForm {
 	s.t.Helper()
 	var props struct {
 		Resource struct {

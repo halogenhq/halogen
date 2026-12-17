@@ -212,9 +212,9 @@
                                     "additionalProperties": false
                                 }
                             },
-                            "mcpAccess": {
+                            "aiAccess": {
                                 "$ref": "#/$defs/access",
-                                "description": "What the panel's own MCP server opens of it, absent when nothing is open."
+                                "description": "What it opens to AI, such as the clients of the panel's own MCP server, absent when nothing is open."
                             },
                             "apiAccess": {
                                 "$ref": "#/$defs/access",
@@ -390,9 +390,9 @@
                                     "additionalProperties": false
                                 }
                             },
-                            "mcpAccess": {
+                            "aiAccess": {
                                 "$ref": "#/$defs/access",
-                                "description": "What the panel's own MCP server opens of it, absent when nothing is open."
+                                "description": "What it opens to AI, such as the clients of the panel's own MCP server, absent when nothing is open."
                             },
                             "apiAccess": {
                                 "$ref": "#/$defs/access",

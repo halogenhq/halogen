@@ -91,16 +91,16 @@ func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		RecordActions().
 		EditHeaderActions().
-		MCP(func(p *post) *mcp.Access {
-			return mcp.NewReadAccess().Delete().Action[archive]().BulkAction[archive]()
+		AI(func(p *post) *ai.Access {
+			return ai.NewReadAccess().Delete().Action[archive]().BulkAction[archive]()
 		})
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New()).Resources(posts))
 	for _, want := range []string{
-		"its MCP access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction",
-		"its MCP access opens the archive action, which the resource doesn't run",
-		"its MCP access opens the archive bulk action, which the resource doesn't run: show it in its ToolbarActions",
+		"its AI access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction",
+		"its AI access opens the archive action, which the resource doesn't run",
+		"its AI access opens the archive bulk action, which the resource doesn't run: show it in its ToolbarActions",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot doesn't say %q:\n%s", want, message)

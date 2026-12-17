@@ -3,8 +3,8 @@
 //#region resources/definition/3
 impl OrderResource {
     /// Agents read the orders and run Mark as shipped, never the notes.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
             .action::<MarkAsShipped>()
             .without_fields([Order::notes])
             .description("The shop's orders, which the team ships.")

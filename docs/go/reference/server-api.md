@@ -33,19 +33,20 @@ Each path below is relative to the module. Application code imports these public
 | `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | `New` creates the [activity log](../resources/activity-log.md) over a table, which writes its entries and reads them for the panel's timelines and Activity page |
-| `ai` | [Scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
+| `ai` | What each resource [opens to AI clients](../integrations/mcp-server.md#choose-what-each-resource-opens), through `ai.NewAccess` or `ai.NewReadAccess`, [scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
 | `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
-| `doctor` | The report returned by a panel checkup |
+| `doctor` | The report that [`Panel.Checkup`](../deployment/doctor.md) returns and `halogen:doctor --json` prints |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
+| `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
-| `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures, and what each resource opens to AI clients through `mcp.NewAccess` or `mcp.NewReadAccess` |
+| `mcp` | [The panel's MCP server](../integrations/mcp-server.md), which `mcp.New` configures |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New` creates the storage of saved list settings and the changes to them |
@@ -68,7 +69,7 @@ Each path below is relative to the module. Application code imports these public
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
 | Stores of optional features | `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
-| AI and script access | `MCPServer`, `MCPAccess`, `APIServer` and `APIAccess`, which the `mcp` and `api` packages' constructors return, for `Panel.MCP`, `Panel.API`, `Resource.MCP` and `Resource.API` |
+| AI and script access | `MCPServer`, `AIAccess`, `APIServer` and `APIAccess`, which the constructors of `mcp`, `ai` and `api` return, for `Panel.MCP`, `Resource.AI`, `Panel.API` and `Resource.API` |
 | Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
 | Requests | `IsSessionReadOnly` |
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |

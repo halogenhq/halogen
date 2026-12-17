@@ -46,21 +46,21 @@ const MAX_SEARCH_LENGTH: usize = 1_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Interface {
-    Mcp,
+    Ai,
     Api,
 }
 
 impl Interface {
     pub(crate) fn exposure<U>(self, resource: &dyn Resource<U>) -> &Exposure {
         match self {
-            Self::Mcp => resource.schema().mcp_access(),
+            Self::Ai => resource.schema().ai_access(),
             Self::Api => resource.schema().api_access(),
         }
     }
 
     // A model reads a label best, where a script compares the value alone.
     const fn labels_values(self) -> bool {
-        matches!(self, Self::Mcp)
+        matches!(self, Self::Ai)
     }
 }
 

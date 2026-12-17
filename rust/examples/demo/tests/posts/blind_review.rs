@@ -3,11 +3,10 @@
 //! leaves with the key, through the MCP server and the HTTP API alike.
 
 use app::models::{Category, Post, PostPolicy, Role, User};
-use halogen::ai::Scope;
+use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Select, TextInput};
-use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Group, SelectFilter, Table, TextColumn};
 use halogen::testing::prelude::*;
 use laravel::db::Builder;
@@ -62,8 +61,8 @@ impl halogen::ResourceHooks for BlindPostResource {
             .groups([Group::relationship(Post::user, User::name)])
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().without_fields([Post::user_id])
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().without_fields([Post::user_id])
     }
 
     fn api() -> ApiAccess<Self> {

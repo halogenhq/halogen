@@ -3,12 +3,12 @@ use halogen::action::{
     SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::activity_log::ActivityUrl;
+use halogen::ai::AiAccess;
 use halogen::entries::TextEntry;
 use halogen::form::{
     CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
     Textarea,
 };
-use halogen::mcp::McpAccess;
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Sort, SortDirection, Table, TernaryFilter, TextColumn};
 use halogen::{Color, HasOptions, Icon, Lens, SubNavigation};
@@ -337,7 +337,7 @@ impl halogen::ResourceHooks for StaffResource {
 
     /// An AI client reads who works at the newsroom, never the token of the magazine's own API that an
     /// admin sees on a colleague's profile.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().without_fields([User::api_token])
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().without_fields([User::api_token])
     }
 }

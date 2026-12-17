@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -88,16 +89,16 @@ func (p *InfolistPage) AssertInfolistEntryState(name string, expected any) *Info
 	if err != nil {
 		p.form.fatal("the expected state of the entry %s isn't JSON: %v", name, err)
 	}
-	want, err := decode(data)
+	want, err := contract.Decode(data)
 	if err != nil {
 		p.form.fatal("the expected state of the entry %s isn't JSON: %v", name, err)
 	}
 	if actual, sent := p.record()[name]; !sent || !reflect.DeepEqual(want, actual) {
 		shown := "nothing"
 		if sent {
-			shown = encode(actual)
+			shown = contract.Encode(actual)
 		}
-		p.form.fail("want the entry %s to show %s, but it shows %s", name, encode(want), shown)
+		p.form.fail("want the entry %s to show %s, but it shows %s", name, contract.Encode(want), shown)
 	}
 
 	return p
@@ -105,7 +106,7 @@ func (p *InfolistPage) AssertInfolistEntryState(name string, expected any) *Info
 
 func (p *InfolistPage) components() []any {
 	p.form.t.Helper()
-	if components, ok := dig(p.form.props, "resource", "infolist", "components").([]any); ok && p.form.page.Component == "Halogen/Resources/View" {
+	if components, ok := contract.Dig(p.form.props, "resource", "infolist", "components").([]any); ok && p.form.page.Component == "Halogen/Resources/View" {
 		return components
 	}
 

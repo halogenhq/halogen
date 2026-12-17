@@ -19,8 +19,8 @@ Shop can expose the same resources to browser users, MCP clients, scripts and an
 | Interface | Caller | Configuration |
 |---|---|---|
 | Panel pages | Signed-in browser user | Resource and page registration |
-| MCP | Connected client acting as a user | `Panel::mcp` and resource MCP exposure |
-| HTTP API | Bearer-authenticated client | `Panel::api` and resource API exposure |
+| MCP | Connected client acting as a user | `Panel::mcp` and each resource's `fn ai` |
+| HTTP API | Bearer-authenticated client | `Panel::api` and each resource's `fn api` |
 | Assistant | Signed-in panel user | Application provider and assistant settings |
 
 Every operation requires resource exposure, a credential grant and the user's policy together. Grants contain `read`, `write`, `delete` and `actions`, optionally restricted to resources. None can expand the user's authority.

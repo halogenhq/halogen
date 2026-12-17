@@ -2,13 +2,13 @@ use halogen::action::{
     ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
     ViewAction,
 };
+use halogen::ai::AiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::ExportAction;
 use halogen::form::{
     Checkbox, ContainerSize, Date, DateTimePicker, Flex, Form, Hidden, Radio, Section,
     Select, TextInput, Textarea, TimePicker, ToggleButtons,
 };
-use halogen::mcp::McpAccess;
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     BooleanConstraint, Count, DateConstraint, DateFilter, Group, QueryBuilder,
@@ -224,8 +224,8 @@ impl halogen::ResourceHooks for OrderResource {
     /// AI clients read the orders without their notes, ship them, and delete one once the
     /// user confirms it.
     //#region integrations/mcp-server/3
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
             .description("Orders awaiting shipment or already with the carrier.")
             .delete()
             .action::<MarkAsShipped>()

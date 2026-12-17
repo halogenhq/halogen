@@ -33,7 +33,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen` (root) | The panel, its ID types, resources and their capabilities, pages, dashboards, clusters, plugins, tenants, renderers and the types the builders share. See [The crate root](#the-crate-root). |
 | `halogen::action` | Actions, bulk actions, resource actions, page actions, form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
 | `halogen::activity_log` | The activity log's entries, queries and pages. See [Keep an activity log](../resources/activity-log.md). |
-| `halogen::ai` | Scopes, personal access tokens and the OAuth server for AI clients. See [Give AI clients access](../integrations/access.md). |
+| `halogen::ai` | What each resource opens to AI clients, the tools that they call, and their scopes, personal access tokens and OAuth server. See [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
 | `halogen::api` | The panel's HTTP API. See [Serve an HTTP API](../integrations/http-api.md). |
 | `halogen::assistant` | The in-panel assistant and its provider. See [Add the in-panel assistant](../integrations/assistant.md). |
 | `halogen::auth` | The login pages as types, registration, the profile, email change, impersonation, social login and multi-factor authentication. See [Users and access](../users-and-access/index.md). |
@@ -54,7 +54,6 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::json` | The JSON types that generated code names, so your crate needn't depend on `serde_json`. |
 | `halogen::macro_support` | What the macros' generated code calls. Your code never names it. |
 | `halogen::mail` | The emails the panel sends, such as the sign-in code. |
-| `halogen::mcp` | The panel's MCP server and each resource's AI access. See [Serve an MCP server](../integrations/mcp-server.md). |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
 | `halogen::store` | Every store's trait: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |

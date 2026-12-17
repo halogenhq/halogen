@@ -17,10 +17,10 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -75,7 +75,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		// An AI client reads who works at the newsroom, never the token of
 		// the magazine's own API that an admin sees on a colleague's
 		// profile.
-		MCP(func(u *models.User) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&u.APIToken) }).
+		AI(func(u *models.User) *ai.Access { return ai.NewReadAccess().WithoutFields(&u.APIToken) }).
 		BeforeDelete(handedOver).
 		ViewHeaderActions(staffActivity(), action.NewEditAction()).
 		CreateRecordFunc(invite).

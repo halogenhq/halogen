@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::tools::{Failure, Outcome};
 use super::{ComponentAbility, JsonSchemas};
-use crate::ai::{AiAccess, Operation};
+use crate::ai::Operation;
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::redaction::{redact, redact_user_defaults};
@@ -80,7 +80,7 @@ struct ResourceSummary {
     relation_managers: Vec<RelationManagerSummary>,
     policy: Vec<PolicyMethod>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    mcp_access: Option<Access>,
+    ai_access: Option<Access>,
     #[serde(skip_serializing_if = "Option::is_none")]
     api_access: Option<Access>,
 }
@@ -296,7 +296,7 @@ impl<U: PanelUser> AnyPanel<U> {
                 .into_iter()
                 .map(|(ability, method)| PolicyMethod { ability, method })
                 .collect(),
-            mcp_access: Access::of(resource.schema().mcp_access()),
+            ai_access: Access::of(resource.schema().ai_access()),
             api_access: Access::of(resource.schema().api_access()),
         }
     }

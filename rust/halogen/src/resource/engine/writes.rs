@@ -88,24 +88,32 @@ impl EditForm<'_> {
     /// repeaters, its version and the keys that the `#[belongs_to_many]` fields link.
     pub fn page_record<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Value> {
         Box::pin(async move {
-            let mut values = self.edit_record(record)?;
-            if !self.writes.children.is_empty() {
-                add_children(self, record, &mut values, false, true).await?;
-            }
+            let mut values = self.edit_values(record, false).await?;
             if self.writes.version_check {
                 let version = self.version_of(record, &values)?;
                 if let Value::Object(values) = &mut values {
                     values.insert("version".to_owned(), version);
                 }
             }
-            add_links(self, record, &mut values).await?;
             Ok(values)
         })
     }
 
+    // The edit record with the items of its has-many repeaters, locked when `lock`, and the keys that its
+    // `#[belongs_to_many]` fields link.
+    async fn edit_values(&self, record: &ErasedRecord<'_>, lock: bool) -> laravel::Result<Value> {
+        let mut values = self.edit_record(record)?;
+        if !self.writes.children.is_empty() {
+            add_children(self, record, &mut values, lock, true).await?;
+        }
+        add_links(self, record, &mut values).await?;
+        Ok(values)
+    }
+
     /// The record's own version token (D24), which a list's row carries, or `None` for a resource
-    /// without its version check. It doesn't cover the records of the form's has-many repeaters, which
-    /// [`page_version`](Self::page_version) does.
+    /// without its version check. It covers neither the records of the form's has-many repeaters nor, in
+    /// a hash, the links of its `#[belongs_to_many]` fields, which [`page_version`](Self::page_version)
+    /// does.
     ///
     /// # Errors
     ///
@@ -122,18 +130,17 @@ impl EditForm<'_> {
         Ok(Some(self.version_of(record, &self.edit_record(record)?)?))
     }
 
-    /// The version token that the edit page and the API give `record`, which covers the records of
-    /// the form's has-many repeaters, or `None` for a resource without its version check.
+    /// The version token that the edit page and the API give `record`, which covers what the form
+    /// writes beside its columns, or `None` for a resource without its version check.
     ///
     /// # Errors
     ///
     /// Fails as [`edit_record`](Self::edit_record) does, or when the related records don't load.
     pub async fn page_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
-        if !self.writes.version_check || self.writes.children.is_empty() {
+        if !self.writes.version_check || !self.pages_version_covers_more() {
             return self.current_version(record);
         }
-        let mut values = self.edit_record(record)?;
-        add_children(self, record, &mut values, false, true).await?;
+        let values = self.edit_values(record, false).await?;
         self.version_of(record, &values).map(Some)
     }
 
@@ -146,14 +153,23 @@ impl EditForm<'_> {
     ) -> laravel::Result<Option<Value>> {
         let own = self.current_version(record)?;
         match (&own, sent) {
-            (Some(version), Some(sent)) if !self.writes.children.is_empty() && version_text(version) != sent => {
+            (Some(version), Some(sent)) if self.pages_version_covers_more() && version_text(version) != sent => {
                 self.page_version(record).await
             }
             _ => Ok(own),
         }
     }
 
-    // Whether `input`, a save at `version`, writes no related record of a has-many repeater and `version` is still
+    // A save that changes links alone moves the version's column, which nothing moves for a model without one.
+    fn hashes_links(&self) -> bool {
+        self.writes.version_column.is_none() && !self.writes.links.is_empty()
+    }
+
+    fn pages_version_covers_more(&self) -> bool {
+        !self.writes.children.is_empty() || self.hashes_links()
+    }
+
+    // Whether `input`, a save at `version`, writes nothing that only the page's version covers and `version` is still
     // `record`'s own, as an editable cell sends its row's and an undo the one that its run left.
     fn is_own_version(
         &self,
@@ -161,12 +177,12 @@ impl EditForm<'_> {
         version: &Value,
         input: &Map<String, Value>,
     ) -> laravel::Result<bool> {
-        let writes_children = self
-            .writes
-            .children
-            .iter()
-            .any(|child| input.contains_key(child.name()));
-        Ok(!writes_children && self.current_version(record)?.as_ref() == Some(version))
+        let children = self.writes.children.iter().map(ChildFact::name);
+        let links = self.writes.links.iter().map(LinkFact::name);
+        let writes_more = children
+            .chain(links.filter(|_| self.hashes_links()))
+            .any(|name| input.contains_key(name));
+        Ok(!writes_more && self.current_version(record)?.as_ref() == Some(version))
     }
 
     // A has-many repeater's related records change without the record, whose version column stays as it was, so the
@@ -308,6 +324,9 @@ pub(crate) async fn store_record(
         changes.extend(related);
         changes.extend(sync_links(&edit, &record, links, true).await?);
         changes.extend(write_children(&edit, writer, &record, children, true, None).await?);
+        if let Some(hook) = save.after_create(&record) {
+            hook.await?;
+        }
         let (panel, actor, origin) = writer.written_by()?;
         dispatch_write(RecordCreated {
             panel,
@@ -318,9 +337,6 @@ pub(crate) async fn store_record(
             changes,
         })
         .await?;
-        if let Some(hook) = save.after_create(&record) {
-            hook.await?;
-        }
         saved(engine, &record, true).await
     })
     .await;
@@ -381,12 +397,11 @@ pub(crate) async fn update_record(
         if let Some(version) = &version
             && !edit.is_own_version(&record, version, &input)?
         {
-            let mut theirs = edit.edit_record(&record)?;
-            if !edit.writes.children.is_empty() {
-                add_children(&edit, &record, &mut theirs, true, true).await?;
-                if let Value::Object(theirs) = &theirs {
-                    checked = Some(ItemKeys::of(edit.form, theirs));
-                }
+            let theirs = edit.edit_values(&record, true).await?;
+            if !edit.writes.children.is_empty()
+                && let Value::Object(theirs) = &theirs
+            {
+                checked = Some(ItemKeys::of(edit.form, theirs));
             }
             if edit.version_of(&record, &theirs)? != *version {
                 return conflict(&edit, writer, &record, theirs).await;
@@ -408,8 +423,7 @@ pub(crate) async fn update_record(
         );
         let mut form = trace.validate(validated).await?;
         if names_another(&edit, &form, &item_keys, &stored) {
-            let mut theirs = edit.edit_record(&record)?;
-            add_children(&edit, &record, &mut theirs, false, true).await?;
+            let theirs = edit.edit_values(&record, false).await?;
             return conflict(&edit, writer, &record, theirs).await;
         }
         let save = engine.save(&mut form, replaceable)?;
@@ -428,8 +442,16 @@ pub(crate) async fn update_record(
         trace.write(save.update(&mut record, form)).await?;
         let mut changes = changes(edit.model, edit.writes, Some(&before), Some(&record))?;
         changes.extend(related);
-        changes.extend(sync_links(&edit, &record, links, false).await?);
+        let linked = sync_links(&edit, &record, links, false).await?;
+        // A save of links alone wrote no column, and the next save from the same version has to find that it's old.
+        if !linked.is_empty() {
+            edit.model.touch(&mut record, &before).await?;
+        }
+        changes.extend(linked);
         changes.extend(write_children(&edit, writer, &record, children, false, checked).await?);
+        if let Some(hook) = save.after_save(&record) {
+            hook.await?;
+        }
         if !changes.is_empty() {
             let (panel, actor, origin) = writer.written_by()?;
             dispatch_write(RecordUpdated {
@@ -442,9 +464,6 @@ pub(crate) async fn update_record(
             })
             .await?;
         }
-        if let Some(hook) = save.after_save(&record) {
-            hook.await?;
-        }
         Ok(Update::Saved(saved(engine, &record, false).await?))
     })
     .await;
@@ -452,7 +471,7 @@ pub(crate) async fn update_record(
     updated
 }
 
-// The save over `theirs`, the record as another save left it, with the items that the user may see of it.
+// The save over `theirs`, the edit values of the record as another save left it, without what the user may not see.
 async fn conflict(
     edit: &EditForm<'_>,
     writer: &dyn Writer,
@@ -460,9 +479,6 @@ async fn conflict(
     theirs: Value,
 ) -> laravel::Result<Update> {
     let version = edit.version_of(record, &theirs)?;
-    let mut theirs = theirs;
-    // The record holds the keys, so that merging it never sends back keys that another save changed.
-    add_links(edit, record, &mut theirs).await?;
     let mut theirs = record_object(edit.model, theirs)?;
     for (field, how) in edit.withheld(writer, Some(record)).await? {
         if how == Withheld::Hidden {

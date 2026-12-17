@@ -296,7 +296,7 @@ func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *Re
 func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *form.FormData[M], record *M)) *ReplicateAction {
 	a.mutates = reflect.TypeOf(mutate)
 	a.mutate = func(copied any, values *bind.FormValues, record any) {
-		mutate(form.FormDataOf(rows.As[M](copied), values), rows.As[M](record))
+		mutate(form.BindFormData(rows.As[M](copied), values), rows.As[M](record))
 	}
 
 	return a

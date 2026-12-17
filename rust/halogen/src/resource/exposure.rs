@@ -5,19 +5,19 @@ use std::fmt;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::ai::{AiAccess, Operation};
+use crate::ai::Operation;
 use crate::form::FormData;
 use crate::{ErasedRecord, Input};
 
 type Values = Map<String, Value>;
 
-/// What a resource opens to one of the panel's interfaces for clients outside its pages, as
-/// [`McpAccess`](crate::mcp::McpAccess) and [`ApiAccess`](crate::api::ApiAccess) declare it: its
+/// What a resource opens to AI or to the panel's HTTP API, as
+/// [`AiAccess`](crate::ai::AiAccess) and [`ApiAccess`](crate::api::ApiAccess) declare it: its
 /// operations, its actions and bulk actions by wire name, its relation managers by relation, and the
 /// fields kept out of every answer. A call is checked against it before the credential's grant and
 /// the user's policies (see [`ai::can`](crate::ai::can)), so it never widens what a user may do.
 ///
-/// [`ResourceSchema::mcp_access`](crate::ResourceSchema::mcp_access) and
+/// [`ResourceSchema::ai_access`](crate::ResourceSchema::ai_access) and
 /// [`ResourceSchema::api_access`](crate::ResourceSchema::api_access) hand it out.
 #[derive(Clone)]
 pub struct Exposure {
@@ -77,6 +77,20 @@ impl Exposure {
     /// Whether it opens an action or a bulk action.
     pub fn has_actions(&self) -> bool {
         !self.actions.is_empty() || !self.bulk_actions.is_empty()
+    }
+
+    /// Whether it opens `operation`: a client describes a resource that opens anything, and lists,
+    /// reads and searches its records when it opens reads.
+    pub fn allows(&self, operation: &Operation<'_>) -> bool {
+        match operation {
+            Operation::Describe => self.is_open(),
+            Operation::List | Operation::Read | Operation::Search => self.reads,
+            Operation::Create => self.creates,
+            Operation::Update => self.updates,
+            Operation::Delete => self.deletes,
+            Operation::Action(name) => self.actions.iter().any(|action| action == name),
+            Operation::BulkAction(name) => self.bulk_actions.iter().any(|action| action == name),
+        }
     }
 
     /// The wire names of the actions that it opens, which run on one record or on none.
@@ -179,22 +193,6 @@ impl fmt::Debug for Exposure {
             .field("has_representation", &self.representation.is_some())
             .field("has_input", &self.input.is_some())
             .finish()
-    }
-}
-
-impl AiAccess for Exposure {
-    /// A client describes a resource that opens anything, and lists, reads and searches its records
-    /// when it opens reads.
-    fn allows(&self, operation: &Operation<'_>) -> bool {
-        match operation {
-            Operation::Describe => self.is_open(),
-            Operation::List | Operation::Read | Operation::Search => self.reads,
-            Operation::Create => self.creates,
-            Operation::Update => self.updates,
-            Operation::Delete => self.deletes,
-            Operation::Action(name) => self.actions.iter().any(|action| action == name),
-            Operation::BulkAction(name) => self.bulk_actions.iter().any(|action| action == name),
-        }
     }
 }
 

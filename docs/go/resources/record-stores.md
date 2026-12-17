@@ -49,7 +49,7 @@ A store's methods are its capabilities. Each is an interface of package `halogen
 - the policy, rules and hooks
 - navigation, labels and widgets
 - `RecordActions`, `ToolbarActions` and the pages' header actions
-- `MCP` and `API`, which open the records to [AI clients](../integrations/mcp-server.md) and to [scripts](../integrations/http-api.md), as far as the store's methods go
+- `AI` and `API`, which open the records to [AI clients](../integrations/mcp-server.md) and to [scripts](../integrations/http-api.md), as far as the store's methods go
 
 The store filters, searches and sorts the records itself, so what reads a model's table has no setter and fails to compile. That covers a query function, soft deletes, global search, relation managers, exports and imports, tenant ownership, reordering, a parent resource and a version column.
 

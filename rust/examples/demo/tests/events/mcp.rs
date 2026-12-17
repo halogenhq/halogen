@@ -2,7 +2,7 @@
 //! a time, under the meetup's key, and never every meetup's at once.
 
 use app::models::{AgendaItem, Role};
-use halogen::mcp::Tool;
+use halogen::ai::Tool;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;

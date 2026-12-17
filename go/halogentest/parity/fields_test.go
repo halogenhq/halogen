@@ -11,12 +11,12 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/select.json":                     selectField,
 		"v1/select-choices.json":             selectChoices,
 		"v1/select-search-results.json":      selectSearchResults,
@@ -80,8 +80,8 @@ type meetup struct {
 	EndsAt   time.Time `json:"ends_at"`
 }
 
-func selectField(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func selectField(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Status).
 				Options(form.Option("draft", "Draft"), form.Option("review", "In review"), form.Option("published", "Published")).
@@ -145,8 +145,8 @@ type banner struct {
 	Target leadable `json:"target,omitzero" model:"morph_to"`
 }
 
-func morphToSelect(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func morphToSelect(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(n *newsletter) *form.Form {
 			return form.New(form.NewMorphToSelect(&n.Lead,
 				form.NewMorphToSelectType[article]("title"),
@@ -161,8 +161,8 @@ func morphToSelect(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func selectSearchResults(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func selectSearchResults(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				SearchResultsFunc(func(_ context.Context, search string) ([]schema.SelectOption, error) {
@@ -179,8 +179,8 @@ func selectSearchResults(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func selectChoices(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func selectChoices(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Status).
 				Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
@@ -210,16 +210,16 @@ func selectChoices(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func treeSelect(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func treeSelect(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTreeSelect(&p.AuthorID, &p.Author, "name", "id").Label("Mentor").Expanded())
 		}))},
 	}
 }
 
-func checkboxList(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func checkboxList(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewCheckboxList(&p.Channels).
 				Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"), form.Option("social", "Social media")).
@@ -229,8 +229,8 @@ func checkboxList(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func radio(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func radio(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewRadio(&p.Status).
@@ -243,8 +243,8 @@ func radio(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func toggleButtons(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func toggleButtons(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewToggleButtons(&p.Status).
 				Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
@@ -262,8 +262,8 @@ func toggleButtons(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func tagsInput(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func tagsInput(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewTagsInput(&p.Tags).Suggestions("rust", "ops", "web"),
@@ -273,8 +273,8 @@ func tagsInput(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func keyValue(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func keyValue(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewKeyValue(&p.Sources).
 				KeyLabel("Outlet").
@@ -285,16 +285,16 @@ func keyValue(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func colorPicker(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func colorPicker(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewColorPicker(&p.AccentColor).Default("#f97316"))
 		}))},
 	}
 }
 
-func textDetails(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func textDetails(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Fee).Mask(schema.Mask{Money: &schema.MaskMoney{Thousands: ",", Decimal: ".", Precision: 2}}).Prefix("$"),
@@ -318,16 +318,16 @@ func textDetails(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func moneyInput(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func moneyInput(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTextInput(&p.Fee).Money("USD"))
 		}))},
 	}
 }
 
-func choiceDetails(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func choiceDetails(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewCheckboxList(&p.Channels).
 				Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"), form.Option("print", "Print")).
@@ -366,24 +366,24 @@ func choiceDetails(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func timePicker(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func timePicker(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTimePicker(&p.NewsletterAt).WithoutSeconds())
 		}))},
 	}
 }
 
-func timePickerSteps(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func timePickerSteps(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTimePicker(&p.NewsletterAt).MinutesStep(30).MinTime("07:00").MaxTime("10:00"))
 		}))},
 	}
 }
 
-func dateTimePickerCalendar(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func dateTimePickerCalendar(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewDateTimePicker(&p.PublishedAt).Timezone("Europe/Paris").MinutesStep(15).PrefixIcon("calendar"),
@@ -401,8 +401,8 @@ func dateTimePickerCalendar(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func dateTimePickerWallTime(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func dateTimePickerWallTime(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewDateTimePicker(&p.LaunchPartyAt).
 				WithoutTimezone().
@@ -413,8 +413,8 @@ func dateTimePickerWallTime(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func dateRangePicker(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func dateRangePicker(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *meetup) *form.Form {
 			return form.New(form.NewDateRangePicker(&p.StartsAt, &p.EndsAt).
 				Label("When").
@@ -425,8 +425,8 @@ func dateRangePicker(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func slider(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func slider(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewSlider(&p.ReadingTime).MinValue(1).MaxValue(60).Step(1),
@@ -436,8 +436,8 @@ func slider(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func codeEditor(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func codeEditor(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewCodeEditor(&p.SchemaMarkup).Language(schema.LanguageJSON),

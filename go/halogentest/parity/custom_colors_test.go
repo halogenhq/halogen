@@ -4,19 +4,19 @@ import (
 	"maps"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{"v1/custom-colors.json": customColors})
+	maps.Copy(declarations, conformance.Declarations{"v1/custom-colors.json": customColors})
 }
 
-func customColors(t testing.TB) []halogentest.Parts {
+func customColors(t testing.TB) []conformance.Parts {
 	teal := schema.CustomColor("teal")
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Color(teal),

@@ -4,9 +4,8 @@
 
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Post, Role};
-use halogen::ai::Scope;
+use halogen::ai::{Scope, Tool};
 use halogen::events::Origin;
-use halogen::mcp::Tool;
 use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -182,25 +181,32 @@ async fn a_reader_s_email_reaches_no_ai_client(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn a_client_without_form_elicitation_is_refused_the_delete(app: Application) -> laravel::Result<()> {
+async fn a_client_without_form_elicitation_deletes_nothing_itself(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = Post::factory().recycle(&forge).create().await?;
     let comment = pending_comment(&post).await?;
     let arguments = json!({ "resource": "comments", "key": comment.id });
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Delete]);
 
-    // The trash takes a deleted comment back from its toast, so the panel has no modal that asks
-    // first, which a client that opens URLs alone could send the moderator to.
-    for capabilities in [json!({}), json!({ "elicitation": { "url": {} } })] {
-        app.halogen()
-            .tenant(&forge)
-            .mcp(&moderator)
-            .scopes([Scope::Read, Scope::Delete])
-            .capabilities(capabilities)
-            .tool(Tool::DeleteRecord, arguments.clone())
-            .await
-            .assert_tool_error("confirmation_unavailable");
-    }
+    let without = mcp.capabilities(json!({}));
+    without
+        .tool(Tool::DeleteRecord, arguments.clone())
+        .await
+        .assert_tool_error("confirmation_unavailable");
+    // The queue's own delete asks nothing, since its toast takes the comment back from the trash, but
+    // the link of a client that opens URLs alone has the panel ask.
+    let in_panel = without.capabilities(json!({ "elicitation": { "url": {} } }));
+    let asked = in_panel.tool(Tool::DeleteRecord, arguments).await;
+    asked.assert_input_required_at(&format!(
+        "http://localhost/admin/forge/comments?action=delete&record={}",
+        comment.id
+    ));
+    in_panel.accept(&asked).await.assert_tool_error("confirm_in_panel");
     assert!(Comment::find(comment.id).await?.is_some());
     Ok(())
 }

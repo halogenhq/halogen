@@ -13,7 +13,7 @@ var unlimited = caps{rows: 100, columns: 10, cellBytes: 64}
 
 func rows(t *testing.T, data string, offset int) [][]string {
 	t.Helper()
-	read, err := read([]byte(data), offset, unlimited, MaxBytes)
+	read, err := read([]byte(data), offset, unlimited, maxBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func rows(t *testing.T, data string, offset int) [][]string {
 
 func refusal(t *testing.T, data string, limits caps) *bind.ImportRefusal {
 	t.Helper()
-	_, err := read([]byte(data), 0, limits, MaxBytes)
+	_, err := read([]byte(data), 0, limits, maxBytes)
 	refused, ok := errors.AsType[*bind.ImportRefusal](err)
 	if !ok {
 		t.Fatalf("read(%q) = %v, want a refusal", data, err)
@@ -50,7 +50,7 @@ func TestAQuoteWithinACellIsText(t *testing.T) {
 
 func TestAQuotedCellHoldsAnyNumberOfSeparators(t *testing.T) {
 	commas := strings.Repeat(",", 17_000)
-	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), 0, caps{rows: MaxRows, columns: MaxColumns, cellBytes: MaxCellBytes})
+	got, err := readCSV([]byte("Item,Notes\n\""+commas+"\",\""+commas+"\"\n"), 0, caps{rows: MaxRows, columns: maxColumns, cellBytes: maxCellBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAFileThatBreaksACapIsRefused(t *testing.T) {
 		}
 	}
 	for _, wide := range []string{strings.Repeat(",", 16<<20), `5" pipe` + strings.Repeat(",", 16<<20), strings.Repeat("\"\n\",", 4<<20)} {
-		_, err := readCSV([]byte(wide), 0, caps{rows: MaxRows, columns: MaxColumns, cellBytes: MaxCellBytes})
+		_, err := readCSV([]byte(wide), 0, caps{rows: MaxRows, columns: maxColumns, cellBytes: maxCellBytes})
 		if refused, ok := errors.AsType[*bind.ImportRefusal](err); !ok || refused.Reason != "too_many_columns" {
 			t.Errorf("a row of %d commas answers %v, want too_many_columns", strings.Count(wide, ","), err)
 		}

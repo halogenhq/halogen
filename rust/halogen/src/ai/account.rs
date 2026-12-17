@@ -6,7 +6,7 @@ use laravel::inertia::{self, Props};
 use laravel::time::{Timestamp, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 
 use super::oauth::ConnectedClient;
-use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
+use super::{Grant, Operation, PersonalAccessToken, Scope};
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
@@ -66,7 +66,7 @@ impl Offer {
         {
             let schema = resource.schema();
             let accesses: Vec<_> = [
-                panel.ai.mcp.is_some().then(|| schema.mcp_access()),
+                panel.ai.mcp.is_some().then(|| schema.ai_access()),
                 with_api.then(|| schema.api_access()),
             ]
             .into_iter()

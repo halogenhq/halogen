@@ -43,7 +43,7 @@ A fixed segment of the panel's own routes wins over a slug for the methods that 
 
 - Signing in and the account: `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation`, and the slugs of the login, password reset and registration pages.
 - The panel's endpoints: `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, and `activity` once the panel opens the Activity page.
-- The integrations: `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`.
+- The integrations: `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens`.
 
 [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 

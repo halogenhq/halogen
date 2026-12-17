@@ -7,12 +7,12 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/file-upload.json":          fileUpload,
 		"v1/file-upload-handling.json": fileUploadHandling,
 	})
@@ -25,8 +25,8 @@ type feature struct {
 	Gallery db.JSON[[]string] `json:"gallery"`
 }
 
-func fileUpload(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func fileUpload(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(f *feature) *form.Form {
 			return form.New(
 				form.NewFileUpload(&f.Cover).Image().MaxSize(2048),
@@ -36,10 +36,10 @@ func fileUpload(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func fileUploadHandling(t testing.TB) []halogentest.Parts {
+func fileUploadHandling(t testing.TB) []conformance.Parts {
 	wide := form.AspectRatio{Width: 16, Height: 9}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(f *feature) *form.Form {
 			return form.New(
 				form.NewFileUpload(&f.Cover).Avatar().CircleCropper(),

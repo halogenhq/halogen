@@ -5,7 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -26,8 +26,8 @@ type opening struct {
 	Speaker string `json:"speaker"`
 }
 
-func relatedRecords(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func relatedRecords(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title),
@@ -51,8 +51,8 @@ func relatedRecords(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func formLayouts(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func formLayouts(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewSection("Publishing").
@@ -129,8 +129,8 @@ func formLayouts(t testing.TB) []halogentest.Parts {
 }
 
 // The two whose section and callout show form actions are layoutOptionsWithActions'.
-func layoutOptions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func layoutOptions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewSection("Money").
 				Description("What the post costs.").

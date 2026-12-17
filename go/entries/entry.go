@@ -88,20 +88,20 @@ type entry[C any] struct {
 	problems []error
 }
 
-func (e *entry[C]) of(self C, binder form.EntryBinder, field any) {
-	e.self, e.carrier, e.source, e.ptr = self, form.EntryOf(binder), sourceField, field
+func (e *entry[C]) of(self C, binder bind.EntryBinder, field any) {
+	e.self, e.carrier, e.source, e.ptr = self, form.BindEntry(binder), sourceField, field
 }
 
-func (e *entry[C]) ofRelationship(self C, binder form.EntryBinder, relation any, column string) {
-	e.self, e.carrier, e.source, e.ptr, e.column = self, form.EntryOf(binder), sourceRelationship, relation, column
+func (e *entry[C]) ofRelationship(self C, binder bind.EntryBinder, relation any, column string) {
+	e.self, e.carrier, e.source, e.ptr, e.column = self, form.BindEntry(binder), sourceRelationship, relation, column
 }
 
-func (e *entry[C]) ofAggregate(self C, binder form.EntryBinder, relation any, fn, column string) {
-	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.EntryOf(binder), sourceAggregate, relation, fn, column
+func (e *entry[C]) ofAggregate(self C, binder bind.EntryBinder, relation any, fn, column string) {
+	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.BindEntry(binder), sourceAggregate, relation, fn, column
 }
 
-func ofComputed[M, V, C any](e *entry[C], self C, binder form.EntryBinder, name string, state func(record *M) V) {
-	e.self, e.carrier, e.source, e.name = self, form.EntryOf(binder), sourceComputed, name
+func ofComputed[M, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, state func(record *M) V) {
+	e.self, e.carrier, e.source, e.name = self, form.BindEntry(binder), sourceComputed, name
 	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
 	e.compute = func(record any) any { return state(rows.As[M](record)) }
 }

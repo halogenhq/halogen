@@ -5,8 +5,7 @@
 use app::admin::actions::SendIssue;
 use app::admin::resources::IssueResource;
 use app::models::{HeadingBlock, Issue, IssueSection, Role, Subscriber, SubscriberStatus};
-use halogen::ai::Scope;
-use halogen::mcp::Tool;
+use halogen::ai::{Scope, Tool};
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::create;

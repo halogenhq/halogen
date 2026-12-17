@@ -31,9 +31,9 @@ A client in a browser sends an `Origin`, and any but the panel's own gets a `403
 
 ## Choose what each resource opens
 
-A resource opens its reads to MCP unless it says otherwise, so review each one before you hand out a credential. `mcp.NewAccess()` opens nothing: it keeps a resource out of discovery and refuses every tool on it.
+A resource opens its reads to AI clients unless its `AI` says otherwise, so review each one before you hand out a credential. `ai.NewAccess()` opens nothing: it keeps a resource out of discovery and refuses every tool on it.
 
-A resource declares its access with `MCP`, beside `Form` and `Table`, and one over a [record store](../resources/record-stores.md) has the same setter. These are the orders:
+A resource declares its access with `AI`, beside `Form` and `Table`, and one over a [record store](../resources/record-stores.md) has the same setter. These are the orders:
 
 ::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/orders.go#integrations/mcp-server/3]{meta='title="admin/orders.go"'}
 
@@ -41,8 +41,8 @@ Clients read the orders, delete them and run both shipping actions. `WithoutFiel
 
 | Setter | Effect |
 |---|---|
-| `mcp.NewReadAccess()` | Opens discovery, lists and reads, and search where the resource has it |
-| `mcp.NewAccess()` | Starts with every operation closed |
+| `ai.NewReadAccess()` | Opens discovery, lists and reads, and search where the resource has it |
+| `ai.NewAccess()` | Starts with every operation closed |
 | `Create`, `Update`, `Delete` | Open each write on its own |
 | `Action[A]` | Opens an action of one record, or of the resource as a whole |
 | `BulkAction[A]` | Opens an action on a selection |
@@ -80,7 +80,7 @@ A delete, an action marked `Destructive` and one that [requires confirmation](..
 
 It then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
-A client that supports URL elicitation alone opens the panel's confirmation modal where the action has one, and its user finishes there. A client that supports neither gets `confirmation_unavailable`.
+A client that supports URL elicitation alone gets a [link](../../shared/query.md#links-to-actions) to the page of the panel that shows the action, and its user confirms there. A link holds up to 100 records. Where no page can ask, as for an action that the panel adds itself or a panel `WithoutUI`, and for a client that supports neither, the call answers `confirmation_unavailable`.
 
 ## Follow queued actions
 

@@ -3,9 +3,8 @@
 //! confirmation. Without the version she read, the agent never asks her to confirm.
 
 use app::models::{Post, PostPolicy, Role, Stage, User};
-use halogen::ai::Scope;
+use halogen::ai::{AiAccess, Scope, Tool};
 use halogen::form::{Form, Select, TextInput};
-use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::TestMcp;
 use halogen::testing::prelude::*;
@@ -87,7 +86,7 @@ async fn an_editor_s_agent_lists_the_posts_that_have_waited_in_review_for_a_week
     }));
 
     // A save of a post in review leaves its date, and one sent back to its writer is dated again.
-    let submitted = waiting.submitted_at;
+    let submitted = Post::find_or_fail(waiting.id).await?.submitted_at;
     waiting.update().title("Pinning, two years on").await?;
     assert_eq!(Post::find_or_fail(waiting.id).await?.submitted_at, submitted);
     waiting.update().stage(Stage::Draft).await?;
@@ -212,7 +211,7 @@ async fn a_client_that_opens_urls_alone_confirms_the_publish_in_the_panel(app: A
         )
         .await;
     asked.assert_input_required_at(&format!(
-        "http://localhost/admin/forge/posts?action=publish&record={}",
+        "http://localhost/admin/forge/posts?action=publish&record={}&version={version}",
         post.id
     ));
     mcp.accept(&asked).await.assert_tool_error("confirm_in_panel");
@@ -276,8 +275,8 @@ impl halogen::ResourceHooks for AssignmentResource {
         table.columns((TextColumn::new(Post::title),))
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 

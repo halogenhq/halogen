@@ -3,7 +3,7 @@
 //! work for.
 
 use app::models::{Post, Role};
-use halogen::mcp::Tool;
+use halogen::ai::Tool;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;

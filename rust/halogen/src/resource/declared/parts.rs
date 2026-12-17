@@ -68,8 +68,8 @@ pub struct ResourceParts<U> {
     pub footer_widgets: Vec<WidgetConfiguration<U>>,
     /// The pages of a record's sub-navigation.
     pub sub_navigation: Vec<SubNavigationPage<U>>,
-    /// What the MCP server opens.
-    pub mcp: Exposure,
+    /// What AI may do with its records.
+    pub ai: Exposure,
     /// What the API opens.
     pub api: Exposure,
     /// The attributes that the edit page reads of a record, or `None` for all of them.

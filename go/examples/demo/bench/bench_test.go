@@ -49,6 +49,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 
 	"demo/bootstrap"
 	"demo/models"
@@ -166,7 +167,7 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 	}
 	seeded := time.Since(started)
 
-	actAs := halogentest.ActAsFirst[models.User](b, ctx, "role")
+	actAs := conformance.ActAsFirst[models.User](b, ctx, "role")
 	admin := actAs(client.Client.NewBrowser(), "admin")
 	var dashboard inertiaPage
 	if err := json.Unmarshal([]byte(admin.Get("/admin/forge").Reload().Body), &dashboard); err != nil {

@@ -1,5 +1,5 @@
-// Package ai holds the credentials with which a program acts as a user of a
-// panel: the personal access tokens that a user creates on their profile, the
+// Package ai holds what a resource opens to AI, its [Access], and the
+// credentials with which a program acts as a user of a panel: the personal access tokens that a user creates on their profile, the
 // panel's OAuth server, which AI clients connect through with the user's
 // consent, and the scopes that both carry.
 //
