@@ -317,6 +317,7 @@ impl halogen::ResourceHooks for PostResource {
                     RichEditor::new(Post::content)
                         .collaborative()
                         .disabled_when(field(Post::stage).eq("ready"))
+                        .hint("Locked while the post is Ready.")
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),

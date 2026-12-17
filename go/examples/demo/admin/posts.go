@@ -561,7 +561,7 @@ func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *acti
 				form.NewDateTimePicker(&in.PublishedAt).
 					Label("Publish at").
 					MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-					HelperText("Leave it empty to publish now."),
+					HelperText("The date readers see, now if empty. To publish later, choose Schedule instead."),
 			}
 		}).
 		VisibleFunc(func(post *models.Post) bool { return !post.Published }).

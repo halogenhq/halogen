@@ -1,6 +1,6 @@
 ---
 title: Test server extensions and stores
-description: Check plugins in any panel, test a plugin module without an application, and check component props, record stores and renderers.
+description: Check plugins in any panel, test a plugin module without an application, and check component props, record stores, renderers, themes and icon sets.
 type: how-to
 related:
   - testing/index
@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Start with the contract your extension implements. A plain Go test checks a plugin in a panel, a record store or a renderer's bundle. Use Shop's [`tests.New`](set-up.md) for routes, services and stored records. The checks, such as `AssertPluginConforms`, are in [`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+Start with the contract your extension implements. A plain Go test checks a plugin in a panel, a record store, a renderer's bundle, a theme or an icon set. Use Shop's [`tests.New`](set-up.md) for routes, services and stored records. The checks, such as `AssertPluginConforms`, are in [`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
 
 ## Check a plugin
 
@@ -78,6 +78,8 @@ Import the renderer's package and call the assertion in a plain test.
 The check covers the renderer's ID, its schema version, the bundle's files, the Vite manifest, the shared modules' entries, each page's chunk, the generator stubs and the stylesheet's path in its npm package. It reads the bundle that the package embeds, never the npm package.
 
 For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+
+For an [icon set](../panels/icons.md#icon-sets), [`halogentest.AssertIconSetConforms(t, set)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertIconSetConforms) checks the rules that the panel's `Register` checks: an ID in kebab case, each name under it, each drawing of SVG's basic shapes with their geometry and paint attributes, and a drawing for each custom icon that the set gives an alias. It also asks for a custom icon of the set's own for every `IconAlias`, which a published set gives, and names each alias that keeps the renderer's icon.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

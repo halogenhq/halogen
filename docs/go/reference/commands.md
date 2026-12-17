@@ -244,9 +244,28 @@ laravel make:halogen-theme
 | Flag | Does |
 |---|---|
 | `[NAME]` | With `--module`, the theme, such as `Soft` |
-| `--module` | Makes the theme a repository under `packages/`, with its Go module in `go/`, its npm package in `ui/` and its CI and release workflows |
+| `--module` | Makes the theme a repository under `packages/`, with its Go module in `go/`, its npm package in `ui/` and its CI, release and compatibility workflows |
 | `--repository <STRING>` | With `--module`, the URL of the theme's repository, whose `go/` directory the module path names |
 | `--vendor <STRING>` | With `--module`, the vendor of a community theme, which names it `<vendor>-halogen-<name>-theme` |
+
+## Icon set generation [#makehalogen-icon-set]
+
+`make:halogen-icon-set`
+
+The command writes the repository of an [icon set](../panels/icons.md#icon-sets) under `packages/`, with its Go module in `go/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons` and whose package is `phosphoricons`.
+
+```shell
+laravel make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons
+```
+
+| Flag | Does |
+|---|---|
+| `NAME` | The set, such as `Phosphor` |
+| `--repository <STRING>` | The URL of the set's repository, whose `go/` directory the module path names. The command refuses to run without it. |
+| `--vendor <STRING>` | The vendor of a community set, which names it `<vendor>-halogen-<name>-icons` |
+| `--dir <STRING>` | The ID of the panel whose renderer the set's tests draw with, `admin` by default |
+
+The module's `icons.json` starts with a square for each place where a panel shows an icon of its own, each named under the set's ID, and its `New` gives every alias one of them. Its test runs `halogentest.AssertIconSetConforms` and boots a panel that adds the set. The repository holds the README, the changelog, the licence, and the CI, release and compatibility workflows, the last of which runs the plugin directory's `icon-set` check. The command prints the steps that resolve the module, add it to your application and add the set to your panel with `IconSet`.
 
 ## Plugin generation [#makehalogen-plugin]
 
@@ -261,7 +280,7 @@ laravel make:halogen-plugin StockAlerts --element
 | Flag | Does |
 |---|---|
 | `--element` | Writes the plugin's asset module as custom elements, which every renderer hosts, with a render hook's notice |
-| `--module` | Makes the plugin a repository under `packages/`, with its Go module in `go/`, its frontend in `ui/` and its CI and release workflows |
+| `--module` | Makes the plugin a repository under `packages/`, with its Go module in `go/`, its frontend in `ui/` and its CI, release and compatibility workflows |
 | `--repository <STRING>` | With `--module`, the URL of the plugin's repository |
 | `--vendor <STRING>` | With `--module`, the vendor of a community plugin, which names it `<vendor>-halogen-<name>` |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
@@ -282,7 +301,7 @@ laravel halogen:stubs
 
 `halogen:doctor`
 
-The doctor inspects each listed panel's database, its runtime settings and the tables that its features need, and lists its plugins and themes. The report has a heading for each panel. Under it come the panel's findings, its plugins with their versions, schema versions, asset modules and settings, its themes with the version of the theme contract they target, and each resource's policy functions and findings.
+The doctor inspects each listed panel's database, its runtime settings and the tables that its features need, and lists its plugins, themes and icon sets. The report has a heading for each panel. Under it come the panel's findings, its plugins with their versions, schema versions, asset modules and settings, its themes with the version of the theme contract they target, its icon sets by their IDs, and each resource's policy functions and findings.
 
 Run it after the migrations. An error during the inspection fails either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
 
@@ -296,7 +315,7 @@ laravel halogen:doctor --strict
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it, the doctor only advises and exits with `0`. |
 | `--advisories` | Fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a problem. The command fails when it can't fetch them. |
-| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins`, `themes` and `resources`, and `problems`, the count of findings and advisories |
+| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins`, `themes`, `iconSets` and `resources`, and `problems`, the count of findings and advisories |
 
 ## Coding agents [#halogenmcp]
 

@@ -390,6 +390,7 @@ func (p *panel) fixedPanel() (inertia.Props, error) {
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
+	panel.Icons = p.icons()
 	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
 	if p.look.defaultMode != schema.ThemeModeSystem {
 		panel.DefaultThemeMode = p.look.defaultMode

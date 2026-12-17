@@ -22,7 +22,7 @@ const DIRECTORY: &str = "stubs/halogen";
 const TEMPLATES: Embedded = laravel::embed!("src/console/stubs");
 
 /// The names of [`TEMPLATES`], which an [`Embedded`] doesn't list.
-const NAMES: [&str; 132] = [
+const NAMES: [&str; 140] = [
     "action.bulk.rs.stub",
     "action.bulk.test.rs.stub",
     "action.input.rs.stub",
@@ -45,6 +45,11 @@ const NAMES: [&str; 132] = [
     "element.widget.js.stub",
     "elements.js.stub",
     "extensions.ts.stub",
+    "icon-set.crate.ci.yml.stub",
+    "icon-set.crate.readme.md.stub",
+    "icon-set.crate.rs.stub",
+    "icon-set.crate.test.rs.stub",
+    "icon-set.crate.toml.stub",
     "migration.access-tokens.rs.stub",
     "migration.activity-log.rs.stub",
     "migration.collaboration-drafts.rs.stub",
@@ -105,10 +110,12 @@ const NAMES: [&str; 132] = [
     "plugin.test.rs.stub",
     "plugin/changelog.md.stub",
     "plugin/compatibility.yml.stub",
+    "plugin/dependabot.ui.yml.stub",
     "plugin/dependabot.yml.stub",
     "plugin/elements.test.ts.stub",
     "plugin/entry.ts.stub",
     "plugin/gitignore.stub",
+    "plugin/icons.json.stub",
     "plugin/license.stub",
     "plugin/module.element.js.stub",
     "plugin/module.renderer.js.stub",
@@ -116,6 +123,7 @@ const NAMES: [&str; 132] = [
     "plugin/package.element.json.stub",
     "plugin/package.renderer.json.stub",
     "plugin/readme.element.md.stub",
+    "plugin/readme.icon-set.md.stub",
     "plugin/readme.md.stub",
     "plugin/readme.renderer.md.stub",
     "plugin/readme.theme.md.stub",

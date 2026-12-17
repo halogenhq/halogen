@@ -1,0 +1,33 @@
+[package]
+name = "{{ name }}"
+version = "0.1.0"
+description = "The {{ title }} icon set of Halogen panels."
+readme = "README.md"
+edition = "2024"
+rust-version = "{{ rust_version }}"
+license = "MIT"{{ repository }}
+keywords = ["halogen", "halogen-icons"]
+categories = ["web-programming"]
+# What the crate publishes: its sources and `icons.json`, which it embeds. `cargo package --list` shows them.
+include = ["/src", "/icons.json", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { version = "{{ halogen }}", default-features = false }
+laravel-rust = { version = "{{ laravel }}", default-features = false }
+
+[dev-dependencies]{{ renderer_dev_dependency }}
+# The driver of the tests' application, which runs on an in-memory SQLite database.
+laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite"] }
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]
+
+# laravel-rust's library is `laravel`, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+{{ halogen_patch }}
