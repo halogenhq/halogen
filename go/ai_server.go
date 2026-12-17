@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -216,22 +217,32 @@ func (p *panel) admits(r *web.Request, user auth.Authenticatable) error {
 	return err
 }
 
-// What the panel's stack gives the request of user, without its session. Under a tenant, the tenant must be one of theirs.
-func (p *panel) actingAs(r *web.Request, user auth.Authenticatable) (*web.Request, error) {
-	ctx, err := p.languages.resolve(r, user)
+// What the panel's stack gives the request of the caller, without its session. The tenant that the URL names must be one
+// of the user's and one that the credential works in. Either refusal is the same 404, so that a credential doesn't tell
+// which tenants exist.
+func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
+	ctx, err := p.languages.resolve(r, caller.user)
 	if err != nil {
 		return nil, err
 	}
-	ctx = asksOnce(p.serves(bind.WithFormDefaults(p.users.With(ctx, user), p.formDefaults)), r)
-	if p.tenancy != nil && r.PathValue("tenant") != "" {
-		current, err := p.tenancy.identify(r.WithContext(ctx), user)
-		if err != nil {
-			return nil, err
+	ctx = asksOnce(p.serves(bind.WithFormDefaults(p.users.With(ctx, caller.user), p.formDefaults)), r)
+	tenants, limited := caller.grant.Tenants()
+	if p.tenancy == nil || r.PathValue("tenant") == "" {
+		if limited {
+			return nil, web.Errorf(http.StatusForbidden, "The credential is limited to some tenants: call the server under the URL of one of them.")
 		}
-		ctx = p.withTenant(ctx, current)
+
+		return r.WithContext(ctx), nil
+	}
+	current, err := p.tenancy.identify(r.WithContext(ctx), caller.user)
+	if err != nil {
+		return nil, err
+	}
+	if limited && !slices.Contains(tenants, current.ID()) {
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 
-	return r.WithContext(ctx), nil
+	return r.WithContext(p.withTenant(ctx, current)), nil
 }
 
 // The stores build the events of package ai without the panel. It logs them as the panel's own, never with a secret.

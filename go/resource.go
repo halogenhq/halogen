@@ -1579,25 +1579,23 @@ func (r *resource) find(ctx context.Context, key string) (any, error) {
 
 // The edit page shows what its relationships' fields link, and the related records that its repeaters hold.
 func (r *resource) loadRelated(ctx context.Context, record any) error {
-	if err := r.loadLinks(ctx, []any{record}); err != nil {
+	if err := r.loadRelatedValues(ctx, []any{record}); err != nil {
 		return err
 	}
 
 	return loadChildren(ctx, r.inputs, record, false)
 }
 
-func (r *resource) loadLinks(ctx context.Context, records []any) error {
-	var relations []string
+func (r *resource) loadRelatedValues(ctx context.Context, records []any) error {
 	for _, input := range r.inputs {
 		if input.Link != nil {
-			relations = append(relations, input.Link.Relation)
+			if err := relatedValueOf(input).load(ctx, r, records); err != nil {
+				return err
+			}
 		}
 	}
-	if len(relations) == 0 {
-		return nil
-	}
 
-	return r.model.Load(ctx, records, relations...)
+	return nil
 }
 
 // A key past JavaScript's exact integers travels as its text.

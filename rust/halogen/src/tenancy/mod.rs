@@ -26,6 +26,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
+use crate::activity_log::key_text;
 use crate::boot::and_list;
 use crate::http::routes::{PANEL_SEGMENTS, TENANT_ROOT_SEGMENTS};
 use crate::model_column::HasKey;
@@ -37,7 +38,7 @@ use crate::schema::Icon;
 
 pub use self::billing::BillingProvider;
 pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, show as show_billing};
-pub use self::ownership::{Ownership, TenantOwnership, TenantType};
+pub use self::ownership::{Ownership, TenantOwnership};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
 /// a model, found by its route key or the
@@ -177,18 +178,8 @@ pub(crate) struct Identified {
 
 impl Identified {
     pub(crate) fn of<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<Self> {
-        let key = serde_json::to_value(tenant)?
-            .get(<T as HasKey>::KEY_COLUMN)
-            .cloned()
-            .ok_or_else(|| {
-                laravel::Error::msg(format!(
-                    "the tenant `{}` serializes without its key, `{}`",
-                    crate::boot::short_name::<T>(),
-                    <T as HasKey>::KEY_COLUMN
-                ))
-            })?;
         Ok(Self {
-            key,
+            key: key_of(tenant)?,
             current: Current {
                 model: type_name::<T>().to_owned(),
                 segment: segment(tenant, attribute)?,
@@ -205,6 +196,10 @@ impl Identified {
         Some(Self { key, current })
     }
 
+    pub(crate) fn id(&self) -> String {
+        id_of(&self.current.model, &self.key)
+    }
+
     pub(crate) fn enter(&self) {
         context::add_hidden(KEY, &self.key);
         context::add_hidden(CURRENT, &self.current);
@@ -214,6 +209,29 @@ impl Identified {
         context::forget_hidden(KEY);
         context::forget_hidden(CURRENT);
     }
+}
+
+fn key_of<T: Tenant>(tenant: &T) -> laravel::Result<Value> {
+    serde_json::to_value(tenant)?
+        .get(<T as HasKey>::KEY_COLUMN)
+        .cloned()
+        .ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the tenant `{}` serializes without its key, `{}`",
+                crate::boot::short_name::<T>(),
+                <T as HasKey>::KEY_COLUMN
+            ))
+        })
+}
+
+// How a credential's grant names a tenant. Its model tells it from a tenant of another panel that keeps its credentials
+// in the same table.
+pub(crate) fn tenant_id<T: Tenant>(tenant: &T) -> laravel::Result<String> {
+    Ok(id_of(type_name::<T>(), &key_of(tenant)?))
+}
+
+fn id_of(model: &str, key: &Value) -> String {
+    format!("{}:{}", crate::boot::short(model), key_text(key))
 }
 
 // `url` builds a tenant's URL without the panel's type.
@@ -562,6 +580,8 @@ impl<U> Tenancy<U> {
 }
 
 pub(crate) struct Membership {
+    pub(crate) id: String,
+    pub(crate) key: String,
     pub(crate) segment: String,
     pub(crate) name: String,
     pub(crate) avatar_url: Option<String>,
@@ -632,7 +652,10 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
                 .await?
                 .iter()
                 .map(|tenant| {
+                    let key = key_of(tenant)?;
                     Ok(Membership {
+                        id: id_of(type_name::<T>(), &key),
+                        key: key_text(&key),
                         segment: segment(tenant, attribute)?,
                         name: tenant.name(),
                         avatar_url: tenant.avatar_url(),
@@ -651,7 +674,7 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
         Box::pin(async move {
             for tenant in user.tenants().await? {
                 let identified = Identified::of(&tenant, attribute)?;
-                if crate::activity_log::key_text(&identified.key) == key {
+                if key_text(&identified.key) == key {
                     return if user.can_access_tenant(&tenant).await? {
                         Ok(Some(identified))
                     } else {

@@ -7,20 +7,28 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
-import { filterParams } from '@halogenhq/core/filters';
-import { isOfferedOnPage, recordsTotal, selectionCount, type Selection } from '@halogenhq/core/table';
+import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
+import {
+    bulkActionUrl,
+    bulkSelection,
+    isInSelection,
+    isOfferedOnPage,
+    recordsTotal,
+    selectionCount,
+    type Selection,
+} from '@halogenhq/core/table';
 import { Fragment } from 'react';
-import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
-import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
+import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
-import { isDestructive, useResourceActions } from '@/components/actions/header-actions';
+import { isDestructive, linkedOnNone, useResourceActions } from '@/components/actions/header-actions';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
+import { useActionLink } from '@/hooks/use-action-link';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
-import { optimisticRows } from '@/lib/optimistic-rows';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
@@ -77,18 +85,10 @@ export function DataTableBulkBar({
             label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
         });
 
-    // With every matching record selected, the searches, filters and tab of the query string pick the records.
-    const params = new URLSearchParams();
-    if (query.search) params.set('search', query.search);
-    if (query.tab) params.set('tab', query.tab);
-    for (const [name, value] of Object.entries(query.searchColumns)) params.set(`search_columns[${name}]`, value);
-    for (const [name, value] of Object.entries(query.filters))
-        for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
-    const url = (action: Action) => {
-        const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
-        return allMatching && params.size ? `${url}?${params}` : url;
-    };
-    const run = (action: Action, trigger: HTMLElement | null) => {
+    const url = (action: Action) => bulkActionUrl(base, action, query, allMatching);
+    const run = (action: Action, trigger: HTMLElement | null, chosen = shown) => {
+        const { allMatching, except, keys } = chosen;
+        const count = selectionCount(chosen, total);
         if (action.resourceAction) {
             const denial = states[action.name]?.authorizationNotification;
             if (denial) return void toast({ status: 'danger', title: denial });
@@ -96,12 +96,10 @@ export function DataTableBulkBar({
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
         if (builtinName(action) === 'export') {
-            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: [...shown.keys], count });
+            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: [...keys], count });
         }
         const options: RunOptions = {
-            selection: allMatching
-                ? { all: true, except }
-                : { keys: [...shown.keys], ...(action.requiresVersion && { versions: selection.versions() }) },
+            selection: bulkSelection(chosen, action.requiresVersion ? selection.versions() : undefined),
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
@@ -116,10 +114,9 @@ export function DataTableBulkBar({
             },
         };
         if (action.optimistic) {
-            const chosen = (key: string) => (allMatching ? !except.includes(key) : shown.keys.has(key));
             options.optimistic = optimisticRows(
                 resource.recordRouteKeyName,
-                (key) => chosen(key) && (allowed[key]?.includes(action.name) ?? false),
+                (key) => isInSelection(chosen, key) && (allowed[key]?.includes(action.name) ?? false),
                 action.optimistic,
                 tableProp,
             );
@@ -135,6 +132,22 @@ export function DataTableBulkBar({
         }
         runner.run(action, url(action), trigger, options);
     };
+    // A list's address may name one of the toolbar's actions, with the keys of the records that a bulk action runs on.
+    // The list selects those, so that the user sees them, and may go on with them after a cancel.
+    useActionLink((link) => {
+        if (embeddedUrl !== undefined) return false;
+        const actions = actionsOf(resource.table.toolbarActions);
+        const own = actions.filter((action) => action.resourceAction);
+        const bulk = actions.find((action) => action.name === link.action && !action.resourceAction);
+        if (bulk && link.records.length > 0) {
+            selection.selectOnly(link.records, link.versions);
+            run(linkedAction(bulk), null, selection.getSnapshot());
+            return true;
+        }
+        const action = linkedOnNone(link, own, states);
+        if (action) run(action, null);
+        return action !== undefined;
+    });
     const isRunning = (action: Action) =>
         action.resourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
     const rowsOnly: RecordActionState = {

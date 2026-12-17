@@ -95,6 +95,7 @@ const groups = [
             '/react/src/components/(brand-logo|icon|fields/grid|form/field-placeholder)\\.tsx$',
             '/react/src/components/fields/control-state\\.ts$',
             '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|separator|skeleton|tooltip)\\.tsx$',
+            '/react/src/hooks/use-snapshot\\.ts$',
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
     },

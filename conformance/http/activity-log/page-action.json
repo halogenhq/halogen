@@ -1,0 +1,61 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor purges the website's cache, an action of the settings page's header that runs on no record. The Activity page lists the run under the page, with the action's label and no changes, in The Forge alone, under which it ran.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/settings/actions/purge-cache",
+                "inertia": true,
+                "from": "/admin/forge/website/settings",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/website/settings" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin",
+                "query": { "filter[event][]": "purge-cache" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "entry": {
+                                    "kind": "action",
+                                    "event": "purge-cache",
+                                    "label": "Purge the website's cache",
+                                    "resource": "website/settings",
+                                    "changes": [],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/anvil/activity",
+                "persona": "admin",
+                "query": { "filter[event][]": "purge-cache" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

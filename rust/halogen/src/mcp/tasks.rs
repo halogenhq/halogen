@@ -7,7 +7,7 @@ use rmcp::model::{CreateTaskResult, DetailedTask, GetTaskResult, Task, TaskPaylo
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::server::Caller;
+use super::server::{Caller, answered};
 use crate::PanelUser;
 use crate::action::queued;
 use crate::ai::tools::Answer;
@@ -28,7 +28,7 @@ struct Handle {
     action: String,
 }
 
-pub(crate) fn started<U: PanelUser>(
+pub(super) fn started<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
     batch: BatchId,
@@ -51,7 +51,7 @@ pub(crate) fn started<U: PanelUser>(
 }
 
 // A run that ended reports each record's outcome, as the HTTP API's run does, from what its finish kept for them.
-pub(crate) async fn get<U: PanelUser>(
+pub(super) async fn get<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
     id: &str,
@@ -74,15 +74,14 @@ pub(crate) async fn get<U: PanelUser>(
     let detailed = match run.status {
         RunState::Cancelled => DetailedTask::new(task(TaskStatus::Cancelled), TaskPayload::Cancelled),
         RunState::Finished => {
-            let result = Answer {
+            let result = answered(&Answer {
                 about: format!("the end of the queued run of {}", handle.action),
                 value: json!({
                     "action": handle.action,
                     "records": run.records.unwrap_or_default(),
                     "jobs": counts(&batch),
                 }),
-            }
-            .into_result();
+            });
             let result = match serde_json::to_value(result) {
                 Ok(Value::Object(result)) => result,
                 _ => return Err(ErrorData::internal_error("The task's result failed.", None)),
@@ -100,7 +99,7 @@ pub(crate) async fn get<U: PanelUser>(
     Ok(GetTaskResult::new(detailed))
 }
 
-pub(crate) async fn cancel<U: PanelUser>(panel: &AnyPanel<U>, caller: &Caller<U>, id: &str) -> Result<(), ErrorData> {
+pub(super) async fn cancel<U: PanelUser>(panel: &AnyPanel<U>, caller: &Caller<U>, id: &str) -> Result<(), ErrorData> {
     let (handle, _) = find(panel, caller, id).await?;
     queue::cancel_batch(handle.batch).await.map_err(internal)
 }

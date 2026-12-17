@@ -185,10 +185,9 @@ pub(crate) fn activity_reach(user: &Path) -> TokenStream {
             resource: ::halogen::macro_support::Declared<'a, #user>,
             user: &'a #user,
             keys: &'a [::std::string::String],
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::activity_log::ActivityReach>> {
-            let _ = resource;
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::ActivityReach>> {
             ::std::boxed::Box::pin(async move {
-                use ::halogen::activity_log::{ActivityReach, key_text};
+                use ::halogen::macro_support::{ActivityReach, key_text};
                 let scope = self.current_scope();
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let parsed: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> = keys
@@ -198,8 +197,10 @@ pub(crate) fn activity_reach(user: &Path) -> TokenStream {
                 let mut reach = ::std::collections::BTreeMap::new();
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
                     let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
+                        let record = ::halogen::ErasedRecord::new(::halogen::Resource::identity(resource).slug(), &model);
                         ActivityReach::Viewable {
                             route_key: ::core::option::Option::Some(route_key_of(&model)?),
+                            pages: ::halogen::macro_support::opened_pages(resource, user, &record).await?,
                         }
                     } else {
                         ActivityReach::Hidden

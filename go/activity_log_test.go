@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -11,11 +12,14 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/pagination"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 )
@@ -109,4 +113,188 @@ func TestAPanelShowsTheHistoryThatTheHostsOwnLogKeepsToWhomItsRecordsShow(t *tes
 	editor.Get("/admin/activity?filter[event][]=updated").AssertOK().
 		AssertPropCount("records.data", 1).
 		AssertProp("records.data.0.record_key", "hanoi.png")
+}
+
+// A store that tells a record that is gone from one that the user may not see.
+type heldClippings struct {
+	editableClippings
+	held []string
+}
+
+func (c heldClippings) Exists(_ context.Context, key string) (bool, error) {
+	return slices.Contains(c.held, key), nil
+}
+
+type sweepClippings struct{}
+
+func (sweepClippings) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Sweep")
+}
+
+func (sweepClippings) Authorize(context.Context, *staffer) error { return nil }
+
+func (sweepClippings) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	return action.Success("Swept."), nil
+}
+
+func TestTheLogKeepsTheRunsOnNoRecordAndTheEntriesOfARecordThatIsGone(t *testing.T) {
+	log := &memoryLog{}
+	count := 3
+	store := heldClippings{editableClippings: editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}}, held: []string{"hanoi.png", "private.png"}}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).ActivityLog(log).ActivityLogPage(staffersOnly).
+		Resources(clippingResource(store).WithoutCreatePage().IndexHeaderActions(action.NewResourceAction(sweepClippings{}))).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(resetTally{&count}))).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "sweep-clippings", nil).AssertFound()
+	halogentest.CallAction(editor.From("/admin/tally").WithoutRedirects().Client, "/admin/tally", "reset-tally", nil).AssertFound()
+	var ran []halogen.Activity
+	for _, entry := range log.entries {
+		ran = append(ran, entry.Activity)
+	}
+	want := []halogen.Activity{
+		{Actor: "1", Panel: "/admin", Resource: "clippings", Event: "sweep-clippings"},
+		{Actor: "1", Panel: "/admin", Resource: "tally", Event: "reset-tally"},
+	}
+	if !reflect.DeepEqual(ran, want) {
+		t.Fatalf("the runs left %+v", ran)
+	}
+	// The store finds no gone.png, and says that it is gone. It holds private.png, which it doesn't find for the user.
+	for _, key := range []string{"gone.png", "private.png"} {
+		if err := log.Record(t.Context(), halogen.Activity{Actor: "1", Panel: "/admin", Resource: "clippings", RecordKey: key, Event: "deleted"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rows := editor.Get("/admin/activity").AssertOK().Prop[[]map[string]any]("records.data")
+	var shown []string
+	for _, row := range rows {
+		shown = append(shown, fmt.Sprint(row["label"], " ", row["record_key"]))
+	}
+	if want := []string{"Deleted gone.png", "Reset <nil>", "Sweep <nil>"}; !reflect.DeepEqual(shown, want) {
+		t.Errorf("the Activity page lists %q", shown)
+	}
+}
+
+// What the record's pages show of a clipping: its note, and a credit that the clipping itself doesn't hold.
+type captionData struct {
+	Note   string `json:"note"`
+	Credit string `json:"credit"`
+}
+
+// The first staffer edits; the others read.
+func editorsOnly() auth.Ability[staffer] {
+	return func(_ context.Context, user *staffer) error { return auth.Allow(user.ID == 1) }
+}
+
+// A store whose pages write over its rows, as a record page's submit does.
+type captionedClippings struct {
+	editableClippings
+	credits map[string]string
+}
+
+func TestARecordPagesSaveIsItsRecordsUpdateWhichEachReaderSeesAsItsPagesShowThem(t *testing.T) {
+	log := &memoryLog{}
+	panels := halogen.For[staffer]()
+	store := captionedClippings{editableClippings: editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png", Note: "Citadel"}}}, versions: map[string]string{}}, credits: map[string]string{}}
+	// The caption opens to everyone on Hanoi's clipping, and to the editors alone on the others.
+	caption := panels.NewRecordPage[captionData, clipping]("Caption").
+		Form(func(c *captionData) *form.Form {
+			return form.New(form.NewTextInput(&c.Note), form.NewTextInput(&c.Credit))
+		}).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*captionData, error) {
+			return &captionData{Note: c.Note, Credit: store.credits[c.Name]}, nil
+		}).
+		SubmitFunc(func(_ context.Context, _ *staffer, c *clipping, data captionData) (*halogen.Notification, error) {
+			for i := range store.rows {
+				if store.rows[i].Name == c.Name {
+					store.rows[i].Note = data.Note
+				}
+			}
+			store.credits[c.Name] = data.Credit
+			return nil, nil
+		}).
+		VisibleFor(func(c *clipping) auth.Ability[staffer] {
+			if c.Name == "hanoi.png" {
+				return staffersOnly()
+			}
+			return editorsOnly()
+		})
+	// The review shows the note to the editors alone, which keeps it from the other readers wherever it shows.
+	review := panels.NewRecordPage[captionData, clipping]("Review").
+		Form(func(c *captionData) *form.Form { return form.New(form.NewTextInput(&c.Note).VisibleFor(editorsOnly)) }).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*captionData, error) {
+			return &captionData{Note: c.Note}, nil
+		})
+	resource := clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+		RecordSubNavigation(panels.NewSubNavigation[clipping]().View().Edit().Page(caption).Page(review))
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).
+		ActivityLog(log).ActivityLogPage(staffersOnly).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+
+	for name, note := range map[string]string{"hanoi.png": "Old Quarter at dusk", "hue.png": "Citadel at noon"} {
+		editor.From("/admin/clippings/"+name+"/caption").WithoutRedirects().
+			PatchJSON("/admin/clippings/"+name+"/caption", map[string]any{"note": note, "credit": "Lan"}).AssertFound()
+	}
+	if len(log.entries) != 2 {
+		t.Fatalf("the saves left %+v", log.entries)
+	}
+	for _, entry := range log.entries {
+		var fields []string
+		for _, change := range entry.Changes {
+			fields = append(fields, change.Field)
+		}
+		if entry.Event != "updated" || entry.RecordKey == "" || !slices.Equal(fields, []string{"note", "credit"}) {
+			t.Errorf("a save left %+v with %q", entry.Activity, fields)
+		}
+	}
+
+	timeline := func(reader *webtest.Client, name string) []string {
+		entries := reader.Get("/admin/clippings/" + name).AssertOK().ReloadOnly("activity").AssertOK().Prop[[]schema.ActivityEntry]("activity.data")
+		return changedFields(entries)
+	}
+	listed := func(reader *webtest.Client, name string) []string {
+		var entries []schema.ActivityEntry
+		for _, row := range reader.Get("/admin/activity").AssertOK().Prop[[]map[string]any]("records.data") {
+			if row["record_key"] != name {
+				continue
+			}
+			data, err := json.Marshal(row["entry"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			var entry schema.ActivityEntry
+			if err := json.Unmarshal(data, &entry); err != nil {
+				t.Fatal(err)
+			}
+			entries = append(entries, entry)
+		}
+		return changedFields(entries)
+	}
+	for _, read := range []func(*webtest.Client, string) []string{timeline, listed} {
+		if fields := read(editor.Client, "hanoi.png"); !slices.Equal(fields, []string{"note", "credit"}) {
+			t.Errorf("the editor reads %q of Hanoi's save", fields)
+		}
+		if fields := read(writer.Client, "hanoi.png"); !slices.Equal(fields, []string{"credit"}) {
+			t.Errorf("a writer reads %q of Hanoi's save", fields)
+		}
+		if fields := read(writer.Client, "hue.png"); len(fields) != 0 {
+			t.Errorf("a writer reads %q of Hue's save, whose caption they may not open", fields)
+		}
+	}
+}
+
+func changedFields(entries []schema.ActivityEntry) []string {
+	var fields []string
+	for _, entry := range entries {
+		for _, change := range entry.Changes {
+			fields = append(fields, change.Field)
+		}
+	}
+
+	return fields
 }

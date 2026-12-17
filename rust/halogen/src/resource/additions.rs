@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
@@ -9,19 +10,20 @@ use serde_json::{Map, Value};
 use super::capabilities::Sealed;
 use super::writes::database_transactions;
 use super::{
-    BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
-    RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
-    ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
-    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
-    SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders,
+    ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
+    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
+    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
+    ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
-use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
 use crate::broadcast::LiveEvent;
+use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
+use crate::events::FieldChange;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
@@ -29,6 +31,7 @@ use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
+use crate::{NotificationAction, ResourcePage};
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
 /// closure that takes the resource's slug, the route keys of the page's records and the user, or
@@ -325,11 +328,11 @@ fn collect_names(items: &[schema::ActionItem], names: &mut Vec<String>) {
     }
 }
 
-fn row_ability(ability: RecordAbility) -> Option<&'static str> {
+fn row_ability(ability: RecordAbility) -> Option<schema::props::RecordAbility> {
     match ability {
-        RecordAbility::View => Some("view"),
-        RecordAbility::Update => Some("update"),
-        RecordAbility::Delete => Some("delete"),
+        RecordAbility::View => Some(schema::props::RecordAbility::View),
+        RecordAbility::Update => Some(schema::props::RecordAbility::Update),
+        RecordAbility::Delete => Some(schema::props::RecordAbility::Delete),
         RecordAbility::Restore | RecordAbility::ForceDelete => None,
     }
 }
@@ -394,20 +397,22 @@ impl<U: Send + Sync + 'static> Added<U> {
         key: &str,
         ability: RecordAbility,
         locked: bool,
-    ) -> laravel::Result<Access> {
+    ) -> laravel::Result<(ErasedRecord<'static>, Access)> {
         let authorization = self.inner.authorization();
         let record = if locked {
             authorization.locked_record(user, key).await?
         } else {
             authorization.record(user, key).await?
         };
-        authorization.access(user, &record, ability).await
+        let access = authorization.access(user, &record, ability).await?;
+        Ok((record, access))
     }
 
+    // Runs `run` on the record whose route key is `key`, which dispatches the run's event when it answers that it ran.
     async fn on_record<T, F, Fut>(
         &self,
         user: &U,
-        key: &str,
+        (key, action, is_bulk): (&str, &str, bool),
         ability: RecordAbility,
         transactions: bool,
         run: F,
@@ -415,16 +420,32 @@ impl<U: Send + Sync + 'static> Added<U> {
     where
         T: Send,
         F: FnOnce(laravel::Result<Access>) -> Fut + Send,
-        Fut: Future<Output = laravel::Result<Option<T>>> + Send,
+        Fut: Future<Output = laravel::Result<Option<(T, bool)>>> + Send,
     {
+        let ran = async |locked| {
+            let (record, access) = match self.record_access(user, key, ability, locked).await {
+                Ok((record, access)) => (Some(record), Ok(access)),
+                Err(error) => (None, Err(error)),
+            };
+            let Some((result, ran)) = run(access).await? else {
+                return Ok(None);
+            };
+            if let (Some(record), true) = (&record, ran) {
+                self.inner
+                    .actions()
+                    .ran_without_changes(user, action, Some(record), is_bulk)
+                    .await?;
+            }
+            Ok(Some(result))
+        };
         if !transactions {
-            return run(self.record_access(user, key, ability, false).await).await;
+            return ran(false).await;
         }
         let mut result = None;
         self.inner
-            .identity()
+            .actions()
             .transaction(Box::pin(async {
-                result = run(self.record_access(user, key, ability, true).await).await?;
+                result = ran(true).await?;
                 Ok(())
             }))
             .await?;
@@ -434,18 +455,25 @@ impl<U: Send + Sync + 'static> Added<U> {
     async fn run_bulk_on(
         &self,
         user: &U,
-        key: &str,
+        (key, action): (&str, &str),
         ability: RecordAbility,
         transactions: bool,
         prepared: &dyn PreparedBulk<U>,
     ) -> laravel::Result<Option<bool>> {
         let identity = self.inner.identity();
-        self.on_record(user, key, ability, transactions, move |access| async move {
-            if !access.is_ok_and(|access| access.allowed()) {
-                return Ok(None);
-            }
-            Ok(Some(prepared.handle(user, identity, key).await?))
-        })
+        self.on_record(
+            user,
+            (key, action, true),
+            ability,
+            transactions,
+            move |access| async move {
+                if !access.is_ok_and(|access| access.allowed()) {
+                    return Ok(None);
+                }
+                let ran = prepared.handle(user, identity, key).await?;
+                Ok(Some((ran, ran)))
+            },
+        )
         .await
     }
 
@@ -494,7 +522,10 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     fn identity(&self) -> &dyn ResourceIdentity<U> {
         self.inner.identity()
     }
+}
 
+#[warn(clippy::missing_trait_methods)]
+impl<U: Send + Sync + 'static> ResourceCapabilities<U> for Added<U> {
     fn navigation(&self) -> &dyn ResourceNavigation<U> {
         self.inner.navigation()
     }
@@ -544,7 +575,7 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     }
 
     #[cfg(feature = "dev-mcp")]
-    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<U>> {
+    fn development(&self) -> Option<&dyn crate::resource::ResourceDevelopment<U>> {
         self.inner.development()
     }
 
@@ -559,6 +590,30 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
+    fn problems(&self) -> &[String] {
+        self.inner.schema().problems()
+    }
+
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
+        self.inner.schema().doctor()
+    }
+
+    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().relationships()
+    }
+
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().entry_relations()
+    }
+
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.inner.schema().foreign_keys()
+    }
+
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().related_links()
+    }
+
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         self.inner.schema().attribute_schema(name)
     }
@@ -781,6 +836,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
+    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        self.inner.reads().route_key_of(user, key)
+    }
+
     fn index<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -795,7 +854,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
                         let (Placement::Record(ability) | Placement::Bulk(ability)) = action.placement else {
                             continue;
                         };
-                        let allowed = row_ability(ability).is_some_and(|name| abilities.contains(&name));
+                        let allowed = row_ability(ability).is_some_and(|ability| abilities.contains(&ability));
                         if matches!(action.placement, Placement::Bulk(_)) {
                             if allowed && action.page_state(Access::allow()).is_some() {
                                 index
@@ -1006,6 +1065,14 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
+        self.inner.actions().transaction(write)
+    }
+
+    fn has_transactions(&self) -> bool {
+        self.inner.actions().has_transactions()
+    }
+
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -1028,14 +1095,40 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let transactions = !added.action.leaves_transactions() && database_transactions::<U>(None).await;
             let identity = self.inner.identity();
             let ran = self
-                .on_record(user, key, ability, transactions, move |access| async move {
-                    added.authorize(access?)?;
-                    added.require_confirmation(Some((identity.slug(), key))).await?;
-                    Ok(Some(added.run(user, identity, Some(key), input).await?))
-                })
+                .on_record(
+                    user,
+                    (key, added.name(), false),
+                    ability,
+                    transactions,
+                    move |access| async move {
+                        added.authorize(access?)?;
+                        added.require_confirmation(Some((identity.slug(), key))).await?;
+                        Ok(Some((added.run(user, identity, Some(key), input).await?, true)))
+                    },
+                )
                 .await?;
             ran.ok_or_else(|| laravel::abort(403))
         })
+    }
+
+    fn ran_without_changes<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()> {
+        self.inner.actions().ran_without_changes(user, action, record, is_bulk)
+    }
+
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()> {
+        self.inner.actions().record_page_saved(user, before, after, page)
     }
 
     fn run_record_less_action<'a>(
@@ -1050,7 +1143,12 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         Box::pin(async move {
             added.authorize(self.header_access(user, added).await?)?;
             added.require_confirmation(None).await?;
-            added.run(user, self.inner.identity(), None, input).await
+            let result = added.run(user, self.inner.identity(), None, input).await?;
+            self.inner
+                .actions()
+                .ran_without_changes(user, added.name(), None, false)
+                .await?;
+            Ok(result)
         })
     }
 
@@ -1062,6 +1160,10 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         input: Option<Map<String, Value>>,
     ) -> BoxFuture<'a, schema::ActionModal> {
         self.inner.actions().action_modal(user, key, action, input)
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        self.inner.actions().action_page(on, action)
     }
 
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
@@ -1076,7 +1178,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         Box::pin(async move {
             let access = match (on, added.placement) {
                 (RunsOn::Record(key), Placement::Record(ability) | Placement::RecordHeader(ability)) => {
-                    self.record_access(user, key, ability, false).await?
+                    self.record_access(user, key, ability, false).await?.1
                 }
                 (RunsOn::NoRecord, _) => self.header_access(user, added).await?,
                 _ => Access::from(self.inner.authorization().can_view_any(Some(user)).await?),
@@ -1117,17 +1219,19 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             if !added.is_atomic() {
                 let transactions = !added.action.leaves_transactions() && database_transactions::<U>(None).await;
                 for key in keys {
-                    let ran = self.run_bulk_on(user, key, ability, transactions, prepared).await;
+                    let ran = self
+                        .run_bulk_on(user, (key, added.name()), ability, transactions, prepared)
+                        .await;
                     counts(&mut outcome, key, ran);
                 }
                 return Ok(outcome);
             }
-            let identity = self.inner.identity();
-            if !identity.has_transactions() {
+            let actions = self.inner.actions();
+            if !actions.has_transactions() {
                 return Err(laravel::Error::msg(format!(
                     "the resource `{}` can't run the atomic bulk action `{}`: a store has no transaction to write \
                      every record or none in",
-                    identity.slug(),
+                    self.inner.identity().slug(),
                     added.name(),
                 )));
             }
@@ -1141,10 +1245,13 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             // `Skip` rolls back its record alone, and any other error the whole run. The run promises
             // that, so it takes its transaction even where the panel's writes run without one.
             let mut failed = None;
-            let ran = identity
+            let ran = actions
                 .transaction(Box::pin(async {
                     for key in keys {
-                        match self.run_bulk_on(user, key, ability, true, prepared).await {
+                        match self
+                            .run_bulk_on(user, (key, added.name()), ability, true, prepared)
+                            .await
+                        {
                             Err(error) if !error.is::<Skip>() => {
                                 failed = Some(key.as_str());
                                 return Err(error);

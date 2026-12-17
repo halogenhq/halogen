@@ -535,14 +535,14 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     }
     for resource in &panel.resources {
         let owner = format!("the `{}` resource", resource.identity().slug());
-        problems.extend(unlinked(panel, &owner, resource.identity().related_links()));
+        problems.extend(unlinked(panel, &owner, resource.schema().related_links()));
         for lens in resource.navigation().lenses() {
             if let Some(shown) = resource.lens(lens.name()) {
-                problems.extend(unlinked(panel, &lens.owner(&owner), shown.identity().related_links()));
+                problems.extend(unlinked(panel, &lens.owner(&owner), shown.schema().related_links()));
             }
         }
         for (field, model) in resource
-            .identity()
+            .schema()
             .relationships()
             .into_iter()
             .chain(morph_models(&**resource))

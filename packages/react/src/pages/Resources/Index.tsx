@@ -7,6 +7,7 @@ import {
     type ResourcesIndexProps,
     type WithOnceProps,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import {
@@ -20,7 +21,6 @@ import {
 import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
@@ -256,6 +256,7 @@ const PageActions = memo(function PageActions({
             resource={resource}
             actions={headerActions}
             states={actionStates}
+            deepLinks
             primary={
                 canCreate &&
                 (simple ? (

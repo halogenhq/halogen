@@ -344,7 +344,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     /// The form of the action's modal, once it checks that the action is offered to `user`, as
     /// [`authorize`](Self::authorize) does. An action without one is a `404`.
-    pub async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
+    pub(crate) async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
         self.authorize(user).await?;
         self.form().ok_or_else(|| laravel::abort(404))
     }

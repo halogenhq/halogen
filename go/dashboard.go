@@ -604,33 +604,12 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 	if !ok || action.Kind != bind.ActionPage {
 		return web.Abort(http.StatusNotFound)
 	}
-	pg := &resourcePages{panel: panel}
-	if err := pg.offers(r, action, nil); err != nil {
-		return web.Fail(err)
-	}
-	if answer := pg.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := pg.throttle(r, action.RateLimit, "dashboards/"+d.slug+"|"+action.Schema.Name); err != nil {
-		return web.Fail(err)
-	}
-	input, err := action.Prepare(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	input, stored, err := storeActionFiles(r, files.PageActionTarget(d.slug, r.PathValue("action")), action, input)
-	if err != nil {
-		return web.Fail(err)
-	}
-	// The action may write the stored files before it fails.
-	stored.Hold(r)
-	result, err := action.Handle(r, nil, input)
-	stored.Settle(r, err)
-	if err != nil {
-		return pg.actionFailed(r, err)
-	}
 
-	return panel.respond(r, result)
+	place := onPage(strings.TrimPrefix(d.path(), "/"), action, r.PathValue("action"))
+	place.scope, place.target = "dashboards/"+d.slug+"|"+action.Schema.Name, files.PageActionTarget(d.slug, r.PathValue("action"))
+	place.transacts = false
+
+	return (&resourcePages{panel: panel}).answerAlone(r, action, place)
 }
 
 func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {

@@ -14,7 +14,6 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/internal/mcpwire"
 )
 
 type runArguments struct {
@@ -75,13 +74,13 @@ func confirmsRun(action *bind.Action) bool {
 
 // actionsOf are the actions that the resource's access opens and that the caller's scopes and its policy let through.
 // Each one's own Authorize runs with it.
-func (s *mcpServer) actionsOf(r *web.Request, res *resource) ([]reachedAction, error) {
-	e := exposed{panel: s.panel, resource: res, at: bind.InterfaceAI}
+func (b *toolbox) actionsOf(r *web.Request, res *resource) ([]reachedAction, error) {
+	e := exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}
 	opened := e.exposure()
 	var reached []reachedAction
 	find := func(kind bind.OperationKind, refs []bind.ActionRef, targets ...runTarget) error {
 		for _, ref := range refs {
-			open, err := s.can(r, res, kind, ref.Name)
+			open, err := b.can(r, res, kind, ref.Name)
 			if err != nil {
 				return err
 			}
@@ -106,13 +105,13 @@ func (s *mcpServer) actionsOf(r *web.Request, res *resource) ([]reachedAction, e
 
 // panelActions are the panel's actions that the server opens and that the user may run, which the scope of every
 // resource's actions covers.
-func (s *mcpServer) panelActions(r *web.Request) ([]panelRun, error) {
-	if !s.caller.grant.Allows(ai.ScopeActions, "") {
+func (b *toolbox) panelActions(r *web.Request) ([]panelRun, error) {
+	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return nil, nil
 	}
 	var opened []panelRun
-	for _, ref := range s.panel.ai.mcp.Actions {
-		run, ok := s.panel.panelRun(ref.Name)
+	for _, ref := range b.actions {
+		run, ok := b.panel.panelRun(ref.Name)
 		if !ok {
 			continue
 		}
@@ -128,7 +127,7 @@ func (s *mcpServer) panelActions(r *web.Request) ([]panelRun, error) {
 
 // runOf is what the arguments ask an action of a resource to run on. One key is a record action's record, and a bulk
 // action's selection of one.
-func (s *mcpServer) runOf(slug string, asked runArguments) (programRun, error) {
+func (b *toolbox) runOf(slug string, asked runArguments) (programRun, error) {
 	keys := keyTexts(asked.Keys)
 	versions := sentVersions{sent: true, of: func(key string) (string, bool) { return keyIn(asked.Versions[key]) }}
 	switch {
@@ -139,7 +138,7 @@ func (s *mcpServer) runOf(slug string, asked runArguments) (programRun, error) {
 		return programRun{target: runsOnRecords, selection: selection, versions: versions}, err
 	case len(keys) == 0:
 		return programRun{target: runsOnResource}, nil
-	case len(keys) == 1 && s.runsOnOne(slug, asked.Action):
+	case len(keys) == 1 && b.runsOnOne(slug, asked.Action):
 		version, sent := keyIn(asked.Version)
 		return programRun{target: runsOnRecord, key: keys[0], versions: sentVersions{sent: sent, of: func(string) (string, bool) { return version, sent }}}, nil
 	}
@@ -147,12 +146,12 @@ func (s *mcpServer) runOf(slug string, asked runArguments) (programRun, error) {
 	return programRun{target: runsOnRecords, selection: programSelection{keys: keys}, versions: versions}, nil
 }
 
-func (s *mcpServer) runsOnOne(slug, name string) bool {
+func (b *toolbox) runsOnOne(slug, name string) bool {
 	named := func(refs []bind.ActionRef) bool {
 		return slices.ContainsFunc(refs, func(ref bind.ActionRef) bool { return ref.Name == name })
 	}
 
-	return slices.ContainsFunc(s.panel.resources, func(res *resource) bool {
+	return slices.ContainsFunc(b.panel.resources, func(res *resource) bool {
 		opened := res.exposures[bind.InterfaceAI]
 		return res.labels.Slug == slug && (named(opened.Actions) || !named(opened.BulkActions))
 	})
@@ -185,65 +184,63 @@ func runRefused(target runTarget, err error) error {
 	return refusesWhole("input", &web.InputError{Fields: named})
 }
 
-func (s *mcpServer) runAction(r *web.Request, asked runArguments, call mcpwire.Call) (mcpwire.Result, error) {
+func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approval) (toolReply, error) {
 	if asked.Resource == nil {
-		return s.runPanelAction(r, asked, call)
+		return b.runPanelAction(r, asked, approved)
 	}
 	slug := *asked.Resource
-	run, err := s.runOf(slug, asked)
+	run, err := b.runOf(slug, asked)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	kind := bind.OperationAction
 	if run.target == runsOnRecords {
 		kind = bind.OperationBulkAction
 	}
-	e, err := s.target(r, slug, asked.Parent, kind, asked.Action)
+	e, err := b.target(r, slug, asked.Parent, kind, asked.Action)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	r = e.within(r)
 	action, err := e.action(asked.Action, run.target)
 	if err != nil {
-		return mcpwire.Result{}, unknownAction(slug, asked.Action, run.target)
+		return toolReply{}, unknownAction(slug, asked.Action, run.target)
 	}
 	confirmed := !confirmsRun(action)
 	if !confirmed {
-		if confirmed, err = s.confirmed(r, call); err != nil {
-			return mcpwire.Result{}, err
+		if confirmed, err = approved(r); err != nil {
+			return toolReply{}, err
 		}
 	}
 	var title string
 	if run.target == runsOnRecord {
-		if title, err = s.readTitle(r, e, run.key); err != nil {
-			return mcpwire.Result{}, err
+		if title, err = b.readTitle(r, e, run.key); err != nil {
+			return toolReply{}, err
 		}
 	}
 	input, err := json.Marshal(asked.Input)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	run.asks = !confirmed
 	ready, err := e.ready(r, action, run, input)
 	if err != nil {
-		return mcpwire.Result{}, runRefused(run.target, err)
+		return toolReply{}, runRefused(run.target, err)
 	}
 	if !confirmed {
-		message, err := s.runQuestion(r, e, action, run.target, ready.keys)
+		message, err := b.runQuestion(r, e, action, run.target, ready.keys)
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
-		page := ""
-		if run.target == runsOnRecord && e.opensModal(action.Schema.Name) {
-			if page, err = e.actionURL(r, action.Schema.Name, run.key); err != nil {
-				return mcpwire.Result{}, err
-			}
+		page, err := e.runPage(r, action, run, ready.keys)
+		if err != nil {
+			return toolReply{}, err
 		}
-		return s.ask(r, call, message, page)
+		return toolReply{proposal: &proposal{message, page}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
-		return mcpwire.Result{}, runRefused(run.target, err)
+		return toolReply{}, runRefused(run.target, err)
 	}
 	if run.target == runsOnRecord {
 		for i := range ran.outcomes {
@@ -251,50 +248,54 @@ func (s *mcpServer) runAction(r *web.Request, asked runArguments, call mcpwire.C
 		}
 	}
 
-	return s.ranAnswer(r, call, &slug, asked.Action, ran)
+	return ranReply(&slug, asked.Action, ran)
 }
 
-func (s *mcpServer) runPanelAction(r *web.Request, asked runArguments, call mcpwire.Call) (mcpwire.Result, error) {
+func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved approval) (toolReply, error) {
 	_, sendsVersion := keyIn(asked.Version)
 	if asked.Parent != nil || len(asked.Keys) > 0 || asked.Selection != nil || sendsVersion || len(asked.Versions) > 0 {
-		return mcpwire.Result{}, invalidArguments("An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or versions.")
+		return toolReply{}, invalidArguments("An action of the admin panel runs on no record: send it without `parent`, `keys`, `selection` or versions.")
 	}
-	opens := slices.ContainsFunc(s.panel.ai.mcp.Actions, func(ref bind.ActionRef) bool { return ref.Name == asked.Action })
-	opened, ok := s.panel.panelRun(asked.Action)
+	opens := slices.ContainsFunc(b.actions, func(ref bind.ActionRef) bool { return ref.Name == asked.Action })
+	opened, ok := b.panel.panelRun(asked.Action)
 	if !opens || !ok {
-		return mcpwire.Result{}, newToolError("not_found", "No action `%s` of the admin panel is open to you: describe-resources lists those that are.", asked.Action)
+		return toolReply{}, newToolError("not_found", "No action `%s` of the admin panel is open to you: describe-resources lists those that are.", asked.Action)
 	}
-	if !s.caller.grant.Allows(ai.ScopeActions, "") {
-		return mcpwire.Result{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
+	if !b.caller.grant.Allows(ai.ScopeActions, "") {
+		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
 	}
 	confirmed := !confirmsRun(opened.action)
 	if !confirmed {
 		var err error
-		if confirmed, err = s.confirmed(r, call); err != nil {
-			return mcpwire.Result{}, err
+		if confirmed, err = approved(r); err != nil {
+			return toolReply{}, err
 		}
 	}
 	input, err := json.Marshal(asked.Input)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	ready, err := opened.ready(r, input, !confirmed)
 	if err != nil {
-		return mcpwire.Result{}, runRefused(runsOnResource, err)
+		return toolReply{}, runRefused(runsOnResource, err)
 	}
 	if !confirmed {
-		return s.ask(r, call, s.panel.trans(r, "ai.proposals.run", map[string]string{"action": s.panel.actionLabel(r, opened.action)}), "")
+		page, err := opened.actionPage(r)
+		if err != nil {
+			return toolReply{}, err
+		}
+		return toolReply{proposal: &proposal{b.panel.trans(r, "ai.proposals.run", map[string]string{"action": b.panel.actionLabel(r, opened.action)}), page}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
-		return mcpwire.Result{}, runRefused(runsOnResource, err)
+		return toolReply{}, runRefused(runsOnResource, err)
 	}
 
-	return s.ranAnswer(r, call, nil, asked.Action, ran)
+	return ranReply(nil, asked.Action, ran)
 }
 
 // readTitle is the title of a record that the caller may read, which an action's run on it asks for.
-func (s *mcpServer) readTitle(r *web.Request, e exposed, key string) (string, error) {
+func (b *toolbox) readTitle(r *web.Request, e exposed, key string) (string, error) {
 	record, err := e.resource.find(r, key)
 	if err != nil {
 		return "", err
@@ -309,14 +310,14 @@ func (s *mcpServer) readTitle(r *web.Request, e exposed, key string) (string, er
 // The records that a question names, up to so many.
 const namedRecords = 3
 
-func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, target runTarget, keys []string) (string, error) {
-	p, label := s.panel, s.panel.actionLabel(r, action)
+func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, target runTarget, keys []string) (string, error) {
+	p, label := b.panel, b.panel.actionLabel(r, action)
 	if target == runsOnResource || len(keys) == 0 {
 		return p.trans(r, "ai.proposals.run", map[string]string{"action": label}), nil
 	}
 	var named []string
 	for _, key := range keys[:min(len(keys), namedRecords)] {
-		title, err := s.readTitle(r, e, key)
+		title, err := b.readTitle(r, e, key)
 		if err != nil {
 			return "", err
 		}
@@ -335,24 +336,11 @@ func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, 
 	}), nil
 }
 
-// opensModal is whether the action asks or shows something in a modal over the list, which a link opens.
-func (e exposed) opensModal(name string) bool {
-	action, ok := e.rowAction(func(action *bind.Action) bool { return action.Schema.Name == name })
-	if !ok {
-		return false
-	}
-	modal := action.Schema
-
-	return modal.RequiresConfirmation || len(modal.Schema) > 0 || modal.ModalContent != nil || len(modal.ExtraFooterActions) > 0
-}
-
-func (s *mcpServer) ranAnswer(r *web.Request, call mcpwire.Call, slug *string, name string, ran ranAction) (mcpwire.Result, error) {
+func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {
 	if ran.batch != "" {
-		if call.TakesTasks {
-			task, err := s.startedTask(r, ran)
-			return mcpwire.Result{Task: task}, err
-		}
-		return answered(fmt.Sprintf("the queued run of `%s`", name), queuedOutput{Resource: slug, Action: name, Queued: true, Run: ran.batch, Label: ran.label, Records: ran.records})
+		reply, err := answered(fmt.Sprintf("the queued run of `%s`", name), queuedOutput{Resource: slug, Action: name, Queued: true, Run: ran.batch, Label: ran.label, Records: ran.records})
+		reply.queued = &ran
+		return reply, err
 	}
 	answer := ranOutput{Resource: slug, Action: name}
 	outcomes, err := json.Marshal(ran.outcomes)
@@ -366,7 +354,7 @@ func (s *mcpServer) ranAnswer(r *web.Request, call mcpwire.Call, slug *string, n
 		answer.Data, err = truncated(ran.data)
 	}
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 
 	return answered(fmt.Sprintf("what the action `%s` did", name), answer)

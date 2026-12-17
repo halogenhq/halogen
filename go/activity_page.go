@@ -46,8 +46,9 @@ type activityRow struct {
 type activityListing struct {
 	panel       *panel
 	resources   map[string]*resource
-	pages       map[string]*schemaPage
 	projections map[string]*activityProjection
+	// The labels of the panel's own actions.
+	actions map[string]string
 }
 
 func (p *panel) activityRoute(route *routing.Router) {
@@ -101,7 +102,7 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	if err != nil {
 		return nil, bind.Table{}, err
 	}
-	listing := &activityListing{panel: p, resources: map[string]*resource{}, pages: map[string]*schemaPage{}, projections: map[string]*activityProjection{}}
+	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
 	var people, resources, kinds []schema.SelectOption
 	for _, user := range actors {
@@ -114,6 +115,13 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	slices.SortFunc(people, func(a, b schema.SelectOption) int { return strings.Compare(a.Value, b.Value) })
 	for _, event := range activityEvents {
 		kinds = append(kinds, schema.SelectOption{Value: event, Label: tr("event." + event)})
+	}
+	ran := func(actions map[string]string) {
+		for _, name := range slices.Sorted(maps.Keys(actions)) {
+			if !slices.ContainsFunc(kinds, func(option schema.SelectOption) bool { return option.Value == name }) {
+				kinds = append(kinds, schema.SelectOption{Value: name, Label: actions[name]})
+			}
+		}
 	}
 	for _, logged := range p.resources {
 		if !logged.hasActivityLog() {
@@ -131,28 +139,26 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 		labels := logged.Labels()
 		listing.resources[labels.Slug], listing.projections[labels.Slug] = logged, pr
 		resources = append(resources, schema.SelectOption{Value: labels.Slug, Label: labels.In(ctx).NavigationLabel})
-		for _, name := range slices.Sorted(maps.Keys(pr.actions)) {
-			if !slices.ContainsFunc(kinds, func(option schema.SelectOption) bool { return option.Value == name }) {
-				kinds = append(kinds, schema.SelectOption{Value: name, Label: pr.actions[name]})
-			}
-		}
+		ran(pr.actions)
 	}
-	for _, saved := range p.pages {
-		if saved.submit == nil || saved.unlogged {
-			continue
-		}
-		if allowed, err := isAllowed(saved.allows(ctx)); err != nil {
+	for _, page := range p.loggedPages() {
+		if allowed, err := isAllowed(page.allows(ctx)); err != nil {
 			return nil, bind.Table{}, err
 		} else if !allowed {
 			continue
 		}
-		pr, err := saved.activityProjection(ctx)
+		pr, err := page.projection(ctx)
 		if err != nil {
 			return nil, bind.Table{}, err
 		}
-		listing.pages[saved.path()], listing.projections[saved.path()] = saved, pr
-		resources = append(resources, schema.SelectOption{Value: saved.path(), Label: pr.label})
+		listing.projections[page.path] = pr
+		resources = append(resources, schema.SelectOption{Value: page.path, Label: pr.label})
+		ran(pr.actions)
 	}
+	if listing.actions, err = p.ownActionLabels(ctx); err != nil {
+		return nil, bind.Table{}, err
+	}
+	ran(listing.actions)
 	probe, row := bind.NewProbe[activityRow]()
 	var filters []table.Filter
 	if len(people) > 0 {
@@ -220,26 +226,27 @@ read:
 			return schema.Records{}, nil, err
 		}
 		for _, stored := range chunk {
-			var pr *activityProjection
+			pr, listed := l.projections[stored.Resource]
+			elsewhere := tenant != "" && stored.Tenant != tenant
 			var link *string
-			if stored.Event == pageSaved {
-				saved, known := l.pages[stored.Resource]
-				// The page may hold its tenant's own settings.
-				if !known || tenant != "" && stored.Tenant != tenant {
-					continue
-				}
-				pr = l.projections[stored.Resource]
-				// The profile page shows its viewer their own account alone.
-				if saved == l.panel.profile && stored.Actor != auth.ID(r) {
-					stored.Changes = nil
-				}
-			} else if stored.RecordKey != "" {
+			switch {
+			case stored.RecordKey != "":
 				record, visible := reached[stored.Resource][stored.RecordKey]
-				if !visible || record.Gone && tenant != "" && stored.Tenant != tenant {
+				if !visible || record.Gone && elsewhere {
 					continue
 				}
 				link = record.URL
-				pr = l.projections[stored.Resource]
+			case stored.Resource != "":
+				if !listed || elsewhere {
+					continue
+				}
+				// The profile page shows its viewer their own account alone.
+				if stored.Event == pageSaved && l.panel.isProfile(stored.Resource) && stored.Actor != auth.ID(r) {
+					stored.Changes = nil
+				}
+			// A login belongs to no tenant.
+			case stored.Tenant != "" && elsewhere:
+				continue
 			}
 			if skip > 0 {
 				skip--
@@ -251,7 +258,13 @@ read:
 				rows = append(rows, nil)
 				break read
 			}
-			row, err := l.row(r, stored, pr, link)
+			var opens openPages
+			if held := reached[stored.Resource][stored.RecordKey].record; held != nil {
+				if opens, err = l.resources[stored.Resource].openPages(r, held); err != nil {
+					return schema.Records{}, nil, err
+				}
+			}
+			row, err := l.row(r, stored, pr, link, opens)
 			if err != nil {
 				return schema.Records{}, nil, err
 			}
@@ -293,10 +306,13 @@ func (l *activityListing) reach(ctx context.Context, chunk []storedActivity) (ma
 	return reached, nil
 }
 
-func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *activityProjection, link *string) (schema.ResourceRecord, error) {
-	entry, err := l.panel.activityEntry(ctx, stored, pr)
+func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *activityProjection, link *string, opens openPages) (schema.ResourceRecord, error) {
+	entry, err := l.panel.activityEntry(ctx, stored, pr, opens)
 	if err != nil {
 		return nil, err
+	}
+	if label, ok := l.actions[stored.Event]; ok && stored.Resource == "" {
+		entry.Label = label
 	}
 	entry.RecordURL = link
 	row := activityRow{
@@ -337,6 +353,8 @@ func (p *panel) actorName(ctx context.Context, entry schema.ActivityEntry) strin
 type reachedRecord struct {
 	URL  *string
 	Gone bool
+	// The record, which the reader's View of it holds, and nil when it is gone.
+	record any
 }
 
 // Only a deleted record falls back to the tenant recorded at write time.
@@ -387,7 +405,7 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 	return reached, nil
 }
 
-// A record that the store doesn't find may be outside the user's reach as well as gone, so its entries stay hidden.
+// A record that the store doesn't find may be outside the user's reach as well as gone, which only a StoreExister tells.
 func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]reachedRecord, error) {
 	reached := map[string]reachedRecord{}
 	if r.records.find == nil {
@@ -398,11 +416,21 @@ func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]r
 		if err != nil {
 			return nil, err
 		}
-		if record == nil {
+		if record != nil {
+			if err := r.reach(ctx, reached, key, record); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		if err := r.reach(ctx, reached, key, record); err != nil {
+		if r.records.exists == nil {
+			continue
+		}
+		exists, err := r.records.exists(ctx, key)
+		if err != nil {
 			return nil, err
+		}
+		if !exists {
+			reached[key] = reachedRecord{Gone: true}
 		}
 	}
 
@@ -416,11 +444,11 @@ func (r *resource) reach(ctx context.Context, reached map[string]reachedRecord, 
 		return err
 	}
 	if r.nested != nil || r.simple || r.withoutView {
-		reached[key] = reachedRecord{}
+		reached[key] = reachedRecord{record: record}
 		return nil
 	}
 	location, err := r.viewURL(ctx, record)
-	reached[key] = reachedRecord{URL: &location}
+	reached[key] = reachedRecord{URL: &location, record: record}
 
 	return err
 }

@@ -126,7 +126,7 @@ pub const MAX_FILTER_DEPTH: usize = 16;
 /// `filter[name][]=value` a list, and `filter[name][key]=value` the values of the filter's fields by
 /// key, as a custom filter's form and a query builder's rules send them. A field's value may be a
 /// list or hold fields of its own, as in `filter[builder][0][value][]=draft`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterValue {
     /// One value, from `filter[name]=value`.

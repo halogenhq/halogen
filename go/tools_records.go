@@ -21,7 +21,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -75,32 +74,28 @@ func (a listArguments) query() url.Values {
 	return asked
 }
 
-func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.Call) (mcpwire.Result, error) {
-	e, err := s.target(r, asked.Resource, asked.Parent, bind.OperationList, "")
+func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, error) {
+	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationList, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	query := asked.query()
 	if asked.Cursor != nil {
 		if len(query) > 0 {
-			return mcpwire.Result{}, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
+			return toolReply{}, invalidAt("cursor", "A cursor reads on the list it came from: send it alone.")
 		}
-		if query, err = s.readCursor(r, e, *asked.Cursor); err != nil {
-			return mcpwire.Result{}, err
+		if query, err = b.readCursor(r, e, *asked.Cursor); err != nil {
+			return toolReply{}, err
 		}
 	}
 	reads := maps.Clone(query)
 	if asked.Summaries {
 		reads.Set("summaries", "true")
 	}
-	request, err := programRequest(r.Context(), r, http.MethodGet, nil, reads)
-	if err != nil {
-		return mcpwire.Result{}, err
-	}
-	request = e.within(request)
+	request := e.within(listRequest(r, reads))
 	listed, err := e.list(request)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	answer := listOutput{Resource: asked.Resource, Records: []listedRecord{}, Summaries: listed.page.Summaries}
 	if listed.page.Groups != nil {
@@ -108,33 +103,33 @@ func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.C
 	}
 	list, _ := e.listFor(reads)
 	if err := answer.page(listed.page.Page, list.resource.list.CountLimit); err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	following, ok, err := followingPage(listed.page.Page, query)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	if ok {
-		cursor, err := s.cursor(r, e, following)
+		cursor, err := b.cursor(r, e, following)
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		answer.Next = &cursor
 	}
 	declared, err := list.resource.declaredFor(request)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	labels, err := labelsIn(declared.Table.Columns, "labels")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	for _, row := range listed.rows {
 		key, _ := textIn(row[e.resource.routeKey])
 		title := e.rowTitle(row)
 		attributes, err := labels.attributes(e.shaped(row))
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		answer.Records = append(answer.Records, listedRecord{Key: key, Title: title, Attributes: attributes})
 	}
@@ -191,16 +186,16 @@ type listCursor struct {
 	Expires   time.Time `json:"expires"`
 }
 
-func (s *mcpServer) cursor(r *web.Request, e exposed, query url.Values) (string, error) {
+func (b *toolbox) cursor(r *web.Request, e exposed, query url.Values) (string, error) {
 	return crypt.Encrypt(r, listCursor{
-		Workplace: originOf(r, s.panel, "").workplace(), User: auth.ID(r), Resource: e.resource.labels.Slug,
+		Workplace: originOf(r, b.panel, "").workplace(), User: auth.ID(r), Resource: e.resource.labels.Slug,
 		Query: query.Encode(), Expires: date.Now(r).Add(cursorLifetime),
 	})
 }
 
-func (s *mcpServer) readCursor(r *web.Request, e exposed, sealed string) (url.Values, error) {
+func (b *toolbox) readCursor(r *web.Request, e exposed, sealed string) (url.Values, error) {
 	cursor, err := crypt.Decrypt[listCursor](r, sealed)
-	if err != nil || cursor.Workplace != originOf(r, s.panel, "").workplace() || cursor.User != auth.ID(r) ||
+	if err != nil || cursor.Workplace != originOf(r, b.panel, "").workplace() || cursor.User != auth.ID(r) ||
 		cursor.Resource != e.resource.labels.Slug || !cursor.Expires.After(date.Now(r)) {
 		return nil, newToolError("expired_cursor", "The cursor has expired or belongs to another list: list the records again.")
 	}
@@ -357,45 +352,45 @@ type relatedRecord struct {
 	Key      string `json:"key"`
 }
 
-func (s *mcpServer) getRecord(r *web.Request, asked getArguments, _ mcpwire.Call) (mcpwire.Result, error) {
-	e, err := s.target(r, asked.Resource, asked.Parent, bind.OperationRead, "")
+func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, error) {
+	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationRead, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	read, err := e.read(r, string(asked.Key))
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	labels, err := labelsIn(read.shown.Form.Components, "options")
 	if infolist := read.shown.Infolist; infolist != nil {
 		labels, err = labelsIn(infolist, "labels")
 	}
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	about := fmt.Sprintf("the record `%s` of `%s`", read.key, asked.Resource)
 	if asked.Field != nil {
 		value, ok := read.attributes[*asked.Field]
 		if !ok {
-			return mcpwire.Result{}, newToolError("invalid", "The record has no attribute `%s` that you may read: get-record without `field` lists them.", *asked.Field)
+			return toolReply{}, newToolError("invalid", "The record has no attribute `%s` that you may read: get-record without `field` lists them.", *asked.Field)
 		}
 		if value, err = labels.value(*asked.Field, value); err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		return answered(about, fieldOutput{Resource: asked.Resource, Key: read.key, Field: *asked.Field, Value: value})
 	}
 	answer := recordOutput{Resource: asked.Resource, Key: read.key}
 	if answer.Attributes, err = labels.attributes(read.attributes); err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	if !e.resource.withoutVersionCheck {
 		answer.Version = &read.version
 	}
 	if answer.Title, err = e.title(read.record); err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	if answer.Related, err = s.related(r, e, read.record); err != nil {
-		return mcpwire.Result{}, err
+	if answer.Related, err = b.related(r, e, read.record); err != nil {
+		return toolReply{}, err
 	}
 
 	return answered(about, answer)
@@ -403,19 +398,19 @@ func (s *mcpServer) getRecord(r *web.Request, asked getArguments, _ mcpwire.Call
 
 // relations are the relationships of the resource's model that a program may learn the related record's key from, each
 // with the resource that shows the related records to it.
-func (s *mcpServer) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
+func (b *toolbox) relations(r *web.Request, e exposed) (map[string]relatedResource, error) {
 	access, err := e.resource.hidingAccess(r)
 	if err != nil {
 		return nil, err
 	}
-	reachable := s.reachable(r)
+	reachable := b.reachable(r)
 	relations := map[string]relatedResource{}
 	for relation := range bind.BelongsTo(e.resource.modelType()) {
 		column := relation.ForeignKey
 		if relation.OwnerKey == "" || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
 			continue
 		}
-		if related, ok := s.panel.linkedResourceOf(relation.Related); ok && slices.Contains(reachable, related) {
+		if related, ok := b.panel.linkedResourceOf(relation.Related); ok && slices.Contains(reachable, related) {
 			relations[column] = relatedResource{related, relation.OwnerKey}
 		}
 	}
@@ -430,7 +425,7 @@ type relatedResource struct {
 
 // addMorphs adds the polymorphic relationships of the resource's form to relations, each with the resource of the type
 // that the record holds.
-func (s *mcpServer) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
+func (b *toolbox) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
 	access, err := e.resource.hidingAccess(r)
 	if err != nil {
 		return err
@@ -448,7 +443,7 @@ func (s *mcpServer) addMorphs(r *web.Request, e exposed, record any, relations m
 		if chosen.Related == nil {
 			continue
 		}
-		if related, ok := s.panel.linkedResourceOf(chosen.Related); ok && slices.Contains(s.reachable(r), related) {
+		if related, ok := b.panel.linkedResourceOf(chosen.Related); ok && slices.Contains(b.reachable(r), related) {
 			relations[column] = relatedResource{related, related.keyColumn}
 		}
 	}
@@ -457,16 +452,16 @@ func (s *mcpServer) addMorphs(r *web.Request, e exposed, record any, relations m
 }
 
 // related names the records that the record belongs to, which get-record would let the caller read.
-func (s *mcpServer) related(r *web.Request, e exposed, record any) ([]relatedRecord, error) {
+func (b *toolbox) related(r *web.Request, e exposed, record any) ([]relatedRecord, error) {
 	related := []relatedRecord{}
 	if e.resource.isStored() {
 		return related, nil
 	}
-	relations, err := s.relations(r, e)
+	relations, err := b.relations(r, e)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.addMorphs(r, e, record, relations); err != nil {
+	if err := b.addMorphs(r, e, record, relations); err != nil {
 		return nil, err
 	}
 	for _, column := range slices.Sorted(maps.Keys(relations)) {
@@ -489,7 +484,7 @@ func (s *mcpServer) related(r *web.Request, e exposed, record any) ([]relatedRec
 			return nil, err
 		}
 		for _, one := range found {
-			decided, err := can(r, s.caller, of.resource, through(bind.InterfaceAI, bind.OperationRead, ""), one)
+			decided, err := can(r, b.caller, of.resource, through(bind.InterfaceAI, bind.OperationRead, ""), one)
 			if err != nil {
 				return nil, err
 			}
@@ -524,22 +519,22 @@ type searchHit struct {
 
 // The resources whose records the search finds. A nested resource's record is read through its parent's, which a hit
 // doesn't name.
-func (s *mcpServer) isSearched(res *resource) bool {
-	return !res.isNested() && slices.Contains(s.panel.searched(), res)
+func (b *toolbox) isSearched(res *resource) bool {
+	return !res.isNested() && slices.Contains(b.panel.searched(), res)
 }
 
-func (s *mcpServer) searchRecords(r *web.Request, asked searchArguments, _ mcpwire.Call) (mcpwire.Result, error) {
+func (b *toolbox) searchRecords(r *web.Request, asked searchArguments) (toolReply, error) {
 	var searches []search[[]searchHit]
-	for _, res := range s.reachable(r) {
-		if !s.isSearched(res) {
+	for _, res := range b.reachable(r) {
+		if !b.isSearched(res) {
 			continue
 		}
-		open, err := s.can(r, res, bind.OperationSearch, "")
+		open, err := b.can(r, res, bind.OperationSearch, "")
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		if open {
-			e := exposed{panel: s.panel, resource: res, at: bind.InterfaceAI}
+			e := exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}
 			searches = append(searches, search[[]searchHit]{"resource", res.labels.Slug, func(ctx context.Context) ([]searchHit, error) {
 				return e.search(e.narrowed(ctx), asked.Query)
 			}})
@@ -547,7 +542,7 @@ func (s *mcpServer) searchRecords(r *web.Request, asked searchArguments, _ mcpwi
 	}
 	found, err := searchAll(r, searches)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 
 	return answered("the records that the search found", searchOutput{Results: append([]searchHit{}, slices.Concat(found...)...)})
@@ -600,31 +595,31 @@ type savedOutput struct {
 	Title    string `json:"title"`
 }
 
-func (e exposed) saved(about, slug string, record any) (mcpwire.Result, error) {
+func (e exposed) saved(about, slug string, record any) (toolReply, error) {
 	key, err := e.resource.routeKeyOf(record)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	title, err := e.title(record)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 
 	return answered(about, savedOutput{Resource: slug, Key: key, Title: title})
 }
 
-func (s *mcpServer) createRecord(r *web.Request, asked createArguments, _ mcpwire.Call) (mcpwire.Result, error) {
-	e, err := s.target(r, asked.Resource, asked.Parent, bind.OperationCreate, "")
+func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply, error) {
+	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationCreate, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	record, err := e.create(request)
+	record, err := e.create(r, values)
 	if err != nil {
-		return mcpwire.Result{}, refusesWhole("values", err)
+		return toolReply{}, refusesWhole("values", err)
 	}
 
 	return e.saved(fmt.Sprintf("the record that was created in `%s`", asked.Resource), asked.Resource, record)
@@ -638,46 +633,46 @@ type updateArguments struct {
 	Values   map[string]jsontext.Value `json:"values" jsonschema:"The fields to save, by name."`
 }
 
-func (s *mcpServer) updateRecord(r *web.Request, asked updateArguments, _ mcpwire.Call) (mcpwire.Result, error) {
-	e, err := s.target(r, asked.Resource, asked.Parent, bind.OperationUpdate, "")
+func (b *toolbox) updateRecord(r *web.Request, asked updateArguments) (toolReply, error) {
+	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationUpdate, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	record, err := e.resource.find(e.within(r), string(asked.Key))
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	decided, err := can(r, s.caller, e.resource, through(bind.InterfaceAI, bind.OperationUpdate, ""), record)
+	decided, err := can(r, b.caller, e.resource, through(bind.InterfaceAI, bind.OperationUpdate, ""), record)
 	if err == nil {
 		err = decidedOn(decided, asked.Resource)
 	}
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	version := ""
 	if !e.resource.withoutVersionCheck {
 		sent, ok := keyIn(asked.Version)
 		if !ok || sent == "" {
-			return mcpwire.Result{}, invalidAt("version", "This write requires the record's `version`, as get-record gave it.")
+			return toolReply{}, invalidAt("version", "This write requires the record's `version`, as get-record gave it.")
 		}
 		current, err := e.resource.formVersion(r, record)
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
 		if version = current.String(); version != sent {
-			return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
+			return toolReply{}, e.staleRecord(r, string(asked.Key))
 		}
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPatch, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	err = e.update(request, record, version)
+	err = e.update(r, record, values, version)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
-		return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
+		return toolReply{}, e.staleRecord(r, string(asked.Key))
 	}
 	if err != nil {
-		return mcpwire.Result{}, refusesWhole("values", err)
+		return toolReply{}, refusesWhole("values", err)
 	}
 
 	return e.saved(fmt.Sprintf("the record of `%s` that was saved", asked.Resource), asked.Resource, record)
@@ -714,61 +709,41 @@ type deletedOutput struct {
 	Deleted  bool   `json:"deleted"`
 }
 
-func (s *mcpServer) deleteRecord(r *web.Request, asked deleteArguments, call mcpwire.Call) (mcpwire.Result, error) {
-	e, err := s.target(r, asked.Resource, asked.Parent, bind.OperationDelete, "")
+func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved approval) (toolReply, error) {
+	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationDelete, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
-	confirmed, err := s.confirmed(r, call)
+	confirmed, err := approved(r)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	key := string(asked.Key)
 	record, err := e.resource.find(e.within(r), key)
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	run, err := e.readyDelete(r, record, "")
 	if err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 	if !confirmed {
 		title, err := e.title(record)
 		if err != nil {
-			return mcpwire.Result{}, err
+			return toolReply{}, err
 		}
-		message := s.panel.trans(r, "ai.proposals.record", map[string]string{
-			"action": s.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
+		message := b.panel.trans(r, "ai.proposals.record", map[string]string{
+			"action": b.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
 		})
-		page := ""
-		if action, ok := e.rowAction(func(action *bind.Action) bool { return action.Builtin == bind.BuiltinDelete }); ok && action.Schema.RequiresConfirmation {
-			if page, err = e.actionURL(r, action.Schema.Name, key); err != nil {
-				return mcpwire.Result{}, err
-			}
+		page, err := e.recordActionPage(r, string(bind.BuiltinDelete), key, "")
+		if err != nil {
+			return toolReply{}, err
 		}
-		return s.ask(r, call, message, page)
+		return toolReply{proposal: &proposal{message, page}}, nil
 	}
 	if err := run(); err != nil {
-		return mcpwire.Result{}, err
+		return toolReply{}, err
 	}
 
 	return answered(fmt.Sprintf("the record of `%s` that was deleted", asked.Resource), deletedOutput{Resource: asked.Resource, Key: key, Deleted: true})
-}
-
-// rowAction is the action of the list's rows that matches and opens over the list rather than on a page.
-func (e exposed) rowAction(matches func(*bind.Action) bool) (*bind.Action, bool) {
-	for _, action := range bind.Actions(e.pages().placed(placeRecord)) {
-		if inModal := action.Schema.InModal; matches(action) && (inModal == nil || !*inModal) {
-			return action, true
-		}
-	}
-
-	return nil, false
-}
-
-// actionURL is the list's page with the action's modal open over the record.
-func (e exposed) actionURL(ctx context.Context, name, key string) (string, error) {
-	list, err := pageURL(ctx, e.resource, "index", "")
-
-	return list + "?" + url.Values{"action": {name}, "record": {key}}.Encode(), err
 }

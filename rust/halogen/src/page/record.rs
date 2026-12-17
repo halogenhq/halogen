@@ -19,7 +19,7 @@ use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, Write, WriteKind};
 use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
@@ -206,6 +206,8 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     -> BoxFuture<'a, FileRules>;
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)>;
+
+    fn form(&self) -> &FormSpec;
 }
 
 pub(crate) struct RegisteredRecordPage<P: RecordPage> {
@@ -332,11 +334,20 @@ where
                 }));
             }
             let mounted = object(serde_json::to_value(data)?)?;
-            let (data, files) = self.validate(panel, user, &record, &path, input, mounted).await?;
+            let (data, values, files) = self
+                .validate(panel, user, &record, &path, input, mounted.clone())
+                .await?;
             stored = files;
-            P::submit(user, &record, data)
-                .await
-                .map(|result| Submitted::Saved(Box::new(result)))
+            let result = P::submit(user, &record, data).await?;
+            // The save is the record's update: what the submit wrote of it, read again, and the page's own fields.
+            let after = resource.authorization().locked_owner(user, key).await?;
+            let before = ErasedRecord::new(resource.identity().slug(), &record);
+            let changes = super::changes(&self.form, Some(&mounted), &values);
+            resource
+                .actions()
+                .record_page_saved(user, &before, &after, changes)
+                .await?;
+            Ok(Submitted::Saved(Box::new(result)))
         };
         let submitted = transaction(locks, Box::pin(submit)).await;
         stored.settle(&submitted).await;
@@ -351,15 +362,14 @@ where
         path: &str,
         input: Map<String, Value>,
         mounted: Map<String, Value>,
-    ) -> laravel::Result<(P::Data, StoredFiles)> {
+    ) -> laravel::Result<(P::Data, Map<String, Value>, StoredFiles)> {
         let validated = FormInput::validate(
             &self.form,
             Operation::Edit,
             user,
-            input,
+            Write::sent(WriteKind::Form, input),
             Some(&mounted),
             laravel::validation::Rules::new(),
-            &[],
             &[],
             unique_in(&self.form, Some(record)),
         )
@@ -368,7 +378,7 @@ where
         validated
             .check_relationships(&self.form, user, &related, Some(&mounted), None)
             .await?;
-        Precognition::stop()?;
+        Precognition::stop(validated.check())?;
         let mut values = validated.into_values();
         let stored = Value::Object(mounted.clone());
         let target = UploadTarget::RecordPage(path.to_owned());
@@ -384,8 +394,8 @@ where
         for (name, value) in mounted {
             values.entry(name).or_insert(value);
         }
-        match P::Data::decode(values) {
-            Ok(data) => Ok((data, files)),
+        match P::Data::decode(values.clone()) {
+            Ok(data) => Ok((data, values, files)),
             Err(error) => {
                 files.discard().await;
                 Err(error)
@@ -496,5 +506,9 @@ where
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         related_models(&self.form)
+    }
+
+    fn form(&self) -> &FormSpec {
+        &self.form
     }
 }

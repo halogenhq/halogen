@@ -90,7 +90,8 @@ impl Args {
             (Some(_), true) if without_activity_log => {
                 return Err(syn::Error::new(
                     Span::call_site(),
-                    "a record page takes no `without_activity_log`: the activity log records a schema page's saves alone",
+                    "a record page takes no `without_activity_log`: its saves are its record's updates, which its resource's \
+                     `without_activity_log` leaves out",
                 ));
             }
             (Some(_), true) if requires_tenant_subscription.is_some() => {

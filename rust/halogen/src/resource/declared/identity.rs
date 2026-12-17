@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::borrow::Cow;
 
 use serde_json::Value;
 
@@ -7,12 +8,10 @@ use super::DeclaredResource;
 use super::ResourceDevelopment;
 use super::{ResourceIdentity, ResourceNavigation, ResourceTenancy};
 use crate::cluster::ClusterInfo;
-use crate::console::doctor::Inspection;
 use crate::i18n::Label;
-use crate::model_database::transaction_on;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
-use crate::resource::{BoxFuture, ErasedRecord, Labels, LensSpec};
+use crate::resource::{BoxFuture, ErasedRecord, LensSpec, lens_path};
 use crate::schema::{self, Icon};
 use crate::table::option_text;
 use crate::tenancy::TenantOwnership;
@@ -23,12 +22,19 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         DeclaredResource::slug(self)
     }
 
-    fn lens(&self) -> Option<&LensSpec> {
-        self.shown_lens()
+    fn list_path(&self) -> Cow<'_, str> {
+        match self.shown_lens() {
+            Some(lens) => Cow::Owned(lens_path(self.slug(), lens.name())),
+            None => Cow::Borrowed(self.slug()),
+        }
     }
 
-    fn labels(&self) -> &Labels {
-        &self.parts.labels
+    fn model_label(&self) -> String {
+        self.parts.labels.model_label.text()
+    }
+
+    fn plural_model_label(&self) -> String {
+        self.parts.labels.plural_model_label.text()
     }
 
     fn model(&self) -> TypeId {
@@ -41,34 +47,6 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
 
     fn record_title_attribute(&self) -> Option<&'static str> {
         self.parts.facts.title_attribute
-    }
-
-    fn problems(&self) -> &[String] {
-        &self.parts.problems
-    }
-
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
-        self.typed.doctor(self)
-    }
-
-    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
-        self.parts.facts.relationships.clone()
-    }
-
-    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
-        self.parts.facts.entry_relations.clone()
-    }
-
-    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
-        self.parts.model.foreign_keys()
-    }
-
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
-        crate::resource::engine::relations::related_links(self.table(), self.parts.model)
-    }
-
-    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
-        crate::resource::engine::finders::route_key_by_key(self.engine(Some(user)), key)
     }
 
     fn record_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
@@ -96,10 +74,6 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.model.key_of(record)
     }
 
-    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
-        Box::pin(async move { transaction_on(&self.parts.model.connection()?, write).await })
-    }
-
     fn parent_model(&self) -> Option<TypeId> {
         self.parts.facts.parent_model
     }
@@ -118,6 +92,14 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
 }
 
 impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
+    fn declared_slug(&self) -> &str {
+        &self.parts.labels.slug
+    }
+
+    fn lens(&self) -> Option<&LensSpec> {
+        self.shown_lens()
+    }
+
     fn navigation_label(&self) -> String {
         self.parts.labels.navigation_label.text()
     }

@@ -1280,6 +1280,7 @@ mod tests {
     };
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
+    use crate::resource::{Write, WriteKind};
 
     struct Column<T>(&'static str, PhantomData<fn() -> T>);
 
@@ -1743,10 +1744,9 @@ mod tests {
                 &form.spec,
                 Operation::Edit,
                 &(),
-                object(json!({ "comments": [item] })),
+                Write::new(WriteKind::Form, object(json!({ "comments": [item] })), None),
                 Some(&record),
                 Rules::new(),
-                &[],
                 &[],
                 |_| -> Rule { unreachable!("no field is unique") },
             ));

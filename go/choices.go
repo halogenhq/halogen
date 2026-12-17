@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"go.laravel.com/validation"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
@@ -49,20 +48,20 @@ func (p *panel) offers(ctx context.Context, of bind.MorphType, key string) (bool
 type heldItemsKey struct{}
 
 // An item keeps the choice that an item of the record being edited holds, as the record's own fields keep theirs.
-func (r *resource) withHeldItems(req *web.Request, record any) *web.Request {
+func (r *resource) withHeldItems(ctx context.Context, record any) context.Context {
 	if record == nil {
-		return req
+		return ctx
 	}
 	attributes := sync.OnceValues(func() (schema.ResourceRecord, error) { return r.editAttributes(record) })
 
-	return req.WithContext(context.WithValue(req.Context(), heldItemsKey{}, func(path string) ([]string, error) {
+	return context.WithValue(ctx, heldItemsKey{}, func(path string) ([]string, error) {
 		held, err := attributes()
 		if err != nil {
 			return nil, err
 		}
 
 		return itemOptionValues(r.inputs, held, path), nil
-	}))
+	})
 }
 
 func heldByItems(ctx context.Context, field bind.Input) func() ([]string, error) {

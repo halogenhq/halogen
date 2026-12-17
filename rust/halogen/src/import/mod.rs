@@ -26,7 +26,7 @@
 
 mod column;
 pub(crate) mod csv;
-mod workflow;
+pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
@@ -44,11 +44,8 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{
-    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, LIST_ATTRIBUTE,
-    RECORD_LOCK_SECONDS, record_lock,
-};
-pub(crate) use workflow::{cancel, import_run, in_turn, list_key};
+pub use workflow::{BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, RECORD_LOCK_SECONDS};
+pub(crate) use workflow::{ImportedRow, cancel, import_run, in_turn, list_key, record_lock};
 
 use crate::action::Input;
 use crate::broadcast::gathered;
@@ -484,18 +481,6 @@ impl Importer {
         }
     }
 
-    /// The columns that a row which creates a record writes, the import's and those it fills on
-    /// create, which the form writes even when it shows their fields disabled or read-only. A row
-    /// which updates a record writes only the columns that the file has.
-    pub fn names(&self) -> Vec<&str> {
-        let names = self.columns.iter().map(|column| column.name);
-        let fills = self.option_fills.iter().map(|fill| fill.name);
-        names
-            .chain(self.fills.keys().map(String::as_str))
-            .chain(fills)
-            .collect()
-    }
-
     pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
         self.options.as_ref()
     }
@@ -628,7 +613,7 @@ impl Importer {
 }
 
 /// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
-/// `#[halogen::resource]` starts it through [`ResourceImports::queue_import`](crate::ResourceImports::queue_import).
+/// `#[halogen::resource]` starts it through [`ResourceImports::queue_import`](crate::resource::ResourceImports::queue_import).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueuedImport {
     id: String,
@@ -1191,7 +1176,6 @@ mod tests {
         let action = action.options::<Loudness>((Toggle::new(LOUD),));
         let importer = action.importer();
         assert_eq!(importer.check(&form.spec), Ok(()));
-        assert_eq!(importer.names(), ["title", "body"]);
         assert_eq!(
             importer.to_schema(&form.spec).options.map(|options| options.len()),
             Some(1)
@@ -1245,7 +1229,6 @@ mod tests {
         let mut input = Map::new();
         action.importer().fill(&mut input);
         assert_eq!(Value::Object(input), json!({ "published": true }));
-        assert_eq!(action.importer().names(), ["title", "views", "published"]);
     }
 
     fn in_production() -> laravel::Application {

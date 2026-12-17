@@ -26,7 +26,7 @@ pub(super) fn delete_record_write(
         None => model_delete,
         Some(_) => quote!(async move {
             let related =
-                ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?;
+                ::halogen::macro_support::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?;
             let erased = ::halogen::ErasedRecord::new(related.identity().slug(), &record);
             let writes = related.writes().ok_or_else(|| {
                 ::laravel::Error::msg(::std::format!(

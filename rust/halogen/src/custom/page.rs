@@ -266,6 +266,14 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         Box::pin(authorize::<P>(user))
     }
 
+    fn title(&self) -> String {
+        self.options.title_or(P::title).text()
+    }
+
+    fn action_labels(&self) -> Vec<(String, String)> {
+        self.actions.labels()
+    }
+
     fn header_actions(&self) -> &dyn Any {
         &self.actions
     }

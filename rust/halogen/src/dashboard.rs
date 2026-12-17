@@ -408,6 +408,14 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         authorize::<D>(user)
     }
 
+    fn title(&self) -> String {
+        D::title().text()
+    }
+
+    fn action_labels(&self) -> Vec<(String, String)> {
+        self.actions.labels()
+    }
+
     fn header_actions(&self) -> &dyn Any {
         &self.actions
     }

@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::auth::Access;
+use laravel::auth::{Access, Authenticatable};
 use laravel::rate_limit;
 use schemars::Schema;
 use serde::Serialize;
@@ -13,12 +13,14 @@ use super::input::Input;
 use super::result::ActionResult;
 use crate::PanelUser;
 use crate::entries::InfolistAccess;
+use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_relationships, stop_precognition_after_step};
 use crate::form::options::{form_option_labels, related_models, related_resources};
 use crate::form::{
     Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, store_files,
 };
 use crate::http::precognition::Precognition;
+use crate::macro_support::{dispatch_write, written_by};
 use crate::panel::{self, AnyPanel};
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
 use crate::schema::{self, props::OptionLabels};
@@ -170,8 +172,10 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     user: &U,
     input: Map<String, Value>,
 ) -> laravel::Result<Map<String, Value>> {
+    let check = Precognition::current();
+    let check = check.as_ref();
     let Some(form) = form else {
-        Precognition::stop()?;
+        Precognition::stop(check)?;
         return Ok(Map::new());
     };
     let access = form.access(user).await?;
@@ -180,20 +184,22 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);
     Precognition::asked(
+        check,
         form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
     )?;
     // The input is no record, so no choice passes for being one that the record holds already.
     let keys = ItemKeys::default();
     Precognition::asked(
+        check,
         form.check_dependent_options(Operation::Create, &values, &keys, None)
             .await,
     )?;
-    Precognition::asked(form.check_search_results(Operation::Create, &values, None).await)?;
+    Precognition::asked(check, form.check_search_results(Operation::Create, &values, None).await)?;
     if let Some(panel) = relating_panel::<U>(form).await? {
-        check_relationships(form, user, &values, &related_resources(&panel, form), None, None).await?;
+        check_relationships(form, user, &values, &related_resources(&panel, form), None, None, check).await?;
     }
-    stop_precognition_after_step(form, Operation::Create, user, &values).await?;
+    stop_precognition_after_step(form, Operation::Create, user, &values, check).await?;
     Ok(values)
 }
 
@@ -270,4 +276,74 @@ pub(super) async fn throttle<U: PanelUser>(
     };
     notification(too_many.retry_after()).send()?;
     Err(too_many.into())
+}
+
+pub(crate) async fn ran_on_resource<U: Authenticatable>(user: &U, resource: &str, action: &str) -> laravel::Result<()> {
+    let (panel, actor, origin) = written_by(user)?;
+    dispatch_write(ResourceActionRan {
+        panel,
+        resource: resource.to_owned(),
+        actor,
+        origin,
+        action: action.to_owned(),
+    })
+    .await
+}
+
+// What an action that the panel added to a resource changed of the record, it wrote through no form that the panel can
+// compare.
+pub(crate) async fn ran_on_record<U: Authenticatable>(
+    user: &U,
+    resource: &str,
+    action: &str,
+    key: Value,
+    is_bulk: bool,
+) -> laravel::Result<()> {
+    let (panel, actor, origin) = written_by(user)?;
+    let (resource, action) = (resource.to_owned(), action.to_owned());
+    if is_bulk {
+        return dispatch_write(BulkActionRan {
+            panel,
+            resource,
+            key,
+            actor,
+            origin,
+            action,
+            changes: Vec::new(),
+        })
+        .await;
+    }
+    dispatch_write(ActionRan {
+        panel,
+        resource,
+        key,
+        actor,
+        origin,
+        action,
+        changes: Vec::new(),
+    })
+    .await
+}
+
+pub(crate) async fn ran_on_page<U: Authenticatable>(user: &U, page: &str, action: &str) -> laravel::Result<()> {
+    let (panel, actor, origin) = written_by(user)?;
+    dispatch_write(PageActionRan {
+        panel,
+        page: page.to_owned(),
+        actor,
+        origin,
+        action: action.to_owned(),
+    })
+    .await
+}
+
+pub(super) async fn ran_on_panel<U: Authenticatable>(user: &U, action: &str) -> laravel::Result<()> {
+    let (panel, actor, origin) = written_by(user)?;
+    dispatch_write(PanelActionRan {
+        panel,
+        actor,
+        origin,
+        action: action.to_owned(),
+    })
+    .await
 }

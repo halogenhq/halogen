@@ -1,10 +1,11 @@
 import type { Action, FormValues } from '@halogenhq/core';
+import { hasForm, type LoadedModal, type RunOptions } from '@halogenhq/core/action-run';
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent } from 'react';
-import { chunks, hasForm } from '@/components/actions/action-chunks';
-import type { RunOptions, UploadOwner } from '@/components/actions/action-runner';
+import { chunks } from '@/components/actions/action-chunks';
+import type { UploadOwner } from '@/components/actions/action-runner';
 import { Suspense } from '@/components/suspense';
-import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
+import { useActionModal } from '@/hooks/use-action-modal';
 import { lazyExport } from '@/lib/lazy';
 
 const ConfirmationModal = lazyExport(chunks.confirmation, 'ConfirmationModal');
@@ -33,14 +34,14 @@ export type ActionModalProps = {
 };
 
 // What either modal draws, with what it shows of its record.
-export type ModalProps = ActionModalProps & { loaded: Loaded };
+export type ModalProps = ActionModalProps & { loaded: LoadedModal };
 
 // A modal that depends on its record, or that a deep link opens, reads its record from the `action-modal` endpoint,
 // which the server authorizes as the run. The read starts as the modal opens, beside the modal's code rather than after
 // it.
 export function ActionModal(props: ActionModalProps) {
     const { action, name, resourceUrl, open, options, parentInput, onOpenChange, onInvalid } = props;
-    const loaded = useRecordModal({
+    const loaded = useActionModal({
         loads: action.recordModal === true || options.authorize === true,
         resourceUrl,
         action: name,

@@ -1,6 +1,6 @@
 ---
 title: Server API and package map
-description: Locate the server crates, modules, public exports and capability traits.
+description: Locate the server crates, modules, public exports, stores and macros.
 type: reference
 related:
   - reference/index
@@ -30,7 +30,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 
 | Module | What it holds |
 |---|---|
-| `halogen` (root) | The panel, its ID types, resources and their capabilities, pages, dashboards, clusters, plugins, tenants, renderers and the types the builders share. See [The crate root](#the-crate-root). |
+| `halogen` (root) | The panel, its ID types, resources, pages, dashboards, clusters, plugins, tenants, renderers and the types the builders share. See [The crate root](#the-crate-root). |
 | `halogen::action` | Actions, bulk actions, resource actions, page actions, form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
 | `halogen::activity_log` | The activity log's entries, queries and pages. See [Keep an activity log](../resources/activity-log.md). |
 | `halogen::ai` | What each resource opens to AI clients, the tools that they call, and their scopes, personal access tokens and OAuth server. See [Serve an MCP server](../integrations/mcp-server.md) and [Give AI clients access](../integrations/access.md). |
@@ -52,7 +52,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::i18n` | Catalogs, the `Catalog` derive, `Label`, which every setter of shown words takes, and the request's locale and time zone. See [Translate a panel](../panels/languages.md). |
 | `halogen::import` | Imports and their columns. See [Import records](../resources/imports.md). |
 | `halogen::json` | The JSON types that generated code names, so your crate needn't depend on `serde_json`. |
-| `halogen::macro_support` | What the macros' generated code calls. Your code never names it. |
+| `halogen::macro_support` | What the macros' generated code calls, outside the versions' promise. Your code never names it. |
 | `halogen::mail` | The emails the panel sends, such as the sign-in code. |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
@@ -66,11 +66,20 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 
 The root exports the builders, traits and shared enums that most code uses.
 
-`#[halogen::resource]` declares a resource, a type that implements `Resource<U>`. Each capability comes from one of its accessors, with `halogen::Resource` in scope: `PostResource::new().identity().slug()` reads the slug, and `resource.actions().run_action(..)` runs an action. `writes()`, `exports()`, `imports()`, `global_search()`, `tenancy()`, `activity_log()` and `discussions()` return `None` for a resource without that capability.
+`#[halogen::resource]` declares a resource, a type that implements `Resource<U>`, which the panel registers. Its `identity()`, with `halogen::Resource` in scope, says who the resource is: `PostResource::new().identity().slug()` reads its slug. `AnyPanel::resources` gives the identity of each resource of a panel, and `Panel::resources_with` and the actions that a plugin adds to every resource receive one too.
 
-The capability traits, from `ResourceIdentity` to `ResourceDiscussions`, are sealed. Only Halogen's own resources implement them: what `#[halogen::resource]` declares over a model or a store, and a resource with a panel's additions. An `impl` of one in your crate fails with `E0277` and names the sealed supertrait.
+| `ResourceIdentity` | Gives |
+|---|---|
+| `slug()`, `list_path()` | The resource's URL segment, and the path of its list under the panel |
+| `model_label()`, `plural_model_label()` | Its names in the request's locale |
+| `model()`, `parent_model()` | The `TypeId` of its model, and of its parent's for a nested resource |
+| `record_route_key_name()`, `record_title_attribute()` | The attributes that hold a record's route key and its title |
+| `record_title(&record)`, `record_key(&record)` | The title and the key of a record |
+| `cluster()`, `is_simple()` | Its place in the panel and its kind |
 
-A capability that reads one record takes it as an `ErasedRecord`, which `downcast_ref` reads back as its model. Reading it as another type returns an error that names the resource and both types, which a request answers with a `500`.
+A plugin reads another's resource through its identity. How the panel reads, writes and draws a resource belongs to the code that the macro generates. To reach a resource's records, query its model from [`scoped_query`](../resources/scoping.md), or add an [action](../resources/list-page.md#add-actions-and-columns-to-every-resource) that runs on them.
+
+`record_title` and `record_key` take an `ErasedRecord`, which `downcast_ref` reads back as its model. Reading it as another type returns an error that names the resource and both types, which a request answers with a `500`.
 
 The model-column and relation traits cover every model of the framework, with nothing more to declare. A component that a column's kind can't hold fails to compile through its bounds.
 
@@ -78,9 +87,9 @@ The model-column and relation traits cover every model of the framework, with no
 |---|---|
 | Panels | `Panel`, `AnyPanel`, `PanelId`, `Admin`, `is_panel`, `PanelUser`, `any_user`, `HalogenServiceProvider`, `is_session_read_only` |
 | Abilities | `PolicyAbility`, `PanelAbility`, `AbilitySubject`, `AuthorizeWith` |
-| Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `ModelQuery`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
+| Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ModelQuery`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
 | A panel's additions | `ResourceAdditions`, `PanelColumn`, `ColumnValues` |
-| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`, `ErasedRecord`, `FoundRecord` |
+| A resource's identity | `Resource`, `ResourceIdentity`, `ErasedRecord` |
 | AI access | `Exposure`, `ExposedSchema`, `ExposedField`, `ExposedAction`, `ActionTarget` |
 | Pages | `PanelPage`, `Page`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
@@ -139,7 +148,7 @@ An application invokes every macro through `halogen`. The resource and page macr
 
 ## Reading docs.rs
 
-Pick the release that your lock file resolves, then read the type's methods and its implementations with their bounds. Each capability trait documents what its accessor on `Resource` answers and which policy method it checks. For the items behind other feature gates, build the documentation locally. The guides teach the workflows, and the API documentation states each bound and error.
+Pick the release that your lock file resolves, then read the type's methods and its implementations with their bounds. For the items behind other feature gates, build the documentation locally. The guides teach the workflows, and the API documentation states each bound and error.
 
 ```shell
 cargo doc --open -p halogen

@@ -1,9 +1,10 @@
 import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { HeaderActionBar } from '@/components/actions/header-actions';
+import { HeaderActionBar, linkedOnNone } from '@/components/actions/header-actions';
+import { useActionLink } from '@/hooks/use-action-link';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { toast } from '@/lib/toast';
 
@@ -30,6 +31,11 @@ export function PageHeaderActions({
     };
     const running = actions.find((action) => runner.running === endpoint(action))?.name;
     useActionKeyBindings(actions, { states, run, running });
+    useActionLink((link) => {
+        const action = linkedOnNone(link, actions, states);
+        if (action) run(action, null);
+        return action !== undefined;
+    });
     return (
         <>
             <HeaderActionBar

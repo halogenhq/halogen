@@ -64,8 +64,8 @@ type ActivityEntry struct {
 	RecordKey *string `json:"recordKey,omitzero"`
 	// RecordURL is the record's View page, when the record still exists and the viewer may view it.
 	RecordURL *string `json:"recordUrl,omitzero"`
-	// Resource is the slug of the record's resource, or of the page whose form was saved, when the
-	// entry has one.
+	// Resource is the slug of the resource or of the page that the entry happened on, when it has
+	// one: a record's resource, a saved page, or the resource or page whose action ran on no record.
 	Resource *string `json:"resource,omitzero"`
 	// ResourceLabel is what one record of the resource is called, such as "post", or the title of the
 	// page.
@@ -102,7 +102,7 @@ const (
 	ActivityKindUpdated ActivityKind = "updated"
 	// A record was deleted.
 	ActivityKindDeleted ActivityKind = "deleted"
-	// An action ran on a record.
+	// An action ran, on a record, or on none from a resource, a page or the panel.
 	ActivityKindAction ActivityKind = "action"
 	// A bulk action ran on a record, among the others of its run, which share its batch.
 	ActivityKindBulkAction ActivityKind = "bulkAction"
@@ -199,6 +199,9 @@ type AIGrantSummary struct {
 	// Scopes is the scopes, `read`, `write`, `delete` and `actions`, from the least to the most
 	// privileged.
 	Scopes []string `json:"scopes"`
+	// Tenants is the names of the tenants that the credential works in, or none for wherever its user
+	// works. A tenant that the user left is its key.
+	Tenants []string `json:"tenants,omitzero"`
 }
 
 // AIResourceOption is a resource that a token may be narrowed to.
@@ -206,6 +209,14 @@ type AIResourceOption struct {
 	// Label is the resource's label, such as `Posts`.
 	Label string `json:"label"`
 	// Value is the resource's slug, which the token's scopes name.
+	Value string `json:"value"`
+}
+
+// AITenantOption is a tenant of the user's that a credential may be limited to.
+type AITenantOption struct {
+	// Label is the tenant's name, such as `The Forge`.
+	Label string `json:"label"`
+	// Value is the tenant's key, which the answer names.
 	Value string `json:"value"`
 }
 
@@ -580,12 +591,15 @@ type NewAccessTokenOptions struct {
 	// Scopes is the scopes that some resource the user reaches allows, from the least privileged:
 	// `read` alone for a user who only reads.
 	Scopes []string `json:"scopes"`
+	// Tenants is the user's tenants, which the token works in all of, and in those that the user
+	// joins later, unless the user picks some. Nil in a panel without tenants.
+	Tenants []AITenantOption `json:"tenants,omitzero"`
 }
 
 // OAuthAuthorizeProps is the props of the consent page, `Halogen/OAuth/Authorize`, where a
 // logged-in user lets an MCP client act as them: it names the client and where it sends the user
-// back, lists the scopes it asks for, which the user may untick, and the resources that the user may
-// narrow them to, before Allow or Deny.
+// back, lists the scopes it asks for, which the user may untick, and the resources and the tenants
+// that the user may narrow them to, before Allow or Deny.
 type OAuthAuthorizeProps struct {
 	SharedProps
 
@@ -608,7 +622,13 @@ type OAuthAuthorizeProps struct {
 	// SelectedResources is the resources that the request narrowed its scopes to already, which the
 	// page starts with, or none for every resource.
 	SelectedResources []string `json:"selectedResources"`
-	// URL is where the answer posts, as `{ request, allow, scopes, resources }`.
+	// SelectedTenants is the keys of the tenants that the user limited the client to before, which
+	// the page starts with, or nil for a client that works wherever the user does.
+	SelectedTenants []string `json:"selectedTenants,omitzero"`
+	// TenantOptions is the user's tenants, which the client works in all of, and in those that the
+	// user joins later, unless the user picks some. Nil in a panel without tenants.
+	TenantOptions []AITenantOption `json:"tenantOptions,omitzero"`
+	// URL is where the answer posts, as `{ request, allow, scopes, resources, tenants }`.
 	URL string `json:"url"`
 }
 

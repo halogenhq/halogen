@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
+import type { RunOptions } from '@halogenhq/core/action-run';
 import { http, router, usePage } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
-import { useActionRunner, type RunOptions } from '@/components/actions/action-runner';
+import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';
@@ -21,6 +22,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.mocked(toast).mockClear();
     vi.mocked(usePage).mockReset();
+    window.history.replaceState({}, '', '/');
 });
 
 const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
@@ -1213,13 +1215,25 @@ describe('Deep links', () => {
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
-    it('never runs an action without a modal from an address', async () => {
+    it('asks before it runs an action without a modal, with the version that the link carries', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const getClient = vi.spyOn(http, 'getClient');
-        renderAt('/admin/posts?action=archive&record=12', [archive]);
-        await act(async () => {});
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        renderAt('/admin/posts?action=archive&record=12&version=3', [archive]);
+        const dialog = await screen.findByRole('alertdialog');
         expect(post).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/12/actions/archive?version=3', {}, expect.anything());
+    });
+
+    it('leaves alone a link to an action of another part of the page', async () => {
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        const getClient = vi.spyOn(http, 'getClient');
+        for (const address of ['?action=publish', '?action=publish&records[]=12', '?action=feature&record=12'])
+            renderAt(`/admin/posts${address}`, [publish]);
+        await act(async () => {});
+        expect(replace).not.toHaveBeenCalled();
         expect(getClient).not.toHaveBeenCalled();
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });

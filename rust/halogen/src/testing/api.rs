@@ -12,7 +12,7 @@ use super::{TestAccessToken, TestPanel};
 use crate::action::ActionName;
 use crate::ai::Scope;
 use crate::api::problem::CONTENT_TYPE;
-use crate::{PanelUser, Resource};
+use crate::{PanelUser, Resource, Tenant};
 
 /// A client of the panel's HTTP API for a test, which calls it as `user` would from a script. Its
 /// first request creates a personal access token of the user's, with [`Scope::Read`] unless
@@ -64,6 +64,11 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
     /// Narrows the client's token to the resource `R`, beside any other that `only` names.
     pub fn only<R: Resource<U> + Default>(self) -> Self {
         self.pending_token(TestAccessToken::only::<R>)
+    }
+
+    /// Limits the client's token to `tenants` (see [`TestAccessToken::only_tenants`]).
+    pub fn only_tenants<'t, M: Tenant>(self, tenants: impl IntoIterator<Item = &'t M>) -> Self {
+        self.pending_token(|token| token.only_tenants(tenants))
     }
 
     /// Calls the API with `token`, such as one that the test revoked, rather than a personal access
@@ -173,7 +178,8 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
             Path::Api(path) => path.clone(),
             Path::Action(name) => {
                 let opening: Vec<&str> = panel
-                    .resources()
+                    .resources
+                    .iter()
                     .filter(|resource| {
                         let access = resource.schema().api_access();
                         access.actions().contains(name) || access.bulk_actions().contains(name)

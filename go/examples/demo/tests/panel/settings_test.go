@@ -78,7 +78,8 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 	opened := editor.Get(page).AssertOK().Prop[string]("record.version")
 
 	client.Travel(time.Minute)
-	editor.WithoutRedirects().PatchJSON(page, settings("The Anvil", opened)).AssertRedirect(page)
+	// Both saves share a session, and the first one's toast waits in it until its page shows.
+	editor.From(page).PatchJSON(page, settings("The Anvil", opened)).AssertOK()
 	late := editor.From(page).PatchJSON(page, settings("The Kiln", opened)).AssertOK()
 	halogentest.AssertNotNotified(t, late)
 	conflict := late.Flash[schema.Conflict]("conflict")

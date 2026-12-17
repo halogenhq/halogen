@@ -1,7 +1,7 @@
 use laravel::testing::{TestRequest, TestResponse};
 
 use crate::IntoModelColumns;
-use crate::relation_manager::LINKED;
+use crate::resource::engine::managers::LINKED;
 
 /// Precognition requests for some of a form's fields. [`TestRequest::precognitive`] sends one for all
 /// of them.

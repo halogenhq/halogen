@@ -1,6 +1,6 @@
 ---
 title: Server events
-description: Match a panel write, account operation or broadcast to its event type and payload.
+description: Match a panel write, action run, account operation or broadcast to its event type and payload.
 type: reference
 related:
   - concepts/writes
@@ -25,8 +25,11 @@ These types live in `halogenhq.dev/halogen`.
 | `ActionRan` | A record action runs. `Action` names it. |
 | `BulkActionRan` | A bulk action runs on one record. `Action` and `Batch` name the run. |
 | `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes its form's values from what `MountFunc` gave. |
+| `ResourceActionRan` | A resource's action runs on no record, from one of the resource's headers or its toolbar. |
+| `PageActionRan` | A header action runs on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
+| `PanelActionRan` | One of the panel's own actions runs: the user menu's, the tenant menu's, a multi-factor provider's, or an `action.Panel` that the panel's `Actions` adds. |
 
-Each carries the same fields, but `PageSaved`, which has `Page`, the page's path such as `website/settings`, in place of `Resource` and `Key`:
+The record and record action events carry these fields:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -35,7 +38,14 @@ Each carries the same fields, but `PageSaved`, which has `Page`, the page's path
 | `Key` | `any` | The primary key, even when the URL uses a slug |
 | `Actor` | `string` | The ID of the user who acted |
 | `Origin` | `Origin` | What the user acted through |
+| `Action` | `string` | The action's name, such as `mark-as-shipped`, on the five action events |
 | `Changes` | `[]FieldChange` | The fields that changed |
+
+`PageSaved` has `Page`, the page's path such as `website/settings`, in place of `Resource` and `Key`.
+
+`ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `Key` and no `Changes`. `ResourceActionRan` has `Resource`. `PageActionRan` has `Page` in place of `Resource`, as `PageSaved` does, and it's empty for the home dashboard. `PanelActionRan` has neither.
+
+Each of the three follows the action's `Handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request fire none. A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes: the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`, as does a page's `Password` field. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 
@@ -88,7 +98,7 @@ These types live in `halogenhq.dev/halogen/accounts`, beside the account feature
 |---|---|---|
 | `Registered` | Registration creates an account | `IP` |
 | `EmailChangeRequested` | A member asks for an [address change](../users-and-access/email-change.md) | None |
-| `EmailChanged` | The new address is verified | `IP` |
+| `EmailChanged` | The requested address is verified | `IP` |
 | `EmailChangeReverted` | The previous address's link cancels or reverses a change | `IP` |
 | `ImpersonationStarted` | A member starts [acting as another user](../users-and-access/impersonation.md) | `Impersonated`, `IP` |
 | `ImpersonationStopped` | A member returns to their own account | `Impersonated` |
@@ -108,7 +118,7 @@ A resource's channel, such as `halogen.shops.audio.coupons`, holds the tenant's 
 
 ## Testing events
 
-Install `eventtest.New(client)` before sending the request, then use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. The fake stops the dispatch, so test the listener on its own. For channel delivery, use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast`.
+Install `eventtest.New(client)` before sending the request, then use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. `AssertWriteEvent` takes `PageSaved` too, and `AssertActionEvent` the three runs on no record. The fake stops the dispatch, so test the listener on its own. For channel delivery, use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast`.
 
 ## See also
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -375,6 +376,28 @@ func (s scans) Update(ctx context.Context, key, _ string, data *form.FormData[sc
 	return halogen.Stored[scan]{Record: found}, err
 }
 
+type sealing struct {
+	Path string `json:"path"`
+}
+
+// It downloads a scan with the seal that its modal uploads.
+type sealScan struct{}
+
+func (sealScan) Definition(d *action.Definition[scan, sealing]) *action.Definition[scan, sealing] {
+	return d.Downloads().Schema(func(in *sealing) []form.Component {
+		return []form.Component{form.NewFileUpload(&in.Path).Disk("public").Directory("seals").Required()}
+	})
+}
+
+func (sealScan) Authorize(context.Context, *staffer, *scan) error { return nil }
+
+func (sealScan) Handle(_ context.Context, s *scan, _ *staffer, in sealing) (*action.Result, error) {
+	return action.Download(s.Name+".txt", func(w io.Writer) error {
+		_, err := io.WriteString(w, in.Path)
+		return err
+	}), nil
+}
+
 func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	var rows []scan
 	renderer := halogentest.NewFixtureRenderer()
@@ -385,7 +408,7 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 		Resources(halogen.NewStoreResource(scans{&rows}, func(s *scan) *string { return &s.Name }).
 			Policy(halogen.Policy[scan, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 			WithoutViewPage().
-			RecordActions(action.NewEditAction()).
+			RecordActions(action.NewEditAction(), action.NewRecordAction(sealScan{})).
 			EditHeaderActions().
 			Form(func(s *scan) *form.Form {
 				return form.New(form.NewTextInput(&s.Name).Required(), form.NewFileUpload(&s.Path).Disk("public").Directory("scans"))
@@ -394,8 +417,8 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local", "public"))
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).
 		WithHeader("Accept", "application/json")
-	token := func(record string) string {
-		values := url.Values{"resource": {"scans"}, "field": {"path"}}
+	token := func(record string, action ...string) string {
+		values := url.Values{"resource": {"scans"}, "field": {"path"}, "action": action}
 		if record != "" {
 			values.Set("record", record)
 		}
@@ -425,6 +448,16 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	}
 	client.Disk("public").AssertExists(*rows[0].Path)
 	client.Disk("public").AssertMissing(first)
+
+	// A download's link runs the action in a request of its own.
+	link := editor.WithoutRedirects().PostJSON("/admin/scans/receipt/actions/seal-scan", map[string]any{"path": token("receipt", "seal-scan")}).
+		AssertStatus(http.StatusFound).
+		Header.Get("Location")
+	sealed := editor.Get(link).AssertOK().AssertDownload("receipt.txt")
+	if !strings.HasPrefix(sealed.Body, "seals/") {
+		t.Fatalf("the download was sealed with %q", sealed.Body)
+	}
+	client.Disk("public").AssertExists(sealed.Body)
 }
 
 func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *testing.T) {

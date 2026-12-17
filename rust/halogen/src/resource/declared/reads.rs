@@ -15,6 +15,10 @@ use crate::schema::{self, props::ColumnSummaries};
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
+    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        crate::resource::engine::finders::route_key_by_key(self.engine(Some(user)), key)
+    }
+
     fn index<'a>(
         &'a self,
         user: Option<&'a U>,

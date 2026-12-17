@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, allowed, can, reachable, run_action, unknown_resource};
+use super::{Answer, Refusal, Toolbox, allowed, run_action, unknown_resource};
 use crate::ai::{Operation, Tool};
 use crate::resource::exposed::Interface;
 use crate::schema::TableGroup;
@@ -18,28 +18,29 @@ pub(super) struct Arguments {
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Output {
-    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    #[schemars(with = "Vec<Map<String, Value>>")]
     resources: Vec<Value>,
-    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    #[schemars(with = "Vec<Map<String, Value>>")]
     panel_actions: Vec<Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments { resource } = arguments;
     let is_named = resource.is_some();
     let resources = match resource {
         // A nested resource is described without a parent record, whose key its records' calls name.
         Some(slug) => {
-            let resource = reachable(call.panel)
+            let resource = toolbox
+                .reachable()
                 .find(|resource| resource.identity().slug() == slug)
                 .ok_or_else(|| unknown_resource(&slug))?;
-            allowed(can(call.caller, resource, Operation::Describe).await?, &slug)?;
+            allowed(toolbox.can(resource, Operation::Describe).await?, &slug)?;
             vec![resource]
         }
         None => {
             let mut resources = Vec::new();
-            for resource in reachable(call.panel) {
-                if can(call.caller, resource, Operation::Describe).await?.is_allowed() {
+            for resource in toolbox.reachable() {
+                if toolbox.can(resource, Operation::Describe).await?.is_allowed() {
                     resources.push(resource);
                 }
             }
@@ -48,15 +49,15 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
     };
     let mut described = Vec::new();
     for resource in resources {
-        match describe(call, resource).await {
+        match describe(toolbox, resource).await {
             Ok(description) => described.push(description),
             // A resource whose schema no client reads, as one that a store holds, is left out of the
             // whole panel's description.
-            Err(Failure::Tool(error)) if error.code == "not_found" && !is_named => {}
+            Err(Refusal::Tool(error)) if error.code == "not_found" && !is_named => {}
             Err(failure) => return Err(failure),
         }
     }
-    let panel_actions: Vec<Value> = run_action::panel_actions(call.panel, call.caller)
+    let panel_actions: Vec<Value> = run_action::panel_actions(toolbox)
         .await?
         .into_iter()
         .map(|action| {
@@ -78,11 +79,11 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
     })
 }
 
-async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Failure> {
-    let schema = call.exposed(resource).schema().await?;
+async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Refusal> {
+    let schema = toolbox.exposed(resource).schema().await?;
     let exposure = Interface::Ai.exposure(resource);
     let declared = resource.schema().declared();
-    let related = call.panel.related_resources(resource);
+    let related = toolbox.panel.related_resources(resource);
     let form = resource.schema().form_fields();
     let fields: Vec<Value> = schema
         .fields
@@ -107,7 +108,7 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
                     .types
                     .iter()
                     .filter_map(|(kind, options)| {
-                        let related = call.panel.resource_of(options.model()?)?;
+                        let related = toolbox.panel.resource_of(options.model()?)?;
                         Some(((*kind).to_owned(), Value::from(related.identity().slug())))
                     })
                     .collect::<Map<String, Value>>()
@@ -122,14 +123,14 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
             continue;
         }
         let reaches = match tool.operation() {
-            Some(operation) => can(call.caller, resource, operation).await?.is_allowed(),
-            None => !run_action::reached(call.panel, call.caller, resource).await?.is_empty(),
+            Some(operation) => toolbox.can(resource, operation).await?.is_allowed(),
+            None => !run_action::reached(toolbox, resource).await?.is_empty(),
         };
         if reaches {
             tools.push(tool.name());
         }
     }
-    let parent = call
+    let parent = toolbox
         .panel
         .parent_of(resource)
         .map(|parent| json!({ "resource": parent.identity().slug(), "required": true }));
@@ -175,7 +176,7 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         .collect();
     for lens in resource.navigation().lenses() {
         if let Some(shown) = resource.lens(lens.name()) {
-            let schema = call.exposed(&*shown).schema().await?;
+            let schema = toolbox.exposed(&*shown).schema().await?;
             reads.push(json!({
                 "name": lens.name(),
                 "label": lens.label(),
@@ -189,7 +190,7 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
     Ok(json!({
         "resource": resource.identity().slug(),
         "label": resource.navigation().navigation_label(),
-        "recordLabel": resource.identity().labels().model_label.text(),
+        "recordLabel": resource.identity().model_label(),
         "description": exposure.description(),
         "key": declared.record_route_key_name,
         "titleAttribute": declared.record_title_attribute,

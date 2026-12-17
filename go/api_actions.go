@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -325,22 +326,20 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	if len(keys) == 0 {
 		return nil, invalidAt("keys", "Name the records by their keys.")
 	}
-	at := r.Clone(r.Context())
-	at.SetPathValue("record", key)
-	owner := builtRequest(at)
+	r.SetPathValue("record", key)
 	pg := &resourcePages{panel: p, resource: resource}
-	mp, err := pg.bindManagerNamed(owner, relation, recordEdit)
+	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
 	if err != nil {
 		return nil, err
 	}
 	if unlinks {
-		return mp.unlinkAll(owner, keys)
+		return mp.unlinkAll(r, keys)
 	}
 	input, err := inputOf(body)
 	if err != nil {
 		return nil, err
 	}
-	if err := mp.linkAll(owner, keys, input); err != nil {
+	if err := mp.linkAll(r, keys, input); err != nil {
 		return nil, err
 	}
 
@@ -389,23 +388,22 @@ func (mp *managed) linkAll(r *web.Request, keys []string, input jsontext.Value) 
 }
 
 // joinedFrom validates input as the attach modal's join row, and refuses any member where the link writes no join row.
-func (mp *managed) joinedFrom(r *web.Request, action *bind.Action, input jsontext.Value) (db.Values, error) {
+func (mp *managed) joinedFrom(ctx context.Context, action *bind.Action, input jsontext.Value) (db.Values, error) {
+	values, err := validate.Members(input)
+	if err != nil {
+		return nil, err
+	}
 	if action.Builtin != bind.BuiltinAttach || mp.manager.joinForm == nil {
-		var members map[string]jsontext.Value
-		if json.Unmarshal(input, &members) == nil && len(members) > 0 {
+		if len(values) > 0 {
 			var invalid validation.Errors
-			for _, name := range slices.Sorted(maps.Keys(members)) {
+			for _, name := range slices.Sorted(maps.Keys(values)) {
 				invalid.Add("input."+name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
 			}
 			return nil, &web.InputError{Fields: invalid}
 		}
 		return nil, nil
 	}
-	run, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
-	if err != nil {
-		return nil, err
-	}
-	joined, err := mp.manager.joinValues(run)
+	joined, err := mp.manager.joinValues(ctx, values)
 
 	return joined, under("input", err)
 }
@@ -423,9 +421,9 @@ func (mp *managed) unlinkAll(r *web.Request, keys []string) (*web.Response, erro
 	if action == nil {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	ctx, tell := gather(context.WithValue(r.Context(), batchKey{}, str.ULID()))
+	ctx, tell := gather(r.Context())
 	defer tell()
-	outcomes := mp.runEach(r.WithContext(ctx), newTrace(mp.resource, action.Schema.Name), action, keys, nil, nil)
+	outcomes := mp.runEach(r.WithContext(ctx), newTrace(mp.resource, action.Schema.Name), actionRun{action: action, batch: str.ULID()}, keys)
 	// The related records' titles are their own resource's, which may keep them from the API.
 	untitle(outcomes)
 

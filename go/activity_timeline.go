@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -31,12 +32,12 @@ type timelinePage struct {
 func (t timelinePage) ScrollMetadata() pagination.ScrollMetadata { return t.scroll }
 
 // The twenty most recent entries load once the View page asks for them, with a cursor of their own.
-func (p *panel) activityTimeline(r *web.Request, res *resource, key string) *inertia.Prop {
-	record := ActivityRecord{Panel: p.path, Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
+func (p *panel) activityTimeline(r *web.Request, res *resource, key string, record any) *inertia.Prop {
+	subject := ActivityRecord{Panel: p.path, Resource: names.RegisteredSlug(res.Labels().Slug), Key: key}
 	page := r.PageNamed("activity", 20)
 
 	return inertia.Optional(func(ctx context.Context) (*inertia.Prop, error) {
-		entries, err := p.activity.log.timeline(ctx, record, page)
+		entries, err := p.activity.log.timeline(ctx, subject, page)
 		if err != nil {
 			return nil, err
 		}
@@ -44,9 +45,13 @@ func (p *panel) activityTimeline(r *web.Request, res *resource, key string) *ine
 		if err != nil {
 			return nil, err
 		}
+		opens, err := res.openPages(ctx, record)
+		if err != nil {
+			return nil, err
+		}
 		shown := timelinePage{scroll: entries.ScrollMetadata()}
 		for _, stored := range entries.Items() {
-			entry, err := p.activityEntry(ctx, stored, projection)
+			entry, err := p.activityEntry(ctx, stored, projection, opens)
 			if err != nil {
 				return nil, err
 			}
@@ -62,7 +67,17 @@ type activityProjection struct {
 	fields  []schema.Component
 	hide    func(schema.ResourceRecord)
 	actions map[string]string
+	// The fields that a record page alone shows, each with its page.
+	pageFields []pageField
 }
+
+type pageField struct {
+	field schema.Component
+	page  *recordPage
+}
+
+// What a reader may open of a record's pages: none when the record is gone.
+type openPages func(page *recordPage) bool
 
 func (r *resource) activityProjection(ctx context.Context) (*activityProjection, error) {
 	declared, hide, err := r.activitySchema(ctx)
@@ -74,7 +89,35 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
-	return pr, nil
+	pr.formLabels(r.boundFormActions())
+	return pr, pr.collectPages(ctx, r.recordPages())
+}
+
+// A field that one of the record's pages hides from the reader stays out, whichever shows it.
+func (pr *activityProjection) collectPages(ctx context.Context, pages []*recordPage) error {
+	for _, page := range pages {
+		form, hide, err := page.activityForm(ctx)
+		if err != nil {
+			return err
+		}
+		resourceHide := pr.hide
+		pr.hide = func(record schema.ResourceRecord) {
+			resourceHide(record)
+			hide(record)
+		}
+		own := &activityProjection{}
+		own.collect(form.Components)
+		for _, field := range own.fields {
+			name := bind.FieldOf(field)
+			known := slices.ContainsFunc(pr.fields, func(c schema.Component) bool { return bind.FieldOf(c) == name }) ||
+				slices.ContainsFunc(pr.pageFields, func(f pageField) bool { return bind.FieldOf(f.field) == name })
+			if !known {
+				pr.pageFields = append(pr.pageFields, pageField{field: field, page: page})
+			}
+		}
+	}
+
+	return nil
 }
 
 func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjection, error) {
@@ -82,9 +125,83 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide}
+	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}}
 	pr.collect(form.Components)
+	actions, err := actionSchema(ctx, pg.boundHeader)
+	pr.labels(actions)
+	pr.formLabels(pg.formActions)
+	return pr, err
+}
+
+// A page without a form has no changes to show, but the runs of its header's actions.
+func actionsProjection(ctx context.Context, title string, header []bind.ActionItem) (*activityProjection, error) {
+	actions, err := actionSchema(ctx, header)
+	if err != nil {
+		return nil, err
+	}
+	pr := &activityProjection{label: title, hide: func(schema.ResourceRecord) {}, actions: map[string]string{}}
+	pr.labels(actions)
 	return pr, nil
+}
+
+// A loggedPage is a page whose saves or header actions the log holds.
+type loggedPage struct {
+	path       string
+	allows     func(ctx context.Context) error
+	projection func(ctx context.Context) (*activityProjection, error)
+}
+
+func (p *panel) loggedPages() []loggedPage {
+	var logged []loggedPage
+	for _, page := range p.pages {
+		if !page.unlogged && (page.submit != nil || len(page.boundHeader) > 0) {
+			logged = append(logged, loggedPage{page.path(), page.allows, page.activityProjection})
+		}
+	}
+	for _, page := range p.customPages {
+		if len(page.bound) > 0 {
+			logged = append(logged, loggedPage{page.slug, page.authorize, func(ctx context.Context) (*activityProjection, error) {
+				return actionsProjection(ctx, page.title(ctx), page.bound)
+			}})
+		}
+	}
+	for _, page := range p.dashboards {
+		if len(page.boundActions) > 0 && !page.isHome() {
+			logged = append(logged, loggedPage{strings.TrimPrefix(page.path(), "/"), page.authorize, func(ctx context.Context) (*activityProjection, error) {
+				return actionsProjection(ctx, message(ctx, page.title, page.titleKey), page.boundActions)
+			}})
+		}
+	}
+
+	return logged
+}
+
+// The actions whose runs name no resource and no page: the menus', the interfaces', the factor providers' and those of
+// the home dashboard, which has no path.
+func (p *panel) ownActionLabels(ctx context.Context) (map[string]string, error) {
+	own := slices.Concat(
+		slices.Collect(maps.Values(p.shell.menuActions)), slices.Collect(maps.Values(p.tenantOptions.menuActions)),
+		p.ai.boundActions, slices.Concat(slices.Collect(maps.Values(p.factorActions))...),
+	)
+	for _, page := range p.dashboards {
+		if page.isHome() {
+			own = append(own, bind.Actions(page.boundActions)...)
+		}
+	}
+	labels := map[string]string{}
+	for _, action := range own {
+		shown, err := shownAction(ctx, action)
+		if err != nil {
+			return nil, err
+		}
+		labels[action.Schema.Name] = shown.Label
+	}
+
+	return labels, nil
+}
+
+func (p *panel) isProfile(path string) bool {
+	return p.profile != nil && p.profile.path() == path
 }
 
 func (pr *activityProjection) labels(items []schema.ActionItem) {
@@ -93,6 +210,14 @@ func (pr *activityProjection) labels(items []schema.ActionItem) {
 			pr.labels(item.Group.Group)
 		} else if item.Action != nil {
 			pr.actions[item.Action.Name] = item.Action.Label
+		}
+	}
+}
+
+func (pr *activityProjection) formLabels(actions []bind.FormAction) {
+	for _, action := range actions {
+		if _, ok := pr.actions[action.Schema.Name]; !ok {
+			pr.actions[action.Schema.Name] = action.Schema.Label
 		}
 	}
 }
@@ -110,7 +235,7 @@ func (pr *activityProjection) collect(components []schema.Component) {
 	}
 }
 
-func (pr *activityProjection) changes(changes []FieldChange) []schema.ActivityChange {
+func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []schema.ActivityChange {
 	old, current := schema.ResourceRecord{}, schema.ResourceRecord{}
 	for _, change := range changes {
 		old[change.Field] = change.Old
@@ -118,8 +243,27 @@ func (pr *activityProjection) changes(changes []FieldChange) []schema.ActivityCh
 	}
 	pr.hide(old)
 	pr.hide(current)
+	fields := pr.fields
+	for _, field := range pr.pageFields {
+		if opens != nil && opens(field.page) {
+			fields = append(slices.Clip(fields), field.field)
+		}
+	}
 
-	return activityChanges(pr.fields, old, current)
+	return activityChanges(fields, old, current)
+}
+
+// The pages of record that the reader may open, which their policy lets them view.
+func (r *resource) openPages(ctx context.Context, record any) (openPages, error) {
+	if record == nil || len(r.recordPages()) == 0 {
+		return nil, nil
+	}
+	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
+	if err != nil || !allowed {
+		return nil, err
+	}
+
+	return func(page *recordPage) bool { return page.opens(ctx, record) }, nil
 }
 
 func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
@@ -244,7 +388,7 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 	return &schema.ActivityOrigin{Kind: origin.Kind, Client: optional.Of(origin.Client), Conversation: optional.Of(origin.Conversation)}
 }
 
-func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection) (schema.ActivityEntry, error) {
+func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection, opens openPages) (schema.ActivityEntry, error) {
 	e := schema.ActivityEntry{ID: stored.id, Event: stored.Event, Origin: activityOrigin(stored.Origin), Resource: optional.Of(stored.Resource), RecordKey: optional.Of(stored.RecordKey), CreatedAt: stored.createdAt.UTC().Format(time.RFC3339Nano)}
 	if stored.user != nil {
 		actor, err := p.panelUser(stored.user)
@@ -253,9 +397,10 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		}
 		e.Actor = &actor
 	}
-	if pr != nil && (stored.RecordKey != "" || stored.Event == pageSaved) {
+	isSecurity := stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event)
+	if pr != nil && !isSecurity {
 		e.ResourceLabel = &pr.label
-		e.Changes = pr.changes(stored.Changes)
+		e.Changes = pr.changes(stored.Changes, opens)
 	}
 	switch {
 	case slices.Contains(activityEvents[:3], stored.Event):
@@ -264,7 +409,7 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	case stored.Event == pageSaved:
 		e.Kind = schema.ActivityKindUpdated
 		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
-	case stored.RecordKey == "" && slices.Contains(activityEvents[4:], stored.Event):
+	case isSecurity:
 		e.Kind = schema.ActivityKindSecurity
 		e.Label = p.trans(ctx, "activity.event."+stored.Event, nil)
 		for _, d := range stored.Changes {
