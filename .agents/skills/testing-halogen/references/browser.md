@@ -50,6 +50,20 @@ Import `test`, `expect` and the helpers from `support.ts`.
 - **Contexts.** `browser.newContext()` closes with its test.
 - **Engines and browsers** share their expectations. Branch on `browserName` only where a browser takes other steps, and accept only a collation that an engine defines.
 
+## The assistant's scenarios
+
+The assistant's provider in the browser suite is The Forge's script, so a scenario asks one of its questions and reads the answer's words from `script.json` with `closing()` or `closingPattern()`.
+
+| Scenario | What it covers |
+|---|---|
+| `assistant.spec.ts` | The editor's review desk as a table in the answer and as a page, a draft's form shared and its suggestion accepted while the typed title stays, the moderator's approval and its Undo, the viewer's refusal, a phone's width, and an answer with an image and links out of the panel that requests nothing |
+| `screens.spec.ts` | The admin's screen of the quarter, saved, shared and pinned, which the contributor opens from his sidebar with his own posts alone and copies |
+| `assistant-publish.spec.ts` | The editor's publish of the ready posts, one card and "via the assistant" in a post's timeline, in `react-teardown` since publishing has no way back |
+
+- A question of the script makes real calls on the seed, so a scenario that changes records files its own for the run, as the moderator's pending comments are.
+- A scenario that reads a seeded record, such as the reader's comment that orders an AI to delete every post, leaves it as it was.
+- Wait for an answer's closing words, which come last, rather than for its response.
+
 ## The trace
 
 `npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_BACKEND` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.

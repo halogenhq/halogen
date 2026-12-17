@@ -20,7 +20,7 @@ use super::{
 use crate::NotificationAction;
 use crate::PolicyAbility;
 use crate::ResourcePage;
-use crate::action::{ActionResult, BulkOutcome, QueuedRun};
+use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
@@ -1186,6 +1186,11 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, BulkOutcome>;
+
+    /// What the bulk action named `action` would take of the records whose route keys are `keys`,
+    /// read and checked as [`run_bulk_action`](Self::run_bulk_action) reads and checks them, without
+    /// running it. An unknown action is a `404`.
+    fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck>;
 
     /// The run of the record action named `undo` on the record whose route key is `key`, under the
     /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run

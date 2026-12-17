@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
 use crate::action::run::{ran_on_record, ran_on_resource};
-use crate::action::{ActionResult, QueuedRun, RecordLessAction};
+use crate::action::{ActionResult, BulkCheck, QueuedRun, RecordLessAction};
 use crate::events::{FieldChange, RecordUpdated};
 use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
@@ -15,6 +15,7 @@ use crate::macro_support::{
 use crate::macro_support::{dispatch_write, written_by};
 use crate::model_database::transaction_on;
 use crate::notification::NotificationAction;
+use crate::resource::engine::actions::check_bulk;
 use crate::resource::engine::finders::find;
 use crate::resource::engine::managers::needs_update;
 use crate::resource::pages::action_page;
@@ -283,6 +284,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             let engine = self.engine(Some(user));
             let transactions = self.database_transactions().await;
             run_bulk(engine, user, bulk_action, selected, transactions).await
+        })
+    }
+
+    fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck> {
+        Box::pin(async move {
+            let bulk_action = self.parts.toolbar_actions.find(action)?;
+            check_bulk(self.engine(Some(user)), user, bulk_action, keys).await
         })
     }
 

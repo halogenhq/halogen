@@ -117,7 +117,7 @@ use self::builtin::assert_not_builtin;
 pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ReplicateAction, SaveSectionAction, ViewAction};
 pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{
-    BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
+    BulkAction, BulkActionGroup, BulkActions, BulkCheck, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
 pub(crate) use self::definition::RateLimit;

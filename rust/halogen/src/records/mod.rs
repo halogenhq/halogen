@@ -39,7 +39,8 @@ use self::shape::{
     KeptOut, column_labels, entry_labels, field_labels, shaped, shows_relation, text, with_every_column, withheld_title,
 };
 use crate::action::{
-    ActionName, ActionResult, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection, version_text,
+    ActionName, ActionResult, BulkCheck, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun, Selection,
+    version_text,
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
@@ -1235,6 +1236,15 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             titles.push(self.title_of(&owner)?);
         }
         Ok(titles)
+    }
+
+    // What the bulk action would take of the records whose route keys are `keys`, without running it.
+    pub(crate) async fn check_bulk(&self, action: &ExposedAction, keys: &[String]) -> Result<BulkCheck, ResourceError> {
+        Ok(self
+            .resource()
+            .actions()
+            .check_bulk_action(self.user, &action.name, keys)
+            .await?)
     }
 
     // A client never asks the user to confirm a run that would fail.

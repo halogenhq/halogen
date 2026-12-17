@@ -3,8 +3,9 @@ title: Serve an MCP server
 description: Open chosen records and actions of a Go panel to AI clients over MCP, keep private fields back and confirm destructive runs.
 type: how-to
 related:
+  - integrations/resource-access
   - integrations/access
-  - shared/mcp-tools
+  - shared/ai-tools
   - shared/connect-clients
   - testing/mcp
 prerequisites:
@@ -31,38 +32,11 @@ A client in a browser sends an `Origin`, and any but the panel's own gets a `403
 
 ## Choose what each resource opens
 
-A resource opens its reads to AI clients unless its `AI` says otherwise, so review each one before you hand out a credential. `ai.NewAccess()` opens nothing: it keeps a resource out of discovery and refuses every tool on it.
-
-A resource declares its access with `AI`, beside `Form` and `Table`, and one over a [record store](../resources/record-stores.md) has the same setter. These are the orders:
-
-::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/orders.go#integrations/mcp-server/3]{meta='title="admin/orders.go"'}
-
-Clients read the orders, delete them and run both shipping actions. `WithoutFields(&o.Notes)` keeps the orders' notes from every client, an admin's included.
-
-| Setter | Effect |
-|---|---|
-| `ai.NewReadAccess()` | Opens discovery, lists and reads, and search where the resource has it |
-| `ai.NewAccess()` | Starts with every operation closed |
-| `Create`, `Update`, `Delete` | Open each write on its own |
-| `Action[A]` | Opens an action of one record, or of the resource as a whole |
-| `BulkAction[A]` | Opens an action on a selection |
-| `Description(text)` | Tells the client what the records are and when to use them |
-| `WithoutFields(&o.Notes)` | Keeps the columns from every client |
-
-The panel refuses to boot an access that opens an action, a bulk action or a delete that the resource doesn't run.
-
-`mcp.New().Action[A]()` opens an action that belongs to no resource: a page's header action, or an [`action.Panel`](../actions/placing-actions.md) that the panel's `Actions` adds. A client runs it without `resource`, under an `actions` scope over every resource. The action's own `Authorize` decides, after the page's for a header action.
+Each resource's `AI` function decides what clients discover, read, write and run, and what the assistant reaches too. A resource opens its reads unless it says otherwise, so review each one before you hand out a credential. [Choose what each resource opens to AI](resource-access.md) covers its setters, the fields that it keeps from every client, and an action that belongs to no resource, which `mcp.New().Action[A]()` opens to clients.
 
 ## Check what the client can read
 
-`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out.
-
-`WithoutFields` takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
-
-- A foreign key takes its relationship along. Without `&o.UserID`, no client reads that person's name, or searches, filters, sorts or groups by it.
-- A function of the resource may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
-- The value of `RecordTitleAttribute` stands in for the title that `RecordTitleFunc` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
-- A run's outcomes carry no title, queued or not.
+`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out. A field that [`WithoutFields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries.
 
 In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
@@ -99,6 +73,6 @@ Each call opens the [span](../deployment/observability.md) `halogen.mcp`, which 
 ## See also
 
 - How-to: [Connect an MCP client](../../shared/connect-clients.md)
-- Reference: [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing: [Test the MCP server](../testing/mcp.md)
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)

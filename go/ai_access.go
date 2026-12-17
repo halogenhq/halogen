@@ -396,6 +396,12 @@ func (p *panel) aiProblems() []error {
 			problem("%w", unresolved)
 		}
 	}
+	if p.ai.assistant != nil {
+		p.ai.assistant.Actions = slices.Clone(p.ai.assistant.Actions)
+		for _, unresolved := range p.openActionProblems("its assistant opens", p.ai.assistant.Actions) {
+			problem("%w", unresolved)
+		}
+	}
 	if p.ai.api == nil {
 		return problems
 	}
@@ -428,6 +434,9 @@ func (p *panel) bindActions() []error {
 	if p.ai.api != nil {
 		opened = append(opened, p.ai.api.Actions...)
 	}
+	if p.ai.assistant != nil {
+		opened = append(opened, p.ai.assistant.Actions...)
+	}
 	p.ai.boundActions = nil
 	for _, declared := range p.ai.actions {
 		action, err := declared.BindPanelAction(bind.ActionTarget{User: p.users.Type()})
@@ -442,7 +451,7 @@ func (p *panel) bindActions() []error {
 		}
 		p.ai.boundActions = append(p.ai.boundActions, action)
 		if !slices.ContainsFunc(opened, func(ref bind.ActionRef) bool { return ref.Type == action.Type }) {
-			problems = append(problems, fmt.Errorf("it adds the action %s, which neither its API nor its MCP server opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem", name))
+			problems = append(problems, fmt.Errorf("it adds the action %s, which none of its API, its MCP server and its assistant opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem", name))
 		}
 	}
 

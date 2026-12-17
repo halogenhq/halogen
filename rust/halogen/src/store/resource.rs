@@ -2,7 +2,7 @@
 // `#[singleton]`.
 
 use std::any::TypeId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problem
 use crate::action::queued::TimeBudget;
 use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
-    ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
+    ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkCheck, BulkOutcome,
     DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
 use crate::activity_log::timeline::opened_pages;
@@ -2059,6 +2059,29 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let result = trace.write(action.run(user, input, Some(&uploads))).await?;
             ran_on_resource(user, self.slug(), action.name()).await?;
             Ok(result)
+        })
+    }
+
+    fn check_bulk_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        keys: &'a [String],
+    ) -> BoxFuture<'a, BulkCheck> {
+        Box::pin(async move {
+            let bulk_action = self.parts().toolbar_actions.find(action)?;
+            let slug = self.slug();
+            let store = laravel::resolve::<R::Store>().await?;
+            let mut accesses = HashMap::new();
+            for key in keys {
+                if let Some(record) = store.find(key, user).await? {
+                    let access = bulk_action
+                        .record_access(user, &ErasedRecord::new(slug, &record))
+                        .await?;
+                    accesses.insert(key.clone(), access);
+                }
+            }
+            Ok(BulkCheck::new(keys, accesses))
         })
     }
 
