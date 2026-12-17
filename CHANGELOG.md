@@ -134,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a select, a radio, a checkbox list and toggle buttons with no options fail the boot in both editions, as Go's did. Rust booted them with no value that a save could choose.
 - Rust: a select's `options`, `enum_options` and `option_groups`, and the `options` and `enum_options` of a radio, a checkbox list and toggle buttons, add to the field's options across calls, as in Go. A second call panicked. A source of another kind beside them still fails the boot.
 - **Breaking:** Rust: `edit_option_form` doesn't compile on a `Select::belongs_to_many`, which has no one record to edit. Go's boot refuses it on a select of several records.
+- **Breaking:** Go: a repeatable entry's second `Schema` adds its components after the first's, and a second `Table` replaces the first's columns, as in Rust.
 
 ### Fixed
 
