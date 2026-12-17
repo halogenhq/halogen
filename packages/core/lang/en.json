@@ -65,6 +65,7 @@
     "command_palette.keys.move": "Move",
     "command_palette.keys.open": "Open",
     "command_palette.keys.close": "Close",
+    "command_palette.keys.escape": "Esc",
 
     "global_search.searching": "Searching the records…",
     "global_search.empty": "No records match",

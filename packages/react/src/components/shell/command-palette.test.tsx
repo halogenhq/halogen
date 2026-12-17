@@ -310,7 +310,7 @@ describe('CommandPalette', () => {
         expect(field).toEqual(expect.arrayContaining(['dark:bg-transparent', 'h-control']));
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
         // UI SDK wraps a key's name in a left-to-right isolate.
-        expect(hints.textContent).toBe('MoveOpen\u2066Esc\u2069Close');
+        expect(hints.textContent).toBe('MoveOpenEscClose');
         expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
         expect(hints.className).toContain('max-md:hidden');
         expect(hints.className).toContain('pointer-coarse:hidden');
@@ -320,6 +320,15 @@ describe('CommandPalette', () => {
 
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,
     // which `checkPattern`'s combobox doesn't describe: the combobox's own parts are checked by hand.
+    it('hints Escape by the word on its key, as Apple writes it on the key too', () => {
+        setPlatform('apple');
+        page();
+        palette();
+        const hints = document.querySelector('.command-menu [aria-hidden="true"].border-t');
+        expect(hints?.textContent).toContain('EscClose');
+        expect(hints?.textContent).not.toContain('⎋');
+    });
+
     it('is a combobox over an always-shown listbox in a modal dialog, which Escape closes back to the focus', async () => {
         page();
         function Palette() {

@@ -67,6 +67,7 @@
     "command_palette.keys.move": "Di chuyển",
     "command_palette.keys.open": "Mở",
     "command_palette.keys.close": "Đóng",
+    "command_palette.keys.escape": "Esc",
 
     "global_search.searching": "Đang tìm trong các bản ghi…",
     "global_search.empty": "Không có bản ghi nào khớp",

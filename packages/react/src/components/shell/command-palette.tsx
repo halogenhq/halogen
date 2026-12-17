@@ -2,7 +2,6 @@ import { rememberedUrl, storageOwnerKey, type Translator, isPanelUrl } from '@ha
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
-import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
 import {
     ArrowDownIcon,
@@ -266,11 +265,11 @@ function SearchInput({ placeholder }: { placeholder: string }) {
     );
 }
 
-// The arrows and Enter as icons, since a platform's names for them are English words outside Apple's; a keyboard user
-// hears the list's own semantics, so the hints are for the eye alone, and a touch screen, whatever its width, has none.
+// The arrows and Enter as icons, since a platform's names for them are English words outside Apple's, and Escape as the
+// word on its key, which Apple's ⎋ glyph doesn't read as; a keyboard user hears the list's own semantics, so the hints
+// are for the eye alone, and a touch screen, whatever its width, has none.
 function KeyHints() {
     const t = useTranslator();
-    const escape = useShortcutHint('esc');
     return (
         <div
             aria-hidden="true"
@@ -294,7 +293,7 @@ function KeyHints() {
                 {t('command_palette.keys.open')}
             </span>
             <span className="flex items-center gap-1.5">
-                <Kbd>{escape.text}</Kbd>
+                <Kbd>{t('command_palette.keys.escape')}</Kbd>
                 {t('command_palette.keys.close')}
             </span>
         </div>
