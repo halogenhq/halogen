@@ -62,13 +62,20 @@ The table of runs reads `health_check_result_history_items`, the table of the po
 
 `Cluster(cluster)` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `WithoutPanelWidgets("health-summary")`.
 
-The plugin's texts are in its English catalog, `lang/en.json`.
+The plugin's texts are in its English catalog, `lang/en.json`, which a panel in another locale shows until you give it that locale's messages, key for key, in the panel:
+
+```go
+//go:embed lang/vendor/halogen-health/vi.json
+var healthVi []byte
+
+panel.CatalogTranslations(health.Catalog, "vi", healthVi)
+```
 
 ## Compatibility
 
 | github.com/halogenhq/halogen-health/go | halogenhq.dev/halogen |
 |---|---|
-| unreleased | v0.0.0-20261217161603-64d887f04b23 |
+| unreleased | v0.0.0-20261217163243-26d13de015d5 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires. The check signs in `CheckUser`, which sees the results and runs the checks.
 
