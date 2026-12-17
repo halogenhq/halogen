@@ -5,7 +5,7 @@
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge" },
-            "response": { "status": 200 }
+            "response": { "status": 200, "component": "Halogen/Dashboard" }
         },
         {
             "request": {
