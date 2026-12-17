@@ -1009,10 +1009,10 @@ type RelatedValue interface {
 	// Load returns the value of each of records, pointers to the model, in
 	// their order.
 	Load(ctx context.Context, records []any) ([]any, error)
-	// Save writes value, which the request sent, beside record, a pointer to
-	// the model that the save created when created, and returns the value's
-	// change, nil when it stayed as it was.
-	Save(ctx context.Context, record, value any, created bool) (*RelatedChange, error)
+	// Save writes value, which the request sent for field, beside record, a
+	// pointer to the model that the save created when created, and returns
+	// the value's change, nil when it stayed as it was.
+	Save(ctx context.Context, record, value any, field string, created bool) (*RelatedChange, error)
 }
 
 // RelatedChange is a related value's change, in what a reader recognizes.

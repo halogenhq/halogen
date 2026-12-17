@@ -1034,6 +1034,14 @@ pub(crate) async fn search_results(field: &Field, search: &str) -> laravel::Resu
     }
 }
 
+/// The options of `values`, which a field holds outside the page that it searched.
+pub(crate) async fn value_labels(field: &Field, values: Vec<String>) -> laravel::Result<Option<Vec<SelectOption>>> {
+    match field.search_options() {
+        Some(options) => Ok(Some(options.labelled(values).await?)),
+        None => Ok(None),
+    }
+}
+
 fn decode_text<T: DeserializeOwned>(text: &str) -> Option<T> {
     serde_json::from_value(Value::String(text.to_owned()))
         .ok()

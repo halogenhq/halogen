@@ -61,6 +61,8 @@ type entry[C any] struct {
 	model     reflect.Type
 	computed  reflect.Type
 	compute   func(record any) any
+	// Reads a loaded entry's value of the record from another service.
+	load func(ctx context.Context, record any) (any, error)
 
 	label        string
 	labelKey     *i18n.Label
@@ -104,6 +106,23 @@ func (e *entry[C]) ofRelationship(self C, binder bind.EntryBinder, relation any,
 
 func (e *entry[C]) ofAggregate(self C, binder bind.EntryBinder, relation any, fn, column string) {
 	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.BindEntry(binder), sourceAggregate, relation, fn, column
+}
+
+func ofLoaded[M any, K comparable, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) {
+	e.self, e.carrier, e.source, e.name = self, form.BindEntry(binder), sourceComputed, name
+	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
+	e.load = func(ctx context.Context, record any) (any, error) {
+		at := key(rows.As[M](record))
+		found, err := load(ctx, []K{at})
+		if err != nil {
+			return nil, err
+		}
+		if value, ok := found[at]; ok {
+			return value, nil
+		}
+
+		return nil, nil
+	}
 }
 
 func ofComputed[M, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, state func(record *M) V) {
@@ -363,9 +382,15 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		if e.model != probe.Type() {
 			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
 		}
+		if e.load != nil && !place.Infolist {
+			return b, fmt.Errorf("the %s entry loads its value from another service, which the View page reads with its record: put it in the resource's Infolist", e.name)
+		}
 		b.field, b.entry.Name = e.computed, e.name
-		compute := e.compute
-		b.entry.State = func(_ context.Context, record any, _ schema.ResourceRecord) (any, error) {
+		compute, load := e.compute, e.load
+		b.entry.State = func(ctx context.Context, record any, _ schema.ResourceRecord) (any, error) {
+			if load != nil {
+				return load(ctx, record)
+			}
 			return compute(record), nil
 		}
 	}

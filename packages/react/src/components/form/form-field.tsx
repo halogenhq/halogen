@@ -3,6 +3,7 @@ import {
     chosenOptionLabel,
     descriptionId,
     errorId,
+    fieldOptions,
     hintId,
     isBuiltin,
     isDisabled,
@@ -30,7 +31,7 @@ import {
 } from '@halogenhq/core';
 import type { PerSize } from '@halogenhq/core/grid';
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
@@ -56,7 +57,7 @@ export type FormContext = {
     operation: Operation;
     // The rich editor loads its mentions and blocks under it.
     resourceUrl: string;
-    // The selects whose options the server finds ask for them under it.
+    // The selects and the host's fields whose options the server finds ask for them under it.
     optionsUrl: string;
     // The records that the relationship fields have chosen, by field.
     optionLabels: OptionLabels;
@@ -375,7 +376,9 @@ export function HostField({
     field: FieldSnapshot;
     context: FormContext;
 }) {
-    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true) };
+    const path = (context.fieldPath ?? '') + component.name;
+    const options = useMemo(() => fieldOptions(context.optionsUrl, path), [context.optionsUrl, path]);
+    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true), options };
     return (
         <Field data-invalid={!!props.error}>
             <FieldHeading component={component} id={props.id} />

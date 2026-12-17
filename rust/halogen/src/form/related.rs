@@ -103,12 +103,18 @@ impl Read {
 
 /// What a [`RelatedValue`] checks a save's value for.
 pub struct Check<'a> {
+    pub(crate) field: &'static str,
     pub(crate) user: &'a (dyn Any + Send + Sync),
     pub(crate) creates: bool,
     pub(crate) locale: String,
 }
 
 impl Check<'_> {
+    /// The field's name, which an error of one of the value's items starts with, as in `tags.2`.
+    pub fn field(&self) -> &str {
+        self.field
+    }
+
     /// The user who saves, when the panel's users are `U`s.
     pub fn user<U: Any>(&self) -> Option<&U> {
         self.user.downcast_ref()

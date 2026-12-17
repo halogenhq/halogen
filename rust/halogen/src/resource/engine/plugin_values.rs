@@ -85,6 +85,7 @@ where
             };
             let value = decode::<R::Value>(self.name, sent.clone())?;
             let check = Check {
+                field: self.name,
                 user: writer.user().as_any(),
                 creates: stored.is_none(),
                 locale: crate::i18n::locale(),

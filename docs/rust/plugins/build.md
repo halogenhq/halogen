@@ -149,7 +149,6 @@ The field's rules, its visibility, `editable_for`, `hidden_on` and its condition
 - `save` runs after the product's row, inside the save's transaction. That holds on create and edit, in a relation manager's modals and through the HTTP API and MCP. An error rolls the whole save back.
 - The Edit page's [version](../resources/stale-saves.md) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
 - The [activity log](../resources/activity-log.md) records the `Change` that `save` returns.
-- A run that changed the point offers no [**Undo**](../actions/undo.md), since a `Change` holds what a reader recognizes rather than what a save could put back.
 - The boot refuses an [import](../resources/imports.md) column of the field and a field named like a column or relation of `Product`, and reports what `problems` returns.
 
 ## Test the plugin

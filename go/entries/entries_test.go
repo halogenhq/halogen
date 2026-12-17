@@ -346,6 +346,35 @@ func TestAComputedEntryReadsItsOwnModel(t *testing.T) {
 	wantProblem(t, err, "write its function over *post")
 }
 
+func TestALoadedEntryShowsWhatItsLoadReadsForTheRecordsKey(t *testing.T) {
+	views := func(_ context.Context, keys []string) (map[string]int, error) {
+		found := map[string]int{}
+		for _, key := range keys {
+			if key == "rust" {
+				found[key] = 42
+			}
+		}
+		return found, nil
+	}
+	slug := func(p *post) string { return p.Slug }
+	shown := bound(t, func(*post) *entries.Infolist {
+		return entries.New(entries.NewLoadedTextEntry("views", slug, views).Numeric(0))
+	})
+	for slug, want := range map[string]any{"rust": 42, "go": nil} {
+		got, err := shown.Entries[0].State(context.Background(), &post{Slug: slug}, schema.ResourceRecord{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("the entry of %q shows %v", slug, got)
+		}
+	}
+
+	probe, _ := bind.NewProbe[post]()
+	_, err := form.New(entries.NewLoadedTextEntry("views", slug, views)).BindForm(probe)
+	wantProblem(t, err, "the views entry loads its value from another service")
+}
+
 func TestAnEntryLinksOnlyOverTheWebMailOrThePhone(t *testing.T) {
 	shown := bound(t, func(p *post) *entries.Infolist {
 		return entries.New(entries.NewTextEntry(&p.Slug).URLFunc(func(p *post) string { return p.Slug }))

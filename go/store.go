@@ -215,6 +215,8 @@ func (r *resource) storeProblems() []error {
 			problems = append(problems, fmt.Errorf("its store writes the record alone, not the record of its form's %s relationship: edit that record in its own resource", input.Field.Column))
 		} else if input.Children != nil {
 			problems = append(problems, fmt.Errorf("its store writes the record alone, not the related records of its %s repeater: repeat a list of the record's own with NewRepeater, whose items the store saves", input.Field.Column))
+		} else if input.RelatedValue != nil {
+			problems = append(problems, fmt.Errorf("its store writes the record alone, not the related value of its %s field, which a plugin keeps in rows of its own: keep the value in the record that the store saves", input.Field.Column))
 		}
 	}
 	for _, name := range atomic {

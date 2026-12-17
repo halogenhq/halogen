@@ -169,7 +169,12 @@ The field's rules, visibility and conditions decide what reaches `check` and `sa
 
 ### Offer options to search
 
-Set `SEARCHES` to `true` for a value that the user picks, such as a type of tags. The field's options route, `GET {resource}/fields/{field}/options` with `search`, answers with `search`, behind the field's visibility and the user's ability to change it. `search` takes `%` and `_` as letters.
+Set `SEARCHES` to `true` for a value that the user picks, such as a type of tags. The field's component or custom element finds the options through `options`, core's `FieldOptions`, which the [element contract](../../shared/element-contract.md#properties) describes. Both of its calls ask the field's options route, `GET {resource}/fields/{path}/options`, where `path` is the field's path in the form:
+
+- `options.search(text)` sends the text as `search`, and `search` answers with a page of the options whose labels match. `search` takes `%` and `_` as letters.
+- `options.labels(values)` sends each value as `values[]`, and `labels` answers with the options of the values that the field holds outside the page that it searched. The route reads at most 50 values and ignores the rest.
+
+The route keeps the gates of a select's options. A user whom the field isn't shown to, or who sees it but may not change it, gets a `403`. So does a user whom the resource's policy allows neither `view_any` nor `create`.
 
 The server doesn't hold a saved key to the search's results, since the value may hold an item that the save creates, such as a tag. Refuse a key that the field doesn't keep in `check`, with an [`InvalidInput`](https://laravel.com/rust/docs/0.x/validation#adding-errors-after-validation) that names the item by its place, such as `tags.2`, as a repeater's errors do.
 
@@ -185,6 +190,12 @@ It also reports each string that `problems` returns, as ``ProductResource's fiel
 
 ```text
 the import writes `reorder_below`, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+```
+
+A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:
+
+```text
+ProductResource's store writes the record alone, not the related value of its `reorder_below` field, which a plugin keeps in rows of its own: keep the value in the record that the store saves
 ```
 
 ## Check props and registration

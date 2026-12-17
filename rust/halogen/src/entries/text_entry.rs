@@ -1,9 +1,12 @@
 use std::any::TypeId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::Hash;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::time::tz::TimeZone;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
@@ -16,7 +19,7 @@ use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
 };
-use crate::table::{Aggregated, Computed, Counted, Related, Stored};
+use crate::table::{Aggregated, Computed, Counted, Loaded, Related, Stored};
 
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
 /// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
@@ -55,7 +58,11 @@ struct TextEntrySpec {
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
     attachments: Option<FileStorage>,
+    loader: Option<Loader>,
 }
+
+/// Reads the value of the record whose key the entry's state holds.
+type Loader = Arc<dyn Fn(Value) -> BoxFuture<'static, Value> + Send + Sync>;
 
 impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -95,6 +102,40 @@ impl<M: 'static, V> TextEntry<M, V, Computed> {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
         let state = RecordFn::new(move |record: &M| serde_json::to_value(state(record)).unwrap_or(Value::Null));
         Self::of(EntryBase::computed(name, state), None)
+    }
+}
+
+impl<M: 'static, V> TextEntry<M, V, Loaded> {
+    /// Shows what `load` reads for the record, under `name`, which also gives the default label:
+    /// values that another service holds, such as a post's page views in an analytics API, as in
+    /// `TextEntry::loaded("page_views", |post: &Post| post.id, analytics::page_views)`. `load` takes
+    /// the key that `key` gives the record and answers a map from it to its value, as
+    /// [`TextColumn::loaded`](crate::table::TextColumn::loaded)'s does, so one function serves both.
+    /// The View page loads it with the record, and a record whose key the map lacks shows nothing.
+    pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
+    where
+        V: Serialize + Send + 'static,
+        K: Serialize + DeserializeOwned + Eq + Hash + Clone + Send + Sync + 'static,
+        F: Fn(&M) -> K + Send + Sync + 'static,
+        L: Fn(Vec<K>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
+    {
+        let state = RecordFn::new(move |record: &M| serde_json::to_value(key(record)).unwrap_or(Value::Null));
+        let mut entry = Self::of(EntryBase::computed(name, state), None);
+        let load = Arc::new(load);
+        entry.spec.loader = Some(Arc::new(move |key: Value| {
+            let load = Arc::clone(&load);
+            Box::pin(async move {
+                let Ok(key) = serde_json::from_value::<K>(key) else {
+                    return Ok(Value::Null);
+                };
+                let values = load(vec![key.clone()]).await?;
+                Ok(values
+                    .get(&key)
+                    .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null)))
+            })
+        }));
+        entry
     }
 }
 
@@ -186,6 +227,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 aggregate: None,
                 rendering: None,
                 attachments: None,
+                loader: None,
             },
             model: PhantomData,
         }
@@ -692,6 +734,9 @@ impl EntrySpec for TextEntrySpec {
     /// Puts in each image of the HTML that holds a path on the attachments' disk its URL.
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
         Box::pin(async move {
+            if let Some(load) = &self.loader {
+                *state = load(state.take()).await?;
+            }
             let (Some(storage), Some(Rendering::Html), Value::String(html)) =
                 (&self.attachments, self.rendering, &mut *state)
             else {
@@ -1022,6 +1067,30 @@ mod tests {
     #[should_panic(expected = "can't name the relationship entry of `name`")]
     fn a_relationship_entry_needs_its_relation_named() {
         let _ = Infolist::new().components((TextEntry::relationship(Post::user, User::NAME),));
+    }
+
+    #[test]
+    fn a_loaded_entry_shows_what_its_load_reads_for_the_records_key() {
+        let views = |keys: Vec<String>| async move {
+            Ok(keys
+                .into_iter()
+                .filter(|key| key == "hello")
+                .map(|key| (key, 42))
+                .collect::<HashMap<_, _>>())
+        };
+        let infolist = Infolist::new().components((
+            TextEntry::loaded("views", |_: &Post| "hello".to_owned(), views).numeric(0),
+            TextEntry::loaded("shares", |_: &Post| "elsewhere".to_owned(), views),
+        ));
+        let schema = serde_json::to_value(infolist.to_schema()).unwrap();
+        assert_eq!(schema["components"][0]["name"], json!("views"));
+        let states = ready(
+            infolist
+                .spec
+                .entry_states(&record(&Post), &Map::new(), &Default::default()),
+        )
+        .unwrap();
+        assert_eq!(Value::Object(states.values), json!({ "views": 42, "shares": null }));
     }
 
     #[test]

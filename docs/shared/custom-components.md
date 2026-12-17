@@ -48,6 +48,8 @@ export default function StockStepper({
 
 `CustomFieldProps<P, V>` types the value as `V | null`, `null` for a field that holds none, and `onChange` takes the same. `onBlur` runs a field's live update on blur, and `onChange` writes the form's state, which is what the form submits: a value kept in the component's own state alone is never sent. An empty number input writes `null`, since `NaN` isn't JSON.
 
+A field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, finds them through its `options` prop, a `FieldOptions`, as a select does. `options.search(text)` resolves to a page of the options whose labels match, and `options.labels(values)` to those of the values that the field holds outside that page, each a `SelectOption`. Both reject for a field that offers none. The object stays the same while the field's route and path do, so an effect can depend on it.
+
 The server's declared type and validation decide whether a value is valid: a value that doesn't decode as the server's value fails the field with an error under it. A custom control writes nothing to a field that is hidden or disabled for the user.
 
 ## Register the loader

@@ -317,7 +317,7 @@ func (v pluginValue) load(ctx context.Context, _ *resource, records []any) error
 }
 
 func (v pluginValue) write(ctx context.Context, _ *resource, w relatedWrite) (*FieldChange, error) {
-	change, err := v.input.RelatedValue.Save(ctx, w.record, w.sent, w.before == nil)
+	change, err := v.input.RelatedValue.Save(ctx, w.record, w.sent, v.input.Field.Column, w.before == nil)
 	if err != nil || change == nil {
 		return nil, err
 	}
