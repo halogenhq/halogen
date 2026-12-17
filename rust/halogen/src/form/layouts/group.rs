@@ -123,7 +123,7 @@ impl FormSpec {
     /// row's type.
     pub fn add_join_row<J: 'static>(&mut self, form: FormSpec, label: String) {
         let mut layout = Group::<dyn FormComponent<()>>::new().hidden_on(schema::Operation::Create);
-        layout.spec.frame.columns = form.columns.clone();
+        layout.spec.frame.columns = form.columns;
         // A join row has no key of its own: the owner and the related record name it.
         let related = Related::new::<J>(crate::macro_support::JOIN_ROW, "", Some(label), form);
         layout.spec.frame.name(&related.field);

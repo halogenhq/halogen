@@ -20,7 +20,7 @@ pub enum ResourceError {
     /// The values, the input or the query aren't valid, with the messages by field.
     Invalid(InvalidInput),
     /// The record changed since the version that the call carries.
-    Stale(StaleRecord),
+    Stale(Box<StaleRecord>),
     /// The record's form is locked, or a hook or an action refuses the call, for this reason.
     Refused(String),
     /// Anything else, with its status: an action over its rate limit, a cursor that expired, an action
@@ -85,7 +85,7 @@ impl From<laravel::Error> for ResourceError {
             return Self::Invalid(invalid.clone());
         }
         if let Some(stale) = error.downcast_ref::<StaleRecord>() {
-            return Self::Stale(stale.clone());
+            return Self::Stale(Box::new(stale.clone()));
         }
         match error.status() {
             StatusCode::NOT_FOUND => Self::NotFound,
@@ -112,7 +112,7 @@ impl From<ResourceError> for laravel::Error {
             ResourceError::Forbidden(None) => laravel::abort(403),
             ResourceError::Forbidden(Some(message)) => laravel::abort_with(403, message),
             ResourceError::Invalid(invalid) => invalid.into(),
-            ResourceError::Stale(stale) => stale.into_error(),
+            ResourceError::Stale(stale) => (*stale).into_error(),
             ResourceError::Refused(reason) => laravel::abort_with(409, reason),
             ResourceError::Failed(error) => error,
         }
@@ -129,8 +129,16 @@ mod tests {
         ResourceError::from(error).into()
     }
 
-    #[test]
-    fn each_status_that_the_panels_paths_answer_has_its_error() {
+    // A refusal's message is the one that the application shows the public, which only an application knows.
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn each_status_that_the_panels_paths_answer_has_its_error(_app: laravel::Application) {
         assert!(matches!(laravel::abort(404).into(), ResourceError::NotFound));
         assert!(matches!(laravel::abort(403).into(), ResourceError::Forbidden(None)));
         let denied = ResourceError::from(laravel::abort_with(403, "Unpublish the post first."));
@@ -141,8 +149,8 @@ mod tests {
         assert!(matches!(invalid, ResourceError::Invalid(invalid) if invalid.errors().contains_key("title")));
     }
 
-    #[test]
-    fn a_stale_record_keeps_its_version_through_an_error_of_the_framework() {
+    #[laravel::test(app = application)]
+    async fn a_stale_record_keeps_its_version_through_an_error_of_the_framework(_app: laravel::Application) {
         let stale = StaleRecord::new("The post changed since you opened it.", Some(json!(3)));
         let error = stale.clone().into_error();
         assert_eq!(error.status(), 409);
@@ -150,11 +158,11 @@ mod tests {
             laravel::errors::public_message(&error),
             "The post changed since you opened it."
         );
-        assert!(matches!(error.into(), ResourceError::Stale(found) if found == stale));
+        assert!(matches!(error.into(), ResourceError::Stale(found) if *found == stale));
     }
 
-    #[test]
-    fn an_error_answers_with_the_status_it_came_with() {
+    #[laravel::test(app = application)]
+    async fn an_error_answers_with_the_status_it_came_with(_app: laravel::Application) {
         for status in [403, 404, 406, 409, 410, 423, 429, 500] {
             assert_eq!(round_trip(laravel::abort(status)).status(), status);
         }

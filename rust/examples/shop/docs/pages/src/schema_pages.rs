@@ -76,6 +76,137 @@ pub mod write_settings_page {
     //#endregion pages/schema-pages/1
 }
 
+pub mod gateway_key_column {
+    //#region pages/schema-pages/gateway-key-column
+    use laravel::crypt::Encrypted;
+    use laravel::model::model;
+    use laravel::numeric::Decimal;
+    use laravel::time::Timestamp;
+
+    /// The store's settings: the one row that the Settings page edits.
+    #[model]
+    pub struct Setting {
+        pub id: i64,
+        pub store_name: String,
+        pub support_email: String,
+        pub free_shipping_threshold: Option<Decimal>,
+        /// The key that the store takes payments with, which the database stores encrypted.
+        #[serde(skip)]
+        pub payment_gateway_key: Option<Encrypted<String>>,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+    //#endregion pages/schema-pages/gateway-key-column
+
+    use laravel::model::create;
+
+    impl Setting {
+        /// The store's settings, made with their defaults the first time they're read.
+        pub async fn current() -> laravel::Result<Setting> {
+            match Setting::query().order_by(Setting::id.asc()).first().await? {
+                Some(setting) => Ok(setting),
+                None => {
+                    create!(Setting {
+                        store_name: "Shop",
+                        support_email: "support@example.com",
+                    })
+                    .await
+                }
+            }
+        }
+    }
+}
+
+pub mod read_save_through_store {
+    use super::gateway_key_column::Setting;
+
+    //#region pages/schema-pages/settings-store
+    use halogen::form::{Form, Secret, TextInput};
+    use halogen::{Icon, Input, PageStore};
+    use laravel::auth::Access;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    /// What the Settings page edits of the store's settings.
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+        pub support_email: String,
+        pub payment_gateway_key: Option<Secret>,
+    }
+
+    /// Where the Settings page reads the store's settings and saves them.
+    pub struct SettingsStore;
+
+    impl PageStore<User> for SettingsStore {
+        type Data = StoreSettings;
+
+        async fn mount(_user: &User) -> laravel::Result<Option<StoreSettings>> {
+            let setting = Setting::current().await?;
+            Ok(Some(StoreSettings {
+                store_name: setting.store_name,
+                support_email: setting.support_email,
+                payment_gateway_key: setting
+                    .payment_gateway_key
+                    .map(|key| Secret::new(key.into_inner())),
+            }))
+        }
+
+        async fn version(_user: &User) -> laravel::Result<Option<String>> {
+            let setting = Setting::query().lock_for_update().first().await?;
+            Ok(setting.map(|setting| setting.updated_at.to_string()))
+        }
+
+        async fn save(_user: &User, settings: StoreSettings) -> laravel::Result<()> {
+            Setting::current()
+                .await?
+                .update()
+                .store_name(settings.store_name)
+                .support_email(settings.support_email)
+                .payment_gateway_key(
+                    settings
+                        .payment_gateway_key
+                        .map(|key| key.expose().to_owned()),
+                )
+                .await?;
+            Ok(())
+        }
+    }
+
+    #[halogen::page(
+        policy = AdminPolicy::view_panel,
+        store = SettingsStore,
+        navigation_icon = Icon::Settings
+    )]
+    impl halogen::Page for SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((
+                TextInput::new(StoreSettings::store_name)
+                    .required()
+                    .max_length(100),
+                TextInput::new(StoreSettings::support_email)
+                    .email()
+                    .required(),
+                TextInput::new(StoreSettings::payment_gateway_key)
+                    .label("Payment gateway key")
+                    .helper_text("Leave it blank to keep the current key."),
+            ))
+        }
+
+        /// The whole team reads the settings, and an admin changes them.
+        async fn authorize_submit(user: &User) -> laravel::Result<Access> {
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin changes the store's settings.")
+            })
+        }
+    }
+    //#endregion pages/schema-pages/settings-store
+}
+
 pub mod choose_related_records_check {
     //#region pages/schema-pages/2
     use halogen::form::{Form, Select, TextInput};

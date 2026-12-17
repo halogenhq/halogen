@@ -76,6 +76,16 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | related value | A field's value that rows outside the record's own hold, which a save writes in its transaction: a belongs-to-many field's links, a has-many repeater's items, a layout's related record, a join row or a plugin's rows | relation field, virtual field, extra input |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
 
+### Secrets
+
+| Term | Meaning | Never |
+|---|---|---|
+| secret | Text that a form takes and never shows back, such as a payment gateway's key: `halogen::form::Secret` in Rust and `form.Secret` in Go, a member of an input or of a page store's data. Every field over one is a password field, and its debug output is redacted | sensitive value, masked field, encrypted field |
+| password field | A field whose value no page sends to the browser, which a blank input leaves as it was and the activity log stores as `[redacted]`: a text input after `password()` or `Password()`, and every field over a secret | masked input, hidden field, secret field |
+| encrypted column | A model column that the database stores encrypted with the application's key and that never serializes: the framework's `laravel::crypt::Encrypted<T>` in Rust and `crypt.Encrypted[T]` in Go. It takes no field, so a page store or an action's handler writes it from a secret | secret, encrypted field |
+
+A secret is plain text in memory and in JSON, and whatever keeps it decides how: a store that writes one to the database encrypts it there. A model's secret stays an encrypted column, and a table source's row holds no secret, since the lists, the API and MCP read its rows. A secret is made, read and tested with `Secret::new`, `expose` and `is_empty` in Rust, and `form.NewSecret`, `Expose` and `IsZero` in Go.
+
 ### Rules and decisions
 
 | Term | Meaning | Never |
