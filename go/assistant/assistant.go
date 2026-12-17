@@ -4,6 +4,7 @@
 package assistant
 
 import (
+	"context"
 	"reflect"
 	"time"
 
@@ -78,9 +79,29 @@ func (a *Assistant) Description[W i18n.Words](words W) *Assistant {
 // Suggestions sets the questions that an empty conversation offers to start
 // with, six at most.
 func (a *Assistant) Suggestions[W i18n.Words](suggestions ...W) *Assistant {
-	a.settings.Suggestions = nil
+	a.settings.Suggestions, a.settings.SuggestionsFunc, a.settings.SuggestionsUser = nil, nil, nil
 	for _, suggestion := range suggestions {
 		a.settings.Suggestions = append(a.settings.Suggestions, i18n.LabelOf(suggestion))
+	}
+
+	return a
+}
+
+// SuggestionsFunc sets the questions that an empty conversation offers to
+// start with, which suggestions gives for each user, such as those that
+// their role may run, in place of Suggestions. A conversation shows the
+// first six.
+func (a *Assistant) SuggestionsFunc[U any, W i18n.Words](suggestions func(user *U) []W) *Assistant {
+	a.settings.Suggestions, a.settings.SuggestionsFunc, a.settings.SuggestionsUser = nil, nil, nil
+	if suggestions != nil {
+		a.settings.SuggestionsFunc = func(ctx context.Context) []i18n.Label {
+			var labels []i18n.Label
+			for _, suggestion := range suggestions(auth.User[U](ctx)) {
+				labels = append(labels, i18n.LabelOf(suggestion))
+			}
+			return labels
+		}
+		a.settings.SuggestionsUser = reflect.TypeFor[U]()
 	}
 
 	return a

@@ -43,6 +43,9 @@ func (p *panel) assistantProblems() []error {
 	if users := p.users.Type(); settings.User != nil && settings.User != users {
 		problem("its assistant's VisibleFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.User, users)
 	}
+	if users := p.users.Type(); settings.SuggestionsUser != nil && settings.SuggestionsUser != users {
+		problem("its assistant's SuggestionsFunc takes %s, and the panel's users are %s: take the panel's user", settings.SuggestionsUser, users)
+	}
 	if users := p.users.Type(); settings.ProviderUser != nil && settings.ProviderUser != users {
 		problem("its assistant's ProviderFunc takes %s, and the panel's users are %s: take the panel's user", settings.ProviderUser, users)
 	}
@@ -65,7 +68,11 @@ func (p *panel) assistantProp(r *web.Request, path string) *schema.AssistantPane
 	if settings.Description != nil {
 		shown.Description = new(settings.Description.Message(r))
 	}
-	for _, suggestion := range settings.Suggestions {
+	suggestions := settings.Suggestions
+	if settings.SuggestionsFunc != nil {
+		suggestions = settings.SuggestionsFunc(r)
+	}
+	for _, suggestion := range suggestions[:min(len(suggestions), maxSuggestions)] {
 		shown.Suggestions = append(shown.Suggestions, suggestion.Message(r))
 	}
 	if len(settings.KeyBindings) > 0 {
