@@ -1,24 +1,21 @@
 name: deploy
 
-# Deploys The Forge to demo.halogenhq.dev from main's latest commit once the build workflow has committed the bundle
-# and the theme that its binary embeds and serves. rust/examples/demo/deploy/cloudflare's README describes the deploy.
+# Deploys The Forge to demo.halogenhq.dev from main's latest commit, each day and by hand, since a deploy puts the
+# visitors' data back to the seed. rust/examples/demo/deploy/cloudflare's README describes it.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] build runs on main's pushes alone
-    workflows: [build]
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: '0 20 * * *'
   workflow_dispatch:
 
 permissions: {}
 
-# Each run deploys main's latest commit, so the newest waiting one stands for those before it.
 concurrency:
   group: deploy
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/main'
     # The binary links against the runner's C library, so the runner and the image's base are the same Ubuntu release.
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -30,8 +27,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
           persist-credentials: false
+      # The bundle and the theme that the binary embeds and serves, whose commit may still be on its way to main.
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - run: npm run copies
       - uses: ./.github/actions/setup-rust
       # The container runs the demo on SQLite, which it migrates and seeds as it starts.
       - run: cargo build --release --locked -p halogen-demo --no-default-features --features sqlite
