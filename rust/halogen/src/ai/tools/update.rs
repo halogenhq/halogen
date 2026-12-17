@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, truncated};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::resource::exposed::Updated;
@@ -42,20 +42,13 @@ pub(super) async fn call<U: PanelUser>(
             Err(error) if error.status().as_u16() == 409 => return Err(stale(Map::new(), Value::Null)),
             changes => changes?,
         };
-        let titles = exposed.titles(std::slice::from_ref(&key), 1).await?;
         let label = toolbox.panel.trans("actions.save", &[]);
         let message = toolbox.panel.trans("ai.proposals.run", &[("action", &label)]);
+        let writes = toolbox.writes(&*resource, label, vec![key], &changes).await?;
         return Ok(Reply::Proposal(Proposal {
             message,
             deep_link: None,
-            writes: Writes {
-                label,
-                resource: Some(slug),
-                keys: vec![key],
-                titles,
-                changes,
-                is_destructive: false,
-            },
+            writes,
         }));
     }
     match exposed.update(&key, version, values).await? {

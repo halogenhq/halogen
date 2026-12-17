@@ -23,9 +23,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
+use crate::activity_log::timeline::Narrowing;
 use crate::events::FieldChange;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
+use crate::schema::{ActivityChange, ProposalRecord};
 use crate::tenancy::{Identified, TenantOwnership};
 use crate::{PanelUser, Resource};
 
@@ -273,17 +275,21 @@ pub(crate) struct Proposal {
     pub(crate) writes: Writes,
 }
 
-/// What a proposal writes: the records, by their route keys in their resource, and the changes that a save's
-/// preview gives.
-#[derive(Default)]
+/// What a proposal writes, in the panel's words: the label of what it does, the records, and the fields
+/// that a save changes, as the user may see them.
+#[derive(Debug, Default)]
 pub(crate) struct Writes {
     pub(crate) label: String,
-    pub(crate) resource: Option<String>,
+    /// The route keys of the records, which an approval runs on in place of a selection.
     pub(crate) keys: Vec<String>,
-    pub(crate) titles: Vec<String>,
-    pub(crate) changes: Vec<FieldChange>,
+    /// Up to [`PROPOSED_RECORDS`] of them, by title, with the page that the user may open.
+    pub(crate) records: Vec<ProposalRecord>,
+    pub(crate) changes: Vec<ActivityChange>,
     pub(crate) is_destructive: bool,
 }
+
+/// The records that a proposal names.
+pub(crate) const PROPOSED_RECORDS: usize = 10;
 
 impl<U: PanelUser> Toolbox<'_, U> {
     pub(crate) async fn call(
@@ -405,9 +411,101 @@ impl<U: PanelUser> Toolbox<'_, U> {
         Exposed::new(self.panel, self.user, resource, Interface::Ai)
     }
 
+    /// The resources that the user reaches, by slug, with their plural label and what their `fn ai()`
+    /// says of them.
+    pub(crate) async fn index(&self) -> laravel::Result<Vec<(String, String, Option<String>)>> {
+        let mut index = Vec::new();
+        for resource in self.reachable() {
+            if self.can(resource, Operation::Describe).await?.is_allowed() {
+                let identity = resource.identity();
+                let description = Interface::Ai.exposure(resource).description().map(str::to_owned);
+                index.push((identity.slug().to_owned(), identity.plural_model_label(), description));
+            }
+        }
+        Ok(index)
+    }
+
+    /// The title of the record `key` of the resource `slug`, with its page that the user may open.
+    pub(crate) async fn record_named(&self, slug: &str, key: &str) -> laravel::Result<(String, Option<String>)> {
+        let Some(resource) = self.reachable().find(|resource| resource.identity().slug() == slug) else {
+            return Ok((key.to_owned(), None));
+        };
+        let title = self
+            .exposed(resource)
+            .titles(&[key.to_owned()], 1)
+            .await?
+            .pop()
+            .unwrap_or_else(|| key.to_owned());
+        Ok((title, self.record_link(slug, key).await?))
+    }
+
+    /// The label of the action `name` of the resource `slug`, as its list shows it.
+    pub(crate) fn action_label(&self, slug: &str, name: &str) -> Option<String> {
+        let resource = self.reachable().find(|resource| resource.identity().slug() == slug)?;
+        let schema = resource.schema().declared();
+        [
+            &schema.table.record_actions,
+            &schema.table.toolbar_actions,
+            &schema.table.header_actions,
+        ]
+        .into_iter()
+        .flatten()
+        .flat_map(crate::schema::ActionItem::actions)
+        .find(|action| action.name == name)
+        .map(|action| action.label.clone())
+    }
+
+    /// The page of the record `key` of the resource `slug` that the user may open.
+    pub(crate) async fn record_link(&self, slug: &str, key: &str) -> laravel::Result<Option<String>> {
+        let Some(resource) = self.reachable().find(|resource| resource.identity().slug() == slug) else {
+            return Ok(None);
+        };
+        let links = resource.reads().record_links(self.user, &[key_value(key)]).await?;
+        Ok(links.into_iter().next().flatten())
+    }
+
+    // What a proposal over `keys` of `resource` writes, with the fields of a save as the user sees them.
+    async fn writes(
+        &self,
+        resource: &dyn Resource<U>,
+        label: String,
+        keys: Vec<String>,
+        changes: &[FieldChange],
+    ) -> laravel::Result<Writes> {
+        let named = &keys[..keys.len().min(PROPOSED_RECORDS)];
+        let titles = self.exposed(resource).titles(named, PROPOSED_RECORDS).await?;
+        let values: Vec<Value> = named.iter().map(|key| key_value(key)).collect();
+        let links = resource.reads().record_links(self.user, &values).await?;
+        let records = titles
+            .into_iter()
+            .zip(links)
+            .map(|(title, url)| ProposalRecord { title, url })
+            .collect();
+        let changes = if changes.is_empty() {
+            Vec::new()
+        } else {
+            Narrowing::of(self.panel, resource, self.user).await?.changes(changes)
+        };
+        Ok(Writes {
+            label,
+            keys,
+            records,
+            changes,
+            is_destructive: false,
+        })
+    }
+
     fn has_every_action(&self) -> bool {
         let every = ResourceScope::every(Scope::Actions);
         self.grant.scopes().any(|scope| *scope == every)
+    }
+}
+
+// A route key as the model's key in JSON: a number when it reads as one.
+fn key_value(key: &str) -> Value {
+    match key.parse::<i64>() {
+        Ok(number) => Value::from(number),
+        Err(_) => Value::String(key.to_owned()),
     }
 }
 

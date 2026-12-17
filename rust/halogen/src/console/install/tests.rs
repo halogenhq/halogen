@@ -528,6 +528,51 @@ fn writes_the_collaborative_drafts_model_and_migration_once() {
 }
 
 #[test]
+fn writes_the_conversations_models_and_their_migration_once() {
+    let project = skeleton();
+    let notes = install(
+        &project,
+        Options {
+            assistant: true,
+            ..Options::default()
+        },
+    );
+    let conversation = project.read("src/models/conversation.rs");
+    assert!(conversation.contains("#[derive(halogen::ConversationStore)]\npub struct Conversation {"));
+    assert!(conversation.contains("    pub user_id: i64,\n"));
+    assert!(conversation.contains("    #[serde(skip)]\n    pub title: Encrypted<String>,\n"));
+    let message = project.read("src/models/conversation_message.rs");
+    assert!(message.contains("    pub steps: Encrypted<serde_json::Value>,\n"));
+    assert_eq!(
+        project.read(MODELS),
+        "mod conversation;\nmod conversation_message;\nmod user;\n\npub use conversation::Conversation;\npub use \
+         conversation_message::ConversationMessage;\npub use user::User;\n"
+    );
+    let [migration] = &migrations(&project)[..] else {
+        panic!("expected one migration");
+    };
+    assert!(
+        migration.ends_with("_create_halogen_conversations_tables.rs"),
+        "{migration}"
+    );
+    let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+    assert!(migration.contains("table.foreign_id(\"user_id\").constrained().cascade_on_delete();"));
+    assert!(migration.contains("table.unique([\"conversation_id\", \"position\"]);"));
+    assert!(has_snippet(&notes, ".conversations::<Conversation>()"), "{notes:?}");
+
+    let installed = migrations(&project);
+    install(
+        &project,
+        Options {
+            assistant: true,
+            ..Options::default()
+        },
+    );
+    assert_eq!(migrations(&project), installed);
+    assert_eq!(project.read("src/models/conversation.rs"), conversation);
+}
+
+#[test]
 fn writes_the_import_tables_migrations_once() {
     let project = skeleton();
     let notes = install(

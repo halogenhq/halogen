@@ -34,6 +34,7 @@ mod catalog;
 mod cluster;
 mod collaboration_draft;
 mod columns;
+mod conversation;
 mod database_notification;
 mod discussion;
 mod import;
@@ -398,6 +399,23 @@ pub fn discussion_store(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(CollaborationDraftStore)]
 pub fn collaboration_draft_store(item: TokenStream) -> TokenStream {
     collaboration_draft::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::store::ConversationStore` on the `#[model]` of the users' conversations with
+/// the assistant, which `halogen:install --assistant` writes with its messages' model and their
+/// migration. Every query of a conversation filters by the user's key and the panel, and each write of
+/// a run is conditional, so that one run goes at a time and a stop or an approval counts once:
+/// `#[derive(halogen::ConversationStore)]` with `#[conversation(user = User, messages = ConversationMessage)]`,
+/// after `#[model(table = "halogen_conversations")]`.
+///
+/// `user` is the panel's user model, `crate::models::User` by default, and `messages` the messages'
+/// model, `crate::models::ConversationMessage` by default. Read
+/// [The assistant](https://halogenhq.dev/rust/docs/0.x/integrations/assistant).
+#[proc_macro_derive(ConversationStore, attributes(conversation))]
+pub fn conversation_store(item: TokenStream) -> TokenStream {
+    conversation::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

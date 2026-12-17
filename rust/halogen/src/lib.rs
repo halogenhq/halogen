@@ -89,9 +89,9 @@ pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableKey};
 pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
-    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, DatabaseNotificationStore,
-    DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore,
-    page, relation_manager, resource,
+    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
+    DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
+    OauthStore, Row, SavedViewStore, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{

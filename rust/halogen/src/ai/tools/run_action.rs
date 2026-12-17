@@ -146,17 +146,16 @@ async fn resource_action<U: PanelUser>(
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         exposed.check_action(&action, &run, &keys, input).await?;
         let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
+        let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
+        let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
+        let writes = Writes {
+            is_destructive: action.is_destructive,
+            ..toolbox.writes(&*resource, action.label.clone(), keys, &[]).await?
+        };
         return Ok(Reply::Proposal(Proposal {
-            message: message(toolbox.panel, &*resource, &action, &keys, &titles),
-            deep_link: links::of_run(toolbox.panel, &*resource, &action, &run, &keys),
-            writes: Writes {
-                label: action.label.clone(),
-                resource: Some(slug),
-                keys,
-                titles,
-                changes: Vec::new(),
-                is_destructive: action.needs_confirmation(),
-            },
+            message,
+            deep_link,
+            writes,
         }));
     }
     let title = match &run {
@@ -217,7 +216,7 @@ async fn panel_action<U: PanelUser>(
             deep_link: links::of_page(panel, &open, &name),
             writes: Writes {
                 label: action.label.clone(),
-                is_destructive: action.needs_confirmation(),
+                is_destructive: action.is_destructive,
                 ..Writes::default()
             },
         }));

@@ -46,17 +46,14 @@ pub(super) async fn call<U: PanelUser>(
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
         let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
+        let writes = Writes {
+            is_destructive: true,
+            ..toolbox.writes(&*resource, label, vec![key], &[]).await?
+        };
         return Ok(Reply::Proposal(Proposal {
             message,
             deep_link,
-            writes: Writes {
-                label,
-                resource: Some(slug),
-                keys: vec![key],
-                titles: vec![title],
-                changes: Vec::new(),
-                is_destructive: true,
-            },
+            writes,
         }));
     }
     exposed.delete(&key, None).await?;

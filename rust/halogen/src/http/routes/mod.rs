@@ -512,7 +512,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
                     guarded(route, panel_gate(), |route| {
                         if has_assistant {
-                            assistant::routes(route);
+                            assistant::routes::<U, I>(route);
                         }
                         if has_screens {
                             screens::routes(route);

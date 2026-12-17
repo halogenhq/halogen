@@ -66,6 +66,10 @@ pub(super) async fn install(
     /// panel's OAuth server, with which AI clients act as them.
     #[arg(long)]
     ai: bool,
+    /// Also write the models and the migration of the users' conversations with the panel's
+    /// assistant.
+    #[arg(long)]
+    assistant: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, and print the command that
     /// a coding agent starts the development server with.
     #[arg(long)]
@@ -81,6 +85,7 @@ pub(super) async fn install(
         collaboration,
         imports,
         ai,
+        assistant,
         agents,
     };
     let installed = scaffold(&base, &renderer, options);
@@ -111,6 +116,8 @@ pub(crate) struct Options {
     pub(crate) imports: bool,
     /// The tables of the users' personal access tokens and of the panel's OAuth server.
     pub(crate) ai: bool,
+    /// The tables of the users' conversations with the assistant.
+    pub(crate) assistant: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }

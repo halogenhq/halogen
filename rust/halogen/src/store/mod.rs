@@ -30,7 +30,7 @@
 //! | [`CollaborationDraftStore`] | `CollaborationDraftStore` | `collaboration_drafts::<S>()` |
 //! | [`SavedViewStore`] | `SavedViewStore`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
 //! | [`AccessTokenStore`] | `AccessTokenStore`, `#[access_token(user = User)]` | `access_tokens::<S>()` |
-//! | [`ConversationStore`] | `ConversationStore`, `#[conversation(user = User)]` | `conversations::<S>()` |
+//! | [`ConversationStore`] | `ConversationStore`, `#[conversation(user = User, messages = ConversationMessage)]` | `conversations::<S>()` |
 //! | [`ScreenStore`] | `ScreenStore`, `#[screen(user = User)]` | `screens::<S>()` |
 //! | [`OauthStore`] and [`EnterpriseIdentityStore`] | `OauthStore`, `#[oauth(user = User)]` | `oauth::<S>()` |
 //!
@@ -49,7 +49,9 @@ pub use crate::activity_log::store::ActivityLogStore;
 pub use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
 pub use crate::ai::oauth::store::OauthStore;
 pub use crate::ai::tokens::AccessTokenStore;
-pub use crate::assistant::ConversationStore;
+pub use crate::assistant::{
+    ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,
+};
 pub use crate::collaboration::drafts::CollaborationDraftStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
 pub use crate::discussions::store::DiscussionStore;

@@ -10,6 +10,7 @@ use laravel::time::{Span, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
 use crate::ai::{AccessTokens, Oauth};
+use crate::assistant::Conversations;
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
 use crate::export::{DIRECTORY, panel_url};
@@ -22,7 +23,8 @@ use crate::resource::BoxFuture;
 
 /// What `halogen:prune` cleans: the disks of a panel's files, where `None` is the default disk, its
 /// activity log, when the panel keeps its entries for a while, and its stale records: imports' rows,
-/// discussions, collaborative drafts, personal access tokens and the OAuth server's codes and tokens.
+/// discussions, collaborative drafts, the assistant's conversations, personal access tokens and the
+/// OAuth server's codes and tokens.
 #[derive(Clone)]
 pub(crate) struct PanelFiles {
     /// The host that the panel answers on alone, if it has one, and its path, by which its files are told from another
@@ -46,6 +48,9 @@ pub(crate) struct PanelFiles {
     discussions: Option<PruneDiscussions>,
     /// The collaborative fields' drafts, whose idle ones go, with their panel's path and how long they stay.
     collaboration_drafts: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PanelDrafts>)>,
+    /// The assistant's conversations, whose idle ones go, with their panel's path, whether its tenants keep theirs
+    /// under it, and how long they stay.
+    conversations: Option<(String, bool, ZonedDateTimeArithmetic, Arc<dyn PruneConversations>)>,
     /// The users' personal access tokens, whose expired and revoked ones go a day later.
     access_tokens: Option<Arc<dyn PruneAccessTokens>>,
     /// The OAuth server's codes and tokens, whose expired and revoked ones go a day later.
@@ -55,6 +60,17 @@ pub(crate) struct PanelFiles {
 /// A panel's [`AccessTokens::prune`] or [`Oauth::prune`], for any panel's user.
 trait PruneAccessTokens: Send + Sync {
     fn prune(&self) -> BoxFuture<'_, u64>;
+}
+
+/// A panel's conversations, for any panel's user.
+trait PruneConversations: Send + Sync {
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64>;
+}
+
+impl<U: 'static> PruneConversations for Conversations<U> {
+    fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64> {
+        (**self).prune(panel, tenants, before)
+    }
 }
 
 impl<U: 'static> PruneAccessTokens for AccessTokens<U> {
@@ -159,6 +175,15 @@ impl PanelFiles {
             imports,
             discussions: PruneDiscussions::of(panel),
             collaboration_drafts,
+            conversations: match (&panel.ai.assistant, &panel.ai.conversations) {
+                (Some(assistant), Some(store)) => Some((
+                    panel.path.to_string(),
+                    panel.tenancy.is_enabled(),
+                    assistant.retention,
+                    Arc::new(Arc::clone(store)) as Arc<dyn PruneConversations>,
+                )),
+                _ => None,
+            },
             access_tokens: panel
                 .ai
                 .access_tokens
@@ -192,7 +217,8 @@ impl Pruned {
 /// the record of the rows that those imports wrote, and the activity log's entries older than its
 /// `activity_log_retention`, which it keeps forever unless set, the discussions' messages of the
 /// records that no longer exist, the collaborative drafts that no edit changed within the
-/// panel's `collaboration_draft_retention`, 30 days unless set, and the personal access tokens and
+/// panel's `collaboration_draft_retention`, 30 days unless set, the conversations with the assistant
+/// whose last message is older than its `retention`, 90 days unless set, and the personal access tokens and
 /// the OAuth server's codes and tokens that expired or were revoked more than a day ago. Schedule it, as in
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails. One run goes at a time, on
@@ -324,6 +350,25 @@ async fn prune_panel(files: &PanelFiles, is_own: &(dyn Fn(&str) -> bool + Sync),
             Err(error) => {
                 laravel::report(error);
                 console.error("The idle collaborative drafts couldn't be deleted, as the error log reports.");
+                failed = true;
+            }
+        }
+    }
+    if let Some((panel, tenants, retention, store)) = &files.conversations {
+        let pruned = match retained_since(laravel::now(), *retention, "the conversations' retention") {
+            Ok(since) => {
+                let deleted = store.prune(panel, *tenants, &since).await;
+                deleted.map(|deleted| (deleted, since))
+            }
+            Err(error) => Err(error),
+        };
+        match pruned {
+            Ok((deleted, since)) => console.success(format!(
+                "Deleted {deleted} conversations with the assistant idle since {since}."
+            )),
+            Err(error) => {
+                laravel::report(error);
+                console.error("The idle conversations couldn't be deleted, as the error log reports.");
                 failed = true;
             }
         }

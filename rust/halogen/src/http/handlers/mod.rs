@@ -8,6 +8,7 @@ pub(crate) mod auth;
 pub(crate) mod authorization_server;
 pub(crate) mod bulk_action_runs;
 pub(crate) mod column_updates;
+pub(crate) mod conversations;
 pub(crate) mod dashboard;
 pub(crate) mod database_notifications;
 pub(crate) mod discussions;

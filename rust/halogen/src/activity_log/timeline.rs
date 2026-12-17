@@ -184,7 +184,7 @@ impl Narrowing {
         })
     }
 
-    fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
+    pub(crate) fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
         self.fields
             .iter()
             .filter(|shown| !self.withheld.holds(&shown.name))
