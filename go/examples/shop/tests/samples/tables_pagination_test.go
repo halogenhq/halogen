@@ -26,7 +26,7 @@ func TestPastAndFutureOrderPages(t *testing.T) {
 	for name, build := range map[string]func(*models.Order) *table.Table{"history": pagination.OrderHistory, "feed": pagination.OrderFeed} {
 		t.Run(name, func(t *testing.T) {
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-				panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+				panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 					Resources(admin.Orders().Table(build), admin.Customers().Table(pagination.CustomersTable), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 				options.Packages = []laravel.Package{panel}
 			}))

@@ -622,6 +622,11 @@ func initialValue(component *formComponent, value any, present bool) (any, bool)
 			return initialItem(record, component.children), true
 		}
 		return initialValues(shownFields(component.children, ""), nil), true
+	case field["translatable"] == true:
+		if locales, ok := value.(map[string]any); ok {
+			return locales, true
+		}
+		return map[string]any{}, true
 	case kind == "TextInput" && field["type"] == "number":
 		switch value := value.(type) {
 		case float64:

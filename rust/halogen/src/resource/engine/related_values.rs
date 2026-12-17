@@ -3,15 +3,17 @@
 //! layout over a `#[has_one]` relation, which follow the record, or over a `#[belongs_to]` relation, which precedes it.
 
 use std::any::Any;
+use std::sync::Mutex;
 
+use laravel::db::{self, TransactionObserver};
 use serde_json::{Map, Value};
 
 use super::writer::Writer;
 use super::writes::EditForm;
 use crate::events::FieldChange;
-use crate::form::ItemKeys;
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
+use crate::form::{ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
 use crate::resource::{BoxFuture, ErasedRecord};
 
 /// What a save takes from its input for one related value, which only that value reads.
@@ -38,15 +40,17 @@ pub(crate) trait RelatedValue: Send + Sync {
         false
     }
 
-    /// Checks what `input` writes beside the field's own rules, against `stored`, the record's values on an edit.
+    /// Checks what `input` writes beside the field's own rules, against `stored`, the record's values on an edit, with
+    /// `files`, the uploads that the save may take.
     fn check<'a>(
         &'a self,
         form: &'a FormSpec,
         writer: &'a dyn Writer,
         input: &'a FormInput,
         stored: Option<&'a Map<String, Value>>,
+        files: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {
-        let _ = (form, writer, input, stored);
+        let _ = (form, writer, input, stored, files);
         Box::pin(async { Ok(()) })
     }
 
@@ -66,6 +70,24 @@ pub(crate) trait RelatedValue: Send + Sync {
     /// Whether the save writes the value before the record's own row, as `write_before` does.
     fn precedes(&self) -> bool {
         false
+    }
+
+    /// Gives `write.record`, a copy of `source` that a replicate made, the value that `source` holds. A value that
+    /// doesn't leaves the copy without it.
+    fn replicate<'a>(&'a self, write: RelatedWrite<'a>, source: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        let _ = (write, source);
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Whether an import's column may write the value, which [`import`](Self::import) reads from a cell.
+    fn imports(&self) -> bool {
+        false
+    }
+
+    /// The value that an import's `cell` writes, as the form's input takes it, for `user`.
+    fn import<'a>(&'a self, cell: &'a str, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Value> {
+        let _ = (cell, user);
+        Box::pin(async { Err(laravel::Error::msg("a related value that no import writes")) })
     }
 
     /// Writes `taken` before the record's own row, which an update has, and hands `form` what the record takes from
@@ -94,6 +116,68 @@ pub(crate) struct RelatedWrite<'a> {
     pub(crate) created: bool,
     /// The keys of the related records that an update's version check read and locked.
     pub(crate) checked: Option<&'a ItemKeys>,
+    pub(crate) files: &'a RelatedFiles,
+}
+
+/// The files of a save's related values: where the upload route kept the uploads of the resource's form, the uploads
+/// that the values took, which go once the save commits, and the work that undoes what they wrote outside the database,
+/// once it rolls back. The save's [`StoredFiles`] end them.
+pub(crate) struct RelatedFiles {
+    target: UploadTarget,
+    left: Mutex<Left>,
+}
+
+#[derive(Default)]
+struct Left {
+    uploads: Vec<KeptUpload>,
+    rollbacks: Vec<Rollback>,
+    transaction: Option<TransactionObserver>,
+}
+
+impl RelatedFiles {
+    /// The files of a save of the resource whose slug is `slug`.
+    pub(crate) fn of(slug: &str) -> Self {
+        Self {
+            target: UploadTarget::Resource(slug.to_owned()),
+            left: Mutex::default(),
+        }
+    }
+
+    /// The upload that `token` names for the field `field`, which this save may take, or none.
+    pub(crate) async fn find(&self, field: &str, token: &str) -> laravel::Result<Option<KeptUpload>> {
+        kept_upload(&self.target, field, token).await
+    }
+
+    /// Takes the upload that `token` names for the field `field`, which goes once the save commits.
+    pub(crate) async fn take(&self, field: &str, token: &str) -> laravel::Result<Option<KeptUpload>> {
+        let found = self.find(field, token).await?;
+        if let Some(upload) = &found {
+            self.with(|left| left.uploads.push(upload.clone()));
+        }
+        Ok(found)
+    }
+
+    /// Keeps `rollback` for the rollback of the transaction that the write runs in.
+    pub(crate) fn push(&self, rollback: Rollback) {
+        self.with(|left| left.rollbacks.push(rollback));
+    }
+
+    fn with(&self, change: impl FnOnce(&mut Left)) {
+        let mut left = self.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if left.transaction.is_none() {
+            left.transaction = db::observe_transaction();
+        }
+        change(&mut left);
+    }
+
+    /// Hands what the values left to `files`, which end it as the save ended.
+    pub(crate) fn settle_with(self, files: &mut StoredFiles) {
+        let left = self
+            .left
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        files.add_related(left.uploads, left.rollbacks, left.transaction);
+    }
 }
 
 /// A save's write of a related value before `record`, the one that an update has.
@@ -144,4 +228,13 @@ impl<'a> TakenValues<'a> {
         }
         Ok(changes)
     }
+}
+
+/// Gives `write.record`, the copy of `source` that a replicate created, the related values that `source` holds and
+/// that copy themselves.
+pub(crate) async fn replicate(write: RelatedWrite<'_>, source: &ErasedRecord<'_>) -> laravel::Result<()> {
+    for value in write.edit.related_values() {
+        value.replicate(write, source).await?;
+    }
+    Ok(())
 }

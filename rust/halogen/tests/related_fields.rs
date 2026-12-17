@@ -91,7 +91,7 @@ impl RelatedValue<Workshop> for Topics {
 impl halogen::ResourceHooks for WorkshopResource {
     fn form(form: Form<Workshop>) -> Form<Workshop> {
         form.components((
-            TextInput::new(Workshop::title),
+            TextInput::new(Workshop::title).required(),
             TopicsInput::related("topics", (), Topics).visible_for(WorkshopPolicy::pick_topics),
         ))
     }
@@ -106,7 +106,15 @@ fn create() -> Application {
         Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .resource::<WorkshopResource>()
-            .asset_module(AssetModule::new(CustomElements, "/halogen/elements.js").components(["TopicsInput"])),
+            .asset_module(
+                AssetModule::embedded(
+                    CustomElements,
+                    "elements",
+                    laravel::embed!("tests/support/elements"),
+                    "elements.js",
+                )
+                .components(["TopicsInput"]),
+            ),
     )
 }
 
