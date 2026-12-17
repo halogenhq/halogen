@@ -429,6 +429,9 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err != nil {
 		return nil, err
 	}
+	if access, err = e.resource.onRecord(r, access, record); err != nil {
+		return nil, err
+	}
 	access.Hide(represented)
 
 	return represented, nil

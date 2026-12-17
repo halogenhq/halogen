@@ -10,7 +10,7 @@ import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
@@ -120,20 +120,6 @@ export function useItem(store: FormStore, list: string, index: number) {
         error: useFormSelector(store, (form) => form.errors[path]),
         invalid: useFormSelector(store, (form) => hasError(form.errors, path)),
     };
-}
-
-// `idPrefix` starts the ids of the item's controls, such as `members.0.`, and `fieldPath` the paths of its fields.
-export function useItemContext(
-    context: FormContext,
-    item: FormStore,
-    idPrefix: string,
-    fieldPath: string,
-    operation = context.operation,
-): FormContext {
-    return useMemo(
-        () => ({ ...context, store: item, operation, idPrefix, fieldPath, nested: true, fused: false }),
-        [context, item, operation, idPrefix, fieldPath],
-    );
 }
 
 type ItemListProps = {

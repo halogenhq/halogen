@@ -7,6 +7,8 @@ import type {
     CustomEntry,
     CustomField,
     CustomLayout,
+    FieldBase,
+    LayoutRelationship,
     Operation,
 } from './contract.gen';
 
@@ -86,7 +88,7 @@ export function isBuiltinName(name: string): boolean {
 }
 
 // A component's props narrow only once `isBuiltin` has split the built-ins from the untyped fallback.
-export function isBuiltin(component: Component): component is BuiltinComponent {
+export function isBuiltin(component: Component | RelatedRecord): component is BuiltinComponent {
     return (BUILTINS as readonly string[]).includes(component.component);
 }
 
@@ -156,8 +158,8 @@ export function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }
 
-export function isCustomField(component: Component): component is CustomField {
-    return !isBuiltin(component) && component.custom === 'field';
+export function isCustomField(component: Component | RelatedRecord): component is CustomField {
+    return !isBuiltin(component) && 'custom' in component && component.custom === 'field';
 }
 
 export function isCustomEntry(component: Component): component is CustomEntry {
@@ -168,7 +170,36 @@ export function isCustomLayout(component: Component): component is CustomLayout 
     return !isBuiltin(component) && component.custom === 'layout';
 }
 
-export type FormField = FieldComponent | CustomField;
+// A layout whose fields are those of one related record.
+export type RelatedLayout = Extract<LayoutComponent, { component: 'Fieldset' | 'Group' }> & {
+    relationship: LayoutRelationship;
+};
+
+export function isRelated(component: BuiltinComponent): component is RelatedLayout {
+    return (component.component === 'Fieldset' || component.component === 'Group') && !!component.relationship;
+}
+
+// The field that such a layout is in its form, whose value is an object of the record's, by its fields' names. `key`
+// names the one that holds the record's key.
+export type RelatedRecord = FieldBase & { component: 'RelatedRecord'; key: string; children: Component[] };
+
+function relatedRecord({ relationship, children, hiddenOn, visibleWhen, hiddenWhen }: RelatedLayout): RelatedRecord {
+    return {
+        component: 'RelatedRecord',
+        ...relationship,
+        required: false,
+        children,
+        ...(hiddenOn && { hiddenOn }),
+        ...(visibleWhen && { visibleWhen }),
+        ...(hiddenWhen && { hiddenWhen }),
+    };
+}
+
+export function isRelatedRecord(field: FormField): field is RelatedRecord {
+    return field.component === 'RelatedRecord' && !isCustomField(field);
+}
+
+export type FormField = FieldComponent | RelatedRecord | CustomField;
 
 // The fields that a View page can show as read-only values; the others show their disabled control.
 export type PresentedField = Exclude<
@@ -208,13 +239,14 @@ export function shownComponents(components: Component[], operation?: Operation) 
     );
 }
 
-// The fields inside layouts too, built-ins and the host's. Entries write nothing, and a repeater's item fields are its
-// own, not the form's.
+// The fields inside layouts too, built-ins and the host's. Entries write nothing, and the fields of a repeater's items
+// or of a related record's layout are their own, not the form's.
 export function shownFields(components: Component[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (isCustomField(component)) return [component];
         if (isCustomLayout(component)) return shownFields(component.children, operation);
         if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
-        return isLayout(component) ? shownFields(component.children, operation) : [component];
+        if (!isLayout(component)) return [component];
+        return isRelated(component) ? [relatedRecord(component)] : shownFields(component.children, operation);
     });
 }

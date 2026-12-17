@@ -27,6 +27,7 @@ func init() {
 func formOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
 	t.Helper()
 	probe, p := bind.NewProbe[M]()
+	probe.AllowRelated()
 	bound, err := build(p).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)

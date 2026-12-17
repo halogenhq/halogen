@@ -57,6 +57,10 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	}
 	previous := schema.ResourceRecord{}
 	for _, change := range changes {
+		// Undoing the edit that made a related record keeps the record, as no save deletes one.
+		if input, _ := run.resource.input(change.Field, schema.OperationEdit); editsRelated(input) && string(change.Old) == "null" {
+			continue
+		}
 		if !bytes.Equal(change.Old, masked) && !bytes.Equal(change.New, masked) {
 			previous[change.Field] = change.Old
 		}

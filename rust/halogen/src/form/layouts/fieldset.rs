@@ -123,6 +123,7 @@ impl Frame for FieldsetFrame {
             inline_label: self.inline_label,
             visibility,
             children,
+            relationship: None,
         }
         .into()
     }

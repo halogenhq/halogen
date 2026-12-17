@@ -8,6 +8,7 @@ import {
     isCustomLayout,
     isEntry,
     isLayout,
+    isRelated,
     placement,
     shownComponents,
     shownFields,
@@ -30,6 +31,7 @@ import {
     type LayoutComponent,
     type Operation,
     type OptionLabels,
+    type RelatedLayout,
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
@@ -66,6 +68,7 @@ import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
+import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
@@ -363,9 +366,27 @@ function LayoutItem({ component, place, context }: ItemProps<LayoutComponent>) {
     const inner = useMemo(() => (inlines ? { ...context, inlineLabel: true } : context), [inlines, context]);
     return (
         <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
-            <Layout component={component} context={inner} />
+            {isRelated(component) ? (
+                <RelatedRecord component={component} context={inner} />
+            ) : (
+                <Layout component={component} context={inner} />
+            )}
         </div>
     );
+}
+
+// The layout's fields are the related record's, in a form of its own.
+function RelatedRecord({ component, context }: { component: RelatedLayout; context: FormContext }) {
+    const { name } = component.relationship;
+    const record = context.store.related(name);
+    const path = `${name}.`;
+    const own = useItemContext(
+        context,
+        record,
+        `${context.idPrefix ?? ''}${path}`,
+        `${context.fieldPath ?? ''}${path}`,
+    );
+    return <Layout component={component} context={own} />;
 }
 
 function ContentItem({ component, place, context }: ItemProps<ContentComponent>) {
@@ -637,6 +658,9 @@ function isHiddenByConditions(component: LayoutComponent | CustomLayout | Conten
 function isHidden(component: Component, form: FormSnapshot, operation: Operation): boolean {
     const { states, submitted } = form;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
+    if (isBuiltin(component) && isRelated(component)) {
+        return states.get(component.relationship.name)?.hidden ?? false;
+    }
     if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
@@ -648,10 +672,11 @@ function isHidden(component: Component, form: FormSnapshot, operation: Operation
     return states.get(component.name)?.hidden ?? false;
 }
 
-// In the form's order, inside layouts or not.
+// In the form's order, inside layouts or not, but not those of a related record, whose form is its own.
 function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
     return shownComponents(components, operation).flatMap((component) => {
-        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, form, operation)) return [];
+        if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return [];
+        if (isHidden(component, form, operation)) return [];
         const inner = sectionHeadings(component.children, form, operation);
         return component.component === 'Section' ? [component.heading, ...inner] : inner;
     });

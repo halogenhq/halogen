@@ -1,0 +1,131 @@
+{
+    "description": "The Group and the Fieldset that edit the one record of a belongs-to or a has-one relationship.",
+    "cases": [
+        {
+            "name": "a group that edits the record of a belongs-to, beside a field of the form's own",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "Group",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "name": "name",
+                                "label": "Name",
+                                "required": true
+                            },
+                            {
+                                "component": "TextInput",
+                                "type": "email",
+                                "name": "email",
+                                "label": "Email",
+                                "required": false
+                            },
+                            {
+                                "component": "TextInput",
+                                "inputMode": "tel",
+                                "nullable": true,
+                                "name": "phone",
+                                "label": "Phone",
+                                "required": false
+                            }
+                        ],
+                        "columns": {
+                            "default": 1,
+                            "md": 2
+                        },
+                        "relationship": {
+                            "name": "author",
+                            "key": "id",
+                            "label": "Author"
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "title": "Anatomy of a hot reload",
+                "author": {
+                    "id": 4,
+                    "name": "Ada Lovelace",
+                    "email": "ada@example.com",
+                    "phone": null
+                }
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Name"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Email"
+                }
+            ]
+        },
+        {
+            "name": "a fieldset that edits the record of a has-one, which is still to be made",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "name": "title",
+                        "label": "Title",
+                        "required": true
+                    },
+                    {
+                        "component": "Fieldset",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "name": "speaker",
+                                "label": "Speaker",
+                                "required": true
+                            }
+                        ],
+                        "label": "Opening talk",
+                        "columns": {
+                            "default": 1,
+                            "md": 2
+                        },
+                        "relationship": {
+                            "name": "talk",
+                            "key": "id",
+                            "label": "Opening talk"
+                        }
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Opening talk"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Speaker"
+                }
+            ]
+        }
+    ]
+}

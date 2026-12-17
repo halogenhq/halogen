@@ -79,6 +79,7 @@ type Probe struct {
 	// Only a resource's create and edit form has wizard steps that may run an AfterValidation.
 	stepHooksAllowed bool
 	childrenAllowed  bool
+	relatedAllowed   bool
 }
 
 // StepHook is a wizard step's AfterValidation: the step's label, the
@@ -113,6 +114,18 @@ func (p *Probe) AllowChildren() {
 // hold the model's related records.
 func (p *Probe) AllowsChildren() bool {
 	return p.childrenAllowed
+}
+
+// AllowRelated lets a layout that binds over the probe edit one of the
+// model's related records, as a resource's create and edit form does.
+func (p *Probe) AllowRelated() {
+	p.relatedAllowed = true
+}
+
+// AllowsRelated reports whether a layout that binds over the probe may edit
+// one of the model's related records.
+func (p *Probe) AllowsRelated() bool {
+	return p.relatedAllowed
 }
 
 // AddStepHook records hook, which the form that binds it takes with
