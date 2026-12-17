@@ -13,6 +13,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -464,6 +465,10 @@ func writesOwnJSON(t reflect.Type, own map[reflect.Type]*jsonschema.Schema, seen
 	seen[t] = true
 	if t == reflect.TypeFor[numeric.Decimal]() {
 		own[t] = &jsonschema.Schema{Type: "string"}
+		return
+	}
+	if t == reflect.TypeFor[form.Secret]() {
+		own[t] = &jsonschema.Schema{Type: "string", WriteOnly: true}
 		return
 	}
 	for _, marshaler := range []reflect.Type{jsonMarshaler, jsonMarshalerTo, textMarshaler} {

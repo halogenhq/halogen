@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `Secret`, text that a form takes and never shows back, such as a payment gateway's key: `halogen::form::Secret` in Rust and `form.Secret` in Go. Every field of one treats it as a password: a page never sends it to the browser, a blank input keeps it, and the activity log masks it. A text input masks it by its type, its JSON Schema is `writeOnly`, and its debug output is redacted. A table's row can't hold one, which Rust's `Row` derive refuses and Go's boot.
+- A schema page over a store, which gives it its `mount`, `version` and `submit`: `#[halogen::page(store = S)]` over `PageStore<U>` in Rust, and `Page.Store` over `PageStore[D, U]` in Go. The page keeps its own form, policy and actions.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
@@ -99,6 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
 - Go: the HTTP API and the MCP server write a number past 2^53 - 1 as the client sent it. It lost its last digits.
 - Go: the Delete of a relation manager's row runs its own `DeleteFunc`, as in Rust. It ran the related resource's delete and said nothing.
