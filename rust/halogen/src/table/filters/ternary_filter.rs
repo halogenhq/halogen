@@ -10,7 +10,8 @@ use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, another nullable
-/// column on whether it is set, or what its [`query_with`](Self::query_with) makes of the choice.
+/// column on whether it is set, or for a filter of no column, what its
+/// [`query_with`](Self::query_with) makes of the choice.
 ///
 /// ```ignore
 /// TernaryFilter::new(User::email_verified_at)
@@ -58,10 +59,8 @@ impl<M> TernaryFilter<M> {
     /// comments.
     ///
     /// ```ignore
-    /// TernaryFilter::query("has_comments").query_with(|query, _user: &User, value| match value {
-    ///     Some(true) => query.filter(Post::comments.exists()),
-    ///     Some(false) => query.filter(!Post::comments.exists()),
-    ///     None => query,
+    /// TernaryFilter::query("has_comments").query_with(|query, _user: &User, value| {
+    ///     if value { query.filter(Post::comments.exists()) } else { query.filter(!Post::comments.exists()) }
     /// })
     /// ```
     pub fn query(name: &'static str) -> Self {
@@ -112,12 +111,13 @@ impl<M> TernaryFilter<M> {
 
 impl<M: HasQuery> TernaryFilter<M> {
     /// Keeps the records that `query` keeps of the model's query for the panel's user and the
-    /// choice: `Some(true)` for yes, `Some(false)` for no, and `None` while the filter is blank, as
-    /// Filament's `queries` does. On a filter of a column, it replaces the column's condition.
+    /// choice, `true` for yes and `false` for no, on a filter that [`query`](Self::query) names. A
+    /// blank filter keeps every record, and runs no closure. On a filter of a column, which keeps
+    /// the column's values, the panel fails to boot.
     pub fn query_with<U, F>(mut self, query: F) -> Self
     where
         U: Send + Sync + 'static,
-        F: Fn(M::Query, &U, Option<bool>) -> M::Query + Send + Sync + 'static,
+        F: Fn(M::Query, &U, bool) -> M::Query + Send + Sync + 'static,
     {
         self.spec.filter.set_closure(QueryClosure::new(
             move |builder: M::Query, user: &U, argument: &Argument| match argument {
@@ -154,7 +154,7 @@ impl FilterSpec for TernaryFilterSpec {
             _ => return None,
         };
         if self.filter.closure().is_some() {
-            return self.filter.queried(Argument::Choice(Some(value)));
+            return self.filter.queried(Argument::Choice(value));
         }
         let column = self.filter.column()?;
         Some(match (self.checks_null, value) {
@@ -164,8 +164,15 @@ impl FilterSpec for TernaryFilterSpec {
         })
     }
 
-    fn blank_constraint(&self) -> Option<Constraint> {
-        self.filter.queried(Argument::Choice(None))
+    fn problems(&self, owner: &str) -> Vec<String> {
+        match (self.filter.column(), self.filter.closure()) {
+            (Some(column), Some(_)) => vec![format!(
+                "{owner}'s `{}` filter is a filter of the `{column}` column, which keeps its values: drop its \
+                 `query_with`, or name a filter of a query with `TernaryFilter::query`",
+                self.filter.name()
+            )],
+            _ => Vec::new(),
+        }
     }
 
     /// `true` or `false`, titled by the labels that the filter sets.
@@ -213,40 +220,50 @@ mod tests {
         );
     }
 
-    fn choice(filter: &TernaryFilter<Post>, value: Option<&str>) -> Vec<String> {
-        let constraint = match value {
-            Some(value) => filter.spec.constraint(&value.into()),
-            None => filter.spec.blank_constraint(),
-        };
-        let Some(Constraint::Query(callback)) = constraint else {
+    fn choice(filter: &TernaryFilter<Post>, value: &str) -> Vec<String> {
+        let Some(Constraint::Query(callback)) = filter.spec.constraint(&value.into()) else {
             panic!("{value:?} runs the filter's closure");
         };
         callback.queried(&"ann".to_owned())
     }
 
     #[test]
-    fn its_closure_gets_the_choice_and_none_while_it_is_blank() {
+    fn its_closure_gets_the_choice_and_doesnt_run_while_it_is_blank() {
         let filter = TernaryFilter::<Post>::query("has_comments").query_with(|mut query, user: &String, value| {
-            query.push(format!("{user}: {value:?}"));
+            query.push(format!("{user}: {value}"));
             query
         });
         assert_eq!(filter.spec.filter().column(), None);
-        assert_eq!(choice(&filter, Some("1")), ["ann: Some(true)"]);
-        assert_eq!(choice(&filter, Some("false")), ["ann: Some(false)"]);
-        assert_eq!(choice(&filter, None), ["ann: None"]);
-        assert_eq!(filter.spec.constraint(&"maybe".into()), None);
+        assert_eq!(choice(&filter, "1"), ["ann: true"]);
+        assert_eq!(choice(&filter, "false"), ["ann: false"]);
+        for value in ["", "maybe"] {
+            assert_eq!(filter.spec.constraint(&value.into()), None, "{value:?}");
+        }
+        let table = crate::table::Table::<Post>::new().filters((filter,));
+        assert!(
+            table
+                .spec
+                .constraints(None, Vec::<(&str, FilterValue)>::new())
+                .is_empty()
+        );
     }
 
     #[test]
-    fn a_closure_replaces_a_columns_condition() {
-        let plain = TernaryFilter::<Post>::new(Post::PUBLISHED);
-        assert_eq!(plain.spec.blank_constraint(), None);
-        let queried = TernaryFilter::<Post>::new(Post::PUBLISHED).query_with(|mut query, _: &String, value| {
-            query.push(format!("published: {value:?}"));
-            query
-        });
-        assert_eq!(choice(&queried, Some("0")), ["published: Some(false)"]);
-        assert_eq!(choice(&queried, None), ["published: None"]);
+    fn a_filter_of_a_column_takes_no_closure() {
+        let queried = TernaryFilter::<Post>::new(Post::PUBLISHED).query_with(|query, _: &String, _| query);
+        assert_eq!(
+            queried.spec.problems("Posts"),
+            [
+                "Posts's `published` filter is a filter of the `published` column, which keeps its values: drop its \
+              `query_with`, or name a filter of a query with `TernaryFilter::query`"
+            ]
+        );
+        assert!(
+            TernaryFilter::<Post>::new(Post::PUBLISHED)
+                .spec
+                .problems("Posts")
+                .is_empty()
+        );
     }
 
     #[test]

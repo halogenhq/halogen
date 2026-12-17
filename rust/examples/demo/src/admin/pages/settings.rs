@@ -14,9 +14,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
-use crate::invitations;
-use crate::models::{Role, User};
+use crate::admin::newsroom::Newsroom;
+use crate::models::{Post, Publication, Role, User};
 use crate::policies::AdminPolicy;
+use crate::{invitations, jobs};
 
 /// The publication's settings, a group of the Settings plugin, which its Settings page edits and the
 /// website reads.
@@ -94,7 +95,8 @@ impl halogen::Page for SettingsPage {
                 .button()
                 .outlined()
                 .add::<InviteStaff>()
-                .add::<PurgeCache>(),
+                .add::<PurgeCache>()
+                .add::<RebuildSearchIndex>(),
         )
     }
 
@@ -131,6 +133,46 @@ impl PageAction<SettingsPage> for PurgeCache {
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
         Ok(ActionResult::success("The website's cache was purged."))
+    }
+}
+
+/// Puts every post of the title into the website's search index again, as each save does for its own post, such as
+/// after the search engine's settings change. A title's archive takes longer than a request, so it runs on the
+/// search queue's own worker, one rebuild at a time, for up to half an hour.
+#[derive(Action)]
+pub struct RebuildSearchIndex;
+
+impl PageAction<SettingsPage> for RebuildSearchIndex {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label(Newsroom::RebuildSearchIndex)
+            .icon(Icon::ScanSearch)
+            .requires_confirmation()
+            .modal_description("Every post of the title goes into the website's search again, in the background.")
+            .queue("search")
+            .timeout(30.minutes())
+            .without_overlapping()
+            .authorization_tooltip()
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(editors(user))
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let posts = Post::query()
+            .filter(Post::publication_id.eq(halogen::tenancy::key::<Publication>()?))
+            .pluck(Post::id)
+            .await?;
+        for post in &posts {
+            jobs::reindex(*post).await?;
+        }
+        Ok(ActionResult::success(match posts.len() {
+            1 => "The search index holds the title's one post.".to_owned(),
+            count => format!("The search index holds the title's {count} posts."),
+        }))
     }
 }
 

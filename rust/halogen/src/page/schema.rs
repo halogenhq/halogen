@@ -80,6 +80,10 @@ pub trait Page: PanelPage {
     /// Whether the page submits its form, to [`submit`](Self::submit).
     const HAS_SUBMIT: bool = false;
 
+    /// Whether the page checks each save against the [`version`](Self::version) of what it read, as
+    /// `#[halogen::page]` says when the `impl` writes `version` or the page has a `store`.
+    const HAS_VERSION: bool = false;
+
     /// Whether the page has a discussion, as `#[halogen::page(.., discussions)]` gives it, which
     /// everyone who may open the page reads and posts in (see [`crate::discussions`]).
     const HAS_DISCUSSIONS: bool = false;
@@ -134,7 +138,8 @@ pub trait Page: PanelPage {
     /// The page reads it before `mount`, so a save between the two is a conflict rather than lost. A
     /// save that carries a version reads it again in a database transaction, whatever the panel's
     /// [`database_transactions`](crate::Panel::database_transactions), so that `lock_for_update` keeps
-    /// another save waiting until this one ends. The form has no field named `version` then.
+    /// another save waiting until this one ends. The form sends the version under the name
+    /// `version`, so the panel fails to boot when it has a field of that name.
     fn version(user: &Self::User) -> impl Future<Output = laravel::Result<Option<String>>> + Send {
         let _ = user;
         async { Ok(None) }
@@ -315,6 +320,11 @@ impl<P: Page> Registered<P> {
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
+        if P::HAS_VERSION && self.form.fields().any(|field| field.name() == VERSION) {
+            problems.push(format!(
+                "{name} has a `version`, which its form sends under the name of its field `version`: rename the field"
+            ));
+        }
         if !P::HAS_SUBMIT && !P::HAS_ACTIVITY_LOG && self.actions.is_empty() {
             problems.push(format!(
                 "{name} has no `submit` and no header actions, so the activity log records nothing of it: remove its \
@@ -348,21 +358,6 @@ impl<P: Page> Registered<P> {
 
     pub(crate) fn actions(&self) -> &PageActions<P> {
         &self.actions
-    }
-
-    pub(crate) fn has_version_field(&self) -> bool {
-        self.form.fields().any(|field| field.name() == VERSION)
-    }
-
-    pub(crate) async fn version(&self, user: &P::User) -> laravel::Result<Option<String>> {
-        let version = P::version(user).await?;
-        if version.is_some() && self.has_version_field() {
-            return Err(laravel::Error::msg(format!(
-                "the page `{}` has a `version`, which its form sends under the name of its field `version`: rename the field",
-                self.path
-            )));
-        }
-        Ok(version)
     }
 
     pub(crate) fn schema(&self) -> schema::Page {
@@ -527,6 +522,20 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn header_actions(&self) -> &dyn Any {
         &self.actions
+    }
+
+    fn queued_actions(&self) -> Vec<String> {
+        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    }
+
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: &'a str,
+        input: Map<String, Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, ActionResult> {
+        Box::pin(self.actions.run(user, self.slug(), action, input, transactions))
     }
 
     fn upload_rules<'a>(

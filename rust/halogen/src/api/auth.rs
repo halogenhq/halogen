@@ -82,8 +82,8 @@ fn origin(credential: &Credential) -> Origin {
             client: name.clone(),
             token: id.clone(),
         },
-        Credential::Oauth { token, client } => Origin::Api {
-            client: client.clone(),
+        Credential::Oauth { token, name, .. } => Origin::Api {
+            client: name.clone(),
             token: token.clone(),
         },
     }

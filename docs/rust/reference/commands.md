@@ -212,7 +212,23 @@ laravel make:halogen-action MarkAsShipped --resource OrderResource
 laravel make:halogen-theme
 ```
 
-Supply a name and `--crate` for a reusable theme, a repository under `packages/` with its crate in `rust/`, its npm package in `ui/` and its workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
+Supply a name and `--crate` for a reusable theme, a repository under `packages/` with its crate in `rust/`, its npm package in `ui/` and its CI, release and compatibility workflows. Use `--vendor` and `--repository` with that form to specify the publisher and repository.
+
+## Icon set generation [#makehalogen-icon-set]
+
+`make:halogen-icon-set` creates the repository of an [icon set](../panels/icons.md#icon-sets) under `packages/`, with its crate in `rust/` and no frontend. A trailing `Icons` in the name is dropped, so `Phosphor` and `PhosphorIcons` both write `packages/halogen-phosphor-icons`, whose set has the ID `phosphor-icons`.
+
+```shell
+laravel make:halogen-icon-set Phosphor --repository https://github.com/acme/halogen-phosphor-icons
+```
+
+| Argument or flag | Effect |
+|---|---|
+| `<NAME>` | The set, such as `Phosphor`, which names its type and its crate. |
+| `--vendor <VENDOR>` | Name the crate `<vendor>-halogen-<name>-icons`, whose ID keeps the vendor. |
+| `--repository <URL>` | Record the repository URL in the crate manifest. |
+
+The crate's `icons.json` starts with a square for each place where a panel shows an icon of its own, each named under the set's ID, and its `IconSet` gives every alias one of them. Its test runs `assert_icon_set_conforms` and boots a panel that adds the set. The repository holds the README, the changelog, the licence, and the CI, release and compatibility workflows, the last of which runs the plugin directory's `icon-set` check. The command prints the line that adds the crate to your application and the `.icon_set::<..>()` call for your panel.
 
 ## Plugin generation [#makehalogen-plugin]
 
@@ -242,7 +258,7 @@ laravel halogen:stubs
 
 ## Release inspection [#halogendoctor]
 
-Run `halogen:doctor` after migrations. It inspects each panel's database and runtime settings. The report lists findings, resource policies, plugin and schema versions, asset modules, configuration sections, and each theme with the version of the theme contract it targets.
+Run `halogen:doctor` after migrations. It inspects each panel's database and runtime settings. The report lists findings, resource policies, plugin and schema versions, asset modules, configuration sections, each theme with the version of the theme contract it targets, and each icon set by its ID.
 
 ```shell
 laravel halogen:doctor --strict
@@ -252,7 +268,7 @@ The default exit status is `0`, whatever the findings. With `--strict`, any find
 
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
 
-Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins`, `themes` and `resources`. The top-level `problems` counts findings and advisories. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
+Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins`, `themes`, `iconSets` and `resources`. The top-level `problems` counts findings and advisories. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
 
 ## Coding agents [#halogenmcp]
 

@@ -288,7 +288,10 @@ func Searches(ctx context.Context, q rows.Rows, table *Table, query schema.Table
 		if table.SearchMode == schema.SearchModeTrigram {
 			searched.Mode = schema.SearchModeTrigram
 		}
-		q = containsSearch(ctx, q, searched, searchTerms(query.SearchColumns[name]))
+		var err error
+		if q, err = containsSearch(ctx, q, searched, searchTerms(query.SearchColumns[name])); err != nil {
+			return nil, false, err
+		}
 	}
 
 	return q, capped, nil

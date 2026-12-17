@@ -94,6 +94,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.RenderHooks(panels.NewRenderHook(schema.RenderHookSidebarNavEnd, "Component"))` |
 | `FilamentAsset::register([Js::make(..)])` | `.AssetModules(halogen.NewAssetModule(halogen.RendererID("react"), "/build/halogen-extensions/extensions.js"))` |
 | `FilamentIcon::register([..])` | `.Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasTablesSearchField: schema.IconTextSearch})` |
+| A Blade Icons set, with a service provider that registers an icon for every alias | An [icon set](../panels/icons.md#icon-sets) module, `.IconSet(phosphoricons.New())`, whose drawings travel with the responses, under the panel's own `Icons` |
 | `->multiFactorAuthentication([..])` | `.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().App(..).Email(..).Passkeys(..))` |
 | A `MultiFactorAuthenticationProvider` with `getManagementSchemaComponents()` | `.Provider(..)` with an `accounts.MultiFactorAuthenticationProvider[models.User]`, whose `Actions` adds the user menu actions that set it up and turn it off |
 | `->broadcasting()` | `.Broadcasting()` |

@@ -28,7 +28,8 @@ import { useTranslator } from '@/lib/i18n';
 // `optionsUrl` is the URL of the form's owner, such as a resource or an action, under which a relationship or dependent
 // select loads its options. `optionLabel` names the records that the value starts with, which the edit page preloads.
 // `parentValue` is the value that a dependent select's options depend on, or the list of those that its `optionsFrom`
-// names. `recordKey` goes with the searches of a relationship select that ignores the record being edited.
+// names, and `parentLabel` the first of those fields' label. `recordKey` goes with the searches of a relationship select
+// that ignores the record being edited.
 type Props = FieldProps<Select> & {
     // The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
     // path such as `sections.story.post_id`, which every item shares.
@@ -36,6 +37,7 @@ type Props = FieldProps<Select> & {
     optionsUrl: string;
     optionLabel?: OptionLabels[string];
     parentValue?: FormDataConvertible;
+    parentLabel?: string;
     recordKey?: string;
 };
 
@@ -68,6 +70,8 @@ export type Choice = {
     disabled: boolean;
     readOnly: boolean;
     placeholder?: string;
+    // Disabled until the field that it depends on has a value, which its placeholder asks for.
+    waiting?: boolean;
     invalid: boolean;
     describedBy?: string;
     onBlur?: () => void;
@@ -80,7 +84,8 @@ export type Choice = {
 
 // `null` stands for no choice, and a multiple select writes `[]` once it is cleared.
 export function SelectField(props: Props) {
-    const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
+    const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue, parentLabel } =
+        props;
     const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
     // A relationship select's records, and a search-results select's options, come from the server as the user types.
     const remote = !!relationship || !!component.searchResults;
@@ -118,7 +123,11 @@ export function SelectField(props: Props) {
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading || searchesNothing,
         readOnly: !!component.readOnly,
-        placeholder: placeholder ?? undefined,
+        placeholder:
+            searchesNothing && !disabled && parentLabel
+                ? t('forms.fields.select.waiting', { label: parentLabel })
+                : (placeholder ?? undefined),
+        waiting: searchesNothing && !disabled && !!parentLabel,
         invalid: !!error,
         describedBy: ariaDescribedBy,
         onBlur,

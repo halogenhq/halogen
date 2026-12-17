@@ -1,0 +1,53 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's Website cluster follows Staff, the Health plugin's page follows the cluster, and the panel's links and the plugin's follow them.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "navigation": [
+                            { "label": "Newsroom", "$etc": true },
+                            {
+                                "label": "Events",
+                                "items": [
+                                    { "label": "Meetups", "$etc": true },
+                                    { "label": "Venues", "$etc": true },
+                                    { "label": "Calendar", "$etc": true }
+                                ],
+                                "$etc": true
+                            },
+                            {
+                                "label": "Audience",
+                                "items": [
+                                    { "label": "Overview", "$etc": true },
+                                    { "label": "Subscribers", "$etc": true },
+                                    { "label": "Issues", "$etc": true }
+                                ],
+                                "$etc": true
+                            },
+                            {
+                                "label": "Administration",
+                                "items": [
+                                    { "label": "Staff", "$etc": true },
+                                    { "label": "Website", "$etc": true },
+                                    { "label": "Health", "$etc": true },
+                                    { "label": "Analytics", "$etc": true },
+                                    { "label": "Activity", "$etc": true },
+                                    { "label": "Search Console", "$etc": true }
+                                ],
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

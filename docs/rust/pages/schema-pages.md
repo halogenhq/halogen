@@ -61,7 +61,7 @@ When another save came first, the late one writes nothing. The form takes the ot
 
 The page reads the version before `mount`, so a save between the two is a conflict rather than a lost change. A save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it, where `lock_for_update` keeps another save waiting until this one ends.
 
-The form sends the version under the name `version`. A page whose `version` returns one fails its requests while its form has a field of that name, with an error that tells you to rename the field.
+The form sends the version under the name `version`. The boot refuses a page with a `version` whose form has a field of that name, and the attribute refuses a `version` without a `submit`.
 
 With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, and `without_activity_log` on the declaration leaves the page out. A field over a [`Secret`](../forms/text-input.md#secret), or a `password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
 

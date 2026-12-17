@@ -31,7 +31,7 @@ Each order is a row of a table, under four headings in the order of the four ent
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Item schema](#schema) | `Schema` | `func(item *I) []form.Component` | Sets what each item shows. |
+| [Item schema](#schema) | `Schema` | `func(item *I) []form.Component` | Adds to what each item shows. |
 | [Item columns](#columns) | `Columns` | `int` | Lays out the entries inside each item. |
 | [Item grid](#grid) | `Grid` | `int` | Places the items beside one another. |
 | [Table presentation](#table) | `Table` | `...*entries.TableColumn` | Shows each item as a table's row. |
@@ -77,7 +77,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Schema
 
-`Schema` takes a function that returns the entries and layouts that each item shows. The function takes a pointer to a probe of the item, so its entries bind to the related model's fields or the JSON item's. A later call replaces the function. The items load with the record, so a lazy section among them fails the boot:
+`Schema` takes a function that returns the entries and layouts that each item shows. The function takes a pointer to a probe of the item, so its entries bind to the related model's fields or the JSON item's. A second call adds its components after the first's, over a probe of the same item. The items load with the record, so a lazy section among them fails the boot:
 
 ```text
 the orders entry's items load with the record, so they hold no lazy section
@@ -99,7 +99,7 @@ the orders entry's items load with the record, so they hold no lazy section
 
 ### Table presentation [#table]
 
-`Table` shows the items as the rows of a table, with one `entries.NewTableColumn` for each component of the schema, in order. Each call adds its columns. `entries.NewTableColumn` takes the heading, words or an `i18n.Label`, and `HiddenHeaderLabel`, `WrapHeader`, `Alignment` and `Width` set the column. A hidden heading still reads out to screen readers. A column whose component the user may not see goes with it.
+`Table` shows the items as the rows of a table, with one `entries.NewTableColumn` for each component of the schema, in order. Call it before or after `Schema`. A second call replaces the first's columns. `entries.NewTableColumn` takes the heading, words or an `i18n.Label`, and `HiddenHeaderLabel`, `WrapHeader`, `Alignment` and `Width` set the column. A hidden heading still reads out to screen readers. A column whose component the user may not see goes with it.
 
 A table with another number of columns than the schema has components fails the boot:
 

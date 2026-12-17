@@ -88,7 +88,7 @@ A name that generated code alone calls is exported from `macro_support`, never f
 | `schema.rs`, `infolist.rs`, `projection.rs`, `labels.rs`, `navigation.rs` | What a page shows of the resource, and the attributes that it sends |
 | `query.rs`, `list.rs`, `search.rs`, `conditions.rs`, `relation_filters.rs`, `finders.rs`, `global_search.rs` | The reads, all from the scoped query |
 | `saving.rs`, `writes.rs`, `has_many.rs`, `validation.rs`, `version.rs`, `transactions.rs`, `changes.rs` | The write path, one model setter per column, so that the model's hooks and events run |
-| `actions.rs`, `bulk.rs`, `queued.rs`, `export.rs` | The runs, with the jobs and callbacks that need a concrete type |
+| `actions.rs`, `bulk.rs`, `notify.rs`, `export.rs` | The runs, and the export's jobs and callbacks, which need a concrete type |
 | `tenancy.rs`, `nesting.rs`, `soft_deleting.rs` | What narrows every query |
 | `doctor.rs`, `exposure.rs` | What `halogen:doctor` inspects, and what the HTTP API and MCP may reach |
 
@@ -116,11 +116,12 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 
 ## Queued work
 
-A `Queueable` can't be generic, so the macro writes the jobs in the host's crate: `{Resource}QueuedRun` with its `Finished` callback, and the export's plan, chunks and callback.
+A `Queueable` can't be generic, so the macros write the jobs in the host's crate, over its user model, which the queue stores by its key: `#[derive(halogen::DatabaseNotificationStore)]` writes the queued actions' `{Store}QueuedRun` with its `Finished` callback, for every resource, manager and page of the panel, a plugin's generic ones included, and `#[halogen::resource]` the export's plan, chunks and callback.
 
 - **`Workplace`** (`rust/halogen/src/workplace.rs`) carries the panel, the tenant and the write's origin. A job enters it first, then validates and authorizes as a request does.
 - **An export** freezes the keys of its records in a plan before it queues the batch, within `PLAN_TIMEOUT` (`export/queued.rs`), so that the file holds each record once.
 - **An import** is a durable workflow, which `#[halogen::resource]` generates with the resource (`rust/halogen-macros/src/import.rs`).
+- **A queued action's run** (`action/queued.rs`) holds its action's `queue`, its `timeout`, which Halogen applies around the run since laravel-rust gives a job's timeout by its type alone (laravel/rust-framework#1292), and the cache lock of `without_overlapping`, which the batch's callback releases.
 - A feature with queued work ships its assertion in `halogen::testing` in the same change (D35).
 
 ## Realtime
