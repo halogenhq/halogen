@@ -1,6 +1,5 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { Subscribe } from '@tanstack/react-table';
 import { memo, use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
@@ -17,7 +16,7 @@ import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
-import { isSelected, type SelectionTable } from '@/hooks/use-bulk-selection';
+import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -94,7 +93,7 @@ const RecordCard = memo(
         const content = (
             <>
                 <div className="flex min-w-0 items-start gap-2">
-                    {state.canSelect && <SelectRowCheckbox />}
+                    <SelectRowCheckbox />
                     <div className="min-w-0 flex-1 flow-root">
                         <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
                             {rows.expands && rows.expandToggle(state, true)}
@@ -117,7 +116,7 @@ const RecordCard = memo(
         );
         return (
             <RowContext value={state}>
-                <Subscribe source={rows.selection} selector={(selection) => isSelected(selection, state.key)}>
+                <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
                     {(selected) => (
                         // The click only widens the target of the card's own link and checkbox, which take the keys.
                         // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -136,7 +135,7 @@ const RecordCard = memo(
                             {content}
                         </li>
                     )}
-                </Subscribe>
+                </WithSnapshot>
             </RowContext>
         );
     },
@@ -149,12 +148,12 @@ const RecordCard = memo(
 
 // Above the cards, as a table's header checkbox is above its rows, and boxed as a card is, so that its checkbox lines
 // up with theirs.
-export function SelectCardsPage({ table }: { table: SelectionTable }) {
+export function SelectCardsPage() {
     const t = useTranslator();
     const id = useId();
     return (
         <div className="flex items-center gap-2 border border-transparent px-3">
-            <SelectPageCheckbox table={table} id={id} />
+            <SelectPageCheckbox id={id} />
             <Label htmlFor={id} className="font-normal text-muted-foreground">
                 {t('table.selection.select_page')}
             </Label>
