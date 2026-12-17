@@ -28,7 +28,7 @@ type column[C any] struct {
 	name     string
 	model    reflect.Type
 	computed reflect.Type
-	state    func(record any) any
+	state    func(ctx context.Context, record any) any
 	load     func(ctx context.Context, records []any) ([]any, error)
 	sortBy   []any
 	searchBy []any
@@ -451,6 +451,11 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
 		shown = reflect.SliceOf(related.Type)
 	}
+	// A record has no related value where either column may hold NULL. Only a belongs-to's key is the model's own.
+	nullable := related.Type.Kind() == reflect.Pointer
+	if key, err := bind.ColumnOf(probe.Type(), relation.ForeignKey); relation.Kind != "belongs_to" || err != nil || key.Type.Kind() == reflect.Pointer {
+		nullable = true
+	}
 
 	return source{
 		field: bind.Field{Column: name, Type: shown},
@@ -462,6 +467,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 			ForeignKey: relation.ForeignKey,
 			Column:     c.relatedColumn,
 			Text:       isText(related.Type),
+			Nullable:   nullable,
 		},
 	}, nil
 }

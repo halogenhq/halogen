@@ -423,6 +423,16 @@ impl InfolistSpec {
         }
     }
 
+    /// What keeps its entries, as their setters left them, from showing, which the boot of the
+    /// resource that holds the infolist reports.
+    pub(crate) fn problems(&self) -> Vec<String> {
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .flat_map(|shown| shown.entry.problems())
+            .collect()
+    }
+
     /// The infolist as one user may see it on one record, by their `access`: without the entries and
     /// layouts that it hides, and without a layout that it empties, with the suffix actions of the
     /// entries and the header actions of the sections that it keeps.

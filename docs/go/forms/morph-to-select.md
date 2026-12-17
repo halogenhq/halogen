@@ -56,7 +56,7 @@ A repeater's or a builder's items can't hold a `MorphToSelect`, and neither can 
 | [Locked selects](#locked) | `ReadOnly`, `DisabledOn`, `DisabledWhen` | None, operations, an expression | Keeps both columns as they are. |
 | [Place and visibility](#place) | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder`, `HiddenOn`, `VisibleWhen`, `HiddenWhen` | As on any layout | Places or hides both selects. |
 | [Type label](#type-label) | `MorphToSelectType.Label` | `string` | Names a type. |
-| [Restricted records](#type-query) | `MorphToSelectType.QueryFunc` | `func(query *model.Builder[R], user *U) *model.Builder[R]` | Narrows a type's records. |
+| [Restricted records](#type-query) | `MorphToSelectType.QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows a type's records. |
 | [Search columns](#type-search) | `MorphToSelectType.SearchableColumns` | Columns of the type's model | Searches those columns. |
 | [Option contents](#type-options) | `MorphToSelectType.OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `func(record *R) string` | Formats each option. |
 | [Records per load](#type-limit) | `MorphToSelectType.OptionsLimit` | `int` | Sets the page size. |

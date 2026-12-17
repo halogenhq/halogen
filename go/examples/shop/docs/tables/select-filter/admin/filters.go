@@ -1,11 +1,13 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -63,11 +65,66 @@ func ShelfFilter(p *models.Product) *table.SelectFilter {
 	//#region tables/select-filter/8
 	return table.NewRelationshipSelectFilter(&p.Category, "name").
 		Label("Shelf").
-		QueryFunc(func(query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
 			return query.WhereNotNull("parent_id")
 		})
 	//#endregion tables/select-filter/8
 }
+
+// CustomerCountryFilter keeps the orders of the customers who live in the
+// chosen countries, among those that customers live in.
+func CustomerCountryFilter() *table.QuerySelectFilter {
+	//#region tables/select-filter/customer-country
+	return table.NewQuerySelectFilter("customer_country").
+		Label("Customer’s country").
+		Multiple().
+		SearchResultsFunc(countriesMatching).
+		OptionLabelsFunc(countryLabels).
+		QueryFunc(func(query *model.Builder[models.Order], _ *models.User, countries []string) *model.Builder[models.Order] {
+			customers := model.Query[models.Customer]().WhereIn("country", countries).Select("id")
+			return query.WhereIn("customer_id", customers)
+		})
+	//#endregion tables/select-filter/customer-country
+}
+
+//#region tables/select-filter/countries
+
+// countriesMatching returns the first 50 countries that customers live in
+// whose name holds search.
+func countriesMatching(ctx context.Context, search string) ([]schema.SelectOption, error) {
+	countries, err := model.Query[models.Customer]().
+		WhereContains("country", search).
+		Distinct().
+		OrderBy("country").
+		Limit(50).
+		Pluck[string](ctx, "country")
+	if err != nil {
+		return nil, err
+	}
+
+	return countryOptions(countries), nil
+}
+
+// countryLabels returns each of countries that a customer lives in.
+func countryLabels(ctx context.Context, countries []string) ([]schema.SelectOption, error) {
+	known, err := model.Query[models.Customer]().WhereIn("country", countries).Distinct().Pluck[string](ctx, "country")
+	if err != nil {
+		return nil, err
+	}
+
+	return countryOptions(known), nil
+}
+
+func countryOptions(countries []string) []schema.SelectOption {
+	options := make([]schema.SelectOption, len(countries))
+	for i, country := range countries {
+		options[i] = form.Option(country, country)
+	}
+
+	return options
+}
+
+//#endregion tables/select-filter/countries
 
 // LabelledCustomerFilter names each customer with their address.
 func LabelledCustomerFilter(o *models.Order) *table.SelectFilter {

@@ -113,6 +113,12 @@ impl<B> Block<B> {
 impl<B: CustomBlock> Block<B> {
     async fn form() -> laravel::Result<FormSpec> {
         let form = FormSpec::from(B::form(Form::new()).await?);
+        if let Err(error) = form.check(&[]) {
+            return Err(laravel::Error::msg(format!(
+                "the form of the custom block `{}`: {error}",
+                B::ID
+            )));
+        }
         let unsupported = form.fields().find(|field| {
             field.is_unique()
                 || field.upload().is_some()

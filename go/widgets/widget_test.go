@@ -2,9 +2,11 @@ package widgets
 
 import (
 	"context"
+	"encoding/json/v2"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -88,5 +90,26 @@ func TestAWidgetsWordsReadInTheLocaleOfItsRequest(t *testing.T) {
 		if overview.Stats[1].Description != nil || overview.EmptyState.Action.URL != "/admin/readers/create" {
 			t.Errorf("the overview in %s is %+v", locale, overview)
 		}
+	}
+}
+
+func TestAStatSendsAMomentASizeAndALengthOfTimeForTheBrowserToWrite(t *testing.T) {
+	at := time.Date(2026, 12, 17, 16, 30, 0, 0, time.FixedZone("ICT", 7*60*60))
+	newest := NewStat("Newest backup", Since(at)).
+		Description("Takes :size, in :took").
+		DescriptionValue("size", Bytes(1_250_000_000)).
+		DescriptionValue("took", Duration(125*time.Second))
+	overview := NewStatsOverview(newest, NewStat("Ends at", Time(at)), NewStat("Size", Bytes(12)).Money("USD"))
+
+	sent, err := json.Marshal(overview.Schema(context.Background()).Stats[:2], json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"description":"Takes :size, in :took","descriptionValues":{"size":{"format":{"type":"bytes"},"value":1250000000},"took":{"format":{"type":"duration"},"value":125}},"label":"Newest backup","value":"2026-12-17T09:30:00Z","valueFormat":{"type":"moment","format":"since"}},{"label":"Ends at","value":"2026-12-17T09:30:00Z","valueFormat":{"type":"moment","format":"time"}}]`
+	if string(sent) != want {
+		t.Errorf("the stats are %s", sent)
+	}
+	if _, err := overview.data(context.Background(), bind.WidgetRun{}); err == nil || !strings.Contains(err.Error(), "the Size stat's value is a moment, a size or a length of time, which Money doesn't write") {
+		t.Errorf("a size with money fails the data with %v", err)
 	}
 }

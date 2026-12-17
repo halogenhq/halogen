@@ -22,7 +22,7 @@ const DIRECTORY: &str = "stubs/halogen";
 const TEMPLATES: Embedded = laravel::embed!("src/console/stubs");
 
 /// The names of [`TEMPLATES`], which an [`Embedded`] doesn't list.
-const NAMES: [&str; 135] = [
+const NAMES: [&str; 136] = [
     "action.bulk.rs.stub",
     "action.bulk.test.rs.stub",
     "action.input.rs.stub",
@@ -87,6 +87,7 @@ const NAMES: [&str; 135] = [
     "plugin.crate.ci.test.yml.stub",
     "plugin.crate.ci.yml.stub",
     "plugin.crate.compatibility.yml.stub",
+    "plugin.crate.deny.toml.stub",
     "plugin.crate.dependabot.yml.stub",
     "plugin.crate.gitignore.stub",
     "plugin.crate.migration.rs.stub",

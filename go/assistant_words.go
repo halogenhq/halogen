@@ -198,7 +198,7 @@ func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]sche
 			shown = append(shown, schema.ProposalRecord{Title: key})
 			continue
 		}
-		title, err := res.recordTitle(record)
+		title, err := res.recordTitle(r.Context(), record)
 		if err != nil {
 			return nil, err
 		}

@@ -56,7 +56,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		NavigationLabel("Staff").
 		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
-		QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 			if user.Role.IsWriter() {
 				return query.Where("id", "=", user.ID)
 			}
@@ -142,6 +142,14 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				ColumnBorders().
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+					// An editor plans a call across the newsroom by the zones that
+					// colleagues read the panel in.
+					table.NewQuerySelectFilter("time_zone").
+						Label("Time zone").
+						Multiple().
+						SearchResultsFunc(timeZonesMatching).
+						OptionLabelsFunc(timeZoneLabels).
+						QueryFunc(inTimeZones),
 				)
 		}).
 		Lenses(topWriters()).
@@ -191,7 +199,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					})).
 				EmptyStateHeading("No posts this quarter yet")
 		}).
-		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
 		})
 }
@@ -340,13 +348,14 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated(),
+				// A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review. An editor narrows the drafts by
 		// author, section and stage in the posts' own table as they hand them
 		// out.
-		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())

@@ -1034,7 +1034,7 @@ func (pg *resourcePages) titleOf(r *web.Request, record any) *string {
 	if record == nil {
 		return nil
 	}
-	title, err := pg.resource.recordTitle(record)
+	title, err := pg.resource.recordTitle(r, record)
 	if err != nil {
 		r.Report(err)
 	}

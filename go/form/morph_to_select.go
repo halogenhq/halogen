@@ -260,7 +260,7 @@ func (t *MorphToSelectType) Label(label string) *MorphToSelectType {
 
 // QueryFunc narrows the records that the type offers, and that a write may
 // choose, as [Select.QueryFunc] does.
-func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *MorphToSelectType {
+func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *MorphToSelectType {
 	t.options.QueryFunc(narrow)
 
 	return t

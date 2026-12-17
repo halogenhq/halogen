@@ -20,7 +20,7 @@ Find the message that your panel's `Register` returns, then change the setting i
 halogen: the admin panel's products resource: its table's low_stock filter applies a query that it has none of: give it one with QueryFunc
 ```
 
-`table.NewQueryFilter`, `table.NewFormQueryFilter` and `table.NewQueryTernaryFilter` keep the records through their `QueryFunc` alone, which takes the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../tables/query-filter.md) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
+`table.NewQueryFilter`, `table.NewFormQueryFilter` and `table.NewQueryTernaryFilter` keep the records through their `QueryFunc` alone, which takes the request's context, the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../tables/query-filter.md) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
 
 ### A named sort without its order
 

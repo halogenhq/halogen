@@ -83,7 +83,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./screens` | Saving, changing and deleting a screen, and the data of each of its parts |
 | `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and what the model wrote (`renderAnswer`) |
 | `./side-panel` | The handle that sizes the side panel |
-| `./chart`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./chart`, `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.
@@ -280,7 +280,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **`textarea`** is the registry's textarea alone, which the form's input group imports and the assistant's and a discussion's composers draw, so that neither composer loads the form's group.
 - **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
 - **A module that moves between families** can make a page load a group that it has no other use for, as a static import of a module of `form` brings the whole `form` chunk. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss, and the manifest says which chunk imports which.
-- **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a confirmation, a menu, a filter, a discussion, the reorder's drag and drop, the assistant. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
+- **Lazy parts** stay out of the groups: a control, an editor, a widget of the renderer, a table inside a page, a dialog, a confirmation, a menu, a filter, a discussion, the reorder's drag and drop, the assistant. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
 - **Fonts** stay files, since the policy refuses `data:` URLs.
 
 ### When code loads

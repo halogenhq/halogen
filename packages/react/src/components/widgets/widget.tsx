@@ -17,7 +17,6 @@ import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WhenShown } from '@/components/when-shown';
 import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
@@ -25,6 +24,7 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
 
+const StatsOverviewWidget = lazyExport(chunks.statsOverview, 'StatsOverviewWidget');
 const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
@@ -201,7 +201,11 @@ function Content({ widget, prop }: { widget: Widget; prop: string }) {
 const Body = memo(function Body({ widget, prop, data }: { widget: Widget; prop: string; data: unknown }): ReactNode {
     switch (widget.component) {
         case 'StatsOverviewWidget':
-            return <StatsOverviewWidget data={data as StatsOverview} />;
+            return (
+                <Suspense fallback={<Loading widget={widget} />}>
+                    <StatsOverviewWidget data={data as StatsOverview} />
+                </Suspense>
+            );
         case 'ChartWidget':
             return (
                 <BrowserSuspense fallback={<Loading widget={widget} />}>

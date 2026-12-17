@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"net/url"
 
 	"halogenhq.dev/halogen"
@@ -29,7 +30,7 @@ func Orders() *Resource[models.Order] {
 			}
 		}).
 		//#region resources/global-search/5
-		GlobalSearchResultTitleFunc(func(o *models.Order) string {
+		GlobalSearchResultTitleFunc(func(_ context.Context, o *models.Order) string {
 			return "Order #" + o.Number
 		}).
 		GlobalSearchResultURLFunc(func(o *models.Order) string {

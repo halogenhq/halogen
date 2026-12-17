@@ -108,7 +108,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
             // A field whose type a form field writes, such as a number or a date, is decoded as the
             // resource's writes decode it, so that a select's numeric string becomes a number. Any
-            // other type, such as an enum, is left to serde.
+            // other type, such as a map, is left to serde, and its `JsonSchema` gives its schema, so
+            // that a `Secret` in it is `writeOnly` there too. A type with neither doesn't compile.
             struct Field<T>(::core::marker::PhantomData<T>);
 
             trait Written {
@@ -137,7 +138,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 fn json_schema(&self) -> ::halogen::json::Schema;
             }
 
-            impl<T> Deserialized for &Field<T> {
+            impl<T: ::halogen::json::JsonSchema> Deserialized for &Field<T> {
                 fn normalizer(&self) -> ::halogen::macro_support::Normalize {
                     ::core::option::Option::Some
                 }
@@ -147,7 +148,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 }
 
                 fn json_schema(&self) -> ::halogen::json::Schema {
-                    ::halogen::json::Schema::from(true)
+                    ::halogen::macro_support::member_json_schema::<T>()
                 }
             }
 

@@ -37,7 +37,7 @@ contract-checks = []
 testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "=0.4.1" }
+halogen-macros = { path = "../halogen-macros", version = "=0.5.0-dev.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
@@ -152,6 +152,8 @@ trybuild.workspace = true
 # kit's fakes, whose own tests need no `testing` feature.
 p256.workspace = true
 serde_cbor_2.workspace = true
+# An input's member that derives its schema, beside a `Secret`.
+schemars = { workspace = true, features = ["derive"] }
 # The timebox's tests, on a paused clock, and the warning it logs.
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 tracing-subscriber.workspace = true

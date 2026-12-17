@@ -105,7 +105,7 @@ func TestAClampedEntryKeepsItsOwnWrap(t *testing.T) {
 func TestARelatedOrComputedEntryFormatsWhatItsTypeHolds(t *testing.T) {
 	bound(t, func(p *post) *entries.Infolist {
 		return entries.New(
-			entries.NewComputedTextEntry("published", func(*post) time.Time { return time.Now() }).Date().Timezone("Asia/Ho_Chi_Minh"),
+			entries.NewComputedTextEntry("published", func(context.Context, *post) time.Time { return time.Now() }).Date().Timezone("Asia/Ho_Chi_Minh"),
 			entries.NewRelationshipTextEntry(&p.Author, "name").Markdown(),
 			entries.NewRelationshipTextEntry(&p.Comments, "body").Bulleted().LimitList(2).ExpandableLimitedList(),
 		)
@@ -157,13 +157,13 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		},
 		"a date of a computed number": {
 			func(p *post) *entries.Infolist {
-				return entries.New(entries.NewComputedTextEntry("words", func(p *post) int { return len(p.Content) }).Date())
+				return entries.New(entries.NewComputedTextEntry("words", func(_ context.Context, p *post) int { return len(p.Content) }).Date())
 			},
 			"the words entry, whose type is int, shows a date",
 		},
 		"Markdown of an untyped value": {
 			func(p *post) *entries.Infolist {
-				return entries.New(entries.NewComputedTextEntry("summary", func(p *post) any { return p.Content }).Markdown())
+				return entries.New(entries.NewComputedTextEntry("summary", func(_ context.Context, p *post) any { return p.Content }).Markdown())
 			},
 			"the summary entry, whose type is interface {}, holds no text",
 		},
@@ -340,7 +340,7 @@ func TestARelationshipsEntryReadsTheRelatedRecordsColumn(t *testing.T) {
 
 func TestAComputedEntryReadsItsOwnModel(t *testing.T) {
 	_, err := infolist(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewComputedTextEntry("words", func(*author) any { return 0 }))
+		return entries.New(entries.NewComputedTextEntry("words", func(context.Context, *author) any { return 0 }))
 	})
 
 	wantProblem(t, err, "write its function over *post")
@@ -436,6 +436,12 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 
 	wantProblem(t, err, "has 2 columns for 1 components")
+
+	bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Table(entries.NewTableColumn("Body")).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }))
+	})
 }
 
 func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {

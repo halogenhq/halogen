@@ -82,6 +82,10 @@ type SelectFilter struct {
 	Preload *bool `json:"preload,omitzero"`
 	// Relationship is the belongs-to relationship whose related record the filter chooses.
 	Relationship *FilterRelationship `json:"relationship,omitzero"`
+	// SearchResults is whether the server finds the options as the user types, from the
+	// filter-options endpoint's `?search=`, and labels the chosen ones from its `?values[]=`, rather
+	// than the filter holding them.
+	SearchResults *bool `json:"searchResults,omitzero"`
 	// Searchable is whether the user types to narrow the options.
 	Searchable *bool `json:"searchable,omitzero"`
 }

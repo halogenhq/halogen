@@ -312,7 +312,7 @@ func (e exposed) viewableTitles(r *web.Request, keys []string) ([]*string, error
 		if err != nil {
 			return nil, err
 		}
-		title, err := e.title(record)
+		title, err := e.title(r.Context(), record)
 		if err != nil {
 			return nil, err
 		}
