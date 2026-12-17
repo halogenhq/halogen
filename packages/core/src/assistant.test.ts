@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+import { http, type HttpRequestConfig } from '@inertiajs/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    conversationUrl,
+    createConversation,
+    deleteConversation,
+    listConversations,
+    MESSAGE_LIMIT,
+    renameConversation,
+    toolCall,
+} from './assistant';
+import type { MessageChunk } from './contract.gen';
+import type { Translator } from './i18n';
+import { endSession } from './session-ended';
+
+vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
+
+const metadata = (status: 'running' | 'completed' | 'awaitingApproval') => ({
+    conversationId: 'c1',
+    createdAt: '2026-12-17T08:00:00Z',
+    status,
+});
+const proposal = { label: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [] };
+
+const stream = (...chunks: MessageChunk[]) =>
+    new Response([...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`), 'data: [DONE]\n\n'].join(''));
+
+const answered = (text: string): MessageChunk[] => [
+    { type: 'start', messageId: 'm1', messageMetadata: metadata('running') },
+    { type: 'start-step' },
+    { type: 'text-start', id: 'x' },
+    { type: 'text-delta', id: 'x', delta: text },
+    { type: 'text-end', id: 'x' },
+    { type: 'finish', messageMetadata: metadata('completed') },
+];
+
+const t = ((key: string) => key) as unknown as Translator;
+const fetch = vi.spyOn(globalThis, 'fetch');
+const asked = () => fetch.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`);
+
+function session() {
+    const onOpened = vi.fn();
+    const conversation = createConversation({ conversationsUrl: '/admin/assistant/conversations', t, onOpened });
+    return { conversation, onOpened };
+}
+
+beforeEach(() => fetch.mockReset());
+afterEach(() => vi.restoreAllMocks());
+
+describe('createConversation', () => {
+    it('opens a conversation with a first message, and goes on with the next under it', async () => {
+        const { conversation, onOpened } = session();
+        fetch.mockResolvedValueOnce(stream(...answered('Two posts wait.')));
+        await conversation.send('What waits for review?', [{ type: 'list', resource: 'posts', query: 'tab=review' }]);
+        const { messages, conversation: opened, reading } = conversation.getSnapshot();
+        expect(opened).toEqual({ id: 'c1', title: 'What waits for review?', lastMessageAt: '2026-12-17T08:00:00Z' });
+        expect(onOpened).toHaveBeenCalledExactlyOnceWith(opened);
+        expect(messages.map(({ role }) => role)).toEqual(['user', 'assistant']);
+        expect(messages[1].parts.at(-1)).toEqual({ type: 'text', text: 'Two posts wait.', state: 'done' });
+        expect(reading).toBe(false);
+        expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+            text: 'What waits for review?',
+            context: [{ type: 'list', resource: 'posts', query: 'tab=review' }],
+        });
+
+        fetch.mockResolvedValueOnce(
+            stream(
+                ...answered('Done.').map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId: 'm2' } : chunk)),
+            ),
+        );
+        await conversation.send('Thanks');
+        expect(asked()).toEqual([
+            'POST /admin/assistant/conversations',
+            'POST /admin/assistant/conversations/c1/messages',
+        ]);
+        expect(conversation.getSnapshot().messages).toHaveLength(4);
+        expect(onOpened).toHaveBeenCalledOnce();
+        expect(MESSAGE_LIMIT).toBe(10_000);
+    });
+
+    it("shows an answer at once, and the stream's replay in place of the message", async () => {
+        const { conversation } = session();
+        const waiting: MessageChunk[] = [
+            { type: 'start', messageId: 'm1', messageMetadata: metadata('running') },
+            { type: 'tool-input-available', toolCallId: 't1', toolName: 'run-action', input: {}, dynamic: true },
+            { type: 'tool-approval-request', toolCallId: 't1', approvalId: 'a1', approvalDescriptor: proposal },
+            { type: 'finish', messageMetadata: metadata('awaitingApproval') },
+        ];
+        fetch.mockResolvedValueOnce(stream(...waiting));
+        await conversation.send('Publish the ready ones');
+        let answer: (response: Response) => void = () => {};
+        fetch.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        const answering = conversation.answer([{ id: 'a1', approved: true }]);
+        const shown = () => conversation.getSnapshot().messages.at(-1)!.parts.at(-1);
+        expect(shown()).toMatchObject({ state: 'approval-responded', approval: { id: 'a1', approved: true } });
+        answer(
+            stream(
+                ...waiting.slice(0, 3),
+                { type: 'tool-approval-response', approvalId: 'a1', approved: true },
+                { type: 'tool-output-available', toolCallId: 't1', output: { summary: 'Published 2 posts' } },
+                { type: 'finish', messageMetadata: metadata('completed') },
+            ),
+        );
+        await answering;
+        expect(asked().at(-1)).toBe('POST /admin/assistant/conversations/c1/approvals');
+        expect(conversation.getSnapshot().messages).toHaveLength(2);
+        expect(shown()).toMatchObject({ state: 'output-available', output: { summary: 'Published 2 posts' } });
+    });
+
+    it('opens a conversation and follows the run that goes on, again as the network comes back', async () => {
+        const { conversation } = session();
+        const messages = { conversation: { id: 'c1', title: 'Hi', lastMessageAt: '' }, messages: [] as unknown[] };
+        const running = { id: 'm1', role: 'assistant', metadata: metadata('running'), parts: [] };
+        vi.spyOn(http, 'getClient').mockReturnValue({
+            request: async () => ({
+                status: 200,
+                headers: {},
+                data: JSON.stringify({ ...messages, messages: [running] }),
+            }),
+        } as unknown as ReturnType<typeof http.getClient>);
+        fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+        await conversation.open('c1');
+        expect(asked()).toEqual(['GET /admin/assistant/conversations/c1/run']);
+
+        const stop = conversation.start();
+        fetch.mockResolvedValueOnce(stream(...answered('Back.')));
+        window.dispatchEvent(new Event('online'));
+        await vi.waitFor(() => expect(conversation.getSnapshot().messages[0].metadata.status).toBe('completed'));
+        expect(asked()).toHaveLength(2);
+        window.dispatchEvent(new Event('online'));
+        expect(asked(), 'a run that ended is followed no more').toHaveLength(2);
+        stop();
+    });
+
+    it('says what a refused message failed with, and when to come back, and lets an ended session through', async () => {
+        const { conversation } = session();
+        const limited = { message: 'You have sent 10 messages in a minute.' };
+        fetch.mockResolvedValueOnce(
+            new Response(JSON.stringify(limited), { status: 429, headers: { 'retry-after': '42' } }),
+        );
+        await conversation.send('Hi');
+        expect(conversation.getSnapshot().failure).toEqual({ status: 429, message: limited.message, retryAfter: 42 });
+
+        fetch.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+        await conversation.send('Hi');
+        expect(endSession).toHaveBeenCalledOnce();
+    });
+});
+
+describe("a user's conversations", () => {
+    it('are listed a page at a time, renamed, deleted and read call by call, under the panel', async () => {
+        const request = vi.fn(async (_: HttpRequestConfig) => ({ status: 200, headers: {}, data: '{}' }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const url = '/admin/assistant/conversations';
+        await listConversations(url, 'next');
+        await renameConversation(url, 'c/1', 'Review desk');
+        await deleteConversation(url, 'c1');
+        await toolCall(url, 'c1', 't 1');
+        expect(request.mock.calls.map(([config]) => [config.method, config.url, config.params ?? config.data])).toEqual(
+            [
+                ['get', url, { cursor: 'next' }],
+                ['patch', `${url}/c%2F1`, { title: 'Review desk' }],
+                ['delete', `${url}/c1`, undefined],
+                ['get', `${url}/c1/calls/t%201`, undefined],
+            ],
+        );
+        expect(conversationUrl(url, 'c1')).toBe(`${url}/c1`);
+    });
+});

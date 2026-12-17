@@ -1,9 +1,7 @@
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { renderMarkdown } from '@halogenhq/core/markdown';
 import { useMemo, type ReactNode } from 'react';
 
-// A field's value comes from the database as it was written, so DOMPurify sanitizes a rich editor's HTML as well as the
-// HTML that marked renders. A chunk of its own.
+// A chunk of its own, with core's Markdown.
 export function RichText({
     source,
     markdown,
@@ -13,9 +11,6 @@ export function RichText({
     markdown: boolean;
     children: (html: string) => ReactNode;
 }) {
-    const html = useMemo(
-        () => DOMPurify.sanitize(markdown ? marked.parse(source, { async: false, gfm: true }) : source),
-        [source, markdown],
-    );
+    const html = useMemo(() => renderMarkdown(source, { markdown }), [source, markdown]);
     return children(html);
 }

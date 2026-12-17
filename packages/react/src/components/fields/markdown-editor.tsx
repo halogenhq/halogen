@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify';
 import {
     isBlankText,
     errorId,
@@ -8,6 +7,7 @@ import {
     type MessageKey,
     type UploadTarget,
 } from '@halogenhq/core';
+import { renderMarkdown } from '@halogenhq/core/markdown';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import { matchesShortcut } from '@ui-sdk/core';
@@ -27,7 +27,6 @@ import {
     Undo2Icon,
     type LucideIcon,
 } from 'lucide-react';
-import { marked } from 'marked';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
@@ -269,10 +268,6 @@ function Preview({ markdown }: { markdown: string }) {
         return <p className="text-sm text-muted-foreground">{t('forms.fields.editor.nothing_to_preview')}</p>;
     }
     return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-export function renderMarkdown(markdown: string): string {
-    return DOMPurify.sanitize(marked.parse(markdown, { async: false, gfm: true }));
 }
 
 // A mark wraps the selection, or unwraps it when it is wrapped already; a block prefixes or unprefixes each line it
