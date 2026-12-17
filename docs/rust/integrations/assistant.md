@@ -11,7 +11,7 @@ prerequisites:
   - integrations
 ---
 
-The assistant answers your team's questions beside any page of the panel, from the records they may read. It acts as the signed-in user through the panel's own reads, writes and actions, and every write waits for their approval. Each resource's [`fn ai`](mcp-server.md#choose-what-each-resource-opens) decides what it reaches, as it does for the MCP server.
+The assistant answers your team's questions beside any page of the panel, from the records they may read. It acts as the signed-in user through the panel's own reads, writes and actions, and every write waits for their approval. Each resource's [`fn ai`](resource-access.md) decides what it reaches, as it does for the MCP server.
 
 ## Turn the assistant on
 

@@ -355,7 +355,8 @@ Expose panel operations to clients and the assistant. Keep server configuration 
 | `access` | † | Issue and revoke scoped tokens, manage profile access and track client events. |
 | `oauth` | † | Configure the authorization server, client metadata, consent and PKCE. |
 | `enterprise` | † | Delegate managed access to an enterprise identity provider. |
-| `mcp-server` |  | Enable MCP tools, control reads and writes, confirm runs and handle tasks and limits. |
+| `resource-access` |  | Declare in one `fn ai` what the assistant and MCP clients read, write and run, and keep fields from both. |
+| `mcp-server` |  | Enable MCP tools, confirm runs and handle tasks and limits. |
 | `http-api` |  | Expose resources and API-only panels, set preconditions and publish OpenAPI. |
 | `assistant` | † | Configure the assistant's provider, context, approvals and budgets. |
 | `screens` |  | Keep, share, pin and copy the assistant's screens, offer widgets, and read what each viewer sees and the limits. |

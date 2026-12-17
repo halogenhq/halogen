@@ -1,6 +1,6 @@
 package admin
 
-//#region integrations/mcp-server/3
+//#region integrations/resource-access/orders
 import (
 	"halogenhq.dev/halogen/ai"
 
@@ -21,4 +21,4 @@ func Orders() *Resource[models.Order] {
 	})
 }
 
-//#endregion integrations/mcp-server/3
+//#endregion integrations/resource-access/orders

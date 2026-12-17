@@ -108,22 +108,31 @@ const groups = [
             '/react/src/layouts/auth-layout\\.tsx$',
         ),
     },
-    // What the panel's pages share.
+    // What every page of the panel draws: the shell, a page's sub-navigation and its widgets, which the dashboard
+    // loads with nothing else.
     {
         name: 'panel',
         test: modules(
-            '/core/src/(discussions|heading|record-modal|rows|table-pagination)\\.ts$',
-            '/react/src/components/(create-link|sub-navigation|actions/header-actions|discussions/discussion-button|widgets/widget)\\.tsx$',
-            '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
-            '/react/src/components/patterns/(empty-state|filter-button|responsive-dialog)\\.tsx$',
-            '/react/src/components/ui/(alert-dialog|badge|table)\\.tsx$',
-            '/react/src/hooks/use-row-navigation\\.ts$',
+            '/react/src/components/(sub-navigation|widgets/widget)\\.tsx$',
+            '/react/src/components/patterns/(empty-state|filter-button)\\.tsx$',
             '/react/src/layouts/app-layout\\.tsx$',
-            '/react/src/lib/modal-width\\.ts$',
         ),
     },
-    // UI SDK's list box, behind the select and each combobox, and the drag and drop that reorders.
-    { name: 'lists', test: modules('/react/src/components/(fields/sortable|ui/select)\\.tsx$') },
+    // What a resource's pages share: their header actions, the cells of a column or an entry, and a table's rows. A
+    // modal, a confirmation and a discussion, which a page opens on intent, stay out of every group, in chunks of
+    // their own.
+    {
+        name: 'records',
+        test: modules(
+            '/core/src/(heading|rows|table-pagination)\\.ts$',
+            '/react/src/components/(create-link|actions/header-actions)\\.tsx$',
+            '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
+            '/react/src/components/ui/table\\.tsx$',
+            '/react/src/hooks/use-row-navigation\\.ts$',
+        ),
+    },
+    // UI SDK's list box, behind the select and each combobox.
+    { name: 'lists', test: modules('/react/src/components/ui/select\\.tsx$') },
     // Create, Edit and View.
     {
         name: 'record',

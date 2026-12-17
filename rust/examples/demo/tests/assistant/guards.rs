@@ -256,6 +256,33 @@ async fn a_post_s_fee_never_reaches_the_provider(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn a_shared_form_s_fee_never_reaches_the_provider(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let post = draft(&staff(Role::Author).await?, "Freelance rates in 2027").await?;
+    let provider = app.fake_assistant().script([
+        Reply::call("get-shared-context", json!({})),
+        Reply::text("A tighter title waits beside it."),
+    ]);
+
+    // The admin types a fee into the post's form and shares the form, unsaved: the model reads the title.
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&admin)
+        .share_form::<app::admin::resources::PostResource>(
+            Some(&post.id),
+            json!({ "title": "Freelance rates in 2027", "fee": 7_771_234 }),
+        )
+        .send("Tighten this title")
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called("get-shared-context");
+    provider.assert_sent(|step| step.contains("Freelance rates in 2027"));
+    provider.assert_not_prompted("7771234");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_refused_call_is_logged_with_the_assistant_as_its_origin(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
