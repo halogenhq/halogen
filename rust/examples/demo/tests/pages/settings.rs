@@ -8,11 +8,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::admin::pages::{
-    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
+    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, RebuildSearchIndex, SendTestEmail,
+    Settings, SettingsPage,
 };
-use app::models::{Role, Setting, User};
-use halogen::Status;
+use app::admin::resources::PostResource;
+use app::models::{DatabaseNotification, Post, Role, Setting, User};
+use halogen::testing::ActivityEvent;
 use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
 use laravel::auth::ResetPasswordEmail;
 use laravel::cache;
 use laravel::db::Json;
@@ -21,9 +24,10 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
+use laravel::{notification, queue};
 use serde_json::{Value, json};
 
-use crate::support::{forge, names, staff};
+use crate::support::{anvil, draft, forge, names, staff};
 
 async fn publication() -> laravel::Result<Setting> {
     create!(Setting::factory() { tagline: "Software, written well." }).await
@@ -239,6 +243,61 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
         .await
         .assert_forbidden();
     assert_eq!(cache::get::<i64>(PAGE_CACHE_GENERATION).await?, Some(2));
+    Ok(())
+}
+
+/// Rebuilding the search index runs from the page's header on the search queue, as one job on no record that puts
+/// every post of the title back, and none of its sister title's, then tells the editor how many it holds. The page
+/// follows the run while it goes, and a second rebuild meanwhile is refused.
+#[laravel::test]
+async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    publication().await?;
+    let editor = staff(Role::Editor).await?;
+    let posts = [draft(&editor, "One").await?, draft(&editor, "Two").await?];
+    let elsewhere = create!(Post::factory() { title: "Elsewhere" })
+        .recycle(&anvil().await?)
+        .await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    let rebuild = || {
+        app.halogen()
+            .tenant(&forge)
+            .call_page_action::<SettingsPage, RebuildSearchIndex>(())
+            .acting_as_past_challenge(&editor)
+            .follow_redirects()
+    };
+
+    rebuild()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Rebuild the search index is running in the background.")
+        .equals("queuedRuns.0.label", "Rebuild the search index")
+        .equals("queuedRuns.0.records", 0);
+    rebuild()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Rebuild the search index is running already.");
+    assert_eq!(queue.batches().len(), 1, "the refused rebuild queues nothing");
+    assert_eq!(queue.batches()[0].queue(), Some("search"));
+
+    let (jobs, finished) = queue.queued_page_run::<SettingsPage, DatabaseNotification>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    let panel = app.halogen().tenant(&forge);
+    for post in &posts {
+        panel
+            .assert_activity_logged::<PostResource>(&post.id, |entry| {
+                entry.event == ActivityEvent::Action("reindexed".into())
+            })
+            .await;
+    }
+    panel.assert_activity_not_logged::<PostResource>(&elsewhere.id).await;
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "The search index holds the title's 2 posts." && notification.status == Status::Success
+    });
     Ok(())
 }
 

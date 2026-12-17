@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -10,9 +11,12 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -173,6 +177,52 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 	if got := generation(); got != 2 {
 		t.Errorf("a viewer's purge left the pages of generation %d", got)
 	}
+}
+
+// Rebuilding the search index runs from the page's header on the search
+// queue, as one job on no record that puts every post of the title back,
+// and none of its sister title's, then tells the editor how many it holds.
+// A second rebuild meanwhile is refused.
+func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	posts, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).OrderBy("id").Get(ctx)
+	if err != nil || len(posts) < 2 {
+		t.Fatalf("the seed has %d posts of The Forge: %v", len(posts), err)
+	}
+	elsewhere, err := model.Query[models.Post]().Where("publication_id", "<>", forge.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	editor := tests.As(t, client, models.RoleEditor).From("/admin/forge/website/settings")
+	rebuild := func() *webtest.Response {
+		return halogentest.CallResourceAction(editor, "/admin/forge/website/settings", "rebuild-search-index", nil)
+	}
+
+	halogentest.AssertNotified(t, rebuild(), schema.StatusInfo, "Rebuild the search index is running in the background.")
+	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Rebuild the search index is running already.")
+	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
+		t.Fatalf("the rebuilds queued %d batches", len(batches))
+	}
+
+	batch := halogentest.QueuedRun(t, queue, "website/settings")
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "website/settings")).AssertSucceeded()
+	for _, post := range []models.Post{posts[0], posts[len(posts)-1]} {
+		halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", post.ID, func(e halogen.StoredActivity[models.User]) bool {
+			return e.Event == "reindexed" && e.Tenant == fmt.Sprint(forge.ID)
+		})
+	}
+	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", elsewhere.ID)
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleEditor), func(n schema.Notification) bool {
+		return n.Title == fmt.Sprintf("The search index holds the title's %d posts.", len(posts)) && n.Status == schema.StatusSuccess
+	})
 }
 
 // The form's state has the contact address from.
