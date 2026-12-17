@@ -275,12 +275,19 @@ jobs:
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      - run: |
-          status=0
-          for module in $MODULES; do
-            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
-          done
-          exit "$status"
+      # go-test lints Shop.
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/demo
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/demo/plugins/redirects
       - if: ${{ !cancelled() }}
         run: >-
           for module in $MODULES; do
@@ -344,6 +351,11 @@ jobs:
         working-directory: go/examples/shop
         env:
           PACKAGES: ${{ matrix.shop }}
+      # The linter reads the types of every package that it lints from a build, which the tests leave for it.
+      - if: ${{ !cancelled() && matrix.shop == './...' && needs.changes.outputs.gomod == 'true' }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/shop
       - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo
