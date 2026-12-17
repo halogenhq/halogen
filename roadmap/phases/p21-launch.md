@@ -13,7 +13,7 @@
 - **Published only after the gate** (the parity research, sections 5 and 6; D8). No crate or npm package carries 1.0 until T21.1 to T21.4 hold on one commit of `main`. The 0.x releases continue until then (D8).
 - **Verified by CI and audits, not by local runs.** The gate's evidence is CI on the release candidate's commit (T36.8 makes CI the gate) and the audits' reports; the orchestrator's local runs are a supplement and prove nothing here.
 - **Fixes land where they belong.** A failure or finding becomes a task of the phase that owns the code, with its demo place, fixed through that phase's pull request; this phase records it and waits for it. A fix never lands as a workaround in a release branch.
-- **Go follows Go parity.** 1.0 publishes the crates and the npm packages. The Go module is tagged `go/v1.0.0` beside `v1.0.0` only if P70 is done by then (P70 T70.44); otherwise it stays untagged, and the release that completes P70 tags it (D8, D62).
+- **Go is in every release since 0.5.0** (D8, P70 T70.44): 1.0 tags the Go module `go/v1.0.0` on the commit of `v1.0.0`, beside the crates and the npm packages.
 - **Whole pages.** Every docs page, README, `SECURITY.md` and skill that a task changes is rewritten whole (AGENTS.md).
 
 | Task | Scope | Owns | Status |
@@ -59,15 +59,15 @@
 - **Checked after it:** crates.io lists the four crates at 0.3.0, npm lists both packages at 0.3.0 with a provenance statement from trusted publishing, `v0.3.0` tags the release commit, the GitHub release is marked a prerelease with the changelog's section as its notes, `release/0.3.0` is merged into `main`, and the website's release line serves 0.3.0. Anything the run needed by hand becomes a fix of the workflow before T21.7.
 
 **T21.6 notes**
-- **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, and the Go module's state: its first tag if P70 is done, otherwise the release that will tag it.
+- **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, the Go module among them.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0, with its row in the outline and the Upgrade guides' `meta.json`, and `upgrade/index` is rewritten whole to list it. It is the Rust edition's: the Go edition gets a guide only for a release with a Go migration (D63).
 - **The support terms** that `docs/shared/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
 - **Compatibility (D60, D68).** AI access, the panel's MCP server, dev-time MCP and the HTTP API are stable at 1.0 in both editions. Only the chat's provider layer is experimental until T56.12 adopts the framework's AI SDK. Its API may change in a minor release until then.
 
 **T21.7 notes**
 - **The release:** with T21.1 to T21.6 done on the candidate, the workflow's `prepare` stage cuts `release/1.0.0`, its CI passes, and `publish` publishes `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `halogen-vue` and `halogen-svelte` on crates.io and `@halogenhq/core`, `@halogenhq/react`, `@halogenhq/vue`, `@halogenhq/svelte` and `@halogenhq/conformance` (public since P65 T65.4) on npm, with trusted publishing set up for each package that 0.3.0 didn't publish, tags `v1.0.0`, writes a GitHub release that isn't a prerelease, and merges the branch into `main`.
-- **Go:** if P70 is done, `.craft.yml`'s Go target (P70 T70.44) tags `go/v1.0.0` on the same commit, and proxy.golang.org resolves `halogenhq.dev/halogen@v1.0.0`; otherwise nothing is tagged for Go.
-- **Checked after it:** each registry lists 1.0.0, a fresh application installs it as the installation page says (`cargo add` and a renderer, or `go get` when tagged), and `roadmap/README.md` records the release, P21 `done` and the Launch milestone done.
+- **Go:** `.craft.yml`'s Go target (P70 T70.44) tags `go/v1.0.0` on the same commit, and proxy.golang.org resolves `halogenhq.dev/halogen@v1.0.0`.
+- **Checked after it:** each registry lists 1.0.0, a fresh application installs it as the installation page says (`cargo add` and a renderer, or `go get`), and `roadmap/README.md` records the release, P21 `done` and the Launch milestone done.
 
 **T21.8 notes**
 - **The website** (`halogenhq/website`): its release line points at `v1.0.0`; the docs' version selector serves 1.0 as the latest release under `1.x`, keeps `0.x` at the last 0.x release and `main` as the development line, which D63's URLs take as a third value; the changelog page shows 1.0.0; `llms.txt`, `llms-full.txt` and each page's Markdown are served per edition at `1.x`; the `go-import` tag is unchanged. It is built and deployed by hand: the website's repository is private, so GitHub Actions bills its minutes, and Workers Builds' image can't run the Chromium that draws the previews.
