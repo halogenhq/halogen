@@ -211,7 +211,7 @@ async fn a_client_that_opens_urls_alone_confirms_the_publish_in_the_panel(app: A
         )
         .await;
     asked.assert_input_required_at(&format!(
-        "http://localhost/admin/forge/posts?action=publish&record={}",
+        "http://localhost/admin/forge/posts?action=publish&record={}&version={version}",
         post.id
     ));
     mcp.accept(&asked).await.assert_tool_error("confirm_in_panel");

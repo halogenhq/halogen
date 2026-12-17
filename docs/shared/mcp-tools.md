@@ -138,7 +138,7 @@ To go on, it calls the tool again under a fresh JSON-RPC ID. It sends the same a
 
 The state is encrypted, lasts five minutes and serves one acceptance. It binds the panel, the tenant, the user, the credential, the tool and the arguments. Before the operation runs, the server checks the policy, the input and the versions again. Declining or cancelling changes nothing.
 
-With URL elicitation alone, the client opens the panel's confirmation modal where the action has one, and the user finishes there. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm.
+With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself or about more records.
 
 ## Tasks
 
@@ -167,7 +167,7 @@ A tool's error is a result with `isError: true`, whose `structuredContent` holds
 | `rate_limited` | The call passed a limit. `retryAfter` gives the wait in seconds. |
 | `cancelled` | The user declined or cancelled. |
 | `invalid_confirmation` | The state expired, was altered or used, or belongs to another call. |
-| `confirmation_unavailable` | The client can't present a confirmation that the server supports. |
+| `confirmation_unavailable` | The client can't ask its user in a way that the server supports, or no page of the panel can. |
 | `confirm_in_panel` | The action finishes in the panel. |
 | `password_confirmation_required` | The user enters a password in the panel. |
 | `unsupported` | The operation opens a page or returns a file. |
