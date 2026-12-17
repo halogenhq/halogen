@@ -252,6 +252,14 @@ impl ActionResult {
         self
     }
 
+    // Where a run goes back to when its request names no page, as a program's or a test's names none.
+    pub(crate) fn back_to(mut self, page: Option<String>) -> Self {
+        if self.redirect.is_none() {
+            self.redirect = page.map(Redirect::Visit);
+        }
+        self
+    }
+
     /// Goes to `url` after the run with a full page load, through `inertia::location`, as another
     /// site's page needs, such as a payment provider's.
     pub fn redirect_external(mut self, url: impl Into<String>) -> Self {

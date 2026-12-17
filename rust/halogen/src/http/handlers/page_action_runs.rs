@@ -14,12 +14,18 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(Segments(action)): Params<Segments<String>>,
-    Json(input): Json<Map<String, Value>>,
+    request: Request,
 ) -> laravel::Result<Response> {
+    let input: Map<String, Value> = request.json()?;
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
     let transactions = panel.writes.database_transactions;
     let mut ran = actions.run(&user, page.slug(), &action, input, transactions).await;
+    // The run goes back to the page that it came from, or to its own page for a request that names none.
+    let page_url = request
+        .header("referer")
+        .is_none()
+        .then(|| panel.url(&format!("/{}", page.slug())));
     if Precognition::current().is_none()
         && let Ok(result) = &mut ran
         && let Some(pending) = result.take_pending_queue()
@@ -27,9 +33,10 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
         let run =
             QueuedRun::page(&user, (page.slug(), &action, &pending.label), pending.input).options(pending.options);
         let queued = crate::action::queued::dispatch(&user, run).await;
-        return super::bulk_action_runs::queued_response(&panel, &pending.label, None, queued);
+        let result = super::bulk_action_runs::queued_result(&panel, &pending.label, queued)?;
+        return result.back_to(page_url).respond(&*panel, None);
     }
-    respond(&*panel, ran)
+    respond(&*panel, ran.map(|result| result.back_to(page_url)))
 }
 
 pub(super) fn respond<U: PanelUser>(

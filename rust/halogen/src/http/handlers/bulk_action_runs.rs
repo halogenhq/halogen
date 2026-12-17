@@ -179,13 +179,21 @@ pub(super) async fn bulk_undo<U: PanelUser>(
     })
 }
 
-// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
 pub(super) fn queued_response<U: PanelUser>(
     panel: &AnyPanel<U>,
     label: &str,
     referer: Option<&str>,
     queued: laravel::Result<BatchId>,
 ) -> laravel::Result<Response> {
+    queued_result(panel, label, queued)?.respond(panel, referer)
+}
+
+// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
+pub(super) fn queued_result<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    label: &str,
+    queued: laravel::Result<BatchId>,
+) -> laravel::Result<ActionResult> {
     let toast = match queued {
         Ok(_) => Notification::new(panel.trans("actions.queued.started", &[("label", &label)]))
             .body(panel.trans("actions.queued.started_body", &[]))
@@ -195,7 +203,7 @@ pub(super) fn queued_response<U: PanelUser>(
         }
         Err(error) => return Err(error),
     };
-    ActionResult::notify(toast).respond(panel, referer)
+    Ok(ActionResult::notify(toast))
 }
 
 pub(super) fn refuses_all<U: PanelUser>(
