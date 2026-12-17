@@ -47,6 +47,9 @@ type RelatedSearcher interface {
 // Save is what a [RelatedValue] writes its value for. The context carries the
 // user who saves.
 type Save struct {
+	// Field is the field's name, which an error of one of the value's
+	// items starts with, as in tags.2.
+	Field string
 	// Created is whether the save created the record.
 	Created bool
 }
@@ -106,7 +109,7 @@ func (r relatedOf[M, V]) Load(ctx context.Context, records []any) ([]any, error)
 	return loaded, nil
 }
 
-func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, created bool) (*bind.RelatedChange, error) {
+func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, field string, created bool) (*bind.RelatedChange, error) {
 	model, ok := record.(*M)
 	if !ok {
 		return nil, fmt.Errorf("halogen: a related value over %T saves a %T", new(M), record)
@@ -115,7 +118,7 @@ func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, created bo
 	if !ok {
 		return nil, fmt.Errorf("halogen: a related value of %T takes a %T", *new(V), value)
 	}
-	change, err := r.value.Save(ctx, model, sent, &Save{Created: created})
+	change, err := r.value.Save(ctx, model, sent, &Save{Field: field, Created: created})
 	if err != nil || change == nil {
 		return nil, err
 	}
