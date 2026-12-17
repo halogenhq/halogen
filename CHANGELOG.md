@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Rust: `Partition::of` takes a column whose type has options, or a `bool`, and has a group for each value, in their order, `0` for a value that no row holds. Rows without a value count under "Other", the message `widgets.chart.other`.
+- Go: `widgets.NewValuesPartition` takes a `bool` column, or a column with `Options` or `EnumOptions`, and has a group for each value, in their order, `0` for a value that no row holds. Rows without a value count under "Other", the message `widgets.chart.other`.
+- Go: the assistant's `show-screen` shows the user a screen of tables, figures, charts, records and text, which it composes as queries over the resources' columns by name, resolved as the user. A fault refuses the screen with each fault's path, and the model reads the figures that the user sees.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.

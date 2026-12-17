@@ -149,7 +149,7 @@ async fn run<U: PanelUser>(
     )
 }
 
-pub(super) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
+pub(crate) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
     outcome
         .records()
         .iter()
@@ -158,7 +158,7 @@ pub(super) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
         .collect()
 }
 
-pub(super) async fn bulk_undo<U: PanelUser>(
+pub(crate) async fn bulk_undo<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
