@@ -2,7 +2,9 @@
 //! what the typed builders give over the same posts, read again for each viewer, and a screen that
 //! asks for more than a screen holds is refused at its path.
 
-use app::models::{Post, Role, Stage, User};
+use std::collections::BTreeMap;
+
+use app::models::{Category, Post, Role, Stage, User};
 use halogen::HasOptions;
 use halogen::schema::{ConversationPart, ScreenPartData};
 use halogen::testing::prelude::*;
@@ -49,7 +51,7 @@ async fn saved(app: &Application, user: &User, parts: Value) -> String {
     let source = json!({ "conversationId": answer.conversation().unwrap(), "toolCallId": call });
     let saved = app
         .post(SCREENS)
-        .json(&json!({ "source": source }))
+        .json(json!({ "source": source }))
         .acting_as_past_challenge(user)
         .await;
     saved.assert_redirect();
@@ -107,6 +109,46 @@ async fn a_screens_figures_are_the_typed_builders_over_the_same_posts(app: Appli
 }
 
 #[laravel::test]
+async fn a_chart_by_a_relation_names_its_groups_by_the_records_that_the_viewer_may_see(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let by_section =
+        json!([{ "type": "chart", "resource": "posts", "chart": "bar", "aggregate": "count", "by": "category" }]);
+    let screen = saved(&app, &editor, by_section.clone()).await;
+    let (labels, values) = groups(part(&app, &editor, &screen, 0).await);
+    let shown: BTreeMap<String, f64> = labels.into_iter().zip(values).collect();
+    let posts = Post::query().filter(Post::publication_id.eq(forge.id));
+    let typed: BTreeMap<String, f64> = Partition::of(posts, Post::category_id)
+        .labels(Category::name)
+        .count()
+        .await?
+        .into_iter()
+        .map(|group| (group.label, group.aggregate))
+        .collect();
+    for (section, count) in &typed {
+        assert_eq!(shown.get(section), Some(count), "{section}");
+    }
+    // The posts without a section count under "Other".
+    assert!(shown.len() <= typed.len() + 1, "{shown:?}");
+
+    // A contributor may not read the sections, so their names stay out of the screen.
+    let contributor = staff(Role::Contributor).await?;
+    let provider = app.fake_assistant().script([
+        Reply::call("show-screen", json!({ "title": "By section", "parts": by_section })),
+        Reply::text("I can't."),
+    ]);
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&contributor)
+        .send("Posts by section?")
+        .await;
+    provider.assert_sent(|step| step.contains("\"path\":\"parts[0].by\""));
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
@@ -119,7 +161,7 @@ async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Applicatio
         .await?;
     let screen = saved(&app, &admin, desk()).await;
     app.patch(&screen)
-        .json(&json!({ "shared": true }))
+        .json(json!({ "shared": true }))
         .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
@@ -131,7 +173,7 @@ async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Applicatio
     assert!(own < all);
     // Only its owner changes it.
     app.patch(&screen)
-        .json(&json!({ "title": "Mine now" }))
+        .json(json!({ "title": "Mine now" }))
         .acting_as_past_challenge(&contributor)
         .await
         .assert_status(403);
@@ -214,8 +256,8 @@ async fn a_cross_site_page_changes_no_screen(app: Application) -> laravel::Resul
     let screen = saved(&app, &editor, desk()).await;
     let id = screen.rsplit('/').next().unwrap_or_default();
     let requests = [
-        app.post(SCREENS).json(&json!({ "copy": id })),
-        app.patch(&screen).json(&json!({ "pinned": true })),
+        app.post(SCREENS).json(json!({ "copy": id })),
+        app.patch(&screen).json(json!({ "pinned": true })),
         app.delete(&screen),
     ];
     for request in requests {
