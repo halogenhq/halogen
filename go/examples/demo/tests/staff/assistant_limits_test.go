@@ -110,14 +110,18 @@ func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 		AssertStatus(schema.MessageStatusCompleted)
 }
 
-// A run that waits for its provider learns of a stop from its row each second, not from the provider's next word.
-// runningConversation is the ID of user's conversation once its answer runs.
+// runningConversation is the ID of user's conversation once its answer runs. It reads the row, since a request waits
+// for the app's background work, which holds the run.
 func runningConversation(t *testing.T, client *laraveltest.Client, user *models.User) string {
 	t.Helper()
+	ctx := db.Concurrent(client.Context())
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		listed := tests.AsUser(client, user).GetJSON(forgeAssistant + "/assistant/conversations").AssertOK().JSON[schema.ConversationPage]()
-		if len(listed.Data) > 0 && listed.Data[0].Status == schema.MessageStatusRunning {
-			return listed.Data[0].ID
+		running, err := db.Table("halogen_conversations").WhereEq("user_id", user.ID).WhereNotNull("running_message_id").Pluck[string](ctx, "id")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(running) > 0 {
+			return running[0]
 		}
 	}
 	t.Fatal("the run never started")
@@ -125,6 +129,7 @@ func runningConversation(t *testing.T, client *laraveltest.Client, user *models.
 	return ""
 }
 
+// A run that waits for its provider learns of a stop from its row each second, not from the provider's next word.
 func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
