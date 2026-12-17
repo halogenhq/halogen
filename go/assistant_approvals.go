@@ -1,0 +1,152 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"net/http"
+	"slices"
+
+	"go.laravel.com/date"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/schema"
+)
+
+// storeApprovals answers the proposals that the conversation's last answer
+// waits for, each by its ID, and streams the run that goes on. The calls are
+// read from the row, by their owner, so a body that brings arguments is
+// refused, and an approval counts once.
+func (p *panel) storeApprovals(r *web.Request) *web.Response {
+	conversation, err := p.ownConversation(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var written schema.ApprovalsWrite
+	if err := json.Unmarshal(body, &written, json.RejectUnknownMembers(true)); err != nil || len(written.Answers) == 0 {
+		return web.Fail(web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity"))
+	}
+	messages, err := p.ai.conversations.Messages(r, conversation.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	waiting := -1
+	for i, message := range messages {
+		if message.Status == string(schema.MessageStatusAwaitingApproval) {
+			waiting = i
+		}
+	}
+	if waiting < 0 {
+		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
+	}
+	stored := messages[waiting]
+	var steps runSteps
+	if err := json.Unmarshal(stored.Steps, &steps); err != nil {
+		return web.Fail(err)
+	}
+	seen := map[string]bool{}
+	for _, answered := range written.Answers {
+		if !slices.ContainsFunc(steps.Proposals, func(proposal frozenProposal) bool { return proposal.ID == answered.ID }) {
+			return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+		}
+		if seen[answered.ID] {
+			return web.Invalid("answers", p.trans(r, "assistant.errors.answers", nil))
+		}
+		seen[answered.ID] = true
+	}
+	if len(seen) != len(steps.Proposals) {
+		return web.Invalid("answers", p.trans(r, "assistant.errors.answers", nil))
+	}
+	provider, err := p.providerFor(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	resumed, err := p.ai.conversations.Resume(r, conversation.ID, stored.ID)
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case !resumed:
+		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
+	}
+	history, err := p.history(r, conversation.ID, stored.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, history: history, steps: steps}
+	x.spent = assistant.Usage{InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}
+	x.begin()
+	for _, event := range steps.Events {
+		_ = x.built.apply(event)
+		x.live.publish(event, false)
+	}
+	metadata := x.built.message.Metadata
+	metadata.Status = schema.MessageStatusRunning
+	x.emit(runEvent{Event: "status", Metadata: &metadata})
+	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), written.Answers) })
+
+	return p.streamAnswer(r, conversation.ID, stored.ID)
+}
+
+// answer runs each approved proposal, with every gate again, and tells the
+// model of each declined one. An approved proposal that lapsed runs nothing,
+// and fails.
+func (x *run) answer(answers []schema.ApprovalAnswer) {
+	results := map[string]assistant.ToolResult{}
+	for _, proposal := range x.steps.Proposals {
+		var given *schema.ApprovalAnswer
+		for i := range answers {
+			if answers[i].ID == proposal.ID {
+				given = &answers[i]
+			}
+		}
+		approved := given != nil && given.Approved
+		reason := ""
+		if given != nil && given.Reason != nil {
+			reason = *given.Reason
+		}
+		x.emit(runEvent{Event: "answer", ApprovalID: proposal.ID, Approved: approved, Reason: reason})
+		call := assistant.ToolCall{ID: proposal.ToolCallID, Name: proposal.Tool, Arguments: proposal.Arguments}
+		tool, found := assistantTool(proposal.Tool)
+		if !approved || !found {
+			x.emit(runEvent{Event: "denied", ToolCallID: proposal.ToolCallID})
+			output := "The user declined this call."
+			if reason != "" {
+				output += " They said: " + reason
+			}
+			results[proposal.ToolCallID] = assistant.ToolResult{ID: call.ID, Name: call.Name, Output: output, Denied: true}
+			continue
+		}
+		if !date.Now(x.r).Before(proposal.ExpiresAt) {
+			refusal := newToolError("expired", "%s", x.panel.trans(x.r, "assistant.errors.lapsed", nil))
+			if result, ok := x.refused(call, refusal).(assistant.ToolResult); ok {
+				results[proposal.ToolCallID] = result
+			}
+			continue
+		}
+		reply, err := x.toolbox().call(x.r, tool, proposal.Arguments, func(*web.Request) (bool, error) { return true, nil })
+		if result, ok := x.replied(call, reply, err).(assistant.ToolResult); ok {
+			results[proposal.ToolCallID] = result
+		}
+	}
+	x.steps.Proposals = nil
+	for i := len(x.steps.Messages) - 1; i >= 0; i-- {
+		message := x.steps.Messages[i]
+		if message.Role != assistant.RoleTool {
+			continue
+		}
+		for j, part := range message.Content {
+			if result, ok := part.(assistant.ToolResult); ok {
+				if answered, ok := results[result.ID]; ok {
+					message.Content[j] = answered
+				}
+			}
+		}
+
+		break
+	}
+}

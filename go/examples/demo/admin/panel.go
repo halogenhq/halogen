@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -167,6 +168,10 @@ func Panel() *halogen.Panel[models.User] {
 		// hourly sweep, call /admin/{publication}/api with a staff member's
 		// personal access token.
 		API(api.New()).
+		// The assistant answers the demo's script, which needs no provider's
+		// key.
+		Conversations(Conversations).
+		Assistant(assistant.New().Provider(NewScripted())).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).
