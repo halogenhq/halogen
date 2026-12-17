@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::filters::custom::FilterInput;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
 use super::{DEFAULT_FILTERS_COLUMNS, TableSpec};
@@ -122,7 +123,8 @@ impl TableSpec {
     /// that it can't have, as a page larger than a selection, a filter or a named sort without its
     /// `query_with`, a count limit on a table that doesn't count, a search mode that the table's
     /// `search_with` or paging leaves unused, a polling toggle on a table that doesn't poll, an
-    /// order kept across pages or groups, and an entry of the row expansion that can't show.
+    /// order kept across pages or groups, a filter's form that its check refuses, and an entry of the
+    /// row expansion that can't show.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
         problems.extend(self.closure_problems(owner));
@@ -133,6 +135,11 @@ impl TableSpec {
             problems.push(format!(
                 "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"
             ));
+        }
+        for filter in &self.filters {
+            if let Some(error) = filter.input().and_then(FilterInput::form_problem) {
+                problems.push(format!("{owner}'s `{}` filter: {error}", filter.filter().name()));
+            }
         }
         let expansion = self.expansion.iter().flat_map(|expansion| expansion.problems());
         problems.extend(expansion.map(|problem| format!("{owner}'s row expansion: {problem}")));
