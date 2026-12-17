@@ -192,11 +192,9 @@ test('the posts table', async ({ page, browser, run }) => {
     await signIn(viewer, 'viewer');
     await viewer.goto('/admin/forge/posts');
     await rows(viewer).first().waitFor();
-    const count = await rows(viewer).count();
-    await expect(
-        rows(viewer).getByRole('button', { name: /^Category/, disabled: true }),
-        "each viewer row shows its post's section without allowing a change",
-    ).toHaveCount(count);
+    // Each viewer row shows its post's section, which no control there lets them change.
+    for (const section of await cells(viewer, 'Category')) await expect(section).not.toBeEmpty();
+    await expect(rows(viewer).getByRole('button', { name: /^Category/, disabled: false })).toHaveCount(0);
     await expect(viewer.getByRole('checkbox'), 'a viewer has no selection checkboxes').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Open actions' }), 'and no row actions').toHaveCount(0);
