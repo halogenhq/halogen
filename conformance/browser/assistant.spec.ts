@@ -177,10 +177,7 @@ test('a viewer is refused with who may, and a question that the script lacks say
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, en);
     const suggestions = panel.getByRole('list', { name: en['assistant.suggestions'], exact: true });
-    const asks = script.questions.map((question) => question.ask);
-    for (const suggestion of await suggestions.getByRole('button').allInnerTexts()) {
-        expect(asks, 'each suggestion is a question that the script knows').toContain(suggestion);
-    }
+    await expect(suggestions, "the viewer may do none of the script's questions").toHaveCount(0);
 
     const refused = await ask(panel, en, 'Delete the spam comments');
     await expect(refused).toContainText('Only moderators and editors moderate comments.');

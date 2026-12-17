@@ -79,15 +79,15 @@ type screenFault struct {
 
 func screenRefusal(faults validation.Errors) *toolError {
 	listed := []screenFault{}
-	var paths []string
+	var said []string
 	for _, fault := range faults {
-		paths = append(paths, fault.Field)
 		for _, message := range fault.Messages {
 			listed = append(listed, screenFault{Path: fault.Field, Message: message})
+			said = append(said, fault.Field+": "+message)
 		}
 	}
 
-	return newToolError("invalid", "The screen isn't valid: %s.", strings.Join(paths, ", ")).with("faults", listed)
+	return newToolError("invalid", "The screen isn't valid. %s", strings.Join(said, " ")).with("faults", listed)
 }
 
 // screenAnswer is what the model reads of a screen that the user sees: its page, and each part's figures.

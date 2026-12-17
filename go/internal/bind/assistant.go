@@ -18,8 +18,12 @@ type Assistant struct {
 	User       reflect.Type
 	// Description is the line under an empty conversation's heading.
 	Description *i18n.Label
-	// Suggestions are the questions that an empty conversation offers.
-	Suggestions []i18n.Label
+	// Suggestions are the questions that an empty conversation offers, or
+	// SuggestionsFunc gives them for the request's user, whose type is
+	// SuggestionsUser.
+	Suggestions     []i18n.Label
+	SuggestionsFunc func(ctx context.Context) []i18n.Label
+	SuggestionsUser reflect.Type
 	// KeyBindings are the shortcuts that open it.
 	KeyBindings []string
 	// Provider gives the provider of a request's user, an

@@ -178,6 +178,14 @@ describe('a proposal', () => {
         expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
         expect(card.textContent).toContain('tok_51, over a value that stays hidden');
     });
+
+    it('counts the records that its approval writes beyond those it names', () => {
+        const call = proposal('a4', 'First pending comment');
+        call.approval!.descriptor = { ...call.approval!.descriptor!, count: 40 };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toEqual(['First pending comment', 'and 39 more records']);
+    });
 });
 
 describe('a message', () => {

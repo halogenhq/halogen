@@ -65,6 +65,9 @@ pub const MAX_PER_PAGE: u64 = 50;
 
 const CURSOR_LIFETIME_SECONDS: i64 = 3_600;
 
+// The records that a refused run names by title, before it counts the rest.
+const STALE_TITLES: usize = 3;
+
 /// Who reads and writes through a [`UserRecords`], which decides what the resource opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Interface {
@@ -1375,8 +1378,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         refuse_read_only(self.resource(), self.user, &action.name, on).await
     }
 
-    // A client's run of the selection checks every version before it runs, where the panel's skips each such record.
+    // A client's run of the selection checks every version before it runs, where the panel's skips each such record. The
+    // refusal names each record that changed, by its title, so the user knows that none of the others ran either.
     async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, String>) -> laravel::Result<()> {
+        let mut stale = Vec::new();
+        let mut version = None;
         for key in keys {
             let Some(sent) = versions.get(key) else {
                 continue;
@@ -1388,11 +1394,26 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .await?;
             let current = self.resource().reads().page_version(&owner).await?;
             if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
-                let message = format!("The record `{key}` changed since its version was read.");
-                return Err(StaleRecord::new(message, current).into_error());
+                stale.push(format!("“{}”", self.title_of(&owner)?));
+                version = current;
             }
         }
-        Ok(())
+        let count = stale.len();
+        if count == 0 {
+            return Ok(());
+        }
+        let records = match stale.split_off(count.min(STALE_TITLES)) {
+            more if more.is_empty() => stale.join(", "),
+            more => self.panel.trans(
+                "bulk_actions.records_and_more",
+                &[("records", &stale.join(", ")), ("more", &more.len())],
+            ),
+        };
+        let message = crate::i18n::replace(
+            &self.panel.trans_choice("ai.errors.stale", count),
+            &[("records", &records)],
+        );
+        Err(StaleRecord::new(message, version.filter(|_| count == 1)).into_error())
     }
 
     fn writes(&self) -> laravel::Result<&dyn crate::resource::ResourceWrites<U>> {
