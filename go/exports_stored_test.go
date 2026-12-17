@@ -46,7 +46,7 @@ func TestAQueuedExportReadsPartsOfAnySizeBackInTheirOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	quoted := `"` + strings.ReplaceAll(article, `"`, `""`) + `"`
-	if want := export.BOM + "ID,Content\r\n3," + quoted + "\r\n1," + quoted + "\r\n2,short\r\n"; string(file) != want {
+	if want := "\ufeffID,Content\r\n3," + quoted + "\r\n1," + quoted + "\r\n2,short\r\n"; string(file) != want {
 		t.Errorf("the file holds %d bytes, not the %d of its rows in order", len(file), len(want))
 	}
 }
