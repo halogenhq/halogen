@@ -4544,7 +4544,7 @@
     {
      "depth": 3,
      "heading": "Disabled control",
-     "markdown": "`disabled` leaves the SKU visible but inactive. A default can still affect what Create displays.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A disabled SKU input holding AUD-1001, its text muted on an inset surface.\"\nuse halogen::form::{Form, TextInput};\n\nuse crate::models::Product;\n\npub fn form(form: Form<Product>) -> Form<Product> {\n    form.components((TextInput::new(Product::sku).disabled(),))\n}\n```\n\n[`disabled` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.disabled)"
+     "markdown": "`disabled` leaves the SKU visible but inactive. A default can still affect what Create displays.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A disabled SKU input holding AUD-1001, on a clear surface with a dashed border.\"\nuse halogen::form::{Form, TextInput};\n\nuse crate::models::Product;\n\npub fn form(form: Form<Product>) -> Form<Product> {\n    form.components((TextInput::new(Product::sku).disabled(),))\n}\n```\n\n[`disabled` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.disabled)"
     },
     {
      "depth": 3,
