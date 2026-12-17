@@ -37,7 +37,7 @@ type memoryMessage struct {
 	discussions.StoredMessage[staffer]
 }
 
-func (m *memoryDiscussions) Post(_ context.Context, message discussions.NewMessage) (string, error) {
+func (m *memoryDiscussions) Post(_ context.Context, message discussions.Message) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	id := fmt.Sprintf("01J%023d", len(m.messages)+1)

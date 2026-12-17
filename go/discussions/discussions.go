@@ -68,8 +68,8 @@ type ContextRef struct {
 	Key         string
 }
 
-// NewMessage is a message to write.
-type NewMessage struct {
+// Message is a message to write.
+type Message struct {
 	// Author is the author's key.
 	Author string
 	// Context is the discussion that it is posted in.
@@ -167,7 +167,7 @@ func (d *Discussions[U]) in(context ContextRef) *db.Query {
 }
 
 // Post writes message and returns its ID.
-func (d *Discussions[U]) Post(ctx context.Context, message NewMessage) (string, error) {
+func (d *Discussions[U]) Post(ctx context.Context, message Message) (string, error) {
 	author, err := userKey[U](message.Author)
 	if err != nil {
 		return "", err

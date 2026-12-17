@@ -105,7 +105,7 @@ async fn an_editor_s_agent_follows_the_issue_s_send_as_a_task(app: Application) 
     asked.assert_input_required();
     let task = mcp.accept(&asked).await.assert_task_started::<SendIssue>(&queued);
 
-    let polled = mcp.get_task(&task).await;
+    let polled = mcp.task(&task).await;
     let result = polled.assert_ok().result();
     assert_eq!(result["status"], "working", "{result}");
     assert_eq!(result["pollIntervalMs"], 5000, "{result}");
@@ -117,12 +117,12 @@ async fn an_editor_s_agent_follows_the_issue_s_send_as_a_task(app: Application) 
         .mcp(&colleague)
         .scopes([Scope::Read, Scope::Actions])
         .capabilities(polls_tasks());
-    theirs.get_task(&task).await.assert_error_code(-32602);
+    theirs.task(&task).await.assert_error_code(-32602);
     theirs.cancel_task(&task).await.assert_error_code(-32602);
-    mcp.get_task("forged").await.assert_error_code(-32602);
+    mcp.task("forged").await.assert_error_code(-32602);
 
     mcp.cancel_task(&task).await.assert_ok();
-    let result = mcp.get_task(&task).await.assert_ok().result();
+    let result = mcp.task(&task).await.assert_ok().result();
     assert_eq!(result["status"], "cancelled", "{result}");
     Ok(())
 }
@@ -158,7 +158,7 @@ async fn a_finished_task_reports_each_record_s_outcome(app: Application) -> lara
     let _notifications = notification::fake();
     app.callback(finished).finally().await?;
 
-    let result = mcp.get_task(&task).await.assert_ok().result();
+    let result = mcp.task(&task).await.assert_ok().result();
     assert_eq!(result["status"], "completed", "{result}");
     assert_eq!(
         result["result"]["structuredContent"]["records"],
