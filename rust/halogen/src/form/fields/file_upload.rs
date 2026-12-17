@@ -253,8 +253,51 @@ pub struct FileRules {
 }
 
 impl FileRules {
+    /// Rules that take any file, which the setters narrow, for a field whose value keeps its files elsewhere, as
+    /// [`HostField::uploads`](crate::custom::HostField::uploads) takes them.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Takes images alone, as [`FileUpload::image`] does.
+    #[must_use]
+    pub fn image(mut self) -> Self {
+        self.image = true;
+        self
+    }
+
+    /// Takes the MIME types or extensions of `types` alone, as [`FileUpload::accepted_file_types`] does.
+    #[must_use]
+    pub fn accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
+        self.accepted_file_types = types.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Takes files of at least `kilobytes`.
+    #[must_use]
+    pub fn min_size(mut self, kilobytes: u32) -> Self {
+        self.min_size = Some(kilobytes);
+        self
+    }
+
+    /// Takes files of at most `kilobytes`.
+    #[must_use]
+    pub fn max_size(mut self, kilobytes: u32) -> Self {
+        self.max_size = Some(kilobytes);
+        self
+    }
+
     pub(crate) fn label(&self) -> Option<&str> {
         self.label.as_deref()
+    }
+
+    pub(crate) fn to_schema(&self) -> schema::CustomFieldUpload {
+        schema::CustomFieldUpload {
+            accepted_file_types: self.accepted_file_types.clone(),
+            image: self.image,
+            max_size: self.max_size,
+            min_size: self.min_size,
+        }
     }
 
     pub(crate) fn rules(&self) -> Vec<Rule> {
@@ -827,6 +870,41 @@ pub(crate) async fn keep_upload(
     })
 }
 
+/// A file that the upload route kept for a field, which a related value's save takes.
+#[derive(Debug, Clone)]
+pub(crate) struct KeptUpload {
+    pub(crate) disk: Option<String>,
+    pub(crate) path: String,
+    pub(crate) name: String,
+}
+
+/// The upload that `token` names, when the upload route kept it for the field `field` of `target`'s form, in this
+/// session, and it waits still.
+pub(crate) async fn kept_upload(
+    target: &UploadTarget,
+    field: &str,
+    token: &str,
+) -> laravel::Result<Option<KeptUpload>> {
+    let session = laravel::session::csrf_token().ok();
+    let binding = target.binding(field);
+    let token = laravel::crypt::decrypt::<Token>(token).ok().filter(|token| {
+        token.binding == binding
+            && matches!(&token.holder, Holder::Session(holder) if session.as_ref() == Some(holder))
+            && token.expires >= now()
+    });
+    let Some(token) = token else {
+        return Ok(None);
+    };
+    if !disk(token.disk.as_deref())?.exists(&token.path).await? {
+        return Ok(None);
+    }
+    Ok(Some(KeptUpload {
+        disk: token.disk,
+        path: token.path,
+        name: token.name,
+    }))
+}
+
 pub(crate) async fn pending_upload_bytes(files: Option<&str>, owner: &str) -> laravel::Result<u64> {
     let disk = disk(files)?;
     let paths: Vec<String> = disk
@@ -857,15 +935,34 @@ fn now() -> i64 {
 
 /// The files that a save or an action's run stored, which [`settle`](Self::settle) ends as the write that names them
 /// ended.
-#[derive(Debug, Default)]
+#[derive(Default)]
 #[must_use = "a write settles the files it stored"]
 pub struct StoredFiles {
     uploads: Vec<(Option<String>, String)>,
     stored: Vec<(FileStorage, String)>,
     replaced: Vec<(FileStorage, String)>,
     attached: Vec<Attached>,
+    // What a related value wrote outside the save's transaction, such as a media's file, undoes once it rolls back.
+    rollbacks: Vec<Rollback>,
     // The write's, which tells what became of the copies whatever the write answered.
     transaction: Option<TransactionObserver>,
+}
+
+/// Work that a related value's save leaves for its transaction's rollback, as [`Save::on_rollback`](crate::form::Save::on_rollback)
+/// takes it.
+pub(crate) type Rollback = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+impl fmt::Debug for StoredFiles {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("StoredFiles")
+            .field("uploads", &self.uploads)
+            .field("stored", &self.stored)
+            .field("replaced", &self.replaced)
+            .field("attached", &self.attached)
+            .field("rollbacks", &self.rollbacks.len())
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug)]
@@ -917,6 +1014,26 @@ impl StoredFiles {
         }
     }
 
+    /// Adds what the related values of the save left: the uploads that they took, which go once the save commits, and
+    /// the work that undoes what they wrote, once it rolls back, in the transaction that `transaction` observes, the
+    /// save's.
+    pub(crate) fn add_related(
+        &mut self,
+        uploads: Vec<KeptUpload>,
+        rollbacks: Vec<Rollback>,
+        transaction: Option<TransactionObserver>,
+    ) {
+        if uploads.is_empty() && rollbacks.is_empty() {
+            return;
+        }
+        self.uploads
+            .extend(uploads.into_iter().map(|upload| (upload.disk, upload.path)));
+        self.rollbacks.extend(rollbacks);
+        if self.transaction.is_none() {
+            self.transaction = transaction;
+        }
+    }
+
     /// Deletes the files that the save stored, as it wrote nothing. The uploads stay, so that the user
     /// can save again.
     pub(crate) async fn discard(self) {
@@ -924,7 +1041,7 @@ impl StoredFiles {
     }
 
     fn is_empty(&self) -> bool {
-        self.uploads.is_empty() && self.stored.is_empty() && self.replaced.is_empty()
+        self.uploads.is_empty() && self.stored.is_empty() && self.replaced.is_empty() && self.rollbacks.is_empty()
     }
 
     // A file that can't be deleted is reported, as the write has ended already.
@@ -942,7 +1059,12 @@ impl StoredFiles {
                 }
                 delete_all(self.replaced).await;
             }
-            TransactionOutcome::RolledBack => delete_all(self.stored).await,
+            TransactionOutcome::RolledBack => {
+                delete_all(self.stored).await;
+                for rollback in self.rollbacks {
+                    rollback.await;
+                }
+            }
             TransactionOutcome::Unknown => {}
         }
     }
@@ -1403,7 +1525,7 @@ pub(crate) fn upload_rules(
     operation: Operation,
 ) -> laravel::Result<FileRules> {
     let (field, locked) = located(fields.iter().copied(), access, path)
-        .filter(|(field, _)| field.upload().is_some())
+        .filter(|(field, _)| field.upload().is_some() || field.related_uploads().is_some())
         .ok_or_else(|| laravel::abort(404))?;
     let name = path.split('.').next().unwrap_or(path);
     let owner = fields.iter().copied().find(|field| field.name() == name);
@@ -1411,7 +1533,12 @@ pub(crate) fn upload_rules(
     if locked || !owner.is_some_and(writable) || !writable(field) {
         return Err(laravel::abort(403));
     }
-    let mut rules = field.upload().map(Upload::rules).cloned().unwrap_or_default();
+    let mut rules = field
+        .upload()
+        .map(Upload::rules)
+        .or(field.related_uploads())
+        .cloned()
+        .unwrap_or_default();
     rules.label = Some(field.field_rules().attribute(&field.label()));
     Ok(rules)
 }
@@ -1499,6 +1626,9 @@ pub(crate) async fn download_urls<'a>(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use laravel::db::Json;
     use serde_json::json;
 
@@ -1847,5 +1977,26 @@ mod tests {
             ["decks/a.pdf", "decks/c.pdf"],
             "a record that no item carries stays, with its file"
         );
+    }
+
+    fn counted(runs: &Arc<AtomicUsize>) -> Rollback {
+        let runs = Arc::clone(runs);
+        Box::pin(async move {
+            runs.fetch_add(1, Ordering::SeqCst);
+        })
+    }
+
+    #[tokio::test]
+    async fn a_related_values_rollback_work_runs_once_the_save_rolls_back_and_never_on_a_commit() {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let mut rolled_back = StoredFiles::default();
+        rolled_back.add_related(Vec::new(), vec![counted(&runs), counted(&runs)], None);
+        rolled_back.end(TransactionOutcome::RolledBack).await;
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+
+        let mut committed = StoredFiles::default();
+        committed.add_related(Vec::new(), vec![counted(&runs)], None);
+        committed.end(TransactionOutcome::Committed).await;
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
     }
 }

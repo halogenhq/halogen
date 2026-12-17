@@ -16,7 +16,7 @@ import (
 
 func TestOnlyOpenOrdersTakeCommentsAndOnlyAdminsModerate(t *testing.T) {
 	policy := orderpolicies.OrderPolicy()
-	panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+	panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).Discussions(discussions.New[models.User]("halogen_discussion_messages")).
 		Resources(admin.Orders().Policy(policy).Discussions(), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	halogentest.AssertPanelBoots(t, panel)
