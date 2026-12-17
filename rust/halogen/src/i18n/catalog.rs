@@ -178,15 +178,63 @@ enum Text {
     Key {
         key: &'static str,
         messages: fn() -> &'static Messages,
+        // A counted message's count, and the values of the placeholders, which resolve with the message.
+        count: Option<u64>,
+        values: Vec<(String, String)>,
     },
 }
 
 impl Label {
+    /// A counted message of a catalog, as [`Catalog::message_count`] words it, in the request's
+    /// locale each time the panel renders it: `Label::count(Health::ChecksFailed, failed, &[])`.
+    pub fn count<C: Catalog>(key: C, count: u64, replacements: &[(&str, &dyn Display)]) -> Self {
+        Self::of(key, Some(count), replacements)
+    }
+
+    /// A catalog's message with the values of its placeholders, as [`Catalog::message_with`]
+    /// words it, in the request's locale each time the panel renders it:
+    /// `Label::with(Forge::CommentTitle, &[("author", &comment.author_name)])`.
+    pub fn with<C: Catalog>(key: C, replacements: &[(&str, &dyn Display)]) -> Self {
+        Self::of(key, None, replacements)
+    }
+
+    fn of<C: Catalog>(key: C, count: Option<u64>, replacements: &[(&str, &dyn Display)]) -> Self {
+        let values = replacements
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), value.to_string()))
+            .collect();
+        Self(Text::Key {
+            key: key.key(),
+            messages: C::messages,
+            count,
+            values,
+        })
+    }
+
     /// The label's text in the request's locale.
     pub fn text(&self) -> String {
         match &self.0 {
             Text::Words(words) => words.clone(),
-            Text::Key { key, messages } => messages().message(&super::locale(), key).to_owned(),
+            Text::Key {
+                key,
+                messages,
+                count,
+                values,
+            } => {
+                let locale = super::locale();
+                let message = match count {
+                    Some(count) => messages().plural_message(&locale, key, *count),
+                    None => messages().message(&locale, key),
+                };
+                let mut replacements: Vec<(&str, &dyn Display)> = values
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value as &dyn Display))
+                    .collect();
+                if let Some(count) = count {
+                    replacements.push(("count", count));
+                }
+                super::replace(message, &replacements)
+            }
         }
     }
 
@@ -201,12 +249,19 @@ impl Label {
         match (&self.0, &other.0) {
             (Text::Words(words), Text::Words(others)) => words == others,
             (
-                Text::Key { key, messages },
+                Text::Key {
+                    key,
+                    messages,
+                    count,
+                    values,
+                },
                 Text::Key {
                     key: other,
                     messages: others,
+                    count: other_count,
+                    values: other_values,
                 },
-            ) => key == other && std::ptr::eq(messages(), others()),
+            ) => key == other && std::ptr::eq(messages(), others()) && count == other_count && values == other_values,
             _ => false,
         }
     }
@@ -216,7 +271,7 @@ impl std::fmt::Debug for Label {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
             Text::Words(words) => f.debug_tuple("Label").field(words).finish(),
-            Text::Key { key, .. } => f.debug_struct("Label").field("key", key).finish(),
+            Text::Key { key, count, .. } => f.debug_struct("Label").field("key", key).field("count", count).finish(),
         }
     }
 }
@@ -241,10 +296,7 @@ impl From<&String> for Label {
 
 impl<C: Catalog> From<C> for Label {
     fn from(key: C) -> Self {
-        Self(Text::Key {
-            key: key.key(),
-            messages: C::messages,
-        })
+        Self::of(key, None, &[])
     }
 }
 
@@ -371,6 +423,19 @@ pub(crate) mod tests {
             messages.plural_message("fr", "meetups.held", 1),
             ":count meetup at :venue"
         );
+    }
+
+    #[test]
+    fn a_label_resolves_a_counted_message_and_its_values_as_it_renders() {
+        let held = Label::count(Forge::MeetupsHeld, 3, &[("venue", &"Hub")]);
+        assert_eq!(held.text(), "3 meetups at Hub");
+        assert_eq!(
+            Label::with(Forge::MeetupsThisWeek, &[("count", &2)]).text(),
+            "2 meetups this week"
+        );
+        assert!(held.matches(&Label::count(Forge::MeetupsHeld, 3, &[("venue", &"Hub")])));
+        assert!(!held.matches(&Label::count(Forge::MeetupsHeld, 1, &[("venue", &"Hub")])));
+        assert!(!held.matches(&Label::from(Forge::MeetupsHeld)));
     }
 
     #[test]

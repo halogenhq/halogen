@@ -2,6 +2,7 @@ package i18n_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func TestACountedMessageTakesTheFormOfItsCount(t *testing.T) {
 	catalog := i18n.NewCatalog("forge", held).
 		Messages("en", []byte(`{"meetups.held.one": ":count meetup at :venue", "meetups.held.other": ":count meetups at :venue"}`)).
 		Messages("vi", []byte(`{"meetups.held.other": ":count buổi gặp tại :venue"}`))
-	if problems := catalog.Problems([]string{"en", "vi"}); len(problems) > 0 {
+	if problems := catalog.Problems([]string{"en", "vi"}, nil); len(problems) > 0 {
 		t.Fatalf("a counted message's forms are its key's: %v", problems)
 	}
 	hub := map[string]string{"venue": "Hub"}
@@ -66,7 +67,7 @@ func TestACountedMessageTakesTheFormOfItsCount(t *testing.T) {
 			t.Errorf("%d reads %q, not %q", c.count, got, c.want)
 		}
 	}
-	if problems := i18n.NewCatalog("forge", held).Messages("en", []byte(`{"meetups.held.one": "one"}`)).Problems([]string{"en"}); len(problems) != 1 || !strings.Contains(problems[0].Error(), `lack "meetups.held"`) {
+	if problems := i18n.NewCatalog("forge", held).Messages("en", []byte(`{"meetups.held.one": "one"}`)).Problems([]string{"en"}, nil); len(problems) != 1 || !strings.Contains(problems[0].Error(), `lack "meetups.held"`) {
 		t.Errorf("a counted message without its other form: %v", problems)
 	}
 }
@@ -103,8 +104,24 @@ func TestLabelsAreEqualByTheirWordsOrTheirCatalogsKey(t *testing.T) {
 	}
 }
 
+func TestAHostsTranslationsGiveTheCatalogALocaleAndTheirKeysAreItsOwn(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", forgeCalendar, forgeStartsAt).
+		Messages("en", []byte(`{"calendar": "Calendar", "starts_at": "Starts"}`))
+	vi := map[string]map[string]string{"vi": {"calendar": "Lịch", "starts_at": "Bắt đầu"}}
+	if problems := catalog.Problems([]string{"en", "vi"}, vi); len(problems) > 0 {
+		t.Errorf("the host's translations give vi: %v", problems)
+	}
+	misspelt := map[string]map[string]string{"vi": {"calendar": "Lịch", "startsat": "Bắt đầu"}}
+	got := fmt.Sprint(catalog.Problems([]string{"en", "vi"}, misspelt))
+	for _, want := range []string{`the forge catalog's vi messages lack "starts_at"`, `the panel's vi translations of the forge catalog name keys that it doesn't declare: "startsat"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the problems don't say %s: %s", want, got)
+		}
+	}
+}
+
 func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
-	if problems := forgeCatalog().Problems([]string{"en", "vi"}); len(problems) > 0 {
+	if problems := forgeCatalog().Problems([]string{"en", "vi"}, nil); len(problems) > 0 {
 		t.Errorf("the catalog has problems: %v", problems)
 	}
 	catalog := i18n.NewCatalog("forge", forgeCalendar, forgeStartsAt).
@@ -112,7 +129,7 @@ func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
 		Messages("vi", []byte(`{"calendar": "Lịch", "startsat": "Bắt đầu"}`)).
 		Messages("de", []byte(`[]`))
 	var got []string
-	for _, problem := range catalog.Problems([]string{"en", "vi", "pt-BR"}) {
+	for _, problem := range catalog.Problems([]string{"en", "vi", "pt-BR"}, nil) {
 		got = append(got, problem.Error())
 	}
 	for _, want := range []string{
