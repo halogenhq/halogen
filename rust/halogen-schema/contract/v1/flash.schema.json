@@ -4,16 +4,16 @@
     "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.",
     "$defs": {
         "Conflict": {
-            "description": "A save that another user's save overtook: nothing was written, and the form merges the record's\ncurrent values, field by field.",
+            "description": "A save that another user's save overtook: nothing was written, and the form merges the current\nvalues of the record, or of the page, field by field.",
             "properties": {
                 "theirs": {
                     "additionalProperties": true,
-                    "description": "The record's current values of the fields the form shows, by column.",
+                    "description": "The current values of the fields that the form shows, by column.",
                     "type": "object"
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",
-                    "description": "The record's current version, which the next save sends back."
+                    "description": "The current version, which the next save sends back."
                 }
             },
             "required": [

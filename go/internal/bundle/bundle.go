@@ -37,6 +37,32 @@ const ThemeContract = 1
 // Vite's manifest of every chunk and the schema version.
 var Files = []string{Entry, "app.css", "fonts.css", "manifest.json", VersionFile}
 
+// Module is a bare specifier of the panel's import map and the entry of the
+// bundle that it resolves to.
+type Module struct {
+	Specifier string
+	Entry     string
+}
+
+// Modules are Halogen's own, which every renderer's bundle provides.
+var Modules = []Module{
+	{"@halogenhq/core", "runtime/halogen-core.js"},
+	{"@halogenhq/core/registry", "runtime/halogen-core-registry.js"},
+	{"@inertiajs/core", "runtime/inertia-core.js"},
+	{"@tiptap/core", "runtime/tiptap-core.js"},
+}
+
+// Stubs are the names of the stubs that every renderer has, which the
+// generators write from.
+var Stubs = []string{
+	"component.field",
+	"component.column",
+	"component.entry",
+	"page.custom",
+	"extensions.vite.config",
+	"theme.css",
+}
+
 // IsPlainName reports whether name is a plain name, such as redirects, which
 // a renderer's ID and an asset module's namespace must be: letters, digits,
 // dashes and underscores, which Laravel's vendor namespaces take.

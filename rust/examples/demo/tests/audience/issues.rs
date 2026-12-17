@@ -7,8 +7,8 @@
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, SponsorBlock, StoryBlock, Subscriber,
-    SubscriberStatus, User,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Leadable, Meetup, Post, Role, SponsorBlock,
+    StoryBlock, Subscriber, SubscriberStatus, User,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
@@ -18,7 +18,7 @@ use halogen::{Notification, Resource, Status};
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
-use laravel::model::create;
+use laravel::model::{MorphType, create};
 use laravel::notification;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -555,6 +555,84 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_issue_opens_its_email_with_the_post_or_the_meetup_it_leads_with(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory().published() { title: "Rust 1.92 in depth", excerpt: "What changed, and why." })
+        .recycle(&forge)
+        .await?;
+    let starts_at: Timestamp = "2027-03-11T11:30:00Z".parse()?;
+    let meetup = create!(Meetup::factory() { title: "Wasm night", starts_at: starts_at }).await?;
+    let cancelled = create!(Meetup::factory() {
+        title: "Wasm brunch",
+        starts_at: starts_at,
+        cancelled_at: Some(Timestamp::now()),
+    })
+    .await?;
+    let issue = create!(Issue::factory() { subject: "This week", sections: Json(vec![heading("More")]) })
+        .recycle(&forge)
+        .await?;
+    let edit = format!("/admin/forge/issues/{}/edit", issue.id);
+    let save = |lead_type: MorphType<Leadable>, lead_id: i64| {
+        app.halogen()
+            .tenant(&forge)
+            .update::<IssueResource>(
+                issue.id,
+                FormData::new()
+                    .set(Issue::subject, "This week")
+                    .set(Issue::status, IssueStatus::Draft)
+                    .set(Issue::track_opens, false)
+                    .set(Issue::lead_type, lead_type)
+                    .set(Issue::lead_id, lead_id),
+            )
+            .acting_as_past_challenge(&editor)
+            .from(&edit)
+    };
+
+    // A meetup that was called off leads nothing.
+    let offered = app
+        .get("/admin/forge/issues/fields/lead_id/options?parent=meetup&search=Wasm")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_options();
+    assert_eq!(offered.len(), 1);
+    assert_eq!(
+        (offered[0].value.clone(), offered[0].description.as_deref()),
+        (meetup.id.to_string(), Some("Thursday 11 March 2027, 18:30"))
+    );
+    save(MorphType::of::<Meetup>(), cancelled.id)
+        .await
+        .assert_redirect_back_with_errors(&["lead_id"]);
+
+    let mail = mail::fake();
+    for (lead_type, lead_id, shown) in [
+        (
+            MorphType::of::<Meetup>(),
+            meetup.id,
+            ["<h2>Wasm night</h2>", "Thursday 11 March 2027, 18:30"],
+        ),
+        (
+            MorphType::of::<Post>(),
+            post.id,
+            ["\">Rust 1.92 in depth</a></h2>", "What changed, and why."],
+        ),
+    ] {
+        save(lead_type, lead_id).await.assert_redirect();
+        app.halogen()
+            .tenant(&forge)
+            .call_action::<IssueResource, SendTestIssue>(issue.id, ())
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_redirect();
+        mail.assert_sent_where::<Message>(|sent| {
+            sent.html()
+                .is_some_and(|html| shown.iter().all(|shown| html.contains(shown)))
+        });
+    }
     Ok(())
 }
 

@@ -74,6 +74,16 @@ impl halogen::Page for SettingsPage {
         }))
     }
 
+    // Two editors may have the settings open at once, and a save waits for the one before it.
+    async fn version(_user: &User) -> laravel::Result<Option<String>> {
+        let setting = Setting::query()
+            .order_by(Setting::id.asc())
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        Ok(Some(setting.updated_at.to_string()))
+    }
+
     // The upkeep of the website and its staff, which the settings' editors reach for less often than the form.
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
         actions.group(

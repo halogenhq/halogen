@@ -3,8 +3,10 @@
 //! the entries that it leaves out of the records a viewer may not see, and those of another title.
 
 use app::admin::actions::{Approve, ApproveSelected};
+use app::admin::pages::SettingsPage;
+use app::admin::profile::ProfilePage;
 use app::admin::resources::{CommentResource, PostResource, StaffResource, SubscriberResource};
-use app::models::{Post, Role, Subscriber, User};
+use app::models::{Post, Role, Setting, Subscriber, User};
 use halogen::action::DeleteAction;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
@@ -12,7 +14,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::edit_of;
 use crate::support::{Masthead, Queries, anvil, draft, forge, names, pending_comment, staff};
@@ -315,5 +317,67 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
     keys.dedup();
     assert_eq!(keys, [ours.id.to_string()]);
     assert_eq!(sorted(rows(&page)), [row("posts", "delete"), row("posts", "deleted")]);
+    Ok(())
+}
+
+/// The changes of the newest entry of `page` that `member` sees, by field, or `None` without the entry.
+async fn changes_of(app: &Application, member: &User, page: &str) -> Option<Vec<String>> {
+    let activity = activity(app, member, &[("filter[resource][]", page.to_owned())]).await;
+    let rows = activity.prop("records.data").and_then(Value::as_array)?;
+    let changes = rows.first()?["entry"]["changes"].as_array()?;
+    Some(
+        changes
+            .iter()
+            .filter_map(|change| change["field"].as_str().map(str::to_owned))
+            .collect(),
+    )
+}
+
+#[laravel::test]
+async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel::Result<()> {
+    let [forge, anvil] = [forge().await?, anvil().await?];
+    let staff = Masthead::hire().await?;
+    Setting::factory().create().await?;
+    let settings = app.halogen().tenant(&forge).page_url::<SettingsPage>();
+    app.patch(&settings)
+        .json(json!({
+            "site_name": "The Forge Weekly",
+            "tagline": null,
+            "contact_email": "newsroom@example.com",
+            "comments_enabled_by_default": true,
+            "structured_data": null,
+        }))
+        .acting_as_past_challenge(&staff.editor)
+        .await
+        .assert_redirect();
+    let profile = app.halogen().tenant(&forge).page_url::<ProfilePage>();
+    app.patch(&profile)
+        .json(json!({
+            "name": "Minh Tran", "email": staff.admin.email, "bio": "Edits the magazine.", "locale": "en",
+        }))
+        .acting_as_past_challenge(&staff.admin)
+        .await
+        .assert_redirect();
+
+    let page = activity(&app, &staff.viewer, &[]).await;
+    assert_eq!(
+        sorted(rows(&page)),
+        [row("profile", "page_saved"), row("website/settings", "page_saved")]
+    );
+    assert_eq!(
+        changes_of(&app, &staff.viewer, "website/settings").await,
+        Some(vec!["site_name".to_owned()])
+    );
+    // A colleague's profile tells that it changed, and only to its owner what.
+    assert_eq!(changes_of(&app, &staff.viewer, "profile").await, Some(Vec::new()));
+    let own = changes_of(&app, &staff.admin, "profile").await.expect("the entry");
+    assert!(own.contains(&"bio".to_owned()), "{own:?}");
+
+    let elsewhere = app
+        .get(format!("/admin/{}/activity", anvil.slug))
+        .acting_as_past_challenge(&staff.admin)
+        .await
+        .assert_halogen();
+    assert_eq!(rows(&elsewhere), []);
     Ok(())
 }

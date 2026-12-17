@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
 use super::badges::ActionBadges;
-use super::builtin::assert_not_builtin;
+use super::builtin::{assert_not_builtin, assert_own_transaction};
 use super::definition::{self, ActionSpec, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
@@ -953,6 +953,7 @@ pub struct BulkRecordAction<U> {
     requires_version: bool,
     undoable: bool,
     queued: bool,
+    without_database_transactions: bool,
     destructive: bool,
     form: Option<FormSpec>,
     runner: Box<dyn BulkRunner<U>>,
@@ -967,6 +968,7 @@ impl<U> std::fmt::Debug for BulkRecordAction<U> {
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
+            .field("without_database_transactions", &self.without_database_transactions)
             .field("destructive", &self.destructive)
             .finish_non_exhaustive()
     }
@@ -1008,6 +1010,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             "the bulk action `{name}` runs on the selected records: only a record action downloads or makes a copy",
         );
         assert_queueable(name, &definition);
+        assert_own_transaction(name, &definition, false);
         Self {
             schema,
             source,
@@ -1021,6 +1024,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
             form: definition.form,
             runner,
@@ -1189,6 +1193,10 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
     /// [`ActionDefinition::atomic`]).
     pub fn is_atomic(&self) -> bool {
         self.action.atomic
+    }
+
+    pub(crate) fn leaves_transactions(&self) -> bool {
+        self.action.without_database_transactions
     }
 
     /// The run with `versions`, the selected rows' versions as the list showed them, by route key,

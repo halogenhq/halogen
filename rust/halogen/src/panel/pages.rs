@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use super::any_panel::morph_models;
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
 use crate::action::AnyPanelAction;
@@ -431,11 +432,8 @@ fn run<'a, P: PanelPage>(
     Box::pin(async move {
         let (page, actions) = panel.find_page_actions::<P>()?;
         page.authorize(user).await?.authorize()?;
-        crate::page::transaction(
-            panel.writes.database_transactions,
-            Box::pin(actions.run(user, page.slug(), name, input)),
-        )
-        .await
+        let transactions = panel.writes.database_transactions;
+        actions.run(user, page.slug(), name, input, transactions).await
     })
 }
 
@@ -543,7 +541,12 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 problems.extend(unlinked(panel, &lens.owner(&owner), shown.identity().related_links()));
             }
         }
-        for (field, model) in resource.identity().relationships() {
+        for (field, model) in resource
+            .identity()
+            .relationships()
+            .into_iter()
+            .chain(morph_models(&**resource))
+        {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
                     "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \

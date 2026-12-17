@@ -37,6 +37,8 @@ pub(crate) use fields::file_upload::{
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
+pub use fields::morph_to_select::{IntoMorphToSelectTypes, MorphToSelect, MorphToSelectType};
+pub(crate) use fields::morph_to_select::{MorphOptions, Written};
 pub use fields::one_time_code_input::OneTimeCodeInput;
 pub use fields::radio::Radio;
 pub use fields::relation::OPTIONS_LIMIT;
@@ -82,7 +84,7 @@ pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
-pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema};
+pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema, format_states};
 pub use state::{FormState, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};

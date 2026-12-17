@@ -18,11 +18,12 @@ Start from the release your application runs, and apply each guide after it in o
 
 | From | To | Guide |
 |---|---|---|
+| 0.4 | 0.5 | [Upgrade to 0.5](0-5.md) |
 | 0.3 | 0.4 | [Upgrade to 0.4](0-4.md) |
 | 0.2 | 0.3 | [Upgrade to 0.3](0-3.md) |
 | 0.1 | 0.2 | [Upgrade to 0.2](0-2.md) |
 
-An application on 0.2 moves to 0.3, passes its tests there, and then moves to 0.4. Each guide groups its changes by impact. Every change says who is affected, how it shows and what to do, with the code before and after.
+An application on 0.3 moves to 0.4, passes its tests there, and then moves to 0.5. Each guide groups its changes by impact. Every change says who is affected, how it shows and what to do, with the code before and after.
 
 ## Raise every piece together
 

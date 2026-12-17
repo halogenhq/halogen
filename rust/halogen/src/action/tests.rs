@@ -693,6 +693,19 @@ fn view_shows_the_record_in_a_modal_when_asked() {
 }
 
 #[test]
+#[should_panic(expected = "the built-in action `view` writes as its resource does")]
+fn a_builtin_action_keeps_its_resources_transaction() {
+    let _ = Actions::<Notes>::new().add_with::<ViewAction>(ActionDefinition::without_database_transactions);
+}
+
+#[test]
+#[should_panic(expected = "the action `rename-selected` is `atomic`, so it runs in a transaction")]
+fn an_atomic_bulk_action_keeps_its_transaction() {
+    let definition = ActionDefinition::<Note>::new().atomic().without_database_transactions();
+    let _ = definition.spec.to_schema("rename-selected");
+}
+
+#[test]
 #[should_panic(expected = "the action `publish` can't open in a modal")]
 fn only_view_opens_in_a_modal() {
     let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| definition.in_modal());

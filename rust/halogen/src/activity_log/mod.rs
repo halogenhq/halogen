@@ -35,6 +35,8 @@
 //! write's transaction, and commits or rolls back with it. The entries of one bulk run share a
 //! batch, and each entry keeps its event's [`Origin`], which the column leaves empty for the panel's
 //! own pages. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
+//! The save of a schema page's form, [`PageSaved`], is recorded under the page's slug, without a
+//! record, unless `#[halogen::page(.., without_activity_log)]` leaves it out.
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`PasswordReset`], [`AuthorizationDenied`],
 //! [`ExportDownloaded`], [`ImportStarted`] and [`ImportEnded`].
@@ -56,8 +58,9 @@
 //! ability allows. [`NavigationItem::activity`](crate::NavigationItem::activity) places its item in
 //! the navigation, and [`ActivityUrl`] links to it with its filters set, such as one actor's. An
 //! entry keeps the changes as its event carried them, projected and masked, and each read narrows
-//! them to the fields that the viewer may see then. An entry of a client names it after its actor,
-//! as "Minh Nguyen via Claude".
+//! them to the fields that the viewer may see then. A page's entries show to the users who may open
+//! the page, and what another user changed on the panel's profile page stays between them and the
+//! panel. An entry of a client names it after its actor, as "Minh Nguyen via Claude".
 //!
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated
@@ -66,6 +69,7 @@
 //! [`BulkActionRan`]: crate::events::BulkActionRan
 //! [`LoggedIn`]: crate::events::LoggedIn
 //! [`LoggedOut`]: crate::events::LoggedOut
+//! [`PageSaved`]: crate::events::PageSaved
 //! [`PasswordReset`]: crate::events::PasswordReset
 //! [`AuthorizationDenied`]: crate::events::AuthorizationDenied
 //! [`ExportDownloaded`]: crate::events::ExportDownloaded
@@ -87,6 +91,9 @@ pub use self::store::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewAc
 use crate::resource::BoxAbility;
 
 pub(crate) const BATCH: &str = "halogen.activity.batch";
+
+// The event of a page's save, whose entry holds the page's slug as its resource and no record.
+pub(crate) const PAGE_SAVED: &str = "page_saved";
 
 /// What a viewer may reach of the record of an entry of the activity log.
 #[derive(Debug, Clone, PartialEq, Eq)]

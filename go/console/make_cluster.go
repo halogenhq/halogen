@@ -15,32 +15,32 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeCluster writes a cluster shared by the pages and resources of a panel.
-type MakeCluster struct {
+// makeClusterCommand writes a cluster shared by the pages and resources of a panel.
+type makeClusterCommand struct {
 	dir   string
 	force bool
 }
 
 // Name returns the command's name.
-func (*MakeCluster) Name() string { return "make:halogen-cluster" }
+func (*makeClusterCommand) Name() string { return "make:halogen-cluster" }
 
 // Description returns the command's summary.
-func (*MakeCluster) Description() string { return "Create a cluster for resources and pages" }
+func (*makeClusterCommand) Description() string { return "Create a cluster for resources and pages" }
 
 // Arguments declares the cluster's name.
-func (*MakeCluster) Arguments() []laravel.Argument {
+func (*makeClusterCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The cluster, such as Website or WebsiteCluster", Required: true}}
 }
 
 // Flags declares the panel directory and replacement option.
-func (m *MakeCluster) Flags(flags *flag.FlagSet) {
+func (m *makeClusterCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.force, "force", false, "Replace the existing cluster file")
 	flags.BoolVar(&m.force, "F", false, "Replace the existing cluster file")
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
 // Run writes the cluster and shows how to join it.
-func (m *MakeCluster) Run(ctx context.Context, c *console.Console) error {
+func (m *makeClusterCommand) Run(ctx context.Context, c *console.Console) error {
 	name := str.Studly(c.Args[0])
 	if name != "Cluster" {
 		name = strings.TrimSuffix(name, "Cluster")

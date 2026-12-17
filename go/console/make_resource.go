@@ -19,14 +19,14 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 )
 
-// MakeResource is make:halogen-resource, which writes a resource over a
+// makeResourceCommand is make:halogen-resource, which writes a resource over a
 // model of the application's models package, or with --all over each model
 // that has none: with --generate, its form's fields and its table's columns
 // from the model's fields and its table's columns and unique indexes in the
 // database, with a relation manager of each has_many and belongs_to_many
 // relation, and otherwise an empty form and the key's column. Beside it, it
 // writes the resource's smoke and snapshot tests.
-type MakeResource struct {
+type makeResourceCommand struct {
 	dir                  string
 	generate             bool
 	simple               bool
@@ -36,19 +36,19 @@ type MakeResource struct {
 }
 
 // Name returns the command's name.
-func (*MakeResource) Name() string { return "make:halogen-resource" }
+func (*makeResourceCommand) Name() string { return "make:halogen-resource" }
 
 // Description returns the command's summary.
-func (*MakeResource) Description() string { return "Create a resource over a model" }
+func (*makeResourceCommand) Description() string { return "Create a resource over a model" }
 
 // Arguments declares MODEL, the model's type, which --all leaves out.
-func (*MakeResource) Arguments() []laravel.Argument {
+func (*makeResourceCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "MODEL", Description: "The model's type in the models package, such as Post"}}
 }
 
 // Flags declares --dir, the panel's package directory, --generate,
 // --simple, --view, --record-title-attribute and --all.
-func (m *MakeResource) Flags(flags *flag.FlagSet) {
+func (m *makeResourceCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 	flags.BoolVar(&m.generate, "generate", false, "Write the form's fields and the table's columns from the model and its table in the database, and a relation manager of each has_many and belongs_to_many relation")
 	flags.BoolVar(&m.simple, "simple", false, "Make a simple resource, whose list creates and edits the records in modals, with no create or edit page")
@@ -58,7 +58,7 @@ func (m *MakeResource) Flags(flags *flag.FlagSet) {
 }
 
 // Run writes the resource, or each one of --all.
-func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
+func (m *makeResourceCommand) Run(ctx context.Context, c *console.Console) error {
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", m.dir)
 	}
@@ -96,7 +96,7 @@ func isModel(model modelStruct) bool {
 	return slices.ContainsFunc(model.fields, func(field modelField) bool { return field.name == "ID" })
 }
 
-func (m *MakeResource) make(ctx context.Context, c *console.Console, base, modelName string) error {
+func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base, modelName string) error {
 	if !token.IsExported(modelName) || !token.IsIdentifier(modelName) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", modelName)
 	}

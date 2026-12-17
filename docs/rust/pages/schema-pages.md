@@ -34,6 +34,7 @@ Register `.page::<SettingsPage>()`. Without its `Page` suffix, the type gives **
 | `components` | Build `Form<Data>` | Required |
 | `mount` | `async`, the starting values as `Option<Data>` | Field defaults |
 | `submit` | `async`, save the validated input | Read-only form |
+| `version` | `async`, the version of what `mount` reads, as `Option<String>` | Each save replaces the one before |
 | `authorize_submit` | `async`, the save's `Access` | Anyone admitted to the page submits |
 | `heading`, `subheading`, `submit_label` | Page and button text | Title, no subheading, **Save changes** |
 | `header_actions` | Page actions | No actions |
@@ -42,7 +43,19 @@ Register `.page::<SettingsPage>()`. Without its `Page` suffix, the type gives **
 | `navigation_badge` | `Option` of a future of the item's badge | No badge |
 | `moderate_discussion` | `async`, who moderates the page's discussion | Nobody |
 
-The attribute implements the page's `PanelPage` from its arguments: its user, its slug, its title and its sidebar item, which a custom page and a dashboard declare in the same trait. It adds the data type and the ability to the `impl`, unless the `impl` writes `type Data` itself. A `fn title` or `fn navigation_label` in the `impl` fails to compile with a message that names the argument to use. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction.
+The attribute implements the page's `PanelPage` from its arguments: its user, its slug, its title and its sidebar item, which a custom page and a dashboard declare in the same trait. It adds the data type and the ability to the `impl`, unless the `impl` writes `type Data` itself. A `fn title` or `fn navigation_label` in the `impl` fails to compile with a message that names the argument to use. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
+
+## Keep two admins from overwriting each other
+
+Two admins may have the settings open at once. Give `SettingsPage` a `version`, such as the time of the row's last change, and the form sends it back with each save.
+
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/settings-version]{meta='title="src/admin/pages/settings.rs"'}
+
+When another save came first, the late one writes nothing. The form takes the other admin's changes to the fields that this one left alone, and asks which value to keep where both changed a field, as [an edit page does](../resources/stale-saves.md). Any text that changes with the data serves as a version. A page whose `version` is `None` takes every save.
+
+A save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it. `lock_for_update` keeps another save waiting until this one ends. The form sends the version under the name `version`, so no field of the page can have that name.
+
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret a `password` input, whose value the log never stores.
 
 ## Choose related records and check unique values
 
@@ -106,7 +119,7 @@ The heading is the browser's title too, and the page's `title` stays its sidebar
 
 The page needs a policy, and its user is `crate::models::User` unless `user` names another. The arguments set the slug and the title, and the sidebar item's label, icon, group, sort and parent. Titles and labels take words or [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). `navigation = false` keeps the routes without a sidebar item.
 
-`cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` go on the declaration too. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge, and a panel's title overrides the heading for the user.
+`cluster`, `max_content_width`, `discussions`, `without_activity_log` and `requires_tenant_subscription` go on the declaration too. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge, and a panel's title overrides the heading for the user.
 
 Generate the typed input, `mount`, `submit` and a page test with the form option.
 

@@ -23,7 +23,8 @@ import (
 type IsolationTargets struct {
 	// Options are the paths, under the panel's resources, of the options
 	// endpoints of the relationship fields and filters that choose the
-	// resource's records, such as /posts/fields/category_id/options.
+	// resource's records, such as /posts/fields/category_id/options, with
+	// the parent of those that a polymorphic relationship's type names.
 	Options []string
 	// Lenses are the names of the resource's lenses.
 	Lenses []string
@@ -138,7 +139,7 @@ var (
 	InstalledPlugins func(panel any) []InstalledPlugin
 	// CreateAccessToken creates a personal access token of the user whose key
 	// is user, in the panel whose ID is panel.
-	CreateAccessToken func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error)
+	CreateAccessToken func(ctx context.Context, panel, user string, token ai.TokenOptions) (ai.CreatedAccessToken, error)
 	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
 	ThemeOf func(theme any) Theme
 	// APIActionPath returns the path under the HTTP API of the panel whose

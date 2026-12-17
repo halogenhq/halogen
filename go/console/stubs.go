@@ -14,32 +14,32 @@ import (
 	"go.laravel.com/console"
 )
 
-// Stubs is halogen:stubs, which copies the templates of the make:halogen-*
+// stubsCommand is halogen:stubs, which copies the templates of the make:halogen-*
 // generators, Halogen's and those of each panel's renderer, to
 // stubs/halogen, where the generators read them from instead of their own,
 // so that the application changes what they write.
-type Stubs struct {
+type stubsCommand struct {
 	force bool
 }
 
 // Name returns the command's name.
-func (*Stubs) Name() string { return "halogen:stubs" }
+func (*stubsCommand) Name() string { return "halogen:stubs" }
 
 // Description returns the command's summary.
-func (*Stubs) Description() string {
+func (*stubsCommand) Description() string {
 	return "Copy the generators' templates to stubs/halogen"
 }
 
 // Flags declares --force, and -F for short, which replaces the templates
 // that stubs/halogen has already.
-func (s *Stubs) Flags(flags *flag.FlagSet) {
+func (s *stubsCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&s.force, "force", false, "Replace the templates that stubs/halogen has already")
 	flags.BoolVar(&s.force, "F", false, "Replace the templates that stubs/halogen has already")
 }
 
 // Run copies each template that the application hasn't got, or with
 // --force, every template.
-func (s *Stubs) Run(ctx context.Context, c *console.Console) error {
+func (s *stubsCommand) Run(ctx context.Context, c *console.Console) error {
 	base := config.From(ctx).App.BasePath
 	files := map[string][]byte{}
 	if err := fs.WalkDir(stubs, "stubs", func(path string, entry fs.DirEntry, err error) error {

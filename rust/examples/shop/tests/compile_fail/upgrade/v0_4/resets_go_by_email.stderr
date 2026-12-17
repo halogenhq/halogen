@@ -1,7 +1,0 @@
-error[E0609]: no field `login` on type `ResetPasswordFields<()>`
-  --> tests/compile_fail/upgrade/v0_4/resets_go_by_email.rs:16:20
-   |
-16 |             fields.login,
-   |                    ^^^^^ unknown field
-   |
-   = note: available fields are: `email`, `password`, `password_confirmation`

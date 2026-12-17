@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -138,7 +139,7 @@ func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }
@@ -146,7 +147,7 @@ func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
 // Placeholder sets the label of the choice that keeps every record: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter {
-	words, key := i18n.WordsOf(placeholder)
+	words, key := messages.WordsOf(placeholder)
 	f.shown.Placeholder = &words
 	f.texts.set("placeholder", key)
 
@@ -156,7 +157,7 @@ func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter 
 // TrueLabel sets the label of the choice that keeps the true records:
 // words, or a catalog's label.
 func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 	f.shown.TrueLabel = &words
 	f.texts.set("trueLabel", key)
 
@@ -166,7 +167,7 @@ func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
 // FalseLabel sets the label of the choice that keeps the false records:
 // words, or a catalog's label.
 func (f *TernaryFilter) FalseLabel[T i18n.Words](label T) *TernaryFilter {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 	f.shown.FalseLabel = &words
 	f.texts.set("falseLabel", key)
 
@@ -396,7 +397,7 @@ func (f *SelectFilter) AlwaysVisible() *SelectFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }
@@ -424,7 +425,7 @@ func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 // Placeholder sets the text of the filter's select while it keeps every
 // record.
 func (f *SelectFilter) Placeholder[T i18n.Words](placeholder T) *SelectFilter {
-	words, key := i18n.WordsOf(placeholder)
+	words, key := messages.WordsOf(placeholder)
 	f.shown.Placeholder = &words
 	f.texts.set("placeholder", key)
 
@@ -466,7 +467,7 @@ func (f *SelectFilter) EmptyOption() *SelectFilter {
 // EmptyOptionLabel sets the label of the choice that EmptyOption adds:
 // words, or a catalog's label.
 func (f *SelectFilter) EmptyOptionLabel[T i18n.Words](label T) *SelectFilter {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 	f.shown.EmptyOptionLabel = &words
 	f.texts.set("emptyOptionLabel", key)
 

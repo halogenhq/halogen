@@ -417,7 +417,11 @@ func (k *tenantKit[M, U, T]) targets() testhook.IsolationTargets {
 func (k *tenantKit[M, U, T]) options(record otherRecord) {
 	k.t.Helper()
 	for _, path := range k.targets().Options {
-		for _, query := range []string{"", "?search=" + url.QueryEscape(record.title)} {
+		search := "?search="
+		if strings.Contains(path, "?") {
+			search = "&search="
+		}
+		for _, query := range []string{"", search + url.QueryEscape(record.title)} {
 			response := k.browser.GetJSON(k.base() + path + query)
 			if response.Status != http.StatusOK {
 				continue

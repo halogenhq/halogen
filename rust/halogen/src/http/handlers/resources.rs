@@ -1274,6 +1274,22 @@ pub(super) async fn option_labels<U: PanelUser>(
             labels.insert(name.to_owned(), Value::String(option.label));
         }
     }
+    let values = record.as_object();
+    for field in fields.iter().filter(|field| !field.is_hidden_on(operation)) {
+        let (Some(values), Some(_)) = (values, field.morph()) else {
+            continue;
+        };
+        let (Some(options), Some(key)) = (
+            field.record_options_in(values),
+            values.get(field.name()).filter(|key| !key.is_null()),
+        ) else {
+            continue;
+        };
+        let chosen = chosen_options(panel, user, options, std::slice::from_ref(key)).await?;
+        if let Some(option) = chosen.into_iter().flatten().next() {
+            labels.insert(field.name().to_owned(), Value::String(option.label));
+        }
+    }
     for field in &fields {
         if let Some(value) = record.get(field.name())
             && let Some(label) = search_result_labels(field, value).await?
@@ -1295,24 +1311,30 @@ pub(super) async fn option_labels<U: PanelUser>(
         }
     }
     for (path, (options, values)) in chosen {
-        let related = options.model().and_then(|model| panel.resource_of(model));
-        let Some(related) = related else {
-            continue;
-        };
-        if values.is_empty() || !related.authorization().can_view_any(Some(user)).await? {
-            continue;
+        if !values.is_empty()
+            && let Some(options) = chosen_options(panel, user, options, &values).await?
+        {
+            labels.insert(path, serde_json::to_value(options)?);
         }
-        let options = related
-            .reads()
-            .record_options_for(user, options, &values)
-            .await?
-            .into_iter()
-            .flatten()
-            .map(serde_json::to_value)
-            .collect::<Result<Vec<_>, _>>()?;
-        labels.insert(path, Value::Array(options));
     }
     Ok(labels)
+}
+
+// `None` when the panel lets the user see none of the records' resource.
+async fn chosen_options<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    options: &RecordOptions,
+    keys: &[Value],
+) -> laravel::Result<Option<Vec<schema::SelectOption>>> {
+    let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+        return Ok(None);
+    };
+    if !related.authorization().can_view_any(Some(user)).await? {
+        return Ok(None);
+    }
+    let found = related.reads().record_options_for(user, options, keys).await?;
+    Ok(Some(found.into_iter().flatten().collect()))
 }
 
 pub(super) async fn default_labels<U: PanelUser>(

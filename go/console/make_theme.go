@@ -23,12 +23,12 @@ const (
 	themeURL    = "/build/halogen/theme.css"
 )
 
-// MakeTheme is make:halogen-theme, which writes the panel's theme: the
+// makeThemeCommand is make:halogen-theme, which writes the panel's theme: the
 // Tailwind entry that compiles the renderer's stylesheet with the
 // application's components' utilities, which the panel loads in place of
 // its own with Theme, or with --module NAME, a theme's repository under
 // packages/, whose module any application's panel layers over its renderer.
-type MakeTheme struct {
+type makeThemeCommand struct {
 	dir        string
 	module     bool
 	vendor     string
@@ -36,19 +36,19 @@ type MakeTheme struct {
 }
 
 // Name returns the command's name.
-func (*MakeTheme) Name() string { return "make:halogen-theme" }
+func (*makeThemeCommand) Name() string { return "make:halogen-theme" }
 
 // Description returns the command's summary.
-func (*MakeTheme) Description() string { return "Create the panel's theme, or a theme module" }
+func (*makeThemeCommand) Description() string { return "Create the panel's theme, or a theme module" }
 
 // Arguments declares NAME, the theme of a module.
-func (*MakeTheme) Arguments() []laravel.Argument {
+func (*makeThemeCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "With --module, the theme, such as Soft"}}
 }
 
 // Flags declares --dir, the ID of the panel whose renderer the theme
 // compiles, and --module with its --vendor and --repository.
-func (m *MakeTheme) Flags(flags *flag.FlagSet) {
+func (m *makeThemeCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The ID of the panel whose renderer's stylesheet the theme compiles")
 	flags.BoolVar(&m.module, "module", false, "Make the theme a repository under packages/, with its Go module in go/, its npm package in ui/ and its CI and release workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community theme, which names it <vendor>-halogen-<name>-theme rather than halogen-<name>-theme")
@@ -56,7 +56,7 @@ func (m *MakeTheme) Flags(flags *flag.FlagSet) {
 }
 
 // Run writes the theme.
-func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
+func (m *makeThemeCommand) Run(ctx context.Context, c *console.Console) error {
 	switch {
 	case m.module && len(c.Args) == 0:
 		return console.Usagef("--module makes the theme NAME: name it, such as make:halogen-theme Soft --module")
@@ -92,7 +92,7 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-func (m *MakeTheme) makeModule(c *console.Console, base, name string, renderer halogen.Renderer) error {
+func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, renderer halogen.Renderer) error {
 	theme := strings.TrimSuffix(str.Studly(name), "Theme")
 	if !token.IsIdentifier(theme) {
 		return console.Usagef("%q isn't a theme's name, such as Soft", name)

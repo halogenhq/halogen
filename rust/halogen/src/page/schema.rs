@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::form::field_problems;
 use super::{AnyPage, Navigation, PageOptions, PageTable, PanelPage, navigation, unique_in};
 use crate::action::{ActionResult, Input, PageActions, form_action};
+use crate::activity_log::timeline::Narrowing;
 use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
@@ -82,6 +83,11 @@ pub trait Page: PanelPage {
     /// everyone who may open the page reads and posts in (see [`crate::discussions`]).
     const HAS_DISCUSSIONS: bool = false;
 
+    /// Whether the panel's activity log records the page's saves, with the fields that each changed,
+    /// unless `#[halogen::page(.., without_activity_log)]` leaves them out (see
+    /// [`crate::activity_log`]).
+    const HAS_ACTIVITY_LOG: bool = true;
+
     /// How wide the page's content is at most, as in `max_content_width = Width::Full` on
     /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
     const MAX_CONTENT_WIDTH: Option<Width> = None;
@@ -108,6 +114,27 @@ pub trait Page: PanelPage {
     /// The data that the form starts from for `user`. `None`, by default, starts it from its fields'
     /// defaults.
     fn mount(user: &Self::User) -> impl Future<Output = laravel::Result<Option<Self::Data>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
+    /// The version of what [`mount`](Self::mount) gives, such as its row's `updated_at`, which the form
+    /// sends back with its save. When another save changed it since the page opened, the save writes
+    /// nothing, and the form merges the other save's values with the user's, asking where both changed
+    /// a field, as an edit page's does. `None`, by default, takes every save.
+    ///
+    /// ```ignore
+    /// async fn version(_user: &User) -> laravel::Result<Option<String>> {
+    ///     let settings = Setting::query().lock_for_update().first_or_fail().await?;
+    ///     Ok(Some(settings.updated_at.to_string()))
+    /// }
+    /// ```
+    ///
+    /// The page reads it before `mount`, so a save between the two is a conflict rather than lost. A
+    /// save that carries a version reads it again in a database transaction, whatever the panel's
+    /// [`database_transactions`](crate::Panel::database_transactions), so that `lock_for_update` keeps
+    /// another save waiting until this one ends. The form has no field named `version` then.
+    fn version(user: &Self::User) -> impl Future<Output = laravel::Result<Option<String>>> + Send {
         let _ = user;
         async { Ok(None) }
     }
@@ -225,6 +252,9 @@ pub trait Page: PanelPage {
     }
 }
 
+// What a form's record carries its version under, as a resource's does.
+pub(crate) const VERSION: &str = "version";
+
 pub(crate) struct Registered<P: Page> {
     path: String,
     options: PageOptions<P::User>,
@@ -284,6 +314,11 @@ impl<P: Page> Registered<P> {
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
+        if !P::HAS_SUBMIT && !P::HAS_ACTIVITY_LOG {
+            problems.push(format!(
+                "{name} has no `submit`, so the activity log records none of its saves: remove its `without_activity_log`"
+            ));
+        }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
             problems.extend(after_validation_problem(
@@ -311,6 +346,21 @@ impl<P: Page> Registered<P> {
 
     pub(crate) fn actions(&self) -> &PageActions<P> {
         &self.actions
+    }
+
+    pub(crate) fn has_version_field(&self) -> bool {
+        self.form.fields().any(|field| field.name() == VERSION)
+    }
+
+    pub(crate) async fn version(&self, user: &P::User) -> laravel::Result<Option<String>> {
+        let version = P::version(user).await?;
+        if version.is_some() && self.has_version_field() {
+            return Err(laravel::Error::msg(format!(
+                "the page `{}` has a `version`, which its form sends under the name of its field `version`: rename the field",
+                self.path
+            )));
+        }
+        Ok(version)
     }
 
     pub(crate) fn schema(&self) -> schema::Page {
@@ -433,6 +483,18 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn has_discussions(&self) -> bool {
         P::HAS_DISCUSSIONS
+    }
+
+    fn has_activity_log(&self) -> bool {
+        P::HAS_SUBMIT && P::HAS_ACTIVITY_LOG
+    }
+
+    fn title(&self) -> String {
+        self.options.title_or(P::title).text()
+    }
+
+    fn narrowing<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Narrowing> {
+        Box::pin(Narrowing::of_page(self.title(), &self.form, user))
     }
 
     fn requires_tenant_subscription(&self) -> Option<bool> {

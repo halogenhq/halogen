@@ -408,7 +408,7 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	user := auth.ID(r)
-	created, err := p.ai.tokens.Create(r, user, ai.NewAccessToken{
+	created, err := p.ai.tokens.Create(r, user, ai.TokenOptions{
 		Name: strings.TrimSpace(asked.Name), Grant: grant, ExpiresIn: time.Duration(asked.ExpiresInDays) * day,
 	})
 	if err != nil {

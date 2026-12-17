@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
@@ -117,7 +118,7 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // Title sets the text of the manager's tab and heading: words, or a
 // catalog's label, which reads in the request's locale.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
-	m.engine.title, m.engine.titleKey = i18n.WordsOf(title)
+	m.engine.title, m.engine.titleKey = messages.WordsOf(title)
 
 	return m
 }
@@ -598,7 +599,7 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 			problems = append(problems, fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path))
 		case upload.TakesUploads(input):
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path))
-		case input.Related != nil:
+		case input.Related != nil || input.Morph != nil:
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path))
 		case input.Options != nil || input.SearchResults:
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path))

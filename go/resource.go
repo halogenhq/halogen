@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
@@ -295,7 +296,7 @@ func (r *resource) hasEditPage() bool {
 //
 //	drafts.ModelLabel(portal.Label(PortalPost))
 func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.ModelLabel, r.engine.labels.catalog.model = i18n.WordsOf(label)
+	r.engine.labels.ModelLabel, r.engine.labels.catalog.model = messages.WordsOf(label)
 
 	return r
 }
@@ -303,7 +304,7 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // PluralModelLabel sets the name of several records, such as "products":
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.PluralModelLabel, r.engine.labels.catalog.plural = i18n.WordsOf(label)
+	r.engine.labels.PluralModelLabel, r.engine.labels.catalog.plural = messages.WordsOf(label)
 	r.engine.pluralSet = true
 
 	return r
@@ -312,7 +313,7 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // NavigationLabel sets the label of the resource's item in the panel's
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.engine.labels.NavigationLabel, r.engine.labels.catalog.navigation = i18n.WordsOf(label)
+	r.engine.labels.NavigationLabel, r.engine.labels.catalog.navigation = messages.WordsOf(label)
 	r.engine.navigationSet = true
 
 	return r
@@ -1696,22 +1697,28 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 		columns = append(columns, input.Field.Column)
 	}
 	projected := project(all, columns)
+
+	return projected, formatStates(inputs, projected)
+}
+
+// formatStates turns the values of inputs in attributes from what the record stores into what the form starts with.
+func formatStates(inputs []bind.Input, attributes schema.ResourceRecord) error {
 	for _, input := range inputs {
 		if input.Format == nil {
 			continue
 		}
-		formatted, err := input.Format(projected[input.Field.Column])
+		formatted, err := input.Format(attributes[input.Field.Column])
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if formatted == nil {
-			delete(projected, input.Field.Column)
+			delete(attributes, input.Field.Column)
 		} else {
-			projected[input.Field.Column] = formatted
+			attributes[input.Field.Column] = formatted
 		}
 	}
 
-	return projected, nil
+	return nil
 }
 
 func (r *resource) authorizeViewAny(ctx context.Context) error {

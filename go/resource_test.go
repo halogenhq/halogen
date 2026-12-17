@@ -250,6 +250,26 @@ func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
 	}
 }
 
+type fetchReports struct{}
+
+func (fetchReports) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.WithoutDatabaseTransactions()
+}
+
+func (fetchReports) Authorize(context.Context, *user) error { return nil }
+
+func (fetchReports) Handle(context.Context, *user, struct{}) (*action.Result, error) { return nil, nil }
+
+func TestAnActionOnNoRecordHasNoTransactionToLeave(t *testing.T) {
+	err := hooks(panels.NewResource[entry]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		IndexHeaderActions(action.NewResourceAction(fetchReports{}))).Boot()
+	if want := "its list's header actions hold the fetch-reports action, which runs in no transaction already: remove its WithoutDatabaseTransactions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the resource boots without %q: %v", want, err)
+	}
+}
+
 func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel(t *testing.T) {
 	outside := ""
 	err := hooks(panels.NewResource[entry]().

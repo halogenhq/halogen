@@ -114,7 +114,10 @@ impl<B: CustomBlock> Block<B> {
     async fn form() -> laravel::Result<FormSpec> {
         let form = FormSpec::from(B::form(Form::new()).await?);
         let unsupported = form.fields().find(|field| {
-            field.is_unique() || field.upload().is_some() || field.relationship().is_some() || field.has_policy()
+            field.is_unique()
+                || field.upload().is_some()
+                || field.related_models().next().is_some()
+                || field.has_policy()
         });
         match unsupported {
             Some(field) => Err(laravel::Error::msg(format!(

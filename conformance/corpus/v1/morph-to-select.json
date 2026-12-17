@@ -1,0 +1,136 @@
+{
+    "description": "MorphToSelect: the type of a polymorphic relation's record and a search of that type's records, fused under the relation's label.",
+    "cases": [
+        {
+            "name": "a relation that may be empty, which holds a meetup, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "FusedGroup",
+                        "label": "Lead",
+                        "columns": {
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
+                        },
+                        "children": [
+                            {
+                                "component": "Select",
+                                "options": [
+                                    {
+                                        "value": "article",
+                                        "label": "Article"
+                                    },
+                                    {
+                                        "value": "meetup",
+                                        "label": "Event"
+                                    }
+                                ],
+                                "name": "lead_type",
+                                "label": "Lead type",
+                                "required": false,
+                                "nullable": true
+                            },
+                            {
+                                "component": "Select",
+                                "searchable": true,
+                                "searchResults": true,
+                                "optionsFrom": "lead_type",
+                                "name": "lead_id",
+                                "label": "Lead",
+                                "required": false,
+                                "columnSpan": {
+                                    "default": 2
+                                },
+                                "nullable": true
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "lead_type": "meetup",
+                "lead_id": 6
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Lead type"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Lead"
+                }
+            ],
+            "props": {
+                "optionLabels": {
+                    "lead_id": "WebAssembly beyond the browser"
+                }
+            }
+        },
+        {
+            "name": "a required relation with a label and a placeholder, on the create page",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "FusedGroup",
+                        "label": "Opens",
+                        "columns": {
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
+                        },
+                        "children": [
+                            {
+                                "component": "Select",
+                                "options": [
+                                    {
+                                        "value": "article",
+                                        "label": "Article"
+                                    }
+                                ],
+                                "name": "target_type",
+                                "label": "Target type",
+                                "required": true
+                            },
+                            {
+                                "component": "Select",
+                                "searchable": true,
+                                "searchResults": true,
+                                "optionsFrom": "target_type",
+                                "name": "target_id",
+                                "label": "Opens",
+                                "required": true,
+                                "columnSpan": {
+                                    "default": 2
+                                },
+                                "placeholder": "Search the archive"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Target type"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Opens"
+                }
+            ]
+        }
+    ]
+}

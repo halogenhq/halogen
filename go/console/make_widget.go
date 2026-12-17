@@ -14,13 +14,13 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeWidget is make:halogen-widget, which writes a widget into the panel's
+// makeWidgetCommand is make:halogen-widget, which writes a widget into the panel's
 // widgets package: a stats overview, or with --chart a chart, each over a
 // model of the application's models package with --model, which counts the
 // records that the user may list, and a chart of them per day of the last
 // 30 by their created_at, or else their first time field; or with --table
 // a table of the records of the --model's resource.
-type MakeWidget struct {
+type makeWidgetCommand struct {
 	dir   string
 	model string
 	stats bool
@@ -29,21 +29,21 @@ type MakeWidget struct {
 }
 
 // Name returns the command's name.
-func (*MakeWidget) Name() string { return "make:halogen-widget" }
+func (*makeWidgetCommand) Name() string { return "make:halogen-widget" }
 
 // Description returns the command's summary.
-func (*MakeWidget) Description() string {
+func (*makeWidgetCommand) Description() string {
 	return "Create a widget of stats, a chart or a table for a dashboard or a resource's page"
 }
 
 // Arguments declares NAME, the widget's type.
-func (*MakeWidget) Arguments() []laravel.Argument {
+func (*makeWidgetCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The widget's type, such as OrdersOverview", Required: true}}
 }
 
 // Flags declares --stats, --chart, --table, --model and --dir, the panel's
 // package directory.
-func (m *MakeWidget) Flags(flags *flag.FlagSet) {
+func (m *makeWidgetCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.stats, "stats", false, "Write a stats overview, the default")
 	flags.BoolVar(&m.chart, "chart", false, "Write a chart")
 	flags.BoolVar(&m.table, "table", false, "Write a table of the records of the --model's resource")
@@ -52,7 +52,7 @@ func (m *MakeWidget) Flags(flags *flag.FlagSet) {
 }
 
 // Run writes the widget.
-func (m *MakeWidget) Run(ctx context.Context, c *console.Console) error {
+func (m *makeWidgetCommand) Run(ctx context.Context, c *console.Console) error {
 	name := c.Args[0]
 	if !token.IsExported(name) || !token.IsIdentifier(name) {
 		return console.Usagef("%q isn't an exported Go type: name the widget, such as OrdersOverview", name)

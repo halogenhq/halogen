@@ -57,7 +57,7 @@ test("the list's modal creates and edits a tag, and a stale save asks", async ({
     await myModal.getByLabel('Name', { exact: true }).fill(`Mine${run}`);
     await myModal.getByRole('button', { name: 'Save changes', exact: true }).click();
     const dialog = mine.getByRole('alertdialog');
-    await expect(dialog.getByText('Someone else saved this record'), 'the version check catches it').toBeVisible();
+    await expect(dialog.getByText('Someone else saved changes first'), 'the version check catches it').toBeVisible();
     // The name and the handle that follows it both changed on each side.
     for (const keep of await dialog.getByRole('radio', { name: 'Keep mine' }).all()) await keep.click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();

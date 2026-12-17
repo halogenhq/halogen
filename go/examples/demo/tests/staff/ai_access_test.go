@@ -128,7 +128,7 @@ func TestStaffRevokeTheirOwnTokensAndNoOneElses(t *testing.T) {
 	client := tests.New(t)
 	events := eventtest.New(client)
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
-	plain := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{})
+	plain := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
 	theirs := onlyToken(t, client, author)
 
 	// A colleague's token is no token of the editor's.
@@ -153,7 +153,7 @@ func TestAnAdminRevokesAContributorsTokenFromHisStaffPage(t *testing.T) {
 	events := eventtest.New(client)
 	ctx := client.Context()
 	contributor := tests.Staff(t, ctx, models.RoleContributor)
-	plain := halogentest.CreateAccessToken(t, client, "admin", contributor, ai.NewAccessToken{
+	plain := halogentest.CreateAccessToken(t, client, "admin", contributor, ai.TokenOptions{
 		Name: "Deploy script", Grant: ai.NewGrant(ai.ScopeRead, ai.ScopeWrite).Only("posts"),
 	})
 
@@ -201,7 +201,7 @@ func TestATokenWorksUntilItExpiresAndPruneDeletesItADayLater(t *testing.T) {
 	client := tests.New(t).FreezeSecond()
 	ctx := client.Context()
 	author := tests.Staff(t, ctx, models.RoleAuthor)
-	plain := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{ExpiresIn: 7 * 24 * time.Hour})
+	plain := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{ExpiresIn: 7 * 24 * time.Hour})
 	works := func() bool {
 		t.Helper()
 		token, err := admin.AccessTokens.Authenticate(ctx, plain)
@@ -233,8 +233,8 @@ func TestATokenWorksUntilItExpiresAndPruneDeletesItADayLater(t *testing.T) {
 func TestATokenAuthenticatesWithItsOwnSecretAlone(t *testing.T) {
 	client := tests.New(t)
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
-	own := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{})
-	other := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{})
+	own := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
+	other := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
 	// A token is its prefix, 26 characters of its row's ID, 40 of its secret and 8 of their checksum.
 	secretAt, checksumAt := len(own)-48, len(own)-8
 	swapped := own[secretAt-26:secretAt] + other[secretAt:checksumAt]

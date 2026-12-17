@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -42,7 +43,7 @@ func NewImageColumn[V any](field *V) *ImageColumn {
 // Alt sets the text alternative of each image, such as "Cover": words, or a
 // catalog's label, which reads in the request's locale.
 func (c *ImageColumn) Alt[T i18n.Words](alt T) *ImageColumn {
-	words, key := i18n.WordsOf(alt)
+	words, key := messages.WordsOf(alt)
 	c.builtin.Alt = &words
 	c.texts.set("alt", key)
 

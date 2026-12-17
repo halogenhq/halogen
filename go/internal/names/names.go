@@ -169,3 +169,9 @@ var recordSegments = []string{
 func IsRecordSegment(segment string) bool {
 	return slices.Contains(recordSegments, segment)
 }
+
+// RegisteredSlug returns the slug that a nested resource registers, from the
+// path of one of its writes, which names the parent's key too.
+func RegisteredSlug(path string) string {
+	return path[strings.LastIndexByte(path, '/')+1:]
+}

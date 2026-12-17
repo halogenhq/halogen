@@ -2,6 +2,7 @@ import { colorClass, recordKey, type SelectOption, type SelectTable } from '@hal
 import type { ListParams } from '@halogenhq/core/table';
 import { useEffect, useMemo, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
+import type { Related } from '@/components/fields/select-relationship';
 import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DataTable, type EmbeddedTable } from '@/components/table/data-table';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import { modalWidth } from '@/lib/modal-width';
 type Props = {
     // The select's endpoint, whose query string takes the table's state, as a list's does.
     url: string;
-    params: Record<string, string>;
+    params: Related['params'];
     title: string;
     chosen: SelectOption[];
     multiple: boolean;
@@ -123,7 +124,7 @@ export function TableSelectDialog({
 }
 
 // The table stays as it is while the next page of it loads, and after one that failed to.
-function useSelectTable(url: string, params: Record<string, string>) {
+function useSelectTable(url: string, params: Related['params']) {
     const [query, setQuery] = useState<ListParams>({});
     const [table, setTable] = useState<SelectTable>();
     const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');

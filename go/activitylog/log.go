@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
 
@@ -26,9 +27,11 @@ func New[U auth.Authenticatable](table string) *Log[U] { return &Log[U]{table: t
 
 // Entry is a stored event. Keys are text regardless of the model's key type.
 type Entry struct {
-	ID        string
-	UserID    *string
-	Panel     string
+	ID     string
+	UserID *string
+	Panel  string
+	// Resource is the slug of the record's resource, or the path of the page
+	// whose form was saved, which has no RecordKey.
 	Resource  *string
 	RecordKey *string
 	Event     string
@@ -73,7 +76,7 @@ func (l *Log[U]) Entries(ctx context.Context, panel, resource string, key any) (
 }
 
 func (l *Log[U]) record(panel, resource, key string) *db.Query {
-	return db.Table(l.table).WhereEq("panel", panel).WhereEq("resource", halogen.ActivityResourceSlug(resource)).WhereEq("record_key", key).OrderByDesc("id")
+	return db.Table(l.table).WhereEq("panel", panel).WhereEq("resource", names.RegisteredSlug(resource)).WhereEq("record_key", key).OrderByDesc("id")
 }
 
 func tenant(ctx context.Context) *string {
@@ -91,6 +94,10 @@ func detail(name string, v any) halogen.FieldChange {
 // Listen registers writes at dispatch so a failed write also rolls back its
 // history. Security events have no record and run after commit.
 func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
+	unlogged := map[string]bool{}
+	for _, page := range p.Pages {
+		unlogged[page.Path] = !page.Logged
+	}
 	excluded := map[string]bool{}
 	for _, resource := range p.Resources {
 		if !resource.Logged {
@@ -98,7 +105,7 @@ func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
 		}
 	}
 	save := func(ctx context.Context, panel, slug, actor, event string, key any, batch *string, changes []halogen.FieldChange) error {
-		slug = halogen.ActivityResourceSlug(slug)
+		slug = names.RegisteredSlug(slug)
 		if panel != p.Path || !p.IsCurrent(ctx) || excluded[slug] || actor == "" && key == nil {
 			return nil
 		}
@@ -123,6 +130,12 @@ func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.RecordDeleted) error {
 			return save(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, nil, e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.PageSaved) error {
+			if e.Panel != p.Path || !p.IsCurrent(ctx) || unlogged[e.Page] {
+				return nil
+			}
+			return l.Record(ctx, Entry{UserID: &e.Actor, Panel: e.Panel, Resource: &e.Page, Event: pageSaved, Tenant: tenant(ctx), Changes: db.NewJSON(e.Changes)})
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.ActionRan) error {
 			return save(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, nil, e.Changes)

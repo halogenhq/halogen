@@ -499,31 +499,40 @@ where
             .iter()
             .filter(|resource| resource.identity().parent_model().is_none())
         {
-            for (name, _) in resource
-                .identity()
-                .relationships()
-                .into_iter()
+            let relationships = resource.identity().relationships().into_iter();
+            let mut offers: Vec<(&str, &str, &str)> = relationships
                 .filter(|(_, related)| *related == model)
-            {
-                for kind in ["fields", "filters"] {
-                    for query in ["", search.as_str()] {
-                        let path = format!("/{}/{kind}/{name}/options?{query}", resource.identity().slug());
-                        let step = format!("options of `{}`'s {kind} `{name}`", resource.identity().slug());
-                        let response = self.send(self.app.get(self.url(&path))).await;
-                        if response.status() != StatusCode::OK {
-                            continue;
-                        }
-                        let offered = response
-                            .json()
-                            .as_array()
-                            .is_some_and(|options| options.iter().any(|option| other.is(option.get("value"))));
-                        assert!(
-                            !offered,
-                            "under another tenant, the {step} offer the `{}` record `{}`",
-                            self.slug(),
-                            other.key
-                        );
+                .flat_map(|(name, _)| [("fields", name, ""), ("filters", name, "")])
+                .collect();
+            for field in resource.schema().form_fields() {
+                let types = field.morph().into_iter().flat_map(|morph| &morph.types);
+                offers.extend(
+                    types
+                        .filter(|(_, options)| options.model() == Some(model))
+                        .map(|(morph, _)| ("fields", field.name(), *morph)),
+                );
+            }
+            for (kind, name, morph) in offers {
+                for query in ["", search.as_str()] {
+                    let path = format!(
+                        "/{}/{kind}/{name}/options?parent={morph}&{query}",
+                        resource.identity().slug()
+                    );
+                    let step = format!("options of `{}`'s {kind} `{name}`", resource.identity().slug());
+                    let response = self.send(self.app.get(self.url(&path))).await;
+                    if response.status() != StatusCode::OK {
+                        continue;
                     }
+                    let offered = response
+                        .json()
+                        .as_array()
+                        .is_some_and(|options| options.iter().any(|option| other.is(option.get("value"))));
+                    assert!(
+                        !offered,
+                        "under another tenant, the {step} offer the `{}` record `{}`",
+                        self.slug(),
+                        other.key
+                    );
                 }
             }
         }

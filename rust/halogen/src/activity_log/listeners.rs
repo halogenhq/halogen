@@ -9,11 +9,11 @@ use laravel::context::{self, Context};
 use laravel::event::Event;
 use serde_json::{Value, json};
 
-use super::BATCH;
 use super::store::{NewActivity, UserActivity, key_text};
+use super::{BATCH, PAGE_SAVED};
 use crate::events::{
     ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
-    ImportStarted, LoggedIn, LoggedOut, Origin, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
+    ImportStarted, LoggedIn, LoggedOut, Origin, PageSaved, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
 };
 use crate::panel::AnyPanel;
 
@@ -81,6 +81,28 @@ pub(crate) fn listen<U: 'static>(
         ActionRan => |event| event.action.clone(), None;
         BulkActionRan => |event| event.action.clone(), batch();
     }
+
+    let pages = Arc::clone(&log);
+    events.listen_at_dispatch(move |event: Event<PageSaved>| {
+        let log = Arc::clone(&pages);
+        async move {
+            if !log.records(&event.panel, Some(&event.page)) {
+                return Ok(());
+            }
+            let activity = NewActivity {
+                user: event.actor.clone(),
+                origin: event.origin.clone(),
+                panel: event.panel.clone(),
+                resource: Some(event.page.clone()),
+                record_key: None,
+                event: PAGE_SAVED.to_owned(),
+                batch: None,
+                tenant: crate::tenancy::current_key(),
+                changes: event.changes.clone(),
+            };
+            log.store.record(activity).await
+        }
+    });
 
     macro_rules! security {
         ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {

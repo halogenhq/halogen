@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -58,7 +59,7 @@ func (s *Section) Schema(components ...Component) *Section {
 // label, which reads in the request's locale.
 func (s *Section) Description[T i18n.Words](description T) *Section {
 	var key *i18n.Label
-	s.description, key = i18n.WordsOf(description)
+	s.description, key = messages.WordsOf(description)
 	s.texts.set("description", key)
 
 	return s

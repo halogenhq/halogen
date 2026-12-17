@@ -154,6 +154,7 @@ Follow input through the form and look up each field's own options. Keep common 
 | `one-time-code-input` |  | Collect a fixed number of digits and submit on completion. |
 | `select` |  | Offer static or enum choices with search and multiple selection. |
 | `relationship-select` |  | Choose related records, edit options in place and use a tree. |
+| `morph-to-select` |  | Choose the type of a polymorphic relation's record, then the record. |
 | `checkbox-list` |  | Collect several choices, including many-to-many relationships. |
 | `radio` |  | Choose one visible option from a group. |
 | `toggle-buttons` |  | Display choices as buttons with labels, icons and colours. |
@@ -465,7 +466,8 @@ Guide one minor release at a time, newest first. Rank changes by impact, give th
 | Page | Go | Purpose |
 |---|---|---|
 | `index` | † | Choose a release guide and plan verification. |
-| `0-4` | † | Upgrade to 0.4. The newest guide of each edition holds its own changes. Rust checks before code with trybuild, and both compile after code in Shop. |
+| `0-5` | † | Upgrade to 0.5. The newest guide of each edition holds its own changes. Rust checks before code with trybuild, and both compile after code in Shop. |
+| `0-4` | † | Upgrade to 0.4. Rust's historic guide preserves its release samples in `samples/upgrade/0-4.rs`, and Go's compile in Shop. |
 | `0-3` | Rust only | Upgrade to 0.3. The historic guide preserves its release samples in `samples/upgrade/0-3.rs`. |
 | `0-2` | Rust only | Upgrade to 0.2. The historic guide preserves its release samples in `samples/upgrade/0-2.rs`. |
 

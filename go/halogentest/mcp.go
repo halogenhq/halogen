@@ -155,8 +155,8 @@ func (m *MCP) Discover() *MCPResponse {
 	return m.Call("server/discover", nil)
 }
 
-// GetTask reads the task whose ID is id, as a client polls it, tasks/get.
-func (m *MCP) GetTask(id string) *MCPResponse {
+// Task reads the task whose ID is id, as a client polls it, tasks/get.
+func (m *MCP) Task(id string) *MCPResponse {
 	m.api.t.Helper()
 
 	return m.Call("tasks/get", map[string]any{"taskId": id})
@@ -414,7 +414,7 @@ func (r *MCPToolResult) RequestState() string {
 }
 
 // AssertTaskStarted asserts that the call started a task, which follows a
-// queued run of an action, and returns the task's ID. GetTask and CancelTask
+// queued run of an action, and returns the task's ID. Task and CancelTask
 // find it where the queue keeps its batches, such as in the database, and
 // AssertActionQueued reads the run from a fake, which keeps none.
 func (r *MCPToolResult) AssertTaskStarted() string {
