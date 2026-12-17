@@ -186,7 +186,7 @@ the locale of the `Revenue` stat: "vi_VN" isn't a BCP 47 language tag, such as "
 
 ### Colors
 
-`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction.
+`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 under the figure in red."'}
 

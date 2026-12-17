@@ -136,7 +136,7 @@ export default function Show({
                 {isProfile && <UpdatePasswordForm />}
                 {multiFactorAuthentication && (
                     <Suspense fallback={null}>
-                        <MultiFactorAuthentication state={multiFactorAuthentication} />
+                        <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
                     </Suspense>
                 )}
                 {components.length < page.form.components.length && (

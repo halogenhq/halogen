@@ -4,6 +4,7 @@ use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, SortDirection, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Category, CategoryPolicy, Publication};
 
@@ -13,6 +14,9 @@ use crate::models::{Category, CategoryPolicy, Publication};
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
+    model_label = Newsroom::CategoriesModel,
+    plural_model_label = Newsroom::CategoriesPlural,
+    navigation_label = Newsroom::CategoriesNavigation,
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     simple,

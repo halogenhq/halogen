@@ -98,6 +98,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
+- A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
+- A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.
+- On a phone, a list's header widgets wait behind a button named by their headings, and a dashboard's filters behind its Filters button, so that the records and the widgets start on the first screen.
+- A date filter labels its From and Until above their inputs, as a form filter's ends are, and keeps them on one row down to 16rem. Their placeholders named them, which typing hid.
+- A widget that its row would hold alone, as the last of three in two columns, takes the whole row, on a dashboard and among a page's header and footer widgets. `fillingSpans` in `@halogenhq/core/grid` holds the rule.
+- A select column that the user can't change reads as its chosen label, where it drew a disabled select with a chevron.
+- A boolean icon column or entry draws false as a gray cross by default, where it took the danger color, which made every draft look like an error. `false_color` in Rust and `FalseColor` in Go choose another, and the contract's `falseColor` defaults to gray.
+- A list without rows shows its empty state without the columns' header, which widened the table past its card, and the button under a search or a filter that found nothing reads "Clear search and filters".
+- The profile's password, multi-factor and AI access cards sit beside their headings, as a settings page's sections do. The multi-factor card's On and Off are the panel's square status badges, and none of its factors' buttons is filled, as none is the one to pick.
+- A View page is headed by its record's title, as "Rust 1.92 in practice", with View in its breadcrumbs. It read "View Rust 1.92 in practice". A record's view modal keeps `resources.pages.view.title`.
 - Dark mode draws a chart's first series in a light neutral, as light mode draws it in ink, where it took the primary.
 - A file's size limits read in kB or MB as the locale writes them, as "Up to 2 MB.", which read "Up to 2048 KB."; `formatKilobytes` in `@halogenhq/core` writes them. The notifications' empty state says what shows there, and the Activity page's search names the record's ID.
 - A list's pagination says its range as "1 to 10 of 60", as "1 to 10" without a total, and as "10 on this page" for a cursor's page, which said "Showing 10 results" as if that were all.
@@ -168,6 +179,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A form's table of contents shows while its sections stack, and hides where its flex sets them side by side, all in view, with the page's sticky offset following it.
 - On a phone the top bar's search is an icon without a field's box, as the bell beside it is.
 - The tenant menu leads with the current tenant, checked, above the others to switch to.
 - The command palette hints Escape as "Esc", where Apple's platforms drew the ⎋ glyph.

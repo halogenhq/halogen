@@ -35,7 +35,8 @@ pub struct Profile {
 impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
-            Section::new("Account").schema((
+            // Each section beside its heading, as the panel's own on this page.
+            Section::new("Account").aside().schema((
                 TextInput::new(Profile::name).required().max_length(255),
                 TextInput::new(Profile::email).email().required().max_length(255),
                 TextInput::new(Profile::current_password)
@@ -44,7 +45,7 @@ impl halogen::Page for ProfilePage {
                     .current_password()
                     .hint("Needed to change your email address."),
             )),
-            Section::new("About you").schema((
+            Section::new("About you").aside().schema((
                 // The staff form's portrait: a square that the editor crops round.
                 FileUpload::new(Profile::avatar)
                     .label("Portrait")

@@ -33,7 +33,11 @@ export function UpdatePasswordForm() {
             noValidate
         >
             {({ errors, processing }) => (
-                <Section title={t('auth.profile.password.title')} description={t('auth.profile.password.description')}>
+                <Section
+                    aside
+                    title={t('auth.profile.password.title')}
+                    description={t('auth.profile.password.description')}
+                >
                     <FieldGroup>
                         {fields.map((name) => (
                             <Field key={name} data-invalid={!!errors[name]}>

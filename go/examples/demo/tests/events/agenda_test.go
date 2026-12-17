@@ -41,8 +41,9 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 			t.Errorf("%s agenda badge = %+v", path, badges)
 		}
 	}
+	// The editor reads the panel in Vietnamese.
 	resource := list.Prop[schema.Resource]("resource")
-	if resource.Slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" || len(resource.Breadcrumbs) != 2 || resource.Breadcrumbs[0].Title != "Meetups" || resource.Breadcrumbs[1].Title != meetup.Title {
+	if resource.Slug != "meetups/"+itoa(meetup.ID)+"/agenda-items" || len(resource.Breadcrumbs) != 2 || resource.Breadcrumbs[0].Title != "Buổi gặp mặt" || resource.Breadcrumbs[1].Title != meetup.Title {
 		t.Errorf("the Agenda is %q under %+v", resource.Slug, resource.Breadcrumbs)
 	}
 	active := list.Prop[[]schema.SubNavigationItem]("subNavigation")

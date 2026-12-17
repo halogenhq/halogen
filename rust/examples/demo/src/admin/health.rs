@@ -25,7 +25,8 @@ pub fn health() -> Health {
         health.checks([
             DatabaseCheck::new(Arc::new(LaravelDatabase)).registered(),
             CacheCheck::new().registered(),
-            UsedDiskSpaceCheck::new().registered().label("Disk space"),
+            // Its card shows the share of the disk in use, as 41%.
+            UsedDiskSpaceCheck::new().registered().label("Disk space used"),
         ])?;
         Ok(())
     })

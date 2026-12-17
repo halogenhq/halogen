@@ -28,7 +28,7 @@ test("a status cell's write reloads the comment's row alone, in its place", asyn
     const reader = `Row reader ${run}`;
     await filePending(page, reader);
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
-    const row = records(page.getByRole('table', { name: 'Comments' })).filter({ hasText: reader });
+    const row = records(page.getByRole('table', { name: 'Bình luận' })).filter({ hasText: reader });
     await expect(row, 'the Pending tab holds the comment').toContainText('Pending');
 
     const reload = page.waitForResponse((response) => new URL(response.url()).searchParams.has('row'));
