@@ -6,9 +6,10 @@ use std::collections::BTreeMap;
 
 use app::models::{Category, Post, Role, Stage, User};
 use halogen::HasOptions;
+use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, ScreenPartData};
 use halogen::testing::prelude::*;
-use halogen::testing::{FakesAssistant, Reply};
+use halogen::testing::{FakesAssistant, Reply, SentStep};
 use halogen::widgets::{Partition, Stat};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -70,6 +71,22 @@ async fn part(app: &Application, user: &User, screen: &str, index: usize) -> Scr
         .await;
     response.assert_status(200);
     serde_json::from_value(response.json()).expect("a part's data")
+}
+
+// Whether a tool's answer that `step` sends the model refuses the screen with a fault at `path`.
+fn refused_at(step: &SentStep, path: &str) -> bool {
+    step.request()
+        .messages
+        .iter()
+        .flat_map(|message| &message.content)
+        .any(|part| match part {
+            ContentPart::ToolResult(result) => serde_json::from_str::<Value>(&result.output).is_ok_and(|output| {
+                output["faults"]
+                    .as_array()
+                    .is_some_and(|faults| faults.iter().any(|fault| fault["path"] == path))
+            }),
+            _ => false,
+        })
 }
 
 fn stats(data: ScreenPartData) -> Vec<Value> {
@@ -149,7 +166,7 @@ async fn a_chart_by_a_relation_names_its_groups_by_the_records_that_the_viewer_m
         .assistant(&contributor)
         .send("Posts by section?")
         .await;
-    provider.assert_sent(|step| step.contains("\"path\":\"parts[0].by\""));
+    provider.assert_sent(|step| refused_at(step, "parts[0].by"));
     Ok(())
 }
 
@@ -220,7 +237,7 @@ async fn a_screen_that_asks_too_much_is_refused_at_its_path(app: Application) ->
             .assistant(&editor)
             .send("Show me everything")
             .await;
-        provider.assert_sent(|step| step.contains(&format!("\"path\":\"{path}\"")));
+        provider.assert_sent(|step| refused_at(step, path));
     }
     Ok(())
 }
