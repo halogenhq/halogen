@@ -7,6 +7,7 @@ use super::Policy;
 use crate::action::actions::ActionsSpec;
 use crate::action::bulk::BulkActionsSpec;
 use crate::cluster::ClusterInfo;
+use crate::dialog_options::OptionsForm;
 use crate::entries::infolist::InfolistSpec;
 use crate::export::ExportSpec;
 use crate::form::FormSpec;
@@ -18,7 +19,7 @@ use crate::relation_manager::RelationManager;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::WriteFacts;
 use crate::resource::{Exposure, Labels, LensSpec, Revisions};
-use crate::schema::{Icon, Width};
+use crate::schema::{BuiltinActionName, Icon, Width};
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -98,7 +99,20 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
         ] {
             forms.extend(actions.modal_forms());
         }
+        for action in [BuiltinActionName::Export, BuiltinActionName::Import] {
+            forms.extend(self.options_form(action).map(|form| (action.as_str(), form)));
+        }
         forms
+    }
+
+    /// The form of the options that the dialog of the export or the import asks for, if any.
+    pub fn options_form(&self, action: BuiltinActionName) -> Option<&FormSpec> {
+        match action {
+            BuiltinActionName::Export => self.export.as_ref()?.options_form(),
+            BuiltinActionName::Import => self.import.as_ref()?.options_form(),
+            _ => None,
+        }
+        .map(OptionsForm::form)
     }
 }
 

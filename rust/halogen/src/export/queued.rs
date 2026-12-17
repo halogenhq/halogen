@@ -316,9 +316,13 @@ pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
 
 // The key that `owner` has in hex, as text.
 pub(crate) fn owner_key(owner: &str) -> String {
+    key_text(&owner_id(owner))
+}
+
+pub(crate) fn owner_id(owner: &str) -> Value {
     unhex(owner)
-        .and_then(|key| serde_json::from_str::<Value>(&key).ok())
-        .map_or_else(|| owner.to_owned(), |key| key_text(&key))
+        .and_then(|key| serde_json::from_str(&key).ok())
+        .unwrap_or_else(|| Value::from(owner))
 }
 
 // A nested resource's has its parent's slug, without the parent record's key.

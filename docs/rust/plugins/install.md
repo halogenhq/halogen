@@ -16,10 +16,10 @@ Install a plugin on the panels that need it. Choose its placement in each [panel
 
 ## Add the crate
 
-For a published plugin, use `cargo add` with the compatible release named in its README. For a local crate such as the [maintenance banner](publish.md), use its path.
+For a published plugin, use `cargo add` with the compatible release named in its README. For a local crate, such as the [maintenance banner](publish.md) that `make:halogen-plugin --crate` writes under `packages/`, use its path.
 
 ```shell
-cargo add --path packages/halogen-maintenance-banner
+cargo add --path packages/halogen-maintenance-banner/rust
 ```
 
 The crate embeds its modules and stylesheets. You can use those files without copying them into `public` or installing an npm package. Custom elements run on every renderer. For renderer-specific components, check that your panel has a matching target.

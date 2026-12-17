@@ -672,7 +672,7 @@ pub(crate) fn runs_listener(user: &Value) -> LiveListener {
     )
 }
 
-pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::Result<()> {
+pub(crate) async fn cancel<U: PanelUser>(user: &U, id: &str) -> laravel::Result<()> {
     let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(user)))
         .await?
         .unwrap_or_default();
@@ -682,7 +682,7 @@ pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::R
         .ok_or_else(|| laravel::abort(404))?;
     match run.source {
         Source::Batch { batch } => queue::cancel_batch(batch).await,
-        Source::Import { run, .. } => laravel::workflow::cancel(run).await.map(drop),
+        Source::Import { import, run } => crate::import::cancel::<U>(&import, run).await,
     }
 }
 

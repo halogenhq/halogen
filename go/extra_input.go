@@ -123,7 +123,8 @@ func (w *written) hooked(req *web.Request) *web.Request {
 
 type formlessKey struct{}
 
-// An import's rows and Replicate write no form, so nobody filled an extra input that the form requires.
+// An import's rows and Replicate write no form, so nobody filled an extra input that the form requires, but for what the
+// import's own fills send.
 func formless(ctx context.Context) bool {
 	return ctx.Value(importedKey{}) != nil || ctx.Value(formlessKey{}) != nil
 }

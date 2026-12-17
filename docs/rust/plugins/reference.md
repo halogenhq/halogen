@@ -86,7 +86,7 @@ A plugin crate ships a `ServiceProvider`, as every [Laravel for Rust package](ht
 
 `MaintenanceBannerServiceProvider` discovers `MaintenanceBannerConfig` in `config`, before the application's config files. In `register` it adds the crate's migrations and discovers its other services. `MaintenanceBanner` adds that provider, and its own `register` returns the panel unchanged.
 
-::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/5]{meta='title="rust/src/lib.rs"'}
 
 `app.discover` includes listeners and commands. Register individual listeners with `app.events().listen` or `listen_at_dispatch`. The application's `migrate` command runs migrations in filename order.
 

@@ -1,9 +1,19 @@
-import { colorClass, type Exporter, type ExportFormat, type Records, type Resource } from '@halogenhq/core';
+import {
+    colorClass,
+    errorsUnder,
+    type Exporter,
+    type ExportFormat,
+    type FormStore,
+    type Records,
+    type Resource,
+} from '@halogenhq/core';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { chunks } from '@/components/actions/action-chunks';
 import { controlSurface } from '@/components/fields/control-state';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,7 +22,10 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, F
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
+
+const TransferOptions = lazyExport(chunks.transferOptions, 'TransferOptions');
 
 // An export holds every matching record, whatever the page.
 const PAGING = ['page', 'per_page', 'cursor', 'total'];
@@ -26,6 +39,8 @@ const FORMATS: Record<string, string> = {
 type Props = {
     exporter: Exporter;
     url: string;
+    // Under which the options' fields find what they show.
+    resourceUrl: string;
     // Plural, for the heading.
     label: string;
     // The selected records, or none for every matching record.
@@ -40,7 +55,7 @@ type Props = {
 
 // A file that streams downloads at once, through the one-time link that the server answers with. A queued one sends a
 // notification once it is written, which the server's toast says.
-export function ExportDialog({ exporter, url, label, keys, except, count, open, onOpenChange }: Props) {
+export function ExportDialog({ exporter, url, resourceUrl, label, keys, except, count, open, onOpenChange }: Props) {
     const t = useTranslator();
     const id = useId();
     const { url: pageUrl, props } = usePage<{
@@ -53,6 +68,8 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
     const [format, setFormat] = useState<ExportFormat>(exporter.formats[0] ?? 'csv');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
+    // None until the options' fields show.
+    const [options, setOptions] = useState<FormStore | null>(null);
     const rows = count ?? (props.records ? recordsTotal(props.records, props.resource?.table.countLimit) : null);
 
     const check = (name: string, on: boolean) =>
@@ -74,6 +91,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                 format,
                 ...(keys ? { keys } : {}),
                 ...(except?.length ? { except } : {}),
+                ...(options ? { options: options.getSnapshot().submitted } : {}),
             },
             {
                 preserveScroll: true,
@@ -82,6 +100,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                 onError: (failed) => {
                     answered = true;
                     setErrors(failed);
+                    options?.setErrors(errorsUnder(failed, 'options'));
                 },
                 onSuccess: () => {
                     answered = true;
@@ -152,6 +171,16 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                             <FieldError>{errors.format}</FieldError>
                         </FieldSet>
                     )}
+                    {exporter.options && (
+                        <Suspense>
+                            <TransferOptions
+                                components={exporter.options}
+                                url={url}
+                                resourceUrl={resourceUrl}
+                                storeRef={setOptions}
+                            />
+                        </Suspense>
+                    )}
                 </FieldGroup>
                 <DialogFooter>
                     <Button
@@ -164,7 +193,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                     </Button>
                     <Button
                         className={cn('h-control', colorClass('primary', 'solid'))}
-                        disabled={columns.length === 0 || processing}
+                        disabled={columns.length === 0 || processing || (!!exporter.options && !options)}
                         aria-busy={processing || undefined}
                         onClick={submit}
                     >

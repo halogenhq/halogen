@@ -264,7 +264,9 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 }
 
 // WithoutViewPage leaves out the records' View page: its route answers a
-// 404, and the list and the edit page link to no View page.
+// 404, and the list and the edit page link to no View page. The policy's
+// View still decides who reads a record: its other pages, its nested
+// resources and its private files.
 func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 	r.engine.withoutView = true
 
@@ -1724,16 +1726,19 @@ func (r *resource) authorizeCreate(ctx context.Context) error {
 	return r.asks(ctx, "create", r.policy.create, nil)
 }
 
-func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
-	if ability == schema.RecordAbilityView && r.withoutView {
+// authorizeViewPage asks whether the user may open record's View page, beside
+// its modal, which a resource may leave out. What else reads the record asks
+// for RecordAbilityView.
+func (r *resource) authorizeViewPage(ctx context.Context, record any) error {
+	if r.withoutView {
 		return auth.DenyAsNotFound()
 	}
 
-	return r.decide(ctx, ability, record)
+	return r.authorize(ctx, schema.RecordAbilityView, record)
 }
 
 // A policy without View lets the users view the records they may update.
-func (r *resource) decide(ctx context.Context, ability schema.RecordAbility, record any) error {
+func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if accountflows.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}

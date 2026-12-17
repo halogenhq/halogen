@@ -3,13 +3,14 @@ use laravel::db::{self, AssertSqlSafe, Builder, Condition, Direction, Driver, Ra
 use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::model_database::quote_column;
-use crate::table::TableSpec;
-use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
+use crate::table::search::{fts_table, fts5_query, mysql_full_text, postgres_full_text_query};
+use crate::table::{SearchMode, TableSpec};
 
 // The condition that the model's text `columns` hold every one of `terms` in their full-text index: `db::search` on
 // Postgres, MySQL and MariaDB, or the table's `search_vector` on Postgres, and on SQLite, which `db::search` doesn't run
 // on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`, so that a column of the index
-// withheld from the user matches nothing. `None` when there is no column or no word to look for.
+// withheld from the user matches nothing. MySQL's and MariaDB's index holds no short word, which the text of a column
+// contains instead. `None` when there is no column or no word to look for.
 pub(crate) fn full_text_match(
     model: &ModelFacts,
     table: &TableSpec,
@@ -22,7 +23,20 @@ pub(crate) fn full_text_match(
     let connection = model.connection()?;
     let driver = connection.driver();
     if driver != Driver::Sqlite {
-        return Ok(Index::of(model, table, columns, terms, driver).map(Index::matches));
+        let mut conditions: Vec<Condition> = Index::of(model, table, columns, terms, driver)
+            .map(Index::matches)
+            .into_iter()
+            .collect();
+        if matches!(driver, Driver::MySql | Driver::MariaDb) {
+            for term in mysql_full_text(terms).unindexed {
+                let contains = columns
+                    .iter()
+                    .map(|name| model.text_matches(&model.qualified(name), &term, true, SearchMode::Contains))
+                    .collect::<laravel::Result<Vec<_>>>()?;
+                conditions.push(db::any(contains));
+            }
+        }
+        return Ok((!conditions.is_empty()).then(|| db::all(conditions)));
     }
     let words = fts5_query(columns, terms);
     if words.is_empty() {
@@ -62,7 +76,7 @@ impl Index {
                 }))
             }
             Driver::MySql | Driver::MariaDb => {
-                let words = mysql_full_text_query(terms);
+                let words = mysql_full_text(terms).query;
                 (!words.is_empty()).then(|| Self::Columns(db::search(columns, words).boolean()))
             }
             Driver::Sqlite => None,

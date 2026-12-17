@@ -1,0 +1,56 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An export's dialog asks for the options that the export reads, which the request sends as `options`, beside the columns and the kind of file: a moderator exports the mailing list for a sponsor without the readers' addresses, and an option that isn't valid is the 422 of its field, under `options`, before anything is read or queued.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "exporter": {
+                                "options": [
+                                    {
+                                        "component": "Toggle",
+                                        "name": "mask_addresses",
+                                        "label": "Mask the addresses",
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/exports",
+                "headers": { "accept": "application/json" },
+                "json": { "columns": ["email"], "options": { "mask_addresses": "sometimes" } }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "options.mask_addresses": ["$any"] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/exports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "json": { "columns": ["email"], "options": { "mask_addresses": true } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        }
+    ]
+}

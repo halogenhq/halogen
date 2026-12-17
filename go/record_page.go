@@ -331,6 +331,15 @@ func (pg *resourcePages) recordPageAt(slug string) *recordPage {
 	return nil
 }
 
+// Without a View page, the crumb of a record has nowhere to lead.
+func (r *resource) recordCrumb(title, viewPage string) schema.Breadcrumb {
+	if r.withoutView {
+		return schema.Breadcrumb{Title: title}
+	}
+
+	return schema.Breadcrumb{Title: title, URL: &viewPage}
+}
+
 func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
 	labels := pg.resource.Labels().In(r)
@@ -342,7 +351,7 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 		return recordFrame{}, err
 	}
 	if recordTitle != "" {
-		crumbs = append(crumbs, schema.Breadcrumb{Title: recordTitle, URL: new(base + "/" + path)})
+		crumbs = append(crumbs, pg.resource.recordCrumb(recordTitle, base+"/"+path))
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: title})
 	items, badges, err := pg.recordNavigation(r, record, key, active)

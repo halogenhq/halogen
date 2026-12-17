@@ -30,6 +30,7 @@ mod dashboard;
 mod database_notifications;
 #[cfg(feature = "dev-mcp")]
 pub(crate) mod dev_mcp;
+mod dialog_options;
 pub mod discussions;
 pub mod entries;
 mod errors;

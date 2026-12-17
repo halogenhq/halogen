@@ -412,7 +412,7 @@ func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]A
 
 // The policy alone says who reads a record's entries: a resource without a View page has no link for them.
 func (r *resource) reach(ctx context.Context, reached map[string]ActivityReach, key string, record any) error {
-	allowed, err := isAllowed(r.decide(ctx, schema.RecordAbilityView, record))
+	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 	if err != nil || !allowed {
 		return err
 	}

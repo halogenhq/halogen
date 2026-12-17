@@ -73,7 +73,7 @@ Use `Panel.ResourcesFunc` to add **Flag for an admin** and a toggleable **Change
 
 The column's function receives the slug, the route keys of the current page and the user, `nil` for a guest, and returns the values by key. It counts the [activity log's](activity-log.md) entries, which key each record by its ID. That comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 
-Missing values leave empty cells. Added columns support neither sorting nor search, and exports leave them out.
+A record without a value shows an empty cell, or the column's `Placeholder`. Added columns support neither sorting nor search, and exports leave them out.
 
 | Addition | Built with | Required access |
 |---|---|---|

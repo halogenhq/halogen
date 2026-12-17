@@ -75,7 +75,7 @@ pub fn export_chunk<'a>(
     Box::pin(async move {
         let (model, viewer) = (engine.model(), engine.viewer());
         let table = viewer.table(engine.table()).await?;
-        let sheet = export.sheet(action.sheet(&table))?;
+        let sheet = export.sheet(action.sheet(&table, &export.request().options)?)?;
         let shown = sheet.names();
         let mut request = export.request().clone();
         request.query = validate_filters(&table, request.query).await?;

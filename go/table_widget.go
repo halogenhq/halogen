@@ -91,7 +91,7 @@ func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.Tabl
 			return schema.TableWidgetData{}, err
 		}
 	}
-	if err := pg.imageURLs(r, &data.Records, data.Can); err != nil {
+	if err := pg.completeRows(r, listing); err != nil {
 		return schema.TableWidgetData{}, err
 	}
 	data.Resource.IconNodes = icons.Of(data.Resource)

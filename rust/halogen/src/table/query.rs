@@ -419,12 +419,16 @@ impl TableSpec {
     /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
     /// what the columns' closures, such as `tooltip_with`, give its cells, by column name. The
     /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
-    /// [`LazyStates::Inline`].
+    /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null`, since
+    /// no page asks for it later.
     pub fn computed_states(&self, record: &ErasedRecord<'_>, lazy: LazyStates) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()
             .filter(|column| lazy == LazyStates::Inline || !column.is_lazy())
-            .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
+            .filter_map(|column| {
+                let loaded = || column.is_lazy().then_some(Value::Null);
+                Some((column.column().name().to_owned(), column.state(record).or_else(loaded)?))
+            })
             .collect();
         let cells: Map<String, Value> = self
             .shown_columns()

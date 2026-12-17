@@ -1,6 +1,8 @@
 package fulltext
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -14,14 +16,31 @@ func TestAFullTextQueryRequiresEachTermAsAPhrase(t *testing.T) {
 	if got, want := FTS5([]string{"title", "content"}, search), `{title content} : ("rust release" "notes" "say hi")`; got != want {
 		t.Errorf("FTS5 = %s, want %s", got, want)
 	}
-	if got, want := MySQL(search), `+"rust release" +"notes" +"say hi"`; got != want {
-		t.Errorf("MySQL = %s, want %s", got, want)
+	if got, unindexed := MySQL(search); got != `+"rust release" +"notes" +"say hi"` || len(unindexed) > 0 {
+		t.Errorf("MySQL = %s and %q", got, unindexed)
 	}
 }
 
-func TestMySQLRequiresNoWordThatItsIndexLeavesOut(t *testing.T) {
-	if got, want := MySQL([]string{"The", "go", "Phở", "release"}), `"The" "go" +"Phở" +"release"`; got != want {
-		t.Errorf("MySQL = %s, want %s", got, want)
+func TestMySQLLooksForTheTermsThatItsIndexLeavesOutInTheText(t *testing.T) {
+	for _, c := range []struct {
+		search    []string
+		query     string
+		unindexed []string
+	}{
+		{[]string{"The", "Phở", "release"}, `+"Phở" +"release"`, nil},
+		{[]string{"go", "release"}, `+"release"`, []string{"go"}},
+		{[]string{"rust", "1.92"}, `+"rust"`, []string{"1.92"}},
+		{[]string{"in practice", "node.js"}, `+"in practice" +"node.js"`, nil},
+		{[]string{"c++"}, "", []string{"c++"}},
+		{[]string{"1.92"}, "", []string{"1.92"}},
+		{[]string{"the", "go"}, "", []string{"go"}},
+		{[]string{"la", "in the"}, "", []string{"la", "in the"}},
+		{[]string{strings.Repeat("a", 85)}, "", []string{strings.Repeat("a", 85)}},
+		{[]string{`""`}, "", nil},
+	} {
+		if query, unindexed := MySQL(c.search); query != c.query || !slices.Equal(unindexed, c.unindexed) {
+			t.Errorf("MySQL(%q) = %s and %q, want %s and %q", c.search, query, unindexed, c.query, c.unindexed)
+		}
 	}
 }
 

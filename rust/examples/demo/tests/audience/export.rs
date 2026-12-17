@@ -6,7 +6,7 @@
 
 use std::sync::Mutex;
 
-use app::admin::resources::SubscriberResource;
+use app::admin::resources::{SubscriberExportOptions, SubscriberResource};
 use app::models::{Role, Subscriber};
 use halogen::events::ExportDownloaded;
 use halogen::export::ExportJobs;
@@ -276,6 +276,20 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
         .await?;
     assert_eq!(rows, [["Email"], ["ann@example.com"], ["chi@example.com"]]);
 
+    // A sponsor reads who gets the edition, and not how to write to them.
+    let masked = || {
+        ExportChoice::new()
+            .columns(["email"])
+            .keys([ann.id, chi.id])
+            .options(SubscriberExportOptions { mask_addresses: true })
+    };
+    let rows = app
+        .halogen()
+        .tenant(&forge)
+        .export_rows_with::<SubscriberResource>(&moderator, masked())
+        .await?;
+    assert_eq!(rows, [["Email"], ["a•••@example.com"], ["c•••@example.com"]]);
+
     // The selection's workbook goes over the queue, as the list's does.
     let queue = queue::fake();
     app.halogen()
@@ -288,6 +302,43 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
         .await
         .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sponsors_workbook_hides_the_addresses_as_its_file_does(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let local = storage::fake("local")?;
+    let queue = queue::fake();
+
+    let choice = ExportChoice::new()
+        .columns(["email"])
+        .options(SubscriberExportOptions { mask_addresses: true });
+    app.halogen()
+        .tenant(&forge)
+        .export_with::<SubscriberResource>(choice)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
+    let (jobs, _) = queue.queued_export::<SubscriberResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    let part = files
+        .iter()
+        .find(|file| file.ends_with(".part"))
+        .expect("the job's rows");
+    let rows = local.get(part).await?;
+    assert_eq!(String::from_utf8_lossy(&rows), "[\"a•••@example.com\"]\n");
     Ok(())
 }
 

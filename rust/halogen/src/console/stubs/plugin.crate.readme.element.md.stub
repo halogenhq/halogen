@@ -1,6 +1,0 @@
-The custom elements in `dist/` are plain ES modules, which need no build. Their cases run against the element contract with `@halogenhq/conformance`:
-
-```shell
-npm install
-npm test
-```

@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 
@@ -20,22 +21,43 @@ func (t *Table) LazyColumns() []string {
 	return names
 }
 
-// LazyStates returns the values that the table's lazy columns compute from
-// record, by column name, rendered as a row's are, null for a value that
-// doesn't encode.
-func (t *Table) LazyStates(record any) schema.ResourceRecord {
-	states := schema.ResourceRecord{}
+// LazyStates returns the values of the table's lazy columns for records, a
+// page's, by column name for each in their order, rendered as a row's are,
+// null for a value that doesn't encode.
+func (t *Table) LazyStates(ctx context.Context, records []any) ([]schema.ResourceRecord, error) {
+	states := make([]schema.ResourceRecord, len(records))
+	for at := range states {
+		states[at] = schema.ResourceRecord{}
+	}
+	if len(records) == 0 {
+		return states, nil
+	}
 	for _, computed := range t.Computed {
 		if !computed.Lazy {
 			continue
 		}
-		encoded, err := json.Marshal(computed.State(record))
-		if err != nil {
-			encoded = jsontext.Value("null")
+		var values []any
+		if computed.Load != nil {
+			var err error
+			if values, err = computed.Load(ctx, records); err != nil {
+				return nil, err
+			}
+		} else {
+			for _, record := range records {
+				values = append(values, computed.State(record))
+			}
 		}
-		states[computed.Name] = encoded
+		for at, value := range values {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				encoded = jsontext.Value("null")
+			}
+			states[at][computed.Name] = encoded
+		}
 	}
-	t.RenderRow(states)
+	for _, row := range states {
+		t.RenderRow(row)
+	}
 
-	return states
+	return states, nil
 }
