@@ -1,6 +1,6 @@
 ---
 title: "Build a page from fields, tables and widgets"
-description: Build settings and reports from typed form input, related records, unique checks, uploads, scoped tables, actions and widgets.
+description: Build settings and reports from typed form input, a store, related records, unique checks, uploads, scoped tables, actions and widgets.
 type: how-to
 related:
   - pages/custom-pages
@@ -43,7 +43,7 @@ Register `.page::<SettingsPage>()`. Without its `Page` suffix, the type gives **
 | `navigation_badge` | `Option` of a future of the item's badge | No badge |
 | `moderate_discussion` | `async`, who moderates the page's discussion | Nobody |
 
-The attribute implements the page's `PanelPage` from its arguments: its user, its slug, its title and its sidebar item, which a custom page and a dashboard declare in the same trait. It adds the data type and the ability to the `impl`, unless the `impl` writes `type Data` itself. A `fn title` or `fn navigation_label` in the `impl` fails to compile with a message that names the argument to use. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
+A [store](#read-and-save-through-a-store) gives the page its `mount`, `version` and `submit` instead. The attribute implements the page's `PanelPage` from its arguments: its user, its slug, its title and its sidebar item, which a custom page and a dashboard declare in the same trait. It adds the data type and the ability to the `impl`, unless the `impl` writes `type Data` itself. A `fn title` or `fn navigation_label` in the `impl` fails to compile with a message that names the argument to use. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
 
 ## Keep two admins from overwriting each other
 
@@ -55,7 +55,30 @@ When another save came first, the late one writes nothing. The form takes the ot
 
 A save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it. `lock_for_update` keeps another save waiting until this one ends. The form sends the version under the name `version`, so no field of the page can have that name.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret, such as an API key, a `password` input, so the log [never stores its value](../resources/activity-log.md#keep-a-secret-out).
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. A field over a [`Secret`](../forms/text-input.md#secret), or a `password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
+
+## Read and save through a store
+
+A store reads a page's data and writes it, in a type of its own that implements [`PageStore`](https://docs.rs/halogen/latest/halogen/trait.PageStore.html). `store` on the declaration gives the page its `mount`, `version` and `submit` from the store, and the page keeps its own form, policy, `authorize_submit`, header actions and the rest.
+
+These settings also hold the payment gateway's key, in a nullable `text` column of the settings row. The model declares it as an [`Encrypted`](https://laravel.com/rust/docs/0.x/encryption#encrypting-model-columns), which the database stores encrypted and which never serializes:
+
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/gateway-key-column]{meta='title="src/models/setting.rs"'}
+
+`SettingsStore` implements `PageStore<User>` over `StoreSettings`. `mount` reads the row with its decrypted key, `version` reads the row's last change with the row locked, and `save` writes the data that the form validated. `SettingsPage` names it in `store = SettingsStore`.
+
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/settings-store]{meta='title="src/admin/pages/settings.rs"'}
+
+The store's `mount` and `version` run as the page's hooks of those names do, and `save` as its `submit` does: after validation, with **Saved.** once it returns. A save that carries the version reads `version` again in its transaction, so when another admin saved first, the form merges both saves, as [above](#keep-two-admins-from-overwriting-each-other). A store that keeps the default `version`, `None`, takes every save.
+
+The page's data holds the key as a [`Secret`](../forms/text-input.md#secret). `mount` wraps the decrypted key in one, and `save` hands the text that `expose` returns to the model, whose `Encrypted` column encrypts it. The page never sends the key to the browser, a blank input keeps the key that `mount` gave, and the activity log stores `[redacted]` for it.
+
+A page over a store takes those three hooks from the store alone, and a record page saves its record through its resource. The compiler refuses a `mount`, `version` or `submit` beside `store`, and `store` on a record page:
+
+```text
+a page over a store takes its `version` from the store: remove it here, or drop `store`
+a record page saves its record through its resource, so it takes no `store`
+```
 
 ## Choose related records and check unique values
 
@@ -119,7 +142,7 @@ The heading is the browser's title too, and the page's `title` stays its sidebar
 
 The page needs a policy, and its user is `crate::models::User` unless `user` names another. The arguments set the slug and the title, and the sidebar item's label, icon, group, sort and parent. Titles and labels take words or [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). `navigation = false` keeps the routes without a sidebar item.
 
-`cluster`, `max_content_width`, `discussions`, `without_activity_log` and `requires_tenant_subscription` go on the declaration too. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge, and a panel's title overrides the heading for the user.
+`store`, `cluster`, `max_content_width`, `discussions`, `without_activity_log` and `requires_tenant_subscription` go on the declaration too. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge, and a panel's title overrides the heading for the user.
 
 Generate the typed input, `mount`, `submit` and a page test with the form option.
 

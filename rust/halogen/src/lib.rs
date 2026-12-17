@@ -108,7 +108,9 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, NavigationParent, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
+pub use page::{
+    NestedResource, Page, PageOptions, PageStore, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage,
+};
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
     ThemeColor, any_user, panel,

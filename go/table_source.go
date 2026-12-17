@@ -104,7 +104,7 @@ func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source 
 	if list.Expansion != nil {
 		expansion = errors.New("a page's source table has no endpoint that reads a row's expansion, so remove Expand")
 	}
-	t.problem = errors.Join(keyErr, err, expansion, t.check(source.Capabilities()))
+	t.problem = errors.Join(keyErr, err, expansion, t.check(source.Capabilities()), secretRows(reflect.TypeFor[R]()))
 
 	return &SourceTable[R, U]{t}
 }

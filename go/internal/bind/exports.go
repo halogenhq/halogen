@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -46,6 +47,45 @@ type ExportFormat interface {
 type ExportCell = struct {
 	Text     string
 	IsNumber bool
+}
+
+// WriteCells writes a row's cells as a JSON array of their texts, a number's as the number.
+func WriteCells(to *jsontext.Encoder, cells []ExportCell) error {
+	if err := to.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for _, cell := range cells {
+		var err error
+		if cell.IsNumber {
+			err = to.WriteValue(jsontext.Value(cell.Text))
+		} else {
+			err = to.WriteToken(jsontext.String(cell.Text))
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	return to.WriteToken(jsontext.EndArray)
+}
+
+// ReadCells reads the next row of columns cells that WriteCells wrote, and
+// io.EOF after the last.
+func ReadCells(from *jsontext.Decoder, columns int) ([]ExportCell, error) {
+	if _, err := from.ReadToken(); err != nil {
+		return nil, err
+	}
+	cells := make([]ExportCell, 0, columns)
+	for from.PeekKind() != ']' {
+		cell, err := from.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		cells = append(cells, ExportCell{Text: cell.String(), IsNumber: cell.Kind() == '0'})
+	}
+	_, err := from.ReadToken()
+
+	return cells, err
 }
 
 // Exporter is a resource's export once its columns are resolved.
@@ -278,29 +318,99 @@ func (s Sheet) Headers() ([]string, []bool) {
 	return headers, protected
 }
 
-// Cells returns the cells of record's row, whose values by column are row,
-// with its instants in zone: a number that its column writes as it is stays
-// a number, and any other cell is its text.
-func (s Sheet) Cells(record any, row map[string]jsontext.Value, zone *time.Location) []ExportCell {
-	cells := make([]ExportCell, len(s))
+// SheetReader reads the cells that a sheet writes of each record.
+type SheetReader struct {
+	columns []cellReader
+	writer  *wire.Writer
+	zone    *time.Location
+}
+
+type cellReader struct {
+	SheetColumn
+	read   func(writer *wire.Writer, record any) (jsontext.Value, error)
+	labels []cellLabel
+}
+
+type cellLabel struct {
+	value any
+	text  string
+}
+
+// Reader returns the reader of the sheet's cells from the records of table,
+// each loaded with aggregates, with their instants in zone. It isn't safe for
+// concurrent use.
+func (s Sheet) Reader(table *Table, aggregates []Aggregate, zone *time.Location) *SheetReader {
+	reader := &SheetReader{columns: make([]cellReader, len(s)), writer: wire.NewNumberWriter(), zone: zone}
 	for i, column := range s {
-		value := row[column.Name]
-		if column.own != nil && column.own.State != nil {
-			if encoded, err := json.Marshal(column.own.State(record)); err == nil {
-				value = encoded
+		cells := cellReader{SheetColumn: column, read: column.source(table, aggregates)}
+		if column.text != nil {
+			for _, label := range column.text.Labels {
+				cells.labels = append(cells.labels, cellLabel{decoded(label.Value), label.Label})
 			}
+		}
+		reader.columns[i] = cells
+	}
+
+	return reader
+}
+
+// Where a column's values come from: a function of the export's or the table's, a relationship, or the record's own
+// column.
+func (c SheetColumn) source(table *Table, aggregates []Aggregate) func(*wire.Writer, any) (jsontext.Value, error) {
+	stateOf := func(state func(record any) any) func(*wire.Writer, any) (jsontext.Value, error) {
+		return func(_ *wire.Writer, record any) (jsontext.Value, error) { return encodedState(state(record)), nil }
+	}
+	if c.own != nil && c.own.State != nil {
+		return stateOf(c.own.State)
+	}
+	if c.own != nil && c.own.Relation != "" {
+		return RelatedColumn{Relation: c.own.Relation, Column: c.own.Column}.read
+	}
+	for _, computed := range table.Computed {
+		if computed.Name == c.Name {
+			return stateOf(computed.State)
+		}
+	}
+	for _, aggregate := range aggregates {
+		if aggregate.Field.Column == c.Name {
+			return aggregate.read
+		}
+	}
+	if related, ok := table.Related[c.Name]; ok {
+		return related.read
+	}
+
+	return func(writer *wire.Writer, record any) (jsontext.Value, error) { return writer.Attribute(record, c.Name) }
+}
+
+// Key returns the text of record's value in column.
+func (r *SheetReader) Key(record any, column string) (string, error) {
+	key, err := r.writer.Attribute(record, column)
+
+	return rawText(key, ""), err
+}
+
+// Cells returns the cells of record: a number that its column writes as it is
+// stays a number, and any other cell is its text.
+func (r *SheetReader) Cells(record any) ([]ExportCell, error) {
+	cells := make([]ExportCell, len(r.columns))
+	for i := range r.columns {
+		column := &r.columns[i]
+		value, err := column.read(r.writer, record)
+		if err != nil {
+			return nil, err
 		}
 		if len(value) == 0 {
 			value = jsontext.Value("null")
 		}
-		text := column.cellText(value, zone)
+		text := column.cellText(value, r.zone)
 		cells[i] = ExportCell{Text: text, IsNumber: value.Kind() == '0' && text == string(value)}
 	}
 
-	return cells
+	return cells, nil
 }
 
-func (c SheetColumn) cellText(value jsontext.Value, zone *time.Location) string {
+func (c *cellReader) cellText(value jsontext.Value, zone *time.Location) string {
 	separator := ExportSeparator
 	if c.own != nil && c.own.Separator != nil {
 		separator = *c.own.Separator
@@ -308,11 +418,9 @@ func (c SheetColumn) cellText(value jsontext.Value, zone *time.Location) string 
 	var text string
 	switch {
 	case c.own != nil && c.own.Format != nil:
-		var decoded any
-		_ = json.Unmarshal(value, &decoded)
-		text = c.own.Format(decoded)
+		text = c.own.Format(decoded(value))
 	case c.text != nil:
-		text = textColumnText(c.text, value, zone, separator)
+		text = c.formatted(value, zone, separator)
 	default:
 		text = rawText(value, separator)
 	}
@@ -327,9 +435,9 @@ func (c SheetColumn) cellText(value jsontext.Value, zone *time.Location) string 
 }
 
 // A date is in ISO 8601 and an instant in zone, with its offset, without what only a screen shows.
-func textColumnText(column *schema.TextColumn, value jsontext.Value, zone *time.Location, separator string) string {
-	if value.Kind() == 'n' && len(column.Default) > 0 {
-		value = column.Default
+func (c *cellReader) formatted(value jsontext.Value, zone *time.Location, separator string) string {
+	if value.Kind() == 'n' && len(c.text.Default) > 0 {
+		value = c.text.Default
 	}
 	switch value.Kind() {
 	case 'n':
@@ -339,46 +447,57 @@ func textColumnText(column *schema.TextColumn, value jsontext.Value, zone *time.
 		_ = json.Unmarshal(value, &items)
 		texts := make([]string, len(items))
 		for i, item := range items {
-			texts[i] = textColumnItem(column, item, zone, separator)
+			texts[i] = c.item(item, zone, separator)
 		}
 		return strings.Join(texts, separator)
 	}
 
-	return textColumnItem(column, value, zone, separator)
+	return c.item(value, zone, separator)
 }
 
-func textColumnItem(column *schema.TextColumn, value jsontext.Value, zone *time.Location, separator string) string {
-	numeric := column.Numeric
+func (c *cellReader) item(value jsontext.Value, zone *time.Location, separator string) string {
+	numeric := c.text.Numeric
 	if numeric != nil && numeric.DivideBy != nil && *numeric.DivideBy != 0 {
 		if amount, ok := numberOf(value); ok {
 			value = jsontext.Value(strconv.FormatFloat(amount/float64(*numeric.DivideBy), 'f', -1, 64))
 		}
 	}
-	text, labelled := "", false
-	for _, label := range column.Labels {
-		if sameJSON(label.Value, value) {
-			text, labelled = label.Label, true
-			break
-		}
-	}
-	if !labelled {
-		switch {
-		case value.Kind() == '0' && numeric != nil && numeric.DecimalPlaces != nil:
-			text = fixed(value, *numeric.DecimalPlaces)
-		case value.Kind() == '"' && column.Format != "":
-			var stamp string
-			_ = json.Unmarshal(value, &stamp)
-			if at, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
+	text, labelled := c.label(value)
+	switch {
+	case labelled:
+	case value.Kind() == '0' && numeric != nil && numeric.DecimalPlaces != nil:
+		text = fixed(value, *numeric.DecimalPlaces)
+	default:
+		text = rawText(value, separator)
+		if value.Kind() == '"' && c.text.Format != "" {
+			if at, err := time.Parse(time.RFC3339Nano, text); err == nil {
 				text = at.In(zone).Format(time.RFC3339Nano)
-				break
 			}
-			text = stamp
-		default:
-			text = rawText(value, separator)
 		}
 	}
 
-	return optional.Value(column.Prefix) + text + optional.Value(column.Suffix)
+	return optional.Value(c.text.Prefix) + text + optional.Value(c.text.Suffix)
+}
+
+func (c *cellReader) label(value jsontext.Value) (string, bool) {
+	if len(c.labels) == 0 {
+		return "", false
+	}
+	labelled := decoded(value)
+	for _, label := range c.labels {
+		if reflect.DeepEqual(label.value, labelled) {
+			return label.text, true
+		}
+	}
+
+	return "", false
+}
+
+func decoded(value jsontext.Value) any {
+	var read any
+	_ = json.Unmarshal(value, &read)
+
+	return read
 }
 
 func rawText(value jsontext.Value, separator string) string {
@@ -386,9 +505,8 @@ func rawText(value jsontext.Value, separator string) string {
 	case 'n':
 		return ""
 	case '"':
-		var text string
-		_ = json.Unmarshal(value, &text)
-		return text
+		text, _ := jsontext.AppendUnquote(nil, value)
+		return string(text)
 	case '[':
 		var items []jsontext.Value
 		_ = json.Unmarshal(value, &items)
@@ -397,23 +515,21 @@ func rawText(value jsontext.Value, separator string) string {
 			texts[i] = rawText(item, separator)
 		}
 		return strings.Join(texts, separator)
-	}
-	compact := bytes.Clone(value)
-	if err := (*jsontext.Value)(&compact).Compact(); err != nil {
-		return string(value)
+	case '{':
+		compact := jsontext.Value(bytes.Clone(value))
+		if compact.Compact() == nil {
+			return string(compact)
+		}
 	}
 
-	return string(compact)
+	return string(value)
 }
 
 func numberOf(value jsontext.Value) (float64, bool) {
-	text := string(value)
-	if value.Kind() == '"' {
-		_ = json.Unmarshal(value, &text)
-	} else if value.Kind() != '0' {
+	if kind := value.Kind(); kind != '"' && kind != '0' {
 		return 0, false
 	}
-	amount, err := strconv.ParseFloat(text, 64)
+	amount, err := strconv.ParseFloat(rawText(value, ""), 64)
 
 	return amount, err == nil
 }

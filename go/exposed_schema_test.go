@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -18,6 +19,18 @@ type feedItem struct {
 	Sale    *numeric.Decimal `json:"sale"`
 	Updated time.Time        `json:"updated"`
 	Extra   *jsontext.Value  `json:"extra"`
+}
+
+type gatewayKey struct {
+	Key form.Secret `json:"key"`
+}
+
+func TestASecretIsDescribedAsTextThatNoReadReturns(t *testing.T) {
+	properties, _ := typeSchema(reflect.TypeFor[gatewayKey]())["properties"].(map[string]any)
+	described, err := json.Marshal(properties["key"], json.Deterministic(true))
+	if err != nil || string(described) != `{"type":"string","writeOnly":true}` {
+		t.Errorf("a secret reads %s: %v", described, err)
+	}
 }
 
 func TestARepresentationDescribesTheJSONThatItsTypesWrite(t *testing.T) {

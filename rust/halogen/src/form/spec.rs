@@ -283,6 +283,7 @@ impl FormSpec {
             max_width: self.max_width,
             table_of_contents: self.table_of_contents,
             locked: false,
+            locales: None,
             components: self
                 .components
                 .iter()

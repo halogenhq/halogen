@@ -402,3 +402,49 @@ func TestABeatsRowShowsItsJoinRowAndAnAttachAddsOne(t *testing.T) {
 		t.Fatalf("the editor's beats are %+v", rows)
 	}
 }
+
+// A beat's edit modal holds its lead and its start below the section's own
+// fields, and a save writes them into the beat.
+func TestAnEditOfABeatWritesItsJoinRow(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	admin := tests.As(t, client, models.RoleAdmin)
+	editor := tests.Hire(t, ctx, models.RoleEditor, "lead@forge.test")
+	news := models.Category{PublicationID: forge.ID, Name: "News desk", Slug: "news-desk"}
+	if err := model.Create(ctx, &news); err != nil {
+		t.Fatal(err)
+	}
+	since := date.Of(time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC))
+	if err := model.AttachWith(ctx, editor, map[int64]db.Values{news.ID: {"lead_editor": false, "since": since}}, "categories"); err != nil {
+		t.Fatal(err)
+	}
+	beats := halogentest.NewRelationManager(staffURL(editor), "categories")
+
+	modal := beats.Edit(admin, news.Slug).AssertOK()
+	modal.AssertJSONPath("record.join_row.lead_editor", false)
+	modal.AssertJSONPath("record.join_row.since", "2024-03-01")
+	version := modal.JSON[struct {
+		Record struct {
+			Version any `json:"version"`
+		} `json:"record"`
+	}]().Record.Version
+
+	saved := map[string]any{
+		"name":     "News desk",
+		"slug":     "news-desk",
+		"join_row": map[string]any{"lead_editor": true, "since": "2025-01-06"},
+		"version":  version,
+	}
+	beats.Update(admin.WithoutRedirects(), news.Slug, saved).AssertFound()
+	var rows []struct {
+		LeadEditor bool       `db:"lead_editor"`
+		Since      *date.Date `db:"since"`
+	}
+	if err := db.Table("category_user").WhereEq("user_id", editor.ID).GetInto(ctx, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || !rows[0].LeadEditor || rows[0].Since == nil || rows[0].Since.String() != "2025-01-06" {
+		t.Fatalf("the editor's beat is %+v", rows)
+	}
+}

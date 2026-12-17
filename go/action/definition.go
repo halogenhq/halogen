@@ -326,7 +326,7 @@ func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]
 	}
 	shown := map[string]jsontext.Value{}
 	for _, field := range inputs {
-		if value, ok := values[field.Field.Column]; ok && !access.IsHidden(field.Field.Column) {
+		if value, ok := values[field.Field.Column]; ok && !field.Password && !access.IsHidden(field.Field.Column) {
 			shown[field.Field.Column] = value
 		}
 	}

@@ -33,6 +33,8 @@ pub(crate) struct Calls<'a, U> {
     pub(crate) grant: &'a Grant,
     pub(crate) actions: &'a [&'static str],
     pub(crate) shared: &'a [SharedContext],
+    /// Where the conversation's calls answer, under which a screen's page and its parts' data do.
+    pub(crate) calls_url: Option<String>,
 }
 
 /// What a call did.
@@ -87,6 +89,12 @@ impl<U: PanelUser> Calls<'_, U> {
                 parameters: Value::Object(definition.input),
             })
             .collect();
+        let (name, description, parameters) = crate::screens::show::definition();
+        definitions.push(ToolDefinition::Function {
+            name: name.to_owned(),
+            description: description.to_owned(),
+            parameters,
+        });
         if !self.shared.is_empty() {
             definitions.push(ToolDefinition::Function {
                 name: SHARED_CONTEXT.to_owned(),
@@ -122,6 +130,7 @@ impl<U: PanelUser> Calls<'_, U> {
         };
         let key = match call.name.as_str() {
             SHARED_CONTEXT => return Some(self.panel.trans("assistant.calls.get_shared_context", &[])),
+            crate::screens::show::NAME => return Some(self.panel.trans("assistant.calls.show_screen", &[])),
             name => Tool::named(name)?,
         };
         Some(match key {
@@ -157,6 +166,22 @@ impl<U: PanelUser> Calls<'_, U> {
         if call.name == SHARED_CONTEXT && !self.shared.is_empty() {
             return match self.shared_context().await {
                 Ok(value) => self.ran(call, value, self.panel.trans("assistant.did.shared", &[]), Vec::new()),
+                Err(refusal) => self.refusal(call, refusal),
+            };
+        }
+        if let (crate::screens::show::NAME, Some(calls)) = (call.name.as_str(), &self.calls_url) {
+            let url = format!("{calls}/{}/screen", crate::resource::key_segment(&call.id));
+            return match crate::screens::show::call(&self.toolbox(), arguments, &url).await {
+                Ok((value, screen)) => Called::Ran {
+                    result: ToolResult {
+                        id: call.id.clone(),
+                        name: call.name.clone(),
+                        output: value.to_string(),
+                        failed: false,
+                        denied: false,
+                    },
+                    output: ToolOutput::Screen(screen),
+                },
                 Err(refusal) => self.refusal(call, refusal),
             };
         }
@@ -237,7 +262,7 @@ impl<U: PanelUser> Calls<'_, U> {
             .unwrap_or(now)
             .timestamp()
             .to_string();
-        let count = (writes.keys.len() > writes.records.len()).then(|| writes.keys.len() as u64);
+        let count = (writes.keys.len() > writes.records.len()).then_some(writes.keys.len() as u64);
         Called::Proposed {
             frozen: Frozen {
                 id: laravel::str::ulid().to_string(),

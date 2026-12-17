@@ -65,7 +65,7 @@ export function keepPageOnRefusal(
 ): VisitOptions['onHttpException'] {
     return (response) => {
         if (response.status === 401) return;
-        refusedWriteToasts(response, t).forEach(notify);
+        for (const notification of refusedWriteToasts(response, t)) notify(notification);
         return false;
     };
 }
