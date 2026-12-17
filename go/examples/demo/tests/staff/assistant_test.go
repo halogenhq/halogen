@@ -1,6 +1,7 @@
 package staff_test
 
 import (
+	"encoding/json/jsontext"
 	"net/http"
 	"slices"
 	"strconv"
@@ -162,4 +163,39 @@ func TestASharedSelectionReachesTheModelOnlyAsTheUserReadsIt(t *testing.T) {
 		return halogentest.StepContains(step, mine.Title) && halogentest.StepContains(step, `\"count\":2`)
 	})
 	provider.AssertNotPrompted(theirs.Title)
+}
+
+// The reads of a step run apart while its screen and its proposal are made, which must share nothing with them.
+func TestAStepsReadsScreenAndProposalAnswerEachInItsOrder(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	read := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Tool("get-record", map[string]any{"resource": "comments", "key": comment}).AssertOK()
+	version := read.Structured[struct {
+		Version jsontext.Value `json:"version"`
+	}]().Version
+	halogentest.FakeAssistant(t, client).Script(halogentest.CallsReply(
+		halogentest.Call{Tool: "list-records", Input: map[string]any{"resource": "posts"}},
+		halogentest.Call{Tool: "show-screen", Input: map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}},
+		halogentest.Call{Tool: "update-record", Input: map[string]any{"resource": "comments", "key": comment, "version": version, "values": map[string]any{"author_name": "Renamed"}}},
+		halogentest.Call{Tool: "get-record", Input: map[string]any{"resource": "comments", "key": comment}},
+		halogentest.Call{Tool: "list-records", Input: map[string]any{"resource": "comments"}},
+	))
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Everything at once").
+		AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	var states []string
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil {
+			states = append(states, part.Tool.ToolName+" "+string(part.Tool.State))
+		}
+	}
+	want := []string{
+		"list-records output-available", "show-screen output-available", "update-record approval-requested",
+		"get-record output-available", "list-records output-available",
+	}
+	if !slices.Equal(states, want) {
+		t.Errorf("the step's calls ended %q, not %q", states, want)
+	}
 }
