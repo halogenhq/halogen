@@ -31,9 +31,8 @@ export function actionLink(url: URL): ActionLink | null {
 
 // The page's address without the link, so that a reload doesn't open the modal again.
 export function withoutActionLink(url: URL): string {
-    const left = new URL(url);
-    for (const name of [...left.searchParams.keys()])
-        if (['action', 'record', 'records[]', 'version'].includes(name) || VERSION.test(name))
-            left.searchParams.delete(name);
-    return left.pathname + left.search + left.hash;
+    const names = ['action', 'record', 'records[]', 'version'];
+    const left = [...url.searchParams].filter(([name]) => !names.includes(name) && !VERSION.test(name));
+    const query = String(new URLSearchParams(left));
+    return url.pathname + (query && `?${query}`) + url.hash;
 }

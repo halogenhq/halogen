@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Action } from '@halogenhq/core';
+import type { Action, RecordActionState } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,8 +72,8 @@ describe('PageHeaderActions', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
         window.history.replaceState({}, '', '/admin/calendar?month=2026-12&action=purge-cache');
-        for (const states of [{}, { 'purge-cache': { disabled: true } }])
-            render(<PageHeaderActions actions={[purge]} states={states} />);
+        const unavailable: Record<string, RecordActionState>[] = [{}, { 'purge-cache': { disabled: true } }];
+        for (const states of unavailable) render(<PageHeaderActions actions={[purge]} states={states} />);
         await act(async () => {});
         expect(screen.queryByRole('alertdialog')).toBeNull();
         expect(replace).not.toHaveBeenCalled();
