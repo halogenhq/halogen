@@ -279,6 +279,8 @@ async fn a_managers_import_runs_under_uuid_keys(app: Application) -> laravel::Re
     let runs = workflow::runs().await?;
     let statuses: Vec<_> = runs.iter().map(|run| run.status).collect();
     assert_eq!(statuses, [Status::Completed]);
+    // A plugin that lists the application's runs tells an import's from the others.
+    assert!(halogen::import::is_run(&runs[0].attributes));
     assert_eq!(titles().await?, ["The Mekong in Flood"]);
     Ok(())
 }

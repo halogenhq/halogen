@@ -41,7 +41,7 @@ The dependency key above is React's. Another renderer passes the declared versio
 | Suite | Checks |
 |---|---|
 | `runCorpus` | Every bundled schema version: built-ins and their states, the dashboards' pages, the roles and labels each case expects, container layout, interactions, the [CSS hooks](css-hooks.md) each case's kind carries, console errors and axe violations |
-| `runElements` | Every kind of element, properties set before connection, labels, field and filter changes, blur, a field's options and their requests, layout slots, widget and hook data, a page's layout events and its header actions |
+| `runElements` | Every kind of element, properties set before connection, labels, field and filter changes, blur, a field's options and their requests, a lazy column's placeholder and value, layout slots, widget and hook data, a page's layout events and its header actions |
 
 The frozen hooks are `CSS_HOOKS` in `@halogenhq/core`, with `HOOK_STATE` for a part's state and `CHART_LABELS_HOOK` for a chart's labels, so a renderer sets the same names that the corpus checks.
 

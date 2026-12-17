@@ -306,6 +306,23 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 	}
 }
 
+func TestAPlacementFilesAPluginsResourcesUnderItsGroupOrInTheApplicationsCluster(t *testing.T) {
+	var grouped, clustered halogen.Placement
+	grouped.NavigationGroup("Operations")
+	clustered.NavigationGroup("Operations").Cluster(halogen.NewCluster("Website"))
+	jobs, batches := lister("jobs", anyone).Placement(&grouped), lister("batches", anyone).Placement(&clustered)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(jobs, batches).Pages(preferences)
+	})
+
+	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+	if got := outline(groups); !strings.Contains(got, "Operations: jobs") || strings.Contains(got, "batches") {
+		t.Errorf("the sidebar is %q", got)
+	}
+	as(1).WithoutRedirects().Get("/admin/website").AssertRedirect("/admin/website/batches")
+	as(1).Get("/admin/batches").AssertNotFound()
+}
+
 func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	for want, panel := range map[string]*halogen.Panel[staffer]{

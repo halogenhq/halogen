@@ -94,9 +94,11 @@ Helper text, hints and text slots also take Markdown, as `form.Markdown`. A cons
 
 Halogen pluralizes and title-cases English words alone, so a model label from a catalog needs its plural, and a plural from one its navigation label.
 
-A message with a value takes it as a placeholder:
+A counted message has a form for each of the locale's [CLDR plural categories](../../shared/catalog.md), as `low_stock.one` and `low_stock.other`. `MessageCount` replaces `:count` and picks the form that the locale's rules give the count, as the renderer does, or else its `other` form, and `MessageWith` replaces the values of a message without a count:
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
+
+`LabelCount` and `LabelWith` give the same messages as an `i18n.Label`, for a setter that shows words, which reads them in the locale of each request that shows it.
 
 ## Register every used catalog
 
@@ -104,13 +106,23 @@ Each panel that shows these labels registers the catalog with `Catalog`, beside 
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-The boot checks every declared key in English and in each of the panel's locales, and refuses messages for keys the catalog doesn't declare. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English and in each of the panel's locales, with the `other` form of a counted message, and refuses messages for keys the catalog doesn't declare, though the forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 halogen: the admin panel: the shop catalog's es messages lack "low_stock"
 ```
 
 You can translate the interface one message at a time. Supply the complete set of application labels for each language you add.
+
+#### Translate a plugin's catalog
+
+A plugin ships its catalog's English, and the application gives it another language in the panel that shows it, as Laravel keeps a package's translations in `lang/vendor/<package>/<locale>.json`. Embed that file, and pass it to `CatalogTranslations` with the plugin's catalog and the locale, as `CatalogTranslations(backup.Catalog, "vi", backupVi)`. A translation may also reword some of the catalog's English.
+
+The translations come before the catalog's own messages, in its labels, its counted messages and the plugin's own `Message` calls, in the panel's requests and the jobs that they queue, and in that panel alone. The boot counts them as the catalog's for the panel's locales, and refuses JSON that isn't an object of messages, a key that the catalog doesn't declare, and a translation of a catalog that the panel doesn't register:
+
+```text
+halogen: the admin panel: the panel's vi translations of the backup catalog name keys that it doesn't declare: "backup_now"
+```
 
 ## See also
 

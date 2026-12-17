@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/importrun"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
@@ -38,14 +39,6 @@ const importBatchCheck = 10 * time.Minute
 
 // The hidden context value holds the import, so that the listeners of its run's end have it.
 const importMarker = "halogen.import"
-
-// The run's attributes, by which "Try again" in the panel finds a failed run, checks that it is the user's, and
-// follows it again, and by which an import finds another one of the user's into the list.
-const (
-	importAttribute     = "import"
-	importRowsAttribute = "rows"
-	importListAttribute = "list"
-)
 
 // How long a start or a retry holds its list, and waits for another one's.
 const importTurn = 5 * time.Second
@@ -94,7 +87,7 @@ func (i *queuedImport) inTurn(ctx context.Context, start func(ctx context.Contex
 	list := i.uniqueKey()
 
 	return cache.Lock(names.CacheKey("halogen.imports.turn", list), importTurn).BlockRun(ctx, importTurn, func(ctx context.Context) error {
-		runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importListAttribute: list}, Limit: importListRuns})
+		runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importrun.List: list}, Limit: importListRuns})
 		if err != nil {
 			return err
 		}
@@ -170,7 +163,10 @@ func (p *panel) pruneImportedRows(ctx context.Context, imports []string) error {
 
 func startImport(req *web.Request, p *panel, run queuedImport, label string) error {
 	// A retry reads the list of a run that no worker has taken yet.
-	start := workflow.Attribute("resource", names.Stored(run.Origin.Resource)).Attribute(importListAttribute, run.uniqueKey())
+	start := workflow.Attribute("resource", names.Stored(run.Origin.Resource)).
+		Attribute(importrun.Import, run.ID).
+		Attribute(importrun.Rows, strconv.Itoa(run.Rows)).
+		Attribute(importrun.List, run.uniqueKey())
 	if run.Origin.Relation != "" {
 		start = start.Attribute("relation", names.Stored(run.Origin.Relation))
 	}
@@ -219,9 +215,9 @@ func importWorkflowName(user reflect.Type) string {
 }
 
 func (im *queuedImport) run(run *workflow.Run, jobs panelJobs) error {
-	run.SetAttribute(importAttribute, im.ID)
-	run.SetAttribute(importRowsAttribute, strconv.Itoa(im.Rows))
-	run.SetAttribute(importListAttribute, im.uniqueKey())
+	run.SetAttribute(importrun.Import, im.ID)
+	run.SetAttribute(importrun.Rows, strconv.Itoa(im.Rows))
+	run.SetAttribute(importrun.List, im.uniqueKey())
 	batches, err := run.Step("plan", func(context.Context) ([][2]int, error) { return im.batches(), nil })
 	if err != nil {
 		return err
@@ -542,11 +538,11 @@ type importRun struct {
 }
 
 func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
-	runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importAttribute: id}, Limit: 1})
+	runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importrun.Import: id}, Limit: 1})
 	if err != nil || len(runs) == 0 {
 		return importRun{}, false, err
 	}
-	rows, _ := strconv.ParseInt(runs[0].Attributes[importRowsAttribute], 10, 64)
+	rows, _ := strconv.ParseInt(runs[0].Attributes[importrun.Rows], 10, 64)
 
-	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, list: runs[0].Attributes[importListAttribute]}, true, nil
+	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, list: runs[0].Attributes[importrun.List]}, true, nil
 }

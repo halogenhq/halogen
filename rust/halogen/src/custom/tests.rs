@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -8,7 +11,7 @@ use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
-use crate::table::{TableColumn, TableFilter};
+use crate::table::{LazyStates, Table, TableColumn, TableFilter, TableSpec};
 
 #[derive(Serialize)]
 struct PickerProps {
@@ -184,6 +187,77 @@ fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
     let cell = column.cell_state(&ErasedRecord::new("posts", &Post)).unwrap();
     assert_eq!(cell.description.as_deref(), Some("Hà Nội"));
     assert_eq!(cell.tooltip, None);
+}
+
+/// Where each note was written, which a table of their own would hold.
+#[derive(Clone)]
+struct Note(i64);
+
+struct Places(Arc<AtomicUsize>);
+
+impl RelatedValue<Note> for Places {
+    type Value = Option<String>;
+
+    async fn load(&self, notes: &[&Note], _read: &crate::form::Read) -> laravel::Result<Vec<Option<String>>> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(notes
+            .iter()
+            .map(|note| (note.0 == 1).then(|| "Hà Nội".to_owned()))
+            .collect())
+    }
+
+    async fn save(
+        &self,
+        _note: &Note,
+        _value: Option<String>,
+        _save: &crate::form::Save<'_>,
+    ) -> laravel::Result<Option<crate::form::Change>> {
+        Ok(None)
+    }
+}
+
+#[tokio::test]
+async fn a_related_custom_column_loads_a_pages_values_after_the_rows_in_one_call() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let place =
+        <Picker as CustomColumn>::related::<Note, _>("place", PickerProps { zoom: 4 }, Places(Arc::clone(&calls)))
+            .label("Written in")
+            .tooltip("Where the note was written");
+    let table = TableSpec::from(Table::<Note>::new().columns((place,)));
+    let schema = serde_json::to_value(&table.to_schema().columns[0]).unwrap();
+    assert_eq!(
+        (&schema["component"], &schema["name"], &schema["props"], &schema["lazy"]),
+        (
+            &json!("MapPreview"),
+            &json!("place"),
+            &json!({ "zoom": 4 }),
+            &json!(true)
+        )
+    );
+    assert!(table.has_lazy_columns());
+    let first = Note(1);
+    let second = Note(2);
+    let records = [ErasedRecord::new("notes", &first), ErasedRecord::new("notes", &second)];
+    assert!(
+        table.computed_states(&records[0], LazyStates::Loaded).is_empty(),
+        "the rows leave the value out"
+    );
+    assert_eq!(
+        table.computed_states(&records[0], LazyStates::Inline)["place"],
+        Value::Null,
+        "rows that carry their lazy values show none"
+    );
+    let states = table.loaded_states(&records).await.expect("the values");
+    assert_eq!(
+        states.into_iter().map(Value::Object).collect::<Vec<_>>(),
+        [json!({ "place": "Hà Nội" }), json!({ "place": null })]
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "one load reads the page");
+
+    let stored = Table::<Post>::new().columns((<Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 }),));
+    let stored = TableSpec::from(stored);
+    assert!(!stored.has_lazy_columns());
+    assert!(stored.to_schema().columns[0].props.get("lazy").is_none());
 }
 
 #[test]

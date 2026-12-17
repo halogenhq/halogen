@@ -9,7 +9,7 @@
 //! files there with the plugin's configuration (T65.25).
 
 use app::admin::pages::SettingsPage;
-use app::models::{Role, Setting, User};
+use app::models::{Role, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
@@ -292,7 +292,6 @@ async fn the_palette_offers_create_for_what_each_role_may_create(app: Applicatio
 #[laravel::test]
 async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    Setting::factory().create().await?;
     let masthead = Masthead::hire().await?;
     let settings =
         json!({ "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true });
