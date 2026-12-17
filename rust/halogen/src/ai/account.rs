@@ -304,13 +304,15 @@ pub(crate) fn item<U: PanelUser>(
     }
 }
 
+type ServerConsents = Vec<(Option<Server>, AiClientServer)>;
+
 // One item for each client, the newest first, with its consents at each server, the MCP server before the API.
 fn client_items<U: PanelUser>(
     panel: &AnyPanel<U>,
     tenants: &[Membership],
     consents: &[ConnectedClient],
 ) -> Vec<AiClientItem> {
-    let mut items: Vec<(AiClientItem, Vec<(Option<Server>, AiClientServer)>)> = Vec::new();
+    let mut items: Vec<(AiClientItem, ServerConsents)> = Vec::new();
     for connected in consents {
         let client = &connected.client;
         let server = Server::of_resource(&connected.resource);

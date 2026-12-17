@@ -161,6 +161,15 @@ pub fn related_problems(
     is_simple: bool,
 ) -> Vec<String> {
     let mut problems = Vec::new();
+    for field in form.fields() {
+        if field.related_uploads().is_some() && field.related_value().is_none() {
+            problems.push(format!(
+                "{owner}'s field `{}` takes uploads, whose tokens a column would keep in the files' place: give the \
+                 uploads to a field over a related value, with `CustomField::related`",
+                field.name()
+            ));
+        }
+    }
     for fact in children.iter().filter(|fact| fact.is_one()) {
         let name = fact.name();
         let layouts: Vec<_> = form.fields().filter(|field| field.name() == name).collect();

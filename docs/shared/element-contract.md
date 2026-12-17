@@ -39,7 +39,7 @@ The choice covers the plugin as a whole. Once it has a module for the panel's re
 
 | Kind | Core type | Assigned properties |
 |---|---|---|
-| Field | `HalogenFieldElement<P, V>` | `component`, `value`, `options`, `controlId`, `describedBy`, `error`, `disabled` |
+| Field | `HalogenFieldElement<P, V>` | `component`, `value`, `options`, `upload`, `controlId`, `describedBy`, `error`, `disabled` |
 | Column | `HalogenColumnElement<P, V>` | `column`, `value`, `record` |
 | Entry | `HalogenEntryElement<P, V>` | `component`, `value` |
 | Filter | `HalogenFilterElement<P>` | `filter`, `value`, `labelId` |
@@ -53,6 +53,8 @@ The choice covers the plugin as a whole. Once it has a module for the panel's re
 A field's, a column's and an entry's `value` is `null` for a record that holds none. A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page takes `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties.
 
 A field's `options` is a `FieldOptions`, which asks the server for the field's options as a select asks for its own. `options.search(text)` resolves to a page of the options whose labels match `text`, and `options.labels(values)` to the options of the values that the field holds outside that page, each a `SelectOption` with its `value` and `label`. Both ask the field's options route, so they answer for a field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, and reject for one that doesn't. The object stays the same while the field's route and its path in the form do.
+
+A field's `upload` is a `FieldUpload`, which sends a file to the panel's upload route for the field. `upload(file, { signal, onProgress })` resolves to the token that the field's value holds in the file's place, once the route has checked the file against the field's rules, which the schema's `component.upload` gives the picker too. It answers for a field that [takes files](../rust/extending/custom-components.md#take-files), such as a plugin's media, and rejects for one that doesn't, and with the rule's message for a file that breaks one. The form's save waits for the uploads that are on their way.
 
 A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, and `undefined` while the filter is off. Its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
 
@@ -106,7 +108,7 @@ Style with the panel's tokens and the utilities the theme compiles. A shadow roo
 
 ## Testing
 
-`runElements` checks every kind as a renderer hosts it: the properties assigned, a field's label and control, its changes, its blur and the requests of its options, a filter's label, value and change, which filters the list, a layout's fields in its slots, each labelled and given its value, a widget's and a hook's data, and a page's layout event with its header's actions. `runPluginElements` checks a plugin's own elements by the same contract, gives a field `options` that find none unless the case gives its own, and fails a layout that attaches no open shadow root. Add your own checks for disconnection, repeated updates and keyboard use.
+`runElements` checks every kind as a renderer hosts it: the properties assigned, a field's label and control, its changes, its blur, the requests of its options and its `upload`, a filter's label, value and change, which filters the list, a layout's fields in its slots, each labelled and given its value, a widget's and a hook's data, and a page's layout event with its header's actions. `runPluginElements` checks a plugin's own elements by the same contract, gives a field `options` that find none and an `upload` that refuses every file unless the case gives its own, and fails a layout that attaches no open shadow root. Add your own checks for disconnection, repeated updates and keyboard use.
 
 ## See also
 

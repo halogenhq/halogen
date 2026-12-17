@@ -3271,6 +3271,10 @@
                         "props": {
                             "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
                             "tsType": "unknown"
+                        },
+                        "upload": {
+                            "$ref": "#/$defs/CustomFieldUpload",
+                            "description": "The checks of the files that the field uploads through the panel's upload route, with the `upload`\nthat the renderer hands its component. None for a field that uploads none."
                         }
                     },
                     "required": [
@@ -3280,6 +3284,34 @@
                     ]
                 }
             ]
+        },
+        "CustomFieldUpload": {
+            "description": "What a host's field takes of each file that it uploads. The value names an upload by the token that\nthe route answers, and the field's own code takes the file as the record saves.",
+            "type": "object",
+            "properties": {
+                "acceptedFileTypes": {
+                    "description": "The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that\nthe file picker offers. The server checks each upload's content against them.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "image": {
+                    "description": "Whether the files are images.",
+                    "type": "boolean"
+                },
+                "maxSize": {
+                    "description": "The largest file the field takes, in kilobytes of 1,024 bytes.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "minSize": {
+                    "description": "The smallest file the field takes, in kilobytes of 1,024 bytes.",
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
         },
         "CustomFilter": {
             "description": "A table filter whose control a component of the host's asset module renders, as `CustomField`\nis a field. The component writes the filter's value, an object of the fields of the filter's\ntyped input, which the list's query string carries as `filter[name][key]=value`.",

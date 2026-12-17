@@ -153,8 +153,10 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
+| `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save |
+| `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
-`form.Save` holds `Created`, whether the save created the record, and the context carries the user who saves. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
+`form.Save` holds `Field`, the field's name, and `Created`, whether the save created the record, and the context carries the user who saves. `save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
 
 ### Give a field, a column and an entry the value
 
@@ -177,6 +179,20 @@ The route keeps the gates of a select's options. A user whom the field isn't sho
 
 The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `Save`, with a `*web.InputError` on the field.
 
+### Take files
+
+`Uploads` on the field lets it upload files through the panel's upload route, each checked against its [`form.FileRules`](https://pkg.go.dev/halogenhq.dev/halogen/form#FileRules), as a `FileUpload`'s are: `form.NewRelatedCustomField[models.Meetup](&m.Photos, "MediaUpload", photos).Uploads(form.NewFileRules().Image().MaxSize(10240))`. The field's schema carries the rules as `upload`, and its component or custom element gets `upload`, core's `FieldUpload`. `upload(file)` sends the file and resolves to its token, which the value holds in the file's place. A save waits for the uploads that are on their way.
+
+The value's `Save` takes the file with `save.Upload(ctx, token)`, which refuses a token that the user didn't upload for this field of this form, in this session, or that expired, with a `*web.InputError` on the field. It checks the file against the rules again. `Upload.Name()` is the file's name on the user's device, and `Upload.Open(ctx)` opens it as a stream with its size and content type, never read into memory whole.
+
+The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `OnRollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
+
+### Copy and import the value
+
+A [`ReplicateAction`](../actions/built-in-actions.md#copy-a-record)'s copy goes without the value, unless it implements `form.RelatedReplicator`, as tags copy their assignments and a media collection copies its files. `Replicate` runs in the copy's save, after the copy's row and its related values.
+
+Implement `form.RelatedImporter` for a value that an [import](../resources/imports.md)'s cell can give, such as tags by their names. `Import` reads the cell, blank ones aside when the column ignores them, and the save checks and writes the value as any other. A `*web.InputError` fails the row with its messages.
+
 ### Checks at boot
 
 `Register` refuses a field that a column holds:
@@ -185,10 +201,16 @@ The value may hold an item that the save creates, such as a tag, so the search's
 a related value's field of Product is a column: give it a field of its own that no column holds, tagged db:"-"
 ```
 
-It refuses a field that the model's JSON leaves out with `json:"-"` too, and returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`. An [import](../resources/imports.md) can't write the field either, since a file's text can't give its value:
+It refuses a field that the model's JSON leaves out with `json:"-"` too, and returns each string that a `Problems` method reports, as `the reorder_below field: <problem>`. An [import](../resources/imports.md) can't write a value that doesn't implement `form.RelatedImporter`:
 
 ```text
-its import writes reorder_below, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+its import writes reorder_below, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import
+```
+
+A field that a column holds takes no uploads, since the column would keep their tokens:
+
+```text
+the manual field takes uploads, which only a related value keeps, as the column would hold their tokens: declare it with form.NewRelatedCustomField
 ```
 
 A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:
