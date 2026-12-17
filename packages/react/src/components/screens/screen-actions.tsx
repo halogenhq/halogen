@@ -1,5 +1,4 @@
-import { colorClass, isBlankText, type SavedScreen, type SavedScreenWrite, type ScreenSource } from '@halogenhq/core';
-import { changeScreen, deleteScreen, saveScreen } from '@halogenhq/core/screens';
+import { colorClass, isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { EllipsisIcon, LoaderCircleIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
@@ -30,14 +29,13 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { toast } from '@/lib/toast';
 import { toastErrors } from '@/lib/writes';
 
 const TITLE_LIMIT = 120;
 
-// A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied.
-// The owner of a saved one shares, pins, renames and deletes it. Each change reloads the page, whose sidebar lists the
-// pinned screens.
+// A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied,
+// each opening the user's own. The owner of a saved one shares, pins, renames and deletes it. Each write is a visit,
+// whose page brings the sidebar's pinned screens and the server's toast.
 export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?: ScreenSource }) {
     const t = useTranslator();
     const { assistant } = usePanel();
@@ -45,23 +43,9 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
     const [busy, setBusy] = useState(false);
     const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null);
 
-    const write = async <T,>(request: () => Promise<T>, then: (result: T) => void) => {
-        setBusy(true);
-        try {
-            then(await request());
-        } catch {
-            void toast({ status: 'danger', title: t('screens.failed') });
-        } finally {
-            setBusy(false);
-        }
-    };
-    const change = (changes: SavedScreenWrite) =>
-        saved &&
-        screensUrl &&
-        write(
-            () => changeScreen(screensUrl, saved.id, changes),
-            () => router.reload(),
-        );
+    const writing = { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: toastErrors };
+    const change = (changes: { shared?: boolean; pinned?: boolean }) =>
+        saved && router.patch(saved.url, changes, { ...writing, preserveScroll: true });
 
     return (
         <div className="flex items-center gap-2">
@@ -78,33 +62,18 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                     className={cn('h-control', colorClass('primary', 'solid'))}
                     disabled={busy}
                     aria-busy={busy || undefined}
-                    onClick={() =>
-                        void write(
-                            () => saveScreen(screensUrl, { source }),
-                            (screen) => router.visit(screen.url),
-                        )
-                    }
+                    onClick={() => router.post(screensUrl, { source: { ...source } }, writing)}
                 >
                     {t('screens.save')}
                 </Button>
             )}
             {saved && !saved.isOwn && screensUrl && (
-                // The copy is the viewer's own and private, and the server redirects to its page.
+                // The copy is the viewer's own and private.
                 <Button
                     className={cn('h-control', colorClass('primary', 'solid'))}
                     disabled={busy}
                     aria-busy={busy || undefined}
-                    onClick={() =>
-                        router.post(
-                            screensUrl,
-                            { copy: saved.id },
-                            {
-                                onStart: () => setBusy(true),
-                                onFinish: () => setBusy(false),
-                                onError: toastErrors,
-                            },
-                        )
-                    }
+                    onClick={() => router.post(screensUrl, { copy: saved.id }, writing)}
                 >
                     {t('screens.copy')}
                 </Button>
@@ -148,11 +117,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                 </DropdownMenu>
             )}
             {saved && screensUrl && dialog === 'rename' && (
-                <RenameDialog
-                    title={saved.title}
-                    onClose={() => setDialog(null)}
-                    onSubmit={(title) => changeScreen(screensUrl, saved.id, { title }).then(() => router.reload())}
-                />
+                <RenameDialog title={saved.title} url={saved.url} onClose={() => setDialog(null)} />
             )}
             {saved && screensUrl && (
                 <AlertDialog open={dialog === 'delete'} onOpenChange={(open) => !open && setDialog(null)}>
@@ -171,12 +136,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                                 variant="destructive"
                                 className="h-control"
                                 disabled={busy}
-                                onClick={() =>
-                                    void write(
-                                        () => deleteScreen(screensUrl, saved.id),
-                                        () => router.visit(screensUrl),
-                                    )
-                                }
+                                onClick={() => router.delete(saved.url, writing)}
                             >
                                 {t('actions.delete')}
                             </AlertDialogAction>
@@ -188,33 +148,27 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
     );
 }
 
-function RenameDialog({
-    title: current,
-    onClose,
-    onSubmit,
-}: {
-    title: string;
-    onClose: () => void;
-    onSubmit: (title: string) => Promise<unknown>;
-}) {
+function RenameDialog({ title: current, url, onClose }: { title: string; url: string; onClose: () => void }) {
     const t = useTranslator();
     const id = useId();
     const [open, setOpen] = useState(true);
     const [title, setTitle] = useState(current);
     const [processing, setProcessing] = useState(false);
 
-    const submit = async (event: FormEvent) => {
+    const submit = (event: FormEvent) => {
         event.preventDefault();
         if (isBlankText(title) || processing) return;
-        setProcessing(true);
-        try {
-            await onSubmit(title);
-            setOpen(false);
-        } catch {
-            void toast({ status: 'danger', title: t('screens.failed') });
-        } finally {
-            setProcessing(false);
-        }
+        router.patch(
+            url,
+            { title },
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onSuccess: () => setOpen(false),
+                onError: toastErrors,
+                onFinish: () => setProcessing(false),
+            },
+        );
     };
 
     return (

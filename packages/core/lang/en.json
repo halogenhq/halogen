@@ -1204,7 +1204,6 @@
     "screens.delete.heading": "Delete :title?",
     "screens.delete.description": "The screen is gone. The conversation that composed it stays.",
     "screens.delete.shared": "The screen is gone for you and for the team. The conversation that composed it stays.",
-    "screens.failed": "The screen could not be changed. Try again.",
     "screens.open_list": "Open the list",
     "screens.deleted": "Screen deleted",
     "screens.written_by": "Written by :name, saved :date. The figures show what you may see.",

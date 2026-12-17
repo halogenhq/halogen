@@ -66,14 +66,11 @@ const answers: Record<string, (params: Record<string, unknown>) => ScreenPartDat
     '/admin/screens/s1/2': (params) => ({ type: 'table', table: table(params) }),
 };
 
-const request = vi.fn(
-    async ({ url, method, params }: { url: string; method: string; params: Record<string, unknown> }) => {
-        if (method !== 'get') return { data: JSON.stringify(saved) };
-        const answer = answers[url];
-        if (!answer) throw new Error(`No answer for ${url}`);
-        return { data: JSON.stringify(answer(params ?? {})) };
-    },
-);
+const request = vi.fn(async ({ url, params }: { url: string; method: string; params: Record<string, unknown> }) => {
+    const answer = answers[url];
+    if (!answer) throw new Error(`No answer for ${url}`);
+    return { data: JSON.stringify(answer(params ?? {})) };
+});
 
 const view: View = {
     title: 'Review desk',
@@ -202,29 +199,23 @@ describe('a screen', () => {
 });
 
 describe("a screen's page", () => {
-    it('saves a screen of a conversation by its call, and opens the saved one', async () => {
-        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    it('saves a screen of a conversation by its call, as a visit that opens the saved one', () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(<ScreenActions source={{ conversationId: 'c1', toolCallId: 't1' }} />);
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        await waitFor(() => expect(visit).toHaveBeenCalledWith('/admin/screens/s1'));
-        expect(request.mock.lastCall?.[0]).toMatchObject({
-            method: 'post',
-            url: '/admin/screens',
-            data: { source: { conversationId: 'c1', toolCallId: 't1' } },
-        });
+        expect(post).toHaveBeenCalledWith(
+            '/admin/screens',
+            { source: { conversationId: 'c1', toolCallId: 't1' } },
+            expect.anything(),
+        );
     });
 
     it("gives its owner the share, the pin, the title and the delete, and another user's a copy of it", async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         const { unmount } = render(<ScreenActions saved={saved} />);
         fireEvent.click(screen.getByRole('button', { name: 'More' }));
         fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Pin to the sidebar' }));
-        await waitFor(() => expect(reload).toHaveBeenCalled());
-        expect(request.mock.lastCall?.[0]).toMatchObject({
-            method: 'patch',
-            url: '/admin/screens/s1',
-            data: { pinned: true },
-        });
+        expect(patch).toHaveBeenCalledWith('/admin/screens/s1', { pinned: true }, expect.anything());
         unmount();
 
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
@@ -257,27 +248,30 @@ describe("another user's screen", () => {
 
 describe('a screen in a conversation', () => {
     it('opens as a page and saves by its call', async () => {
+        const post = vi
+            .spyOn(router, 'post')
+            .mockImplementation((_url, _data, options) => void options?.onSuccess?.({} as never));
         render(<ScreenOutput view={{ ...view, parts: [view.parts[3]] }} conversation="c1" toolCall="t1" />);
         expect(screen.getByRole('link', { name: 'Open as a page' }).getAttribute('href')).toBe('/admin/screens/s1');
         expect(screen.queryByRole('button', { name: /Replace/ })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         expect(await screen.findByRole('button', { name: 'Screen saved' })).toBeTruthy();
-        expect(request.mock.lastCall?.[0]).toMatchObject({
-            method: 'post',
-            data: { source: { conversationId: 'c1', toolCallId: 't1' } },
-        });
+        expect(post).toHaveBeenCalledWith(
+            '/admin/screens',
+            { source: { conversationId: 'c1', toolCallId: 't1' } },
+            expect.anything(),
+        );
     });
 
-    it("replaces the parts of the user's screen whose page shows", async () => {
-        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+    it("replaces the parts of the user's screen whose page shows", () => {
+        const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
         onPage('Halogen/Screens/Show', { saved, view });
         render(<ScreenOutput view={{ ...view, parts: [view.parts[3]] }} conversation="c1" toolCall="t2" />);
         fireEvent.click(screen.getByRole('button', { name: 'Replace Review desk' }));
-        await waitFor(() => expect(reload).toHaveBeenCalledWith({ only: ['saved', 'view'] }));
-        expect(request.mock.lastCall?.[0]).toMatchObject({
-            method: 'patch',
-            url: '/admin/screens/s1',
-            data: { source: { conversationId: 'c1', toolCallId: 't2' } },
-        });
+        expect(patch).toHaveBeenCalledWith(
+            '/admin/screens/s1',
+            { source: { conversationId: 'c1', toolCallId: 't2' } },
+            expect.objectContaining({ preserveScroll: true }),
+        );
     });
 });
