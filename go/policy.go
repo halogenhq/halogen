@@ -24,9 +24,9 @@ type User interface {
 
 // View lets the users who see the queued work open its pages.
 func View[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
+	return func(ctx context.Context, user *U) error {
 		if !(*user).CanViewOperations() {
-			return auth.Deny("You can't see the application's queued work.")
+			return auth.Deny(catalog.Message(ctx, textDeniedView))
 		}
 
 		return nil
@@ -35,9 +35,9 @@ func View[U User]() auth.Ability[U] {
 
 // Manage lets the users who change the queued work change it.
 func Manage[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
+	return func(ctx context.Context, user *U) error {
 		if !(*user).CanManageOperations() {
-			return auth.Deny("You can't change the application's queued work.")
+			return auth.Deny(catalog.Message(ctx, textDeniedManage))
 		}
 
 		return nil

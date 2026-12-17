@@ -33,10 +33,10 @@ type Plugin[U User] struct {
 	schedule *monitor.Package
 }
 
-// New returns the plugin with a card for each connection's own queue and no
-// Schedule page.
+// New returns the plugin with a card for the default connection's own queue
+// and no Schedule page.
 func New[U User]() *Plugin[U] {
-	return &Plugin[U]{group: i18n.LabelOf("Operations")}
+	return &Plugin[U]{group: catalog.Label(textOperations)}
 }
 
 // Cluster files the pages in the application's cluster, under its path and in
@@ -55,7 +55,7 @@ func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
 	return p
 }
 
-// Queues counts the jobs of queues too, beside each connection's own:
+// Queues counts the jobs of queues too, beside the default connection's own:
 //
 //	Queues(operations.Queue{Connection: "redis", Name: "mail"})
 func (p *Plugin[U]) Queues(queues ...Queue) *Plugin[U] {
@@ -114,5 +114,5 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		batches.NavigationGroup(p.group)
 		runs.NavigationGroup(p.group)
 	}
-	panel.Resources(jobs, batches, runs)
+	panel.Catalog(catalog).Resources(jobs, batches, runs)
 }

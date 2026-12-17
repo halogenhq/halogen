@@ -29,32 +29,51 @@ const (
 	BatchStateCancelled BatchState = "cancelled"
 )
 
-var (
-	batchStateLabels = []schema.ValueLabel{
-		table.ValueLabel(BatchStateRunning, "Running"),
-		table.ValueLabel(BatchStateFinished, "Finished"),
-		table.ValueLabel(BatchStateFailing, "Failing"),
-		table.ValueLabel(BatchStateCancelled, "Cancelled"),
+func batchStateLabels() []schema.ValueLabel {
+	return []schema.ValueLabel{
+		table.ValueLabel(BatchStateRunning, word(textBatchesRunning)),
+		table.ValueLabel(BatchStateFinished, word(textBatchesFinished)),
+		table.ValueLabel(BatchStateFailing, word(textBatchesFailing)),
+		table.ValueLabel(BatchStateCancelled, word(textBatchesCancelled)),
 	}
-	batchStateColors = []schema.ValueColor{
-		table.ValueColor(BatchStateRunning, schema.ColorInfo),
-		table.ValueColor(BatchStateFinished, schema.ColorSuccess),
-		table.ValueColor(BatchStateFailing, schema.ColorDanger),
-		table.ValueColor(BatchStateCancelled, schema.ColorGray),
-	}
-)
+}
+
+var batchStateColors = []schema.ValueColor{
+	table.ValueColor(BatchStateRunning, schema.ColorInfo),
+	table.ValueColor(BatchStateFinished, schema.ColorSuccess),
+	table.ValueColor(BatchStateFailing, schema.ColorDanger),
+	table.ValueColor(BatchStateCancelled, schema.ColorGray),
+}
 
 // Batch is a batch of queued jobs, as it was read.
 type Batch struct {
 	ID    string     `json:"id"`
-	Name  string     `json:"name"`
+	Name  *string    `json:"name"`
 	State BatchState `json:"state"`
-	// Progress is the percentage of the jobs that succeeded or were skipped.
+	// Progress is the percentage of the jobs that succeeded or were skipped,
+	// as Laravel computes it.
 	Progress   int        `json:"progress"`
 	TotalJobs  int        `json:"total_jobs"`
 	FailedJobs int        `json:"failed_jobs"`
 	CreatedAt  time.Time  `json:"created_at"`
 	FinishedAt *time.Time `json:"finished_at"`
+}
+
+func batchOf(found *queue.Batch) Batch {
+	batch := Batch{
+		ID: string(found.ID), Name: textOf(found.Name), State: BatchStateRunning, Progress: found.Progress(),
+		TotalJobs: found.TotalJobs, FailedJobs: found.FailedJobs, CreatedAt: found.CreatedAt, FinishedAt: found.FinishedAt,
+	}
+	switch {
+	case found.Cancelled():
+		batch.State = BatchStateCancelled
+	case found.Finished():
+		batch.State = BatchStateFinished
+	case found.FailedJobs > 0:
+		batch.State = BatchStateFailing
+	}
+
+	return batch
 }
 
 type batchRecord struct {
@@ -68,27 +87,17 @@ type batchRecord struct {
 	FinishedAt  *time.Time
 }
 
+// A listed batch, read from its row, as FindBatch reads one.
 func (r batchRecord) batch() Batch {
-	batch := Batch{
-		ID: r.ID, Name: "Unnamed", State: BatchStateRunning, TotalJobs: r.TotalJobs, FailedJobs: r.FailedJobs,
-		CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
-	}
-	if r.Name != nil && *r.Name != "" {
-		batch.Name = *r.Name
-	}
-	if r.TotalJobs > 0 {
-		batch.Progress = (r.TotalJobs - r.PendingJobs) * 100 / r.TotalJobs
-	}
-	switch {
-	case r.CancelledAt != nil:
-		batch.State = BatchStateCancelled
-	case r.FinishedAt != nil:
-		batch.State = BatchStateFinished
-	case r.FailedJobs > 0:
-		batch.State = BatchStateFailing
+	var name string
+	if r.Name != nil {
+		name = *r.Name
 	}
 
-	return batch
+	return batchOf(&queue.Batch{
+		ID: queue.BatchID(r.ID), Name: name, TotalJobs: r.TotalJobs, PendingJobs: r.PendingJobs, FailedJobs: r.FailedJobs,
+		CreatedAt: r.CreatedAt, CancelledAt: r.CancelledAt, FinishedAt: r.FinishedAt,
+	})
 }
 
 // Batches lists and reads the batches of queued jobs, newest first.
@@ -136,13 +145,21 @@ func (Batches[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *U) 
 
 // Find returns the batch whose ID is key, or nil.
 func (Batches[U]) Find(ctx context.Context, key string, _ *U) (*Batch, error) {
-	ctx, rows := batches(ctx)
-	records, err := rows.Where("id", "=", key).Limit(1).Get[batchRecord](ctx)
-	if err != nil || len(records) == 0 {
+	found, ok, err := queue.FindBatch(ctx, queue.BatchID(key))
+	if err != nil || !ok {
 		return nil, err
 	}
 
-	return new(records[0].batch()), nil
+	return new(batchOf(found)), nil
+}
+
+// Exists reports whether a batch's ID is key. Whoever may list the batches
+// finds every one, so one that Find doesn't give is pruned.
+func (Batches[U]) Exists(ctx context.Context, key string) (bool, error) {
+	ctx, rows := batches(ctx)
+	count, err := rows.Where("id", "=", key).Count(ctx)
+
+	return count > 0, err
 }
 
 // CancelBatch cancels a batch: its jobs that haven't run are skipped.
@@ -150,12 +167,12 @@ type CancelBatch[U User] struct{}
 
 // Definition labels the action.
 func (CancelBatch[U]) Definition(d *action.Definition[Batch, struct{}]) *action.Definition[Batch, struct{}] {
-	return d.Label("Cancel").
+	return d.Label(catalog.Label(textActionsCancel)).
 		Icon(schema.IconBan).
 		Color(schema.ColorDanger).
 		Destructive().
 		RequiresConfirmation().
-		ModalDescription("The jobs that haven't run are skipped. Those already running finish.").
+		ModalDescription(catalog.Label(textBatchesCancelDescription)).
 		VisibleFunc(func(b *Batch) bool { return b.State == BatchStateRunning || b.State == BatchStateFailing })
 }
 
@@ -171,7 +188,7 @@ func (CancelBatch[U]) Handle(ctx context.Context, batch *Batch, _ *U, _ struct{}
 	}
 	batch.State = BatchStateCancelled
 
-	return action.Success("The batch is cancelled."), nil
+	return action.Success(catalog.Message(ctx, textBatchesCancelDone)), nil
 }
 
 // RetryBatch queues a batch's failed jobs again.
@@ -179,10 +196,10 @@ type RetryBatch[U User] struct{}
 
 // Definition labels the action.
 func (RetryBatch[U]) Definition(d *action.Definition[Batch, struct{}]) *action.Definition[Batch, struct{}] {
-	return d.Label("Retry failed jobs").
+	return d.Label(catalog.Label(textBatchesRetryLabel)).
 		Icon(schema.IconRotateCcw).
 		RequiresConfirmation().
-		ModalDescription("Each job that failed for good runs again, with all its tries.").
+		ModalDescription(catalog.Label(textBatchesRetryDescription)).
 		VisibleFunc(func(b *Batch) bool { return b.FailedJobs > 0 && b.State != BatchStateCancelled })
 }
 
@@ -197,13 +214,13 @@ func (RetryBatch[U]) Handle(ctx context.Context, batch *Batch, _ *U, _ struct{})
 	if err != nil {
 		slog.ErrorContext(ctx, "operations: a batch's failed jobs weren't all queued again", "batch", batch.ID, "queued", retried, "error", err)
 
-		return action.Danger("The failed jobs weren't all queued again. The log has the error."), nil
+		return action.Danger(catalog.Message(ctx, textBatchesRetryRefused)), nil
 	}
 	if retried == 0 {
-		return action.Danger("No failed job of the batch is kept."), nil
+		return action.Danger(catalog.Message(ctx, textBatchesRetryNone)), nil
 	}
 
-	return action.Success("The batch's failed jobs are queued again."), nil
+	return action.Success(catalog.Message(ctx, textBatchesRetryDone)), nil
 }
 
 func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
@@ -212,36 +229,42 @@ func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
 
 	return halogen.NewStoreResource(Batches[U]{}, func(b *Batch) *string { return &b.ID }).
 		Policy(policy[Batch, U]()).
+		ModelLabel(catalog.Label(textBatchesModel)).
+		PluralModelLabel(catalog.Label(textBatchesModels)).
+		NavigationLabel(catalog.Label(textBatchesNavigation)).
 		NavigationIcon(schema.IconBoxes).
 		NavigationSort(3).
-		RecordTitleAttribute(func(b *Batch) *string { return &b.Name }).
+		RecordTitleAttribute(func(b *Batch) **string { return &b.Name }).
 		WithoutCreatePage().
 		WithoutEditPage().
 		Form(func(*Batch) *form.Form { return form.New() }).
 		Table(func(b *Batch) *table.Table {
 			return table.New(
-				table.NewTextColumn(&b.Name).Searchable(),
-				table.NewTextColumn(&b.State).Badge().Labels(batchStateLabels...).Colors(batchStateColors...),
-				table.NewTextColumn(&b.Progress).Suffix("%"),
-				table.NewTextColumn(&b.TotalJobs).Label("Jobs"),
-				table.NewTextColumn(&b.FailedJobs).Label("Failed"),
-				table.NewTextColumn(&b.CreatedAt).Label("Dispatched").Since().Sortable(),
+				table.NewTextColumn(&b.Name).Label(catalog.Label(textBatchesName)).Placeholder(catalog.Label(textBatchesUnnamed)).Searchable(),
+				table.NewTextColumn(&b.State).Label(catalog.Label(textBatchesState)).Badge().
+					Labels(batchStateLabels()...).Colors(batchStateColors...),
+				table.NewTextColumn(&b.Progress).Label(catalog.Label(textBatchesProgress)).Suffix(catalog.Label(textUnitsPercent)),
+				table.NewTextColumn(&b.TotalJobs).Label(catalog.Label(textBatchesJobs)),
+				table.NewTextColumn(&b.FailedJobs).Label(catalog.Label(textBatchesFailed)),
+				table.NewTextColumn(&b.CreatedAt).Label(catalog.Label(textBatchesDispatched)).Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&b.CreatedAt, table.SortDirectionDesc).
 				Poll(10*time.Second).
-				EmptyStateHeading("No batches").
+				EmptyStateHeading(catalog.Label(textBatchesEmptyHeading)).
 				EmptyStateIcon(schema.IconBoxes).
 				Paginated(25, 50, 100)
 		}).
 		Infolist(func(b *Batch) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&b.Name),
-				entries.NewTextEntry(&b.State).Badge().Labels(batchStateLabels...).Colors(batchStateColors...),
-				entries.NewTextEntry(&b.Progress).Suffix("%"),
-				entries.NewTextEntry(&b.TotalJobs).Label("Jobs"),
-				entries.NewTextEntry(&b.FailedJobs).Label("Failed"),
-				entries.NewTextEntry(&b.CreatedAt).Label("Dispatched").DateTime(),
-				entries.NewTextEntry(&b.FinishedAt).Label("Finished").DateTime().Placeholder("Not yet"),
+				entries.NewTextEntry(&b.Name).Label(catalog.Label(textBatchesName)).Placeholder(catalog.Label(textBatchesUnnamed)),
+				entries.NewTextEntry(&b.State).Label(catalog.Label(textBatchesState)).Badge().
+					Labels(batchStateLabels()...).Colors(batchStateColors...),
+				entries.NewTextEntry(&b.Progress).Label(catalog.Label(textBatchesProgress)).Suffix(catalog.Label(textUnitsPercent)),
+				entries.NewTextEntry(&b.TotalJobs).Label(catalog.Label(textBatchesJobs)),
+				entries.NewTextEntry(&b.FailedJobs).Label(catalog.Label(textBatchesFailed)),
+				entries.NewTextEntry(&b.CreatedAt).Label(catalog.Label(textBatchesDispatched)).DateTime(),
+				entries.NewTextEntry(&b.FinishedAt).Label(catalog.Label(textBatchesFinishedAt)).DateTime().
+					Placeholder(catalog.Label(textPlaceholdersNotYet)),
 			)
 		}).
 		RecordActions(action.NewViewAction(), retry(), cancel()).

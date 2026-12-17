@@ -3,6 +3,7 @@ use std::str::FromStr;
 use halogen::action::{Actions, BulkActions, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::Form;
+use halogen::i18n::Catalog;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Color, HasColor, HasOptions, Icon};
@@ -12,7 +13,7 @@ use laravel::queue::{self, BatchId};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::{OperationsPolicy, OperationsUser, Placement};
+use crate::{OperationsPolicy, OperationsText, OperationsUser, Placement};
 
 /// How far a batch has come.
 #[derive(
@@ -20,15 +21,30 @@ use crate::{OperationsPolicy, OperationsUser, Placement};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum BatchState {
+    #[label(OperationsText::BatchesRunning)]
     #[color(Info)]
     Running,
+    #[label(OperationsText::BatchesFinished)]
     #[color(Success)]
     Finished,
     /// A job that failed for good keeps a batch open until a retry of it succeeds.
+    #[label(OperationsText::BatchesFailing)]
     #[color(Danger)]
     Failing,
+    #[label(OperationsText::BatchesCancelled)]
     #[color(Gray)]
     Cancelled,
+}
+
+impl BatchState {
+    fn of(cancelled: bool, finished: bool, failed_jobs: u64) -> Self {
+        match (cancelled, finished, failed_jobs) {
+            (true, ..) => Self::Cancelled,
+            (_, true, _) => Self::Finished,
+            (_, _, 1..) => Self::Failing,
+            _ => Self::Running,
+        }
+    }
 }
 
 /// A batch of queued jobs, as it was read.
@@ -36,16 +52,34 @@ pub enum BatchState {
 pub struct Batch {
     #[row(key)]
     pub id: String,
-    pub name: String,
+    pub name: Option<String>,
     pub state: BatchState,
-    /// The percentage of the jobs that succeeded or were skipped.
-    pub progress: i64,
-    pub total_jobs: i64,
-    pub failed_jobs: i64,
+    /// The percentage of the jobs that succeeded or were skipped, as laravel-rust rounds it.
+    pub progress: u8,
+    pub total_jobs: u64,
+    pub failed_jobs: u64,
     pub created_at: Timestamp,
     pub finished_at: Option<Timestamp>,
     /// The command that queues the batch's failed jobs again, or none when it has none.
     pub retry: Option<String>,
+}
+
+impl Batch {
+    fn new(found: &queue::Batch) -> Self {
+        let state = BatchState::of(found.is_cancelled(), found.is_finished(), found.failed_jobs());
+        Self {
+            id: found.id().to_string(),
+            name: found.name().map(str::to_owned),
+            state,
+            progress: found.progress(),
+            total_jobs: found.total_jobs(),
+            failed_jobs: found.failed_jobs(),
+            created_at: found.created_at(),
+            finished_at: found.finished_at(),
+            retry: (found.has_failures() && state != BatchState::Cancelled)
+                .then(|| format!("queue:retry-batch {}", found.id())),
+        }
+    }
 }
 
 #[derive(FromRow)]
@@ -60,35 +94,30 @@ struct Record {
     finished_at: Option<Timestamp>,
 }
 
-impl From<Record> for Batch {
-    fn from(record: Record) -> Self {
-        let state = match &record {
-            Record {
-                cancelled_at: Some(_), ..
-            } => BatchState::Cancelled,
-            Record {
-                finished_at: Some(_), ..
-            } => BatchState::Finished,
-            Record { failed_jobs: 1.., .. } => BatchState::Failing,
-            _ => BatchState::Running,
-        };
-        let done = record.total_jobs - record.pending_jobs;
-        Self {
-            progress: if record.total_jobs > 0 {
-                done * 100 / record.total_jobs
-            } else {
-                0
+// A listed batch, read from its row: laravel-rust reads one batch at a time, with `find_batch`, whose progress the
+// list rounds alike.
+impl TryFrom<Record> for Batch {
+    type Error = laravel::Error;
+
+    fn try_from(record: Record) -> laravel::Result<Self> {
+        let total = u64::try_from(record.total_jobs)?;
+        let failed = u64::try_from(record.failed_jobs)?;
+        let processed = total.saturating_sub(u64::try_from(record.pending_jobs)?);
+        let state = BatchState::of(record.cancelled_at.is_some(), record.finished_at.is_some(), failed);
+        Ok(Self {
+            progress: match total {
+                0 => 0,
+                total => u8::try_from((processed * 100 + total / 2) / total)?,
             },
-            retry: (record.failed_jobs > 0 && state != BatchState::Cancelled)
-                .then(|| format!("queue:retry-batch {}", record.id)),
-            name: record.name.unwrap_or_else(|| "Unnamed".to_owned()),
+            retry: (failed > 0 && state != BatchState::Cancelled).then(|| format!("queue:retry-batch {}", record.id)),
             id: record.id,
+            name: record.name,
             state,
-            total_jobs: record.total_jobs,
-            failed_jobs: record.failed_jobs,
+            total_jobs: total,
+            failed_jobs: failed,
             created_at: record.created_at,
             finished_at: record.finished_at,
-        }
+        })
     }
 }
 
@@ -124,18 +153,28 @@ impl<U: OperationsUser> TableSource<U> for Batches {
         });
         let records: Vec<Record> = batches.offset(query.offset()).limit(query.per_page).get().await?;
         Ok(SourcePage {
-            rows: records.into_iter().map(Batch::from).collect(),
+            rows: records
+                .into_iter()
+                .map(Batch::try_from)
+                .collect::<laravel::Result<_>>()?,
             total: Some(total),
         })
     }
 }
 
 impl<U: OperationsUser> RecordStore<U> for Batches {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find];
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Exists];
 
     async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<Batch>> {
-        let record: Option<Record> = batches()?.filter(col("id").eq(key)).first().await?;
-        Ok(record.map(Batch::from))
+        let Ok(id) = BatchId::from_str(key) else {
+            return Ok(None);
+        };
+        Ok(queue::find_batch(id).await?.as_ref().map(Batch::new))
+    }
+
+    // Whoever may list the batches finds every one, so one that `find` doesn't give is pruned.
+    async fn exists(&self, key: &str) -> laravel::Result<bool> {
+        Ok(batches()?.filter(col("id").eq(key)).count().await? > 0)
     }
 }
 
@@ -143,6 +182,9 @@ impl<U: OperationsUser> RecordStore<U> for Batches {
     store = Batches,
     policy = OperationsPolicy,
     configuration = Placement,
+    model_label = OperationsText::BatchesModel,
+    plural_model_label = OperationsText::BatchesModels,
+    navigation_label = OperationsText::BatchesNavigation,
     record_title_attribute = Batch::name,
     navigation_icon = Icon::Boxes,
     navigation_sort = 3,
@@ -157,45 +199,59 @@ impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
     fn table(table: Table<Batch>) -> Table<Batch> {
         table
             .columns((
-                TextColumn::new(Batch::name).searchable(),
+                TextColumn::new(Batch::name)
+                    .label(OperationsText::BatchesName)
+                    .placeholder(OperationsText::BatchesUnnamed)
+                    .searchable(),
                 TextColumn::new(Batch::state)
+                    .label(OperationsText::BatchesState)
                     .badge()
                     .labels(BatchState::options())
                     .colors(BatchState::colors()),
-                TextColumn::new(Batch::progress).suffix("%"),
-                TextColumn::new(Batch::total_jobs).label("Jobs"),
-                TextColumn::new(Batch::failed_jobs).label("Failed"),
+                TextColumn::new(Batch::progress)
+                    .label(OperationsText::BatchesProgress)
+                    .suffix(OperationsText::UnitsPercent),
+                TextColumn::new(Batch::total_jobs).label(OperationsText::BatchesJobs),
+                TextColumn::new(Batch::failed_jobs).label(OperationsText::BatchesFailed),
                 TextColumn::new(Batch::created_at)
-                    .label("Dispatched")
+                    .label(OperationsText::BatchesDispatched)
                     .since()
+                    .date_time_tooltip()
                     .sortable(),
             ))
             .default_sort(Batch::created_at, SortDirection::Desc)
             .poll(10.seconds())
-            .empty_state_heading("No batches")
+            .empty_state_heading(OperationsText::BatchesEmptyHeading)
             .empty_state_icon(Icon::Boxes)
             .paginated([25, 50, 100])
     }
 
     fn infolist(infolist: Infolist<Batch>) -> Infolist<Batch> {
         infolist.components((
-            TextEntry::new(Batch::name),
+            TextEntry::new(Batch::name)
+                .label(OperationsText::BatchesName)
+                .placeholder(OperationsText::BatchesUnnamed),
             TextEntry::new(Batch::state)
+                .label(OperationsText::BatchesState)
                 .badge()
                 .labels(BatchState::options())
                 .colors(BatchState::colors()),
-            TextEntry::new(Batch::progress).suffix("%"),
-            TextEntry::new(Batch::total_jobs).label("Jobs"),
-            TextEntry::new(Batch::failed_jobs).label("Failed"),
-            TextEntry::new(Batch::created_at).label("Dispatched").date_time(),
+            TextEntry::new(Batch::progress)
+                .label(OperationsText::BatchesProgress)
+                .suffix(OperationsText::UnitsPercent),
+            TextEntry::new(Batch::total_jobs).label(OperationsText::BatchesJobs),
+            TextEntry::new(Batch::failed_jobs).label(OperationsText::BatchesFailed),
+            TextEntry::new(Batch::created_at)
+                .label(OperationsText::BatchesDispatched)
+                .date_time(),
             TextEntry::new(Batch::finished_at)
-                .label("Finished")
+                .label(OperationsText::BatchesFinishedAt)
                 .date_time()
-                .placeholder("Not yet"),
+                .placeholder(OperationsText::PlaceholdersNotYet),
             TextEntry::new(Batch::retry)
-                .label("Queue its failed jobs again with")
+                .label(OperationsText::BatchesCommand)
                 .copyable()
-                .placeholder("No job failed"),
+                .placeholder(OperationsText::BatchesNoFailure),
         ))
     }
 
@@ -221,12 +277,12 @@ impl<U: OperationsUser> Action<BatchResource<U>> for CancelBatch {
 
     fn definition(definition: ActionDefinition<Batch, ()>) -> ActionDefinition<Batch, ()> {
         definition
-            .label("Cancel")
+            .label(OperationsText::ActionsCancel)
             .icon(Icon::Ban)
             .color(Color::Danger)
             .destructive()
             .requires_confirmation()
-            .modal_description("The jobs that haven't run are skipped. Those already running finish.")
+            .modal_description(OperationsText::BatchesCancelDescription)
             .visible_with(|batch| matches!(batch.state, BatchState::Running | BatchState::Failing))
     }
 
@@ -237,7 +293,7 @@ impl<U: OperationsUser> Action<BatchResource<U>> for CancelBatch {
     async fn handle(batch: &mut Batch, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         queue::cancel_batch(BatchId::from_str(&batch.id)?).await?;
         batch.state = BatchState::Cancelled;
-        Ok(ActionResult::success("The batch is cancelled."))
+        Ok(ActionResult::success(OperationsText::BatchesCancelDone.message()))
     }
 }
 
@@ -247,7 +303,7 @@ mod tests {
 
     fn batch(pending_jobs: i64, failed_jobs: i64, cancelled: bool, finished: bool) -> Batch {
         let now = Timestamp::UNIX_EPOCH;
-        Batch::from(Record {
+        Batch::try_from(Record {
             id: "a".to_owned(),
             name: None,
             total_jobs: 8,
@@ -257,14 +313,15 @@ mod tests {
             cancelled_at: cancelled.then_some(now),
             finished_at: finished.then_some(now),
         })
+        .expect("a batch")
     }
 
     #[test]
-    fn a_batch_tells_its_state_its_progress_and_its_retry() {
-        let running = batch(6, 0, false, false);
+    fn a_listed_batch_tells_its_state_its_progress_and_its_retry() {
+        let running = batch(5, 0, false, false);
         assert_eq!(
-            (running.name.as_str(), running.state, running.progress, running.retry),
-            ("Unnamed", BatchState::Running, 25, None)
+            (running.state, running.progress, running.retry),
+            (BatchState::Running, 38, None)
         );
         let failing = batch(2, 2, false, false);
         assert_eq!(failing.state, BatchState::Failing);

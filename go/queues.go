@@ -2,15 +2,13 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
-	"strings"
+	"strconv"
 	"time"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
-	"go.laravel.com/date"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
@@ -19,7 +17,7 @@ import (
 )
 
 func queuesPage[U User](queues []Queue) *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}]("Queues", View[U]).
+	return halogen.NewPage[struct{}](catalog.Label(textQueuesTitle), View[U]).
 		AccessAbility("OperationsPolicy::view_any").
 		Slug("queues").
 		NavigationIcon(schema.IconLayers).
@@ -30,46 +28,48 @@ func queuesPage[U User](queues []Queue) *halogen.Page[struct{}, U] {
 // Queue is one of a connection's queues.
 type Queue struct{ Connection, Name string }
 
-// QueueSizes shows a card for each connection's own queue and for each that
-// the plugin's Queues names.
+// QueueSizes shows a card for the default connection's own queue and for each
+// that the plugin's Queues names.
 type QueueSizes[U User] struct{ queues []Queue }
 
 // Content returns the cards.
 func (w QueueSizes[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) (*widgets.StatsOverview, error) {
+	connections := config.From(ctx).Queue
 	var cards []*widgets.Stat
-	for _, watched := range watchedQueues(config.From(ctx).Queue.Connections, w.queues) {
-		label := watched.Name + " on " + watched.Connection
+	for _, watched := range watchedQueues(connections, w.queues) {
+		label := catalog.MessageWith(ctx, textQueuesLabel, map[string]string{"queue": watched.Name, "connection": watched.Connection})
 		sizes, counted, err := queue.From(ctx).Sizes(ctx, watched.Connection, watched.Name)
 		switch {
 		case err != nil:
 			// One connection that doesn't answer leaves the others' cards.
-			slog.ErrorContext(ctx, "operations: a queue can't be read", "connection", watched.Connection, "queue", watched.Name, "error", err)
-			cards = append(cards, widgets.NewStat(label, "No answer").
-				Description("The connection can't be read. The log has the error.").
+			if err := reportOnce(ctx, watched, err); err != nil {
+				return nil, err
+			}
+			cards = append(cards, widgets.NewStat(label, catalog.Message(ctx, textQueuesNoAnswer)).
+				Description(catalog.Label(textQueuesNoAnswerDescription)).
 				Icon(schema.IconCircleX).
 				Color(schema.ColorDanger))
 		case !counted:
-			cards = append(cards, widgets.NewStat(label, "Not counted").Description("The connection's driver counts no jobs."))
+			cards = append(cards, widgets.NewStat(label, catalog.Message(ctx, textQueuesNotCounted)).
+				Description(catalog.Label(textQueuesNotCountedDescription)))
 		default:
-			cards = append(cards, queueCard(label, sizes, date.Now(ctx)))
+			cards = append(cards, queueCard(ctx, label, sizes, connections.Connections[watched.Connection].Driver == "sqs"))
 		}
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState("No queue keeps its jobs").
-			Description("Each connection runs a job as it's dispatched, or discards it.").
+		widgets.NewEmptyState(catalog.Label(textQueuesEmptyHeading)).
+			Description(catalog.Label(textQueuesEmptyDescription)).
 			Icon(schema.IconLayers),
 	), nil
 }
 
-// Each connection that keeps jobs with its own queue, then the named queues
-// that aren't one of those.
-func watchedQueues(connections map[string]config.QueueConnection, named []Queue) []Queue {
+// The default connection's own queue when it keeps jobs, then the named
+// queues that aren't it.
+func watchedQueues(connections config.Queue, named []Queue) []Queue {
 	var watched []Queue
-	for _, name := range slices.Sorted(maps.Keys(connections)) {
-		if connection := connections[name]; connection.Driver != "sync" && connection.Driver != "discard" {
-			watched = append(watched, Queue{Connection: name, Name: connection.Queue})
-		}
+	if own, ok := connections.Connections[connections.Default]; ok && own.Driver != "sync" && own.Driver != "discard" {
+		watched = append(watched, Queue{Connection: connections.Default, Name: own.Queue})
 	}
 	for _, queue := range named {
 		if !slices.Contains(watched, queue) {
@@ -80,26 +80,24 @@ func watchedQueues(connections map[string]config.QueueConnection, named []Queue)
 	return watched
 }
 
-func queueCard(label string, sizes queue.Sizes, now time.Time) *widgets.Stat {
-	parts := []string{fmt.Sprintf("%d delayed", sizes.Delayed), fmt.Sprintf("%d running", sizes.Reserved)}
-	if !sizes.OldestPending.IsZero() {
-		parts = append(parts, "oldest waits "+age(now.Sub(sizes.OldestPending)))
+// Each tab polls the page, so a connection that stays down is reported once
+// an hour, not on every poll.
+func reportOnce(ctx context.Context, watched Queue, failure error) error {
+	first, err := cache.Add(ctx, "halogen-operations.unread."+watched.Connection+"."+watched.Name, true, time.Hour)
+	if first {
+		slog.ErrorContext(ctx, "operations: a queue can't be read", "connection", watched.Connection, "queue", watched.Name, "error", failure)
 	}
 
-	return widgets.NewStat(label, sizes.Pending).
-		Description(strings.Join(parts, ", ")).
-		Icon(schema.IconLayers)
+	return err
 }
 
-func age(waited time.Duration) string {
-	switch {
-	case waited < time.Minute:
-		return fmt.Sprintf("%d s", int(max(waited, 0).Seconds()))
-	case waited < time.Hour:
-		return fmt.Sprintf("%d min", int(waited.Minutes()))
-	case waited < 24*time.Hour:
-		return fmt.Sprintf("%d h", int(waited.Hours()))
-	default:
-		return fmt.Sprintf("%d d", int(waited.Hours()/24))
+// SQS counts its messages approximately.
+func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate bool) *widgets.Stat {
+	counts := map[string]string{"delayed": strconv.FormatInt(sizes.Delayed, 10), "running": strconv.FormatInt(sizes.Reserved, 10)}
+	description := catalog.MessageWith(ctx, textQueuesSizes, counts)
+	if approximate {
+		description = catalog.MessageWith(ctx, textQueuesEstimated, counts)
 	}
+
+	return widgets.NewStat(label, sizes.Pending).Description(description).Icon(schema.IconLayers)
 }

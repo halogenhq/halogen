@@ -1,4 +1,4 @@
-use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, ViewAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::Form;
 use halogen::store::{Capability, RecordStore};
@@ -10,7 +10,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{OperationsPolicy, OperationsUser, Placement};
+use crate::{OperationsPolicy, OperationsText, OperationsUser, Placement};
 
 /// A job that failed for good. Its payload stays out, since it may hold a reset link or a customer's
 /// data.
@@ -18,7 +18,8 @@ use crate::{OperationsPolicy, OperationsUser, Placement};
 pub struct FailedJob {
     #[row(key)]
     pub job_id: String,
-    pub job: String,
+    /// What `queue:failed` calls the job, when its payload names it.
+    pub job: Option<String>,
     pub connection: String,
     pub queue: String,
     pub error: String,
@@ -51,14 +52,13 @@ impl From<Record> for FailedJob {
     }
 }
 
-// What `queue:failed` calls the job.
-fn job_name(payload: &str) -> String {
-    let payload: Value = serde_json::from_str(payload).unwrap_or_default();
+// The name that `queue:failed` reads from the stored payload, which laravel-rust doesn't parse publicly.
+fn job_name(payload: &str) -> Option<String> {
+    let payload: Value = serde_json::from_str(payload).ok()?;
     ["display_name", "job"]
         .iter()
         .find_map(|key| payload[*key].as_str())
-        .unwrap_or("Unknown")
-        .to_owned()
+        .map(str::to_owned)
 }
 
 // The table that the application's queue configuration names, or none where it discards its failed jobs.
@@ -109,7 +109,7 @@ impl<U: OperationsUser> TableSource<U> for FailedJobs {
 }
 
 impl<U: OperationsUser> RecordStore<U> for FailedJobs {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete, Capability::Exists];
 
     async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<FailedJob>> {
         let Some(jobs) = failed_jobs()? else {
@@ -117,6 +117,14 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
         };
         let record: Option<Record> = jobs.filter(col("job_id").eq(key)).first().await?;
         Ok(record.map(FailedJob::from))
+    }
+
+    // Whoever may list the failed jobs finds every one, so one that `find` doesn't give is forgotten.
+    async fn exists(&self, key: &str) -> laravel::Result<bool> {
+        let Some(jobs) = failed_jobs()? else {
+            return Ok(false);
+        };
+        Ok(jobs.filter(col("job_id").eq(key)).count().await? > 0)
     }
 
     async fn delete(&self, key: &str, _user: &U) -> laravel::Result<()> {
@@ -131,6 +139,9 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
     store = FailedJobs,
     policy = OperationsPolicy,
     configuration = Placement,
+    model_label = OperationsText::FailedJobsModel,
+    plural_model_label = OperationsText::FailedJobsModels,
+    navigation_label = OperationsText::FailedJobsNavigation,
     record_title_attribute = FailedJob::job,
     navigation_icon = Icon::CircleX,
     navigation_sort = 2,
@@ -145,27 +156,44 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
     fn table(table: Table<FailedJob>) -> Table<FailedJob> {
         table
             .columns((
-                TextColumn::new(FailedJob::job),
-                TextColumn::new(FailedJob::queue).badge().searchable(),
-                TextColumn::new(FailedJob::connection),
-                TextColumn::new(FailedJob::failed_at).label("Failed").since().sortable(),
+                TextColumn::new(FailedJob::job)
+                    .label(OperationsText::FailedJobsJob)
+                    .placeholder(OperationsText::FailedJobsUnknown),
+                TextColumn::new(FailedJob::queue)
+                    .label(OperationsText::FailedJobsQueue)
+                    .badge()
+                    .searchable(),
+                TextColumn::new(FailedJob::connection).label(OperationsText::FailedJobsConnection),
+                TextColumn::new(FailedJob::failed_at)
+                    .label(OperationsText::FailedJobsFailedAt)
+                    .since()
+                    .date_time_tooltip()
+                    .sortable(),
             ))
             .default_sort(FailedJob::failed_at, SortDirection::Desc)
-            .search_placeholder("Search queues and errors")
-            .empty_state_heading("No failed jobs")
-            .empty_state_description("A job comes here once it has used up its tries.")
+            .search_placeholder(OperationsText::FailedJobsSearch)
+            .empty_state_heading(OperationsText::FailedJobsEmptyHeading)
+            .empty_state_description(OperationsText::FailedJobsEmptyDescription)
             .empty_state_icon(Icon::CircleCheck)
             .paginated([25, 50, 100])
     }
 
     fn infolist(infolist: Infolist<FailedJob>) -> Infolist<FailedJob> {
         infolist.components((
-            TextEntry::new(FailedJob::job),
-            TextEntry::new(FailedJob::queue),
-            TextEntry::new(FailedJob::connection),
-            TextEntry::new(FailedJob::failed_at).label("Failed").date_time(),
-            TextEntry::new(FailedJob::retry).label("Queue it again with").copyable(),
-            TextEntry::new(FailedJob::error).column_span_full(),
+            TextEntry::new(FailedJob::job)
+                .label(OperationsText::FailedJobsJob)
+                .placeholder(OperationsText::FailedJobsUnknown),
+            TextEntry::new(FailedJob::queue).label(OperationsText::FailedJobsQueue),
+            TextEntry::new(FailedJob::connection).label(OperationsText::FailedJobsConnection),
+            TextEntry::new(FailedJob::failed_at)
+                .label(OperationsText::FailedJobsFailedAt)
+                .date_time(),
+            TextEntry::new(FailedJob::retry)
+                .label(OperationsText::FailedJobsCommand)
+                .copyable(),
+            TextEntry::new(FailedJob::error)
+                .label(OperationsText::FailedJobsError)
+                .column_span_full(),
         ))
     }
 
@@ -174,7 +202,7 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<DeleteBulkAction>()
+        actions
     }
 
     async fn navigation_badge(_user: &U) -> laravel::Result<Option<Badge>> {
@@ -193,10 +221,13 @@ mod tests {
     #[test]
     fn a_job_is_named_as_the_console_names_it() {
         assert_eq!(
-            job_name(r#"{"display_name":"issues.send","job":"app::SendIssue"}"#),
-            "issues.send"
+            job_name(r#"{"display_name":"issues.send","job":"app::SendIssue"}"#).as_deref(),
+            Some("issues.send")
         );
-        assert_eq!(job_name(r#"{"job":"app::SendIssue"}"#), "app::SendIssue");
-        assert_eq!(job_name("not JSON"), "Unknown");
+        assert_eq!(
+            job_name(r#"{"job":"app::SendIssue"}"#).as_deref(),
+            Some("app::SendIssue")
+        );
+        assert_eq!(job_name("not JSON"), None);
     }
 }

@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use spatie_schedule_monitor::{Health, MonitoredTask, ScheduleMonitor, TaskState, TaskStatus};
 
-use crate::{OperationsPolicy, OperationsUser};
+use crate::{OperationsPolicy, OperationsText, OperationsUser};
 
 /// How a scheduled task does.
 #[derive(
@@ -13,23 +13,22 @@ use crate::{OperationsPolicy, OperationsUser};
 )]
 #[serde(rename_all = "snake_case")]
 pub enum TaskHealth {
+    #[label(OperationsText::ScheduleHealthy)]
     #[color(Success)]
     Healthy,
+    #[label(OperationsText::ScheduleRunning)]
     #[color(Info)]
     Running,
+    #[label(OperationsText::ScheduleFailed)]
     #[color(Danger)]
     Failed,
+    #[label(OperationsText::ScheduleLate)]
     #[color(Danger)]
     Late,
     /// The monitor's table doesn't hold every task until `schedule-monitor:sync` runs.
+    #[label(OperationsText::ScheduleNotSynced)]
     #[color(Warning)]
     NotSynced,
-}
-
-impl TaskHealth {
-    fn needs_someone(self) -> bool {
-        matches!(self, Self::Failed | Self::Late)
-    }
 }
 
 impl From<Health> for TaskHealth {
@@ -54,13 +53,13 @@ pub struct ScheduledTask {
     pub next_due_at: Option<Timestamp>,
 }
 
+// The monitor answers for no task while one isn't synced, so until the sync every task is "Not synced".
 async fn tasks() -> laravel::Result<Vec<ScheduledTask>> {
     let monitor = laravel::resolve::<ScheduleMonitor>().await?;
     let states = monitor.tasks().await?;
     let is_synced = monitor
         .definitions()
         .all(|task| states.iter().any(|state| state.name == task.name()));
-    // The monitor answers for no task while one is missing.
     let statuses = if is_synced {
         monitor.statuses(laravel::now().timestamp()).await?
     } else {
@@ -101,7 +100,7 @@ fn scheduled(
 /// The tasks of the application's schedule, under the plugin's `schedule_monitor`.
 #[halogen::page(
     slug = "schedule",
-    title = "Schedule",
+    title = OperationsText::ScheduleTitle,
     policy = OperationsPolicy::view_any,
     navigation_icon = Icon::CalendarClock,
     navigation_sort = 5
@@ -114,32 +113,44 @@ impl<U: OperationsUser> halogen::Page for SchedulePage<U> {
     fn table() -> Option<PageTable<U>> {
         let table = Table::new()
             .columns((
-                TextColumn::new(ScheduledTask::name).label("Task"),
+                TextColumn::new(ScheduledTask::name).label(OperationsText::ScheduleTask),
                 TextColumn::new(ScheduledTask::health)
+                    .label(OperationsText::ScheduleHealth)
                     .badge()
                     .labels(TaskHealth::options())
                     .colors(TaskHealth::colors()),
-                TextColumn::new(ScheduledTask::expression).label("Runs"),
+                TextColumn::new(ScheduledTask::expression).label(OperationsText::ScheduleRuns),
                 TextColumn::new(ScheduledTask::last_finished_at)
-                    .label("Last finished")
+                    .label(OperationsText::ScheduleLastFinished)
                     .since()
-                    .placeholder("Never"),
+                    .date_time_tooltip()
+                    .placeholder(OperationsText::ScheduleNever),
                 TextColumn::new(ScheduledTask::next_due_at)
-                    .label("Next due")
+                    .label(OperationsText::ScheduleNextDue)
                     .date_time()
-                    .placeholder("Run schedule-monitor:sync"),
+                    .placeholder(OperationsText::ScheduleSync),
             ))
-            .empty_state_heading("No tasks")
-            .empty_state_description("The schedule monitor follows none.")
+            .empty_state_heading(OperationsText::ScheduleEmptyHeading)
+            .empty_state_description(OperationsText::ScheduleEmptyDescription)
             .empty_state_icon(Icon::CalendarClock)
             .paginated([25, 50, 100]);
         Some(PageTable::source(ScheduledTasks, table))
     }
 
+    // What needs someone: a task that failed or is late, and one that isn't synced, whose failures don't show.
     fn navigation_badge(_user: &U) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
         Some(async {
-            let count = tasks().await?.iter().filter(|task| task.health.needs_someone()).count();
-            Ok((count > 0).then(|| Badge::new(count).color(Color::Danger)))
+            let tasks = tasks().await?;
+            let count = |healths: &[TaskHealth]| tasks.iter().filter(|task| healths.contains(&task.health)).count();
+            let (failing, not_synced) = (
+                count(&[TaskHealth::Failed, TaskHealth::Late]),
+                count(&[TaskHealth::NotSynced]),
+            );
+            Ok(match (failing, not_synced) {
+                (0, 0) => None,
+                (0, _) => Some(Badge::new(not_synced).color(Color::Warning)),
+                _ => Some(Badge::new(failing + not_synced).color(Color::Danger)),
+            })
         })
     }
 }

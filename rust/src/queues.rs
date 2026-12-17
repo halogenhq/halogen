@@ -1,17 +1,19 @@
 use std::marker::PhantomData;
 
 use halogen::form::Form;
+use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{Color, Icon};
+use laravel::cache;
 use laravel::queue::{self, QueueSizes};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::ToSpan;
 
-use crate::{Operations, OperationsPolicy, OperationsUser};
+use crate::{Operations, OperationsPolicy, OperationsText, OperationsUser};
 
 /// What waits and runs on each queue.
 #[halogen::page(
     slug = "queues",
-    title = "Queues",
+    title = OperationsText::QueuesTitle,
     policy = OperationsPolicy::view_any,
     navigation_icon = Icon::Layers,
     navigation_sort = 1
@@ -26,7 +28,7 @@ impl<U: OperationsUser> halogen::Page for QueuesPage<U> {
     }
 }
 
-/// A card for each connection's own queue and for each that the plugin's `queues` names.
+/// A card for the default connection's own queue and for each that the plugin's `queues` names.
 #[derive(Widget)]
 pub struct QueueSizesWidget<U>(PhantomData<fn() -> U>);
 
@@ -39,36 +41,40 @@ impl<U: OperationsUser> Widget for QueueSizesWidget<U> {
         let plugin = halogen::plugin::<Operations>().await?;
         let manager = queue::manager();
         let mut cards = Vec::new();
-        for (connection, queue) in watched(&plugin.queues) {
-            let label = format!("{queue} on {connection}");
+        for (connection, queue) in watched(manager.default_connection(), &plugin.queues) {
+            let label = OperationsText::QueuesLabel.message_with(&[("queue", &queue), ("connection", &connection)]);
             cards.push(match manager.sizes(&connection, &queue).await {
                 Ok(Some(sizes)) => card(label, &sizes),
-                Ok(None) => Stat::new(label, "Not counted").description("The connection's driver counts no jobs."),
+                Ok(None) => Stat::new(label, OperationsText::QueuesNotCounted.message())
+                    .description(OperationsText::QueuesNotCountedDescription),
                 // One connection that doesn't answer leaves the others' cards.
                 Err(error) => {
-                    laravel::report(error);
-                    Stat::new(label, "No answer")
-                        .description("The connection can't be read. The log has the error.")
+                    report_once(&connection, &queue, error).await?;
+                    Stat::new(label, OperationsText::QueuesNoAnswer.message())
+                        .description(OperationsText::QueuesNoAnswerDescription)
                         .icon(Icon::CircleX)
                         .color(Color::Danger)
                 }
             });
         }
         Ok(StatsOverviewWidget::new(cards).empty_state(
-            EmptyState::new("No queue keeps its jobs")
-                .description("Each connection runs a job as it's dispatched, or discards it.")
+            EmptyState::new(OperationsText::QueuesEmptyHeading)
+                .description(OperationsText::QueuesEmptyDescription)
                 .icon(Icon::Layers),
         ))
     }
 }
 
-// Each connection that keeps jobs with its own queue, then the named queues that aren't one of those.
-fn watched(named: &[(String, String)]) -> Vec<(String, String)> {
-    let connections = &laravel::config().queue.connections;
-    let mut queues: Vec<(String, String)> = connections
-        .iter()
-        .filter(|(_, connection)| !matches!(connection.driver(), "sync" | "discard"))
-        .map(|(name, connection)| (name.clone(), connection.queue().to_owned()))
+// The default connection's own queue when it keeps jobs, then the named queues that aren't it.
+fn watched(default: &str, named: &[(String, String)]) -> Vec<(String, String)> {
+    let config = laravel::config();
+    let mut queues: Vec<(String, String)> = config
+        .queue
+        .connections
+        .get(default)
+        .filter(|connection| !matches!(connection.driver(), "sync" | "discard"))
+        .map(|connection| (default.to_owned(), connection.queue().to_owned()))
+        .into_iter()
         .collect();
     for queue in named {
         if !queues.contains(queue) {
@@ -78,43 +84,28 @@ fn watched(named: &[(String, String)]) -> Vec<(String, String)> {
     queues
 }
 
+// Each tab polls the page, so a connection that stays down is reported once an hour, not on every poll.
+async fn report_once(connection: &str, queue: &str, error: laravel::Error) -> laravel::Result<()> {
+    if cache::add(
+        &format!("halogen-operations.unread.{connection}.{queue}"),
+        true,
+        1.hour(),
+    )
+    .await?
+    {
+        laravel::report(error);
+    }
+    Ok(())
+}
+
 fn card(label: String, sizes: &QueueSizes) -> Stat {
-    let mut parts = vec![
-        format!("{} delayed", sizes.delayed),
-        format!("{} running", sizes.reserved),
-    ];
-    if let Some(oldest) = sizes.oldest_pending {
-        parts.push(format!("oldest waits {}", age(oldest, laravel::now().timestamp())));
-    }
-    if sizes.approximate {
-        parts.push("estimated".to_owned());
-    }
+    let replacements: &[(&str, &dyn std::fmt::Display)] = &[("delayed", &sizes.delayed), ("running", &sizes.reserved)];
+    let description = if sizes.approximate {
+        OperationsText::QueuesEstimated.message_with(replacements)
+    } else {
+        OperationsText::QueuesSizes.message_with(replacements)
+    };
     Stat::new(label, sizes.pending)
-        .description(parts.join(", "))
+        .description(description)
         .icon(Icon::Layers)
-}
-
-fn age(since: Timestamp, now: Timestamp) -> String {
-    let seconds = (now.as_second() - since.as_second()).max(0);
-    match seconds {
-        0..60 => format!("{seconds} s"),
-        60..3_600 => format!("{} min", seconds / 60),
-        3_600..86_400 => format!("{} h", seconds / 3_600),
-        _ => format!("{} d", seconds / 86_400),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_age_is_told_in_its_largest_unit() {
-        let now = Timestamp::from_second(1_000_000).unwrap();
-        let ago = |seconds: i64| age(Timestamp::from_second(1_000_000 - seconds).unwrap(), now);
-        assert_eq!(
-            [ago(-5), ago(59), ago(60), ago(7_200), ago(200_000)],
-            ["0 s", "59 s", "1 min", "2 h", "2 d"]
-        );
-    }
 }

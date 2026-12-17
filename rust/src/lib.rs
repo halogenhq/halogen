@@ -30,6 +30,7 @@ mod placement;
 mod policy;
 mod queues;
 mod schedule;
+mod text;
 mod workflows;
 
 use halogen::cluster::ClusterInfo;
@@ -48,7 +49,10 @@ pub use self::placement::Placement;
 pub use self::policy::{OperationsPolicy, OperationsUser};
 pub use self::queues::{QueueSizesWidget, QueuesPage};
 pub use self::schedule::{SchedulePage, ScheduledTask, ScheduledTasks, TaskHealth};
-pub use self::workflows::{CancelRun, RetryRun, RunStatus, Step, WorkflowRun, WorkflowRunResource, WorkflowRuns};
+pub(crate) use self::text::OperationsText;
+pub use self::workflows::{
+    CancelRun, RetryRun, RunStatus, Step, StepStatus, WorkflowRun, WorkflowRunResource, WorkflowRuns,
+};
 
 /// The application's queued work in the panel, under the sidebar group Operations.
 #[derive(Clone, Default)]
@@ -72,7 +76,7 @@ impl Operations {
         self
     }
 
-    /// Counts the jobs of `queues` too, each a connection and one of its queues, beside each
+    /// Counts the jobs of `queues` too, each a connection and one of its queues, beside the default
     /// connection's own: `queues([("redis", "mail"), ("redis", "images")])`.
     pub fn queues<C: Into<String>, Q: Into<String>>(mut self, queues: impl IntoIterator<Item = (C, Q)>) -> Self {
         let queues = queues
@@ -98,7 +102,11 @@ impl Operations {
             },
             None => Placement {
                 cluster: None,
-                group: Some(self.navigation_group.clone().unwrap_or_else(|| "Operations".into())),
+                group: Some(
+                    self.navigation_group
+                        .clone()
+                        .unwrap_or_else(|| OperationsText::Operations.into()),
+                ),
             },
         }
     }
@@ -126,6 +134,7 @@ impl<U: OperationsUser, P: PanelId> Plugin<U, P> for Operations {
             Placement { .. } => page,
         };
         let panel = panel
+            .catalog::<OperationsText>()
             .page_with::<QueuesPage<U>>(place)
             .configured_resource(FailedJobResource::<U>::with_configuration(self.placement()))
             .configured_resource(BatchResource::<U>::with_configuration(self.placement()))
@@ -148,7 +157,8 @@ impl ServiceProvider for OperationsServiceProvider {
     }
 }
 
-// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once.
+// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once, until
+// spatie/laravel-package-tools-rust#18.
 struct Spatie<P>(P);
 
 impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
@@ -169,10 +179,11 @@ impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
     }
 }
 
-/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's own tests.
+/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's tests: the first
+/// manages the queued work, the second sees it, and the others don't.
 impl OperationsUser for FixtureUser {
     fn can_view_operations(&self) -> bool {
-        true
+        self.id <= 2
     }
 
     fn can_manage_operations(&self) -> bool {

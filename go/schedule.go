@@ -27,8 +27,6 @@ const (
 	TaskHealthNotSynced TaskHealth = "not_synced"
 )
 
-func (h TaskHealth) needsSomeone() bool { return h == TaskHealthFailed || h == TaskHealthLate }
-
 // ScheduledTask is a task that the schedule monitor follows.
 type ScheduledTask struct {
 	Name           string     `json:"name"`
@@ -85,7 +83,7 @@ func (ScheduledTasks[U]) Records(ctx context.Context, query halogen.SourceQuery,
 }
 
 func schedulePage[U User]() *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}]("Schedule", View[U]).
+	return halogen.NewPage[struct{}](catalog.Label(textScheduleTitle), View[U]).
 		AccessAbility("OperationsPolicy::view_any").
 		Slug("schedule").
 		NavigationIcon(schema.IconCalendarClock).
@@ -95,14 +93,14 @@ func schedulePage[U User]() *halogen.Page[struct{}, U] {
 			func(t *ScheduledTask) *string { return &t.Name },
 			func(t *ScheduledTask) *table.Table {
 				return table.New(
-					table.NewTextColumn(&t.Name).Label("Task"),
-					table.NewTextColumn(&t.Health).Badge().
+					table.NewTextColumn(&t.Name).Label(catalog.Label(textScheduleTask)),
+					table.NewTextColumn(&t.Health).Label(catalog.Label(textScheduleHealth)).Badge().
 						Labels(
-							table.ValueLabel(TaskHealthHealthy, "Healthy"),
-							table.ValueLabel(TaskHealthRunning, "Running"),
-							table.ValueLabel(TaskHealthFailed, "Failed"),
-							table.ValueLabel(TaskHealthLate, "Late"),
-							table.ValueLabel(TaskHealthNotSynced, "Not synced"),
+							table.ValueLabel(TaskHealthHealthy, word(textScheduleHealthy)),
+							table.ValueLabel(TaskHealthRunning, word(textScheduleRunning)),
+							table.ValueLabel(TaskHealthFailed, word(textScheduleFailed)),
+							table.ValueLabel(TaskHealthLate, word(textScheduleLate)),
+							table.ValueLabel(TaskHealthNotSynced, word(textScheduleNotSynced)),
 						).
 						Colors(
 							table.ValueColor(TaskHealthHealthy, schema.ColorSuccess),
@@ -111,32 +109,42 @@ func schedulePage[U User]() *halogen.Page[struct{}, U] {
 							table.ValueColor(TaskHealthLate, schema.ColorDanger),
 							table.ValueColor(TaskHealthNotSynced, schema.ColorWarning),
 						),
-					table.NewTextColumn(&t.Expression).Label("Runs"),
-					table.NewTextColumn(&t.LastFinishedAt).Label("Last finished").Since().Placeholder("Never"),
-					table.NewTextColumn(&t.NextDueAt).Label("Next due").DateTime().Placeholder("Run schedule-monitor:sync"),
+					table.NewTextColumn(&t.Expression).Label(catalog.Label(textScheduleRuns)),
+					table.NewTextColumn(&t.LastFinishedAt).Label(catalog.Label(textScheduleLastFinished)).Since().DateTimeTooltip().
+						Placeholder(catalog.Label(textScheduleNever)),
+					table.NewTextColumn(&t.NextDueAt).Label(catalog.Label(textScheduleNextDue)).DateTime().
+						Placeholder(catalog.Label(textScheduleSync)),
 				).
-					EmptyStateHeading("No tasks").
-					EmptyStateDescription("The schedule monitor follows none.").
+					EmptyStateHeading(catalog.Label(textScheduleEmptyHeading)).
+					EmptyStateDescription(catalog.Label(textScheduleEmptyDescription)).
 					EmptyStateIcon(schema.IconCalendarClock).
 					Paginated(25, 50, 100)
 			},
 		))
 }
 
+// What needs someone: a task that failed or is late, and one that isn't
+// synced.
 func scheduleBadge[U User](ctx context.Context, _ *U) (*schema.NavigationBadge, error) {
 	tasks, err := scheduledTasks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	count := 0
+	failing, notSynced := 0, 0
 	for _, task := range tasks {
-		if task.Health.needsSomeone() {
-			count++
+		switch task.Health {
+		case TaskHealthFailed, TaskHealthLate:
+			failing++
+		case TaskHealthNotSynced:
+			notSynced++
 		}
 	}
-	if count == 0 {
+	switch {
+	case failing > 0:
+		return &schema.NavigationBadge{Label: strconv.Itoa(failing + notSynced), Color: schema.ColorDanger}, nil
+	case notSynced > 0:
+		return &schema.NavigationBadge{Label: strconv.Itoa(notSynced), Color: schema.ColorWarning}, nil
+	default:
 		return nil, nil
 	}
-
-	return &schema.NavigationBadge{Label: strconv.Itoa(count), Color: schema.ColorDanger}, nil
 }
