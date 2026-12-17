@@ -10,7 +10,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { ROW_PROPS } from '@halogenhq/core/table';
+import { ROW_PROPS, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { actionsOf, menusOf } from '@/components/actions/action-group-menu';
@@ -36,7 +36,6 @@ import {
 import type { EmbeddedTable } from '@/components/table/data-table';
 import type { RowRules } from '@/components/table/use-row-target';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
-import { isNoneSelected, type BulkSelection, type SelectionTable } from '@/hooks/use-bulk-selection';
 import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
@@ -62,8 +61,7 @@ type Options = {
     panelPath: string;
     embedded?: EmbeddedTable;
     runner: ActionRunner;
-    table: SelectionTable;
-    selection: BulkSelection;
+    selection: Selection;
     shownRows: ListRow[];
     linkColumns: string[];
     title: string | undefined;
@@ -93,7 +91,6 @@ export function useRowsContext({
     panelPath,
     embedded,
     runner,
-    table,
     selection,
     shownRows,
     linkColumns,
@@ -108,7 +105,8 @@ export function useRowsContext({
 }: Options): { rows: RowsContextValue; stateOf: RowStateOf } {
     const t = useTranslator();
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? runner;
-    const current = { runnerFor, selection, shownRows, onPreview, versions: recordVersions };
+    const selectableRows = () => shownRows.filter((row) => rules.isSelectable(row.original)).map((row) => row.id);
+    const current = { runnerFor, selectableRows, onPreview, versions: recordVersions };
     const latest = useRef(current);
     useLayoutEffect(() => {
         latest.current = current;
@@ -119,7 +117,7 @@ export function useRowsContext({
         const record = row.original;
         const url = embedded?.recordUrl(record) ?? recordUrl(base, resource, record);
         const actions = (!reordering && recordActions[row.id]) || NO_STATES;
-        const canSelect = row.getCanSelect();
+        const canSelect = rules.isSelectable(record);
         const { running } = runnerFor(record);
         return {
             key: row.id,
@@ -155,7 +153,6 @@ export function useRowsContext({
     const hasMenu = fills(slots.menu);
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
     const tableProp = embedded?.prop;
-    const selectedRows = table.atoms.rowSelection;
     const withoutLinks = !!embedded?.choosing;
     const choosesOne = embedded?.choosing?.multiple === false;
 
@@ -177,27 +174,21 @@ export function useRowsContext({
     );
     useRowKeyBindings(keyed, list, (key) => {
         const row = shownRows.find(({ id }) => id === key);
-        const selected = { isEmpty: isNoneSelected(selectedRows.get()), keys: () => Object.keys(selectedRows.get()) };
+        const { keys } = selection.getSnapshot();
+        const selected = { isEmpty: keys.size === 0, keys: () => [...keys] };
         return row ? recordActionRun(runOf(stateOf(row), selected), t) : null;
     });
 
     const rows = useMemo((): RowsContextValue => {
-        const toggleRow = (key: string) => latest.current.selection.toggleRow(key);
         const readsSelection = tableActions.some((action) => action.selectedRecordsField);
         const withSelected = (shown: (selected?: SelectedRecords) => ReactNode) =>
             readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
         const recordClick = resource.table.recordClick ?? 'page';
         return {
-            selection: selectedRows,
+            selection,
             selectRow: (key, isSelected, range) =>
-                latest.current.selection.toggle(
-                    key,
-                    isSelected,
-                    range,
-                    latest.current.shownRows.filter((row) => row.getCanSelect()).map((row) => row.id),
-                ),
-            toggleRow,
-            selectPage: choosesOne ? null : (isSelected) => latest.current.selection.togglePage(isSelected),
+                selection.toggle(key, isSelected, range ? latest.current.selectableRows() : undefined),
+            choosesOne,
             linkColumns,
             title,
             withoutLinks,
@@ -258,13 +249,13 @@ export function useRowsContext({
             click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);
                 if (event.type !== 'click' || !isRowClick(event) || !row.clicks) return;
-                if (recordClick === 'select') toggleRow(row.key);
+                if (recordClick === 'select') selection.toggleRow(row.key);
                 else if (recordClick === 'expand') toggleExpanded(row.key);
                 else latest.current.onPreview(row.key);
             },
         };
     }, [
-        selectedRows,
+        selection,
         resource,
         tableActions,
         runOf,

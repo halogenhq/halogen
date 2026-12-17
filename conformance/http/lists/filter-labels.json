@@ -1,0 +1,45 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list's relationship filter labels the records that its URL chose, such as a bookmarked one, by their keys: those that the user may choose, and no other. The moderator reads the title of The Forge's post and none for The Anvil's, and an author, whose posts are their own alone, reads their post's and none for a colleague's.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/filters/post/options",
+                "query": { "values[]": "8" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "8", "label": "Accessible forms in practice" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/filters/post/options",
+                "query": { "values[]": "61" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/filters/post/options",
+                "persona": "author",
+                "query": { "values[]": "5" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "5", "label": "TypeScript 6 in practice" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/filters/post/options",
+                "persona": "author",
+                "query": { "values[]": "8" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        }
+    ]
+}

@@ -56,6 +56,7 @@ pub enum IssueSection {
 }
 
 /// What an issue leads with: one of the magazine's posts, or the meetup that comes up.
+#[expect(clippy::large_enum_variant, reason = "a morph's variants hold the models themselves")]
 #[morph]
 pub enum Leadable {
     Post(Post),

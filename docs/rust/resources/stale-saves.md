@@ -25,7 +25,7 @@ Add `#[default]` and `pub lock_version: i64` to the order model. Point the resou
 
 Resource saves increment the counter, including [replacement saves](replacing-writes.md). Increment it in other code that writes orders too.
 
-Without a counter, Halogen uses `updated_at` if available. Otherwise it hashes the values selected for Edit. That hash can't detect changes to omitted columns. Has-many form values contribute to the token so changes to related rows can invalidate a save.
+Without a counter, Halogen uses `updated_at` if available. Otherwise it hashes the values selected for Edit. That hash can't detect changes to omitted columns. Has-many form values contribute to the token so changes to related rows can invalidate a save. A save that changes only a many-to-many field's links moves `updated_at` too, and the hash covers the links, so another save from the same version conflicts.
 
 ## Resolve competing edits
 

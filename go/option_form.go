@@ -343,8 +343,8 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 
 func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
 	for _, input := range r.inputs {
-		if input.Field.Column == field && input.OptionLabels != nil {
-			return input.OptionLabels(ctx, keys)
+		if input.Field.Column == field {
+			return optionsOf(ctx, input, keys)
 		}
 	}
 

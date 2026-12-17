@@ -87,7 +87,7 @@ func offered(ctx context.Context, of bind.MorphType, key string) (bool, error) {
 	if offers, ok := ctx.Value(offersKey{}).(Offers); ok {
 		return offers(ctx, of, key)
 	}
-	labels, err := of.Records.Labels(ctx, []string{key})
+	labels, err := of.Records.Labels(ctx, nil, []string{key})
 
 	return len(labels) > 0, err
 }
@@ -371,7 +371,7 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 		if len(chosen) == 0 || stored != nil && slices.Equal(OptionValues(was), chosen) {
 			return nil
 		}
-		labelled, err := field.OptionLabels(ctx, chosen)
+		labelled, err := field.OptionLabels(ctx, nil, chosen)
 		if err != nil {
 			return err
 		}

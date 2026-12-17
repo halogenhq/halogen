@@ -285,10 +285,8 @@ type SelectFilter struct {
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
 	narrow       func(ctx context.Context, query rows.Rows) rows.Rows
 	narrowed     reflect.Type
-	// Reports whether the request on ctx has a user of QueryFunc's type, whom its function narrows the related records for.
-	hasUser     func(ctx context.Context) bool
-	optionLabel func(record any) string
-	labelled    reflect.Type
+	optionLabel  func(record any) string
+	labelled     reflect.Type
 }
 
 type relationshipFilter struct {
@@ -337,11 +335,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		filter := relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: found.Related, records: records}
 		if f.narrow != nil {
 			filter.offered = func(ctx context.Context) *db.Query {
-				query := choices.Model.Query()
-				if !f.hasUser(ctx) {
-					return query.WhereRaw("1 = 0").Select(found.OwnerKey)
-				}
-				return f.narrow(ctx, query).Select(found.OwnerKey)
+				return f.narrow(ctx, choices.Model.Query()).Select(found.OwnerKey)
 			}
 		}
 
@@ -362,8 +356,16 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 //		})
 func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
 	f.narrowed = reflect.TypeFor[R]()
-	f.narrow = bind.NarrowedFor(narrow)
-	f.hasUser = func(ctx context.Context) bool { return auth.User[U](ctx) != nil }
+	f.narrow = nil
+	if narrowed := bind.NarrowedFor(narrow); narrowed != nil {
+		f.narrow = func(ctx context.Context, query rows.Rows) rows.Rows {
+			if auth.User[U](ctx) == nil {
+				return query.WhereRaw("1 = 0")
+			}
+
+			return narrowed(ctx, query)
+		}
+	}
 
 	return f
 }

@@ -55,7 +55,7 @@ When another save came first, the late one writes nothing. The form takes the ot
 
 A save that carries a version runs in a transaction, whatever the panel's setting, and calls `VersionFunc` again inside it. `LockForUpdate` keeps another save waiting until this one ends. The form sends the version under the name `version`, and the boot refuses a field of that name.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which the page's `WithoutActivityLog` turns off. Make a field that holds a secret a `Password` input, whose value the log never stores.
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which the page's `WithoutActivityLog` turns off. Make a field that holds a secret, such as an API key, a `Password` input, so the log [never stores its value](../resources/activity-log.md#keep-a-secret-out).
 
 ## Choose related records and check unique values
 

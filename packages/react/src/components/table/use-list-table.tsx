@@ -17,13 +17,7 @@ import {
     shownRecords,
     sortParam,
 } from '@halogenhq/core/table';
-import {
-    createColumnHelper,
-    functionalUpdate,
-    useTable,
-    type SortingState,
-    type TableState,
-} from '@tanstack/react-table';
+import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
     ACTIONS,
@@ -47,12 +41,6 @@ const NO_CLIENT = { options: {}, state: {} };
 
 // The rest of a long page follows in a render of its own (React's deferred value).
 const EAGER_ROWS = 20;
-
-// What renders the list as it changes: its rows and the selection's bar subscribe to the selected rows themselves.
-function withoutSelection(table: TableState<ListFeatures>) {
-    const { rowSelection: _, ...state } = table;
-    return state;
-}
 
 export type ListTable = ReturnType<typeof useListTable>['table'];
 
@@ -95,7 +83,7 @@ export function useListTable({
 }: Options) {
     const t = useTranslator();
     const panel = usePanel();
-    const { key, isSelectable, selectable } = rules;
+    const { key, selectable } = rules;
     // The column definitions change with the schema alone: what a cell needs of its record besides its value, its link
     // and actions, it reads from `RowContext`, so a visit renders the rows it changed without rebuilding the columns.
     const columns = useMemo(
@@ -107,8 +95,8 @@ export function useListTable({
                               id: SELECT,
                               size: SELECT_WIDTH,
                               enableHiding: false,
-                              header: ({ table }) => <SelectPageCheckbox table={table} />,
-                              cell: ({ row }) => row.getCanSelect() && <SelectRowCheckbox />,
+                              header: () => <SelectPageCheckbox />,
+                              cell: () => <SelectRowCheckbox />,
                           }),
                       ]
                     : []),
@@ -162,43 +150,39 @@ export function useListTable({
         () => client?.table(resource.table.columns, query) ?? NO_CLIENT,
         [client, resource.table.columns, query],
     );
-    const table = useTable(
-        {
-            ...clientOptions,
-            features: client?.features ?? listFeatures,
-            columns,
-            data: records.data,
-            getRowId: key,
-            enableRowSelection: (row) => isSelectable(row.original),
-            manualSorting: !client,
-            // A shift-click on a header adds its column to the sort, as the next level.
-            enableMultiSort: true,
-            maxMultiSortColCount: MAX_SORT_LEVELS,
-            // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only flips the
-            // direction.
-            enableSortingRemoval: !resource.table.defaultSort,
-            state: {
-                sorting,
-                columnVisibility,
-                columnOrder: layout.columnOrder,
-                columnPinning,
-                columnSizing: layout.columnSizing,
-                ...clientState,
-            },
-            onSortingChange: (updater) => {
-                const next = functionalUpdate(updater, sorting);
-                sortBy(sortParam(next.map((level) => ({ name: level.id, descending: level.desc }))));
-            },
-            onColumnVisibilityChange: (updater) =>
-                setLayout((current) => ({
-                    ...current,
-                    columnVisibility: functionalUpdate(updater, current.columnVisibility),
-                })),
-            onColumnSizingChange: (updater) =>
-                setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
+    const table = useTable({
+        ...clientOptions,
+        features: client?.features ?? listFeatures,
+        columns,
+        data: records.data,
+        getRowId: key,
+        manualSorting: !client,
+        // A shift-click on a header adds its column to the sort, as the next level.
+        enableMultiSort: true,
+        maxMultiSortColCount: MAX_SORT_LEVELS,
+        // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only flips the
+        // direction.
+        enableSortingRemoval: !resource.table.defaultSort,
+        state: {
+            sorting,
+            columnVisibility,
+            columnOrder: layout.columnOrder,
+            columnPinning,
+            columnSizing: layout.columnSizing,
+            ...clientState,
         },
-        withoutSelection,
-    );
+        onSortingChange: (updater) => {
+            const next = functionalUpdate(updater, sorting);
+            sortBy(sortParam(next.map((level) => ({ name: level.id, descending: level.desc }))));
+        },
+        onColumnVisibilityChange: (updater) =>
+            setLayout((current) => ({
+                ...current,
+                columnVisibility: functionalUpdate(updater, current.columnVisibility),
+            })),
+        onColumnSizingChange: (updater) =>
+            setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
+    });
 
     const rows = table.getRowModel().rows;
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.

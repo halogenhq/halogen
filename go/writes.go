@@ -184,8 +184,8 @@ func (r *resource) insert(req *web.Request) (_ any, err error) {
 	})
 }
 
-// A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction, which reads
-// the record again, locked, for a version or a form that may lock.
+// A version, a form that may lock, a link, a related record, a file or a tree's check needs the transaction. A save in
+// one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(req *web.Request, record any) error {
 	if r.records != nil {
 		return r.updateStored(req, record)
@@ -201,15 +201,16 @@ func (r *resource) update(req *web.Request, record any) error {
 	// conflict yet.
 	_, precognitive := precognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
-	locks := checked || r.formLocked != nil && !precognitive
 	replaced, _ := req.Context().Value(replacedWriteKey{}).(replacedWrite)
-	if !locks && (precognitive || !r.links() && !hasChildren(r.inputs) && !r.hasTree() && !r.takesFiles(req) && !r.undoesReplaced(req, r.replacedSave != nil || replaced.save != nil)) {
+	opens := checked || r.formLocked != nil || r.links() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(req) || r.undoesReplaced(req, r.replacedSave != nil || replaced.save != nil)
+	imported := req.Value(importedKey{}) != nil
+	if precognitive || !opens && (imported || !db.InTransaction(req)) {
 		return r.saveForm(req, record)
 	}
 
 	return db.Transaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
-		if !locks {
+		if imported && r.formLocked == nil {
 			return r.saveForm(req, record)
 		}
 		key, err := model.RouteKey(record, r.keyColumn)
