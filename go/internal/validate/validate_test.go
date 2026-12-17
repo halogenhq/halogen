@@ -2,6 +2,7 @@ package validate_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
 )
 
 type pitch struct {
@@ -148,5 +150,49 @@ func TestAModalsRelationshipSelectKeepsToTheRecordsThatItsContextLetsTheUserReac
 	input, err := validate.Input[handover](scoped(`{"writer_id":3}`), "", bound.Inputs)
 	if err != nil || input.WriterID != 3 {
 		t.Fatalf("a writer within the user's reach passes on %+v, %v", input, err)
+	}
+}
+
+type leadable interface{ leadable() }
+
+func (*writer) leadable() {}
+
+type bulletin struct {
+	LeadType *string `json:"lead_type"`
+	LeadID   *int64  `json:"lead_id"`
+
+	Lead leadable `json:"lead,omitzero" model:"morph_to"`
+}
+
+func TestAWriteChecksAMorphsKeyAgainstTheTypeThatItLeavesTheRecordWith(t *testing.T) {
+	probe, b := bind.NewProbe[bulletin]()
+	bound, err := form.New(form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[writer]("name"))).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := validate.WithOffers(t.Context(), func(_ context.Context, of bind.MorphType, key string) (bool, error) {
+		return of.Name == "writer" && key == "3", nil
+	})
+	stored := schema.ResourceRecord{"lead_type": jsontext.Value(`"writer"`), "lead_id": jsontext.Value("9")}
+	for name, test := range map[string]struct {
+		input  map[string]any
+		stored schema.ResourceRecord
+		valid  bool
+	}{
+		"a record that the type offers":         {map[string]any{"lead_type": "writer", "lead_id": 3.0}, nil, true},
+		"another record":                        {map[string]any{"lead_type": "writer", "lead_id": 4.0}, nil, false},
+		"a type that the field doesn't offer":   {map[string]any{"lead_type": "banner", "lead_id": 3.0}, nil, false},
+		"a key without a type":                  {map[string]any{"lead_id": 3.0}, nil, false},
+		"neither":                               {map[string]any{"lead_type": nil, "lead_id": nil}, nil, true},
+		"the record's own, which isn't offered": {map[string]any{"lead_type": "writer", "lead_id": "9"}, stored, true},
+		"a write that leaves both out":          {map[string]any{}, stored, true},
+		"another key of the record's type":      {map[string]any{"lead_id": 3.0}, stored, true},
+		"a type that leaves the key behind":     {map[string]any{"lead_type": nil}, stored, false},
+	} {
+		err := validate.Choices(ctx, bound.Inputs, test.input, test.stored)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		if test.valid && err != nil || !test.valid && (!ok || invalid.Fields[0].Field != "lead_id") {
+			t.Errorf("%s answers %v", name, err)
+		}
 	}
 }

@@ -3712,7 +3712,7 @@
     {
      "depth": 2,
      "heading": "Reference",
-     "markdown": "[Field basics](field-basics.md) covers the options that fields share. Look up constraints in [Validation rules](validation-rules.md) and buttons in [Form actions](form-actions.md).\n\n- Enter text with [TextInput](text-input.md), [Textarea](textarea.md) or [OneTimeCodeInput](one-time-code-input.md). Use [Hidden](hidden.md) for values without a visible control.\n- Offer choices with [Select](select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.\n- Pick dates and times with [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md) or [TimePicker](time-picker.md).\n- Choose a color with [ColorPicker](color-picker.md) or set a number with [Slider](slider.md).\n- Collect files with [FileUpload](file-upload.md). Edit content with [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md) or [CodeEditor](code-editor.md).\n- Store collections with [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md) or [Builder](builder.md)."
+     "markdown": "[Field basics](field-basics.md) covers the options that fields share. Look up constraints in [Validation rules](validation-rules.md) and buttons in [Form actions](form-actions.md).\n\n- Enter text with [TextInput](text-input.md), [Textarea](textarea.md) or [OneTimeCodeInput](one-time-code-input.md). Use [Hidden](hidden.md) for values without a visible control.\n- Offer choices with [Select](select.md), [relationship selects](relationship-select.md), [MorphToSelect](morph-to-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.\n- Pick dates and times with [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md) or [TimePicker](time-picker.md).\n- Choose a color with [ColorPicker](color-picker.md) or set a number with [Slider](slider.md).\n- Collect files with [FileUpload](file-upload.md). Edit content with [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md) or [CodeEditor](code-editor.md).\n- Store collections with [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md) or [Builder](builder.md)."
     },
     {
      "depth": 2,
@@ -5456,6 +5456,102 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- Reference: [Select](select.md)\n- How-to: [Validate input](validation.md)\n- Explanation: [Policies and record scopes](../concepts/authorization.md)\n- Testing: [Test forms](../testing/forms.md)"
+    }
+   ]
+  },
+  {
+   "page": "forms/morph-to-select",
+   "title": "MorphToSelect",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "MorphToSelect",
+     "markdown": "MorphToSelect picks the type of a polymorphic relationship's record, then searches the records of that type.\n\n`MorphToSelect` writes a polymorphic relationship's type and key together: the user picks a type, then one of its records."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "A banner on the store's home page opens a product or a category. Both implement the interface that its `morph_to` relationship holds:\n\n```go title=\"models/banner.go\"\nimport \"go.laravel.com/model\"\n\n// BannerTarget is what a banner on the store's home page opens: a *Product\n// or a *Category.\ntype BannerTarget interface{ bannerTarget() }\n\nfunc (*Product) bannerTarget()  {}\nfunc (*Category) bannerTarget() {}\n\n// Banner is a picture on the store's home page.\ntype Banner struct {\n\tmodel.Model\n\n\tID         int64  `json:\"id\"`\n\tHeading    string `json:\"heading\"`\n\tTargetType string `json:\"target_type\"`\n\tTargetID   int64  `json:\"target_id\"`\n\n\tTarget BannerTarget `json:\"target,omitzero\" model:\"morph_to\"`\n}\n\n```\n\nPass a pointer to the relationship and a `NewMorphToSelectType` for each model, with its title column. The form shows **Product** and **Category** in one select and searches the chosen type's names in the other:\n\n```go title=\"admin/banners.go\"\n\n// BannerForm picks what a banner opens.\nfunc BannerForm(b *models.Banner) *form.Form {\n\treturn form.New(\n\t\tform.NewTextInput(&b.Heading).Required().MaxLength(80),\n\t\tform.NewMorphToSelect(&b.Target,\n\t\t\tform.NewMorphToSelectType[models.Product](\"name\"),\n\t\t\tform.NewMorphToSelectType[models.Category](\"name\"),\n\t\t).Label(\"Opens\"),\n\t)\n}\n\n```\n\n**Binds to:** a `morph_to` relationship, whose type and key columns are the fields named after it, `TargetType` and `TargetID`. List each model in `laravel.Options.Morphs` too, or Laravel can't read the rows that name it.\n\n**Checked at boot:** each type implements the relationship's interface, its key fits the key column, its title is one of its columns, and the panel has a resource for its model.\n\n<details>\n<summary>Boot error</summary>\n\nFor a banner that offers customers, which don't implement `BannerTarget`, the form's problem reads:\n\n```text\nthe target relationship's select: models.Customer isn't a models.BannerTarget, which the relationship holds: give it the methods of the interface, and list it in laravel.Options.Morphs\n```\n\n</details>\n\nEach type's resource bounds its records with its policy and query scope. A user whom it doesn't let list them finds none, and the options route answers `403`.\n\nThe search waits for a type. Changing the type clears the record, since a key belongs to one model. The server checks the pair again on save: it accepts a record that the type offers, or the type and the key that the record already holds. Any other pair is an error on the key column.\n\nA repeater's or a builder's items can't hold a `MorphToSelect`, and neither can the form of an attach action's join row. The panel fails to boot."
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Shared label](#label) | `Label` | Words or a catalog's label | Names the relationship and the search. |\n| [Empty search text](#placeholder) | `Placeholder` | Words or a catalog's label | Shows text in the empty search. |\n| [Required record](#required) | `Required`, `RequiredOn`, `RequiredWhen` | None, operations, an expression | Requires a record. |\n| [Who sees and changes it](#access) | `VisibleFor`, `EditableFor` | A policy ability | Hides or locks both selects. |\n| [Locked selects](#locked) | `ReadOnly`, `DisabledOn`, `DisabledWhen` | None, operations, an expression | Keeps both columns as they are. |\n| [Place and visibility](#place) | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder`, `HiddenOn`, `VisibleWhen`, `HiddenWhen` | As on any layout | Places or hides both selects. |\n| [Type label](#type-label) | `MorphToSelectType.Label` | `string` | Names a type. |\n| [Restricted records](#type-query) | `MorphToSelectType.QueryFunc` | `func(query *model.Builder[R], user *U) *model.Builder[R]` | Narrows a type's records. |\n| [Search columns](#type-search) | `MorphToSelectType.SearchableColumns` | Columns of the type's model | Searches those columns. |\n| [Option contents](#type-options) | `MorphToSelectType.OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `func(record *R) string` | Formats each option. |\n| [Records per load](#type-limit) | `MorphToSelectType.OptionsLimit` | `int` | Sets the page size. |\n\n[Field basics](field-basics.md) explains the settings that other fields share."
+    },
+    {
+     "depth": 2,
+     "heading": "The relation",
+     "markdown": "These settings reach both selects, so a save writes both columns or neither."
+    },
+    {
+     "depth": 3,
+     "heading": "Shared label",
+     "markdown": "`Label` names the pair and the search of its records. Without it, the relationship gives the name: `Target` reads as “Target”.\n\n[`MorphToSelect.Label` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.Label)"
+    },
+    {
+     "depth": 3,
+     "heading": "Empty search text",
+     "markdown": "`Placeholder` replaces the search's own text while no record is chosen.\n\n[`MorphToSelect.Placeholder` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.Placeholder)"
+    },
+    {
+     "depth": 3,
+     "heading": "Required record",
+     "markdown": "Columns that aren't pointers always require a record. Two pointers may both stay nil, and filling one requires the other. `Required` asks for a record on Create and Edit, `RequiredOn` on the operations that it names and `RequiredWhen` while an [expression](expressions.md) holds.\n\n[`MorphToSelect.Required` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.Required)"
+    },
+    {
+     "depth": 3,
+     "heading": "Who sees and changes it",
+     "markdown": "`VisibleFor` leaves the relationship and its record out of the page for a user whom the ability denies. `EditableFor` shows it read-only. [Control who sees and changes a field](field-authorization.md) covers both.\n\n[`MorphToSelect.VisibleFor` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.VisibleFor)"
+    },
+    {
+     "depth": 3,
+     "heading": "Locked selects",
+     "markdown": "`ReadOnly` shows the record without its controls. `DisabledOn` and `DisabledWhen` disable them. Locked selects submit nothing, and the server writes neither column.\n\n[`MorphToSelect.ReadOnly` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.ReadOnly)"
+    },
+    {
+     "depth": 3,
+     "heading": "Place and visibility",
+     "markdown": "The pair takes one place in its [grid](../layouts/compose.md). Where one row can't hold both selects, they stack. A hidden relationship submits neither column.\n\n[`MorphToSelect.ColumnSpan` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelect.ColumnSpan)"
+    },
+    {
+     "depth": 2,
+     "heading": "Each type",
+     "markdown": "A type has its own label, query and options. This one offers the active products by name or SKU, with the SKU under each name:\n\n```go title=\"admin/banners.go\"\nform.NewMorphToSelectType[models.Product](\"name\").\n\tLabel(\"Catalog product\").\n\tQueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {\n\t\treturn query.WhereEq(\"status\", models.ProductStatusActive)\n\t}).\n\tSearchableColumns(\"name\", \"sku\").\n\tOptionDescriptionFunc(func(product *models.Product) string { return product.SKU }),\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Type label",
+     "markdown": "`Label` names the type in its select. Without it, the model's morph name does: `blog_post` reads as “Blog post”.\n\n[`MorphToSelectType.Label` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.Label)"
+    },
+    {
+     "depth": 3,
+     "heading": "Restricted records",
+     "markdown": "`QueryFunc` narrows the records within their resource's scope. A save can't choose a record outside the query, though the record keeps one that it already holds.\n\n[`MorphToSelectType.QueryFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.QueryFunc)"
+    },
+    {
+     "depth": 3,
+     "heading": "Search columns",
+     "markdown": "`SearchableColumns` replaces the title column in the search.\n\n[`MorphToSelectType.SearchableColumns` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.SearchableColumns)"
+    },
+    {
+     "depth": 3,
+     "heading": "Option contents",
+     "markdown": "`OptionLabelFunc` replaces the title. `OptionDescriptionFunc` adds a line under it, and `OptionImageFunc` an image before it.\n\n[`MorphToSelectType.OptionLabelFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.OptionLabelFunc)"
+    },
+    {
+     "depth": 3,
+     "heading": "Records per load",
+     "markdown": "A type loads 50 records at a time, by title and then by key. `OptionsLimit` changes that number.\n\n[`MorphToSelectType.OptionsLimit` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MorphToSelectType.OptionsLimit)"
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "Submit both columns in a [form test](../testing/forms.md), the type as `model.MorphName[models.Product]()`. Send a product's key with the category type too, and expect an error on `target_id`. For the search itself, request the field's options route with the type's morph name as `parent`: `/admin/banners/fields/target_id/options?parent=product&search=desk`."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [Relationship selects](relationship-select.md)\n- How-to: [Make options follow other fields](dependent-options.md)\n- Explanation: [Policies and record scopes](../concepts/authorization.md)\n- Testing: [Test forms](../testing/forms.md)"
     }
    ]
   },
@@ -17969,7 +18065,7 @@
     {
      "depth": 2,
      "heading": "Forms",
-     "markdown": "Fields take pointers into the model's probe, and [Forms](../forms/index.md) covers each field and layout.\n\n| Filament 6 | Halogen |\n|---|---|\n| `TextInput::make('sku')->required()->maxLength(32)` | `form.NewTextInput(&p.SKU).Required().MaxLength(32)` |\n| `->email()`, `->tel()`, `->password()->revealable()` | `.Email()`, `.Tel()`, `.Password().Revealable()` |\n| `->prefix('$')`, `->suffix('units')`, `->mask(RawJs::make(..))` | `.Prefix(\"$\")`, `.Suffix(\"units\")`, `.Mask(..)` with a `schema.Mask` |\n| `Select::make('customer_id')->relationship('customer', 'name')` | `form.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\")` |\n| `->searchable()->preload()` | `.Searchable().Preload()` |\n| `->createOptionForm([..])`, `->editOptionForm([..])` | `.CreateOptionForm()`, which opens the related resource's form, or `.CreateOptionFormWith(func(c *models.Customer) *form.Form { .. })` with fields of its own; `.EditOptionForm()` edits the selected record in the related resource's form |\n| `Select::make('status')->options(OrderStatus::class)` | `form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...)` |\n| A tree select over `parent_id` | `form.NewTreeSelect(&p.CategoryID, &p.Category, \"name\", \"parent_id\")` |\n| `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `New` |\n| `DatePicker`, `DateTimePicker`, `TimePicker` | `form.NewDatePicker`, `form.NewDateTimePicker`, `form.NewTimePicker`, which draw their own calendar unless `.Native()` |\n| `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names, with `New` |\n| `FileUpload::make('images')->image()->multiple()->reorderable()` | `form.NewFileUpload(&p.Images).Image().Reorderable()`, several files on a list field |\n| `TagsInput`, `KeyValue`, `ColorPicker`, `Slider`, `Hidden` | The same names, with `New` |\n| `Repeater::make('items')->relationship()` | `form.NewHasManyRepeater(&o.Items)` |\n| `Repeater::make(..)->schema([..])` over JSON | `form.NewRepeater(&p.Specs).Schema(func(item *models.Spec) []form.Component { .. })` |\n| `Builder::make(..)->blocks([..])` | `form.NewBuilder(&p.Content).Block(form.NewBuilderBlock(\"hero\", func(b *Hero) []form.Component { .. }))` |\n| `Hidden::make('user_id')->default(auth()->id())` | `form.NewHidden(&o.UserID).FillOnCreateFunc(..)`, which the server writes on create whatever the input holds |\n| `->visible(fn (Get $get) => $get('featured'))` | `.VisibleWhen(form.Field(&p.Featured).IsTrue())` |\n| `->hiddenOn(Operation::Edit)`, `->disabledOn(..)` | `.HiddenOn(schema.OperationEdit)`, `.DisabledOn(..)` |\n| `->live()->afterStateUpdated(fn (Set $set) => ..)` | `.AfterStateUpdated(func(ctx context.Context, state *form.State) error { .. })`, which reads and writes the form's state on the server |\n| `->live(onBlur: true)`, `->live(debounce: 500)` | `.LiveOnBlur()`, `.LiveDebounced(500 * time.Millisecond)` |\n| `->suffixAction(Action::make('generate')..)` | `.SuffixAction(action.NewFormAction(GenerateSKU{}))`, a form action type |\n| `->unique(ignoreRecord: true)` | `.Unique()`, which ignores the edited record |\n| `->rules([..])`, `->regex(..)` | `.Rules(..)` with Laravel for Go's rules, `.Regex(..)`, `.MinLength(..)`, and the resource's `RulesFunc` |\n| `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `New` |\n| `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.Columns(2)`, `.ColumnSpan(2)`, and `.ResponsiveColumnSpan(..)` measured on the container, not the window |\n| `__('shop.in_stock')` as a label | `.Label(Text.Label(ShopTextInStock))`, a key of a catalog of `i18n.NewCatalog` |\n| A `JsField` or a custom field's view | `form.NewCustomField(&p.Dimensions, \"Component\")` and your component, registered in an asset module or as a custom element |"
+     "markdown": "Fields take pointers into the model's probe, and [Forms](../forms/index.md) covers each field and layout.\n\n| Filament 6 | Halogen |\n|---|---|\n| `TextInput::make('sku')->required()->maxLength(32)` | `form.NewTextInput(&p.SKU).Required().MaxLength(32)` |\n| `->email()`, `->tel()`, `->password()->revealable()` | `.Email()`, `.Tel()`, `.Password().Revealable()` |\n| `->prefix('$')`, `->suffix('units')`, `->mask(RawJs::make(..))` | `.Prefix(\"$\")`, `.Suffix(\"units\")`, `.Mask(..)` with a `schema.Mask` |\n| `Select::make('customer_id')->relationship('customer', 'name')` | `form.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\")` |\n| `->searchable()->preload()` | `.Searchable().Preload()` |\n| `->createOptionForm([..])`, `->editOptionForm([..])` | `.CreateOptionForm()`, which opens the related resource's form, or `.CreateOptionFormWith(func(c *models.Customer) *form.Form { .. })` with fields of its own; `.EditOptionForm()` edits the selected record in the related resource's form |\n| `Select::make('status')->options(OrderStatus::class)` | `form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...)` |\n| A tree select over `parent_id` | `form.NewTreeSelect(&p.CategoryID, &p.Category, \"name\", \"parent_id\")` |\n| `MorphToSelect::make('target')->types([Type::make(Product::class)->titleAttribute('name')])` | `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product](\"name\"))` |\n| `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `New` |\n| `DatePicker`, `DateTimePicker`, `TimePicker` | `form.NewDatePicker`, `form.NewDateTimePicker`, `form.NewTimePicker`, which draw their own calendar unless `.Native()` |\n| `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names, with `New` |\n| `FileUpload::make('images')->image()->multiple()->reorderable()` | `form.NewFileUpload(&p.Images).Image().Reorderable()`, several files on a list field |\n| `TagsInput`, `KeyValue`, `ColorPicker`, `Slider`, `Hidden` | The same names, with `New` |\n| `Repeater::make('items')->relationship()` | `form.NewHasManyRepeater(&o.Items)` |\n| `Repeater::make(..)->schema([..])` over JSON | `form.NewRepeater(&p.Specs).Schema(func(item *models.Spec) []form.Component { .. })` |\n| `Builder::make(..)->blocks([..])` | `form.NewBuilder(&p.Content).Block(form.NewBuilderBlock(\"hero\", func(b *Hero) []form.Component { .. }))` |\n| `Hidden::make('user_id')->default(auth()->id())` | `form.NewHidden(&o.UserID).FillOnCreateFunc(..)`, which the server writes on create whatever the input holds |\n| `->visible(fn (Get $get) => $get('featured'))` | `.VisibleWhen(form.Field(&p.Featured).IsTrue())` |\n| `->hiddenOn(Operation::Edit)`, `->disabledOn(..)` | `.HiddenOn(schema.OperationEdit)`, `.DisabledOn(..)` |\n| `->live()->afterStateUpdated(fn (Set $set) => ..)` | `.AfterStateUpdated(func(ctx context.Context, state *form.State) error { .. })`, which reads and writes the form's state on the server |\n| `->live(onBlur: true)`, `->live(debounce: 500)` | `.LiveOnBlur()`, `.LiveDebounced(500 * time.Millisecond)` |\n| `->suffixAction(Action::make('generate')..)` | `.SuffixAction(action.NewFormAction(GenerateSKU{}))`, a form action type |\n| `->unique(ignoreRecord: true)` | `.Unique()`, which ignores the edited record |\n| `->rules([..])`, `->regex(..)` | `.Rules(..)` with Laravel for Go's rules, `.Regex(..)`, `.MinLength(..)`, and the resource's `RulesFunc` |\n| `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `New` |\n| `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.Columns(2)`, `.ColumnSpan(2)`, and `.ResponsiveColumnSpan(..)` measured on the container, not the window |\n| `__('shop.in_stock')` as a label | `.Label(Text.Label(ShopTextInStock))`, a key of a catalog of `i18n.NewCatalog` |\n| A `JsField` or a custom field's view | `form.NewCustomField(&p.Dimensions, \"Component\")` and your component, registered in an asset module or as a custom element |"
     },
     {
      "depth": 2,

@@ -1,0 +1,76 @@
+//! The samples of docs/rust/forms/morph-to-select.md.
+
+pub mod banner_model {
+    //#region forms/morph-to-select/banner-model
+    use laravel::model::{MorphTo, MorphType, model, morph};
+
+    use crate::models::{Category, Product};
+
+    /// What a banner on the store's home page opens.
+    #[morph]
+    pub enum BannerTarget {
+        Product(Product),
+        Category(Category),
+    }
+
+    #[model]
+    pub struct Banner {
+        pub id: i64,
+        pub heading: String,
+        pub target_type: MorphType<BannerTarget>,
+        pub target_id: i64,
+
+        #[morph_to]
+        pub target: MorphTo<BannerTarget>,
+    }
+    //#endregion forms/morph-to-select/banner-model
+}
+
+pub mod banner_form {
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType, TextInput};
+
+    use super::banner_model::Banner;
+    use crate::models::{Category, Product};
+
+    pub fn form(form: Form<Banner>) -> Form<Banner> {
+        //#region forms/morph-to-select/banner-form
+        form.components((
+            TextInput::new(Banner::heading).required().max_length(80),
+            MorphToSelect::new(
+                Banner::target_type,
+                Banner::target_id,
+                (
+                    MorphToSelectType::new(Product::name),
+                    MorphToSelectType::new(Category::name),
+                ),
+            )
+            .label("Opens"),
+        ))
+        //#endregion forms/morph-to-select/banner-form
+    }
+}
+
+pub mod active_products {
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType};
+
+    use super::banner_model::Banner;
+    use crate::models::{Product, ProductStatus, User};
+
+    pub fn form(form: Form<Banner>) -> Form<Banner> {
+        form.components((MorphToSelect::new(
+            Banner::target_type,
+            Banner::target_id,
+            (
+                //#region forms/morph-to-select/active-products
+                MorphToSelectType::new(Product::name)
+                    .label("Catalog product")
+                    .query_with(|products, _: &User| {
+                        products.filter(Product::status.eq(ProductStatus::Active))
+                    })
+                    .searchable_columns([Product::name, Product::sku])
+                    .option_description_with(|product| Some(product.sku.clone())),
+                //#endregion forms/morph-to-select/active-products
+            ),
+        ),))
+    }
+}

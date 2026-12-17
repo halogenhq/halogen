@@ -39,6 +39,7 @@ func Options() laravel.Options {
 		},
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
+		Morphs:     []any{models.Post{}, models.Meetup{}},
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),

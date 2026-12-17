@@ -3,6 +3,10 @@
 
 {% block content %}
     {{ intro }}
+    {% if lead %}
+        <h2>{% if lead.url %}<a href="{{ lead.url }}">{{ lead.title }}</a>{% else %}{{ lead.title }}{% endif %}</h2>
+        {% if lead.summary %}<p>{{ lead.summary }}</p>{% endif %}
+    {% endif %}
     {% for section in sections %}
         {% if section.type == "heading" %}
             <h2>{{ section.data.content }}</h2>

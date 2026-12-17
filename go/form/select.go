@@ -43,34 +43,36 @@ type Select struct {
 	field[*Select]
 	textKeys
 
-	options                []schema.SelectOption
-	groups                 []schema.OptionGroup
-	disabledOptions        []string
-	disabledFunc           func(value string) bool
-	boolean                bool
-	multiple               bool
-	searchable             bool
-	preload                bool
-	ignoreRecord           bool
-	minItems               int
-	maxItems               int
-	relationship           func(probe *bind.Probe, column bind.Field) (selectSource, error)
-	link                   func(probe *bind.Probe) (linked, error)
-	titleColumn            string
-	optionsFrom            []any
-	optionsFunc            func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
-	searchResults          func(ctx context.Context, search string) ([]schema.SelectOption, error)
-	resultLabels           func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	descriptions           map[string]string
-	icons                  map[string]schema.Icon
-	decorators             []decorator
-	narrow                 *narrowing
-	searchColumns          []string
-	optionLabel            *decorator
-	optionsLimit           int
-	reorderable            bool
-	withoutWrapping        bool
-	withoutPlaceholder     bool
+	options            []schema.SelectOption
+	groups             []schema.OptionGroup
+	disabledOptions    []string
+	disabledFunc       func(value string) bool
+	boolean            bool
+	multiple           bool
+	searchable         bool
+	preload            bool
+	ignoreRecord       bool
+	minItems           int
+	maxItems           int
+	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
+	link               func(probe *bind.Probe) (linked, error)
+	titleColumn        string
+	optionsFrom        []any
+	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
+	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	descriptions       map[string]string
+	icons              map[string]schema.Icon
+	decorators         []decorator
+	narrow             *narrowing
+	searchColumns      []string
+	optionLabel        *decorator
+	optionsLimit       int
+	reorderable        bool
+	withoutWrapping    bool
+	withoutPlaceholder bool
+	// The records of the model that another field of the form names.
+	morph                  *bind.Morph
 	position               schema.SelectPosition
 	prefix                 string
 	prefixIcon             schema.Icon
@@ -692,6 +694,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			return s.searchResults(ctx, query.Search)
 		}
 		source.labels = s.resultLabels
+	} else if s.morph != nil {
+		optionsFrom = &schema.OptionsFrom{Fields: []string{s.morph.Kind.Column}}
+		source.options = func(context.Context, bind.OptionsQuery) ([]schema.SelectOption, error) { return nil, nil }
 	} else if s.resultLabels != nil {
 		problems = append(problems, fmt.Errorf("the %s select labels values with OptionLabelsFunc, which only the options of SearchResultsFunc need: call SearchResultsFunc", column.Column))
 	}
@@ -705,7 +710,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	sources := 0
-	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil} {
+	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil, s.morph != nil} {
 		if set {
 			sources++
 		}
@@ -830,7 +835,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		&sel.Boolean:                      s.boolean,
 		&sel.Multiple:                     s.multiple,
 		&sel.Searchable:                   s.searchable,
-		&sel.SearchResults:                s.searchResults != nil,
+		&sel.SearchResults:                s.searchResults != nil || s.morph != nil,
 		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
 		&sel.Reorderable:                  s.reorderable,
 		&sel.DistinctSiblingOptions:       s.distinctSiblingOptions,
@@ -879,7 +884,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.tableSelect {
 		input.Records = source.records
 	}
-	if optionsFrom != nil {
+	input.Morph = s.morph
+	if s.optionsFunc != nil {
 		input.Parents = optionsFrom.Fields
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
