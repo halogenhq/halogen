@@ -84,8 +84,8 @@ func TestTheErrorOverABlocksMostNamesItInTheRequestsLocale(t *testing.T) {
 		"en": "The sections field holds at most 1 Sponsor block.",
 		"vi": "The sections field holds at most 1 Nhà tài trợ block.",
 	} {
-		r := run(`{"sections":[{"type":"sponsor","data":{"name":"Ferris"}},{"type":"sponsor","data":{"name":"Gopher"}}]}`)
-		_, err := validate.Input[letter](r.WithContext(i18n.WithLocale(r.Context(), locale)), "", bound.Inputs)
+		values := sent(t, `{"sections":[{"type":"sponsor","data":{"name":"Ferris"}},{"type":"sponsor","data":{"name":"Gopher"}}]}`)
+		_, err := validate.Input[letter](i18n.WithLocale(run("").Context(), locale), values, bound.Inputs)
 		invalid, ok := errors.AsType[*web.InputError](err)
 		if !ok {
 			t.Fatalf("a second sponsor answers %v", err)

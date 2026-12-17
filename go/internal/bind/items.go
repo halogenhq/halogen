@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/richtext"
@@ -158,10 +157,9 @@ type EditorBlock interface {
 	// BlockForm returns the block's form for the request on ctx, with the
 	// options of its selects.
 	BlockForm(ctx context.Context) (schema.Form, error)
-	// BlockConfig validates the values of the form that the request sends,
-	// and returns the config that they make, as the block writes it, or the
-	// framework's 422.
-	BlockConfig(r *web.Request) (jsontext.Value, error)
+	// BlockConfig validates values, the form's by field, and returns the
+	// config that they make, as the block writes it, or the framework's 422.
+	BlockConfig(ctx context.Context, values map[string]jsontext.Value) (jsontext.Value, error)
 	// Preview returns what the editor shows of the block whose config is
 	// config.
 	Preview(ctx context.Context, config jsontext.Value) (string, error)

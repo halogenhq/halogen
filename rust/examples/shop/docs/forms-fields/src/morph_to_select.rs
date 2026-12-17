@@ -1,6 +1,9 @@
 //! The samples of docs/rust/forms/morph-to-select.md.
 
-#[expect(clippy::large_enum_variant, reason = "a morph's variants hold the models themselves")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a morph's variants hold the models themselves"
+)]
 pub mod banner_model {
     //#region forms/morph-to-select/banner-model
     use laravel::model::{MorphTo, MorphType, model, morph};

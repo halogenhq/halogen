@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,7 +28,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
-	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
@@ -73,18 +71,12 @@ func (r *resource) importerOf(run *queuedImport) (*bind.Importer, error) {
 
 // importOptions returns the options of an import's request, whose body is a form, as chosenOptions does.
 func importOptions(ctx context.Context, options *bind.DialogOptions, sent string) (jsontext.Value, error) {
-	body := map[string]jsontext.Value{}
-	if sent != "" {
-		if body[dialogoptions.Member] = jsontext.Value(sent); !body[dialogoptions.Member].IsValid() || body[dialogoptions.Member].Kind() != '{' {
-			return nil, web.Errorf(http.StatusBadRequest, "The import's options aren't a JSON object.")
-		}
-	}
-	posted, err := jsonRequest(ctx, http.MethodPost, body)
-	if err != nil {
-		return nil, err
+	held := jsontext.Value(sent)
+	if sent != "" && (!held.IsValid() || held.Kind() != '{') {
+		return nil, web.Errorf(http.StatusBadRequest, "The import's options aren't a JSON object.")
 	}
 
-	return chosenOptions(posted, options)
+	return chosenOptions(ctx, options, held)
 }
 
 type importLine struct {
@@ -419,21 +411,6 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 
 const importRowLock = time.Minute
 
-func jsonRequest(ctx context.Context, method string, input map[string]jsontext.Value) (*web.Request, error) {
-	body, err := json.Marshal(input)
-	if err != nil {
-		return nil, err
-	}
-	request, err := http.NewRequestWithContext(ctx, method, "/", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
-
-	return builtRequest(request), nil
-}
-
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
 	if record == nil && importer.UpdateOnly {
@@ -578,8 +555,9 @@ func (r *resource) rowReason(ctx context.Context, p *panel, err error) (string, 
 		}
 		return p.trans(ctx, "imports.row.forbidden", nil), true
 	case status >= 400 && status < 500:
-		if request, failed := jsonRequest(ctx, http.MethodPost, nil); failed == nil {
-			return web.PublicMessage(request, err), true
+		// The framework words an error for a request alone.
+		if request, failed := http.NewRequestWithContext(ctx, http.MethodPost, "/", nil); failed == nil {
+			return web.PublicMessage(builtRequest(request), err), true
 		}
 	}
 
