@@ -47,7 +47,7 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 ## Approve its writes
 
-A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several.
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The checks run first, so nobody is asked about what they refuse: a bulk action's card leaves out each record that the action's policy refuses, that the action hides or disables, or that is gone, and a call that leaves none answers the model with the policy's words.
 
 - **Approve** runs the call as the model wrote it, under the policies, the record's version and the action's checks of that moment. A record that changed since fails the call, which changes nothing.
 - **Decline** sends the user's reason to the model, and nothing runs.
