@@ -37,7 +37,6 @@ package discussions
 import (
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -388,7 +387,7 @@ func userKeys[U any](keys []string) (string, []any, error) {
 	}
 	var parsed []any
 	for _, key := range keys {
-		if value, ok := parseKey(field.Type, key); ok && !slices.Contains(parsed, value) {
+		if value, err := bind.ParseKey(key, field.Type); err == nil && !slices.Contains(parsed, value) {
 			parsed = append(parsed, value)
 		}
 	}
@@ -401,23 +400,12 @@ func userKey[U any](identifier string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	key, ok := parseKey(field.Type, identifier)
-	if !ok {
-		return nil, fmt.Errorf("discussions: the user's key %q isn't a %s", identifier, field.Type)
+	key, err := bind.ParseKey(identifier, field.Type)
+	if err != nil {
+		return nil, fmt.Errorf("discussions: the user's key %q isn't a %s: %w", identifier, field.Type, err)
 	}
 
 	return key, nil
-}
-
-func parseKey(t reflect.Type, text string) (any, bool) {
-	value := reflect.New(t)
-	if t.Kind() == reflect.String {
-		value.Elem().SetString(text)
-	} else if json.Unmarshal([]byte(text), value.Interface()) != nil {
-		return nil, false
-	}
-
-	return value.Elem().Interface(), true
 }
 
 func keyText(key any) string {
