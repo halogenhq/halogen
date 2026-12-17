@@ -9,6 +9,7 @@ import (
 	"math"
 	"reflect"
 	"strconv"
+	"time"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -92,10 +93,61 @@ type Stat struct {
 	problems    []error
 }
 
-// NewStat returns the stat labelled label, whose value is a number, which
-// the browser formats in the user's locale, or a text, shown as it is.
-func NewStat[V Number | ~string](label string, value V) *Stat {
+// NewStat returns the stat labelled label, whose value is a number or a
+// Formatted value, which the browser writes in the user's locale and a
+// moment in their time zone, or a text, shown as it is.
+func NewStat[V Number | ~string | Formatted](label string, value V) *Stat {
+	if formatted, ok := any(value).(Formatted); ok {
+		return &Stat{stat: schema.Stat{Label: label, Value: formatted.value.Value, ValueFormat: &formatted.value.Format}}
+	}
+
 	return &Stat{stat: schema.Stat{Label: label, Value: wire(value)}}
+}
+
+// Formatted is a value that the browser writes in the user's locale, and a
+// moment in their time zone, so that no server words it: a stat's value, as
+// in NewStat("Newest backup", Since(newest)), or a value of its description,
+// through DescriptionValue.
+type Formatted struct {
+	value schema.FormattedValue
+}
+
+// Date returns the date of at, as in "Mar 4, 2026".
+func Date(at time.Time) Formatted { return moment(at, schema.DateFormatDate) }
+
+// DateTime returns the date and the time of at, as in "Mar 4, 2026, 2:30 PM".
+func DateTime(at time.Time) Formatted { return moment(at, schema.DateFormatDateTime) }
+
+// Time returns the time of at, as in "2:30 PM".
+func Time(at time.Time) Formatted { return moment(at, schema.DateFormatTime) }
+
+// Since returns how long ago at was, or how far ahead it is, as in
+// "3 hours ago".
+func Since(at time.Time) Formatted { return moment(at, schema.DateFormatSince) }
+
+func moment(at time.Time, format schema.DateFormat) Formatted {
+	return Formatted{value: schema.FormattedValue{
+		Value:  jsontext.Value(strconv.Quote(at.UTC().Format(time.RFC3339Nano))),
+		Format: schema.ValueFormat{Type: schema.ValueFormatTypeMoment, Format: format},
+	}}
+}
+
+// Bytes returns a size of bytes, in the largest unit of 1,000 that keeps it
+// at one or more, as in "1.2 GB".
+func Bytes(bytes int64) Formatted {
+	return Formatted{value: schema.FormattedValue{
+		Value:  wire(bytes),
+		Format: schema.ValueFormat{Type: schema.ValueFormatTypeBytes},
+	}}
+}
+
+// Duration returns a length of time in its two largest units, as in
+// "1 min, 30 sec".
+func Duration(length time.Duration) Formatted {
+	return Formatted{value: schema.FormattedValue{
+		Value:  wire(length.Seconds()),
+		Format: schema.ValueFormat{Type: schema.ValueFormatTypeDuration},
+	}}
 }
 
 // Number is a number that a stat shows or a trend adds up.
@@ -150,27 +202,51 @@ func (s *Stat) DescriptionIcon(icon schema.Icon) *Stat {
 	return s
 }
 
+// DescriptionValue writes value in place of :name in the description, in
+// the user's locale and a moment in their time zone, as :newest in
+// "Newest :newest". A catalog's message keeps a :name that its own
+// replacements don't give.
+func (s *Stat) DescriptionValue(name string, value Formatted) *Stat {
+	if s.stat.DescriptionValues == nil {
+		s.stat.DescriptionValues = map[string]schema.FormattedValue{}
+	}
+	s.stat.DescriptionValues[name] = value.value
+
+	return s
+}
+
 // Money formats the value as an amount of currency, an ISO 4217 code such
-// as "EUR", in the page's formatting locale.
+// as "EUR", in the page's formatting locale. A Formatted value takes none.
 func (s *Stat) Money(currency string) *Stat {
 	code, err := localize.CheckCurrency(currency)
 	if err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the currency of the %s stat: %w", s.stat.Label, err))
 	}
-	s.numeric().Currency = &code
+	s.numberFormat("Money").Currency = &code
 
 	return s
 }
 
 // Locale formats the value in locale, a BCP 47 tag such as "vi-VN", rather
-// than in the page's formatting locale.
+// than in the page's formatting locale. A Formatted value takes none.
 func (s *Stat) Locale(locale string) *Stat {
 	if err := localize.CheckTag(locale); err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the locale of the %s stat: %w", s.stat.Label, err))
 	}
-	s.numeric().Locale = &locale
+	s.numberFormat("Locale").Locale = &locale
 
 	return s
+}
+
+func (s *Stat) numberFormat(setter string) *schema.NumberFormat {
+	if s.stat.ValueFormat != nil {
+		s.problems = append(s.problems, fmt.Errorf("the %s stat's value is a moment, a size or a length of time, which %s doesn't write: drop it", s.stat.Label, setter))
+	}
+	if s.stat.Numeric == nil {
+		s.stat.Numeric = &schema.NumberFormat{}
+	}
+
+	return s.stat.Numeric
 }
 
 // Color sets the stat's color.
@@ -199,14 +275,6 @@ func (s *Stat) Chart(points ...float64) *Stat {
 	s.stat.Chart = points
 
 	return s
-}
-
-func (s *Stat) numeric() *schema.NumberFormat {
-	if s.stat.Numeric == nil {
-		s.stat.Numeric = &schema.NumberFormat{}
-	}
-
-	return s.stat.Numeric
 }
 
 // EmptyState is what a chart or a stats overview shows when it has nothing

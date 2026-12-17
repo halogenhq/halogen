@@ -71,6 +71,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 - A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
 - Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
+- A stat's value, and a value of its description, can be a moment, a size or a length of time, which the browser writes in the reader's locale and a moment in their time zone: `Formatted` with `Stat::description_value` in Rust, and `widgets.Since`, `Date`, `DateTime`, `Time`, `Bytes` and `Duration` with `DescriptionValue` in Go. The Forge's venues say how long ago their last meetup was.
+- `Stat` in the contract takes `valueFormat` and `descriptionValues` (`ValueFormat`, `FormattedValue`), and `@halogenhq/core/formatted-value` exports `formatValue` and `replaceValues`.
 
 ### Changed
 
