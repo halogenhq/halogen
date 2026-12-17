@@ -47,17 +47,18 @@ func (s *stepValidated) header() (string, error) {
 	return header.String(), nil
 }
 
-// The hook reads only the fields that the user may see, and sets only those that they may change.
-func (r *resource) stepValidation(ctx context.Context, operation schema.Operation, request precognition, input map[string]any) error {
-	if !request.named || len(r.stepHooks) == 0 {
+// stepValidation runs the hook of the wizard's step whose fields request names, on input, which is valid. The hook reads
+// only the fields that the user may see, and sets only those that they may change.
+func stepValidation(ctx context.Context, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, request precognition, input map[string]any) error {
+	if !request.named || len(hooks) == 0 {
 		return errPrecognitionValid
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
 		return err
 	}
-	reach := reach{inputs: r.inputs, access: access, operation: operation}
-	for _, hook := range r.stepHooks {
+	reach := reach{inputs: inputs, access: access, operation: operation}
+	for _, hook := range hooks {
 		shown := slices.DeleteFunc(slices.Clone(hook.Fields), func(column string) bool { return !reach.isShown(column) })
 		if !sameFields(shown, request.only) {
 			continue

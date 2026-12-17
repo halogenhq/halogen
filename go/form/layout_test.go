@@ -288,7 +288,7 @@ func TestAnEmptyStatesWordsReadACatalogInEachRequest(t *testing.T) {
 	}
 }
 
-func TestAStepsAfterValidationRunsInAResourcesFormAlone(t *testing.T) {
+func TestAStepsAfterValidationRunsOnlyInAFormThatSendsItsSteps(t *testing.T) {
 	wizard := func(s *story) *form.Form {
 		return form.New(form.NewWizard().
 			Step(form.NewStep("Draft").
@@ -305,7 +305,7 @@ func TestAStepsAfterValidationRunsInAResourcesFormAlone(t *testing.T) {
 	if len(bound.StepHooks) != 1 || !slices.Equal(bound.StepHooks[0].Fields, []string{"title", "status"}) {
 		t.Errorf("the form's step hooks are %+v", bound.StepHooks)
 	}
-	if _, err := bindForm(t, wizard); err == nil || !strings.Contains(err.Error(), `the "Draft" step runs an AfterValidation, which only a resource's create and edit form run`) {
-		t.Errorf("a step hook outside a resource's form fails with %v", err)
+	if _, err := bindForm(t, wizard); err == nil || !strings.Contains(err.Error(), `the "Draft" step can't run its AfterValidation: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, run it`) {
+		t.Errorf("a step hook in a form that sends no step fails with %v", err)
 	}
 }

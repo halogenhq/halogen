@@ -75,8 +75,7 @@ type Probe struct {
 	entries     []Entry
 	stepHooks   []StepHook
 	// The form's extra input, if any.
-	extra *Probe
-	// Only a resource's create and edit form has wizard steps that may run an AfterValidation.
+	extra            *Probe
 	stepHooksAllowed bool
 	childrenAllowed  bool
 	relatedAllowed   bool
@@ -92,7 +91,8 @@ type StepHook struct {
 }
 
 // AllowStepHooks lets the form that binds over the probe run its wizard
-// steps' AfterValidation, as a resource's create and edit form does.
+// steps' AfterValidation: the form of a resource, of a relation manager or of
+// a schema page that submits, or an action's modal.
 func (p *Probe) AllowStepHooks() {
 	p.stepHooksAllowed = true
 }

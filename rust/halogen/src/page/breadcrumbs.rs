@@ -11,7 +11,7 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
     page: String,
 ) -> laravel::Result<Vec<schema::Breadcrumb>> {
     let schema = resource.schema().declared();
-    let list = panel.url(&format!("/{}", schema.slug));
+    let list = panel.link(&format!("/{}", schema.slug));
     let mut breadcrumbs: Vec<_> = resource
         .identity()
         .cluster()

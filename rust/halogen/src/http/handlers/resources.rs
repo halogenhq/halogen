@@ -232,7 +232,7 @@ fn list_navigation<U: PanelUser>(
     let list = schema::SubNavigationItem {
         label: navigation.navigation_label(),
         icon: navigation.navigation_icon(),
-        url: panel.url(&format!("/{}", identity.slug())),
+        url: panel.link(&format!("/{}", identity.slug())),
         is_active: identity.lens().is_none(),
     };
     let active = identity.list_path();
