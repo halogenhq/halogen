@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "The Forge's assistant script",
-    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. In the words, {n/pointer} is the value at the JSON pointer in the output of the run's n-th call, counted from 0, and {questions} the questions that the script knows.",
+    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. {questions} in the words stands for the questions that the script knows.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -113,7 +113,7 @@
                 },
                 "input": {
                     "type": "object",
-                    "description": "Its arguments, as the model would send them."
+                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, and an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key."
                 }
             }
         }
