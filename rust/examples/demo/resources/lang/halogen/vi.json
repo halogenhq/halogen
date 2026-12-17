@@ -1110,6 +1110,7 @@
     "assistant.proposal.decline": "Từ chối",
     "assistant.proposal.decline_all": "Từ chối tất cả",
     "assistant.proposal.change": ":old → :new",
+    "assistant.proposal.masked": ":new, thay cho một giá trị được giữ kín",
     "assistant.calls.describe_resources": "Tra cứu các tài nguyên của bảng quản trị",
     "assistant.calls.list_records": "Liệt kê :resource",
     "assistant.calls.get_record": "Đọc một bản ghi của :resource",

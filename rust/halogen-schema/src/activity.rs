@@ -61,7 +61,8 @@ pub struct ActivityChange {
     pub old: Value,
     /// The value after the write, `null` for a delete.
     pub new: Value,
-    /// Whether the model keeps the value secret, so that the change shows that it changed alone.
+    /// Whether the value is secret: the activity log shows that it changed alone, and a proposal the
+    /// value that it writes, with `old` null.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub masked: bool,
     /// The form's field, which formats both values as the record's View page would.

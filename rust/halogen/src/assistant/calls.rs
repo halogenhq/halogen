@@ -359,9 +359,13 @@ impl<U: PanelUser> Calls<'_, U> {
 
     fn proposed(&self, call: &ToolCall, tool: Tool, mut arguments: Map<String, Value>, proposal: Proposal) -> Called {
         let writes = proposal.writes;
-        // An approval runs on the records that the selection matched now.
-        if tool == Tool::RunAction && arguments.remove("selection").is_some() {
+        // An approval runs on the records that the card names: those that the selection matched now, or those of the
+        // keys that the action takes now, and on a record at the version that the card found.
+        if tool == Tool::RunAction && (arguments.remove("selection").is_some() || arguments.contains_key("keys")) {
             arguments.insert("keys".to_owned(), json!(writes.keys));
+        }
+        if let Some(version) = &writes.version {
+            arguments.entry("version".to_owned()).or_insert_with(|| version.clone());
         }
         let now = laravel::now();
         let expires_at = now
@@ -386,6 +390,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 changes: writes.changes,
                 count,
                 destructive: writes.is_destructive,
+                input: writes.input,
             },
         }
     }

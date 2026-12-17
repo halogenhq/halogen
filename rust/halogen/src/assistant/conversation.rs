@@ -272,14 +272,12 @@ impl<U: PanelUser> Assisted<U> {
         Ok(())
     }
 
-    /// What the provider received of a call, while the conversation keeps it.
+    /// What the provider received of a call, while the conversation keeps it. An earlier answer's call keeps its
+    /// input, and its result reads as emptied.
     pub(crate) async fn call(&self, id: &str, call: &str) -> laravel::Result<ToolCallRecord> {
         let row = self.conversation(id).await?;
         for message in self.store.messages(&row.id, SHOWN).await? {
             let steps = Steps::read(&message.steps);
-            if steps.emptied {
-                continue;
-            }
             let made = steps
                 .messages
                 .iter()

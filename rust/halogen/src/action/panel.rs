@@ -145,8 +145,10 @@ impl<U: PanelUser> AnyPanelAction<U> {
     pub(crate) async fn exposed(&self, user: &U) -> laravel::Result<ExposedAction> {
         self.authorize(user).await?;
         let input = input_json_schema(self.form.as_ref(), user, || self.runner.json_schema()).await?;
+        let mut schema = definition::localized(self.schema.clone(), &self.words);
+        schema.schema = modal_for(self.form.as_ref(), user).await?;
         Ok(ExposedAction::of(
-            definition::localized(self.schema.clone(), &self.words),
+            schema,
             ActionTarget::Resource,
             self.destructive,
             Some(input.to_value()),

@@ -29,8 +29,8 @@ type ActivityChange struct {
 	Field string `json:"field"`
 	// Label is the field's label.
 	Label string `json:"label"`
-	// Masked is whether the model keeps the value secret, so that the change shows that it changed
-	// alone.
+	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
+	// proposal the value that it writes, with `old` null.
 	Masked *bool `json:"masked,omitzero"`
 	// New is the value after the write, `null` for a delete.
 	New jsontext.Value `json:"new"`

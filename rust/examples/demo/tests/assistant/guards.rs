@@ -221,6 +221,20 @@ async fn the_rate_limit_and_the_daily_budget_hold_back_a_message(app: Applicatio
     spent.assert_status(429);
     let seconds: u64 = spent.header("retry-after").unwrap().parse().unwrap();
     assert!((1..=86_400).contains(&seconds), "{seconds}");
+
+    // Deleting the conversation leaves the day's tokens spent.
+    let conversation = theirs.conversation().expect("the conversation");
+    theirs
+        .request_to(Method::DELETE, &format!("/{conversation}"))
+        .await
+        .assert_status(204);
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&colleague)
+        .request_to(Method::POST, "")
+        .json(json!({ "text": "Start over" }))
+        .await
+        .assert_status(429);
     Ok(())
 }
 
