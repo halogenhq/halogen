@@ -1,0 +1,119 @@
+import {
+    isBuiltin,
+    isPresented,
+    offerContext,
+    recordKey,
+    sharedFormValues,
+    type FormField,
+    type FormStore,
+    type Resource,
+    type ResourceRecord,
+} from '@halogenhq/core';
+import { useEffect } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
+import { valueChunk } from '@/components/form/form-chunks';
+import { Banner } from '@/components/patterns/banner';
+import { Suspense } from '@/components/suspense';
+import { Button } from '@/components/ui/button';
+import { useFormSelector } from '@/hooks/use-form-store';
+import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+
+const FieldValue = lazyExport(valueChunk, 'FieldValue');
+
+// The form offers its values to a message, and takes the assistant's suggestions for its record while it shows. A locked
+// record's form saves nothing, so it offers nothing.
+export function useFormOffer(store: FormStore, resource: Resource, record: ResourceRecord | undefined) {
+    const t = useTranslator();
+    const label = t('assistant.context.form');
+    const slug = resource.slug;
+    const key = record ? recordKey(resource, record) : undefined;
+    const isLocked = !!resource.form.locked;
+    useEffect(() => {
+        if (isLocked) return;
+        return offerContext({
+            type: 'form',
+            label,
+            read: () => {
+                const { fields, values } = store.getSnapshot();
+                return {
+                    type: 'form',
+                    resource: slug,
+                    ...(key !== undefined && { key }),
+                    values: sharedFormValues(fields, values),
+                };
+            },
+            suggest: (suggestions) => store.suggest(suggestions),
+        });
+    }, [store, label, slug, key, isLocked]);
+}
+
+// What the form waits for the user to accept: Accept all writes every value but where the user edited the field since
+// its suggestion came.
+export function SuggestionsBanner({ store }: { store: FormStore }) {
+    const t = useTranslator();
+    const count = useFormSelector(store, (form) => Object.keys(form.suggestions).length);
+    if (count === 0) return null;
+    const button = cn('h-control-sm', controlSurface);
+    return (
+        <Banner
+            actions={
+                <>
+                    <Button type="button" size="sm" onClick={() => store.acceptSuggestions()}>
+                        {t('forms.suggestions.accept_all')}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={button}
+                        onClick={() => store.dismissSuggestions()}
+                    >
+                        {t('forms.suggestions.dismiss_all')}
+                    </Button>
+                </>
+            }
+        >
+            {t('forms.suggestions.waiting', { count })}
+        </Banner>
+    );
+}
+
+// The value that the assistant suggests for the field, under it, until the user accepts or dismisses it.
+export function FieldSuggestion({ store, component, id }: { store: FormStore; component: FormField; id: string }) {
+    const t = useTranslator();
+    const suggestion = useFormSelector(store, () => store.getField(component.name).suggestion);
+    if (!suggestion) return null;
+    const { value } = suggestion;
+    return (
+        <div
+            data-halogen-suggestion=""
+            id={`${id}-suggestion`}
+            className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
+        >
+            <p className="text-muted-foreground">{t('forms.suggestion.label')}</p>
+            {isBuiltin(component) && isPresented(component) ? (
+                <Suspense fallback={null}>
+                    <FieldValue component={{ ...component, hiddenLabel: true }} value={value} />
+                </Suspense>
+            ) : (
+                <p>{typeof value === 'string' ? value : JSON.stringify(value)}</p>
+            )}
+            <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={() => store.acceptSuggestion(component.name)}>
+                    {t('forms.suggestion.accept')}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={cn('h-control-sm', controlSurface)}
+                    onClick={() => store.dismissSuggestion(component.name)}
+                >
+                    {t('forms.suggestion.dismiss')}
+                </Button>
+            </div>
+        </div>
+    );
+}

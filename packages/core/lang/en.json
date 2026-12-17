@@ -766,6 +766,13 @@
     "forms.conflict.mine": "Keep mine",
     "forms.conflict.theirs": "Take theirs",
     "forms.conflict.keep_editing": "Keep editing",
+    "forms.suggestion.label": "The assistant suggests",
+    "forms.suggestion.accept": "Accept",
+    "forms.suggestion.dismiss": "Dismiss",
+    "forms.suggestions.waiting.one": "The assistant suggests a value for :count field.",
+    "forms.suggestions.waiting.other": "The assistant suggests values for :count fields.",
+    "forms.suggestions.accept_all": "Accept all",
+    "forms.suggestions.dismiss_all": "Dismiss all",
     "realtime.also_here": "Also here",
     "realtime.in_field": "Also in :label",
     "realtime.someone": "Someone",
@@ -1124,6 +1131,7 @@
     "assistant.proposal.decline": "Decline",
     "assistant.proposal.decline_all": "Decline all",
     "assistant.proposal.change": ":old → :new",
+    "assistant.context.form": "This form",
     "screens.title": "Screens",
     "screens.empty": "No saved screens yet",
     "screens.empty_description": "Ask the assistant for a screen, then save it to find it here.",
@@ -1144,5 +1152,6 @@
     "screens.delete.shared": "The screen is gone for you and for the team. The conversation that composed it stays.",
     "screens.failed": "The screen could not be changed. Try again.",
     "screens.open_list": "Open the list",
+    "screens.deleted": "Screen deleted",
     "screens.part.unavailable": "This part isn't available to you."
 }

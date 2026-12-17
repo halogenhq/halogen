@@ -357,6 +357,7 @@ Expose panel operations to clients and the assistant. Keep server configuration 
 | `mcp-server` |  | Enable MCP tools, control reads and writes, confirm runs and handle tasks and limits. |
 | `http-api` |  | Expose resources and API-only panels, set preconditions and publish OpenAPI. |
 | `assistant` | † | Configure the assistant's provider, context, approvals and budgets. |
+| `providers` |  | Name the assistant's provider, its model and key, a compatible endpoint, a provider per user, or one of your own. |
 
 ## Extend
 

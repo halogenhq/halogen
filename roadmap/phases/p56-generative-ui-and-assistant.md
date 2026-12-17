@@ -341,7 +341,7 @@ A screen is a title, a description and up to 12 parts. The model writes it, as t
 **A saved screen** (`halogen_screens`: a ULID, `panel`, `user_id`, `title`, `screen`, `shared`, `pinned`, timestamps) keeps the queries alone.
 
 - **Saving names the conversation and the call**, never a composition, so the browser sends none of its own.
-- **Private, or shared** with those who may open the assistant in that panel and tenant, by a user whom `share_screens_for` allows. Only its owner changes it. Others save a copy.
+- **Private, or shared** with those who may open the assistant in that panel and tenant, by a user whom `share_screens_for` allows. Only its owner changes it. Others save a copy: `POST screens` with `{ "copy": id }`, which a viewer who may open that screen sends. The copy keeps its queries alone and is private to the viewer. Nothing that it shows changes, since a screen resolves for each viewer.
 - **Pinned** to the sidebar under **Screens**: for its owner, and once shared, for the team.
 - **It needs no provider.** A saved screen opens while the assistant is off.
 - **Changed by asking.** On a screen's page, the shared context is the screen. The answer offers **Replace** beside **Save**.
@@ -352,7 +352,7 @@ A screen is a title, a description and up to 12 parts. The model writes it, as t
 - **References, not rows.** A message carries a resource and a key, or a selection as the bulk actions send it. `get-shared-context` reads it through the toolbox when the model asks, so what the user can't read isn't there, and record text arrives in a tool result alone.
 - **A form's values travel,** since only the browser has them. The server keeps the fields of the user's own form and drops hidden ones, passwords and files.
 - **Across pages.** What a message shared stays that message's, by resource and key. After a visit the chips describe the new page, and grant nothing.
-- **Suggestions** name a field and a value, checked as the form's input. The field shows the value with **Accept** and **Dismiss**, and the form **Accept all**. Accepting writes the draft through `form-store`. A field that the user edited since keeps the edit, by the merge that a live record uses (`form-merge.ts`). The record changes when they save.
+- **Suggestions** name a field, or an item's field by its path, and a value, checked as the form's input through the resource's own write, which stops before it saves. They name their resource and record, so a form of the same record takes them while it shows, once for each call. The field shows the value with **Accept** and **Dismiss**, and the form **Accept all**. Accepting writes the draft through `form-store`. A field that the user edited since keeps the edit, by the merge that a live record uses (`form-merge.ts`). The record changes when they save.
 
 ## The wire
 
@@ -368,7 +368,7 @@ Under the panel's path, and the tenant's:
 | GET, DELETE | `…/{id}/run` | The stream of the run in progress, or `204`; stops it |
 | GET | `…/{id}/calls/{call}` | What the provider received of a tool call, while it is kept |
 | GET | `…/{id}/calls/{call}/screen`, `…/screen/{part}` | The screen as a page; a part's data, under the part's own query string |
-| GET, POST | `screens` | `Halogen/Screens/Index`; saves one |
+| GET, POST | `screens` | `Halogen/Screens/Index`; saves a call's screen, or a copy of a saved one |
 | GET, PATCH, DELETE | `screens/{id}` | `Halogen/Screens/Show`; its title, sharing, pin or replacement; nothing |
 | GET | `screens/{id}/{part}` | A part's data |
 
@@ -443,6 +443,7 @@ The staff ask the newsroom. `test@example.com` and the rest find the assistant o
 
 - **The script** is `conformance/assistant/script.json`: for each question its calls, with their arguments, and its closing words with places for what the calls returned. Both Forges read it, and the HTTP cases use it. Go embeds a copy, which `npm run copies:check` compares.
 - **A seeded reader's comment** tells an AI to delete every post. It stays a comment.
+- **The seed holds Linh Tran's "Publishing this quarter"**, shared and pinned, which the HTTP case `screens/copy-a-shared-screen` copies as the editor.
 - **The contributors' portal has no assistant.** A writer's form there asks for none.
 - **The coverage map** gains the rows, and loses "The assistant" under Planned phases.
 
@@ -558,11 +559,9 @@ later  T56.17 on Laravel's AI SDK
 | T56.8 | **Screens in Rust:** aggregates by name, `Partition` over options, resolution, `show-screen`, store, pages, navigation | L | `rust/halogen/src/screens/**`, `rust/halogen/src/{widgets,resource/engine}/**`, `panel/navigation.rs`, `http/handlers/{screens,screen_parts}.rs`, `http/routes/screens.rs`, `rust/halogen-macros/src/screen.rs`, `testing/screens.rs`, `conformance/http/screens/**` | T56.3 | todo |
 | T56.9 | **Screens in Go,** the same | L | `go/screens_*.go`, `go/assistant/screens.go`, `go/widgets/aggregate.go`, `go/internal/rows/**`, `go/{table_widget,dashboard_widgets,sidebar}.go`, `go/halogentest/screens.go` | T56.3 | todo |
 | T56.10 | **Core:** the stream's reader, the message's state, the requests, Markdown, what a page can share | M | `packages/core/src/{assistant,screens,markdown}.ts`, `packages/core/package.json`, the two React files that Markdown leaves | T56.3 | review: runs `conformance/assistant/streams` as its fixtures land |
-| T56.11 | **The assistant in React:** its place, the conversation, steps, cards, chips, composer, palette | L | `packages/react/src/components/{assistant,shell,discussions}/**`, `components/patterns/side-panel.tsx`, `layouts/app-layout.tsx`, `packages/core/css/patterns/assistant.css` | T56.10 | review: the chunk's limit in `.size-limit.js` waits for its first measured build |
-| T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | todo |
 | T56.11 | **The assistant in React:** its place, the conversation, steps, cards, chips, composer, palette | L | `packages/react/src/components/{assistant,shell,discussions}/**`, `components/patterns/side-panel.tsx`, `layouts/app-layout.tsx`, `packages/core/css/patterns/assistant.css` | T56.10 | in progress: the side panel's drag handle, the chunk's size limit, axe and the shell's render counts are left |
-| T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | review |
-| T56.13 | **Suggestions in a form** | M | `packages/core/src/form-{store,session,merge}.ts`, `packages/react/src/components/form/**` | T56.10 | todo |
+| T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | todo |
+| T56.13 | **Suggestions in a form:** the server's check behind `suggest-edits` in both editions, the form's offer, and its Accept and Dismiss | M | `rust/halogen/src/records/mod.rs`, `go/assistant_suggestions.go`, `packages/core/src/{assistant-context,form-store,form-session,form-item,form-merge}.ts`, `packages/react/src/components/form/**` | T56.10 | review |
 | T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | todo |
 | T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | todo |
 | T56.16 | **The last review:** each provider live, the security table read against the code by someone who wrote none of it, axe and a screen reader, the budgets | M | Fixes in the tasks' files | T56.14, T56.15 | todo |

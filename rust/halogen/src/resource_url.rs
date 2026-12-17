@@ -9,7 +9,7 @@ use crate::resource::key_segment;
 use crate::tenancy;
 use crate::{PanelId, PanelUser};
 
-fn current_panel_url() -> Option<String> {
+pub(crate) fn current_panel_url() -> Option<String> {
     laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT_URL))
 }
 

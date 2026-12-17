@@ -1,0 +1,73 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The editor keeps a copy of the screen that the admin saved and shared with the newsroom, \"Publishing this quarter\" in the seed. The copy has its queries and its title, and is the editor's own and private, where the shared one stays the admin's to change. A screen that the viewer may not open can't be copied: the admin can't copy the editor's private copy.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/screens" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Index",
+                "props": {
+                    "screens": {
+                        "$contains": [
+                            {
+                                "id": { "$capture": "shared" },
+                                "title": "Publishing this quarter",
+                                "isOwn": false,
+                                "shared": true,
+                                "$etc": true
+                            }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/screens",
+                "inertia": true,
+                "from": "/admin/forge/screens",
+                "json": { "copy": "{shared}" }
+            },
+            "response": { "status": 303, "headers": { "location": { "$capture": "copied" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{copied}", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Screens/Show",
+                "props": {
+                    "saved": {
+                        "id": { "$capture": "copy" },
+                        "title": "Publishing this quarter",
+                        "isOwn": true,
+                        "shared": false,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/screens/{shared}",
+                "inertia": true,
+                "json": { "title": "My quarter" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/screens",
+                "persona": "admin",
+                "json": { "copy": "{copy}" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}
