@@ -138,9 +138,6 @@ pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
         "postgres" => db::query!("VACUUM ANALYZE").statement().await?,
         _ => db::query!("ANALYZE").statement().await?,
     };
-    // Over the posts, MariaDB takes three to four times as long on a connection that opened before the table grew as on
-    // one that opens now.
-    db::default_connection()?.disconnect();
     Ok(())
 }
 
