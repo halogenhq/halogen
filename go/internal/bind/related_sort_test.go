@@ -80,7 +80,7 @@ func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
 func TestACursorSortsByARelatedColumnsJoinedValueAsAColumn(t *testing.T) {
 	table := storiesByWriter()
 	table.Cursor = true
-	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, nil)
+	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, "", nil)
 	if len(terms) != 1 || terms[0].column != "writer__name.halogen_related_value" || terms[0].sql != "" || !terms[0].descending || terms[0].join == nil {
 		t.Fatalf("a cursor sorts by the writer's name with %+v", terms)
 	}
