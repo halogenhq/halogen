@@ -548,12 +548,20 @@ export interface ScreenOutput {
     screen: ScreenView;
 }
 /**
- * The values that the assistant suggests for the form that the user shared.
+ * The values that the assistant suggests for the form that the user shared, which a form of the same record takes while it shows.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "EditSuggestions".
  */
 export interface EditSuggestions {
+    /**
+     * The record's route key. Absent for a form that creates one.
+     */
+    key?: RecordKey;
+    /**
+     * The form's resource's slug.
+     */
+    resource: string;
     /**
      * A value for each field.
      */
@@ -567,7 +575,7 @@ export interface EditSuggestions {
  */
 export interface EditSuggestion {
     /**
-     * The field's name.
+     * The field's name, or the path of an item's field, as `chapters.2.title`.
      */
     field: string;
     /**
