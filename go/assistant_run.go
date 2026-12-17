@@ -294,7 +294,7 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 	if refused != nil {
 		return refused
 	}
-	opened, admitted, err := p.ai.conversations.Continue(r, conversation.ID, userParts(message))
+	opened, admitted, err := p.ai.conversations.Continue(r, conversation.ID, userParts(message), declineWaiting)
 	switch {
 	case err != nil:
 		return web.Fail(err)

@@ -39,8 +39,10 @@ type ConversationStore interface {
 	// the user's message of parts and the answer that runs.
 	Open(ctx context.Context, user, place, title string, parts jsontext.Value) (assistant.Opened, error)
 	// Continue adds the user's message of parts and the answer that runs to
-	// the conversation id, and reports false when a run of it goes on.
-	Continue(ctx context.Context, id string, parts jsontext.Value) (assistant.Opened, bool, error)
+	// the conversation id, and reports false when a run of it goes on. An
+	// answer whose proposals wait completes, with what decline writes of it,
+	// in the same transaction.
+	Continue(ctx context.Context, id string, parts jsontext.Value, decline func(assistant.StoredMessage) (assistant.Written, error)) (assistant.Opened, bool, error)
 	// Message returns the message id of a conversation that Find found.
 	Message(ctx context.Context, conversation, id string) (assistant.StoredMessage, bool, error)
 	// Write keeps what the answer id has written while it runs, and reports
