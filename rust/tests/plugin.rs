@@ -3,7 +3,7 @@
 //! payload, and registers the schedule monitor beside another Spatie package. The tests run on SQLite, or on the
 //! database that `DATABASE_URL` names.
 
-use halogen::action::DeleteAction;
+use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
@@ -218,6 +218,22 @@ async fn only_a_user_who_manages_the_work_forgets_a_failed_job(app: Application)
     assert_eq!(db::table("failed_jobs").count().await?, 1);
     forget().acting_as(&ada()).await.assert_redirect();
     assert_eq!(db::table("failed_jobs").count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn only_a_user_who_manages_the_work_forgets_a_selection_of_failed_jobs(app: Application) -> laravel::Result<()> {
+    for id in ["job-1", "job-2", "job-3"] {
+        fail_a_job(id, "default", 5).await?;
+    }
+    let forget = || {
+        app.halogen::<FixtureUser>()
+            .call_bulk_action::<FailedJobResource<FixtureUser>, DeleteBulkAction>(["job-1", "job-2"], ())
+    };
+    forget().acting_as(&bao()).await.assert_forbidden();
+    assert_eq!(db::table("failed_jobs").count().await?, 3);
+    forget().acting_as(&ada()).await.assert_redirect();
+    assert_eq!(db::table("failed_jobs").count().await?, 1);
     Ok(())
 }
 

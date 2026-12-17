@@ -1,4 +1,4 @@
-use halogen::action::{Actions, BulkActions, DeleteAction, ViewAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, ViewAction};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::Form;
 use halogen::store::{Capability, RecordStore};
@@ -201,8 +201,9 @@ impl<U: OperationsUser> halogen::StoreHooks for FailedJobResource<U> {
         actions.add::<ViewAction>().add::<DeleteAction>()
     }
 
+    // After an outage, hundreds of jobs fail at once, and those that aren't worth running again go together.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions
+        actions.add::<DeleteBulkAction>()
     }
 
     async fn navigation_badge(_user: &U) -> laravel::Result<Option<Badge>> {

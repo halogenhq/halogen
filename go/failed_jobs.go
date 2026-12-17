@@ -268,7 +268,9 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 			)
 		}).
 		RecordActions(action.NewViewAction(), retry(), action.NewDeleteAction()).
-		ToolbarActions(action.NewBulkAction(RetryJobs[U]{})).
+		// After an outage, hundreds of jobs fail at once, and those that aren't
+		// worth running again go together.
+		ToolbarActions(action.NewBulkAction(RetryJobs[U]{}), action.NewDeleteBulkAction()).
 		ViewHeaderActions(retry(), action.NewDeleteAction())
 }
 

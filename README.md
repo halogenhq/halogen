@@ -44,7 +44,7 @@ A card counts the jobs that wait, those delayed and those running, for the defau
 | The schedule on MySQL and MariaDB | Installs | laravel-schedule-monitor-go's migration fails there ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)), and the [Go README](go/README.md#the-schedule-page) has the way around it |
 | The tasks that the monitor follows | The ones that the application gives its `ScheduleMonitor` | Every named task of the application's schedule, Halogen's own among them |
 
-After an outage, hundreds of jobs fail at once, so Go retries a selection of them. A selection isn't forgotten at once in either edition, since a forgotten job can't be retried.
+After an outage, hundreds of jobs fail at once, so both editions forget a selection of them, and Go retries one. Forgetting a selection asks to confirm it with its count, and the activity log keeps an entry for each job.
 
 The run of a panel's own import has neither Retry nor Cancel, and its page says so: its owner resumes it from the panel's notifications, which check that the import's file is still kept.
 

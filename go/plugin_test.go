@@ -281,6 +281,23 @@ func TestOnlyAUserWhoManagesTheWorkForgetsAFailedJob(t *testing.T) {
 	}
 }
 
+func TestOnlyAUserWhoManagesTheWorkForgetsASelectionOfFailedJobs(t *testing.T) {
+	client := newQueuedApp(t)
+	var keys []any
+	for range 3 {
+		keys = append(keys, failJob(t, client, "default"))
+	}
+
+	halogentest.CallBulkAction(client.ActingAs(&viewer).Client, "/admin/failed-jobs", "delete", keys[:2], nil)
+	if left := count(t, client.Context(), "failed_jobs"); left != 3 {
+		t.Fatalf("%d failed jobs are left after a viewer's run", left)
+	}
+	halogentest.CallBulkAction(client.ActingAs(&manager).From("/admin/failed-jobs").Client, "/admin/failed-jobs", "delete", keys[:2], nil).AssertOK()
+	if left := count(t, client.Context(), "failed_jobs"); left != 1 {
+		t.Errorf("%d failed jobs are left", left)
+	}
+}
+
 func TestAJobThatCantBeQueuedAgainStays(t *testing.T) {
 	client := newQueuedApp(t)
 	id := failJob(t, client, "default")
