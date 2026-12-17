@@ -4,23 +4,32 @@ The application's health checks on a page of a [Halogen](https://github.com/halo
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release, so add the crate from its repository, and Halogen from the commit that the crate's own manifest pins, in your application's `Cargo.toml`:
 
-```shell
-cargo add halogen-health --git https://github.com/halogenhq/halogen-health
+```toml
+[dependencies]
+halogen-health = { git = "https://github.com/halogenhq/halogen-health" }
+
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
 ```
 
-Say who sees the results, which name your services and may quote their errors:
+Say who sees the results, which name your services and may quote their errors, and who runs the checks:
 
 ```rust
 impl halogen_health::HealthUser for User {
     fn can_view_health(&self) -> bool {
         self.is_admin()
     }
+
+    fn can_run_health_checks(&self) -> bool {
+        self.is_admin()
+    }
 }
 ```
 
-Whoever sees the results also runs the checks, unless you implement `can_run_health_checks`.
+The checks are the whole application's, whatever the panel's tenant, so answer for your own staff, never for a tenant's admin.
 
 Then add the plugin to the panel with your checks, in `src/admin/mod.rs`:
 
@@ -53,21 +62,27 @@ The page shows what the last run found. Schedule the runs in your application:
 
 This runs `health:check` each minute, with the heartbeats that the queue's and the schedule's checks read.
 
+## Run the checks from the page
+
+**Run checks** runs every check and keeps the run, as `health:check` does, and sends the same notifications. Each user runs it five times a minute at most, since each run calls every check, and a sixth run waits with a toast that says how long. A run while the checks are paused says so, and runs nothing. A run that fails, such as one whose store refuses its results, is reported to your application's error reporting, and its toast says that the checks didn't finish.
+
 ## Configuration
 
-laravel-health reads its settings from the environment, such as `HEALTH_NOTIFICATIONS_ENABLED` and `HEALTH_TO_ADDRESS`, and its [documentation](https://spatie.be/docs/laravel-health-rust) lists them with the checks. A run from the panel sends the same notifications as a scheduled one.
+laravel-health reads its settings from the environment, such as `HEALTH_NOTIFICATIONS_ENABLED` and `HEALTH_TO_ADDRESS`, and its [documentation](https://spatie.be/docs/laravel-health-rust) lists them with the checks.
 
-The table of runs reads `health_history`, which keeps five days. An application that configures a store of its own has an empty table, and its cards still show the last results.
+The table of runs reads `health_history`, the table of laravel-health's database store, which is its first store unless you configure others, and keeps five days. With stores of your own and none of them the database store, the table is empty, and the cards show what your first store holds.
 
 `Health::cluster::<C>()` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `widgets.without::<HealthSummary<User>>()`.
+
+The plugin's texts are in its English catalog, `lang/en.json`.
 
 ## Compatibility
 
 | halogen | halogen-health |
 |---|---|
-| 0.4, from 0.4.1 | 0.1 |
+| 0.5 | 0.1 |
 
-The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+Until Halogen 0.5.0 is on crates.io, the crate builds on the commit of Halogen's `main` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it. The check signs in `CheckUser`, which sees the results and runs the checks.
 
 ## Development
 

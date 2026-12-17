@@ -17,6 +17,8 @@ func (u User) CanViewHealth() bool      { return u.IsAdmin() }
 func (u User) CanRunHealthChecks() bool { return u.IsAdmin() }
 ```
 
+The checks are the whole application's, whatever the panel's tenant, so answer for your own staff, never for a tenant's admin.
+
 Then add the plugin to the panel with your checks, in `admin/panel.go`:
 
 ```go
@@ -34,31 +36,41 @@ halogen.NewPanel("admin", viewPanel).
 	}).NavigationGroup("Administration"))
 ```
 
-The panel installs laravel-health, with its commands and the table of its runs, so your application doesn't list the package. Run `laravel migrate` to create the table.
+The panel installs laravel-health, with its commands and its `health_check_result_history_items` table, so your application doesn't list the package. Run `laravel migrate` to create the table.
 
 ## Schedule the checks
 
-The page shows what the last run found. Schedule the runs in your application's `Options.Schedule`:
+The page shows what the last run found. Schedule the runs in your application's `Options.Schedule`, with the heartbeats that the queue's and the schedule's checks read:
 
 ```go
 func Schedule(ctx context.Context, s *schedule.Schedule) {
+	s.Command("health:queue-check-dispatch-jobs").EveryMinute()
+	s.Command("health:schedule-check-heartbeat").EveryMinute()
 	s.Command("health:check").EveryMinute()
 }
 ```
 
+## Run the checks from the page
+
+**Run checks** runs every check and keeps the run, as `health:check` does, and sends the same notifications. Each user runs it five times a minute at most, since each run calls every check, and a sixth run waits with a toast that says how long. A run while the checks are paused says so, and runs nothing. A run that fails, such as one whose store refuses its results, is reported to your application's error reporting, and its toast says that the checks didn't finish.
+
 ## Configuration
 
-laravel-health reads its settings from the environment, such as `HEALTH_NOTIFICATIONS_ENABLED`, and its [documentation](https://spatie.be/docs/laravel-health-go) lists them with the checks. A run from the panel sends the same notifications as a scheduled one.
+laravel-health reads its settings from the environment, such as `HEALTH_NOTIFICATIONS_ENABLED`, and its [documentation](https://spatie.be/docs/laravel-health-go) lists them with the checks.
 
-The plugin keeps the runs in the application's database for five days. An application that sets `config.Stores` has an empty table of runs unless its stores include `checks.DatabaseStore("")`, and its cards show what the first store holds.
+The table of runs reads `health_check_result_history_items`, the table of the port's database store, which keeps five days. The port keeps its results in the cache by default, which holds no history, so the plugin makes the database store its first one, as the crate's is. An application that sets `config.Stores` has an empty table of runs unless its stores include `checks.DatabaseStore("")`, and its cards show what its first store holds.
 
 `Cluster(cluster)` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `WithoutPanelWidgets("health-summary")`.
 
+The plugin's texts are in its English catalog, `lang/en.json`.
+
 ## Compatibility
 
-The module has no release yet, since it requires a commit of Halogen, whose Go edition has none. Both follow once Halogen tags it.
+| github.com/halogenhq/halogen-health/go | halogenhq.dev/halogen |
+|---|---|
+| unreleased | v0.0.0-20261217111741-1a2534d7a4bc |
 
-The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires. The check signs in `CheckUser`, which sees the results and runs the checks.
 
 ## Development
 
