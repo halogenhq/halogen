@@ -400,16 +400,20 @@ pub struct SavedScreen {
 }
 
 /// The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH
-/// {panel}/screens/{id}`, which keeps what it leaves out.
+/// {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in
+/// `source` or a saved screen in `copy`, never both.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedScreenWrite {
+    /// A saved screen that the viewer may open, whose queries a new one keeps, private to the
+    /// viewer. Only `POST` takes it.
+    pub copy: Option<String>,
     /// Whether the sidebar lists it.
     pub pinned: Option<bool>,
     /// Whether the team sees it.
     pub shared: Option<bool>,
-    /// The screen to keep. A new one needs it, and a change replaces its own with it.
+    /// The call whose screen to keep. A change replaces its own with it.
     pub source: Option<ScreenSource>,
     /// Its title, the screen's own unless set.
     pub title: Option<String>,
