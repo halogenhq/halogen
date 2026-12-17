@@ -1,5 +1,5 @@
 use halogen::Icon;
-use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
+use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction, EditAction};
 use halogen::form::{DatePicker, Form, TextInput, Toggle};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{IconColumn, Table, TextColumn};
@@ -8,7 +8,8 @@ use crate::models::{Beat, Category, User};
 
 /// A staff member's beats: the sections they cover, each with whether they lead its editors and since
 /// when they cover it, which the beat's join row holds. An editor attaches a section from the title's
-/// sections, saying both as it does, and detaches one, keeping the section itself.
+/// sections, saying both as it does, changes both in a beat's Edit modal beside the section's own
+/// fields, and detaches one, keeping the section itself.
 #[halogen::relation_manager(
     relationship = User::categories,
     record_title_attribute = Category::name,
@@ -45,7 +46,7 @@ impl halogen::RelationManagerHooks for BeatsRelationManager {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<DetachAction>()
+        actions.add::<EditAction>().add::<DetachAction>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {

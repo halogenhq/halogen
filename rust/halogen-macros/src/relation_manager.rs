@@ -538,6 +538,69 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     });
     let join_row_field = join_row.as_ref().map(|_| quote!(join_row_form,));
+    // The join row that the manager's form edits beside each record, read and written over the owner record.
+    let (join_row_value, join_row_fns) = match join_row {
+        Some(JoinRowForm { row, columns, .. }) => {
+            let value = quote!(::core::option::Option::Some(
+                ::halogen::macro_support::JoinRowValue::new(
+                    ::core::clone::Clone::clone(owner),
+                    load_join_row,
+                    save_join_row,
+                )
+            ));
+            let fns = quote! {
+                /// The join row of `record` under `owner`, as the values of the fields of `join_row_form`.
+                fn load_join_row<'a>(
+                    owner: &'a OwnerModel,
+                    record: &'a ::halogen::ErasedRecord<'a>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
+                    ::std::boxed::Box::pin(async move {
+                        let key = route_key_of(record.downcast_ref::<ResourceModel>()?)?;
+                        let keys: ::std::vec::Vec<RouteKey> = ::std::vec![::halogen::macro_support::parse_key(&key)?];
+                        let mut rows = (&Managed(OwnerModel::#relation(owner))).join_rows(keys).await?;
+                        ::core::result::Result::Ok(rows.remove(&key).map(|row| {
+                            let mut values = ::halogen::json::Map::new();
+                            for column in [#(<#row>::#columns.name()),*] {
+                                values.insert(::std::string::String::from(column), row[column].clone());
+                            }
+                            Value::Object(values)
+                        }))
+                    })
+                }
+
+                /// Writes `values`, which the fields of `join_row_form` validated, into the join row of `record`
+                /// under `owner`.
+                fn save_join_row<'a>(
+                    owner: &'a OwnerModel,
+                    record: &'a ::halogen::ErasedRecord<'a>,
+                    mut values: ::halogen::json::Map<::std::string::String, Value>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                    fn decode<T: ::halogen::form::FormValue>(
+                        column: ::laravel::model::Column<#row, T>,
+                        value: Value,
+                    ) -> ::laravel::Result<T::Input> {
+                        T::decode(value).ok_or_else(|| {
+                            ::laravel::Error::msg(::std::format!("the join row's `{}` doesn't take its value", column.name()))
+                        })
+                    }
+                    ::std::boxed::Box::pin(async move {
+                        let mut row = <#row>::values();
+                        #(
+                            if let ::core::option::Option::Some(value) = values.remove(<#row>::#columns.name()) {
+                                row = row.#columns(decode(<#row>::#columns, value)?);
+                            }
+                        )*
+                        let relation: fn(&OwnerModel) -> ::laravel::model::ManyToMany<OwnerModel, ResourceModel, _> =
+                            OwnerModel::#relation;
+                        relation(owner).update_join_row(record.downcast_ref::<ResourceModel>()?, row).await?;
+                        ::core::result::Result::Ok(())
+                    })
+                }
+            };
+            (value, fns)
+        }
+        None => (quote!(::core::option::Option::None), TokenStream::new()),
+    };
     let join_row_construct = match join_row {
         Some(JoinRowForm { row, name, columns }) => quote! {
             let join_row_form = {
@@ -550,6 +613,24 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     &form,
                     &[#(<#row>::#columns.name()),*],
                 ));
+                form
+            };
+            if form.fields().any(|field| field.name() == ::halogen::macro_support::JOIN_ROW) {
+                problems.push(::std::format!(
+                    "{}'s form has the field `{}`, under which it edits the join row: rename the field",
+                    ::core::stringify!(#resource),
+                    ::halogen::macro_support::JOIN_ROW,
+                ));
+            }
+            // The edit and View modals hold the join row's fields beside the record's own.
+            let form = {
+                let mut form = form;
+                form.add_join_row::<#row>(
+                    ::halogen::macro_support::FormSpec::from(
+                        <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new()),
+                    ),
+                    ::std::string::String::from(::core::stringify!(#row)),
+                );
                 form
             };
         },
@@ -974,10 +1055,12 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 owner: &::halogen::ErasedRecord<'_>,
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::BoundRelation<#user> + 'a>> {
+                let owner: &OwnerModel = owner.downcast_ref()?;
                 let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
-                    owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
+                    owner: ::core::clone::Clone::clone(owner),
                     related,
+                    join_row: #join_row_value,
                 });
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
                     typed: ::std::sync::Arc::clone(&typed),
@@ -999,6 +1082,8 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             manager: &'a #resource,
             owner: OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
+            /// The join row that the manager's form edits beside each record, for a relation that has one.
+            join_row: ::core::option::Option<::halogen::macro_support::JoinRowValue>,
         }
 
         impl Typed<'_> {
@@ -1157,6 +1242,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         #attach_fn
         #detach_fn
+        #join_row_fns
         #foreign_key_fns
         #linkable_fn
 
@@ -1341,6 +1427,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         typed: TypedCode {
             name: quote!(Typed<'_>),
             methods: quote! {
+                fn join_row(&self) -> ::core::option::Option<&::halogen::macro_support::JoinRowValue> {
+                    self.join_row.as_ref()
+                }
+
                 // A manager's records open in its modals, under the related resource's pages.
                 fn find<'a>(
                     &'a self,

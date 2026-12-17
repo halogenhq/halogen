@@ -37,7 +37,7 @@ use crate::{PanelId, PanelUser};
 
 // The badges are one deferred prop, so that counting doesn't hold up the visit (D33).
 pub(super) async fn manager_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &ReadRecord,
@@ -77,7 +77,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         let eager = registered.is_eager()
             || open.as_deref() == Some(name)
             || group.is_some_and(|group| open.as_deref() == Some(group.name.as_str()));
-        let (panel, user, owner, registered) = (panel.clone(), user.clone(), owner.clone(), registered.clone());
+        let (panel, user, owner, registered) = (Arc::clone(panel), user.clone(), owner.clone(), registered.clone());
         let query_string = query_string.to_owned();
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
@@ -89,7 +89,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         props.insert(prop_name(name), table);
     }
     if !badged.is_empty() {
-        let (panel, user, owner) = (panel.clone(), user.clone(), owner.clone());
+        let (panel, user, owner) = (Arc::clone(panel), user.clone(), owner.clone());
         props.insert(
             "relationManagerBadges",
             inertia::defer(async move || badges(&panel, &user, &owner, &badged).await),

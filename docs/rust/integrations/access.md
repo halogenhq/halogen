@@ -56,7 +56,7 @@ The grant names a tenant by its model and its key, so a tenant that takes anothe
 
 ## How a grant meets the policies
 
-`halogen::ai::can` checks the resource's exposure first, then the grant, then the user's policy, and its answer tells a closed operation, a missing scope and a policy's denial apart.
+Each call checks what the resource's `fn ai` opens first, then the grant, then the user's policy, and its answer tells a closed operation, a missing scope and a policy's denial apart.
 
 The resource's and the tenant's scopes bound the records that a client reaches, and the policy checks the requested record too: Shop's staff can't delete an order, even with `Scope::Delete`.
 

@@ -66,6 +66,25 @@ func AccountFields(in *Account) []form.Component {
 
 //#endregion forms/text-input/8
 
+//#region forms/text-input/payment-gateway-key
+
+// GatewaySettings is the payment gateway's settings, whose key no page
+// shows back.
+type GatewaySettings struct {
+	PaymentGatewayKey *form.Secret `json:"payment_gateway_key"`
+}
+
+// GatewayFields take the gateway's key, which its type masks.
+func GatewayFields(in *GatewaySettings) []form.Component {
+	return []form.Component{
+		form.NewTextInput(&in.PaymentGatewayKey).
+			Label("Payment gateway key").
+			HelperText("Leave it blank to keep the current key."),
+	}
+}
+
+//#endregion forms/text-input/payment-gateway-key
+
 //#region forms/text-input/9
 
 // ShippingInput is a parcel's weight, kept as the text the user typed.

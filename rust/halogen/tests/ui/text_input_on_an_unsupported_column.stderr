@@ -7,7 +7,7 @@ error[E0277]: a text input can't edit a column of type `bool`
    |         required by a bound introduced by this call
    |
    = help: the trait `TextInputValue` is not implemented for `bool`
-   = note: `TextInput` takes a `String`, `PasswordHash`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+   = note: `TextInput` takes a `String`, `PasswordHash`, `Secret`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
    = help: the following other types implement trait `TextInputValue`:
              IpAddr
              Ipv4Addr

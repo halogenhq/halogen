@@ -78,7 +78,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         about: format!("a page of the records of `{}`", arguments.resource),
         value: super::payload(Output {
             resource: arguments.resource,
-            records: records,
+            records,
             count: page.count,
             count_is_capped: page.is_count_capped,
             next: page.next,

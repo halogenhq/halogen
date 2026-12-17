@@ -143,7 +143,8 @@ func TestTheLogKeepsTheRunsOnNoRecordAndTheEntriesOfARecordThatIsGone(t *testing
 	store := heldClippings{editableClippings: editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}}, held: []string{"hanoi.png", "private.png"}}
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).ActivityLog(log).ActivityLogPage(staffersOnly).
-		Resources(clippingResource(store).WithoutCreatePage().IndexHeaderActions(action.NewResourceAction(sweepClippings{}))).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().ViewHeaderActions().
+			IndexHeaderActions(action.NewResourceAction(sweepClippings{}))).
 		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(resetTally{&count}))).
 		AssetModules(testModule(renderer).Pages("Tally"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})

@@ -1,6 +1,6 @@
 ---
 title: "Build a page from fields, tables and widgets"
-description: Build settings and reports from typed form input, related records, unique checks, uploads, scoped tables, actions and widgets.
+description: Build settings and reports from typed form input, a store, related records, unique checks, uploads, scoped tables, actions and widgets.
 type: how-to
 related:
   - pages/custom-pages
@@ -43,7 +43,7 @@ A `nil` notification keeps the page open with the toast **Saved.** Return a `*ha
 | `NavigationBadgeFunc` | The sidebar item's badge | No badge |
 | `ModerateDiscussionFor` | Who moderates the page's discussion | Nobody |
 
-The form's pointers name fields of the data by their JSON names, so give each a `json` tag in snake case. When the panel's [`DatabaseTransactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
+A [store](#read-and-save-through-a-store) gives the page its `MountFunc`, `VersionFunc` and `SubmitFunc` instead. The form's pointers name fields of the data by their JSON names, so give each a `json` tag in snake case. When the panel's [`DatabaseTransactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction, unless the action [leaves it](../actions/write-an-action.md#call-a-service).
 
 ## Keep two admins from overwriting each other
 
@@ -55,7 +55,31 @@ When another save came first, the late one writes nothing. The form takes the ot
 
 A save that carries a version runs in a transaction, whatever the panel's setting, and calls `VersionFunc` again inside it. `LockForUpdate` keeps another save waiting until this one ends. The form sends the version under the name `version`, and the boot refuses a field of that name.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which the page's `WithoutActivityLog` turns off. Make a field that holds a secret, such as an API key, a `Password` input, so the log [never stores its value](../resources/activity-log.md#keep-a-secret-out).
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which the page's `WithoutActivityLog` turns off. A field over a [`form.Secret`](../forms/text-input.md#secret), or a `Password` input, [never leaves its value](../resources/activity-log.md#keep-a-secret-out) in the log.
+
+## Read and save through a store
+
+A store reads a page's data and writes it, in a type of its own that implements [`halogen.PageStore`](https://pkg.go.dev/halogenhq.dev/halogen#PageStore). `Page.Store` sets the page's `MountFunc`, `VersionFunc` and `SubmitFunc` to the store's `Mount`, `Version` and `Save`, and the page keeps its own form, `SubmitFor`, header actions and the rest.
+
+These settings also hold the payment gateway's key, in a nullable `text` column of the settings row. The model declares it as a [`crypt.Encrypted[string]`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns), which the database stores encrypted and which refuses to encode as JSON:
+
+::include[../../../go/examples/shop/docs/pages/schema-pages/models/setting.go#pages/schema-pages/gateway-key-column]{meta='title="models/setting.go"'}
+
+`SettingsStore` implements `PageStore[StoreSettings, models.User]`. `Mount` reads the row with its decrypted key, `Version` reads the row's last change with the row locked, and `Save` writes the data that the form validated. `SettingsPage` hands it to `Store`.
+
+::include[../../../go/examples/shop/docs/pages/schema-pages/store/settings.go#pages/schema-pages/settings-store]{meta='title="admin/settings.go"'}
+
+The store's `Mount` and `Version` run as the functions of `MountFunc` and `VersionFunc` do, and `Save` as the function of `SubmitFunc` does: after validation, with **Saved.** once it returns `nil`. A save that carries the version calls `Version` again in its transaction, so when another admin saved first, the form merges both saves, as [above](#keep-two-admins-from-overwriting-each-other). A store whose `Version` returns an empty string takes every save.
+
+The page's data holds the key as a [`*form.Secret`](../forms/text-input.md#secret). `Mount` wraps the decrypted key in one, and `Save` hands the text that `Expose` returns to `model.Update`, which encrypts it for the `crypt.Encrypted` column. The page never sends the key to the browser, a blank input keeps the key that `Mount` gave, and the activity log stores `[redacted]` for it.
+
+A page over a store takes those three from the store alone. `laravel.New` refuses a page that calls `MountFunc`, `VersionFunc` or `SubmitFunc` beside `Store`, before it or after it:
+
+```text
+halogen: the settings page takes its mount, version and save from its Store, which its MountFunc would replace: remove it, or the Store
+```
+
+A record page saves its record through its resource, and has no `Store`.
 
 ## Choose related records and check unique values
 

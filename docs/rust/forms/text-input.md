@@ -1,6 +1,6 @@
 ---
 title: TextInput
-description: TextInput edits one line of text, a number, an address or a password.
+description: TextInput edits one line of text, a number, an address, a password or a secret.
 type: reference
 related:
   - forms/form-state
@@ -20,7 +20,7 @@ filament: TextInput
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with name, email, phone and country inputs, filled in for Ethan Carter."'}
 
-**Binds to:** text, supported integers, `f32`, `f64`, `Decimal`, IP addresses and their nullable forms. `PasswordHash` uses masked entry.
+**Binds to:** text, supported integers, `f32`, `f64`, `Decimal`, IP addresses, a [`Secret`](#secret) and their nullable forms. `PasswordHash` and `Secret` use masked entry.
 
 **Compiles only on:** compatible column types. Text options require `Text` and numeric bounds require `Numeric`. The compiler rejects `min_value(1)` on `Customer::name` because the name holds a string.
 
@@ -126,6 +126,24 @@ Call `revealable` after `password` for a button that shows and hides the typed t
 ::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`current_password` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.current_password)
+
+### Secrets [#secret]
+
+`Secret`, from `halogen::form`, is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `Secret` member is a password without a `password` call: it masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. An `Option<Secret>` holds no key until one is typed.
+
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/payment-gateway-key]{meta='title="src/admin/pages/settings.rs"'}
+
+`Secret::new` wraps a text, `expose` returns it to the code that needs it, such as the gateway's client, and `is_empty` tells whether it holds any. Its debug output is `Secret([redacted])`, and it has no `Display`, so a log line can't print it. Its JSON Schema is `{"type":"string","writeOnly":true}`, and an action's modal that `fill_with` fills leaves it out.
+
+A `Secret` belongs to an input: a schema page's data, an action's modal or a page store's. It serializes as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in an [`Encrypted`](https://laravel.com/rust/docs/0.x/encryption#encrypting-model-columns) column of Laravel for Rust, which the database stores encrypted, which never serializes and which the log redacts. That column takes no field, so a page's store or an action's handler writes it from a `Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
+
+A table's rows are what its list, the HTTP API and the MCP server read, so the row of a [table source](../tables/custom-data.md) holds no `Secret`, and `#[derive(Row)]` refuses one:
+
+```text
+a row is what the lists, the API and MCP read, so it holds no `Secret`: keep the secret in the store, out of its rows
+```
+
+[`Secret` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Secret.html)
 
 ## Numbers
 

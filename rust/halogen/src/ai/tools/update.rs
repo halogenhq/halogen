@@ -39,7 +39,7 @@ pub(super) async fn call<U: PanelUser>(
     let records = toolbox.records(&*resource);
     if approval.asks_every_write() && !approval.is_given().await? {
         let changes = match records.preview_update(&key, Some(version), values).await {
-            Err(ResourceError::Stale(record)) => return Err(stale(record)),
+            Err(ResourceError::Stale(record)) => return Err(stale(*record)),
             changes => changes?,
         };
         let label = toolbox.panel.trans("actions.save", &[]);
@@ -61,7 +61,7 @@ pub(super) async fn call<U: PanelUser>(
             }),
         }
         .into()),
-        Err(ResourceError::Stale(record)) => Err(stale(record)),
+        Err(ResourceError::Stale(record)) => Err(stale(*record)),
         Err(error) => Err(error.into()),
     }
 }

@@ -618,6 +618,8 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		VisibleFor:   f.visibleFor,
 		EditableFor:  f.editableFor,
 		StateUpdated: stateUpdated(probe, f.afterStateUpdated),
+		// A Secret is a password whichever field holds it.
+		Password: isSecret(column.Type),
 	}
 
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
