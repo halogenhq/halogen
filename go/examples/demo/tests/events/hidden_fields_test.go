@@ -11,12 +11,14 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -806,6 +808,127 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 					}
 				}
 			}
+		})
+	}
+}
+
+// A meetup's form edits its venue, which the editors may neither edit nor view, though they may book another. The
+// representation holds the venue as the record does, and what the rule for the capacity reads loads without it, as the
+// venues' list leaves it out.
+func TestARepresentationLeavesOutTheRelatedRecordThatAPolicyRefuses(t *testing.T) {
+	type hosted struct {
+		ID    int64         `json:"id"`
+		Title string        `json:"title"`
+		Venue *models.Venue `json:"venue"`
+	}
+	admins := func(*models.Venue) auth.Ability[models.User] {
+		return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
+	}
+	venues := panels.NewResource[models.Venue]().WithoutCreatePage().
+		Policy(Policy[models.Venue]{
+			ViewAny: policies.ViewAnyVenues, View: admins, Create: policies.ViewAnyVenues, Update: admins, Delete: policies.DeleteVenue,
+		}).
+		QueryFunc(func(query *model.Builder[models.Venue], user *models.User) *model.Builder[models.Venue] {
+			return query.WhereEqIf(!user.IsAdmin(), "id", 0)
+		}).
+		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
+	client := feed(t, venues, hiding("gatherings").
+		QueryFunc(func(query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+			return query.With("venue")
+		}).
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(form.NewTextInput(&m.Title), form.NewGroup().Relationship(&m.Venue, func(v *models.Venue) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&v.Name).Required(),
+					form.NewTextInput(&v.Address).Required(),
+					form.NewTextInput(&v.City).Required(),
+					form.NewTextInput(&v.CountryCode).Required(),
+					form.NewTextInput(&v.Capacity).Required(),
+				}
+			}))
+		}).
+		Infolist(func(m *models.Meetup) *entries.Infolist {
+			return entries.New(
+				entries.NewRelationshipTextEntry(&m.Venue, "name"),
+				entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Venue != nil }),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access {
+			return api.NewReadAccess().Representation(func(m *models.Meetup) hosted { return hosted{m.ID, m.Title, m.Venue} })
+		}))
+	venue := hall(t, client, "The Barn")
+	meetup := lineUp(t, client)
+	if err := model.Update(client.Context(), meetup, db.Values{"venue_id": venue.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	for role, want := range map[models.Role][]string{models.RoleAdmin: {"id", "title", "venue"}, models.RoleEditor: {"id", "title"}} {
+		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role))
+		listed := script.Request(http.MethodGet, "/gatherings?per_page=50", nil).AssertOK().JSON[struct {
+			Data []map[string]any `json:"data"`
+		}]().Data
+		at := slices.IndexFunc(listed, func(read map[string]any) bool { return read["id"] == float64(meetup.ID) })
+		if at < 0 {
+			t.Fatal("the list lacks the meetup")
+		}
+		for place, read := range map[string]map[string]any{
+			"the record": script.Get("gatherings", meetup.ID).AssertOK().JSON[map[string]any](),
+			"the list":   listed[at],
+		} {
+			if fields := slices.Sorted(maps.Keys(read)); !slices.Equal(fields, want) {
+				t.Errorf("the %s's script reads %v of %s, not %v", role, fields, place, want)
+			}
+		}
+	}
+}
+
+// A meetup's form holds its whole programme, and the agenda's resource lists the confirmed slots alone, which are those
+// that a read shows. The record's tag is the edit page's version, so it covers the others too.
+func TestARecordsTagCoversTheRelatedRecordsThatItsReadLeavesOut(t *testing.T) {
+	for name, access := range map[string]*api.Access{
+		"the whole resource": api.NewReadAccess().Update(),
+		"a representation": api.NewReadAccess().Update().Representation(func(m *models.Meetup) evening {
+			return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			evenings := hiding("evenings").
+				Form(func(m *models.Meetup) *form.Form {
+					return form.New(form.NewTextInput(&m.Title), form.NewHasManyRepeater(&m.AgendaItems).Schema(func(a *models.AgendaItem) []form.Component {
+						return []form.Component{form.NewTextInput(&a.Title).Required(), form.NewTimePicker(&a.StartsAt).Required()}
+					}))
+				}).
+				Infolist(func(m *models.Meetup) *entries.Infolist {
+					return entries.New(
+						entries.NewTextEntry(&m.Title).VisibleFunc(func(m *models.Meetup) bool { return len(m.AgendaItems) > 0 }),
+						entries.NewRelationshipRepeatableEntry(&m.AgendaItems).Schema(func(a *models.AgendaItem) []form.Component {
+							return []form.Component{entries.NewTextEntry(&a.Title)}
+						}),
+					)
+				}).
+				API(func(*models.Meetup) *api.Access { return access })
+			client := feed(t, evenings, admin.AgendaItems(evenings).
+				QueryFunc(func(query *model.Builder[models.AgendaItem], _ *models.User) *model.Builder[models.AgendaItem] {
+					return query.WhereEq("confirmed", true)
+				}))
+			ctx := client.Context()
+			meetup, slots := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
+			change := func(slot string, values db.Values) {
+				if _, err := db.Table("agenda_items").WhereEq("id", slots[slot]).Update(ctx, values); err != nil {
+					t.Fatal(err)
+				}
+			}
+			change("Talks", db.Values{"confirmed": true})
+
+			script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, models.RoleAdmin)).Scopes(ai.ScopeRead, ai.ScopeWrite)
+			read := script.Get("evenings", meetup.ID).AssertOK()
+			if strings.Contains(read.Body, "Doors open") {
+				t.Errorf("the read shows a slot that the agenda's list leaves out: %s", read.Body)
+			}
+			saved := script.WithHeader("If-Match", read.Header.Get("ETag")).Patch("evenings", meetup.ID, map[string]any{"title": "Rust Hanoi, live"}).AssertOK()
+			change("Doors open", db.Values{"title": "Doors and drinks"})
+			stale := script.WithHeader("If-Match", saved.Header.Get("ETag")).Patch("evenings", meetup.ID, map[string]any{"title": "Rust Hanoi, again"})
+			halogentest.AssertProblemStatus(t, stale, http.StatusPreconditionFailed)
 		})
 	}
 }

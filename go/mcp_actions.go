@@ -223,6 +223,7 @@ func (s *mcpServer) runAction(r *web.Request, asked runArguments, call mcpwire.C
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
+	run.asks = !confirmed
 	ready, err := e.ready(r, action, run, input)
 	if err != nil {
 		return mcpwire.Result{}, runRefused(run.target, err)
@@ -277,7 +278,7 @@ func (s *mcpServer) runPanelAction(r *web.Request, asked runArguments, call mcpw
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	ready, err := opened.ready(r, input)
+	ready, err := opened.ready(r, input, !confirmed)
 	if err != nil {
 		return mcpwire.Result{}, runRefused(runsOnResource, err)
 	}

@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 - A toast's button that runs a record action with `RunURL` counts against the same counter as the row's and the header's triggers.
 - The counts live in the application's default cache, so every server that shares that store shares the limit.
 
-The panel counts an attempt after it checks access and the input. Precognition's requests, a request that stops for [password confirmation](confirmation.md#ask-for-the-password-first) and invalid input count none. A download counts when the user follows its link and the link runs `Handle`, not when the modal submits.
+The panel counts an attempt once it has checked access, whether or not the input is valid. Precognition's requests and a request that stops for [password confirmation](confirmation.md#ask-for-the-password-first) count none. A download counts when the user follows its link and the link runs `Handle`, not when the modal submits.
 
 When an external service needs one budget across every user, limit your own call to it with the [rate package](https://pkg.go.dev/go.laravel.com/rate).
 
