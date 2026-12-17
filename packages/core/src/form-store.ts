@@ -1,5 +1,5 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
-import type { FormField } from './components';
+import { isCustomField, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
 import type { FieldConflict } from './form-merge';
@@ -130,8 +130,24 @@ function sameState(a: FieldState, b: FieldState) {
 }
 
 export function changeField(store: FormStore, { name, live }: FormField, value: FormDataConvertible) {
+    const { fields, values } = store.getSnapshot();
     store.setValue(name, value);
+    // A searched choice was one of the options of the value that this replaces.
+    if (values[name] !== value) {
+        for (const field of fields) {
+            if (isSearchedFrom(field, name)) store.setValue(field.name, field.multiple ? [] : null);
+        }
+    }
     if (live) store.updateState(name, live.onBlur ? Infinity : live.debounce || undefined);
+}
+
+function isSearchedFrom(field: FormField, name: string): field is Extract<FormField, { component: 'Select' }> {
+    return (
+        field.component === 'Select' &&
+        !isCustomField(field) &&
+        !!field.searchResults &&
+        [field.optionsFrom].flat().includes(name)
+    );
 }
 
 export function leaveField(store: FormStore, field: FormField, operation: Operation) {

@@ -19,7 +19,7 @@ const TableSelectDialog = lazyExport(() => import('@/components/fields/table-sel
 export type Related = {
     url: string;
     preload: boolean;
-    params: Record<string, string>;
+    params: Record<string, string | string[]>;
     debounce?: number;
     optionForm: OptionFormTarget;
     table: TableTarget;
