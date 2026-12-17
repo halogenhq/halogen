@@ -3,16 +3,25 @@
 //! `ETag` so that it never overwrites an editor's save, and the writers' fees, which no script reads,
 //! sorts, filters or sums, an admin's included.
 
+use std::borrow::Cow;
+
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role};
+use app::models::{Category, Post, PostPolicy, Role, User};
 use halogen::ai::Scope;
+use halogen::api::ApiAccess;
+use halogen::entries::{Infolist, TextEntry};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::Serialize;
 use serde_json::json;
 
-use crate::support::{forge, staff};
+use crate::support::{draft, forge, staff};
 
 /// A published post of The Forge's called `title`, filed under `category`, which paid its writer
 /// `fee`.
@@ -234,5 +243,114 @@ async fn the_api_creates_and_deletes_no_post_and_a_read_token_writes_none(app: A
         refused.header("www-authenticate")
     );
     assert_eq!(Post::find_or_fail(post.id).await?.seo_title, post.seo_title);
+    Ok(())
+}
+
+/// The View page names a post's writer, and shows its reading time for an editor's posts alone.
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "bylines")]
+impl halogen::ResourceHooks for BylineResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title),
+            TextEntry::relationship(Post::user, User::name),
+            TextEntry::new(Post::reading_time).visible_with(|post: &Post| post.user.role == Role::Editor),
+        ))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().representation::<Byline>()
+    }
+}
+
+#[derive(Serialize)]
+struct Byline {
+    id: i64,
+    reading_time: Option<i32>,
+    // The whole record, whose relationships its JSON leaves out until they load.
+    post: Post,
+}
+
+impl From<&Post> for Byline {
+    fn from(post: &Post) -> Self {
+        Self {
+            id: post.id,
+            reading_time: post.reading_time,
+            post: post.clone(),
+        }
+    }
+}
+
+impl JsonSchema for Byline {
+    fn schema_name() -> Cow<'static, str> {
+        "Byline".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "object" })
+    }
+}
+
+fn with_bylines() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<BylineResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+/// A moderator may not list the writers, so the closure has no answer for them. The host's type reads what it did before
+/// the closure: a list's records without their writers.
+#[laravel::test(app = with_bylines)]
+async fn a_program_is_answered_whatever_relationship_a_visible_with_reads(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let mut posts = Vec::new();
+    for writer in [&editor, &author] {
+        let mut post = draft(writer, &format!("By {}", writer.name)).await?;
+        post.update().reading_time(Some(4)).await?;
+        posts.push(post);
+    }
+    let moderator = staff(Role::Moderator).await?;
+    for (reader, shown) in [(&editor, vec![editor.id]), (&moderator, vec![])] {
+        let api = app.halogen().tenant(&forge).api(reader);
+        for post in &posts {
+            let read = api.get::<BylineResource>(post.id).await;
+            read.assert_ok();
+            let is_timed = read.json().get("reading_time").is_some();
+            assert_eq!(
+                is_timed,
+                shown.contains(&post.user_id),
+                "what {:?} reads of {}",
+                reader.role,
+                read.json()
+            );
+        }
+        let listed = api.request(Method::GET, "/bylines").await;
+        listed.assert_ok();
+        let page = listed.json();
+        let bylines = page["data"].as_array().expect("the page's bylines");
+        assert_eq!(bylines.len(), 2, "{page}");
+        let timed: Vec<i64> = bylines
+            .iter()
+            .filter(|byline| byline.get("reading_time").is_some())
+            .filter_map(|byline| byline["post"]["user_id"].as_i64())
+            .collect();
+        assert_eq!(timed, shown, "what {:?} reads of {page}", reader.role);
+        assert!(
+            bylines.iter().all(|byline| byline["post"].get("user").is_none()),
+            "{page}"
+        );
+    }
     Ok(())
 }

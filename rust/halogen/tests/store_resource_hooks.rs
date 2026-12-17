@@ -666,6 +666,20 @@ async fn the_crumb_of_a_record_without_a_view_page_leads_nowhere(app: Applicatio
 }
 
 #[laravel::test(app = create_closed)]
+async fn an_ai_client_reads_a_stores_resource_in_a_panel_without_tenants(app: Application) {
+    let client = app.halogen().mcp(&EDITOR);
+    client
+        .tools()
+        .await
+        .assert_listed([Tool::DescribeResources, Tool::ListRecords]);
+    client
+        .tool(Tool::ListRecords, json!({ "resource": "closed-tickets" }))
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "resource": "closed-tickets" }));
+}
+
+#[laravel::test(app = create_closed)]
 async fn a_run_sends_no_version_where_the_resource_checks_none(app: Application) {
     app.halogen()
         .mcp(&EDITOR)

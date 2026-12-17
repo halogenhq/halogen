@@ -74,6 +74,7 @@ func createPostsTable(ctx context.Context) error {
 		table.String("cover").Nullable()
 		table.Boolean("cover_licensed").Default(false)
 		table.String("stage").Default("draft")
+		table.Timestamp("submitted_at").Nullable()
 		table.Boolean("published").Default(false)
 		table.Timestamp("published_at").Nullable()
 		table.Date("expires_on").Nullable()

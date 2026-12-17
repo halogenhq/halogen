@@ -2,14 +2,13 @@ name: Set up Rust
 description: Installs the toolchain that rust/rust-toolchain.toml pins and restores the dependencies' build.
 inputs:
   cache:
-    description: The name of the build's cache, which jobs that build the same thing share; empty for none.
+    description: >-
+      The name of the build's cache, which jobs that build the same thing share; empty for none, as in a job that runs
+      once a day, whose cache would take the repository's quota from those that run on each push.
     default: ''
   save:
     description: false for a job that builds part of what its cache's owner builds, and only restores it.
     default: 'true'
-  workspaces:
-    description: rust-cache's workspaces.
-    default: rust -> target
 runs:
   using: composite
   steps:
@@ -20,6 +19,6 @@ runs:
     - if: inputs.cache != ''
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
-        workspaces: ${{ inputs.workspaces }}
+        workspaces: rust -> target
         shared-key: ${{ inputs.cache }}
         save-if: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}

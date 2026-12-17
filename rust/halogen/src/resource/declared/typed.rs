@@ -53,6 +53,19 @@ pub trait TypedResource<U>: Send + Sync {
         related: Related<'a, U>,
     ) -> BoxFuture<'a, FormRecord>;
 
+    /// The records of `keys` that the resource reaches, each with the relations and the aggregates that the View page's
+    /// entries show, and whether the user may view the records of each relation.
+    fn viewed_records<'a>(
+        &'a self,
+        resource: Declared<'a, U>,
+        user: &'a U,
+        keys: &'a [String],
+        related: Related<'a, U>,
+    ) -> BoxFuture<'a, (Vec<ErasedRecord<'static>>, bool)> {
+        let _ = (resource, user, keys, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// The edit page of the record of `key`.
     fn edit_record<'a>(&'a self, resource: Declared<'a, U>, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
 

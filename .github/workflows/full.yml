@@ -1,9 +1,8 @@
 name: full
 
-# The whole matrix, which nightly.yml runs on main each day and ci.yml on each push to a release branch (D73): both
-# Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each
-# framework's latest patch, the browser suite on every engine with WebKit, each edition's first install in a new
-# application, and the web's links in the docs. laravel-next.yml runs the frameworks' 0.x branches.
+# What ci.yml adds to its own jobs each night on main and on a release branch (D73): both Forges, Rust Shop, Go Shop's
+# smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each framework's latest patch, the
+# browser suite with WebKit, each edition's first install in a new application, and the web's links in the docs.
 
 on:
   workflow_call:
@@ -27,8 +26,9 @@ jobs:
       - run: npm audit
 
   # Each vendor's oldest and newest supported release (P45): PostgreSQL 15 and 19, MySQL's LTS releases 8.4 and 9.7,
-  # MariaDB's 10.11 and 12.3, and SQLite. The Forge and Shop build with the engine's driver feature alone, which serves
-  # MySQL and MariaDB both and reads the engine from DATABASE_URL's scheme.
+  # MariaDB's 10.11 and 12.3, and SQLite, but for what ci.yml's jobs run on the same commit: Rust on PostgreSQL 19, and
+  # Go on PostgreSQL 19 and SQLite. The Forge and Shop build with the engine's driver feature alone, which serves MySQL
+  # and MariaDB both and reads the engine from DATABASE_URL's scheme.
   rust-engines:
     name: rust on ${{ matrix.name }}
     needs: copies
@@ -38,42 +38,41 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix: &engines
+      matrix:
         include:
-          - name: PostgreSQL 15
+          - &postgres-15
+            name: PostgreSQL 15
             feature: postgres
             postgres: public.ecr.aws/docker/library/postgres:15
             url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: PostgreSQL 19
-            feature: postgres
-            postgres: public.ecr.aws/docker/library/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: MySQL 8.4
+          - &mysql-8
+            name: MySQL 8.4
             feature: mysql
             mysql: public.ecr.aws/docker/library/mysql:8.4
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
-          - name: MySQL 9.7
+          - &mysql-9
+            name: MySQL 9.7
             feature: mysql
             mysql: public.ecr.aws/docker/library/mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
-          - name: MariaDB 10.11
+          - &mariadb-10
+            name: MariaDB 10.11
             feature: mysql
             mysql: public.ecr.aws/docker/library/mariadb:10.11
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
-          - name: MariaDB 12.3
+          - &mariadb-12
+            name: MariaDB 12.3
             feature: mysql
             mysql: public.ecr.aws/docker/library/mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
-          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back. Laravel for Go gives
-          # each test a database in memory.
+          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
           - name: SQLite
             feature: sqlite
             url: sqlite:///tmp/halogen.sqlite?mode=rwc
-            go-url: 'sqlite::memory:'
             threads: 1
     # A leg's engine runs as a service, and an empty image starts none. PostgreSQL's Debian images order text by their
     # en_US.utf8 locale, as a production server's UTF-8 database does and as the sorts expect (D41).
@@ -114,6 +113,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
+          save: false
       - id: nextest
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
@@ -142,10 +142,11 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix: *engines
+      matrix:
+        include: [*postgres-15, *mysql-8, *mysql-9, *mariadb-10, *mariadb-12]
     services: *services
     env:
-      DATABASE_URL: ${{ matrix.go-url || matrix.url }}
+      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,8 +156,8 @@ jobs:
           name: full-copies
       - id: go
         uses: ./.github/actions/setup-go
-      # ci.yml's go-test runs Go Shop's whole suite on SQLite and PostgreSQL, so each engine here takes its smoke cases.
-      # Each module runs whatever the others answer.
+      # ci.yml's go-test runs Go Shop's whole suite, so each engine here takes its smoke cases. Each module runs whatever
+      # the others answer.
       - if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         run: go test ./tests/smoke
         working-directory: go/examples/shop
@@ -184,7 +185,6 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       copies: full-copies
-      engines: '["postgres", "mysql", "mariadb", "sqlite"]'
       webkit: true
 
   # The application of laravel-rust's skeleton at Halogen's floor, with Halogen installed as
@@ -230,9 +230,6 @@ jobs:
           sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
           grep HalogenServiceProvider src/app.rs
       - uses: ./.github/actions/setup-rust
-        with:
-          cache: skeleton
-          workspaces: skeleton -> target
       - run: cargo add halogen --path ../rust/halogen && cargo add halogen-react --path ../rust/halogen-react
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
@@ -365,8 +362,9 @@ jobs:
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
 
-  # The oldest toolchain that the published crates' `rust-version` promises.
-  msrv:
+  # The published crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each
+  # verifies against the others of this commit.
+  crates:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -386,6 +384,8 @@ jobs:
       - run: >-
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
           -p halogen-schema -p halogen-macros -p halogen -p halogen-react
+      - if: ${{ !cancelled() }}
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
   # The repositories that each edition's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
@@ -397,7 +397,6 @@ jobs:
     permissions:
       contents: read
     env:
-      DB_CONNECTION: sqlite
       DATABASE_URL: 'sqlite::memory:'
       PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
       REPOSITORY: https://github.com/halogenhq/halogen-example
@@ -409,10 +408,10 @@ jobs:
         with:
           name: full-copies
       - uses: ./.github/actions/setup-rust
-        with:
-          cache: plugin-template
       - uses: ./.github/actions/setup-go
       - working-directory: rust/examples/shop
+        env:
+          DB_CONNECTION: sqlite
         run: |
           cp .env.example .env
           cargo run --locked --no-default-features --features sqlite -- key:generate
@@ -487,7 +486,7 @@ jobs:
         working-directory: plugin-rust/rust
       - run: cargo fmt --all --check
         working-directory: plugin-rust/rust
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
+      - run: cargo clippy --all-targets --features database-sqlite --config "$PATCH" -- -D warnings
         working-directory: plugin-rust/rust
       - run: cargo test --config "$PATCH"
         working-directory: plugin-rust/rust

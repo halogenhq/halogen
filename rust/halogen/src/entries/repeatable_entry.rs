@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use super::infolist::{leave_out_rejectable, leave_out_rejected};
 use super::relation::{Items, RelatedItems, related_items};
 use super::{
     EntryBase, EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, entry,
@@ -259,6 +260,13 @@ impl RepeatableEntrySpec {
             .collect()
     }
 
+    fn attributes_of(&self, item: &ErasedRecord<'_>) -> laravel::Result<Map<String, Value>> {
+        Ok(match self.serialize.call(item)? {
+            Value::Object(attributes) => attributes,
+            _ => Map::new(),
+        })
+    }
+
     fn states(&self, items: &dyn Items, access: &InfolistAccess) -> laravel::Result<Value> {
         if self.max_items.is_some_and(|max| items.len() > max) {
             return Err(laravel::abort_with(
@@ -274,10 +282,7 @@ impl RepeatableEntrySpec {
         let mut states = Vec::with_capacity(items.len());
         for index in 0..items.len() {
             let item = items.item(self.entry.name(), index);
-            let attributes = match self.serialize.call(&item)? {
-                Value::Object(attributes) => attributes,
-                _ => Map::new(),
-            };
+            let attributes = self.attributes_of(&item)?;
             let mut access = access.clone();
             access.reject(&self.components, &item);
             let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes, &access)?;
@@ -351,6 +356,27 @@ impl EntrySpec for RepeatableEntrySpec {
                 self.states(&*items(value)?, access)
             }
         }
+    }
+
+    fn leave_out_rejected(&self, attributes: &Map<String, Value>, value: &mut Value) -> laravel::Result<()> {
+        // Another list than the record's may hold other items, or the same in another order.
+        let items = match &self.source {
+            Source::Column(items) if attributes.get(self.entry.name()) == Some(&*value) => Some(items(value.clone())?),
+            _ => None,
+        };
+        for (index, values) in value.as_array_mut().into_iter().flatten().enumerate() {
+            let Some(values) = values.as_object_mut() else {
+                continue;
+            };
+            match &items {
+                Some(items) => {
+                    let item = items.item(self.entry.name(), index);
+                    leave_out_rejected(&self.components, &item, &self.attributes_of(&item)?, values)?;
+                }
+                None => leave_out_rejectable(&self.components, values),
+            }
+        }
+        Ok(())
     }
 
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {

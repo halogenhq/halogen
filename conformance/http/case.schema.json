@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://halogenhq.dev/conformance/http/case.schema.json",
     "title": "HTTP conformance case",
-    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies that its persona's steps before it set, as a browser does. Expected values match exactly, but \"$any\", which matches any value, \"$absent\", for a key that its object doesn't have, an object's \"$etc\": true, which allows keys that it doesn't name, and { \"$contains\": [..] }, which matches a list that holds an item for each of its own, and { \"$capture\": \"name\" } in a JSON body, which matches any text and keeps it for the headers of the steps after it, as {name}.",
+    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies that its persona's steps before it set, as a browser does. Expected values match exactly, but \"$any\", which matches any value, \"$absent\", for a key that its object doesn't have, an object's \"$etc\": true, which allows keys that it doesn't name, and { \"$contains\": [..] }, which matches a list that holds an item for each of its own, and { \"$capture\": \"name\" } in a JSON body or for a header, which matches any text and keeps it for the path, the headers and the JSON body of the steps after it, as {name}.",
     "type": "object",
     "required": ["description", "steps"],
     "additionalProperties": false,
@@ -42,7 +42,7 @@
             "additionalProperties": false,
             "properties": {
                 "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                "path": { "type": "string", "pattern": "^/", "description": "The path, without a query string. {renderer} stands for the ID of the renderer that draws the case's last page, read from the script that the page loads, /vendor/halogen-{renderer}/app.js." },
+                "path": { "type": "string", "pattern": "^(/|\\{[a-zA-Z]+\\}$)", "description": "The path, without a query string, or a URL that an earlier step captured. {name} stands for the text captured under that name, and {renderer} stands for the ID of the renderer that draws the case's last page, read from the script that the page loads, /vendor/halogen-{renderer}/app.js." },
                 "persona": {
                     "$ref": "#/$defs/persona",
                     "description": "Who sends this request instead of the case's persona, such as a reader who may see what the persona wrote."
@@ -62,7 +62,7 @@
                     "pattern": "^/",
                     "description": "The page the request is sent from, its Referer, where a redirect back leads."
                 },
-                "json": { "description": "A JSON body, sent with Accept: application/json unless the request is an Inertia visit." },
+                "json": { "description": "A JSON body, sent with Accept: application/json unless the request is an Inertia visit. {name} in a text stands for the one captured under that name." },
                 "form": {
                     "type": "object",
                     "description": "A form body, multipart when the request uploads files.",
@@ -118,8 +118,18 @@
                 "status": { "type": "integer", "minimum": 100, "maximum": 599 },
                 "headers": {
                     "type": "object",
-                    "description": "Headers by name, matched as text; null for a header that the response doesn't have.",
-                    "additionalProperties": { "type": ["string", "null"] }
+                    "description": "Headers by name, matched as text; null for a header that the response doesn't have, and { \"$capture\": \"name\" } to keep its text.",
+                    "additionalProperties": {
+                        "anyOf": [
+                            { "type": ["string", "null"] },
+                            {
+                                "type": "object",
+                                "required": ["$capture"],
+                                "additionalProperties": false,
+                                "properties": { "$capture": { "type": "string", "pattern": "^[a-zA-Z]+$" } }
+                            }
+                        ]
+                    }
                 },
                 "redirect": { "type": "string", "description": "Where a redirect leads: a path of the app, or a URL." },
                 "component": { "type": "string", "description": "The Inertia page's component, such as Halogen/Resources/Index." },

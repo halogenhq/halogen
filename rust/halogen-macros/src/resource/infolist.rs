@@ -60,6 +60,8 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
                                             .downcast()
                                     }) #column
                                 );
+                            } else {
+                                is_loaded = false;
                             }
                         }
                         ::core::option::Option::None => builder = builder.#method(ResourceModel::#relation #column),
@@ -68,7 +70,7 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             ))
         })
         .collect();
-    let body = if aggregates.is_empty() {
+    let find = if aggregates.is_empty() {
         quote! {
             let _ = (infolist, section, related);
             find(user, key, scope).await
@@ -76,17 +78,32 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     } else {
         quote! {
             let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
-            let mut builder = by_route_key(user, key, scope);
-            if let ::core::option::Option::Some(infolist) = infolist {
-                #(#aggregates)*
-            }
+            let (builder, _) = with_entry_aggregates(by_route_key(user, key, scope), infolist, section, user, related).await?;
             first(builder).await?.ok_or_else(|| ::laravel::abort(404))
         }
     };
     quote! {
-        /// The record that the View page shows, found as `find` finds it, with the aggregates that the
-        /// infolist's entries show with the record, or with the lazy section whose key is `section`,
-        /// over the related records that the resources in `related` let the user reach.
+        /// `builder`, with the aggregates that the infolist's entries show with a record, or with the lazy
+        /// section whose key is `section`, over the related records that the resources in `related` let the
+        /// user reach, and whether the user may view the records of each.
+        async fn with_entry_aggregates<'u>(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            infolist: ::core::option::Option<&::halogen::macro_support::InfolistSpec>,
+            section: ::core::option::Option<&str>,
+            user: ::core::option::Option<&'u #user>,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
+        ) -> ::laravel::Result<(::laravel::db::Builder<ResourceModel>, bool)> {
+            let _ = (infolist, section, user, related);
+            #[allow(unused_mut)]
+            let (mut builder, mut is_loaded) = (builder, true);
+            if let ::core::option::Option::Some(infolist) = infolist {
+                #(#aggregates)*
+            }
+            ::core::result::Result::Ok((builder, is_loaded))
+        }
+
+        /// The record that the View page shows, found as `find` finds it, with the aggregates of
+        /// `with_entry_aggregates`.
         async fn find_viewed<'u>(
             user: ::core::option::Option<&'u #user>,
             key: &str,
@@ -95,7 +112,7 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             section: ::core::option::Option<&str>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<ResourceModel> {
-            #body
+            #find
         }
     }
 }

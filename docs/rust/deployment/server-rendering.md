@@ -27,7 +27,7 @@ The Forge's browser suite holds its pages to these round trips, one after anothe
 
 On a repeat visit the server saves no round trip, only the time that the browser spends running the bundle before it draws. The first usable input gains nothing in either case. The page accepts typing and clicks once the bundle has loaded and taken it over, which is when a page that the browser draws accepts them.
 
-Each run of the [trace workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/trace.yml) reports both moments in milliseconds, with and without the server, on a processor slowed four times.
+Halogen's [browser trace](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace.spec.ts) reports both moments in milliseconds, with and without the server, on a processor slowed four times.
 
 ### What it costs
 

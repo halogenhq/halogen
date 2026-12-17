@@ -140,8 +140,7 @@ export default defineConfig<RendererOptions>({
     workers: 1,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
-    // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its backend
-    // and engine.
+    // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its backend.
     reporter: process.env.CI ? [['blob'], ['github'], ['list']] : 'list',
     tag: process.env.E2E_TAG,
     use: { browserName: 'chromium', trace: 'retain-on-failure' },
