@@ -196,3 +196,45 @@ func TestAnEngineSearchNeedsAModelWithSearchTags(t *testing.T) {
 		t.Errorf("want %q, got %v", want, err)
 	}
 }
+
+type note struct {
+	ID      int64  `json:"id"`
+	ShelfID int64  `json:"shelf_id"`
+	Body    string `json:"body"`
+}
+
+type tag struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type shelf struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Notes []note `json:"notes,omitzero" model:"has_many"`
+	Tags  []tag  `json:"tags,omitzero" model:"belongs_to_many"`
+}
+
+func TestASearchLooksThroughEveryRelationshipThatItCanReadInASubquery(t *testing.T) {
+	probe, s := bind.NewProbe[shelf]()
+	bound, err := table.New(
+		table.NewTextColumn(&s.Title),
+		table.NewRelationshipTextColumn(&s.Notes, "body").Searchable(),
+	).Searchable(table.NewRelatedSearch(&s.Tags, "name")).BindTable(probe, "title")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []bind.RelatedColumn{
+		{Relation: "notes", Kind: "has_many", Table: "notes", Key: "shelf_id", Owner: "shelves", ForeignKey: "id", Column: "body", Text: true, Nullable: true},
+		{Relation: "tags", Kind: "belongs_to_many", Table: "tags", Key: "id", Owner: "shelves", ForeignKey: "id", Column: "name", Text: true, Join: bind.JoinTable{Table: "shelf_tag", Parent: "shelf_id", Related: "tag_id"}},
+	}
+	if !slices.Equal(bound.SearchRelated, want) {
+		t.Errorf("the list searches %+v, want %+v", bound.SearchRelated, want)
+	}
+
+	probe, s = bind.NewProbe[shelf]()
+	_, err = table.New(table.NewRelationshipTextColumn(&s.Notes, "body").Sortable()).BindTable(probe, "title")
+	if err == nil || !strings.Contains(err.Error(), "the list sorts through a belongs_to alone: leave Sortable off") {
+		t.Errorf("a sort through a has_many boots with %v", err)
+	}
+}

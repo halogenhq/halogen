@@ -133,6 +133,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 - Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
 - Halogen's own counted messages on the server, such as an import's notification, take their form by the locale's CLDR plural rules in both editions, where the server knew `one` and `other` alone.
+- **Breaking:** Rust: a `TernaryFilter`'s `query_with` takes the choice as a `bool`, and runs only once the user chooses yes or no, as Go's `QueryFunc` does. A blank filter keeps every record, a guest's list included. `query_with` on a ternary filter of a column fails the boot, as in Go: name a filter of a query with `TernaryFilter::query`.
+- **Breaking:** Rust: a default page size outside the table's sizes, and two tabs of one name, fail the boot, as in Go. The list opened at the first size, and the second tab hid behind the first.
+- Go: a list's search looks in a column of a `has_one`, `has_many` or `belongs_to_many` relationship's records, through `table.NewRelatedSearch` or a relationship column's `Searchable`, as in Rust. Through a `belongs_to`, every search mode reads up to 1,000 matching keys first, where the full-text mode alone did.
 
 ### Fixed
 
