@@ -4,6 +4,8 @@ mod agenda_item;
 mod category;
 mod collaboration_draft;
 mod comment;
+mod conversation;
+mod conversation_message;
 mod database_notification;
 mod discussion_message;
 mod issue;
@@ -28,6 +30,8 @@ pub use agenda_item::{AgendaItem, AgendaItemFactory, AgendaItemPolicy};
 pub use category::{Category, CategoryFactory, CategoryPolicy};
 pub use collaboration_draft::CollaborationDraft;
 pub use comment::{Comment, CommentFactory, CommentPolicy, CommentStatus};
+pub use conversation::Conversation;
+pub use conversation_message::ConversationMessage;
 pub use database_notification::DatabaseNotification;
 pub use discussion_message::DiscussionMessage;
 pub use issue::{

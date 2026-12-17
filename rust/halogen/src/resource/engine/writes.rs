@@ -22,7 +22,7 @@ use crate::form::{ItemKeys, Operation, StoredFiles};
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
-use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Update, Write, WriteKind, version_token};
+use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
 use crate::table::option_text;
 use crate::trace::Trace;
 use crate::{Notification, RecordAbility, schema};
@@ -326,10 +326,41 @@ pub(crate) async fn store_record(
     declared: &FormSpec,
     write: Write,
 ) -> laravel::Result<SavedRecord> {
+    store_or_preview(engine, writer, declared, write, None).await
+}
+
+/// What a create from `write` would write, as its event would carry it: it fails where the create would, and runs
+/// the model's insert in a transaction that it rolls back, with the resource's `mutate_before_create` alone of its
+/// hooks, the model's own, and no event.
+pub fn preview_store<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    declared: &'a FormSpec,
+    write: Write,
+) -> BoxFuture<'a, Preview> {
+    Box::pin(async move {
+        let mut previewed = None;
+        let created = store_or_preview(&*engine, &*writer, declared, write, Some(&mut previewed)).await;
+        previewed.map(Preview::Changes).ok_or_else(|| {
+            created
+                .err()
+                .unwrap_or_else(|| laravel::Error::msg("the preview wrote"))
+        })
+    })
+}
+
+// A preview leaves what it would write in `previewed`, and rolls it back.
+async fn store_or_preview(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    declared: &FormSpec,
+    write: Write,
+    previewed: Option<&mut Option<Vec<FieldChange>>>,
+) -> laravel::Result<SavedRecord> {
     let mut write = write;
     let action = write.kind.traced("store");
     let trace = Trace::new(engine.slug(), action);
-    let replaceable = write.kind.is_replaceable();
+    let replaceable = write.kind.is_replaceable() && previewed.is_none();
     engine.authorize_create(trace).await?;
     let edit = engine.edit_form();
     for (field, _) in edit.withheld(writer, None).await? {
@@ -337,18 +368,20 @@ pub(crate) async fn store_record(
     }
     let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, &write.kind).create(enabled);
+    let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
     let mut files = StoredFiles::default();
     let created = transaction(edit.model, transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write);
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
-        files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
+        if previewed.is_none() {
+            files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
+        }
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
         }
-        if let Some(hook) = save.before_create() {
+        if let Some(hook) = save.before_create().filter(|_| previewed.is_none()) {
             hook.await?;
         }
         let preceding = PrecedingWrite {
@@ -369,6 +402,10 @@ pub(crate) async fn store_record(
             checked: None,
         };
         changes.extend(related_values.write(write).await?);
+        if let Some(previewed) = previewed {
+            *previewed = Some(changes);
+            return Err(rolled_back());
+        }
         if let Some(hook) = save.after_create(&record) {
             hook.await?;
         }
@@ -405,6 +442,37 @@ pub(crate) async fn update_record(
     key: &str,
     write: Write,
 ) -> laravel::Result<Update> {
+    update_or_preview(engine, writer, key, write, None).await
+}
+
+/// What an update from `write` would write, as [`preview_store`] tells a create's, or the conflict with the save that
+/// overtook its version.
+pub fn preview_update<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    key: &'a str,
+    write: Write,
+) -> BoxFuture<'a, Preview> {
+    Box::pin(async move {
+        let mut previewed = None;
+        let updated = update_or_preview(&*engine, &*writer, key, write, Some(&mut previewed)).await;
+        if let Some(changes) = previewed {
+            return Ok(Preview::Changes(changes));
+        }
+        match updated? {
+            Update::Conflict(conflict) => Ok(Preview::Conflict(conflict)),
+            Update::Saved(_) => Err(laravel::Error::msg("the preview wrote")),
+        }
+    })
+}
+
+async fn update_or_preview(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    key: &str,
+    write: Write,
+    previewed: Option<&mut Option<Vec<FieldChange>>>,
+) -> laravel::Result<Update> {
     let edit = engine.edit_form();
     let mut write = write;
     let version = if edit.writes.version_check {
@@ -415,7 +483,7 @@ pub(crate) async fn update_record(
         None
     };
     let trace = Trace::new(engine.slug(), write.kind.traced("update"));
-    let replaceable = write.kind.is_replaceable();
+    let replaceable = write.kind.is_replaceable() && previewed.is_none();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
     for (field, _) in edit.withheld(writer, Some(&record)).await? {
@@ -425,7 +493,8 @@ pub(crate) async fn update_record(
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
         .transactions(edit.form, &write.kind)
-        .update(enabled, version.is_some());
+        .update(enabled, version.is_some())
+        || previewed.is_some();
     let mut files = StoredFiles::default();
     let updated = transaction(edit.model, transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
@@ -470,12 +539,14 @@ pub(crate) async fn update_record(
         }
         let save = engine.save(&mut form, replaceable)?;
         let key = edit.model.key_of(&record)?;
-        files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+        if previewed.is_none() {
+            files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+        }
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
         }
-        if let Some(hook) = save.before_save(&record) {
+        if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
         }
         let before = edit.model.copy(&record)?;
@@ -503,6 +574,10 @@ pub(crate) async fn update_record(
             edit.model.touch(&mut record, &before).await?;
         }
         changes.extend(related);
+        if let Some(previewed) = previewed {
+            *previewed = Some(changes);
+            return Err(rolled_back());
+        }
         if let Some(hook) = save.after_save(&record) {
             hook.await?;
         }
@@ -523,6 +598,11 @@ pub(crate) async fn update_record(
     .await;
     files.settle(&updated).await;
     updated
+}
+
+// What ends a preview's transaction, which rolls back what it wrote.
+fn rolled_back() -> laravel::Error {
+    laravel::Error::msg("a preview rolls back what it wrote")
 }
 
 // The save over `theirs`, the edit values of the record as another save left it, without what the user may not see.
