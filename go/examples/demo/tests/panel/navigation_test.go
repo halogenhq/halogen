@@ -46,7 +46,9 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	client := tests.New(t)
 
 	admin := sidebar(t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts").AssertOK())
-	if got := urls(admin[""].Items); len(got) != 0 {
+	// The saved screens follow the panel's own items, which are all at their desks.
+	leading := slices.DeleteFunc(admin[""].Items, func(item schema.NavigationItem) bool { return item.Label == "Screens" })
+	if got := urls(leading); len(got) != 0 {
 		t.Errorf("tags belong under posts, unexpected leading items %v", got)
 	}
 	newsroom := admin["Newsroom"]
