@@ -188,8 +188,10 @@ test('a viewer is refused with who may, and a question that the script lacks say
     await expect(refused).toContainText('Only moderators and editors moderate comments.');
     await expect(refused.getByRole('region', { name: en['assistant.proposal.heading'] })).toHaveCount(0);
 
+    // The script's answer to any other question lists none that the viewer may not ask.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(script.otherwise.split('{questions}')[0].trim());
+    await expect(other).toContainText(script.otherwiseNone);
+    for (const { ask: question } of script.questions) await expect(other).not.toContainText(question);
     await audit(page, 'the assistant after a refusal');
 });
 

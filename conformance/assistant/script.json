@@ -220,5 +220,6 @@
         }
     ],
     "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone: {questions}.",
+    "otherwiseNone": "This assistant runs a script, not a model, and none of its questions is one that you may ask.",
     "failed": "I couldn't do that: {error}"
 }
