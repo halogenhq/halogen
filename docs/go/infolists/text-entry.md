@@ -1,6 +1,6 @@
 ---
 title: TextEntry
-description: Display text, badges, numbers, dates, lists and sanitized rich text from fields, relationships, aggregates or computed values.
+description: Display text, badges, numbers, dates, lists and sanitized rich text from fields, relationships, aggregates, computed values or another service.
 type: reference
 related:
   - infolists/entry-basics
@@ -13,7 +13,7 @@ prerequisites:
 filament: TextEntry
 ---
 
-`entries.NewTextEntry` displays a read-only value from a model field, a calculation, a related record or an aggregate.
+`entries.NewTextEntry` displays a read-only value from a model field, a calculation, a related record, an aggregate or another service.
 
 ## Usage
 
@@ -21,9 +21,9 @@ Pass `OrderInfolist` to the order resource's `Infolist` method. The order number
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/1]{meta='title="admin/orders.go"'}
 
-**Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field and the result of `entries.NewComputedTextEntry`.
+**Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field, the result of `entries.NewComputedTextEntry` and the values that `entries.NewLoadedTextEntry` reads.
 
-**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`, `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, or what a computed entry's function returns. The order number is a string even when it holds only digits.
+**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`, `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, what a computed entry's function returns, or the value type of a loaded entry's map. The order number is a string even when it holds only digits.
 
 The boot also refuses a count below 1 for `Limit`, `Words` and `LimitList`, a `LineClamp` outside 1 to 255, and an attachment setter without `HTML`.
 
@@ -440,6 +440,24 @@ The function's return type stands in for a field's, so the boot checks the forma
 Read the record's own fields in the function. For what other records hold, use a relationship or an aggregate. A function over another model fails the boot.
 
 [`entries.NewComputedTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewComputedTextEntry)
+
+## Values from another service [#textentryloaded]
+
+A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `entries.NewLoadedTextEntry`. It takes the same arguments as [`table.NewLoadedTextColumn`](../tables/relationship-columns.md#textcolumnloaded): a name, a function that gives the record's key, and a function that receives the request's context with a slice of keys and returns a map of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
+
+::include[../../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
+
+The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user whom the entry is hidden from causes no call.
+
+An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
+
+The map's value type stands in for a field's, so the boot checks the formatters against `string` here. A form never loads the value, so an entry outside an infolist fails the boot:
+
+```text
+the delivery entry loads its value from another service, which the View page reads with its record: put it in the resource's Infolist
+```
+
+[`entries.NewLoadedTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewLoadedTextEntry)
 
 ## Aggregates
 

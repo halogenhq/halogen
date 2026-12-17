@@ -327,7 +327,7 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	owner, _, nested := strings.Cut(field, ".")
 	// A read-only select shows its choice from the page's option labels and
 	// never searches.
-	searches := input.Related != nil || input.Morph != nil || input.SearchResults
+	searches := input.Related != nil || input.Morph != nil || input.SearchResults || input.RelatedValue != nil
 	if access.IsHidden(owner) || (nested || searches) && access.IsLocked(owner) {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -349,6 +349,15 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 		}
 		if !canList && !canCreate {
 			return web.Abort(http.StatusForbidden)
+		}
+		// A field that searches names the values that it holds outside the page it searched.
+		if len(query.Values) > 0 && input.Morph == nil && input.OptionLabels != nil {
+			labelled, err := input.OptionLabels(r, nil, query.Values)
+			if err != nil {
+				return web.Fail(err)
+			}
+
+			return web.JSON(nonNil(labelled))
 		}
 	}
 	found, err := input.Options(r, boundQuery(r, query))

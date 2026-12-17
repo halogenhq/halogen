@@ -86,7 +86,7 @@ impl AuthorizationRequest {
         client: &str,
         client_id: &str,
         redirect_uri: &str,
-        resource: &str,
+        resources: &[String],
     ) -> Result<PendingAuthorization, AuthorizationError> {
         let redirect = |error, description: &str| AuthorizationError::Redirect {
             error,
@@ -110,16 +110,18 @@ impl AuthorizationRequest {
         if !is_pkce_value(code_challenge) {
             return Err(redirect("invalid_request", "the `code_challenge` is malformed"));
         }
-        match self.get("resource") {
+        let resource = match self.get("resource") {
             None => return Err(redirect("invalid_target", "the request has no `resource`")),
-            Some(asked) if asked.trim_end_matches('/') != resource => {
-                return Err(redirect(
-                    "invalid_target",
-                    "the `resource` isn't this panel's MCP server",
-                ));
+            Some(asked) => {
+                let asked = asked.trim_end_matches('/');
+                resources.iter().find(|resource| *resource == asked).ok_or_else(|| {
+                    redirect(
+                        "invalid_target",
+                        "the `resource` is neither this panel's MCP server nor its API at a URL that you reach",
+                    )
+                })?
             }
-            Some(_) => {}
-        }
+        };
         let grant = match self.get("scope") {
             None => Grant::new([Scope::Read]),
             Some(scope) => scope
@@ -134,7 +136,7 @@ impl AuthorizationRequest {
             redirect_uri: redirect_uri.to_owned(),
             code_challenge: code_challenge.to_owned(),
             grant,
-            resource: resource.to_owned(),
+            resource: resource.clone(),
             state: self.get("state").map(str::to_owned),
         })
     }
@@ -190,12 +192,12 @@ mod tests {
     #[test]
     fn a_valid_request_asks_for_read_unless_it_names_scopes() {
         let pending = request(&valid())
-            .validate("01K", "c", "https://claude.ai/callback", MCP)
+            .validate("01K", "c", "https://claude.ai/callback", &[MCP.to_owned()])
             .unwrap();
         assert_eq!(pending.grant, Grant::new([Scope::Read]));
         assert_eq!(pending.state.as_deref(), Some("xyz"));
         let narrowed = request(&format!("{}&scope=read%3Aposts+write%3Aposts", valid()))
-            .validate("01K", "c", "https://claude.ai/callback", MCP)
+            .validate("01K", "c", "https://claude.ai/callback", &[MCP.to_owned()])
             .unwrap();
         assert_eq!(narrowed.grant.to_string(), "read:posts write:posts");
     }
@@ -229,10 +231,12 @@ mod tests {
 
     #[test]
     fn each_wrong_parameter_is_its_error() {
-        let error = |query: String| match request(&query).validate("01K", "c", "https://claude.ai/callback", MCP) {
-            Err(AuthorizationError::Redirect { error, .. }) => error,
-            other => panic!("{other:?}"),
-        };
+        let error =
+            |query: String| match request(&query).validate("01K", "c", "https://claude.ai/callback", &[MCP.to_owned()])
+            {
+                Err(AuthorizationError::Redirect { error, .. }) => error,
+                other => panic!("{other:?}"),
+            };
         assert_eq!(
             error(valid().replace("response_type=code", "response_type=token")),
             "unsupported_response_type"

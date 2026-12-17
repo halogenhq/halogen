@@ -49,7 +49,8 @@ pub struct AccessTokenItem {
 }
 
 /// An AI client that the user connected through OAuth, or that their organization's identity
-/// provider granted access.
+/// provider granted access, with what it may do at each of the panel's servers. Revoke takes it
+/// from all of them.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -62,15 +63,26 @@ pub struct AiClientItem {
     pub host: Option<String>,
     /// The URL of the client's logo.
     pub logo_url: Option<String>,
-    /// What the client may do.
-    pub grant: AiGrantSummary,
-    /// The identity provider that granted the access, for a connection that the organization
-    /// manages, or none for the user's own consent.
-    pub issuer: Option<String>,
+    /// What the client may do at each server that it was let in, the MCP server before the API.
+    pub servers: Vec<AiClientServer>,
     /// When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
     pub connected_at: String,
     /// When it last called the panel.
     pub last_used_at: Option<String>,
+}
+
+/// What an AI client may do at one of the panel's servers: its MCP server or its HTTP API.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiClientServer {
+    /// The server's name, such as `MCP server` or `HTTP API`.
+    pub label: String,
+    /// What the client may do there.
+    pub grant: AiGrantSummary,
+    /// The identity provider that granted the access, for a connection that the organization
+    /// manages, or none for the user's own consent.
+    pub issuer: Option<String>,
 }
 
 /// What a credential's grant lets a client do, as a list shows it: its scopes, and the resources

@@ -1,4 +1,5 @@
-// The panel's authorization server issues OAuth tokens for its MCP server alone (RFC 8707), so none of them works here.
+// An OAuth access token works here when the panel's authorization server issued it for this very URL (RFC 8707): the
+// API at the panel's URL, or under the tenant that the request names.
 
 use std::sync::Arc;
 
@@ -7,6 +8,7 @@ use laravel::prelude::*;
 
 use super::problem::ApiPaths;
 use crate::ai::admission::{self, Limits};
+use crate::ai::oauth::servers::Server;
 use crate::ai::resource_server::{self, AiCaller, Credential};
 use crate::ai::{Decision, Scope};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
@@ -28,7 +30,8 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
         let Some(bearer) = request.bearer_token() else {
             return Err(unauthorized(&resource, None));
         };
-        let Some(caller) = resource_server::caller(panel, bearer, None).await? else {
+        let audience = Server::Api.called_url(panel, &request);
+        let Some(caller) = resource_server::caller(panel, bearer, &[audience.as_str()]).await? else {
             return Err(unauthorized(&resource, Some("invalid_token")));
         };
         let (method, path) = (request.method().clone(), request.uri().path().to_owned());
@@ -122,9 +125,9 @@ fn unauthorized(resource: &str, error: Option<&str>) -> laravel::Error {
     let detail = match error {
         Some(error) => {
             challenge.push_str(&format!(", error=\"{error}\""));
-            "The credential is unknown, expired or revoked: send a personal access token that works."
+            "The credential is unknown, expired, revoked or for another server: send a token that works here."
         }
-        None => "Send a personal access token in an `Authorization: Bearer` header.",
+        None => "Send a personal access token or an OAuth access token in an `Authorization: Bearer` header.",
     };
     laravel::abort_with(401, detail).with_header(header::WWW_AUTHENTICATE, challenge)
 }
@@ -136,11 +139,10 @@ fn resource_url<U>(panel: &AnyPanel<U>, request: &Request) -> String {
 }
 
 pub(crate) fn metadata_url(resource: &str) -> String {
-    let origin = resource_server::origin_of(resource);
-    format!("{origin}{METADATA_PATH}{}", &resource[origin.len()..])
+    resource_server::metadata_url(resource)
 }
 
-// It names no authorization server, since the API takes personal access tokens alone.
+// It names the panel's authorization server when it has one, which issues tokens for this URL.
 pub(crate) async fn metadata<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
@@ -150,12 +152,13 @@ pub(crate) async fn metadata<U: PanelUser, I: PanelId>(
         request.origin(),
         request.path().strip_prefix(METADATA_PATH).unwrap_or_default()
     );
-    let metadata = crate::ai::oauth::protected_resource_metadata(&resource, None, panel.brand());
+    let issuer = panel.ai.oauth.is_some().then(|| panel.root_url(""));
+    let metadata = crate::ai::oauth::protected_resource_metadata(&resource, issuer.as_deref(), panel.brand());
     Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], Json(metadata)).into_response())
 }
 
 pub(crate) fn takes_credentials<U>(panel: &AnyPanel<U>) -> bool {
-    panel.ai.access_tokens.is_some()
+    panel.ai.access_tokens.is_some() || panel.ai.oauth.is_some()
 }
 
 #[cfg(test)]

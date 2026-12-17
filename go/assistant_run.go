@@ -820,7 +820,7 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 		x.steps.Calls = map[string]jsontext.Value{}
 	}
 	x.steps.Calls[call.ID] = reply.value
-	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}
+	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
 	records, err := x.panel.calledRecords(x.r, reply.value)
 	if err != nil {
 		x.r.Report(err)

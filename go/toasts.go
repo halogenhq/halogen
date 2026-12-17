@@ -23,6 +23,19 @@ type toasts struct {
 	list []schema.Notification
 }
 
+// keptToast is the toast that send sends, kept for a caller that shows it in place of the flash, such as the
+// assistant's step, which keeps it, so it has no timer.
+func keptToast(r *web.Request, send func(r *web.Request) error) (*schema.Notification, error) {
+	kept := &toasts{}
+	if err := send(r.WithContext(context.WithValue(r.Context(), toastsKey{}, kept))); err != nil || len(kept.list) == 0 {
+		return nil, err
+	}
+	toast := kept.list[len(kept.list)-1]
+	toast.Duration = nil
+
+	return &toast, nil
+}
+
 func collectToasts(r *web.Request, next web.Next) *web.Response {
 	collected := &toasts{}
 	r = r.WithContext(context.WithValue(r.Context(), toastsKey{}, collected))

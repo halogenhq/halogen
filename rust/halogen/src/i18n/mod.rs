@@ -257,7 +257,9 @@ pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> S
     text
 }
 
-pub(crate) fn locale() -> String {
+/// The locale that the panel answers the current request in, such as `vi`, in which a plugin's own values show,
+/// such as a tag's name, and the fallback locale outside a request.
+pub fn locale() -> String {
     hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
 }
 

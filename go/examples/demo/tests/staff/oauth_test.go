@@ -27,6 +27,8 @@ import (
 
 const (
 	mcpURL    = "http://example.com/admin/mcp"
+	forgeMCP  = "http://example.com/admin/forge/mcp"
+	forgeAPI  = "http://example.com/admin/forge/api"
 	issuer    = "http://example.com/admin"
 	authorize = "/admin/oauth/authorize"
 	tokenURL  = "/admin/oauth/token"
@@ -160,6 +162,18 @@ func (c *connecting) tokens(scope string) issued {
 	return c.exchange(c.code(scope)).AssertOK().JSON[issued]()
 }
 
+// callAt calls the newsroom's server, mcp or api, with bearer at place, "" for the panel's URL or a title's such as
+// /forge, and returns the answer's status.
+func callAt(t testing.TB, app *laraveltest.Client, bearer, server, place string) int {
+	t.Helper()
+	root := "/admin" + place + "/" + server
+	if server == "api" {
+		return halogentest.NewAPI(t, app, "admin", root, nil).Token(bearer).OpenAPI().Status
+	}
+
+	return halogentest.NewMCP(t, app, "admin", root, nil).Token(bearer).Call("tools/list", nil).Status
+}
+
 // assertAccepted fails the test unless the MCP server lets a call with bearer in, or refuses it.
 func assertAccepted(t testing.TB, app *laraveltest.Client, bearer string, want bool) {
 	t.Helper()
@@ -181,6 +195,11 @@ func TestAClientWithoutAWorkingCredentialGetsTheChallengeNeverTheLogin(t *testin
 	tests.As(t, client, models.RoleEditor).PostJSON("/admin/mcp", map[string]any{}).AssertUnauthorized()
 	// A page of another site can't reach the server through a staff member's browser.
 	client.NewBrowser().WithHeader("Origin", "https://evil.test").PostJSON("/admin/mcp", map[string]any{}).AssertForbidden()
+	// A title's URL leads the client to that URL's own metadata (RFC 9728, section 3.3).
+	client.NewBrowser().PostJSON("/admin/forge/mcp", map[string]any{}).AssertUnauthorized().
+		AssertHeader("WWW-Authenticate", `Bearer resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/mcp", scope="read"`)
+	client.NewBrowser().GetJSON("/.well-known/oauth-protected-resource/admin/forge/mcp").AssertOK().
+		AssertJSONPath("resource", forgeMCP).AssertJSONPath("authorization_servers", []any{issuer})
 }
 
 func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
@@ -443,6 +462,7 @@ func TestACodeWorksOnceForItsClientVerifierRedirectAndResource(t *testing.T) {
 		"another verifier":     {[]string{"code_verifier", "a-verifier-that-is-long-enough-but-not-the-right-one-at-all"}, "invalid_grant"},
 		"another client":       {[]string{"client_id", other.id}, "invalid_grant"},
 		"another redirect URI": {[]string{"redirect_uri", callback + "/"}, "invalid_grant"},
+		"another resource":     {[]string{"resource", "https://other.test/mcp"}, "invalid_target"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			code := claude.code("read")
@@ -453,8 +473,6 @@ func TestACodeWorksOnceForItsClientVerifierRedirectAndResource(t *testing.T) {
 	}
 
 	code := claude.code("read")
-	// Refused before the server reads the code.
-	claude.exchange(code, "resource", "https://other.test/mcp").AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_target")
 	claude.exchange(code).AssertOK()
 	claude.exchange(code).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
 
@@ -624,6 +642,79 @@ func TestATokenIssuedForAnotherResourceIsRefused(t *testing.T) {
 	assertAccepted(t, client, tokens.AccessToken, false)
 }
 
+func TestATokenWorksAtTheServerThatTheClientAskedForAlone(t *testing.T) {
+	client := tests.New(t)
+	script := connects(t, client, models.RoleAdmin)
+	assertAnswers := func(bearer string, want ...int) {
+		t.Helper()
+		got := []int{callAt(t, client, bearer, "api", "/forge"), callAt(t, client, bearer, "mcp", ""), callAt(t, client, bearer, "mcp", "/forge")}
+		if !slices.Equal(got, want) {
+			t.Errorf("The Forge's API, the MCP server and The Forge's answer %v, not %v", got, want)
+		}
+	}
+
+	// Linh lets the newsroom's script read through the API of The Forge.
+	page := script.ask("read", "resource", forgeAPI).AssertOK().
+		AssertProp("server.url", forgeAPI).
+		AssertProp("server.label", "HTTP API of The Forge").
+		AssertProp("isStepUp", false)
+	script.exchange(script.answer(script.allow(page, "read")).Get("code")).
+		AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_target")
+	// Her consent answers the request again at once.
+	api := script.exchange(script.answer(script.ask("read", "resource", forgeAPI)).Get("code"), "resource", forgeAPI).AssertOK().JSON[issued]()
+	assertAnswers(api.AccessToken, http.StatusOK, http.StatusUnauthorized, http.StatusUnauthorized)
+
+	// Her consent to the API opens nothing at the MCP server, which asks for its own, with Read shown as allowed.
+	page = script.ask("read").AssertOK().
+		AssertProp("server.label", "MCP server").
+		AssertProp("isStepUp", true).
+		AssertProp("scopes.0.isGranted", true)
+	mcp := script.exchange(script.answer(script.allow(page, "read")).Get("code")).AssertOK().JSON[issued]()
+	assertAnswers(mcp.AccessToken, http.StatusUnauthorized, http.StatusOK, http.StatusOK)
+
+	// A refresh token stays with its server.
+	script.refresh(mcp.RefreshToken, "resource", forgeAPI).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_target")
+	refreshed := script.refresh(mcp.RefreshToken).AssertOK().JSON[issued]()
+	assertAnswers(refreshed.AccessToken, http.StatusUnauthorized, http.StatusOK, http.StatusOK)
+
+	// Her profile lists the client once, with what it may do at each server.
+	access := halogentest.ReadAIAccess(t, script.browser.Get(profile).AssertOK())
+	if len(access.Clients) != 1 || len(access.Clients[0].Servers) != 2 || access.Clients[0].Servers[0].Label != "MCP server" || access.Clients[0].Servers[1].Label != "HTTP API" {
+		t.Errorf("the profile lists %+v", access.Clients)
+	}
+}
+
+func TestATokenForOneTitlesURLWorksInThatTitleAlone(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+
+	// Linh lets the client into every title, and it asks for The Forge's MCP URL.
+	page := claude.ask("read", "resource", forgeMCP).AssertOK().
+		AssertProp("server.label", "MCP server of The Forge").
+		AssertPropCount("tenantOptions", 2)
+	tokens := claude.exchange(claude.answer(claude.allow(page, "read")).Get("code"), "resource", forgeMCP).AssertOK().JSON[issued]()
+	got := []int{callAt(t, client, tokens.AccessToken, "mcp", "/forge"), callAt(t, client, tokens.AccessToken, "mcp", "/anvil"), callAt(t, client, tokens.AccessToken, "mcp", "")}
+	if !slices.Equal(got, []int{http.StatusOK, http.StatusUnauthorized, http.StatusUnauthorized}) {
+		t.Errorf("The Forge's, The Anvil's and the panel's MCP URLs answer %v", got)
+	}
+
+	// Her consent answers The Anvil's MCP URL at once.
+	if code := claude.answer(claude.ask("read", "resource", "http://example.com/admin/anvil/mcp")).Get("code"); code == "" {
+		t.Error("the consent doesn't answer another title's URL")
+	}
+}
+
+func TestAClientAsksForNoTitlesURLThatTheUserDoesntWorkFor(t *testing.T) {
+	client := tests.New(t)
+	// An Pham writes for The Forge alone.
+	claude := connects(t, client, models.RoleAuthor)
+
+	answer := claude.answer(claude.ask("read", "resource", "http://example.com/admin/anvil/api"))
+	if answer.Get("error") != "invalid_target" || answer.Has("code") {
+		t.Errorf("the client gets %v", answer)
+	}
+}
+
 func TestRevokingAConnectionOrATokenStopsItAtTheNextCall(t *testing.T) {
 	client := tests.New(t)
 	events := eventtest.New(client)
@@ -633,7 +724,7 @@ func TestRevokingAConnectionOrATokenStopsItAtTheNextCall(t *testing.T) {
 	// A colleague's client is no client of the editor's. Linh revokes Claude from her profile: its consent and its tokens
 	// go.
 	access := halogentest.ReadAIAccess(t, claude.browser.Get(profile).AssertOK())
-	if len(access.Clients) != 1 || access.Clients[0].Name != "Claude" || *access.Clients[0].Host != "127.0.0.1" || !slices.Equal(access.Clients[0].Grant.Scopes, []string{"read"}) {
+	if len(access.Clients) != 1 || access.Clients[0].Name != "Claude" || *access.Clients[0].Host != "127.0.0.1" || !slices.Equal(access.Clients[0].Servers[0].Grant.Scopes, []string{"read"}) {
 		t.Fatalf("the profile lists %+v", access.Clients)
 	}
 	revoke := *access.ClientsURL + "/" + access.Clients[0].ID
@@ -666,7 +757,7 @@ func TestAnAdminRevokesAColleaguesClientFromTheirStaffPage(t *testing.T) {
 	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 
 	access := halogentest.ReadAIAccess(t, admin.Get(staffURL(claude.user)).AssertOK())
-	if len(access.Clients) != 1 || !slices.Equal(access.Clients[0].Grant.Resources, []string{"Posts"}) {
+	if len(access.Clients) != 1 || !slices.Equal(access.Clients[0].Servers[0].Grant.Resources, []string{"Posts"}) {
 		t.Fatalf("the Staff page lists %+v", access.Clients)
 	}
 	revoke := staffURL(claude.user) + "/ai-clients/" + access.Clients[0].ID

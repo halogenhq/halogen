@@ -18,7 +18,7 @@ func TestTheOrdersWizardBoots(t *testing.T) {
 }
 
 func TestTheCustomerStepSuggestsWhereTheOrderShips(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	client := client(t, admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(wizard.Orders().Form(wizard.ShippingForm), admin.Customers()))
 	staff := client.Create(factories.User.State(factories.Staff))

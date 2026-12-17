@@ -1,6 +1,6 @@
 ---
 title: TextEntry
-description: Display text, badges, numbers, dates, lists and sanitized rich text from columns, relations, aggregates or computed values.
+description: Display text, badges, numbers, dates, lists and sanitized rich text from columns, relations, aggregates, computed values or another service.
 type: reference
 related:
   - infolists/entry-basics
@@ -13,7 +13,7 @@ prerequisites:
 filament: TextEntry
 ---
 
-`TextEntry` displays a read-only value from a model column, a calculation, a related record or an aggregate.
+`TextEntry` displays a read-only value from a model column, a calculation, a related record, an aggregate or another service.
 
 ## Usage
 
@@ -21,7 +21,7 @@ Use this `Infolist<Order>` builder in the order resource. It gives the order num
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
 
-**Binds to:** scalar and list columns, related columns, aggregates and serializable results of `TextEntry::computed`.
+**Binds to:** scalar and list columns, related columns, aggregates, serializable results of `TextEntry::computed` and the values that `TextEntry::loaded` reads.
 
 **Compiles only on:** the value types each formatter supports. Date methods require `DateTime`, number methods require `Numeric` and rich text requires `Text`. The order number is a string even when it contains only digits.
 
@@ -432,6 +432,20 @@ Give `TextEntry::computed` a name distinct from form fields and a typed callback
 Use stored attributes in the callback. For information held by other records, use a relationship or an aggregate.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.computed)
+
+## Values from another service [#textentryloaded]
+
+A computed entry reads only the record. For a value that another service holds, such as where the carrier has an order, use `TextEntry::loaded`. It takes the same arguments as [`TextColumn::loaded`](../tables/relationship-columns.md#textcolumnloaded): a name, a closure that gives the record's key, and an async function that receives a `Vec` of keys and returns a `HashMap` of their values. This entry calls `deliveries`, the function of the orders list's loaded column, so one function serves both.
+
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs"'}
+
+The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user whom the entry is hidden from causes no call.
+
+An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
+
+The map's value type decides the formatters, as a computed entry's return type does. The key implements `Serialize` and `DeserializeOwned` too, as a `String` or an integer does. A form never loads the value, so a `Form<Order>` doesn't compile with a loaded entry.
+
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.loaded)
 
 ## Aggregates
 

@@ -28,7 +28,7 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 			RecordActions(action.NewRecordAction(optimistic.MarkAsShipped{}), action.NewRecordAction(optimistic.RefundOrder{})).
 			ToolbarActions(action.NewBulkAction(optimistic.MarkSelectedAsShipped{})))
 		products := shop.Products().RecordActions(action.NewRecordAction(optimistic.ToggleFeatured{}))
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, products, shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
@@ -65,7 +65,7 @@ func TestTheIneligibleActionsDontBoot(t *testing.T) {
 		}),
 	} {
 		options := bootstrap.Options()
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(shop.Notifications).
+		panel := shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(shop.Notifications).
 			Resources(r, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 		options.Packages = []laravel.Package{panel}
 		_, err := laravel.New(options)

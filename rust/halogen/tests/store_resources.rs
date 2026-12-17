@@ -425,6 +425,53 @@ impl halogen::StoreHooks for ReadOnlyImageResource {
     }
 }
 
+struct CaptionsInput;
+
+impl halogen::custom::CustomField for CaptionsInput {
+    const COMPONENT: &'static str = "CaptionsInput";
+    type Props = ();
+    type Value = Vec<String>;
+}
+
+/// An image's captions, which a plugin's table would hold.
+struct Captions;
+
+impl halogen::form::RelatedValue<Image> for Captions {
+    type Value = Vec<String>;
+
+    async fn load(&self, records: &[&Image], _read: &halogen::form::Read) -> laravel::Result<Vec<Vec<String>>> {
+        Ok(vec![Vec::new(); records.len()])
+    }
+
+    async fn save(
+        &self,
+        _record: &Image,
+        _value: Vec<String>,
+        _save: &halogen::form::Save<'_>,
+    ) -> laravel::Result<Option<halogen::form::Change>> {
+        Ok(None)
+    }
+}
+
+#[halogen::resource(
+    store = ReadOnlyLibrary,
+    policy = ImagePolicy,
+    user = User,
+    slug = "captioned-images",
+    without_create_page,
+    without_edit_page
+)]
+impl halogen::StoreHooks for CaptionedImageResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        use halogen::custom::CustomField;
+        form.components((CaptionsInput::related("captions", (), Captions),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+}
+
 /// The staff, as a directory outside the application's database lists them.
 pub struct Directory;
 
@@ -671,6 +718,20 @@ fn create() -> Application {
             });
         })
         .create()
+}
+
+#[test]
+fn a_store_that_writes_its_record_alone_refuses_a_related_field() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<CaptionedImageResource>();
+    let report = boot_report(&panel);
+    assert!(
+        report.contains(
+            "CaptionedImageResource's store writes the record alone, not the related value of its `captions` field"
+        ),
+        "{report}"
+    );
 }
 
 #[test]

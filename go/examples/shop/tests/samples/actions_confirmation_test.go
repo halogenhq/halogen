@@ -24,7 +24,7 @@ func TestRefundRequiresAnAdminAndRecentConfirmation(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		orders := ownActions(admin.Orders().RecordActions(action.NewRecordAction(confirmation.ReviewOrder{}), action.NewRecordAction(confirmation.RefundOrder{})))
 		products := admin.Products().RecordActions(action.NewRecordAction(confirmation.Restock{}))
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(orders, admin.Customers(), admin.OrderItems(), products, admin.Categories(), admin.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))

@@ -19,7 +19,7 @@ import (
 
 func TestTheFraudRiskLoadsAfterTheRows(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders().Table(columns.FraudRiskTable), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
@@ -40,7 +40,7 @@ func TestTheFraudRiskLoadsAfterTheRows(t *testing.T) {
 
 func TestTheCarrierIsAskedOnceForThePagesDeliveries(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders().Table(columns.DeliveryTable), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())

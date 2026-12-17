@@ -15,6 +15,6 @@ func TestTheCancellationBoots(t *testing.T) {
 	// Shop's AI access opens its own actions, which these replace.
 	orders := admin.Orders().RecordActions(action.NewRecordAction(CancelOrder{})).
 		AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
-	halogentest.AssertPanelBoots(t, Panel().DatabaseNotifications(admin.Notifications).
+	halogentest.AssertPanelBoots(t, admin.ContentLocales(Panel()).DatabaseNotifications(admin.Notifications).
 		Resources(orders, admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 }
