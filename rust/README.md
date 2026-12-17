@@ -86,6 +86,12 @@ A download asks for the user's password and has an ability of its own, since who
 - **Deleting the last backup of a destination.**
 - **A restore**, which Spatie's package doesn't have.
 
+## Compatibility
+
+| halogen | halogen-backup |
+|---|---|
+| 0.5 | 0.1 |
+
 ## Development
 
 The tests run on SQLite, or on the database that `DATABASE_URL` names:

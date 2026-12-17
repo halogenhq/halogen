@@ -69,6 +69,10 @@ A download asks for the user's password and has an ability of its own, since who
 - **Deleting the last backup of a destination.**
 - **A restore**, which Spatie's package doesn't have.
 
+## Compatibility
+
+The module has no release yet, since it requires a commit of Halogen, whose Go edition has none. Both follow once Halogen tags it.
+
 ## Development
 
 The tests run on SQLite in memory, or on the database that `DATABASE_URL` names:

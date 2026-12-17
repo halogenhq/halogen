@@ -39,3 +39,8 @@ tokio = { version = "1", features = ["macros", "rt", "time"] }
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
+
+# The crate requires Halogen 0.5.0, which is on main until its release.
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen" }
+halogen-react = { git = "https://github.com/halogenhq/halogen" }
