@@ -1033,9 +1033,9 @@ type RelatedValue interface {
 	// value that doesn't check itself.
 	Check(ctx context.Context, record, value any, check RelatedCheck) error
 	// Version returns what of value, the value that a record holds of the
-	// field, versions the record's edit page, or value itself for a value
-	// that doesn't say.
-	Version(value any) (any, error)
+	// field, versions the record's edit page, and false for a value that
+	// doesn't say, which versions as the record's attributes hold it.
+	Version(value any) (any, bool, error)
 	// Save writes value, which the request sent for save.Field, beside
 	// record, a pointer to the model, and returns the value's change, nil when
 	// it stayed as it was.

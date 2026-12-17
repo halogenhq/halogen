@@ -271,17 +271,17 @@ func (r relatedOf[M, V]) Check(ctx context.Context, record, value any, check bin
 	return checker.Check(ctx, model, sent, &Check{Field: check.Field, Creates: check.Creates, upload: check.Upload})
 }
 
-func (r relatedOf[M, V]) Version(value any) (any, error) {
+func (r relatedOf[M, V]) Version(value any) (any, bool, error) {
 	versioner, ok := r.value.(RelatedVersioner[V])
 	if !ok {
-		return value, nil
+		return nil, false, nil
 	}
 	held, ok := value.(V)
 	if !ok {
-		return nil, fmt.Errorf("halogen: a related value of %T versions a %T", *new(V), value)
+		return nil, false, fmt.Errorf("halogen: a related value of %T versions a %T", *new(V), value)
 	}
 
-	return versioner.Version(held), nil
+	return versioner.Version(held), true, nil
 }
 
 func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, save bind.RelatedSave) (*bind.RelatedChange, error) {

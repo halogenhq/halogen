@@ -1076,11 +1076,14 @@ func (r *resource) versionedAttributes(record any) (schema.ResourceRecord, error
 		if value.IsZero() {
 			continue
 		}
-		version, err := input.RelatedValue.Version(value.Interface())
+		version, versions, err := input.RelatedValue.Version(value.Interface())
 		if err != nil {
 			return nil, err
 		}
-		if attributes[input.Field.Column], err = json.Marshal(version); err != nil {
+		if !versions {
+			continue
+		}
+		if attributes[input.Field.Column], err = json.Marshal(version, json.Deterministic(true)); err != nil {
 			return nil, err
 		}
 	}

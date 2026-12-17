@@ -273,9 +273,9 @@ func TestARelatedValueVersionsWhatItsVersionerGives(t *testing.T) {
 	value := erased(t, signedScans{})
 	version := func(urls ...string) string {
 		t.Helper()
-		versioned, err := value.Version(urls)
-		if err != nil {
-			t.Fatal(err)
+		versioned, versions, err := value.Version(urls)
+		if err != nil || !versions {
+			t.Fatalf("the scans version as %v: %v", versions, err)
 		}
 		encoded, err := json.Marshal(versioned)
 		if err != nil {
@@ -289,10 +289,10 @@ func TestARelatedValueVersionsWhatItsVersionerGives(t *testing.T) {
 	if version("a.png?signature=1") == version("b.png?signature=1") {
 		t.Error("another scan versions the same")
 	}
-	if _, err := value.Version("a.png"); err == nil {
+	if _, _, err := value.Version("a.png"); err == nil {
 		t.Error("scans version a value of another type")
 	}
-	if got, err := erased(t, labels{}).Version([]string{"news"}); err != nil || !slices.Equal(got.([]string), []string{"news"}) {
-		t.Errorf("labels without a versioner version %v: %v", got, err)
+	if _, versions, err := erased(t, labels{}).Version([]string{"news"}); err != nil || versions {
+		t.Errorf("labels without a versioner version themselves: %v", err)
 	}
 }
