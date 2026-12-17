@@ -102,7 +102,7 @@ The maintainer decided on 2026-12-05 that Halogen keeps going independently, und
 
 Two rules follow:
 - **Standards, not Halogen-only protocols:** MCP 2026-07-28, MCP Apps, OAuth 2.1 as MCP's authorization spec profiles it, and the AI SDK's UI message stream, so any MCP host and client works with a Halogen panel.
-- **Use the official MCP SDKs** for both servers (D68). The chat's provider follows the framework's AI SDK when it ships (D38, D51). Halogen supplies tokens and OAuth (D48).
+- **Use the official MCP SDKs** for both servers (D68). The assistant's provider layer follows the framework's AI SDK when it ships (D38, D51). Halogen supplies tokens and OAuth (D48).
 
 The research behind D46–D52 is `roadmap/research/ai-and-mcp-2026-12-05.md`.
 
@@ -116,7 +116,7 @@ On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification
 - **Parity contract:** every requirement of the specification's initial scope is covered or planned before the gate (D8, D16). The review, `roadmap/research/filament-spec-2026-12-05.md`, checks 188 requirements against `main` and wave J: 83 covered, 56 planned and 49 gaps. Each gap is a task in the phase that owns it (P8 T8.14, P16 T16.9, P35 T35.6–T35.7, P38 T38.7, P55 T55.8, P56's chat tasks, and scope notes on P12, P26, P49 and P50) or a phase of its own: P59 (an HTTP API and API-only panels), P60 (page discussions), P61 (collaborative rich text) and P62 (resources beyond one ORM).
 - **A capability contract, not an API:** the specification leaves each language's API to its implementation (its future-scope, "Open decisions"). Halogen meets each capability its own way, in every language it runs on (D62): typed builders and typed actions (D23), one contract that every language is tested against (D1), its naming rules (D6), and Filament 6.x's names where a concept is shared (D10). It copies neither the specification's terms nor PHP's methods.
 - **Its later scope stays later:** the specification's approved later features and open ideas aren't v1 requirements. Where Halogen ships one already, it keeps it: the activity log (P53), which the specification defers as "history", and soft deletes (P37), which it lists as an idea.
-- **Its agent and API interfaces are in v1 (D60):** the MCP server and the agent chat of "Collaboration and agents" (P55 with T55.8, P56) and the API interface with API-only panels (P59) come before the gate, so 1.0 covers the whole initial scope, record collaboration (P60, P61) and resources beyond one ORM (P62) included. The MCP server is stable at 1.0 (D68). Only the chat's provider layer depends on the framework's AI SDK (D51).
+- **Its agent and API interfaces are in v1 (D60):** the MCP server and the agent chat of "Collaboration and agents" (P55 with T55.8, P56) and the API interface with API-only panels (P59) come before the gate, so 1.0 covers the whole initial scope, record collaboration (P60, P61) and resources beyond one ORM (P62) included. The MCP server is stable at 1.0 (D68). Only the assistant's provider layer waits for the framework's AI SDK (D51). The assistant's part in a discussion follows P56 in a phase of its own.
 - **Each revision is reviewed again:** the specification is a draft. When it changes, the matrix is redone against the revision's commit, and each gap it adds becomes a task the same way.
 - **One contract in every language:** the Rust edition meets it at 1.0, and the Go edition at Go parity, through the same conformance suites (D62).
 
@@ -456,15 +456,16 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
 ### D49: What an AI client may do
 
 - **The policies are the ceiling.** What a call may do is the intersection of the user's policies, the credential's scopes and the resource's AI access. A token can narrow what the user may do, and nothing widens it.
-- **Read by default:** in a panel with MCP on, every resource can be described, listed, read and searched under its policies. A resource opts out with `McpAccess::none()`.
-- **Writes are opt-in per resource:** `McpAccess::read().create().update().delete()`, and actions one by one by type, `.action::<Publish>()` (D26).
+- **One declaration for every AI:** a resource's `fn ai() -> AiAccess<Self>`, `AI` in Go, rules the MCP server and the assistant alike (P56 T56.1). The host turns each interface on for the panel.
+- **Read by default:** in a panel with either on, every resource can be described, listed, read and searched under its policies. A resource opts out with `AiAccess::none()`.
+- **Writes are opt-in per resource:** `AiAccess::read().create().update().delete()`, and actions one by one by type, `.action::<Publish>()` (D26).
 - **Fields are what the panel shows that user:** lists carry the table's projection and reads the View page's (D11), narrowed by `visible_for` (P27). `PasswordHash` and `Encrypted<T>` values, hidden fields and undeclared columns never leave the server, and `.without_fields([Post::fee])` keeps a field that the user may see away from AI clients.
-- **Destructive work is confirmed by the user:** a delete, and an action that requires confirmation or is marked destructive, answers `input_required` with a form elicitation that names what will change, its state signed and bound to the user (MCP's multi-round-trip requests). A client without form elicitation gets a URL elicitation to the panel's own confirmation modal (P8 T8.11's deep links); a client with neither is refused. A consent or a token's scope is not a confirmation.
+- **Destructive work is confirmed by the user:** a delete, and an action that requires confirmation or is marked destructive, answers `input_required` with a form elicitation that names what will change, its state signed and bound to the user (MCP's multi-round-trip requests). A client without form elicitation gets a URL elicitation to the panel's own confirmation modal (P8 T8.11's deep links); a client with neither is refused. A consent or a token's scope is not a confirmation. In the assistant, where Halogen is the client, every write waits for the user's approval (D51).
 - **Annotations tell the truth:** `readOnlyHint`, `destructiveHint` and `idempotentHint` per tool, and `openWorldHint: false`, since a tool never reaches outside the application.
-- **Rate limits:** per user across their credentials, after authentication, and per address before it, through the framework's limiter; MCP's tools page requires them.
-- **Every write keeps its origin:** write events carry the origin (the panel, an MCP token or OAuth client, or the panel's assistant), and the activity log shows it, such as "Minh Nguyen via Claude" (P53). Creating a token, a consent, a step-up and a revocation are security events (P46 T46.4).
+- **Rate limits:** per user across their credentials, after authentication, and per address before it, through the framework's limiter; MCP's tools page requires them. The assistant has limits of its own (D51).
+- **Every write keeps its origin:** write events carry the origin (the panel, an MCP token or OAuth client, or the panel's assistant with its conversation), and the activity log shows it, such as "Minh Nguyen via Claude" (P53). Creating a token, a consent, a step-up and a revocation are security events (P46 T46.4).
 - **Record content is data, never instructions:**
-  - a result carries `structuredContent` and a text block that marks record values as untrusted data from the application;
+  - an MCP result carries `structuredContent` and a text block that marks record values as untrusted data from the application, and the assistant's is JSON in a tool result, with that rule in its instructions;
   - tool and server descriptions come only from code and the host's labels, never from records;
   - results are bounded (at most 50 rows a page, long text truncated with the way to read it whole);
   - no tool runs SQL, code or a URL that the model supplies;
@@ -476,11 +477,11 @@ The maintainer decided the read default, opt-in writes, the elicitation, the ori
 
 The AI composes interfaces from Halogen's own component catalog (D2): it emits Halogen schema, and the prebuilt renderer draws it. It never writes code, HTML, CSS or styles, and nothing it writes is executed.
 
-- **Constrained and checked twice.** A generated screen is a composition of a subset of the catalog: layouts (grid, section, tabs), stats, charts, tables, record views and Markdown text. The contract's JSON Schema of those components constrains the model's output (the tool's input schema, or structured output), and the server validates it again: every resource, column, filter, aggregate and action it names must be declared, reachable and visible to the viewer.
+- **Described, then checked.** A generated screen is a list of parts, each with a width: stats, charts, tables, record views, the host's widgets and Markdown text. The contract's JSON Schema of a screen is the input of the assistant's `show-screen` tool, and the server checks what comes back: every resource, column, filter and aggregate it names must be declared, reachable and visible to the viewer. A provider's strict mode isn't relied on, since each has limits of its own.
 - **Queries, not data.** A chart or a table names a resource, its filters, a typed aggregate and a grouping (P11's typed aggregates), and the server runs it under the viewer's query scope and projection. The model can't invent a number or read past a policy, and a saved screen shows today's data.
-- **Mixed with the declared UI.** A generated screen opens beside the declared pages. The user can save it as a dashboard of their own or share it with the team, stored on the server as saved views are (D22), and pin it to the navigation. It never replaces or changes a declared page.
-- **In MCP hosts, through MCP Apps.** One `ui://` resource holds Halogen's prebuilt catalog; `list-records`, `get-record` and `render-view` point at it, and paging, saving and actions inside it are app-only tools, authorized as every tool is (D49). Claude, ChatGPT, VS Code and Microsoft 365 Copilot render it.
-- **Versioned with the schema.** Compositions are schema v1 and join the corpus (D31).
+- **Mixed with the declared UI.** A generated screen opens beside the declared pages. The user can save it, share it with the team and pin it to the navigation, in a table of the host's. It never replaces or changes a declared page. Each part resolves to the data of a widget that the renderer already draws.
+- **In MCP hosts, through MCP Apps,** after P56 and in a phase of its own. One `ui://` resource holds Halogen's prebuilt catalog, the tools point at it, and paging, saving and actions inside it are app-only tools, authorized as every tool is (D49). Claude, ChatGPT, VS Code and Microsoft 365 Copilot render it.
+- **Versioned with the schema.** A screen is part of contract v1.
 
 Alternatives:
 - **A2UI 1.0** is the same pattern as a generic standard: a flat component list bound to a data model, with a catalog per renderer. Halogen's catalog carries the resource, column, field and policy semantics that the server checks; A2UI would add a second format and a data-binding model, and it has no Rust SDK.
@@ -490,25 +491,31 @@ The maintainer decided full generative UI, both surfaces, on 2026-12-05; it is i
 
 ### D51: An in-panel assistant on the host's provider
 
-The panel ships an AI chat in core, free, off until the host configures a provider (P56). The host chooses the provider and model and supplies its own key in its configuration, as Laravel's `config/ai.php` does. Halogen ships no key, no proxy, no hosted service and no telemetry.
+The panel ships an assistant in core, free, off until the host configures a provider (P56). The host chooses the provider and the model and supplies its own key, as Laravel's `config/ai.php` does. Halogen ships no key, no proxy, no hosted service and no telemetry.
 
-- **The same tools and rules as MCP:** the assistant calls the MCP server's tools in the process, as the logged-in user with their session, under D49: the policies, the resources' AI access, the field rules, the confirmation of destructive work (shown as the panel's own confirmation modal), the rate limits and the origin ("via the assistant").
-- **Generative UI** (D50) appears in the conversation and opens as a screen.
-- **A standard stream:** the AI SDK's UI message stream over laravel-rust's streamed responses, read by `@ai-sdk/react`'s `useChat`. Inertia has no streaming chat primitive (D33), and the protocol is documented for custom servers, typed per tool and emitted by Laravel's own AI SDK. AG-UI was the alternative; its React layer is CopilotKit's.
-- **The provider layer:** the framework's AI SDK, which Taylor Otwell is building (#909, U41: agents, tools with approvals, structured output, conversations, fakes, and streams in the AI SDK's UI message format), if it has shipped when P56 starts. Otherwise rig-core, the maintained multi-provider crate, behind an internal trait shaped like #909's agents, tools, streams and approvals, out of Halogen's public API (D38).
-- **Conversations are the user's:** stored per user in a host-generated table, never shown to others, and pruned by `halogen:prune`. The docs say what reaches the provider: the user's messages and the results of the tools it calls.
-- **Cost:** a per-user rate limit and a daily token budget that the host sets.
+- **A third interface, not a second path:** the assistant calls the MCP server's tools in the process, as the signed-in user, under D49: the policies, the resources' AI access, the field rules and the origin ("via the assistant"). Three tools are its own: it shows a screen (D50), reads what the user shared, and suggests edits to a form.
+- **Every write is approved.** The user sees a card in the conversation with the records and the fields, in the server's words. The proposal is kept on the server with its arguments, keys and versions frozen, its approval counts once, and every gate runs again before it writes. A changed proposal asks again, and an approval overrides no policy or stale-version check. No setting turns it off.
+- **Context is the user's to share,** through visible controls: the page's own reference, which they can take off, and the selection and a form's unsaved input, which they turn on. A message carries references, and the tools read them as the user.
+- **On behalf of the requester:** it never borrows another person's permissions, and every call is authorized when it runs. An admin who acts as someone else has no assistant.
+- **Views belong to the application:** a table or a chart in the conversation pages, sorts and filters with no further step of the model, and resolves for each viewer.
+- **The server holds the conversation,** in the host's tables, encrypted, for its user alone, pruned by `halogen:prune`. The browser sends the new message. A run writes to its message's row as it works, so it outlives a lost connection, and any server can follow or stop it.
+- **A standard stream, and a client of our own:** the AI SDK's UI message stream, which is documented for any server and which Laravel's own SDK writes, read by a small client in `@halogenhq/core` that every renderer shares (D57). `useChat` weighs 73 kB gzipped without React itself, has a release most days, and its defaults are what a server-held conversation replaces. AG-UI was the alternative protocol; its React layer is CopilotKit's.
+- **Cost:** a rate limit, a daily token budget and a step limit for each user, with defaults that the host changes.
 
-The assistant follows the specification's "Agent interfaces" (D55):
-- **context and authority:** the agent receives only the context the user shares, through a visible control (the page, the record, the selection, the form's unsaved input), and calls only the reads and actions that MCP exposes (D49);
-- **on behalf of the requester:** it acts as the signed-in user, never with another discussion participant's permissions, and every call is authorized when it runs;
-- **confirmation of a specific proposal:** a write that needs confirmation shows the panel's own modal naming the action, its targets and its input, bound to exactly those arguments, as P55 T55.5's elicitation is; a changed proposal asks again, and a confirmation overrides no policy or stale-version check;
-- **results that respect the audience:** in a page discussion (P60) the agent's reads are limited to what the discussion's audience may read, and the tables it posts resolve for each viewer;
-- **application-controlled rendering:** tables and widgets that the application declares render in the conversation through tool calls, the application fetching their data, with paging, sorting and filtering inside the view and no further model turn. Agent-processed data renders in the same components, marked as such and never live.
+**The provider layer is Halogen's own:** one method that streams one step of a model, in both languages, under the names of Laravel's own AI SDK ([#909](https://github.com/laravel/rust-framework/pull/909), U41), with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint. The evidence, read on 2026-12-17:
 
-The research's "AI query bar" is this assistant, opened from the command palette (P42).
+| | Halogen's own | rig-core, and the official SDKs in Go | Waiting for Laravel's |
+|---|---|---|---|
+| One design (D62) | The same interface, adapters and recorded cases in both | Two libraries, each with its own loop, messages and errors | Rust alone: go-framework has no branch, pull request or release for it |
+| Publishing | No dependency: each framework's HTTP client streams server-sent events | rig-core 0.46, 0.47 and 0.48.0-rc.2 between 2026-10-31 and 2026-12-13; Anthropic's Rust SDK is a public beta, first published on 2026-12-16; OpenAI lists no Rust SDK of its own; openai-go began a new major on 2026-12-02 | crates.io takes no git dependency, and #909 is open, in conflict with `0.x` and 136 commits behind it |
+| Tests | The frameworks' HTTP fakes see every request | Each library brings an HTTP client of its own | Its own fakes |
+| Cost | Three adapters a language. #909's three are about 2,500 lines of Rust | An adapter for each library all the same | None in Rust, and no Go |
 
-The maintainer decided the assistant in core on the host's provider on 2026-12-05, and the same day its agent-interface rules (formerly D56). The provider layer follows D38 since 2026-12-09: the framework's AI SDK once it ships, rig-core otherwise. The chat is in v1, and its provider layer ships experimental at 1.0 until it moves onto the framework's AI SDK (P56 T56.12, D53, D60).
+When a Laravel release has the SDK, one adapter over it replaces the three in that edition (P56 T56.17, D38). A host's `.env` keeps its names, and a provider named in code changes its import. The run, the approvals, the stream and the storage stay Halogen's: #909 asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The provider layer is experimental at 1.0 until then (D60).
+
+The assistant meets the specification's "Agent interfaces" (D55) but for its part in a record's discussion, whose answer would have to hold what its least reader may see. That follows P56 in a phase of its own.
+
+The maintainer decided the assistant in core on the host's provider on 2026-12-05, and on 2026-12-17 that it ships whole with the screens, in both editions (D80).
 
 ### D52: Dev-time MCP for coding agents
 
@@ -522,17 +529,28 @@ The maintainer chose dev-time MCP on 2026-12-05. The 1.0 compatibility promise c
 
 ### D53: AI is in v1
 
-All of Halogen's AI is in v1, before the gate (D60): AI access (P54), the MCP server (P55), the in-panel agent chat and generative UI (P56) and dev-time MCP (P57). D46–D52 stand as the design: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and Halogen's v1 competes on being type-safe, complete, fast and AI-forward (D46).
+All of Halogen's AI is in v1, before the gate (D60): AI access (P54), the MCP server (P55), the in-panel assistant and its screens (P56) and dev-time MCP (P57). D46–D52 stand as the design: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and Halogen's v1 competes on being type-safe, complete, fast and AI-forward (D46).
 
-AI access, both MCP servers, the chat's tools and its UI are stable at 1.0. Only the chat's provider layer is experimental while it waits for the framework's AI SDK (#909, U41). D60 defines the release terms.
+AI access, both MCP servers, the assistant, its tools and its screens are stable at 1.0. Only the provider layer is experimental while it waits for the framework's AI SDK (#909, U41). D60 defines the release terms.
 
 P54 was built in wave S, ahead of the rest, and ships in the 0.x releases; its review closes in wave Y5, where P55's tools run the acceptance checks that need a tool call.
 
-In Go, P70 ports the same tools, scopes and access rules in G11–G13. G11 serves dev-time MCP and G12 serves the panel's MCP endpoint with `github.com/modelcontextprotocol/go-sdk` (D68). G13 follows the same compatibility terms for the chat's provider layer.
+In Go, P70 ports the same tools, scopes and access rules in G11 and G12. G11 serves dev-time MCP and G12 serves the panel's MCP endpoint with `github.com/modelcontextprotocol/go-sdk` (D68). P56 builds the assistant in both editions at once (D80).
 
 ### D56: Core AI is back in v1, in part
 
-Superseded by D60: all of Halogen's AI is in v1 (D53). The chat's agent-interface rules are in D51.
+Superseded by D60: all of Halogen's AI is in v1 (D53). The assistant's rules are in D51.
+
+### D80: The assistant and its screens ship together, in both editions
+
+On 2026-12-17 the maintainer decided:
+- **P56 is next,** before the official plugins (P66) and the Vue and Svelte renderers (P71).
+- **The assistant and its generated screens ship together,** for Rust and Go at once, in a 0.5.x release after Laravel 0.5. 0.5.0 doesn't wait for them. The phase grows on a branch of its own and reaches `main` whole.
+- **Its breaks land first.** A 0.5.x patch can't break a host (D75), so what P56 changes in existing public API is on `main` before 0.5.0 is cut (P56 T56.1, T56.2).
+- **The Forge's assistant follows a script** over its real data and actions, with no provider key and no cost.
+- **Quality over speed.** Existing code is refactored or rewritten where the assistant needs a better shape.
+
+Why: the two halves share the tools, the screens' data and the renderer's parts, so a first release with one of them would ship seams that the second moves.
 
 ## Release
 
@@ -565,7 +583,7 @@ Why one version: a renderer's bundle and a backend must agree on the contract ex
 
 ### D16: Must-v1 set
 
-Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). Only the chat's provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
+Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). Only the assistant's provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
 - **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`roadmap/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
@@ -583,14 +601,14 @@ The maintainer chose the complete v1 scope on 2026-12-12. The release gate cover
 - **Into v1, before the gate:**
   - P54, AI access, built in wave S; its review closes in wave Y5, where P55's tools run the acceptance checks that need a tool call (D53);
   - P55, the MCP server, with T55.8's agent interface;
-  - P56 whole: the in-panel agent chat (T56.4, T56.5, T56.7–T56.11) and the generative UI;
+  - P56 whole: the in-panel assistant and its screens, in both editions (D80);
   - P57, dev-time MCP;
   - P59, the HTTP API and API-only panels;
   - P66, the official plugins (D61);
   - P71, the Vue and Svelte renderers, built from the roadmap's Backlog row, which leaves the Backlog (D57).
 - **Stable at 1.0.** AI access (P54), the MCP server (P55), dev-time MCP (P57) and the HTTP API (P59) fall under the compatibility promise. Both MCP servers use the official SDKs (D68).
-- **Chat providers.** Only P56's provider layer ships experimental if the framework's AI SDK (#909, U41) is outstanding. Its public API follows the framework's when it ships. T56.12 runs in the first wave after merge, before or after 1.0. Until then the provider layer can change in a minor release. P21 T21.6 states the exception for both editions.
-- **The order** is in the roadmap's README: waves Y2 and Y3 finish the hardening and the open v1 tasks; Y4 builds P66 and P57, Y5 P55 and P59, Y6 P56, and Y7 P71; Y8 verifies what Y4 to Y7 add (CI as the gate, a security review of their surface, and accessibility and visual baselines per renderer); then wave Z, with the schema freeze last, after P56's composition schema, P59's API and P71's renderers; then the gate and P21. In Go, P70's waves G11 to G13 port the same phases, and 1.0 tags Go only if P70 is done by then (D8).
+- **The assistant's providers.** Only P56's provider layer ships experimental if the framework's AI SDK (#909, U41) is outstanding. Its public API follows the framework's when it ships. T56.17 runs in the first Halogen minor whose Laravel has the SDK, before or after 1.0. Until then the provider layer can change in a minor release. P21 T21.6 states the exception for both editions.
+- **The order** is in the roadmap's README: waves Y2 and Y3 finish the hardening and the open v1 tasks; Y4 builds P66 and P57, Y5 P55 and P59, Y6 P56, which runs before P66 (D80), and Y7 P71; Y8 verifies what Y4 to Y7 add (CI as the gate, a security review of their surface, and accessibility and visual baselines per renderer); then wave Z, with the schema freeze last, after P56's composition schema, P59's API and P71's renderers; then the gate and P21. In Go, P70's waves G11 to G13 port the same phases, and 1.0 tags Go only if P70 is done by then (D8).
 - **Releases keep coming:** 0.3.0 as soon as the maintainer finishes the GitHub App and trusted publishing, then a 0.x minor whenever `main` is green and has something to show (D8).
 
 Why:
@@ -603,7 +621,7 @@ Supersedes D56, this entry's after-1.0 list of 2026-12-09 and D61's "official pl
 - **D16:** the must-v1 set adds P54–P57, P59, P66 and P71.
 - **D34:** the AI and the official plugins are free and in v1.
 - **D46:** v1 competes on all four, the AI included.
-- **D53:** AI is in v1. Only the chat's provider layer can ship experimental.
+- **D53:** AI is in v1. Only the assistant's provider layer can ship experimental.
 - **D55:** its agent and API interfaces are in v1.
 - **D57:** v1 ships the React, Vue and Svelte renderers.
 
@@ -681,7 +699,7 @@ The maintainer decided on 2026-12-14 that the panel's MCP server (P55) and dev-t
 
 Laravel for Rust has no MCP server. The SDKs own the protocol and transports. Halogen owns the tools, policies and integration with each application. A framework MCP implementation would add a second API to follow, so neither edition migrates to one.
 
-This is the MCP rule for D38, D46, D47 and D52. D53 and D60 apply the compatibility exception only to the chat's provider layer.
+This is the MCP rule for D38, D46, D47 and D52. D53 and D60 apply the compatibility exception only to the assistant's provider layer.
 
 ### D69: Both editions include named regions from Shop
 
@@ -935,7 +953,7 @@ The switch is one clean rewrite, and these rules bind P58:
 
 It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The design system (D45) is applied on UI SDK's components. The phase is P58, after wave J and before wave K, so waves K–S build on UI SDK's base.
 
-UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) comes with P56 in v1, after its chat and under D49's rules through P55's tools (D53, D60); until then `bundle:check` keeps it out of the bundle.
+UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) has no phase. The assistant reaches everything through P55's tools and the server's gates (D49, D51), and a model that presses the page's controls would need a second set of them. `bundle:check` keeps it out of the bundle.
 
 ## Framework gaps
 
