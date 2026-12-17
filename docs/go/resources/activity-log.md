@@ -27,9 +27,7 @@ The store writes and reads the entries, and the panel narrows what each reader s
 
 ## Register storage and access
 
-Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. This panel lets admins open Activity and keeps entries for a year.
-
-::include[../../../go/examples/shop/docs/resources/activity-log/policies/activity.go#resources/activity-log/2]{meta='title="policies/policies.go"'}
+Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. This panel keeps entries for a year, and `policies.ViewActivity` lets a user whose role is admin open Activity.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/panel.go#resources/activity-log/2]{meta='title="admin/panel.go"'}
 
