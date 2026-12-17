@@ -2,7 +2,6 @@ package backup
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"io"
 	"strconv"
@@ -13,7 +12,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -45,7 +43,10 @@ func (a BackUpNow[U]) Handle(ctx context.Context, user *U, _ struct{}) (*action.
 
 		return action.Notify(busy), nil
 	}
-	by := nameOf(user)
+	by, err := halogen.UserNameOf(ctx, user)
+	if err != nil {
+		return nil, err
+	}
 	if err := keepRun(ctx, by, RunStateQueued, ""); err != nil {
 		return nil, err
 	}
@@ -59,19 +60,6 @@ func (a BackUpNow[U]) Handle(ctx context.Context, user *U, _ struct{}) (*action.
 	}
 
 	return action.Success(catalog.Message(ctx, textBackUpNowQueued)), nil
-}
-
-// The user's name as the application encodes it, or else their key, until the
-// panel names its users for plugins.
-func nameOf[U User](user *U) string {
-	var named struct {
-		Name string `json:"name"`
-	}
-	if data, err := json.Marshal(user); err == nil && json.Unmarshal(data, &named) == nil && named.Name != "" {
-		return named.Name
-	}
-
-	return (*user).AuthIdentifier()
 }
 
 // DownloadArchive streams an archive from its disk, once the user has
@@ -123,7 +111,6 @@ func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
 		WithoutCreatePage().
 		WithoutEditPage().
 		WithoutViewPage().
-		Form(func(*Archive) *form.Form { return form.New() }).
 		Table(func(a *Archive) *table.Table {
 			return table.New(
 				table.NewTextColumn(&a.Name).Label(catalog.Label(textArchiveColumn)).Searchable().Sortable(),

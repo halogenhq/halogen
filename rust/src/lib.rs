@@ -32,15 +32,13 @@
 mod archives;
 mod backups;
 mod destinations;
-mod placement;
 mod policy;
 mod runs;
 mod text;
 mod widgets;
 
-use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
-use halogen::{Cluster, Panel, PanelId, Plugin};
+use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::auth::Authenticatable;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
@@ -51,7 +49,6 @@ pub use spatie_backup;
 
 pub use self::archives::{Archive, Archives};
 pub use self::backups::{BackUpNow, BackupResource, DownloadArchive};
-pub use self::placement::Placement;
 pub use self::policy::{BackupPolicy, BackupUser};
 pub use self::runs::{MakeBackup, Run, RunState};
 pub(crate) use self::text::BackupText;
@@ -60,21 +57,20 @@ pub use self::widgets::{DestinationCards, LastRun};
 /// The application's backups on a page of the panel.
 #[derive(Clone, Default)]
 pub struct Backup {
-    cluster: Option<ClusterInfo>,
-    navigation_group: Option<Label>,
+    placement: Placement,
     queue: Option<String>,
 }
 
 impl Backup {
     /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        self.cluster = Some(ClusterInfo::of::<C>());
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
     /// Files the page under the application's sidebar `group`.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-        self.navigation_group = Some(group.into());
+        self.placement = self.placement.navigation_group(group);
         self
     }
 
@@ -82,13 +78,6 @@ impl Backup {
     pub fn queue(mut self, queue: impl Into<String>) -> Self {
         self.queue = Some(queue.into());
         self
-    }
-
-    fn placement(&self) -> Placement {
-        Placement {
-            cluster: self.cluster,
-            group: self.cluster.is_none().then(|| self.navigation_group.clone()).flatten(),
-        }
     }
 }
 
@@ -108,7 +97,7 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         panel
             .catalog::<BackupText>()
-            .configured_resource(BackupResource::<U>::with_configuration(self.placement()))
+            .configured_resource(BackupResource::<U>::with_configuration(self.placement.clone()))
     }
 }
 

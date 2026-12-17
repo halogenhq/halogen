@@ -1,5 +1,4 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, ResourceAction};
-use halogen::form::Form;
 use halogen::i18n::Catalog;
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::widgets::Widgets;
@@ -12,13 +11,13 @@ use laravel::time::ToSpan;
 use crate::destinations;
 use crate::runs::{MakeBackup, Run, RunState};
 use crate::widgets::{DestinationCards, LastRun};
-use crate::{Archive, Archives, BackupPolicy, BackupText, BackupUser, Placement};
+use crate::{Archive, Archives, BackupPolicy, BackupText, BackupUser};
 
 #[halogen::resource(
     store = Archives,
     slug = "backups",
     policy = BackupPolicy,
-    configuration = Placement,
+    configuration = halogen::Placement,
     model_label = BackupText::Archive,
     plural_model_label = BackupText::Archives,
     navigation_label = BackupText::Backups,
@@ -29,10 +28,6 @@ use crate::{Archive, Archives, BackupPolicy, BackupText, BackupUser, Placement};
     without_view_page
 )]
 impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
-    fn form(form: Form<Archive>) -> Form<Archive> {
-        form
-    }
-
     fn table(table: Table<Archive>) -> Table<Archive> {
         table
             .columns((
@@ -115,7 +110,7 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
             let notification = Notification::new(BackupText::BackUpNowBusy.message()).status(Status::Warning);
             return Ok(ActionResult::notify(notification));
         }
-        let by = name(user)?;
+        let by = halogen::user_name(user).await?;
         Run::keep(&by, RunState::Queued).await?;
         let job = MakeBackup { by: by.clone() }.dispatch();
         let queued = match laravel::resolve::<crate::Queue>().await?.0.clone() {
@@ -128,21 +123,6 @@ impl<U: BackupUser> ResourceAction<BackupResource<U>> for BackUpNow {
         }
         Ok(ActionResult::success(BackupText::BackUpNowQueued.message()))
     }
-}
-
-// The user's name as the application serializes it, or else their key, until the panel names its users for
-// plugins.
-fn name<U: BackupUser>(user: &U) -> laravel::Result<String> {
-    if let Some(name) = serde_json::to_value(user)?["name"]
-        .as_str()
-        .filter(|name| !name.is_empty())
-    {
-        return Ok(name.to_owned());
-    }
-    Ok(match serde_json::to_value(user.auth_id())? {
-        serde_json::Value::String(key) => key,
-        key => key.to_string(),
-    })
 }
 
 /// Streams an archive from its disk, once the user has confirmed their password.

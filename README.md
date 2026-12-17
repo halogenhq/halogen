@@ -15,7 +15,7 @@ The plugin draws with Halogen's own list and widgets, so it has no frontend of i
 
 - **A card for each destination** that `backup:monitor` watches: healthy, unhealthy with the checks that failed, or unreachable with the disk's error. It says how old the newest archive is and how much room the archives take, and a destination whose last run failed says when and why until a run succeeds. The reader's browser writes each size and moment in their locale and time zone.
 - **The archives** of every destination in one list, which a search narrows by name, backup or disk. The disks are read once a minute at most, since laravel-backup asks a disk for each archive's size.
-- **Back up now** queues a backup, one at a time, five an hour at most for each user. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and the page says when it was skipped for one. The job has six hours and one try.
+- **Back up now** queues a backup, one at a time, five an hour at most for each user. Its card names who started it as the panel's user menu does. It takes the lock that `backup:run --isolated` takes, so it never runs beside a scheduled backup, and the page says when it was skipped for one. The job has six hours and one try.
 - **A download** streams the archive from its disk, behind an ability of its own and the user's password. A forged key answers `404`: the archive has to be in the listing.
 - **A delete** removes an archive, but for the newest of its destination, which the disks are read again for.
 - **The sidebar** counts the destinations that the page or `backup:monitor` last found unhealthy.

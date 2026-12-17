@@ -27,10 +27,9 @@ import (
 
 // Plugin shows the application's backups on a page of the panel.
 type Plugin[U User] struct {
-	backup  *spatie.Package
-	cluster *halogen.Cluster
-	group   *i18n.Label
-	queue   string
+	backup    *spatie.Package
+	placement halogen.Placement
+	queue     string
 }
 
 // New returns the plugin over Spatie's package, configured as configure says.
@@ -41,7 +40,7 @@ func New[U User](configure ...func(*spatie.Config)) *Plugin[U] {
 // Cluster files the page in the application's cluster, under its path and in
 // its sub-navigation.
 func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
-	p.cluster = cluster
+	p.placement.Cluster(cluster)
 
 	return p
 }
@@ -49,7 +48,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // NavigationGroup files the page under the application's sidebar group labeled
 // label, words or a catalog's label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
-	p.group = new(i18n.LabelOf(label))
+	p.placement.NavigationGroup(label)
 
 	return p
 }
@@ -80,12 +79,5 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, for the users who see
 // the backups.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	backups := backupsResource[U](p.queue)
-	switch {
-	case p.cluster != nil:
-		backups.Cluster(p.cluster)
-	case p.group != nil:
-		backups.NavigationGroup(*p.group)
-	}
-	panel.Catalog(catalog).Resources(backups)
+	panel.Catalog(catalog).Resources(backupsResource[U](p.queue).Placement(&p.placement))
 }
