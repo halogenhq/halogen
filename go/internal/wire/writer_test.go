@@ -22,6 +22,7 @@ type parcel struct {
 	Carrier *carrier       `json:"carrier,omitzero"`
 	Stops   []carrier      `json:"stops,omitzero"`
 	Agents  []*carrier     `json:"agents,omitempty"`
+	Escaped string         `json:"the\tsize,omitzero"`
 }
 
 func sent() *parcel {
@@ -106,13 +107,47 @@ func TestAWrittenValueStaysAsTheNextRecordIsWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(first) != `"first"` || string(second) != `"other"` {
-		t.Errorf("the codes are %s and %s", first, second)
+	stops, err := writer.Related(sent(), "stops", "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Related(&parcel{Stops: []carrier{{Name: "Da Lat"}}}, "stops", "name"); err != nil {
+		t.Fatal(err)
+	}
+	if string(first) != `"first"` || string(second) != `"other"` || string(stops) != `["Hue","Vinh"]` {
+		t.Errorf("the codes are %s and %s, and the stops %s", first, second, stops)
 	}
 }
 
 func TestARecordWhoseJSONIsNoObjectIsRefused(t *testing.T) {
 	if row, err := wire.NewWriter().Attributes(&[]int{1}, []string{"id"}); err == nil {
 		t.Errorf("a list reads as the row %v", row)
+	}
+}
+
+func TestTheColumnsOfOneRelationshipReadTogetherAndBesideTheWholeOfIt(t *testing.T) {
+	writer := wire.NewNumberWriter()
+	for range 2 {
+		for _, read := range []struct{ relation, column, want string }{
+			{"carrier", "id", `9007199254740992`},
+			{"carrier", "name", `"Swift"`},
+			{"stops", "id", `[1,2]`},
+			{"stops", "name", `["Hue","Vinh"]`},
+			{"stops", "phone", `[]`},
+		} {
+			if got, err := writer.Related(sent(), read.relation, read.column); err != nil || string(got) != read.want {
+				t.Errorf("%s.%s is %s, %v, not %s", read.relation, read.column, got, err, read.want)
+			}
+		}
+		// The next round reads the columns of relationships that the writer also keeps whole.
+		if got, err := writer.Attribute(sent(), "stops"); err != nil || string(got) != `[{"id":1,"name":"Hue"},{"id":2,"name":"Vinh"}]` {
+			t.Errorf("the stops are %s, %v", got, err)
+		}
+	}
+}
+
+func TestAnAttributeWhoseNameIsEscapedReadsByIt(t *testing.T) {
+	if got, err := wire.NewWriter().Attribute(&parcel{Escaped: "S"}, "the\tsize"); err != nil || string(got) != `"S"` {
+		t.Errorf("the size is %s, %v", got, err)
 	}
 }

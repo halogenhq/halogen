@@ -12,6 +12,7 @@ mod layouts;
 pub(crate) mod live;
 pub(crate) mod options;
 mod rules;
+mod secret;
 pub(crate) mod spec;
 pub(crate) mod state;
 mod text;
@@ -47,7 +48,9 @@ pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{format_items, item_fields, item_form_fields, located};
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
-pub(crate) use fields::repeater_relationship::{ChildPolicy, ChildWrite, ChildWrites, Children, kept_children_error};
+pub(crate) use fields::repeater_relationship::{
+    ChildPolicy, ChildWrite, ChildWrites, Children, RecordValues, kept_children_error,
+};
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
@@ -84,6 +87,7 @@ pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
+pub use secret::Secret;
 pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema, format_states};
 pub use state::{FormState, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};

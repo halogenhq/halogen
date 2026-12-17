@@ -17,7 +17,7 @@ use laravel::event;
 use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
 use laravel::time::civil;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::support::{draft, forge, staff};
 
@@ -969,6 +969,56 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
             ("Releases", true, Some(civil::date(2026, 12, 1)))
         ]
     );
+    Ok(())
+}
+
+/// A beat's Edit modal holds its lead and its start below the section's own fields, and a save writes them into
+/// the beat.
+#[laravel::test]
+async fn an_edit_of_a_beat_writes_its_join_row(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" })
+        .recycle(&forge)
+        .await?;
+    editor
+        .categories()
+        .attach((
+            &news,
+            joined!(Beat {
+                lead_editor: false,
+                since: Some(civil::date(2024, 3, 1))
+            }),
+        ))
+        .await?;
+    let beats = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, BeatsRelationManager>(editor.id);
+
+    let edit = beats.edit(&news.slug).acting_as_past_challenge(&admin).await.json();
+    let join_row = &edit["record"]["join_row"];
+    assert_eq!(join_row["lead_editor"], false, "{edit}");
+    assert_eq!(join_row["since"], "2024-03-01", "{edit}");
+
+    let saved = json!({
+        "name": "News",
+        "slug": "news",
+        "join_row": { "lead_editor": true, "since": "2025-01-06" },
+        "version": edit["record"]["version"],
+    });
+    beats
+        .update_raw(&news.slug, saved)
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    let rows = editor.categories().joined().get().await?;
+    let beat: Vec<_> = rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.join.lead_editor, row.join.since))
+        .collect();
+    assert_eq!(beat, [("News", true, Some(civil::date(2025, 1, 6)))]);
     Ok(())
 }
 

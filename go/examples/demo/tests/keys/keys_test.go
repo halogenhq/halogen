@@ -108,6 +108,7 @@ var migrations = []db.Migration{
 	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 	{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
 	{Name: "0001_01_01_000004_create_imported_rows_table", Run: createImportedRowsTable},
+	{Name: "0001_01_01_000005_create_notifications_table", Run: createNotificationsTable},
 }
 
 func createCatalogTables(ctx context.Context) error {
@@ -151,6 +152,17 @@ func createImportedRowsTable(ctx context.Context) error {
 		table.BigInteger("line")
 
 		table.Primary("import_id", "line")
+	})
+}
+
+// The bell of each page counts the editor's unread notifications in it.
+func createNotificationsTable(ctx context.Context) error {
+	return dbschema.Create(ctx, "notifications", func(table *dbschema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignUUID("user_id").References("editors").CascadeOnDelete()
+		table.JSON("data")
+		table.Timestamp("read_at").Nullable()
+		table.Timestamp("created_at")
 	})
 }
 

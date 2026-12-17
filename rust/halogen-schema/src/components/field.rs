@@ -20,6 +20,16 @@ pub struct FieldBase {
     /// Whether the label leaves out the mark that a required field shows.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_required_mark: bool,
+    /// Whether the field's value is a map of the form's content locales to a value each, as
+    /// `{"en": "Hello", "vi": "Xin chào"}`. The form shows the active locale's, keeps every locale's
+    /// unsaved input as the user switches, and submits the whole map. Its errors name the locale, as
+    /// `title.vi`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub translatable: bool,
+    /// The content locales that a translatable field requires a value in, by default the form's
+    /// first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_locales: Vec<String>,
     /// The one page that requires a value, when only one does, such as a password required on create.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_on: Vec<Operation>,
