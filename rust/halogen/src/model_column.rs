@@ -432,12 +432,31 @@ macro_rules! text_input_value {
     };
 }
 
+impl sealed::Sealed for Secret {}
+
+// A key or a token, which no other column needs, so a misuse isn't pointed to it.
+#[diagnostic::do_not_recommend]
+impl TextInputValue for Secret {
+    const NULLABLE: bool = false;
+    const NUMBER: bool = false;
+    const INTEGER: bool = false;
+    const PASSWORD: bool = true;
+}
+
+impl sealed::Sealed for Option<Secret> {}
+
+#[diagnostic::do_not_recommend]
+impl TextInputValue for Option<Secret> {
+    const NULLABLE: bool = true;
+    const NUMBER: bool = false;
+    const INTEGER: bool = false;
+    const PASSWORD: bool = true;
+}
+
 text_input_value! {
     String => false, false, false, false;
     Option<String> => true, false, false, false;
     PasswordHash => false, false, false, true;
-    Secret => false, false, false, true;
-    Option<Secret> => true, false, false, true;
     f32 => false, true, false, false;
     f64 => false, true, false, false;
     Option<f32> => true, true, false, false;
@@ -532,10 +551,12 @@ impl Text for PasswordHash {
     const NULLABLE: bool = false;
 }
 
+#[diagnostic::do_not_recommend]
 impl Text for Secret {
     const NULLABLE: bool = false;
 }
 
+#[diagnostic::do_not_recommend]
 impl Text for Option<Secret> {
     const NULLABLE: bool = true;
 }
