@@ -7,12 +7,19 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
-import { filterParams } from '@halogenhq/core/filters';
-import { isOfferedOnPage, recordsTotal, selectionCount, type Selection } from '@halogenhq/core/table';
+import { actionsOf, linkedAction, optimisticRows, type RunOptions } from '@halogenhq/core/action-run';
+import {
+    bulkActionUrl,
+    bulkSelection,
+    isInSelection,
+    isOfferedOnPage,
+    recordsTotal,
+    selectionCount,
+    type Selection,
+} from '@halogenhq/core/table';
 import { Fragment } from 'react';
-import { linkedAction } from '@/components/actions/action-chunks';
-import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
-import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
+import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { isDestructive, linkedOnNone, useResourceActions } from '@/components/actions/header-actions';
@@ -22,7 +29,6 @@ import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-m
 import { useActionLink } from '@/hooks/use-action-link';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
-import { optimisticRows } from '@/lib/optimistic-rows';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
@@ -79,17 +85,7 @@ export function DataTableBulkBar({
             label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
         });
 
-    // With every matching record selected, the searches, filters and tab of the query string pick the records.
-    const params = new URLSearchParams();
-    if (query.search) params.set('search', query.search);
-    if (query.tab) params.set('tab', query.tab);
-    for (const [name, value] of Object.entries(query.searchColumns)) params.set(`search_columns[${name}]`, value);
-    for (const [name, value] of Object.entries(query.filters))
-        for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
-    const url = (action: Action) => {
-        const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
-        return allMatching && params.size ? `${url}?${params}` : url;
-    };
+    const url = (action: Action) => bulkActionUrl(base, action, query, allMatching);
     const run = (action: Action, trigger: HTMLElement | null, chosen = shown) => {
         const { allMatching, except, keys } = chosen;
         const count = selectionCount(chosen, total);
@@ -103,9 +99,7 @@ export function DataTableBulkBar({
             return resourceActions.exportSelection(allMatching ? { except, count } : { keys: [...keys], count });
         }
         const options: RunOptions = {
-            selection: allMatching
-                ? { all: true, except }
-                : { keys: [...keys], ...(action.requiresVersion && { versions: selection.versions() }) },
+            selection: bulkSelection(chosen, action.requiresVersion ? selection.versions() : undefined),
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
@@ -120,10 +114,9 @@ export function DataTableBulkBar({
             },
         };
         if (action.optimistic) {
-            const runs = (key: string) => (allMatching ? !except.includes(key) : keys.has(key));
             options.optimistic = optimisticRows(
                 resource.recordRouteKeyName,
-                (key) => runs(key) && (allowed[key]?.includes(action.name) ?? false),
+                (key) => isInSelection(chosen, key) && (allowed[key]?.includes(action.name) ?? false),
                 action.optimistic,
                 tableProp,
             );

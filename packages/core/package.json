@@ -118,6 +118,11 @@
             "types": "./dist/heading.d.ts",
             "import": "./dist/heading.js"
         },
+        "./action-run": {
+            "@halogenhq/source": "./src/action-run.ts",
+            "types": "./dist/action-run.d.ts",
+            "import": "./dist/action-run.js"
+        },
         "./action-link": {
             "@halogenhq/source": "./src/action-link.ts",
             "types": "./dist/action-link.d.ts",

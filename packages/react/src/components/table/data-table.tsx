@@ -16,6 +16,7 @@ import {
     type SavedViews,
     type TableQuery,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import {
     listsTableOrder,
     opensDefaultView,
@@ -27,7 +28,7 @@ import {
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
+import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';

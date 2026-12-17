@@ -1,4 +1,5 @@
 import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
 import {
@@ -42,10 +43,6 @@ type Props = {
     // The key of the row that the group is on, which a menu that the rows share shows.
     row?: string;
 };
-
-export function actionsOf(items: ActionItem[]): Action[] {
-    return items.flatMap((item) => ('group' in item ? actionsOf(item.group) : [item]));
-}
 
 // The groups that each open a menu: the sections of a joined group, or the group itself.
 export function menusOf(item: ActionItem): ActionGroup[] {

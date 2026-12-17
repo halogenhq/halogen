@@ -9,9 +9,9 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { rowTarget } from '@halogenhq/core/table';
 import { useMemo } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
 
 type Options = {
     resource: Resource;
