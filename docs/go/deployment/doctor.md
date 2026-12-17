@@ -109,7 +109,7 @@ With `--advisories`, each plugin also holds `advisories`, an array that is empty
 
 ### A relation's key with no index
 
-Index the relation's key with its columns at the start of the index. Relation managers, filters, counts and cascades look it up.
+Index the relation's key with its columns at the start of the index. Relation managers, filters, counts and cascades look it up. A `morph_to` relationship is looked up by its type and its key, so its index starts with both, as the one that `table.Morphs` adds does.
 
 ```text
 `orders.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.

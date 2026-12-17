@@ -110,3 +110,67 @@ func TestAPanelShowsTheHistoryThatTheHostsOwnLogKeepsToWhomItsRecordsShow(t *tes
 		AssertPropCount("records.data", 1).
 		AssertProp("records.data.0.record_key", "hanoi.png")
 }
+
+// A store that tells a record that is gone from one that the user may not see.
+type heldClippings struct {
+	editableClippings
+	held []string
+}
+
+func (c heldClippings) Exists(_ context.Context, key string) (bool, error) {
+	return slices.Contains(c.held, key), nil
+}
+
+type sweepClippings struct{}
+
+func (sweepClippings) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Sweep")
+}
+
+func (sweepClippings) Authorize(context.Context, *staffer) error { return nil }
+
+func (sweepClippings) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	return action.Success("Swept."), nil
+}
+
+func TestTheLogKeepsTheRunsOnNoRecordAndTheEntriesOfARecordThatIsGone(t *testing.T) {
+	log := &memoryLog{}
+	count := 3
+	store := heldClippings{editableClippings: editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}}, held: []string{"hanoi.png", "private.png"}}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).ActivityLog(log).ActivityLogPage(staffersOnly).
+		Resources(clippingResource(store).WithoutCreatePage().IndexHeaderActions(action.NewResourceAction(sweepClippings{}))).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(resetTally{&count}))).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	halogentest.CallAction(editor.From("/admin/clippings").WithoutRedirects().Client, "/admin/clippings", "sweep-clippings", nil).AssertFound()
+	halogentest.CallAction(editor.From("/admin/tally").WithoutRedirects().Client, "/admin/tally", "reset-tally", nil).AssertFound()
+	var ran []halogen.Activity
+	for _, entry := range log.entries {
+		ran = append(ran, entry.Activity)
+	}
+	want := []halogen.Activity{
+		{Actor: "1", Panel: "/admin", Resource: "clippings", Event: "sweep-clippings"},
+		{Actor: "1", Panel: "/admin", Resource: "tally", Event: "reset-tally"},
+	}
+	if !reflect.DeepEqual(ran, want) {
+		t.Fatalf("the runs left %+v", ran)
+	}
+	// The store finds no gone.png, and says that it is gone. It holds private.png, which it doesn't find for the user.
+	for _, key := range []string{"gone.png", "private.png"} {
+		if err := log.Record(t.Context(), halogen.Activity{Actor: "1", Panel: "/admin", Resource: "clippings", RecordKey: key, Event: "deleted"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rows := editor.Get("/admin/activity").AssertOK().Prop[[]map[string]any]("records.data")
+	var shown []string
+	for _, row := range rows {
+		shown = append(shown, fmt.Sprint(row["label"], " ", row["record_key"]))
+	}
+	if want := []string{"Deleted gone.png", "Reset <nil>", "Sweep <nil>"}; !reflect.DeepEqual(shown, want) {
+		t.Errorf("the Activity page lists %q", shown)
+	}
+}

@@ -169,19 +169,34 @@ impl Narrowing {
         })
     }
 
-    pub(crate) async fn of_page<U: PanelUser>(title: String, form: &FormSpec, user: &U) -> laravel::Result<Self> {
+    pub(crate) async fn of_page<U: PanelUser>(
+        title: String,
+        form: &FormSpec,
+        actions: Vec<(String, String)>,
+        user: &U,
+    ) -> laravel::Result<Self> {
         let (shown, access) = form.schema_for(user).await?;
         let mut fields = Vec::new();
         for component in &shown.components {
             shown_fields(component, &mut fields);
         }
         Ok(Self {
-            model_label: title,
             fields,
             withheld: Withheld::between(&form.to_schema(), &shown)?,
             access: Arc::new(access),
-            actions: BTreeMap::new(),
+            ..Self::of_actions(title, actions)
         })
+    }
+
+    // A page without a form has no changes to show, but the runs of its header actions.
+    pub(crate) fn of_actions(title: String, actions: Vec<(String, String)>) -> Self {
+        Self {
+            model_label: title,
+            fields: Vec::new(),
+            withheld: Withheld::default(),
+            access: Arc::default(),
+            actions: actions.into_iter().collect(),
+        }
     }
 
     fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
@@ -282,6 +297,11 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
     });
 }
 
+/// Whether `stored` tells what happened beside a write: a login, an export or a refused request.
+pub(crate) fn is_security<U>(stored: &StoredActivity<U>) -> bool {
+    stored.record_key.is_none() && SECURITY.iter().any(|(name, _)| *name == stored.event)
+}
+
 pub(crate) fn entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     stored: StoredActivity<U>,
@@ -303,8 +323,13 @@ pub(crate) fn entry<U: PanelUser>(
             None => ActivityKind::Action,
         };
         let label = narrowing
-            .and_then(|narrowing| narrowing.actions.get(&stored.event))
-            .cloned()
+            .and_then(|narrowing| narrowing.actions.get(&stored.event).cloned())
+            .or_else(|| {
+                panel
+                    .own_action_labels()
+                    .remove(&stored.event)
+                    .filter(|_| stored.resource.is_none())
+            })
             .unwrap_or_else(|| headline(&stored.event));
         (kind, label)
     };
