@@ -6,6 +6,7 @@ package tenant
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/log"
@@ -54,6 +55,9 @@ func KeyText(key any) string {
 		return key
 	case []byte:
 		return string(key)
+	case float64:
+		// A job's context reads a numeric key from its payload's JSON as a float, which %v would write as 1e+06.
+		return strconv.FormatFloat(key, 'f', -1, 64)
 	}
 
 	return fmt.Sprint(key)
