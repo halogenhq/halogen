@@ -217,15 +217,18 @@ cargo package --list
 
 ## Build the crate on its own
 
-Halogen enables the `database` feature of `laravel-rust`. The application normally supplies the driver. When checking a plugin on its own, select a driver for the command. Run Cargo in `rust/`.
+Halogen enables the `database` feature of `laravel-rust`. The application normally supplies the driver. The generated crate has a `database-sqlite` feature that passes SQLite's on, for the commands that check it on its own. Run Cargo in `rust/`.
 
 ```shell
-cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+cargo clippy --all-targets --features database-sqlite -- -D warnings
 ```
 
 The generated manifest requires the Halogen and Laravel for Rust releases that generated it, selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB.
 
 ```toml {title="rust/Cargo.toml"}
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
 [dependencies]
 halogen = { version = "0.4.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
@@ -235,7 +238,7 @@ halogen = { version = "0.4.0", default-features = false, features = ["contract-c
 laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 [package.metadata.docs.rs]
-features = ["laravel-rust/database-sqlite"]
+features = ["database-sqlite"]
 ```
 
 Leave default features off so the application decides whether to include optional support such as workbooks or passkeys.
@@ -303,8 +306,8 @@ crates.io trusts a workflow only for a crate that it has, so publish the first v
 
 ```shell
 cd rust
-cargo publish --dry-run --features laravel-rust/database-sqlite
-cargo publish --features laravel-rust/database-sqlite
+cargo publish --dry-run --features database-sqlite
+cargo publish --features database-sqlite
 ```
 
 On crates.io, configure the repository, `release.yml` and the `release` environment as the trusted publisher. Then tag the version, the first one included:

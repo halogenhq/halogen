@@ -486,7 +486,7 @@ jobs:
         working-directory: plugin-rust/rust
       - run: cargo fmt --all --check
         working-directory: plugin-rust/rust
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
+      - run: cargo clippy --all-targets --features database-sqlite --config "$PATCH" -- -D warnings
         working-directory: plugin-rust/rust
       - run: cargo test --config "$PATCH"
         working-directory: plugin-rust/rust
