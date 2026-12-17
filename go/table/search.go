@@ -103,18 +103,18 @@ func (t *Table) SearchOnBlur() *Table {
 	return t
 }
 
-// SearchFunc searches the list through search, which receives the query,
-// the user and the search, rather than in the searchable columns: a search
-// that no column's text holds, such as an order's number typed whole or
-// any part of its notes. The table shows its search input without a
-// searchable column, so word its placeholder for what search looks in. It
-// runs on the server, over the resource's model M and its user U, which
-// the panel checks at boot.
-func (t *Table) SearchFunc[M, U any](search func(query *model.Builder[M], user *U, search string) *model.Builder[M]) *Table {
+// SearchFunc searches the list through search, which receives the
+// request's context, the query, the user and the search, rather than in the
+// searchable columns: a search that no column's text holds, such as an
+// order's number typed whole or any part of its notes. The table shows its
+// search input without a searchable column, so word its placeholder for
+// what search looks in. It runs on the server, over the resource's model M
+// and its user U, which the panel checks at boot.
+func (t *Table) SearchFunc[M, U any](search func(ctx context.Context, query *model.Builder[M], user *U, search string) *model.Builder[M]) *Table {
 	t.searchQuery = &bind.Narrowing{
 		Callback: bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
 		Narrow: func(ctx context.Context, query rows.Rows, text string) rows.Rows {
-			return rows.Of(search(rows.Builder[M](query), auth.User[U](ctx), text))
+			return rows.Of(search(ctx, rows.Builder[M](query), auth.User[U](ctx), text))
 		},
 	}
 

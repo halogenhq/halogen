@@ -45,7 +45,7 @@ A user whom the related resource doesn't let list its records sees no choices, a
 | [Many-to-many records](#selectbelongs_to_many) | `NewBelongsToManySelect` | A pointer to a relationship, a title column | Synchronizes a relationship. |
 | [Hierarchical choices](#selecttree) | `NewTreeSelect` | Pointers to a foreign key and its relationship, the title and parent columns | Shows a hierarchy. |
 | [Initial option load](#preload) | `Preload` | None | Loads the first choices early. |
-| [Restricted record query](#query_with) | `QueryFunc` | `func(query *model.Builder[R], user *U) *model.Builder[R]` | Narrows the records. |
+| [Restricted record query](#query_with) | `QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows the records. |
 | [Search columns](#searchable_columns) | `SearchableColumns` | Columns of the related model | Searches those columns. |
 | [Selected labels](#option_label_with) | `OptionLabelFunc` | `func(record *R) string` | Formats the title. |
 | [Related-record descriptions](#option_description_with) | `OptionDescriptionFunc` | `func(record *R) string` | Shows a second line. |
@@ -98,7 +98,7 @@ The query decides which keys a save accepts. The labels, descriptions and images
 
 ### Restricted record query [#query_with]
 
-The shop's phone line serves Canada. `QueryFunc` takes the related resource's scoped query and the user, and returns the customers in Canada, for the choices, the chosen customer's name and the validation alike:
+The shop's phone line serves Canada. `QueryFunc` takes the request's context, the related resource's scoped query and the user, and returns the customers in Canada, for the choices, the chosen customer's name and the validation alike:
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/6]{meta='title="admin/orders.go"'}
 

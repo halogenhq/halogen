@@ -18,7 +18,7 @@ Read [Policies and record scopes](../concepts/authorization.md) and [authorize t
 
 ## Narrow the base query
 
-`QueryFunc` takes a function over the list's `*model.Builder` and the panel's user, and returns the narrowed builder without running it. This catalog scope hides archived products from staff:
+`QueryFunc` takes a function of the request's context, the list's `*model.Builder` and the panel's user, and returns the narrowed builder without running it. The context gives what else the request holds, such as its locale with `i18n.Locale(ctx)`. This catalog scope hides archived products from staff:
 
 ::include[../../../go/examples/shop/docs/resources/scoping/admin/products.go#resources/scoping/1]{meta='title="admin/products.go"'}
 

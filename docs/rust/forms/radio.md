@@ -12,17 +12,17 @@ prerequisites:
 filament: Radio
 ---
 
-`Radio` keeps all the choices in sight and lets the user pick one.
+`Radio` keeps every choice in sight and lets the user pick one.
 
 ## Usage
 
-In `OrderResource`, the shipping method starts at `ShippingMethod::Standard`. Import `HasDescription` to put each method's explanation below its label.
+In `OrderResource`, the shipping method starts at `ShippingMethod::Standard`. Import `HasDescription` to put each method's description below its label.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen."'}
 
-**Binds to:** text, numbers, enums and booleans, including nullable scalar values.
+**Binds to:** text, numbers, enums and booleans, nullable or not.
 
-**Compiles only on:** a boolean column for `boolean` or a `HasOptions` value for `enum_options`. A list stops boot with “the `newsletters` radio chooses one value, but its column holds a list: use a multiple select”.
+**Compiles only on:** a boolean column for `boolean`, and a `HasOptions` type for `enum_options`. A list column stops the boot with “the `newsletters` radio chooses one value, but its column holds a list: use a multiple select”.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -44,26 +44,26 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | List value and label pairs. |
-| [Enum choices](#enum_options) | `enum_options` | None | Use the column enum. |
-| [Boolean choices](#boolean) | `boolean` | None | Offer yes and no. |
-| [Initial value](#default) | `default` | A value compatible with the column | Preselect one value. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a default per user. |
-| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Explain individual options. |
-| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Prevent selected choices. |
-| [Choices in a row](#inline) | `inline` |  | Wrap options in a row. |
-| [Option columns](#columns) | `columns` | a number, or `Responsive` | Set the grid width. |
-| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Choose which direction fills first. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Lists the choices. |
+| [Enum choices](#enum_options) | `enum_options` | Nothing | Lists the column's enum. |
+| [Boolean choices](#boolean) | `boolean` | Nothing | Offers yes and no. |
+| [Initial value](#default) | `default` | A value of the column | Starts with a choice. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts with the user's choice. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Explains options. |
+| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Refuses some choices. |
+| [Choices in a row](#inline) | `inline` | Nothing | Lays the options out in a row. |
+| [Option columns](#columns) | `columns` | A number or `Responsive` | Sets the grid's columns. |
+| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fills across or down. |
 
-[Field basics](field-basics.md) covers the group label. See [Validation rules](validation-rules.md) for choice errors.
+[Field basics](field-basics.md) covers the group's label, and [Validation rules](validation-rules.md) the errors of a choice.
 
 ## Options and values
 
-Give the radio group one source. Each value must decode as the bound column.
+A radio has one source of options, and each value decodes as the column's type.
 
 ### Declared choices [#options-1]
 
-To offer delivery only, list Standard and Express with their prices. Order follows the supplied pairs. Duplicate values, incompatible types and repeated sources stop boot.
+To offer delivery alone, list Standard and Express with their prices, in the order they show. A repeated value, a value that the column can't take and a second source stop the boot.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/3]{meta='preview="A Shipping method radio with two options, ‘Standard, free over $50’ and ‘Express, $12’, and Express chosen."'}
 
@@ -71,7 +71,7 @@ To offer delivery only, list Standard and Express with their prices. Order follo
 
 ### Enum choices [#enum_options]
 
-Use `Radio::enum_options` to include every shipping method in declaration order. `HasLabel` supplies labels. Stored values follow serde names.
+`Radio::enum_options` lists every shipping method in the enum's declaration order, labelled by its `HasLabel`. The form writes each value's serde name.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/4]{meta='preview="Standard, Express and Pickup radio options with Express selected."'}
 
@@ -79,7 +79,7 @@ Use `Radio::enum_options` to include every shipping method in declaration order.
 
 ### Boolean choices [#boolean]
 
-For `Order::gift_wrap`, `boolean` reads **Yes** and **No** from the request catalog's `values.true` and `values.false` keys.
+On `Order::gift_wrap`, `boolean` reads **Yes** and **No** from the catalog's `values.true` and `values.false` in the request's locale.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/5]{meta='preview="A Gift wrap radio with Yes and No in one row, and Yes chosen for order 10263."'}
 
@@ -87,13 +87,13 @@ For `Order::gift_wrap`, `boolean` reads **Yes** and **No** from the request cata
 
 ### Initial value [#default]
 
-`default` selects a method on Create. It also fills an omitted writable value. Edit shows the saved method.
+`default` chooses a method on the Create page, and a create that leaves the field out writes it. The Edit page shows the saved method.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Import `User` and return a compatible value from `default_with`. Admins start with Standard and staff taking counter orders start with Pickup.
+Import `User`, and return a value of the column from `default_with`. An admin starts with Standard, and the staff who take orders at the counter with Pickup.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/6]{meta='title="src/admin/resources/products.rs"'}
 
@@ -101,11 +101,15 @@ Import `User` and return a compatible value from `default_with`. Admins start wi
 
 ## Describing and disabling options
 
-Give users enough information to choose and keep unavailable methods visible when the restriction matters.
+A description helps the user choose, and a disabled option stays in sight where knowing it exists matters.
 
 ### Option descriptions [#descriptions]
 
-Add descriptions after declaring the choices. `ShippingMethod::descriptions` maps each value to supporting text. Unknown values stop boot.
+`ShippingMethod::descriptions` gives each method's value its text, before or after the options. A value that no option holds stops the boot:
+
+```text
+OrderResource: `shipping_method` gives a description to `drone`, which none of its options holds: add the option, or drop the value
+```
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/7]{meta='preview="Shipping method options with delivery descriptions, and Express selected."'}
 
@@ -113,7 +117,7 @@ Add descriptions after declaring the choices. `ShippingMethod::descriptions` map
 
 ### Unavailable choices [#disabled_options_with]
 
-`disabled_options_with` receives each serialized value as `&str`. This order field disables pickup while the counter is closed. The server rejects that choice too.
+`disabled_options_with` receives each option's value as a `&str`. This order field disables pickup while the counter is closed, and the server refuses that choice too.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/8]{meta='preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."'}
 
@@ -121,11 +125,11 @@ Add descriptions after declaring the choices. `ShippingMethod::descriptions` map
 
 ## Layout
 
-Arrange options within the width of the field.
+These options arrange the choices within the field's width.
 
 ### Choices in a row [#inline]
 
-`inline` sets shipping methods beside each other. They wrap as the form narrows.
+`inline` puts the shipping methods beside each other, and they wrap as the form narrows.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/9]{meta='preview="Standard, Express and Pickup radio choices in a row, with Express selected."'}
 
@@ -133,7 +137,7 @@ Arrange options within the width of the field.
 
 ### Option columns [#columns]
 
-`OrderStatus::options` supplies the status labels. A count of two allows two columns where each can occupy at least 14 rem. Use `Responsive` for explicit container thresholds.
+`OrderStatus::options` gives the status labels. A count of two allows two columns where each keeps at least 14rem, and `Responsive` sets the container's thresholds.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/10]{meta='preview="Five Status radio choices in two columns filled across, with Shipped selected."'}
 
@@ -141,7 +145,7 @@ Arrange options within the width of the field.
 
 ### Column filling order [#grid_direction]
 
-`GridDirection::Column` fills the first column before starting the second. Use `GridDirection::Row` to fill across.
+`GridDirection::Column` fills the first column before the second, and `GridDirection::Row` fills across.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/11]{meta='preview="Five Status radio choices filling down two columns, with Shipped selected."'}
 
@@ -149,7 +153,7 @@ Arrange options within the width of the field.
 
 ## Testing
 
-With shipping methods on the registered order resource, this [test](../testing/forms.md) sends `"drone"` through `update_raw`. It checks for a `shipping_method` error and reloads the order to verify Standard remains selected.
+With the shipping methods on the registered order resource, this [test](../testing/forms.md) sends `"drone"` through `update_raw`. It checks the `shipping_method` error, and reloads the order to see Standard still chosen.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/radio.rs#forms/radio/12]{meta='title="tests/orders.rs"'}
 
