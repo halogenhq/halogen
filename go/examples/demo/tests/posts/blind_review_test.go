@@ -288,3 +288,12 @@ func TestTheAssistantSendsItsProviderNoAuthorWhoseKeyIsKeptOut(t *testing.T) {
 		return halogentest.StepContains(step, post.Title)
 	})
 }
+
+// The blind panel names no provider, and the environment of the tests none either.
+func TestAnAssistantWithoutAProviderIsOfferedNowhere(t *testing.T) {
+	client, _, _ := signedPost(t)
+	admin := tests.AsUser(client, tests.Staff(t, client.Context(), models.RoleAdmin))
+
+	admin.Get("/blind/forge/blind-posts").AssertOK().AssertPropMissing("panel.assistant")
+	admin.GetJSON("/blind/forge/assistant/conversations").AssertNotFound()
+}
