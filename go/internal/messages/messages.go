@@ -216,6 +216,13 @@ func Props(props any) (jsontext.Value, func(ctx context.Context) (jsontext.Value
 	return encoded, func(ctx context.Context) (jsontext.Value, error) { return encodeProps(ctx, props, nil) }, nil
 }
 
+// PropsIn encodes props as they read in the locale of ctx, each i18n.Label
+// in them as its message there, with its :name placeholders for the
+// component to fill.
+func PropsIn(ctx context.Context, props any) (jsontext.Value, error) {
+	return encodeProps(ctx, props, nil)
+}
+
 // Sorted, since the request's props are part of what its schema's key hashes.
 func encodeProps(ctx context.Context, props any, labelled *bool) (jsontext.Value, error) {
 	return json.Marshal(props, json.Deterministic(true), json.WithMarshalers(json.MarshalToFunc(func(encoder *jsontext.Encoder, label i18n.Label) error {
