@@ -48,16 +48,15 @@ export const sidePanelHandle = definePrimitive({
     }),
     api: (context) => {
         const change = createChange(context);
+        // The width that it asked for, which a controlled width shows only once the renderer passes it back.
         const resize = (width: number, details: { reason: 'handle-drag' | 'handle-key'; event?: Event }) => {
             const { min, max } = context.store.get();
-            change('width', Math.round(Math.min(max, Math.max(min, width))), details);
+            const next = Math.round(Math.min(max, Math.max(min, width)));
+            change('width', next, details);
+            return next;
         };
-        const commit = () => context.options().onWidthCommit?.(context.store.get().width);
+        const commit = (width: number) => context.options().onWidthCommit?.(width);
         return {
-            resize: (width: number) => {
-                resize(width, { reason: 'handle-key' });
-                commit();
-            },
             keydown: (event: KeyboardEvent, el: Element) => {
                 if (!KEYS.includes(event.key)) return;
                 event.preventDefault();
@@ -66,19 +65,18 @@ export const sidePanelHandle = definePrimitive({
                 // Toward the page, which is the panel's start side.
                 const widens = event.key === (isRTL(el) ? 'ArrowRight' : 'ArrowLeft');
                 const next = event.key === 'Home' ? min : event.key === 'End' ? max : width + (widens ? step : -step);
-                resize(next, { reason: 'handle-key', event });
-                commit();
+                commit(resize(next, { reason: 'handle-key', event }));
             },
             pointerdown: (event: PointerEvent, el: HTMLElement) => {
                 const start = context.store.get().width;
                 const from = event.clientX;
                 const direction = isRTL(el) ? 1 : -1;
+                let last = start;
                 return bindDrag(el, event, {
-                    onMove: ({ x, event }) => resize(start + (x - from) * direction, { reason: 'handle-drag', event }),
-                    onEnd: (_, canceled) => {
-                        if (canceled) resize(start, { reason: 'handle-drag' });
-                        commit();
+                    onMove: ({ x, event }) => {
+                        last = resize(start + (x - from) * direction, { reason: 'handle-drag', event });
                     },
+                    onEnd: (_, canceled) => commit(canceled ? resize(start, { reason: 'handle-drag' }) : last),
                     cancelOnEscape: true,
                 });
             },
@@ -106,5 +104,6 @@ export const sidePanelHandle = definePrimitive({
             },
         }),
     }),
-    agent: { actions: ['resize'] },
+    // The agent bridge is left out of the assistant's phase (D54), so no primitive offers it an action.
+    agent: { actions: [] },
 });
