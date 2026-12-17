@@ -215,7 +215,7 @@ pub(crate) mod transfer_options {
 
         // The resource's own list imports, and no lens of it does.
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
-            if resource.identity().lens().is_some() {
+            if resource.navigation().lens().is_some() {
                 return None;
             }
             resource.imports()?.importer()?.options_form().map(OptionsForm::form)

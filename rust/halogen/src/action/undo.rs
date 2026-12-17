@@ -140,8 +140,8 @@ pub(crate) async fn offer<U: PanelUser>(
     context::forget_hidden(VERSIONS);
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
-    let declared = &resource.identity().labels().slug;
-    for write in writes.into_iter().filter(|write| &write.resource == declared) {
+    let declared = resource.navigation().declared_slug();
+    for write in writes.into_iter().filter(|write| write.resource == declared) {
         let Some(version) = version_left(&versions, &write) else {
             continue;
         };
@@ -157,7 +157,7 @@ pub(crate) async fn offer<U: PanelUser>(
         let Some(key) = option_text(&write.key) else {
             continue;
         };
-        let Some(key) = resource.identity().route_key_of(user, &key).await? else {
+        let Some(key) = resource.reads().route_key_of(user, &key).await? else {
             continue;
         };
         if !ran(&key) || !seen.insert(key.clone()) {

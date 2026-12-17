@@ -8,9 +8,9 @@ use laravel::auth::Authenticatable;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::PAGE_SAVED;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
-use super::{ActivityReach, PAGE_SAVED};
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -21,6 +21,20 @@ use crate::table::{
 };
 use crate::tenancy::route_params_in;
 use crate::{Admin, PanelId, PanelUser, Resource};
+
+/// What a viewer may reach of the record of an entry of the activity log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActivityReach {
+    /// The policy's `view` lets the viewer see the record.
+    Viewable {
+        /// The record's route key, which its View page's URL holds, or none when it has no View page.
+        route_key: Option<String>,
+    },
+    /// The record exists, and the viewer may not see it, or it is outside their scope.
+    Hidden,
+    /// No record has the key any more, so that the entry links nowhere.
+    Gone,
+}
 
 const CHUNK: u64 = 100;
 

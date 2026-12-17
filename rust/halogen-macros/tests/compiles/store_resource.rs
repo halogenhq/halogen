@@ -1,6 +1,7 @@
 use crate::support::User;
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{Form, Rule, Rules, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Resource, ResourcePage};
@@ -119,9 +120,9 @@ fn a_store_resource_has_what_its_store_can_do() {
     let resource = MediaResource::default();
     assert_eq!(resource.identity().slug(), "media");
     assert!(
-        resource.identity().problems().is_empty(),
+        resource.schema().problems().is_empty(),
         "{:?}",
-        resource.identity().problems()
+        resource.schema().problems()
     );
     assert!(!resource.authorization().has_create_page());
     let _: fn(ResourcePage<'_, str>) -> laravel::Result<String> = MediaResource::url;

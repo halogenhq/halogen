@@ -251,7 +251,7 @@ pub async fn resolve_image_urls(
     for row in rows {
         let may_view = option_text(&row[route_key])
             .and_then(|key| can.get(&key))
-            .is_some_and(|abilities| abilities.contains(&"view"));
+            .is_some_and(|abilities| abilities.contains(&schema::props::RecordAbility::View));
         for (name, storage) in &columns {
             let Some(value) = row.get_mut(*name) else { continue };
             if !storage.is_public() && !may_view {

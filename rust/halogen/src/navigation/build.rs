@@ -258,7 +258,7 @@ pub(super) async fn creatable_resources<U: PanelUser>(
         }
         let list = resource_url(panel, &**resource);
         creatable.push(schema::CreatableResource {
-            model_label: resource.identity().labels().model_label.text(),
+            model_label: resource.identity().model_label(),
             url: if simple {
                 format!("{list}?create=1")
             } else {

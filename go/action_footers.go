@@ -2,13 +2,12 @@ package halogen
 
 import (
 	"encoding/json/jsontext"
-	"io"
 	"net/http"
-	"strings"
 
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -29,22 +28,18 @@ func (pg *resourcePages) footerStates(r *web.Request, action *bind.Action, recor
 
 // footerModal checks input with the parent's modal first, as the parent's run would.
 func (pg *resourcePages) footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
-	body := r.URL.Query().Get("input")
-	if body == "" {
-		body = "{}"
-	}
-	if !jsontext.Value(body).IsValid() {
+	input := jsontext.Value(r.URL.Query().Get("input"))
+	if len(input) > 0 && !input.IsValid() {
 		return schema.ActionModal{}, web.Errorf(http.StatusBadRequest, "Bad Request")
 	}
-	// The parent's modal reads its input from a body, as its run does.
-	submitted := r.Clone(r.Context())
-	submitted.Method, submitted.URL.RawQuery = http.MethodPost, ""
-	submitted.Body, submitted.ContentLength = io.NopCloser(strings.NewReader(body)), int64(len(body))
-	submitted.Header.Set("Content-Type", "application/json")
-	parent, err := pg.prepare(builtRequest(submitted), footer.Parent)
+	values, err := validate.Members(input)
+	if err != nil {
+		return schema.ActionModal{}, err
+	}
+	parent, err := pg.prepare(r, actionRun{action: footer.Parent, values: values})
 	if err != nil {
 		return schema.ActionModal{}, err
 	}
 
-	return footer.FooterModal(r, record, parent)
+	return footer.FooterModal(r, record, parent.input)
 }

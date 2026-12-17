@@ -185,10 +185,10 @@ pub(crate) fn activity_reach(user: &Path) -> TokenStream {
             resource: ::halogen::macro_support::Declared<'a, #user>,
             user: &'a #user,
             keys: &'a [::std::string::String],
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::activity_log::ActivityReach>> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::ActivityReach>> {
             let _ = resource;
             ::std::boxed::Box::pin(async move {
-                use ::halogen::activity_log::{ActivityReach, key_text};
+                use ::halogen::macro_support::{ActivityReach, key_text};
                 let scope = self.current_scope();
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let parsed: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> = keys

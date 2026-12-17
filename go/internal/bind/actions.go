@@ -125,7 +125,7 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		LabelKey: "actions." + string(builtin),
 		Schema:   schema.Action{Name: string(builtin)},
 		// A built-in's modal asks nothing.
-		Prepare: func(*web.Request) (any, error) { return nil, nil },
+		Prepare: func(context.Context, map[string]jsontext.Value) (any, error) { return nil, nil },
 	}
 	switch builtin {
 	case BuiltinEdit:
@@ -228,9 +228,9 @@ type Action struct {
 	Inputs []Input
 	// StepHooks are the AfterValidation of the modal's wizard's steps.
 	StepHooks []StepHook
-	// Prepare validates the input of the action's modal in the request's
-	// body, and returns it for Handle.
-	Prepare func(r *web.Request) (any, error)
+	// Prepare validates values, the input of the action's modal by field, as
+	// JSON, and returns it for Handle.
+	Prepare func(ctx context.Context, values map[string]jsontext.Value) (any, error)
 	// Handle runs the action on record, nil for an action that runs on none,
 	// with the input that Prepare returned.
 	Handle func(ctx context.Context, record any, input any) (*Result, error)

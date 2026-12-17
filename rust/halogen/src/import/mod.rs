@@ -26,7 +26,7 @@
 
 mod column;
 pub(crate) mod csv;
-mod workflow;
+pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
@@ -44,11 +44,8 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{
-    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, LIST_ATTRIBUTE,
-    RECORD_LOCK_SECONDS, record_lock,
-};
-pub(crate) use workflow::{cancel, import_run, in_turn, list_key};
+pub use workflow::{BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, RECORD_LOCK_SECONDS};
+pub(crate) use workflow::{ImportedRow, cancel, import_run, in_turn, list_key, record_lock};
 
 use crate::action::Input;
 use crate::broadcast::gathered;
@@ -628,7 +625,7 @@ impl Importer {
 }
 
 /// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
-/// `#[halogen::resource]` starts it through [`ResourceImports::queue_import`](crate::ResourceImports::queue_import).
+/// `#[halogen::resource]` starts it through [`ResourceImports::queue_import`](crate::resource::ResourceImports::queue_import).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueuedImport {
     id: String,

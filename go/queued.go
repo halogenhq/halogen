@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -28,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -122,8 +122,8 @@ func queuedProblem(action *bind.Action) string {
 	return ""
 }
 
-func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
-	label, _, err := pg.enqueue(r, action, kind, keys, versions)
+func (pg *resourcePages) queue(r *web.Request, run actionRun, kind queuedKind, keys []string) *web.Response {
+	label, _, err := pg.enqueue(r, run, kind, keys)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -136,20 +136,11 @@ func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedK
 }
 
 // enqueue dispatches the run's batch, which its user follows, and answers the run's label and the batch.
-func (pg *resourcePages) enqueue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) (string, string, error) {
-	// A record run's body is its modal's input, and a bulk run's is under
-	// input, beside the selection that the keys freeze.
-	body, err := r.JSON[map[string]jsontext.Value]()
+func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKind, keys []string) (string, string, error) {
+	action := asked.action
+	input, err := json.Marshal(asked.values)
 	if err != nil {
 		return "", "", err
-	}
-	input := body["input"]
-	if kind == queuedRecord {
-		encoded, err := json.Marshal(body)
-		if err != nil {
-			return "", "", err
-		}
-		input = encoded
 	}
 	run := queuedRun{
 		ID:           str.ULID(),
@@ -160,14 +151,14 @@ func (pg *resourcePages) enqueue(r *web.Request, action *bind.Action, kind queue
 		FailureTitle: action.Text(r.Context(), "failureTitle", action.FailureTitle),
 		Kind:         kind,
 		Keys:         keys,
-		Versions:     versions,
+		Versions:     asked.versions,
 		Input:        input,
 		Chunk:        chunkOf(action, len(keys)),
 
 		WithoutTitles: pg.resource.keptOut(r) != nil,
 	}
 	if kind == queuedRecord {
-		run.Version = r.URL.Query().Get("version")
+		run.Version = asked.version
 	}
 	if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
 		run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
@@ -306,7 +297,7 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 	if err != nil {
 		return nil, nil, err
 	}
-	req = req.WithContext(context.WithValue(log.WithHidden(admitted, queuedMarker, true), batchKey{}, run.ID))
+	req = req.WithContext(log.WithHidden(admitted, queuedMarker, true))
 	pages := &resourcePages{panel: p, resource: p.resourceBySlug(run.Origin.Resource)}
 	if run.Parent != "" {
 		parent := p.resourceBySlug(run.Parent)
@@ -336,98 +327,46 @@ func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*
 }
 
 // The input is validated again, but the request already counted the run against the throttle.
-func (pg *resourcePages) runQueued(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
-	body := run.Input
-	if run.Kind == queuedBulk && len(body) > 0 {
-		encoded, err := json.Marshal(map[string]jsontext.Value{"input": body})
-		if err != nil {
-			return queuedOutcomes{}, err
-		}
-		body = encoded
-	}
-	if len(body) == 0 {
-		body = jsontext.Value("{}")
-	}
-	target := "/"
-	if run.Version != "" {
-		target += "?" + url.Values{"version": {run.Version}}.Encode()
-	}
-	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target, bytes.NewReader(body))
+func (pg *resourcePages) runQueued(r *web.Request, queued *queuedRun) (queuedOutcomes, error) {
+	values, err := validate.Members(queued.Input)
 	if err != nil {
 		return queuedOutcomes{}, err
 	}
-	request.Header.Set("Content-Type", "application/json")
-	posted := builtRequest(request)
-	posted.SetPathValue("tenant", r.PathValue("tenant"))
-	posted.SetPathValue("record", r.PathValue("record"))
-	if run.Kind == queuedRecord {
-		return pg.runQueuedRecord(posted, run)
+	run := actionRun{values: values, version: queued.Version, versions: queued.Versions, batch: queued.ID, queued: true}
+	var ok bool
+	if queued.Kind == queuedRecord {
+		if run.action, ok = pg.recordAction(queued.Action); !ok {
+			return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		return pg.runQueuedRecord(r, run, queued.Keys[0])
 	}
-	action, ok := findAction(pg.placed(placeToolbar), run.Action)
-	if !ok || action.Kind != bind.ActionBulk {
+	if run.action, ok = findAction(pg.placed(placeToolbar), queued.Action); !ok || run.action.Kind != bind.ActionBulk {
 		return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	input, err := pg.prepare(posted, action)
+	if run, err = pg.prepare(r, run); err != nil {
+		return queuedOutcomes{}, err
+	}
+	outcomes, result, err := pg.runOnKeys(r, run, queued.Keys)
 	if err != nil {
 		return queuedOutcomes{}, err
 	}
-	trace := newTrace(pg.resource, action.Schema.Name)
-	if action.HandleCollection != nil {
-		outcomes, result, err := pg.collect(posted, trace, action, run.Keys, run.Versions, input)
-		if err != nil {
-			return queuedOutcomes{}, err
-		}
-		return queuedOutcomes{Records: outcomes, Toast: pg.queuedToast(posted, result)}, nil
-	}
-	if action.Atomic {
-		return queuedOutcomes{Records: pg.runAtomic(posted, trace, action, run.Keys, run.Versions, input)}, nil
-	}
-	outcomes := queuedOutcomes{Records: make([]schema.RecordOutcome, 0, len(run.Keys))}
-	for _, key := range run.Keys {
-		var record any
-		err := trace.write(posted, func(r *web.Request) error {
-			return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) (err error) {
-				record, err = pg.runOn(r, action, key, run.Versions, input)
-				return err
-			})
-		})
-		outcomes.Records = append(outcomes.Records, pg.outcomeOf(posted, key, record, err))
-	}
 
-	return outcomes, nil
+	return queuedOutcomes{Records: outcomes, Toast: pg.queuedToast(r, result)}, nil
 }
 
-func (pg *resourcePages) runQueuedRecord(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
-	action, ok := pg.recordAction(run.Action)
-	if !ok {
-		return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
-	}
-	key := run.Keys[0]
-	slug := pg.resource.Labels().Slug
-	var result *bind.Result
-	err := func() error {
+func (pg *resourcePages) runQueuedRecord(r *web.Request, run actionRun, key string) (queuedOutcomes, error) {
+	result, err := func() (*bind.Result, error) {
 		record, err := pg.resource.find(r, key)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := pg.offers(r, action, record); err != nil {
-			return err
+		if err := pg.offers(r, run.action, record); err != nil {
+			return nil, err
 		}
-		input, err := pg.prepare(r, action)
-		if err != nil {
-			return err
+		if run, err = pg.prepare(r, run); err != nil {
+			return nil, err
 		}
-		return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
-			current, err := pg.current(r, action, record, r.URL.Query())
-			if err != nil {
-				return err
-			}
-			before := snapshotOf(pg.resource, current)
-			if result, err = action.Handle(r, current, input); err != nil {
-				return err
-			}
-			return before.dispatch(r, current, slug, key, action.Schema.Name, "")
-		})
+		return pg.runAction(r, run, key, record)
 	}()
 	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
 	var toast *schema.Notification

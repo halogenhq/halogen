@@ -489,37 +489,8 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	pages := &resourcePages{panel: p}
-	if err := pages.offers(r, action, nil); err != nil {
-		return web.Fail(err)
-	}
-	if answer := pages.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := pages.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
-		return web.Fail(err)
-	}
-	input, err := action.Prepare(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	input, stored, err := storeActionFiles(r, files.PageActionTarget(slug, r.PathValue("action")), action, input)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var result *bind.Result
-	err = pages.runTransaction(r, action, false, func(r *web.Request) error {
-		// The action may write the stored files before it fails.
-		stored.Hold(r)
-		result, err = action.Handle(r, nil, input)
-		return err
-	})
-	stored.Settle(r, err)
-	if err != nil {
-		return pages.actionFailed(r, err)
-	}
 
-	return p.respond(r, result)
+	return (&resourcePages{panel: p}).answerAlone(r, action, slug+"|"+action.Schema.Name, files.PageActionTarget(slug, r.PathValue("action")), true)
 }
 
 func (c *customPage) handle(p *panel, r *web.Request) *web.Response {

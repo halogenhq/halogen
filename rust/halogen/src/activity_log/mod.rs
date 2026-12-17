@@ -86,28 +86,16 @@ use std::sync::Arc;
 
 use laravel::time::ZonedDateTimeArithmetic;
 
+pub(crate) use self::page::ActivityReach;
 pub use self::page::ActivityUrl;
-pub use self::store::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text};
+pub(crate) use self::store::key_text;
+pub use self::store::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity};
 use crate::resource::BoxAbility;
 
 pub(crate) const BATCH: &str = "halogen.activity.batch";
 
 // The event of a page's save, whose entry holds the page's slug as its resource and no record.
 pub(crate) const PAGE_SAVED: &str = "page_saved";
-
-/// What a viewer may reach of the record of an entry of the activity log.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ActivityReach {
-    /// The policy's `view` lets the viewer see the record.
-    Viewable {
-        /// The record's route key, which its View page's URL holds, or none when it has no View page.
-        route_key: Option<String>,
-    },
-    /// The record exists, and the viewer may not see it, or it is outside their scope.
-    Hidden,
-    /// No record has the key any more, so that the entry links nowhere.
-    Gone,
-}
 
 pub(crate) struct ActivityLog<U> {
     pub(crate) store: Arc<dyn store::UserActivity<U>>,

@@ -712,7 +712,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	}
 	filled, err := validate.Fill(r, values, pg.inputs, operation, input, stored)
 	if _, ok := validate.PrecognitionOf(r); ok {
-		return prepared(r, "", pg.inputs, pg.stepHooks, operation, err)
+		return prepared(r, values, pg.inputs, pg.stepHooks, operation, err)
 	}
 	if err != nil {
 		return web.Fail(err)

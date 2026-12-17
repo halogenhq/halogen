@@ -177,9 +177,9 @@ The global search's hooks build a query or read the record already loaded, so th
 
 Both clients read orders without their notes, and only the [MCP client](../integrations/mcp-server.md) may run the shipping action. The [HTTP API](../integrations/http-api.md) exposes nothing until a resource says so.
 
-## Capability traits and generated helpers
+## Identity and generated helpers
 
-`Resource<U>` hands the panel the resource's identity, navigation, schema, reads, authorization and actions. Its optional capabilities, writes, imports, exports, search, tenancy, activity and discussions, return `None` where the resource lacks them.
+The macro implements `Resource<U>`, whose `identity()` gives the resource's slug, labels, model and place in the panel. The [server API](../reference/server-api.md#the-crate-root) lists what an identity answers.
 
 The macro generates [typed links](linking.md): `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. A configured resource adds `with_configuration`, `configured_url` and `configured_url_in::<P>`. An application's own queries start from `scoped_query`.
 

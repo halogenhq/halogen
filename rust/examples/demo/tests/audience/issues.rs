@@ -11,10 +11,11 @@ use app::models::{
     StoryBlock, Subscriber, SubscriberStatus, User,
 };
 use halogen::form::{Form, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Resource, Status};
+use halogen::{Notification, Status};
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};

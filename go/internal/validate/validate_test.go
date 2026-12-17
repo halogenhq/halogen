@@ -70,9 +70,20 @@ func run(body string) *web.Request {
 	return r.WithContext(auth.WithUser(r.Context(), &editor{}))
 }
 
+// The fields of a modal's body.
+func sent(t *testing.T, body string) map[string]jsontext.Value {
+	t.Helper()
+	values, err := validate.Members(jsontext.Value(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return values
+}
+
 func TestAModalPassesOnWhatTheUserMayWriteAlone(t *testing.T) {
 	body := `{"title":" Rust ","fee":500,"desk":"Opinion","tags":["go","rust"],"reviewed":false,"reviewer":"Ana","secret":"forged"}`
-	input, err := validate.Input[pitch](run(body), "", pitches(t))
+	input, err := validate.Input[pitch](run("").Context(), sent(t, body), pitches(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +94,9 @@ func TestAModalPassesOnWhatTheUserMayWriteAlone(t *testing.T) {
 	}
 }
 
-func TestABulkRunsModalIsValidatedAsItsInputWithTheErrorsUnderItsFields(t *testing.T) {
+func TestAModalFailsUnderTheFieldsThatItRequires(t *testing.T) {
 	inputs := pitches(t)
-	_, err := validate.Input[pitch](run(`{"keys":["1"],"input":{"title":"","reviewed":true}}`), "input", inputs)
+	_, err := validate.Input[pitch](run("").Context(), sent(t, `{"title":"","reviewed":true}`), inputs)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok {
 		t.Fatalf("an invalid modal answers %v", err)
@@ -98,12 +109,12 @@ func TestABulkRunsModalIsValidatedAsItsInputWithTheErrorsUnderItsFields(t *testi
 		t.Errorf("the errors are under %v, not the title and the reviewer", fields)
 	}
 
-	input, err := validate.Input[pitch](run(`{"keys":["1"],"input":{"title":"Rust","tags":["go"],"reviewed":true,"reviewer":"Ana","fee":5}}`), "input", inputs)
+	input, err := validate.Input[pitch](run("").Context(), sent(t, `{"title":"Rust","tags":["go"],"reviewed":true,"reviewer":"Ana","fee":5}`), inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if input.Tags != "go" || input.Reviewer == nil || *input.Reviewer != "Ana" || input.Fee != nil {
-		t.Errorf("the bulk modal passes on %+v", input)
+		t.Errorf("the modal passes on %+v", input)
 	}
 }
 
@@ -155,7 +166,11 @@ func TestANumberKeepsEveryDigitAndEachTextOfAListIsCleaned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := validate.Input[invoice](run(`{"cents":9007199254740993,"codes":[" vat ","eu"]}`), "", bound.Inputs)
+	values, err := validate.Values(run(`{"cents":9007199254740993,"codes":[" vat ","eu"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := validate.Input[invoice](run("").Context(), values, bound.Inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,21 +206,18 @@ func TestAModalsRelationshipSelectKeepsToTheRecordsThatItsContextLetsTheUserReac
 	if err != nil {
 		t.Fatal(err)
 	}
-	scoped := func(body string) *web.Request {
-		r := run(body)
-		return r.WithContext(validate.WithChosen(r.Context(), func(_ context.Context, field bind.Input) (validation.Rule, error) {
-			if field.Related == nil {
-				return field.Exists, nil
-			}
-			return reachable("3"), nil
-		}))
-	}
+	scoped := validate.WithChosen(run("").Context(), func(_ context.Context, field bind.Input) (validation.Rule, error) {
+		if field.Related == nil {
+			return field.Exists, nil
+		}
+		return reachable("3"), nil
+	})
 
-	_, err = validate.Input[handover](scoped(`{"writer_id":9}`), "", bound.Inputs)
+	_, err = validate.Input[handover](scoped, sent(t, `{"writer_id":9}`), bound.Inputs)
 	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields) != 1 || invalid.Fields[0].Field != "writer_id" {
 		t.Fatalf("a writer out of the user's reach answers %v", err)
 	}
-	input, err := validate.Input[handover](scoped(`{"writer_id":3}`), "", bound.Inputs)
+	input, err := validate.Input[handover](scoped, sent(t, `{"writer_id":3}`), bound.Inputs)
 	if err != nil || input.WriterID != 3 {
 		t.Fatalf("a writer within the user's reach passes on %+v, %v", input, err)
 	}

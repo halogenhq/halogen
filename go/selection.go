@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"encoding"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"reflect"
@@ -15,24 +16,26 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (pg *resourcePages) withSelection(r *web.Request, action *bind.Action, input any) (any, error) {
-	if action.Selection == nil {
+func (pg *resourcePages) withSelection(ctx context.Context, run actionRun, input any) (any, error) {
+	if run.action.Selection == nil {
 		return input, nil
 	}
 	// A page's action runs through pages of no resource.
 	if pg.resource == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	return pg.resource.selectedInput(r, *action.Selection, input)
+	return pg.resource.selectedInput(ctx, *run.action.Selection, run.values, input)
 }
 
-func (r *resource) selectedInput(req *web.Request, field bind.Field, input any) (any, error) {
-	body, err := req.Bind[map[string]any]()
-	if err != nil {
-		return nil, err
+func (r *resource) selectedInput(ctx context.Context, field bind.Field, values map[string]jsontext.Value, input any) (any, error) {
+	var held any
+	if encoded := values[field.Column]; len(encoded) > 0 {
+		if err := json.Unmarshal(encoded, &held); err != nil {
+			return nil, err
+		}
 	}
-	sent, ok := body[field.Column].([]any)
-	if body[field.Column] != nil && (!ok || int64(len(sent)) > r.list.Schema.MaxSelectableRecords) {
+	sent, ok := held.([]any)
+	if held != nil && (!ok || int64(len(sent)) > r.list.Schema.MaxSelectableRecords) {
 		return nil, web.Errorf(http.StatusUnprocessableEntity, "Invalid selection")
 	}
 	keys := make([]any, 0, len(sent))
@@ -47,7 +50,7 @@ func (r *resource) selectedInput(req *web.Request, field bind.Field, input any) 
 		if err != nil {
 			return nil, err
 		}
-		records, err := r.scoped(req).WhereIn(r.routeKey, keys).Get(req)
+		records, err := r.scoped(ctx).WhereIn(r.routeKey, keys).Get(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -115,21 +118,8 @@ func (r *resource) selection(ctx context.Context, keys []string) (map[string]any
 	return selected, nil
 }
 
-func (pg *resourcePages) runCollection(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) *web.Response {
-	outcomes, result, err := pg.collect(r, trace, action, keys, versions, input)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if result != nil {
-		return pg.panel.respond(r, result)
-	}
-	if err := pg.bulkToast(r, action, outcomes); err != nil {
-		return web.Fail(err)
-	}
-	return web.Back()
-}
-
-func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) ([]schema.RecordOutcome, *bind.Result, error) {
+func (pg *resourcePages) collect(r *web.Request, trace trace, run actionRun, keys []string) ([]schema.RecordOutcome, *bind.Result, error) {
+	action := run.action
 	selected, err := pg.resource.selection(r, keys)
 	if err != nil {
 		return nil, nil, err
@@ -171,7 +161,7 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Actio
 				if !ok {
 					continue
 				}
-				if sent, ok := versions[key]; ok && requiresVersion(action) {
+				if sent, ok := run.versions[key]; ok && requiresVersion(action) {
 					current, err := pg.resource.recordVersion(tx, record)
 					if err != nil {
 						return err
@@ -189,13 +179,12 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Actio
 			}
 			return trace.write(tx, func(w *web.Request) error {
 				var err error
-				result, err = action.HandleCollection(w, records, input)
+				result, err = action.HandleCollection(w, records, run.input)
 				if err != nil {
 					return err
 				}
-				batch, _ := w.Value(batchKey{}).(string)
 				for i, record := range records {
-					if err := snapshots[i].dispatch(w, record, pg.resource.Labels().Slug, keys[ran[i]], action.Schema.Name, batch); err != nil {
+					if err := snapshots[i].dispatch(w, record, pg.resource.Labels().Slug, keys[ran[i]], action.Schema.Name, run.batch); err != nil {
 						return err
 					}
 				}

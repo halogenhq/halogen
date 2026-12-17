@@ -166,7 +166,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
     let declared = quote! {
         pub struct #resource {
-            parts: ::halogen::store::StoreParts<#resource>,
+            parts: ::halogen::macro_support::StoreParts<#resource>,
         }
 
         impl ::core::default::Default for #resource {
@@ -186,7 +186,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             /// serve, and a table that sorts, searches or filters as the store doesn't.
             #constructor {
                 Self {
-                    parts: ::halogen::store::StoreParts::with(::halogen::store::StoreDeclaration {
+                    parts: ::halogen::macro_support::StoreParts::with(::halogen::macro_support::StoreDeclaration {
                         name: #name,
                         form: #form,
                         table: #table,
@@ -210,7 +210,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                         activity_log: #activity_log,
                         requires_tenant_subscription: #requires_tenant_subscription,
                         cluster: #cluster,
-                        pages: ::halogen::store::StorePages {
+                        pages: ::halogen::macro_support::StorePages {
                             create: #create_page,
                             edit: #edit_page,
                             view: #view_page,
@@ -221,7 +221,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                         api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
                             <Self as ::halogen::StoreHooks>::api(),
                         ),
-                    }, ::halogen::store::StoreAdditions {
+                    }, ::halogen::macro_support::StoreAdditions {
                         index_header_actions: #index_header_actions,
                         create_header_actions: #create_header_actions,
                         record_sub_navigation: #record_sub_navigation,
@@ -235,7 +235,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             /// The URL of one of the resource's pages in the panel `Admin`, as in
             /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
             pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
-                ::halogen::store::url::<Self, ::halogen::Admin>(page)
+                ::halogen::macro_support::store_url::<Self, ::halogen::Admin>(page)
             }
 
             /// The URL of one of the resource's pages in the panel `W`, as in
@@ -243,7 +243,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             pub fn url_in<W: ::halogen::PanelId>(
                 page: ::halogen::ResourcePage<'_, str>,
             ) -> ::laravel::Result<::std::string::String> {
-                ::halogen::store::url::<Self, W>(page)
+                ::halogen::macro_support::store_url::<Self, W>(page)
             }
 
             #urls
@@ -279,21 +279,21 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             }
 
             fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
-                ::halogen::store::page_url::<Self>(page)
+                ::halogen::macro_support::store_page_url::<Self>(page)
             }
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                ::halogen::store::delete_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+                ::halogen::macro_support::delete_store_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
         }
 
-        impl ::halogen::store::StoreResource for #resource {
+        impl ::halogen::macro_support::StoreResource for #resource {
             type Store = #store;
 
             const SIMPLE: bool = #simple;
 
-            fn hooks() -> ::halogen::store::WrittenHooks<Self> {
-                ::halogen::store::WrittenHooks {
+            fn hooks() -> ::halogen::macro_support::WrittenHooks<Self> {
+                ::halogen::macro_support::WrittenHooks {
                     #(#hooks)*
                     ..::core::default::Default::default()
                 }
@@ -303,7 +303,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 #labels
             }
 
-            fn parts(&self) -> &::halogen::store::StoreParts<Self> {
+            fn parts(&self) -> &::halogen::macro_support::StoreParts<Self> {
                 &self.parts
             }
 
@@ -449,13 +449,13 @@ fn registration(args: &StoreArgs, cluster: &TokenStream) -> Registration {
                 configuration: &#configuration,
                 page: ::halogen::ResourcePage<'_, str>,
             ) -> ::laravel::Result<::std::string::String> {
-                ::halogen::store::url_at::<Self, W>(page, &#linked_labels.slug)
+                ::halogen::macro_support::url_at::<Self, W>(page, &#linked_labels.slug)
             }
         },
-        registration: quote!(::core::option::Option::Some(::halogen::store::StoreRegistration::new(
+        registration: quote!(::core::option::Option::Some(::halogen::macro_support::StoreRegistration::new(
             &configuration,
             #built_labels,
-            <Self as ::halogen::store::StoreResource>::labels().slug,
+            <Self as ::halogen::macro_support::StoreResource>::labels().slug,
         ))),
     }
 }
@@ -512,7 +512,7 @@ fn labels(args: &StoreArgs, cluster: Option<&syn::Path>) -> TokenStream {
         navigation_label: &args.navigation_label,
         slug: Some(&args.slug),
     };
-    let base = quote!(::halogen::store::row_labels::<ResourceModel>());
+    let base = quote!(::halogen::macro_support::row_labels::<ResourceModel>());
     crate::resource::labels::labels(base, names, cluster)
 }
 

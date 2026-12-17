@@ -3,6 +3,7 @@
 
 use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 use halogen::form::{Form, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{Table, TextColumn};
 use halogen::{Badge, NestedResource, Resource, ResourceConfiguration};
 
@@ -104,9 +105,9 @@ fn each_kind_of_resource_declares_itself() {
     nested_under::<AuthorPostResource>();
 
     let searched = SearchedPostResource::new();
-    let search = Resource::<User>::global_search(&searched).expect("the resource is globally searchable");
+    let search = ResourceCapabilities::<User>::global_search(&searched).expect("the resource is globally searchable");
     assert_eq!(search.global_search_sort(), Some(2));
-    assert!(Resource::<User>::global_search(&TagResource::new()).is_none());
+    assert!(ResourceCapabilities::<User>::global_search(&TagResource::new()).is_none());
 
     let tags = TagResource::new();
     assert!(tags.identity().is_simple());

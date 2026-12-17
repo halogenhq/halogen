@@ -50,7 +50,7 @@ pub trait ExportJobs {
 
 /// An export on its way through a queue batch, which its jobs and its callback carry:
 /// `#[halogen::resource]` dispatches it through
-/// [`ResourceExports::queue_export`](crate::ResourceExports::queue_export).
+/// [`ResourceExports::queue_export`](crate::resource::ResourceExports::queue_export).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QueuedExport {
     id: String,
@@ -108,7 +108,7 @@ impl QueuedExport {
     /// panel and the tenant of the request that asked for it, reaches its resource, or its relation
     /// manager bound to the owner again, and freezes its records and dispatches its batch there.
     ///
-    /// [`ResourceExports::queue_export`]: crate::ResourceExports::queue_export
+    /// [`ResourceExports::queue_export`]: crate::resource::ResourceExports::queue_export
     pub async fn plan<U: PanelUser>(self, user: &U) -> laravel::Result<()> {
         let panel = self.workplace.authorize(user).await?;
         let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
@@ -127,7 +127,7 @@ impl QueuedExport {
 
     /// What the user asked of the export: the list's query, whose search, filters, tab and sort
     /// select the records, and the selection's keys, if any.
-    pub fn request(&self) -> &ExportRequest {
+    pub(crate) fn request(&self) -> &ExportRequest {
         &self.request
     }
 

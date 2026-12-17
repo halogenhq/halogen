@@ -63,9 +63,7 @@ pub(super) async fn selected_up_to<U: PanelUser>(
     (selection, max): (&Selection, u64),
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
-    let keys = selection
-        .resolve_up_to(resource, user, TableQuery::parse(query), max)
-        .await?;
+    let keys = selection.resolve(resource, user, TableQuery::parse(query), max).await?;
     if keys.is_none() {
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
             .status(Status::Danger)

@@ -12,10 +12,9 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, LensSpec,
-    ModelQuery, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions,
-    Reordering, ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
-    ViewedRecords, lens_path,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, LensSpec, ModelQuery,
+    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
+    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -44,10 +43,17 @@ use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
 
-/// A model managed by a panel, which `#[halogen::resource]` implements, or the records of a
-/// [`RecordStore`](crate::store::RecordStore), for which `#[halogen::resource(store = ..)]` declares a
-/// [`StoreResource`](crate::store::StoreResource) that implements it: the capabilities that the
-/// resource has, each an erased object of its own.
+/// A resource of a panel: what `#[halogen::resource]` declares over a model or over the records of a
+/// [`RecordStore`](crate::store::RecordStore). [`Panel::resource`](crate::Panel::resource) registers one, and
+/// [`AnyPanel::resources`](crate::AnyPanel::resources) gives the identity of each.
+///
+/// The macros implement it. What a hand-written implementation would need isn't part of Halogen's API.
+pub trait Resource<U>: ResourceCapabilities<U> {
+    /// Who the resource is and how it is built: its slug, labels, model and place in the panel.
+    fn identity(&self) -> &dyn ResourceIdentity<U>;
+}
+
+/// What the panel reads, writes and draws of a resource, each an erased object of its own.
 ///
 /// Every capability that reads or writes records checks the policy: `view_any` for
 /// [`ResourceReads::index`] and [`ResourceReads::matching_keys`], `view_any` and the optional
@@ -74,11 +80,9 @@ use crate::widgets::WidgetConfiguration;
 /// their access keeps out.
 ///
 /// A relation manager bound to its owner record is a resource of the related records too (see
-/// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
+/// [`BoundRelation`](crate::resource::engine::managers::BoundRelation)): its reads keep to the owner's related
 /// records, and its policy checks are the related resource's.
-pub trait Resource<U>: Send + Sync {
-    /// Who the resource is and how it is built: its slug, labels, model and place in the panel.
-    fn identity(&self) -> &dyn ResourceIdentity<U>;
+pub trait ResourceCapabilities<U>: Send + Sync {
     /// Its item in the sidebar and the headings of its pages.
     fn navigation(&self) -> &dyn ResourceNavigation<U>;
     /// Its schema, its form and the actions and widgets of its pages.
@@ -157,22 +161,17 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The resource's URL segment, as in `/admin/blog-posts`.
     fn slug(&self) -> &str;
 
-    /// The lens that the resource shows in place of its list (see [`Resource::lens`]), if any.
-    fn lens(&self) -> Option<&LensSpec> {
-        None
-    }
-
     /// The path of the list under the panel: the [`slug`](Self::slug), or
     /// `{slug}/lenses/{name}` for a lens, which what the list asks for goes under.
     fn list_path(&self) -> Cow<'_, str> {
-        match self.lens() {
-            Some(lens) => Cow::Owned(lens_path(self.slug(), lens.name())),
-            None => Cow::Borrowed(self.slug()),
-        }
+        Cow::Borrowed(self.slug())
     }
 
-    /// The names the resource shows for its model.
-    fn labels(&self) -> &Labels;
+    /// The name of one record, as in "blog post", in the request's locale.
+    fn model_label(&self) -> String;
+
+    /// The name of many records, as in "blog posts", in the request's locale.
+    fn plural_model_label(&self) -> String;
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
@@ -182,43 +181,6 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
 
     /// The attribute that titles a record, the resource's `record_title_attribute`, if it has one.
     fn record_title_attribute(&self) -> Option<&'static str>;
-
-    /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
-    /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
-    fn problems(&self) -> &[String];
-
-    /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
-    /// how the resource pages, projects and authorizes. None for a relation manager's records, which
-    /// their own resource covers.
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
-
-    /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
-    /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
-    /// and a filter's by its relation.
-    fn relationships(&self) -> Vec<(&'static str, TypeId)>;
-
-    /// The relations of the infolist's relationship entries, by name, with their related models'
-    /// `TypeId`s, through whose resources the View page loads them.
-    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
-        Vec::new()
-    }
-
-    /// The model's `#[belongs_to]` relations, by name, each with its foreign key's column, which says
-    /// whom the relation relates.
-    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
-        Vec::new()
-    }
-
-    /// The table's columns that link their related record, by name, with their related models'
-    /// `TypeId`s, through whose resources the list links them.
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
-        Vec::new()
-    }
-
-    /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
-    /// text, as a relationship select holds it. None when no record of the scope has it, or the key
-    /// isn't one of the model's.
-    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
 
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`
     /// hook gives it, which the pages' records carry under
@@ -238,19 +200,6 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
             "the resource gives no key of the records of `{}`",
             record.resource()
         )))
-    }
-
-    /// Runs `write` in one database transaction on the model's connection, whose own transactions
-    /// inside it, such as an [`update`](ResourceWrites::update)'s, become savepoints: an error that
-    /// `write` returns rolls it all back, and one that a write inside it returns rolls back that
-    /// write alone.
-    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
-
-    /// Whether [`transaction`](Self::transaction) rolls back what `write` did on an error, as a
-    /// database transaction does: a store-backed resource's runs the write as it is, so an
-    /// [`atomic`](crate::ActionDefinition::atomic) bulk run can't promise every record or none.
-    fn has_transactions(&self) -> bool {
-        true
     }
 
     /// The model of a nested resource's parent records, or none for a resource that isn't nested.
@@ -282,6 +231,14 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
 
 /// A resource's item in the sidebar and the headings of its pages.
 pub trait ResourceNavigation<U>: Send + Sync + Sealed {
+    /// The slug that the resource declares, which the path of a nested resource ends with.
+    fn declared_slug(&self) -> &str;
+
+    /// The lens that the resource shows in place of its list (see [`ResourceCapabilities::lens`]), if any.
+    fn lens(&self) -> Option<&LensSpec> {
+        None
+    }
+
     /// The label of the resource's sidebar item.
     fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
@@ -339,6 +296,38 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
 
 /// A resource's schema, its form, and the actions and widgets of its pages.
 pub trait ResourceSchema<U>: Send + Sync + Sealed {
+    /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
+    /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
+    fn problems(&self) -> &[String];
+
+    /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
+    /// how the resource pages, projects and authorizes. None for a relation manager's records, which
+    /// their own resource covers.
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
+
+    /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
+    /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
+    /// and a filter's by its relation.
+    fn relationships(&self) -> Vec<(&'static str, TypeId)>;
+
+    /// The relations of the infolist's relationship entries, by name, with their related models'
+    /// `TypeId`s, through whose resources the View page loads them.
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
+    /// The model's `#[belongs_to]` relations, by name, each with its foreign key's column, which says
+    /// whom the relation relates.
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
+    /// The table's columns that link their related record, by name, with their related models'
+    /// `TypeId`s, through whose resources the list links them.
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
@@ -568,6 +557,11 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
 
 /// A resource's reads of its records, and of the options that it offers to relationships.
 pub trait ResourceReads<U>: Send + Sync + Sealed {
+    /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
+    /// text, as a relationship select holds it. None when no record of the scope has it, or the key
+    /// isn't one of the model's.
+    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
+
     /// The page of the records that the query's search, filters and tab match, in its sort, within
     /// what `narrowing` keeps of them, which only a table widget narrows, for `user` or a guest, to
     /// whom no record offers an action.
@@ -900,13 +894,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
     /// one but a simple resource, which creates in its list's modal, a registration whose
     /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
-    /// resource whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
+    /// resource whose store doesn't create (see [`StorePages`](crate::store::resource::StorePages)).
     fn has_create_page(&self) -> bool {
         true
     }
 
     /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
-    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::StorePages)).
+    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::resource::StorePages)).
     /// The HTTP API and the MCP server read a record without it, as the policy lets them.
     fn has_view_page(&self) -> bool {
         true
@@ -1010,6 +1004,19 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
 
 /// The runs of a resource's actions.
 pub trait ResourceActions<U>: Send + Sync + Sealed {
+    /// Runs `write` in one database transaction on the model's connection, whose own transactions
+    /// inside it, such as an [`update`](ResourceWrites::update)'s, become savepoints: an error that
+    /// `write` returns rolls it all back, and one that a write inside it returns rolls back that
+    /// write alone.
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
+
+    /// Whether [`transaction`](Self::transaction) rolls back what `write` did on an error, as a
+    /// database transaction does: a store-backed resource's runs the write as it is, so an
+    /// [`atomic`](crate::ActionDefinition::atomic) bulk run can't promise every record or none.
+    fn has_transactions(&self) -> bool {
+        true
+    }
+
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
