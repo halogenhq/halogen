@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 - A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
+- Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
 
 ### Changed
 
