@@ -162,7 +162,7 @@ func (Archives[U]) Delete(ctx context.Context, key string, _ *U) error {
 		return web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if archive.IsNewest {
-		return web.Errorf(http.StatusConflict, "%s", catalog.Message(ctx, textNewest))
+		return web.Errorf(http.StatusConflict, "%s", Catalog.Message(ctx, textNewest))
 	}
 	if err := archive.delete(ctx); err != nil {
 		return err

@@ -79,5 +79,5 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, for the users who see
 // the backups.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.Catalog(catalog).Resources(backupsResource[U](p.queue).Placement(&p.placement))
+	panel.Catalog(Catalog).Resources(backupsResource[U](p.queue).Placement(&p.placement))
 }

@@ -32,8 +32,8 @@ func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) 
 	// A failure of "Back up now" is told by its event first, just before the job ends.
 	told := ran && run.State == RunStateFailed && !failed.FailedAt.After(run.At)
 	if failed.Failure != "" && !told {
-		cards = append(cards, widgets.NewStat(catalog.Message(ctx, textScheduledRun), catalog.Message(ctx, textRunFailed)).
-			Description(catalog.MessageWith(ctx, textScheduledFailure, map[string]string{"error": failed.Failure})).
+		cards = append(cards, widgets.NewStat(Catalog.Message(ctx, textScheduledRun), Catalog.Message(ctx, textRunFailed)).
+			Description(Catalog.MessageWith(ctx, textScheduledFailure, map[string]string{"error": failed.Failure})).
 			DescriptionValue("failed", widgets.Since(failed.FailedAt)).
 			Icon(schema.IconCircleX).
 			Color(schema.ColorDanger))
@@ -54,12 +54,12 @@ func runCard(ctx context.Context, run Run) *widgets.Stat {
 	case RunStateSkipped:
 		value, icon, color = textRunSkipped, schema.IconCircleMinus, schema.ColorWarning
 	}
-	description := catalog.MessageWith(ctx, textRunStartedBy, map[string]string{"name": run.By})
+	description := Catalog.MessageWith(ctx, textRunStartedBy, map[string]string{"name": run.By})
 	if run.State == RunStateFailed {
-		description = catalog.MessageWith(ctx, textRunFailedFor, map[string]string{"name": run.By, "error": run.Error})
+		description = Catalog.MessageWith(ctx, textRunFailedFor, map[string]string{"name": run.By, "error": run.Error})
 	}
 
-	return widgets.NewStat(catalog.Message(ctx, textBackUpNow), catalog.Message(ctx, value)).
+	return widgets.NewStat(Catalog.Message(ctx, textBackUpNow), Catalog.Message(ctx, value)).
 		Description(description).
 		DescriptionValue("at", widgets.Since(run.At)).
 		Icon(icon).
@@ -86,8 +86,8 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState(catalog.Label(textNoDestination)).
-			Description(catalog.Label(textNoDestinationDescription)).
+		widgets.NewEmptyState(Catalog.Label(textNoDestination)).
+			Description(Catalog.Label(textNoDestinationDescription)).
 			Icon(schema.IconDatabaseBackup),
 	), nil
 }
@@ -102,7 +102,7 @@ func destinationCard(ctx context.Context, status spatie.Status, last outcome) *w
 		lines = append(lines, problem(ctx, status, failure))
 	}
 	if last.Failure != "" {
-		lines = append(lines, catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": last.Failure}))
+		lines = append(lines, Catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": last.Failure}))
 		values["failed"] = widgets.Since(last.FailedAt)
 	}
 	healthy := status.Healthy() && last.Failure == ""
@@ -111,18 +111,18 @@ func destinationCard(ctx context.Context, status spatie.Status, last outcome) *w
 		for _, backup := range status.Backups {
 			size += backup.Size
 		}
-		lines = append(lines, catalog.Message(ctx, textUsage))
+		lines = append(lines, Catalog.Message(ctx, textUsage))
 		values["newest"], values["size"] = widgets.Since(status.Backups[0].Date), widgets.Bytes(size)
 	}
-	label := catalog.MessageWith(ctx, textDestination, map[string]string{"backup": status.Name, "disk": status.Disk})
+	label := Catalog.MessageWith(ctx, textDestination, map[string]string{"backup": status.Name, "disk": status.Disk})
 	var card *widgets.Stat
 	switch {
 	case !status.Reachable:
-		card = widgets.NewStat(label, catalog.Message(ctx, textUnreachable)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+		card = widgets.NewStat(label, Catalog.Message(ctx, textUnreachable)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
 	case !healthy:
-		card = widgets.NewStat(label, catalog.Message(ctx, textUnhealthy)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+		card = widgets.NewStat(label, Catalog.Message(ctx, textUnhealthy)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
 	default:
-		card = widgets.NewStat(label, catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
+		card = widgets.NewStat(label, Catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
 	}
 	if len(lines) == 0 {
 		return card
@@ -146,13 +146,13 @@ var (
 func problem(ctx context.Context, status spatie.Status, failure spatie.Failure) string {
 	switch {
 	case failure.Check == "IsReachable":
-		return catalog.MessageWith(ctx, textCantRead, map[string]string{"error": failure.Message})
+		return Catalog.MessageWith(ctx, textCantRead, map[string]string{"error": failure.Message})
 	case failure.Check == maximumAge && len(status.Backups) == 0:
-		return catalog.Message(ctx, textNoArchive)
+		return Catalog.Message(ctx, textNoArchive)
 	case failure.Check == maximumAge:
-		return catalog.Message(ctx, textTooOld)
+		return Catalog.Message(ctx, textTooOld)
 	case failure.Check == maximumStorage:
-		return catalog.Message(ctx, textTooLarge)
+		return Catalog.Message(ctx, textTooLarge)
 	default:
 		return failure.Message
 	}

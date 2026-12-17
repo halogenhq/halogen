@@ -22,11 +22,11 @@ type BackUpNow[U User] struct{ queue string }
 
 // Definition labels the action.
 func (BackUpNow[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(catalog.Label(textBackUpNow)).
+	return d.Label(Catalog.Label(textBackUpNow)).
 		Icon(schema.IconDatabaseBackup).
 		RateLimit(rate.PerHour(5)).
 		RequiresConfirmation().
-		ModalDescription(catalog.Label(textBackUpNowDescription))
+		ModalDescription(Catalog.Label(textBackUpNowDescription))
 }
 
 // Authorize lets the users who change the backups make one.
@@ -39,7 +39,7 @@ func (a BackUpNow[U]) Handle(ctx context.Context, user *U, _ struct{}) (*action.
 		return nil, err
 	}
 	if ran && run.IsOn() {
-		busy := halogen.NewNotification(catalog.Message(ctx, textBackUpNowBusy)).Status(schema.StatusWarning)
+		busy := halogen.NewNotification(Catalog.Message(ctx, textBackUpNowBusy)).Status(schema.StatusWarning)
 
 		return action.Notify(busy), nil
 	}
@@ -59,7 +59,7 @@ func (a BackUpNow[U]) Handle(ctx context.Context, user *U, _ struct{}) (*action.
 		return nil, errors.Join(err, keepRun(ctx, by, RunStateFailed, err.Error()))
 	}
 
-	return action.Success(catalog.Message(ctx, textBackUpNowQueued)), nil
+	return action.Success(Catalog.Message(ctx, textBackUpNowQueued)), nil
 }
 
 // DownloadArchive streams an archive from its disk, once the user has
@@ -68,7 +68,7 @@ type DownloadArchive[U User] struct{}
 
 // Definition labels the action.
 func (DownloadArchive[U]) Definition(d *action.Definition[Archive, struct{}]) *action.Definition[Archive, struct{}] {
-	return d.Label(catalog.Label(textDownload)).Icon(schema.IconDownload).Downloads().RequiresPasswordConfirmation()
+	return d.Label(Catalog.Label(textDownload)).Icon(schema.IconDownload).Downloads().RequiresPasswordConfirmation()
 }
 
 // Authorize lets the users who may have the whole database download it.
@@ -95,9 +95,9 @@ func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
 	return halogen.NewStoreResource(Archives[U]{}, func(a *Archive) *string { return &a.ID }).
 		Slug("backups").
 		Policy(policy[U]()).
-		ModelLabel(catalog.Label(textArchive)).
-		PluralModelLabel(catalog.Label(textArchives)).
-		NavigationLabel(catalog.Label(textBackups)).
+		ModelLabel(Catalog.Label(textArchive)).
+		PluralModelLabel(Catalog.Label(textArchives)).
+		NavigationLabel(Catalog.Label(textBackups)).
 		NavigationIcon(schema.IconDatabaseBackup).
 		NavigationBadgeFunc(func(ctx context.Context, _ *U) (*schema.NavigationBadge, error) {
 			count, err := unhealthy(ctx)
@@ -113,16 +113,16 @@ func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
 		WithoutViewPage().
 		Table(func(a *Archive) *table.Table {
 			return table.New(
-				table.NewTextColumn(&a.Name).Label(catalog.Label(textArchiveColumn)).Searchable().Sortable(),
-				table.NewTextColumn(&a.Disk).Label(catalog.Label(textDiskColumn)).Badge().Searchable().Sortable(),
-				table.NewTextColumn(&a.Size).Label(catalog.Label(textSizeColumn)).
-					DivideBy(1<<20).Numeric(2).Suffix(catalog.Label(textMegabytes)).Sortable(),
-				table.NewTextColumn(&a.MadeAt).Label(catalog.Label(textMadeColumn)).Since().DateTimeTooltip().Sortable(),
+				table.NewTextColumn(&a.Name).Label(Catalog.Label(textArchiveColumn)).Searchable().Sortable(),
+				table.NewTextColumn(&a.Disk).Label(Catalog.Label(textDiskColumn)).Badge().Searchable().Sortable(),
+				table.NewTextColumn(&a.Size).Label(Catalog.Label(textSizeColumn)).
+					DivideBy(1<<20).Numeric(2).Suffix(Catalog.Label(textMegabytes)).Sortable(),
+				table.NewTextColumn(&a.MadeAt).Label(Catalog.Label(textMadeColumn)).Since().DateTimeTooltip().Sortable(),
 			).
 				DefaultSort(&a.MadeAt, table.SortDirectionDesc).
 				Poll(10*time.Second).
-				EmptyStateHeading(catalog.Label(textEmptyHeading)).
-				EmptyStateDescription(catalog.Label(textEmptyDescription)).
+				EmptyStateHeading(Catalog.Label(textEmptyHeading)).
+				EmptyStateDescription(Catalog.Label(textEmptyDescription)).
 				EmptyStateIcon(schema.IconDatabaseBackup).
 				Paginated(25, 50, 100)
 		}).

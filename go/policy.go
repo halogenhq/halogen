@@ -44,7 +44,7 @@ func Download[U User]() auth.Ability[U] {
 func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
-			return auth.Deny(catalog.Message(ctx, denial))
+			return auth.Deny(Catalog.Message(ctx, denial))
 		}
 
 		return nil
@@ -59,7 +59,7 @@ func policy[U User]() halogen.Policy[Archive, U] {
 		View:    func(*Archive) auth.Ability[U] { return View[U]() },
 		Delete: func(archive *Archive) auth.Ability[U] {
 			if archive.IsNewest {
-				return func(ctx context.Context, _ *U) error { return auth.Deny(catalog.Message(ctx, textNewest)) }
+				return func(ctx context.Context, _ *U) error { return auth.Deny(Catalog.Message(ctx, textNewest)) }
 			}
 
 			return Manage[U]()

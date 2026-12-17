@@ -28,12 +28,13 @@ In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/
 
 ## Where the editions differ
 
-laravel-backup's Go port keeps two things to itself that the crate gives, so the Go edition does them on Laravel's side:
+laravel-backup's Go port keeps two things to itself that the crate gives, so the Go edition does them on Laravel's side. A Rust application can't translate the plugin yet:
 
 | | Rust | Go |
 |---|---|---|
 | The disk of a download and a delete | The one that laravel-backup reads | Laravel's disk of the name, so a disk that a custom `ResolveDisk` makes is listed but not reached ([spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3)) |
 | Back up now's lock | laravel-backup's own, through its `isolated` option | The lock that the port's `backup:run --isolated` takes, by its name, since the port's `Run` takes none ([spatie/laravel-backup-go#2](https://github.com/spatie/laravel-backup-go/issues/2)) |
+| Another language than English | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
 
 ## What it leaves out
 

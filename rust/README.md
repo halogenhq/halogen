@@ -68,6 +68,10 @@ laravel-backup's [documentation](https://spatie.be/docs/laravel-backup-rust) has
 
 The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
 
+## Languages
+
+The plugin speaks English, from `lang/en.json`. An application can't give it another language yet, which waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293).
+
 ## Schedule the backups
 
 ```rust

@@ -11,4 +11,4 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 - Downloads streamed from the disk, behind an ability of their own and the user's password.
 - Deleting an archive, but for the newest of its destination.
 - The number of unhealthy destinations in the sidebar.
-- Every word from one catalog, `lang/en.json`, the same in both editions.
+- Every word from one catalog, `lang/en.json`, the same in both editions, which a Go application translates with `CatalogTranslations`.

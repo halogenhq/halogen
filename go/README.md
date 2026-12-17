@@ -55,6 +55,17 @@ The page downloads and deletes an archive through Laravel's disk of the destinat
 
 The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
 
+## Languages
+
+The plugin speaks English, from `lang/en.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-backup/<locale>.json`, with the same keys:
+
+```go
+//go:embed lang/vendor/halogen-backup/vi.json
+var backupVi []byte
+
+panel.CatalogTranslations(backup.Catalog, "vi", backupVi)
+```
+
 ## Schedule the backups
 
 ```go

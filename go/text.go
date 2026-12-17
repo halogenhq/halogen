@@ -56,7 +56,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
-var catalog = i18n.NewCatalog("backup",
+// Catalog is what the plugin says, in English. An application gives it the
+// messages of its panel's other locales with the panel's CatalogTranslations.
+var Catalog = i18n.NewCatalog("backup",
 	textBackups, textArchive, textArchives, textArchiveColumn, textDiskColumn, textSizeColumn, textMadeColumn,
 	textMegabytes, textEmptyHeading, textEmptyDescription, textBackUpNow, textBackUpNowDescription,
 	textBackUpNowQueued, textBackUpNowBusy, textDownload, textCantView, textCantManage, textCantDownload, textNewest,
