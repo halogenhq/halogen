@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.
+- Rust: a `TextColumn::loaded` column shows nothing in a select's table, a relation manager and a table widget, as documented. It showed a placeholder that never ended.
 - On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.
 - A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
 - `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.

@@ -797,6 +797,22 @@ fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it
 }
 
 #[test]
+fn a_loaded_column_shows_nothing_where_no_page_asks_for_it() {
+    let load = async |ids: Vec<i64>| Ok(ids.into_iter().map(|id| (id, 1280)).collect());
+    let table = Table::<Post>::new().columns((TextColumn::loaded("views", |_: &Post| 7_i64, load),));
+    assert_eq!(
+        table.spec.computed_states(&record(&Post), LazyStates::Inline),
+        Map::from_iter([("views".to_owned(), Value::Null)])
+    );
+    assert!(
+        table
+            .spec
+            .computed_states(&record(&Post), LazyStates::Deferred)
+            .is_empty()
+    );
+}
+
+#[test]
 fn a_lazy_columns_value_comes_rendered_as_its_rows_would() {
     let table = Table::<Post>::new().columns((
         TextColumn::computed("summary", |_: &Post| "**Bold** <script>alert(1)</script>".to_owned())
