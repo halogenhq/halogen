@@ -54,7 +54,7 @@ pub struct Assistant<U> {
     share_screens_for: Option<BoxAbility<U>>,
     widgets: Vec<Arc<dyn LoneWidget<U>>>,
     description: Option<Label>,
-    suggestions: Vec<Label>,
+    suggestions: Suggestions<U>,
     key_bindings: Vec<KeyBinding>,
     provider: Option<Source<U>>,
     pub(crate) instructions: Option<String>,
@@ -70,6 +70,31 @@ type BoxProviderWith<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, BoxTextProv
 enum Source<U> {
     Fixed(BoxTextProvider),
     PerUser(BoxProviderWith<U>),
+}
+
+type BoxSuggestionsWith<U> = Arc<dyn Fn(&U) -> Vec<Label> + Send + Sync>;
+
+enum Suggestions<U> {
+    Fixed(Vec<Label>),
+    PerUser(BoxSuggestionsWith<U>),
+}
+
+impl<U> Clone for Suggestions<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Fixed(suggestions) => Self::Fixed(suggestions.clone()),
+            Self::PerUser(suggestions) => Self::PerUser(Arc::clone(suggestions)),
+        }
+    }
+}
+
+impl<U> fmt::Debug for Suggestions<U> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Fixed(suggestions) => suggestions.fmt(f),
+            Self::PerUser(_) => f.write_str("PerUser"),
+        }
+    }
 }
 
 impl<U> Clone for Source<U> {
@@ -142,7 +167,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             share_screens_for: None,
             widgets: Vec::new(),
             description: None,
-            suggestions: Vec::new(),
+            suggestions: Suggestions::Fixed(Vec::new()),
             key_bindings: vec![KeyBinding::primary(Key::J)],
             provider: None,
             instructions: None,
@@ -193,7 +218,22 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         I: IntoIterator,
         I::Item: Into<Label>,
     {
-        self.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self.suggestions = Suggestions::Fixed(suggestions.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The questions that an empty conversation offers each user, such as those that their role may run, in place of
+    /// `suggestions`. The first six show.
+    #[must_use]
+    pub fn suggestions_with<F, I>(mut self, suggestions: F) -> Self
+    where
+        F: Fn(&U) -> I + Send + Sync + 'static,
+        I: IntoIterator,
+        I::Item: Into<Label>,
+    {
+        self.suggestions = Suggestions::PerUser(Arc::new(move |user| {
+            suggestions(user).into_iter().map(Into::into).collect()
+        }));
         self
     }
 
@@ -313,11 +353,13 @@ impl<U: Send + Sync + 'static> Assistant<U> {
 
     pub(crate) fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
-        if self.suggestions.len() > MAX_SUGGESTIONS {
+        if let Suggestions::Fixed(suggestions) = &self.suggestions
+            && suggestions.len() > MAX_SUGGESTIONS
+        {
             problems.push(format!(
                 "its assistant offers {} suggestions, and an empty conversation shows {MAX_SUGGESTIONS} at most: keep \
                  the questions that matter most",
-                self.suggestions.len()
+                suggestions.len()
             ));
         }
         if !(1..=MOST_STEPS).contains(&self.max_steps) {
@@ -364,7 +406,14 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             conversations_url: format!("{path}/assistant/conversations"),
             screens_url: has_screens.then(|| format!("{path}/screens")),
             description: self.description.as_ref().map(Label::text),
-            suggestions: self.suggestions.iter().map(Label::text).collect(),
+            suggestions: match &self.suggestions {
+                Suggestions::Fixed(suggestions) => suggestions.iter().map(Label::text).collect(),
+                Suggestions::PerUser(suggestions) => suggestions(user)
+                    .iter()
+                    .take(MAX_SUGGESTIONS)
+                    .map(Label::text)
+                    .collect(),
+            },
             key_bindings: self.key_bindings.clone(),
         }))
     }

@@ -1,4 +1,4 @@
-use app::models::{ActivityEntry, Comment, CommentStatus, Post, Role};
+use app::models::{ActivityEntry, Comment, CommentStatus, Post, Role, Stage};
 use halogen::ai::Tool;
 use halogen::assistant::Role as Speaker;
 use halogen::schema::{ConversationPart, MessageStatus, Proposal, ToolOutput};
@@ -241,6 +241,54 @@ async fn an_approved_delete_of_a_record_changed_since_deletes_nothing(app: Appli
 }
 
 #[laravel::test]
+async fn an_approved_run_over_a_post_changed_since_names_it_and_runs_on_none(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let mut ready = Vec::new();
+    for title in ["Kept as it was", "Edited since"] {
+        ready.push(
+            create!(Post::factory() { user: &writer, title: title, stage: Stage::Ready })
+                .recycle(&forge)
+                .await?,
+        );
+    }
+    let mut versions = serde_json::Map::new();
+    for post in &ready {
+        versions.insert(post.id.to_string(), version(&app, &editor, post).await);
+    }
+    let keys: Vec<i64> = ready.iter().map(|post| post.id).collect();
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "run-action",
+            json!({ "resource": "posts", "action": "publish-selected", "keys": keys, "versions": versions }),
+        ),
+        Reply::text("One changed under me."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let asked = assistant.send("Publish the ready ones").await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+
+    let mut edited = Post::find_or_fail(ready[1].id).await?;
+    let next = edited.lock_version + 1;
+    edited.update().excerpt("A new excerpt.").lock_version(next).await?;
+
+    // The refusal names the post that changed, and says that the other one didn't run either.
+    assistant
+        .approve(&asked)
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(
+            Tool::RunAction,
+            "“Edited since” changed since it was read, so nothing ran, and the other records are as they were.",
+        );
+    for post in &ready {
+        assert!(!Post::find_or_fail(post.id).await?.published);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_approved_bulk_approval_by_keys_leaves_a_comment_that_its_card_left_out(
     app: Application,
 ) -> laravel::Result<()> {
@@ -286,7 +334,10 @@ async fn an_approved_bulk_approval_leaves_a_comment_that_matched_since(app: Appl
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Arenas without tears").await?;
-    let waiting = [pending_comment(&post).await?, pending_comment(&post).await?];
+    let mut waiting = Vec::new();
+    for _ in 0..12 {
+        waiting.push(pending_comment(&post).await?);
+    }
     let _provider = app.fake_assistant().script([
         Reply::call(
             "run-action",
@@ -303,7 +354,10 @@ async fn an_approved_bulk_approval_leaves_a_comment_that_matched_since(app: Appl
     // An approval that the panel runs without asking waits for the moderator here, as every write does.
     asked.assert_status(MessageStatus::AwaitingApproval);
     assert_eq!(asked.waiting().count(), 1);
-    assert_eq!(proposals(&asked)[0].label, "Approve");
+    let card = proposals(&asked);
+    assert_eq!(card[0].label, "Approve");
+    // The card names ten, and counts every one that the approval writes.
+    assert_eq!((card[0].records.len(), card[0].count), (10, Some(12)));
     for comment in &waiting {
         assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     }

@@ -261,12 +261,13 @@ func (r *resource) shownRelation(columns []schema.Column, name string) (bind.Rel
 		return bind.Relation{}, false
 	}
 	for relation := range bind.BelongsTo(r.modelType()) {
-		if relation.Name != name {
+		// The relationship is named as the model names it, or by its foreign key, the column that the list's filters take.
+		if relation.Name != name && relation.ForeignKey != name {
 			continue
 		}
 		for _, column := range columns {
 			var named string
-			if json.Unmarshal(column.Props["name"], &named) == nil && (named == relation.ForeignKey || strings.HasPrefix(named, name+".")) {
+			if json.Unmarshal(column.Props["name"], &named) == nil && (named == relation.ForeignKey || strings.HasPrefix(named, relation.Name+".")) {
 				return relation, true
 			}
 		}

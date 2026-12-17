@@ -259,3 +259,30 @@ func TestAnApprovedUndoableActionOffersItsUndoInItsStep(t *testing.T) {
 		}
 	}
 }
+
+// An empty conversation offers each member of staff the questions that their role may run, and a viewer none.
+func TestTheAssistantSuggestsTheQuestionsThatTheUsersRoleMayRun(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	halogentest.FakeAssistant(t, client)
+	editor, moderator, viewer := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleModerator), tests.Staff(t, ctx, models.RoleViewer)
+
+	offered := func(user *models.User) []string {
+		t.Helper()
+		var suggestions []string
+		page := tests.AsUser(client, user).Get(forgeAssistant + "/posts").AssertOK()
+		if _, ok := page.Prop[map[string]any]("panel.assistant")["suggestions"]; ok {
+			suggestions = page.Prop[[]string]("panel.assistant.suggestions")
+		}
+		return suggestions
+	}
+	if suggestions := offered(editor); !slices.Contains(suggestions, "Publish the ready ones") {
+		t.Errorf("the editor is offered %q", suggestions)
+	}
+	if suggestions := offered(moderator); !slices.Contains(suggestions, "Approve the pending comments that aren't spam") || slices.Contains(suggestions, "Publish the ready ones") {
+		t.Errorf("the moderator is offered %q", suggestions)
+	}
+	if suggestions := offered(viewer); len(suggestions) > 0 {
+		t.Errorf("the viewer is offered %q", suggestions)
+	}
+}

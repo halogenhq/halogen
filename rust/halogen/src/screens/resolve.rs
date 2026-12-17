@@ -69,10 +69,6 @@ impl Faults {
         self.0.is_empty()
     }
 
-    pub(crate) fn paths(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().map(|fault| fault.path.as_str())
-    }
-
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.0.iter().map(|fault| (fault.path.as_str(), fault.message.as_str()))
     }

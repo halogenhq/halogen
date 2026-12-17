@@ -25,7 +25,7 @@ func (p *panel) callTitle(ctx context.Context, tool string, arguments jsontext.V
 	_ = json.Unmarshal(arguments, &asked)
 	key := "assistant.calls." + strings.ReplaceAll(tool, "-", "_")
 	switch tool {
-	case describeResources:
+	case describeResources, getSharedContext, suggestEdits, showScreen:
 		return p.trans(ctx, key, nil)
 	case searchRecords:
 		return p.trans(ctx, key, map[string]string{"query": asked.Query})

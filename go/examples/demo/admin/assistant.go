@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"iter"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"halogenhq.dev/halogen/assistant"
+
+	"demo/models"
 )
 
 // Conversations keeps the staff's conversations with the newsroom's
@@ -30,7 +33,9 @@ var scriptJSON []byte
 
 type script struct {
 	Questions []struct {
-		Ask   string `json:"ask"`
+		Ask string `json:"ask"`
+		// Roles are those that may run the question and are offered it.
+		Roles []models.Role `json:"roles"`
 		Steps []struct {
 			Text  string `json:"text"`
 			Calls []struct {
@@ -178,12 +183,24 @@ func (s *Scripted) otherwise() string {
 	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(s.Questions(), ", "))
 }
 
-// Questions are the questions that the script answers, which an empty
-// conversation suggests.
+// Questions are the questions that the script answers.
 func (s *Scripted) Questions() []string {
 	asks := make([]string, len(s.script.Questions))
 	for i, question := range s.script.Questions {
 		asks[i] = question.Ask
+	}
+
+	return asks
+}
+
+// QuestionsFor are the questions that an empty conversation suggests to
+// user, those that their role may run.
+func (s *Scripted) QuestionsFor(user *models.User) []string {
+	var asks []string
+	for _, question := range s.script.Questions {
+		if user != nil && slices.Contains(question.Roles, user.Role) {
+			asks = append(asks, question.Ask)
+		}
 	}
 
 	return asks

@@ -1,9 +1,10 @@
 // `@halogenhq/core/assistant`: the panel's assistant, a conversation with it and what a page shares with a message,
 // which a renderer draws. Only the assistant's own chunk loads it, but the page's offers, which the pages make as they
 // show.
-import { HttpResponseError } from '@inertiajs/core';
+import { HttpResponseError, router } from '@inertiajs/core';
 import { suggestEdits } from './assistant-context';
 import { createMessageReader, readChunks, requestStream } from './assistant-stream';
+import { resourceCacheTag } from './cache-tags';
 import type {
     ApprovalsWrite,
     Conversation,
@@ -18,12 +19,22 @@ import type {
 import { describeError } from './errors';
 import type { Translator } from './i18n';
 import { endSession } from './session-ended';
-import { errorMessage, isUnauthenticated, requestJson } from './writes';
+import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
 
 export { createMessageReader, readChunks, requestStream } from './assistant-stream';
 
 // The longest message that the server takes, in characters.
 export const MESSAGE_LIMIT = 10_000;
+
+// The tools that write, each after the user's approval.
+const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-action']);
+
+// The page shows what an approved write changed, as an action's own run does: its props again, and no prefetched page
+// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form.
+function showWrites(resources: Set<string | null>) {
+    const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
+    void afterWrites().then(() => router.reload({ except: ['record'], invalidateCacheTags, preserveErrors: true }));
+}
 
 export function conversationUrl(conversationsUrl: string, id: string): string {
     return `${conversationsUrl}/${encodeURIComponent(id)}`;
@@ -136,6 +147,16 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         reading = controller;
         show({ reading: true, error: undefined, failure: undefined });
         const reader = createMessageReader();
+        // A stream replays the outputs that the browser shows already. A write's new one changed the page's records.
+        const ended = new Set(
+            snapshot.messages.flatMap(({ parts }) =>
+                parts.flatMap((part) =>
+                    part.type === 'dynamic-tool' && part.state === 'output-available' ? [part.toolCallId] : [],
+                ),
+            ),
+        );
+        // The resources that the writes changed, `null` for an action of the panel's.
+        const wrote = new Set<string | null>();
         try {
             const response = await request(controller.signal);
             await readChunks(response, (chunk) => {
@@ -143,6 +164,15 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                 if (chunk.type === 'tool-output-available' && 'suggestions' in chunk.output)
                     suggestEdits(chunk.toolCallId, chunk.output);
                 const message = reader.message()!;
+                if (chunk.type === 'tool-output-available' && !ended.has(chunk.toolCallId)) {
+                    const call = message.parts.find(
+                        (part) => part.type === 'dynamic-tool' && part.toolCallId === chunk.toolCallId,
+                    );
+                    if (call?.type === 'dynamic-tool' && WRITES.has(call.toolName)) {
+                        const { resource } = call.input as { resource?: unknown };
+                        wrote.add(typeof resource === 'string' ? resource : null);
+                    }
+                }
                 const opened = !snapshot.conversation && title !== undefined;
                 const conversation = opened
                     ? { id: message.metadata.conversationId, title, lastMessageAt: message.metadata.createdAt }
@@ -159,6 +189,7 @@ export function createConversation(initial: ConversationOptions): ConversationSe
                 reading = undefined;
                 show({ reading: false });
             }
+            if (wrote.size > 0) showWrites(wrote);
         }
     };
 

@@ -226,8 +226,14 @@ impl Named {
     }
 }
 
-// The relation `by` to one record, by its foreign key, when the table shows the key or a column of the related record.
+// The relation `by` to one record, named by itself or by its foreign key as a list's relationship column is, when the
+// table shows the key or a column of the related record.
 fn related(model: &ModelFacts, table: &TableSpec, by: &str) -> Option<NamedSplit> {
+    let by = model
+        .foreign_keys()
+        .into_iter()
+        .find_map(|(relation, key)| (key == by).then_some(relation))
+        .unwrap_or(by);
     let (relation, foreign_key) = (model.relation(by)?, model.foreign_key(by)?);
     let is_shown = table.iter_columns().any(|column| {
         let name = column.name();

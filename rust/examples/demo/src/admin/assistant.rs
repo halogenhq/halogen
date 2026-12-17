@@ -29,6 +29,8 @@ struct Script {
 #[derive(Deserialize)]
 struct Question {
     ask: String,
+    #[serde(default)]
+    roles: Vec<crate::models::Role>,
     steps: Vec<Step>,
 }
 
@@ -46,9 +48,14 @@ struct Call {
     input: Value,
 }
 
-/// The questions that an empty conversation offers: the script's.
-pub fn suggestions() -> Vec<String> {
-    SCRIPT.questions.iter().map(|question| question.ask.clone()).collect()
+/// The questions of the script that an empty conversation offers `role`: those that the role may do.
+pub fn suggestions(role: crate::models::Role) -> Vec<String> {
+    SCRIPT
+        .questions
+        .iter()
+        .filter(|question| question.roles.contains(&role))
+        .map(|question| question.ask.clone())
+        .collect()
 }
 
 /// The screen that the script shows under `title`, as `show-screen` takes it.
@@ -95,7 +102,8 @@ fn answer(messages: &[Message]) -> laravel::Result<Vec<StepEvent>> {
         .iter()
         .find(|known| known.ask.trim().eq_ignore_ascii_case(question))
     else {
-        let questions = suggestions().join(", ");
+        let questions: Vec<&str> = SCRIPT.questions.iter().map(|known| known.ask.as_str()).collect();
+        let questions = questions.join(", ");
         return Ok(finish(SCRIPT.otherwise.replace("{questions}", &questions), Vec::new()));
     };
     let results: Vec<&ToolResult> = since
