@@ -1,6 +1,6 @@
 ---
 title: Translate a field's values
-description: Keep a text field's value in each content locale, show it in lists and on the View page, and list what has no translation.
+description: Keep a text field's value in each content locale, and show, find, import and export it by locale in lists and on the View page.
 type: how-to
 related:
   - forms/text-input
@@ -96,6 +96,20 @@ A value that isn't one of the panel's content locales keeps every record.
 ::include[../../../go/examples/shop/admin/products.go#forms/translatable-fields/entry]{meta='title="admin/products.go"'}
 
 The infolist's schema carries `locales`, and the View page shows the switcher above the entries. The server reads the entries in the page's `?locale=`, so a switch visits the page in the other locale. The entries of a lazy section and of a modal follow the request's locale too.
+
+## Import and export a translatable column
+
+An export writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's stored value, with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `export.NewColumn` of a translatable column changes each locale's column, and the locale follows its `Label`.
+
+An `imports.NewColumn` of a translatable field reads a column of the file for each content locale, named and labelled as the export's, so a file that an export wrote imports as it is. A row gathers the cells into the field's map, which the form validates and writes as an edit's:
+
+| Cell | Result |
+|---|---|
+| The file has no column for a locale | The record keeps that locale's value |
+| A blank cell | The save removes the locale, unless the column is `IgnoreBlankState` |
+| Any other text | The locale's value, as it is |
+
+`RequiredMapping` requires the first locale's column alone, the one that `Required` asks for. A queued export or import names its columns in the panel's content locales, as the request that queued it did.
 
 ## Write a driver
 
