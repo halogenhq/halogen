@@ -25,21 +25,32 @@ type Relation struct {
 	Related reflect.Type
 	// Scope names the related model's query scope.
 	Scope string
-	// JoinTable, ParentColumn and RelatedColumn identify a belongs-to-many join.
+	// JoinTable, ParentColumn and RelatedColumn identify the join of a
+	// belongs-to-many, a morph-to-many or a morphed-by-many relationship:
+	// the join table, its column of the probe's record's key and its column
+	// of the related record's key.
 	JoinTable, ParentColumn, RelatedColumn string
 	// ForeignKey is a belongs-to relationship's column of the probe's model,
 	// which holds the related record's key: the tag's foreign_key, or the
 	// relationship's name and _id. Of a has-one or has-many relationship, it
 	// is the related model's column that holds the probe's record's local
-	// key: the tag's foreign_key, or the probe's model's name and _id.
+	// key: the tag's foreign_key, or the probe's model's name and _id. Of a
+	// morph-one or morph-many relationship, it is the morph name and _id.
 	ForeignKey string
 	// OwnerKey is a belongs-to relationship's column of the related model
 	// that the foreign key holds: the tag's owner_key, or its key's column.
 	OwnerKey string
-	// LocalKey is a has-one or has-many relationship's column of the probe's
-	// model that the related records' foreign key holds: the tag's
-	// local_key, or its key's column.
+	// LocalKey is a has-one, has-many, morph-one or morph-many relationship's
+	// column of the probe's model that the related records' foreign key
+	// holds: the tag's local_key, or its key's column.
 	LocalKey string
+	// Morph is a polymorphic relationship's name, the tag's name, such as
+	// commentable, whose _type and _id columns point back at a record.
+	Morph string
+	// Through names a has-one-through or has-many-through relationship's
+	// two hops: the probe's model's relationship to the intermediate model,
+	// and that model's relationship to the related model.
+	Through []string
 	// FieldName is the relationship's field of the model, such as Author.
 	FieldName string
 	// Index is the relationship's field's index path in the model.
@@ -66,48 +77,12 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		if value.Type() != target.Type().Elem() || value.Addr().UnsafePointer() != target.UnsafePointer() {
 			continue
 		}
-		tag, ok := field.Tag.Lookup("model")
-		kind, options, _ := strings.Cut(tag, ",")
-		if !ok || kind == "count" || strings.Contains(kind, "=") {
+		relation, ok, err := relationOf(model, field)
+		if !ok {
 			return Relation{}, fmt.Errorf("%s.%s isn't a relationship: tag it model:\"belongs_to\" or another relationship's kind", p.Model(), field.Name)
 		}
-		relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}
-		for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
-			relation.Related = relation.Related.Elem()
-		}
-		tagged := map[string]string{}
-		for option := range strings.SplitSeq(options, ",") {
-			key, value, _ := strings.Cut(option, "=")
-			tagged[key] = value
-		}
-		relation.Scope, relation.OfMany = tagged["scope"], tagged["of_many"] != ""
-		switch kind {
-		case "belongs_to_many":
-			names := []string{db.ColumnName(model.Name()), db.ColumnName(relation.Related.Name())}
-			relation.ParentColumn = cmp.Or(tagged["parent_column"], names[0]+"_id")
-			relation.RelatedColumn = cmp.Or(tagged["related_column"], names[1]+"_id")
-			slices.Sort(names)
-			relation.JoinTable = cmp.Or(tagged["table"], strings.Join(names, "_"))
-		case "belongs_to":
-			relation.ForeignKey = cmp.Or(tagged["foreign_key"], relation.Name+"_id")
-			relation.OwnerKey = tagged["owner_key"]
-			if relation.OwnerKey == "" {
-				key, err := KeyColumn(relation.Related)
-				if err != nil {
-					return Relation{}, err
-				}
-				relation.OwnerKey = key
-			}
-		case "has_one", "has_many":
-			relation.ForeignKey = cmp.Or(tagged["foreign_key"], db.ColumnName(model.Name())+"_id")
-			relation.LocalKey = tagged["local_key"]
-			if relation.LocalKey == "" {
-				key, err := KeyColumn(model)
-				if err != nil {
-					return Relation{}, err
-				}
-				relation.LocalKey = key
-			}
+		if err != nil {
+			return Relation{}, err
 		}
 		if name := jsonName(model, field.Index); name != relation.Name {
 			return Relation{}, fmt.Errorf("%s's %s relationship is %q in JSON: tag it json:\"%s,omitzero\", the name its fields use", p.Model(), relation.Name, name, relation.Name)
@@ -117,6 +92,97 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 	}
 
 	return Relation{}, fmt.Errorf("a field of type %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
+}
+
+// relationOf reads the relationship that field of model declares in its
+// model tag, with the defaults that Laravel for Go gives what the tag leaves
+// out, and whether field declares one.
+func relationOf(model reflect.Type, field reflect.StructField) (Relation, bool, error) {
+	tag, ok := field.Tag.Lookup("model")
+	kind, options, _ := strings.Cut(tag, ",")
+	if !ok || kind == "count" || strings.Contains(kind, "=") {
+		return Relation{}, false, nil
+	}
+	relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}
+	for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
+		relation.Related = relation.Related.Elem()
+	}
+	tagged := map[string]string{}
+	for option := range strings.SplitSeq(options, ",") {
+		key, value, _ := strings.Cut(option, "=")
+		tagged[key] = value
+	}
+	relation.Scope, relation.OfMany, relation.Morph = tagged["scope"], tagged["of_many"] != "", tagged["name"]
+	own, related := db.ColumnName(model.Name()), db.ColumnName(relation.Related.Name())
+	switch kind {
+	case "belongs_to_many":
+		names := []string{own, related}
+		slices.Sort(names)
+		relation.JoinTable = cmp.Or(tagged["table"], strings.Join(names, "_"))
+		relation.ParentColumn = cmp.Or(tagged["parent_column"], own+"_id")
+		relation.RelatedColumn = cmp.Or(tagged["related_column"], related+"_id")
+	case "morph_to_many":
+		relation.JoinTable = cmp.Or(tagged["table"], db.TableName(relation.Morph))
+		relation.ParentColumn = relation.Morph + "_id"
+		relation.RelatedColumn = cmp.Or(tagged["related_column"], related+"_id")
+	case "morphed_by_many":
+		relation.JoinTable = cmp.Or(tagged["table"], db.TableName(relation.Morph))
+		relation.ParentColumn = cmp.Or(tagged["parent_column"], own+"_id")
+		relation.RelatedColumn = relation.Morph + "_id"
+	case "belongs_to":
+		relation.ForeignKey = cmp.Or(tagged["foreign_key"], relation.Name+"_id")
+		relation.OwnerKey = tagged["owner_key"]
+		if relation.OwnerKey == "" {
+			key, err := KeyColumn(relation.Related)
+			if err != nil {
+				return Relation{}, true, err
+			}
+			relation.OwnerKey = key
+		}
+	case "has_one", "has_many", "morph_one", "morph_many":
+		relation.ForeignKey = cmp.Or(tagged["foreign_key"], own+"_id")
+		if relation.Morph != "" {
+			relation.ForeignKey = relation.Morph + "_id"
+		}
+		relation.LocalKey = tagged["local_key"]
+		if relation.LocalKey == "" {
+			key, err := KeyColumn(model)
+			if err != nil {
+				return Relation{}, true, err
+			}
+			relation.LocalKey = key
+		}
+	case "has_one_through", "has_many_through":
+		relation.Through = strings.Split(tagged["through"], ".")
+	}
+
+	return relation, true, nil
+}
+
+// relationNamed returns the relationship of model named name, such as
+// agenda_items for AgendaItems.
+func relationNamed(model reflect.Type, name string) (Relation, error) {
+	for _, field := range reflect.VisibleFields(model) {
+		if !field.IsExported() || field.Anonymous || db.ColumnName(field.Name) != name {
+			continue
+		}
+		if relation, ok, err := relationOf(model, field); ok {
+			return relation, err
+		}
+	}
+
+	return Relation{}, fmt.Errorf("%s has no %s relationship", model.Name(), name)
+}
+
+// morphName is what a polymorphic relationship's type column holds for a
+// record of the model t, as Laravel for Go's model.MorphName gives it: its
+// MorphName method's name, or its type's name in snake case.
+func morphName(t reflect.Type) string {
+	if named, ok := reflect.New(t).Interface().(interface{ MorphName() string }); ok {
+		return named.MorphName()
+	}
+
+	return db.ColumnName(t.Name())
 }
 
 // Count returns the attribute that holds the number of records that

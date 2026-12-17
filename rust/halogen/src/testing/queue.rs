@@ -4,6 +4,7 @@ use laravel::testing::{RunsWorkflows, TestWorkflow};
 
 use crate::action::{ActionName, QueuedActions};
 use crate::import::{DurableImport, QueuedImport};
+use crate::page::PanelPage;
 use crate::relation_manager::OwnedBy;
 use crate::resource::engine::managers::ManagesRelation;
 use crate::{ModelResource, Resource};
@@ -25,7 +26,7 @@ const BATCH_PREFIX: &str = "halogen.action.";
 ///     .assert_redirect();
 /// queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(100);
 ///
-/// let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+/// let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
 /// for job in jobs {
 ///     app.job(job).await.assert_succeeded();
 /// }
@@ -43,24 +44,32 @@ pub trait AssertsQueuedActions {
     fn assert_action_queued<A: ActionName>(&self) -> &Self;
 
     /// Assert that a queued action's run was queued in `jobs` jobs: one for each chunk of at most
-    /// 100 selected records of a bulk action, and one for a
-    /// record action's or a bulk collection action's run.
+    /// 100 selected records of a bulk action, and one for a record action's, a bulk collection
+    /// action's or an action on no record's run.
     ///
     /// # Panics
     ///
     /// Panics when none was.
     fn assert_bulk_batch(&self, jobs: usize) -> &Self;
 
-    /// The jobs and the callback of the run of one of `R`'s own actions that was queued last, which
-    /// laravel-rust's `app.job(..)` and `app.callback(..)` run, as workers would, with the records
-    /// or the user's access changing between them. A run of a relation manager's action on one of
-    /// `R`'s records is the manager's, which [`queued_relation_manager_run`](Self::queued_relation_manager_run)
-    /// finds.
+    /// The jobs and the callback of the run of one of `R`'s own actions that was queued last, of
+    /// the panel's notification store `S`, which laravel-rust's `app.job(..)` and `app.callback(..)`
+    /// run, as workers would, with the records or the user's access changing between them. A run of
+    /// a relation manager's action on one of `R`'s records is the manager's, which
+    /// [`queued_relation_manager_run`](Self::queued_relation_manager_run) finds.
     ///
     /// # Panics
     ///
     /// Panics when no run of `R`'s actions was queued.
-    fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished);
+    fn queued_run<R: Resource<U> + Default, S: QueuedActions, U>(&self) -> (Vec<S::Job>, S::Finished);
+
+    /// The jobs and the callback of the run of one of the page `P`'s header actions that was queued
+    /// last, as [`queued_run`](Self::queued_run) finds a resource's.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no run of `P`'s actions was queued.
+    fn queued_page_run<P: PanelPage, S: QueuedActions>(&self) -> (Vec<S::Job>, S::Finished);
 
     /// The jobs and the callback of the run of an action of the relation manager `M`, on a record of
     /// `R`, that was queued last, as [`queued_run`](Self::queued_run) finds a resource's.
@@ -68,10 +77,11 @@ pub trait AssertsQueuedActions {
     /// # Panics
     ///
     /// Panics when no run of `M`'s actions was queued.
-    fn queued_relation_manager_run<R, M, U>(&self) -> (Vec<M::Job>, M::Finished)
+    fn queued_relation_manager_run<R, M, S, U>(&self) -> (Vec<S::Job>, S::Finished)
     where
         R: Resource<U> + ModelResource + Default,
-        M: ManagesRelation<U> + OwnedBy<R::Model> + QueuedActions + Default;
+        M: ManagesRelation<U> + OwnedBy<R::Model> + Default,
+        S: QueuedActions;
 }
 
 impl AssertsQueuedActions for QueueFake {
@@ -98,30 +108,45 @@ impl AssertsQueuedActions for QueueFake {
     }
 
     #[track_caller]
-    fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished) {
+    fn queued_run<R: Resource<U> + Default, S: QueuedActions, U>(&self) -> (Vec<S::Job>, S::Finished) {
         let slug = R::default().identity().slug().to_owned();
-        queued_batch::<R>(self, &format!("{BATCH_PREFIX}{slug}."), &slug)
+        let prefix = format!("{BATCH_PREFIX}{slug}.");
+        queued_batch::<S>(self, |name| name.starts_with(&prefix), &slug)
     }
 
     #[track_caller]
-    fn queued_relation_manager_run<R, M, U>(&self) -> (Vec<M::Job>, M::Finished)
+    fn queued_page_run<P: PanelPage, S: QueuedActions>(&self) -> (Vec<S::Job>, S::Finished) {
+        // A page in a cluster runs under its path, as `website/settings`.
+        let at_page = |name: &str| {
+            let page = name.strip_prefix(BATCH_PREFIX).and_then(|rest| rest.rsplit_once('.'));
+            page.is_some_and(|(path, _)| path.rsplit('/').next() == Some(P::SLUG))
+        };
+        queued_batch::<S>(self, at_page, P::SLUG)
+    }
+
+    #[track_caller]
+    fn queued_relation_manager_run<R, M, S, U>(&self) -> (Vec<S::Job>, S::Finished)
     where
         R: Resource<U> + ModelResource + Default,
-        M: ManagesRelation<U> + OwnedBy<R::Model> + QueuedActions + Default,
+        M: ManagesRelation<U> + OwnedBy<R::Model> + Default,
+        S: QueuedActions,
     {
         let run = format!("{}.{}", R::default().identity().slug(), M::default().relationship());
-        queued_batch::<M>(self, &format!("{BATCH_PREFIX}{run}."), &run)
+        let prefix = format!("{BATCH_PREFIX}{run}.");
+        queued_batch::<S>(self, |name| name.starts_with(&prefix), &run)
     }
 }
 
 #[track_caller]
-fn queued_batch<Q: QueuedActions>(queue: &QueueFake, prefix: &str, of: &str) -> (Vec<Q::Job>, Q::Finished) {
+fn queued_batch<Q: QueuedActions>(
+    queue: &QueueFake,
+    named: impl Fn(&str) -> bool,
+    of: &str,
+) -> (Vec<Q::Job>, Q::Finished) {
     let batch = queue
         .batches()
         .into_iter()
-        .rfind(|batch| {
-            batch.name().is_some_and(|name| name.starts_with(prefix)) && batch.jobs().get::<Q::Job>(0).is_some()
-        })
+        .rfind(|batch| batch.name().is_some_and(&named) && batch.jobs().get::<Q::Job>(0).is_some())
         .unwrap_or_else(|| panic!("expected a queued run of an action of `{of}`"));
     let jobs = batch.jobs();
     let runs = (0..jobs.len())

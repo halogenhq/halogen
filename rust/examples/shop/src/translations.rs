@@ -23,7 +23,7 @@ impl TranslationDriver for ShopTranslations {
         locale: &str,
         fallback: bool,
     ) -> Option<Translation> {
-        let fallback = fallback.then_some("en");
+        let fallback = self.fallback_locale().filter(|_| fallback);
         [Some(locale), fallback]
             .into_iter()
             .flatten()
@@ -61,6 +61,10 @@ impl TranslationDriver for ShopTranslations {
             map.remove(locale);
         }
         Ok(())
+    }
+
+    fn fallback_locale(&self) -> Option<&str> {
+        Some("en")
     }
 }
 //#endregion forms/translatable-fields/driver

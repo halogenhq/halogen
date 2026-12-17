@@ -1,12 +1,10 @@
 use std::sync::Arc;
 
 use crate::resource::engine::join_rows::JoinRowValue;
-use laravel::queue::BatchId;
 use laravel::workflow::RunId;
 
 use super::DeclaredResource;
 use crate::ResourcePage;
-use crate::action::QueuedRun;
 use crate::activity_log::ActivityReach;
 use crate::console::doctor::Inspection;
 use crate::discussions::DiscussionKey;
@@ -127,12 +125,6 @@ pub trait TypedResource<U>: Send + Sync {
     /// Puts the records of `keys` in that order.
     fn reorder<'a>(&'a self, resource: Declared<'a, U>, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
         let _ = (resource, user, keys);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Queues the chunks of a run.
-    fn queue_run<'a>(&'a self, resource: Declared<'a, U>, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
-        let _ = (resource, user, run);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 

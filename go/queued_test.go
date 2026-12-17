@@ -3,10 +3,12 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -44,6 +46,22 @@ func TestAQueuedRunSplitsItsSelectionIntoJobsOfAHundredButAnAtomicOnesNot(t *tes
 	}
 	if run := (queuedRun{Chunk: chunkOf(&bind.Action{Atomic: true}, 0)}); run.Chunk != 1 {
 		t.Errorf("an atomic run of no records chunks by %d", run.Chunk)
+	}
+}
+
+// The queue encodes the run in each job's payload, the action's queue, timeout and lock included.
+func TestAQueuedRunKeepsItsOptionsThroughTheJobsPayload(t *testing.T) {
+	sent := queuedRun{Kind: queuedPage, Queue: "search", Timeout: int64(30 * time.Minute), Lock: &heldLock{Name: "lock", Owner: "owner"}}
+	encoded, err := json.Marshal(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read queuedRun
+	if err := json.Unmarshal(encoded, &read); err != nil {
+		t.Fatal(err)
+	}
+	if read.Kind != queuedPage || read.Queue != "search" || time.Duration(read.Timeout) != 30*time.Minute || *read.Lock != *sent.Lock {
+		t.Errorf("the run reads back as %+v from %s", read, encoded)
 	}
 }
 

@@ -38,7 +38,7 @@ pub(crate) fn condition(model: &ModelFacts, constraint: Constraint) -> Option<Co
         Constraint::All(constraints) => db::all(all(constraints)?),
         Constraint::Any(constraints) => db::any(all(constraints)?),
         Constraint::Not(constraint) => !condition(model, *constraint)?,
-        Constraint::Query(..) | Constraint::Trashed(..) => return None,
+        Constraint::Query(..) | Constraint::Trashed(..) | Constraint::Untranslated(..) => return None,
     })
 }
 

@@ -56,16 +56,17 @@ func NewQuerySelectFilter(name string) *QuerySelectFilter {
 }
 
 // QueryFunc sets the filter's query: what narrow returns from the list's
-// query for the user and the chosen values, those that the filter offers in
+// query for the request's context, the user and the chosen values, those
+// that the filter offers in
 // the order they were chosen, one for a filter that isn't Multiple. A value
 // that it doesn't offer, as one that OptionLabelsFunc leaves out, never
 // reaches narrow, and the list ignores a filter that keeps none.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *QuerySelectFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, values []string) *model.Builder[M]) *QuerySelectFilter {
+func (f *QuerySelectFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, values []string) *model.Builder[M]) *QuerySelectFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows, values []string) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), values))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), values))
 	}
 
 	return f

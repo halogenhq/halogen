@@ -156,8 +156,9 @@ impl Inspection {
         })
     }
 
-    /// The problems of the resource whose form has `fields` and whose list is `table`.
-    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table) -> Vec<String> {
+    /// The problems of the resource whose form has `fields` and whose list is `table`, whose
+    /// `translatable` columns sort by a locale's text, which no index on the column holds.
+    pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table, translatable: &[&str]) -> Vec<String> {
         let name = self.table;
         if self.columns.is_empty() {
             return vec![format!("The table `{name}` doesn't exist: run its migration.")];
@@ -224,6 +225,7 @@ impl Inspection {
         for column in sorts
             .into_iter()
             .filter(own)
+            .filter(|column| !translatable.contains(column))
             .filter(|column| !self.sorts_by_an_index(column))
         {
             findings.push(match scope.as_slice() {
@@ -402,7 +404,8 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
     let (policy, findings) = match resource.schema().doctor() {
         Some(inspection) => {
             let inspection = inspection.await?;
-            let findings = inspection.findings(&resource.schema().form_fields(), &schema.table);
+            let translatable = resource.schema().translatable_names();
+            let findings = inspection.findings(&resource.schema().form_fields(), &schema.table, &translatable);
             (inspection.policy, findings)
         }
         None => (Vec::new(), Vec::new()),
@@ -875,7 +878,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
     use crate::renderer::Renderer;
     use crate::renderer::fixture::Fixture;
-    use crate::table::{Table, TextColumn};
+    use crate::table::{Table, TableSpec, TextColumn};
     use crate::testing::FixtureUser;
     use crate::{AssetModule, Panel};
 
@@ -937,7 +940,9 @@ mod tests {
 
     fn findings(inspection: &Inspection, fields: Vec<Field>, table: Table<Post>) -> Vec<String> {
         let fields: Vec<&Field> = fields.iter().collect();
-        inspection.findings(&fields, &table.to_schema())
+        let table = TableSpec::from(table);
+        let translatable: Vec<&str> = table.translatable_column_names().collect();
+        inspection.findings(&fields, &table.to_schema(), &translatable)
     }
 
     fn fields_of(input: impl FormComponent<Post>) -> Vec<Field> {
@@ -1036,6 +1041,18 @@ mod tests {
         let found = findings(&nested, Vec::new(), sorted());
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` sorts the list with no index"));
+    }
+
+    #[test]
+    fn a_translatable_column_sorts_by_a_locales_text_which_no_index_on_it_holds() {
+        let mut posts = inspection();
+        posts.model_columns.push("headline");
+        posts.columns.push(DatabaseColumn {
+            name: "headline".to_owned(),
+            nullable: true,
+        });
+        let sorted = Table::<Post>::new().columns([TextColumn::new(Post::HEADLINE).translatable().sortable()]);
+        assert_eq!(findings(&posts, Vec::new(), sorted), Vec::<String>::new());
     }
 
     #[test]

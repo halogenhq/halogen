@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
+
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -24,8 +27,25 @@ type TextEntry struct {
 	iconColor    schema.Color
 	iconPosition schema.IconPosition
 	withoutWrap  bool
+	translatable bool
 	// The disk of the HTML's images, or nil to leave their sources as stored.
 	attachments *files.Storage
+}
+
+// Translatable shows a translatable column's value in the page's content
+// locale, which a switcher above the infolist picks and the page keeps in
+// its address as ?locale=vi. The panel's TranslationDriver reads the value,
+// and a value that it fell back to another locale for is marked with that
+// locale. The entry's field is a db.JSON[any]:
+//
+//	entries.NewTextEntry(&p.Summary).Translatable()
+//
+// The panel fails to boot without content locales or a driver, and when the
+// driver doesn't translate the column.
+func (e *TextEntry) Translatable() *TextEntry {
+	e.translatable = true
+
+	return e
 }
 
 // Its own name keeps the embedded setters' type unexported.
@@ -225,6 +245,12 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	if e.withoutWrap {
 		format.Wrap = new(false)
 	}
+	if e.translatable {
+		b.entry.Translatable = true
+		if !isLocaleMap(b.field) {
+			formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry is Translatable, which shows a value of a JSON map of content locales: make its field a db.JSON[any], or drop Translatable", b.entry.Name))
+		}
+	}
 	text := schema.TextEntry{EntryBase: b.base, TextFormat: format, IconColor: e.iconColor, IconPosition: e.iconPosition}
 	if render != nil {
 		state := b.entry.State
@@ -251,4 +277,13 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	}
 
 	return e.finish(probe, b, schema.BuiltinComponent{TextEntry: &text}, joinErrors([]error{err, formatErr}))
+}
+
+// A translatable entry's field: a JSON map of content locales.
+func isLocaleMap(t reflect.Type) bool {
+	if t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[db.JSON[any]]()
 }

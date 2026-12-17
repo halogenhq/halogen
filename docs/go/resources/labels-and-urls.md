@@ -48,7 +48,7 @@ The resource's setters place its item in the sidebar.
 |---|---|
 | `NavigationIcon`, `NavigationActiveIcon` | The icon at rest, and while one of the resource's pages is open |
 | `NavigationGroup` | The group of the panel that the item sits in, matched by its label's key with the panel's `NavigationGroups` |
-| `NavigationSort` | Its position: items with a sort come first, lowest first, and the rest keep the order of registration |
+| `NavigationSort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../panels/navigation.md#declare-navigation-groups) |
 | `NavigationParentItem` | The resource that it sits under, in the same group |
 | `WithoutNavigation` | No item, with the routes kept |
 
@@ -141,15 +141,22 @@ A fixed route of the panel wins over a resource's for the methods that it takes.
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another
 ```
 
-No resource or custom page takes one of these as its first segment, in any letter case.
+No resource, schema page or custom page takes one of these as its first segment, in any letter case.
 
 | Area | Reserved first segments |
 |---|---|
-| Account | `login`, `register`, `forgot-password`, `reset-password`, `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
-| Panel endpoints | `new`, `manifest.webmanifest`, `uploads`, `database-notifications`, `queued-runs`, `global-search`, `activity`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
+| Account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
+| Panel endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
 | Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens` |
 
-The account pages' configured paths are taken too, when you move them. [`tenancy.IsReservedSlug`](../tenancy/tenant-pages.md#register-a-store) checks a store's slug against the same segments.
+The panel takes more as you enable them:
+
+- The account pages take their configured paths, `login`, `register`, `forgot-password` and `reset-password` by default.
+- The activity log takes `activity` once the panel shows its page.
+- Tenant billing takes its route's slug, `billing` by default.
+- A home dashboard takes `actions` and `fields`.
+
+A panel with tenants puts each tenant's slug where a resource's would stand in another panel. [`tenancy.IsReservedSlug`](../tenancy/tenant-pages.md#register-a-store) checks a tenant's slug against the table, `new`, `manifest.webmanifest` and the account pages' default paths, in any letter case.
 
 Below a record, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, so neither a [record page](record-pages.md) nor a nested resource may use them.
 

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestAnImportMapsTheFilesHeadersToItsColumns(t *testing.T) {
@@ -28,6 +29,40 @@ func TestAnImportMapsTheFilesHeadersToItsColumns(t *testing.T) {
 	positions, missing = importer.Map(t.Context(), header, map[string]*string{"first_name": new("Name"), "locale": nil})
 	if want := map[string]int{"email": 0, "first_name": 2}; !reflect.DeepEqual(positions, want) || len(missing) != 0 {
 		t.Errorf("mapped %v and missed %v, want %v", positions, missing, want)
+	}
+}
+
+func TestATranslatableImportColumnReadsAColumnOfTheFileForEachContentLocale(t *testing.T) {
+	locales := []schema.ContentLocale{{Code: "en", Label: "English"}, {Code: "vi", Label: "Vietnamese"}}
+	importer := (&Importer{Columns: []ImportColumn{
+		{Name: "name", Label: i18n.LabelOf("Name")},
+		{Name: "summary", Label: i18n.LabelOf("Summary"), Required: true, Example: new("Soft linen"), Translatable: true, Type: reflect.TypeFor[db.JSON[any]]()},
+	}}).InLocales(locales)
+
+	var names []string
+	var required []bool
+	for _, column := range importer.Columns {
+		names, required = append(names, column.Name), append(required, column.Required)
+	}
+	if want := []string{"name", "summary_en", "summary_vi"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("the columns are %v, not %v", names, want)
+	}
+	if want := []bool{false, true, false}; !reflect.DeepEqual(required, want) {
+		t.Errorf("the required columns are %v, not %v: the field requires the first locale", required, want)
+	}
+	if importer.Columns[2].Example != nil || importer.Columns[1].Field != "summary" || importer.Columns[2].Locale.Code != "vi" {
+		t.Errorf("the Vietnamese column is %+v", importer.Columns[2])
+	}
+	if labels, want := importer.Labels(t.Context()), []string{"Name", "Summary (English)", "Summary (Vietnamese)"}; !reflect.DeepEqual(labels, want) {
+		t.Errorf("the labels are %v, not %v", labels, want)
+	}
+
+	positions, missing := importer.Map(t.Context(), []string{"Name", "Summary (Vietnamese)", "summary_en"}, nil)
+	if want := map[string]int{"name": 0, "summary_en": 2, "summary_vi": 1}; !reflect.DeepEqual(positions, want) || len(missing) != 0 {
+		t.Errorf("mapped %v and missed %v, not %v", positions, missing, want)
+	}
+	if value, writes := importer.Columns[2].Value(" 42 "); string(value) != `"42"` || !writes {
+		t.Errorf("a locale's cell reads as %s (%v), not its text", value, writes)
 	}
 }
 

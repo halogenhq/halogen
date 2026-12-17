@@ -198,8 +198,10 @@ func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 // what NewResource and NewStoreResource return, for the panel's users.
 func (p *Panel[U]) Resources(resources ...PanelResource[U]) *Panel[U] {
 	for _, resource := range resources {
-		p.engine.resources = append(p.engine.resources, resource.panelResource(p))
+		engine := resource.panelResource(p)
+		p.engine.resources = append(p.engine.resources, engine)
 		p.engine.declared = append(p.engine.declared, resource)
+		p.engine.shell.registered = append(p.engine.shell.registered, engine)
 	}
 
 	return p
@@ -487,7 +489,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.createFormProblems(booted)...)
 	// The navigation reads the resources once they boot, which gives a cluster's member its path, so that every
 	// message names it alike, and reports where it always has.
-	problems = slices.Insert(problems, navigationAt, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
+	problems = slices.Insert(problems, navigationAt, p.shell.problems(p.shell.targets("", p.resources, p.inSidebar))...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)

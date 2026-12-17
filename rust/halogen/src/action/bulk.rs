@@ -945,6 +945,7 @@ pub struct BulkRecordAction<U> {
     requires_version: bool,
     undoable: bool,
     queued: bool,
+    run: super::queued::RunOptions,
     without_database_transactions: bool,
     destructive: bool,
     form: Option<FormSpec>,
@@ -1016,6 +1017,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            run: definition.run.clone(),
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
             form: definition.form,
@@ -1093,6 +1095,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
         let chunk = if self.is_all_records() { usize::MAX } else { BULK_CHUNK };
         run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
+            .options(self.run.clone())
     }
 
     /// Whether `user` may run the action on `record`: its `visible` closure shows it, its

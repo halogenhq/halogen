@@ -1,0 +1,63 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Precognition validates a product summary's locale that the editor types in alone: asked about `summary.vi`, it answers 204 while the English summary is too long, and 422 with the Vietnamese error alone once the Vietnamese is too long too. Asked about `summary.en`, it answers the English error alone.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "headers": { "precognition": "true", "precognition-validate-only": "summary.vi" },
+                "json": {
+                    "summary": {
+                        "en": "A board of bamboo, end grain up, that keeps a knife's edge sharp for longer than any board of plastic or glass, and that takes oil once a month to stay as smooth as the day it came",
+                        "vi": "Thớt tre"
+                    }
+                }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "headers": { "precognition": "true", "precognition-validate-only": "summary.en" },
+                "json": {
+                    "summary": {
+                        "en": "A board of bamboo, end grain up, that keeps a knife's edge sharp for longer than any board of plastic or glass, and that takes oil once a month to stay as smooth as the day it came",
+                        "vi": "Thớt tre"
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": {
+                    "message": "$any",
+                    "errors": { "summary.en": ["The summary (English) field must not be greater than 160 characters."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "headers": { "precognition": "true", "precognition-validate-only": "summary.vi" },
+                "json": {
+                    "summary": {
+                        "en": "A board of bamboo, end grain up, that keeps a knife's edge sharp for longer than any board of plastic or glass, and that takes oil once a month to stay as smooth as the day it came",
+                        "vi": "Thớt tre làm từ tre ép theo thớ dọc, giữ lưỡi dao sắc lâu hơn mọi loại thớt nhựa hay thủy tinh, chỉ cần thoa dầu mỗi tháng một lần để mặt thớt luôn mịn như ngày đầu tiên mua về"
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": {
+                    "message": "$any",
+                    "errors": { "summary.vi": ["The summary (Vietnamese) field must not be greater than 160 characters."] }
+                }
+            }
+        }
+    ]
+}

@@ -149,6 +149,17 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
+    if panel.notifications.database.is_none() {
+        for page in &panel.pages {
+            for action in page.queued_actions() {
+                problems.push(format!(
+                    "the `{}` page's `{action}` runs on the queue and tells its user how it went in a database \
+                     notification: add `database_notifications` to the panel",
+                    page.slug(),
+                ));
+            }
+        }
+    }
     for resource in &panel.resources {
         if panel.notifications.database.is_none() {
             if resource.imports().and_then(|imports| imports.importer()).is_some() {
