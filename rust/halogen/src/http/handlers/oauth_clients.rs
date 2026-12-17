@@ -26,7 +26,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
-    let (_, oauth) = server(&panel)?;
+    let oauth = server(&panel)?;
     let malformed = OauthError::new("invalid_client_metadata", "the body isn't a client's JSON metadata");
     let request = match parsed(request, malformed.clone())? {
         Ok(request) => request,

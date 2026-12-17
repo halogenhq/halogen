@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P59]
 ---
 
-A panel's HTTP API answers scripts in JSON. A script sends a personal access token and acts as the token's user: each call passes the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them.
+A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user: each call passes the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them.
 
 ## Endpoints
 
@@ -50,7 +50,7 @@ Without a token, or with one that is unknown, expired or revoked, the answer is 
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/api", scope="read"
 ```
 
-The panel issues OAuth tokens for its MCP server alone (RFC 8707), so the API answers one with the same `401`.
+The metadata's `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names it, and a client asks the user for a token with that URL as its `resource` (RFC 8707). An OAuth token works at the URL that it was issued for alone, so the API answers one for the MCP server, or for another tenant's API, with the same `401`.
 
 | Scope | Opens |
 |---|---|

@@ -17,3 +17,27 @@
 [data-collapsible='icon'] .stock-alerts-notice {
     display: none;
 }
+
+.stock-alerts-reorder-point {
+    width: 100%;
+    height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+}
+
+.stock-alerts-reorder-point:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.stock-alerts-reorder-point[aria-invalid] {
+    border-color: var(--danger);
+}
+
+.stock-alerts-reorder-point:disabled {
+    opacity: 0.5;
+}

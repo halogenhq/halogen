@@ -200,12 +200,12 @@ static OAUTH: Feature = Feature {
     },
     has_user: true,
     call: ".oauth::<",
-    title: "Serve the MCP server with OAuth, in src/admin/mod.rs",
+    title: "Let AI clients and scripts connect with OAuth, in src/admin/mod.rs",
     code: "use crate::models::{AccessToken, OauthClient};
 use halogen::ai::Mcp;
 
 Panel::new(AdminPolicy::view_panel)
-    .mcp(Mcp::new().oauth())
+    .mcp(Mcp::new())
     .access_tokens::<AccessToken>()
     .oauth::<OauthClient>()",
 };

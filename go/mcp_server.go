@@ -55,7 +55,11 @@ func (a *heldAnswer) Write(body []byte) (int, error) {
 }
 
 func (p *panel) callMCP(r *web.Request) *web.Response {
-	caller, refusal, err := p.authenticateClient(r)
+	resource, err := p.calledURL(r, tokenServerMCP)
+	if err != nil {
+		return web.Fail(err)
+	}
+	caller, refusal, err := p.authenticateClient(r, resource)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -71,7 +75,7 @@ func (p *panel) callMCP(r *web.Request) *web.Response {
 	answer := &heldAnswer{header: http.Header{}}
 	p.ai.mcp.Serve(answer, server.request.Request, server)
 	if scope := server.lackedScope(); scope != nil {
-		challenge := fmt.Sprintf("Bearer error=%q, scope=%q, resource_metadata=%q", "insufficient_scope", scope.String(), p.resourceMetadataURL(r))
+		challenge := fmt.Sprintf("Bearer error=%q, scope=%q, resource_metadata=%q", "insufficient_scope", scope.String(), metadataURL(resource))
 		return web.Text("").WithStatus(http.StatusForbidden).WithHeader("WWW-Authenticate", challenge)
 	}
 

@@ -1,5 +1,6 @@
 // Package api declares a panel's HTTP API, through which scripts read and
-// write its records as one of its users with a personal access token: the
+// write its records as one of its users with a personal access token, or an
+// OAuth token that the panel's authorization server issued for the API: the
 // API's settings, and what each resource opens to it.
 //
 // A call goes through the pages' own policies, tenants, hidden fields,

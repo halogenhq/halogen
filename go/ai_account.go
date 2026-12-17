@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/http"
@@ -82,7 +83,7 @@ type tokenOffer struct {
 }
 
 func (p *panel) tokenOffer(ctx context.Context, tenants []tenant.Current) (tokenOffer, error) {
-	offer, err := p.aiOffer(ctx, tenants, p.ai.api != nil)
+	offer, err := p.aiOffer(ctx, tenants, true, true)
 	if err != nil {
 		return tokenOffer{}, err
 	}
@@ -91,21 +92,22 @@ func (p *panel) tokenOffer(ctx context.Context, tenants []tenant.Current) (token
 	return offer, nil
 }
 
-// A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
-func (p *panel) clientOffer(ctx context.Context) (tokenOffer, error) {
+// A client's token is for one server alone (RFC 8707), so its consent offers what that server opens.
+func (p *panel) clientOffer(ctx context.Context, server tokenServer) (tokenOffer, error) {
 	tenants, err := p.tenantsOf(ctx, p.users.Current(ctx))
 	if err != nil {
 		return tokenOffer{}, err
 	}
 
-	return p.aiOffer(ctx, tenants, false)
+	return p.aiOffer(ctx, tenants, server == tokenServerMCP, server == tokenServerAPI)
 }
 
-func (p *panel) aiOffer(ctx context.Context, tenants []tenant.Current, withAPI bool) (tokenOffer, error) {
+// withMCP and withAPI say whether the offer reaches what the MCP server opens and what the API opens.
+func (p *panel) aiOffer(ctx context.Context, tenants []tenant.Current, withMCP, withAPI bool) (tokenOffer, error) {
 	offer := tokenOffer{resources: []schema.AIResourceOption{}, tenants: tenants}
 	offered := map[ai.Scope]bool{}
 	for _, resource := range p.resources {
-		exposures := p.openExposures(resource, withAPI)
+		exposures := p.openExposures(resource, withMCP, withAPI)
 		if resource.isNested() || len(exposures) == 0 {
 			continue
 		}
@@ -200,10 +202,10 @@ func (o tokenOffer) selectedTenants(consent ai.Grant) []string {
 	return selected
 }
 
-// What the resource opens to the MCP server, and to the HTTP API with withAPI, that the panel serves.
-func (p *panel) openExposures(resource *resource, withAPI bool) []bind.Exposure {
+// What the resource opens to the MCP server with withMCP, and to the HTTP API with withAPI, that the panel serves.
+func (p *panel) openExposures(resource *resource, withMCP, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
-	if exposure := resource.exposures[bind.InterfaceAI]; p.ai.mcp != nil && exposure.IsOpen() {
+	if exposure := resource.exposures[bind.InterfaceAI]; withMCP && p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
 	if exposure := resource.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {
@@ -324,9 +326,7 @@ func (p *panel) aiAccess(ctx context.Context, user auth.Authenticatable, record 
 		if err != nil {
 			return nil, err
 		}
-		for _, connection := range connections {
-			state.Clients = append(state.Clients, p.aiClientItem(ctx, connection, tenants))
-		}
+		state.Clients = p.aiClientItems(ctx, connections, tenants)
 		location, err := p.urlHere(ctx, record+aiClientsPath)
 		if err != nil {
 			return nil, err
@@ -362,19 +362,47 @@ func (p *panel) accessTokenItem(ctx context.Context, token ai.AccessToken, tenan
 	return item
 }
 
-func (p *panel) aiClientItem(ctx context.Context, connection oauth.Connection, tenants []tenant.Current) schema.AIClientItem {
-	item := schema.AIClientItem{
-		ID: connection.ID, Name: connection.Name, LogoURL: connection.LogoURI,
-		Grant: p.grantSummary(ctx, connection.Grant, tenants), ConnectedAt: instant(connection.ConnectedAt),
+// One item for each client, in the order of its newest consent, with what it may do at each server, the MCP server
+// before the API. It was connected when the earliest of its consents was given.
+func (p *panel) aiClientItems(ctx context.Context, connections []oauth.Connection, tenants []tenant.Current) []schema.AIClientItem {
+	type ranked struct {
+		rank   int
+		server schema.AIClientServer
 	}
-	if connection.Issuer != "" {
-		item.Issuer = &connection.Issuer
+	items := []schema.AIClientItem{}
+	servers := map[string][]ranked{}
+	connectedAt := map[string]time.Time{}
+	for _, connection := range connections {
+		// A server that the panel doesn't name keeps its URL, after those that it does.
+		consent := ranked{rank: len(tokenServers), server: schema.AIClientServer{Label: connection.Resource, Grant: p.grantSummary(ctx, connection.Grant, tenants)}}
+		if server, ok := tokenServerOf(connection.Resource); ok {
+			consent.rank, consent.server.Label = int(server), p.trans(ctx, server.label(false), nil)
+		}
+		if connection.Issuer != "" {
+			consent.server.Issuer = &connection.Issuer
+		}
+		if _, seen := servers[connection.ID]; !seen {
+			item := schema.AIClientItem{ID: connection.ID, Name: connection.Name, LogoURL: connection.LogoURI}
+			if host := connection.Host(); host != "" {
+				item.Host = &host
+			}
+			items = append(items, item)
+		}
+		servers[connection.ID] = append(servers[connection.ID], consent)
+		if at, seen := connectedAt[connection.ID]; !seen || connection.ConnectedAt.Before(at) {
+			connectedAt[connection.ID] = connection.ConnectedAt
+		}
 	}
-	if host := connection.Host(); host != "" {
-		item.Host = &host
+	for i, item := range items {
+		consents := servers[item.ID]
+		slices.SortStableFunc(consents, func(a, b ranked) int { return cmp.Compare(a.rank, b.rank) })
+		for _, consent := range consents {
+			items[i].Servers = append(items[i].Servers, consent.server)
+		}
+		items[i].ConnectedAt = instant(connectedAt[item.ID])
 	}
 
-	return item
+	return items
 }
 
 // A resource that the panel lacks keeps its slug, and a tenant that the user left its key.

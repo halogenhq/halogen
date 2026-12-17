@@ -22,10 +22,10 @@ import (
 )
 
 func orderShop(t *testing.T) *laraveltest.Client {
-	orders := admin.Orders().
+	orders := ownActions(admin.Orders().
 		RecordActions(action.NewRecordAction(undoable.CancelOrder{}), action.NewRecordAction(undoable.ReopenOrder{})).
-		ToolbarActions(action.NewBulkAction(undoable.MarkSelectedAsShipped{}))
-	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		ToolbarActions(action.NewBulkAction(undoable.MarkSelectedAsShipped{})))
+	panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseTransactions().DatabaseNotifications(admin.Notifications).
 		Resources(orders, admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {

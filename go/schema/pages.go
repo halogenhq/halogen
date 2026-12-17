@@ -168,26 +168,37 @@ type AIAccessState struct {
 }
 
 // AIClientItem is an AI client that the user connected through OAuth, or that their organization's
-// identity provider granted access.
+// identity provider granted access, with what it may do at each of the panel's servers. Revoke takes it
+// from all of them.
 type AIClientItem struct {
 	// ConnectedAt is when the user, or the identity provider, first granted it access, as an RFC 3339
 	// instant.
 	ConnectedAt string `json:"connectedAt"`
-	// Grant is what the client may do.
-	Grant AIGrantSummary `json:"grant"`
 	// Host is the host that the client's metadata names, such as `claude.ai`.
 	Host *string `json:"host,omitzero"`
 	// ID is the client's ID, which Revoke names.
 	ID string `json:"id"`
-	// Issuer is the identity provider that granted the access, for a connection that the organization
-	// manages, or none for the user's own consent.
-	Issuer *string `json:"issuer,omitzero"`
 	// LastUsedAt is when it last called the panel.
 	LastUsedAt *string `json:"lastUsedAt,omitzero"`
 	// LogoURL is the URL of the client's logo.
 	LogoURL *string `json:"logoUrl,omitzero"`
 	// Name is the client's name, from its metadata.
 	Name string `json:"name"`
+	// Servers is what the client may do at each server that it was let in, the MCP server before the
+	// API.
+	Servers []AIClientServer `json:"servers"`
+}
+
+// AIClientServer is what an AI client may do at one of the panel's servers: its MCP server or its
+// HTTP API.
+type AIClientServer struct {
+	// Grant is what the client may do there.
+	Grant AIGrantSummary `json:"grant"`
+	// Issuer is the identity provider that granted the access, for a connection that the organization
+	// manages, or none for the user's own consent.
+	Issuer *string `json:"issuer,omitzero"`
+	// Label is the server's name, such as `MCP server` or `HTTP API`.
+	Label string `json:"label"`
 }
 
 // AIGrantSummary is what a credential's grant lets a client do, as a list shows it: its scopes, and
@@ -597,16 +608,17 @@ type NewAccessTokenOptions struct {
 }
 
 // OAuthAuthorizeProps is the props of the consent page, `Halogen/OAuth/Authorize`, where a
-// logged-in user lets an MCP client act as them: it names the client and where it sends the user
-// back, lists the scopes it asks for, which the user may untick, and the resources and the tenants
-// that the user may narrow them to, before Allow or Deny.
+// logged-in user lets a client act as them at one of the panel's servers, its MCP server or its HTTP
+// API: it names the client, the server and where the client sends the user back, lists the scopes it
+// asks for, which the user may untick, and the resources and the tenants that the user may narrow
+// them to, before Allow or Deny.
 type OAuthAuthorizeProps struct {
 	SharedProps
 
 	// Client is the client that asks.
 	Client OAuthClientInfo `json:"client"`
-	// IsStepUp is whether the user let the client in before, so that the page asks only for what the
-	// client adds: a step-up.
+	// IsStepUp is whether the user let the client in before, at this server or another, so that the
+	// page asks only for what the client adds: a step-up.
 	IsStepUp bool `json:"isStepUp"`
 	// RedirectURI is where the client sends the user back, exactly as it registered it.
 	RedirectURI string `json:"redirectUri"`
@@ -617,7 +629,7 @@ type OAuthAuthorizeProps struct {
 	// unless the user picks some.
 	Resources []ConsentResource `json:"resources"`
 	// Scopes is the scopes that the client asks for, in their order from the least to the most
-	// privileged.
+	// privileged. One that the client holds at any of the panel's servers shows as granted.
 	Scopes []ConsentScope `json:"scopes"`
 	// SelectedResources is the resources that the request narrowed its scopes to already, which the
 	// page starts with, or none for every resource.
@@ -625,6 +637,8 @@ type OAuthAuthorizeProps struct {
 	// SelectedTenants is the keys of the tenants that the user limited the client to before, which
 	// the page starts with, or nil for a client that works wherever the user does.
 	SelectedTenants []string `json:"selectedTenants,omitzero"`
+	// Server is the server that the client asks to act at.
+	Server OAuthServer `json:"server"`
 	// TenantOptions is the user's tenants, which the client works in all of, and in those that the
 	// user joins later, unless the user picks some. Nil in a panel without tenants.
 	TenantOptions []AITenantOption `json:"tenantOptions,omitzero"`
@@ -644,6 +658,14 @@ type OAuthClientInfo struct {
 	LogoURI *string `json:"logoUri,omitzero"`
 	// Name is the client's name, such as `Claude`.
 	Name string `json:"name"`
+}
+
+// OAuthServer is a server of the panel that a client asks to act at.
+type OAuthServer struct {
+	// Label is its name, such as `HTTP API` or `MCP server of The Forge`.
+	Label string `json:"label"`
+	// URL is its URL, which the token is bound to (RFC 8707).
+	URL string `json:"url"`
 }
 
 // PageError is why a visit failed, as the error page tells it.

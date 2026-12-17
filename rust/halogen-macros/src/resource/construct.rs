@@ -136,6 +136,25 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     #(#child_names,)*
                 ];
                 for field in form.fields() {
+                    if ::halogen::macro_support::keeps_related_value(field) {
+                        for problem in ::halogen::macro_support::related_value_problems(field) {
+                            problems.push(::std::format!(
+                                "{}'s field `{}`: {problem}",
+                                ::core::stringify!(#resource),
+                                field.name(),
+                            ));
+                        }
+                        if columns.contains(&field.name()) {
+                            problems.push(::std::format!(
+                                "{}'s field `{}` keeps a related value in rows of its own under the name of a \
+                                 column or a relation of {}: name the field apart from them",
+                                ::core::stringify!(#resource),
+                                field.name(),
+                                ::core::stringify!(#model_name),
+                            ));
+                        }
+                        continue;
+                    }
                     if !columns.contains(&field.name()) && !field.is_extra_input() {
                         problems.push(::std::format!(
                             "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",

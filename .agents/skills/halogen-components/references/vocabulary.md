@@ -74,7 +74,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | replaced write | The resource or action supplies the write inside the resource's usual write path | override, custom write |
 | version | The record version a write carries to detect a stale save | revision, lock |
 | join row | The row linking two records through a many-to-many relation | pivot, pivot row, link |
-| related value | A field's value that rows outside the record's own hold, which a save writes in its transaction: a belongs-to-many field's links, a has-many repeater's items, a layout's related record, a join row or a plugin's rows | relation field, virtual field, extra input |
+| related value | A field's value that rows outside the record's own hold, which a save writes in its transaction: a belongs-to-many field's links, a has-many repeater's items, a layout's related record, a join row or a plugin's rows. A plugin's own is a `RelatedValue<M>` that `CustomField::related` takes in Rust, and a `form.RelatedValue[M, V]` that `form.NewRelatedCustomField` takes in Go | relation field, virtual field, extra input |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
 
 ### Secrets
@@ -170,7 +170,7 @@ Follow [the contract](../../../../contract/README.md) for schema booleans. Use t
 
 ### Methods and types
 
-- Construct with `new` or a name describing the source, such as `computed`, `relationship`, `join_row` or `with_relations`. Only Rust constructors start with `with_`. Use verbs for operations such as `set_version` and `apply_defaults`.
+- Construct with `new` or a name describing the source, such as `computed`, `relationship`, `related`, `join_row` or `with_relations`. Only Rust constructors start with `with_`. Use verbs for operations such as `set_version` and `apply_defaults`.
 - Name getters for their results. Predicates start with `is_`, `has_`, `can_` or `should_` in Rust and `Is`, `Has`, `Can` or `Should` in Go. A comparison can be a verb such as `contains`. Map access can use `get` or `Get`. Rust's `FormData::insert` mutates borrowed data and `set` chains on owned data.
 - Name hooks for their moment with `on_`, `before_` or `after_` and `On`, `Before` or `After`. Keep `mutate_before_save` for the change before a save. A state formatter uses `format_state_with` or `FormatStateFunc`.
 - Name a replaced write for the write. Resources use `create_record`, `save_record` and `delete_record`. Individual actions take `create_with`, `save_with` or `delete_with`.
@@ -191,6 +191,7 @@ Keep the same concept when a language requires a different declaration. Go check
 | Model column | `TextInput::new(Product::name)` | `form.NewTextInput(&p.Name)` uses the model probe because Go has no typed column paths |
 | Column outside a probe | `item_label(Speaker::name)`, `exists_in_where` | `ItemLabel`, `RecordTitleAttribute`, `ExistsIn`, `ExistsInWhere`, `UniqueIn` and `UniqueInWhere` receive a function such as `func(p *Product) *string { return &p.Name }` so the builder can supply the probe |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `table.NewRelationshipTextColumn(&o.Customer, "name")` checks the related name at boot because the relation is nil on a probe. Entries and relationship select filters do the same. `table.NewRelatedSearch` pairs a relation with a search column |
+| Related value | `impl RelatedValue<M>` with `type Value`, and defaults for `check`, `problems`, `SEARCHES`, `search` and `labels`. `CustomField::related(name, props, value)`, `TextColumn::related(name, value)` and `TextEntry::related::<R>(name)` take the field's name as a string, since no model column names it | `form.RelatedValue[M, V]` has `Load` and `Save` alone, since an interface has no default methods: `form.RelatedSearcher` adds `Search` and `Labels`, a `Problems() []string` method is optional, and `Save`'s `*web.InputError` does what Rust's `check` does. `form.NewRelatedCustomField[M](&p.Field, component, value)` and `entries.NewRelatedTextEntry(&p.Field)` take a probe field tagged `db:"-"` with a json name. `table.NewRelatedTextColumn[M, V](name, value)` names its type arguments, which Go can't infer from a value's methods |
 | Relation manager | A typed relationship, a `title` argument and table setters `model_label` and `plural_model_label` | `NewRelationManager` takes a slice field and `NewHasOneRelationManager` a pointer field. `Title` names the tab. The registered related resource supplies model labels |
 | List table headers | `form::TableColumn` and `entries::TableColumn` | `form.NewTableColumn` and `entries.NewTableColumn` return the type in the corresponding package |
 | Nested data | Derived input keys and block variants | `Schema[I]`, `Simple[I]` and `form.NewBuilderBlock[B]` use probes over plain structs. A string names each block. Repeatable entries and filter forms also receive probes |

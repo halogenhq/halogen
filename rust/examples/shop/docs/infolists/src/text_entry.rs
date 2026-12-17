@@ -463,6 +463,43 @@ pub mod textentrycomputed {
     }
 }
 
+pub mod loaded {
+    use std::collections::HashMap;
+
+    use laravel::http::client;
+
+    //#region infolists/text-entry/delivery
+    use halogen::entries::{Infolist, TextEntry};
+
+    use crate::models::Order;
+
+    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((
+            TextEntry::new(Order::number),
+            TextEntry::loaded(
+                "delivery",
+                |order: &Order| order.number.clone(),
+                deliveries,
+            )
+            .placeholder("Not with the carrier"),
+        ))
+    }
+    //#endregion infolists/text-entry/delivery
+
+    // The loaded column's function on docs/rust/tables/relationship-columns.md, which the
+    // entry shares.
+    async fn deliveries(
+        numbers: Vec<String>,
+    ) -> laravel::Result<HashMap<String, String>> {
+        let answers = client::post("https://api.carrier.example/tracking")
+            .json(numbers)
+            .ensure_successful()
+            .await?
+            .json()?;
+        Ok(answers)
+    }
+}
+
 pub mod aggregates {
     //#region infolists/text-entry/36
     use halogen::entries::{Infolist, TextEntry};

@@ -147,14 +147,17 @@ func (p *Panel[U]) AccessTokens(tokens *ai.AccessTokens) *Panel[U] {
 	return p
 }
 
-// OAuth turns on the panel's OAuth 2.1 authorization server, with which an AI
-// client asks the user for access instead of for a token:
+// OAuth turns on the panel's OAuth 2.1 authorization server, with which a
+// client such as Claude, or a script, asks the user for access to the panel's
+// MCP server or its HTTP API instead of for a token:
 //
 //	panel.OAuth(ai.NewOAuthServer("halogen_oauth"))
 //
 // server keeps its clients, consents, codes, tokens and identities in five
-// tables, which halogen:install --ai writes. Its tokens reach the panel's MCP
-// server alone, so the panel fails to boot without one.
+// tables, which halogen:install --ai writes. A token works at the URL of the
+// server that the client asked for alone, and the user's consent to one
+// server never opens the other. The panel fails to boot when it serves
+// neither an MCP server nor an HTTP API.
 func (p *Panel[U]) OAuth(server *ai.OAuthServer) *Panel[U] {
 	p.engine.checks.sets("OAuth")
 	p.engine.ai.declared, p.engine.ai.oauth = server, nil
@@ -165,13 +168,13 @@ func (p *Panel[U]) OAuth(server *ai.OAuthServer) *Panel[U] {
 	return p
 }
 
-// MCP serves the panel's MCP server at its path and /mcp, with server's
-// settings, such as mcp.New(), through which AI clients act as the panel's
-// users with a personal access token or an OAuth token, each within its
-// scopes. The route has no session and no CSRF token: each request brings its
-// credential, and one without gets MCP's 401 challenge rather than the login
-// page. Each resource opens what its AI function returns, its reads unless
-// set.
+// MCP serves the panel's MCP server at its path and /mcp, and in a panel with
+// tenants under each tenant at /{tenant}/mcp too, with server's settings, such
+// as mcp.New(), through which AI clients act as the panel's users with a
+// personal access token or an OAuth token, each within its scopes. The route
+// has no session and no CSRF token: each request brings its credential, and
+// one without gets MCP's 401 challenge rather than the login page. Each
+// resource opens what its AI function returns, its reads unless set.
 func (p *Panel[U]) MCP(server MCPServer) *Panel[U] {
 	p.engine.checks.sets("MCP")
 	p.engine.ai.mcp = nil
@@ -184,11 +187,12 @@ func (p *Panel[U]) MCP(server MCPServer) *Panel[U] {
 
 // API serves the panel's HTTP API at its path and /api, or under each tenant
 // at /{tenant}/api, with server's settings, such as api.New(), through which
-// scripts act as the panel's users with a personal access token, each within
-// its scopes. The routes have no session and no CSRF token: each request
-// brings its token, and one without gets a 401 challenge as a problem
-// document rather than the login page. A resource opens nothing to the API
-// until its API function opens it.
+// scripts act as the panel's users with a personal access token or, with
+// OAuth, an OAuth token, each within its scopes. The routes have no session
+// and no CSRF token: each request brings its token, and one without gets a
+// 401 challenge as a problem document rather than the login page. A resource
+// opens nothing to the API until its API function opens it. The panel fails
+// to boot when it takes neither personal access tokens nor OAuth tokens.
 func (p *Panel[U]) API(server APIServer) *Panel[U] {
 	p.engine.checks.sets("API")
 	p.engine.ai.api = nil
@@ -383,8 +387,8 @@ func (p *panel) aiProblems() []error {
 	if p.ai.mcp != nil && p.ai.tokens == nil && p.ai.oauth == nil {
 		problem(`its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
-	if p.ai.mcp == nil && p.ai.oauth != nil {
-		problem("its OAuth server issues tokens for an MCP server, which the panel has none of: add MCP(mcp.New()), or drop OAuth")
+	if p.ai.mcp == nil && p.ai.api == nil && p.ai.oauth != nil {
+		problem("its OAuth server issues tokens for an MCP server or an HTTP API, which the panel has neither of: add MCP(mcp.New()) or API(api.New()), or drop OAuth")
 	}
 	for _, unbound := range p.bindActions() {
 		problem("%w", unbound)
@@ -405,8 +409,8 @@ func (p *panel) aiProblems() []error {
 	if p.ai.api == nil {
 		return problems
 	}
-	if p.ai.tokens == nil {
-		problem(`its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), whose table halogen:install --ai writes`)
+	if p.ai.tokens == nil && p.ai.oauth == nil {
+		problem(`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
 	for _, resource := range p.resources {
 		if resource.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
@@ -556,12 +560,16 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 	if err != nil {
 		return fmt.Errorf("halogen: the %s panel's OAuth server: %w", p.id, err)
 	}
+	// An identity provider's grant is for the MCP server alone.
+	if p.ai.mcp == nil {
+		provider = nil
+	}
 	if _, ok := p.users.New().(auth.MustVerifyEmail); provider != nil && !ok {
 		return fmt.Errorf("halogen: the %s panel's OAuth server trusts an identity provider, whose users it finds by their verified email address: implement auth.MustVerifyEmail on %s", p.id, p.users.Type())
 	}
 	p.ai.endpoints = &oauth.Endpoints{
 		Server: p.ai.oauth, Provider: provider, Users: p.users,
-		Issuer: p.rootURL, Resource: p.mcpURL,
+		Issuer: p.rootURL, MCP: p.mcpURL, ConsentOf: p.consentURLOf,
 		Admit: p.admits, Dispatch: p.dispatchAI,
 	}
 

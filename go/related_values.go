@@ -39,6 +39,8 @@ type relatedWrite struct {
 // relatedValueOf returns the related value of input, nil for a field of a column or an extra input.
 func relatedValueOf(input bind.Input) relatedValue {
 	switch {
+	case input.RelatedValue != nil:
+		return pluginValue{input}
 	case input.Link != nil:
 		return linkValue{input}
 	case input.JoinRow:
@@ -292,4 +294,41 @@ func (r *resource) joinRowValues(ctx context.Context, record any) (jsontext.Valu
 	encoded, err := json.Marshal(values)
 
 	return jsontext.Value(encoded), err
+}
+
+// A plugin's related value, which loads into the record's field that no column holds and writes in rows of its own.
+type pluginValue struct{ input bind.Input }
+
+func (v pluginValue) load(ctx context.Context, _ *resource, records []any) error {
+	values, err := v.input.RelatedValue.Load(ctx, records)
+	if err != nil {
+		return err
+	}
+	for i, record := range records {
+		held := reflect.ValueOf(record).Elem().FieldByIndex(v.input.Field.Index)
+		if values[i] == nil {
+			held.SetZero()
+		} else {
+			held.Set(reflect.ValueOf(values[i]))
+		}
+	}
+
+	return nil
+}
+
+func (v pluginValue) write(ctx context.Context, _ *resource, w relatedWrite) (*FieldChange, error) {
+	change, err := v.input.RelatedValue.Save(ctx, w.record, w.sent, v.input.Field.Column, w.before == nil)
+	if err != nil || change == nil {
+		return nil, err
+	}
+	old, err := json.Marshal(change.Old)
+	if err != nil {
+		return nil, err
+	}
+	current, err := json.Marshal(change.New)
+	if err != nil {
+		return nil, err
+	}
+
+	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
 }
