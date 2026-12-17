@@ -10,7 +10,7 @@ use halogen_health::{HealthChecks, HealthPage, HealthSummary, RunHealthChecks};
 use halogen_react::React;
 use laravel::testing::prelude::*;
 
-use crate::support::Masthead;
+use crate::support::{Masthead, forge};
 
 #[test]
 fn the_health_plugin_conforms() {
@@ -19,7 +19,9 @@ fn the_health_plugin_conforms() {
 
 #[laravel::test]
 async fn the_admins_see_the_last_mornings_and_run_the_checks(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = Masthead::hire().await?.admin;
+    app.seed(app::seeders::health).await;
     let page = app
         .get("/admin/forge/health")
         .acting_as_past_challenge(&admin)
@@ -35,9 +37,11 @@ async fn the_admins_see_the_last_mornings_and_run_the_checks(app: Application) -
         .equals("table.records.data.1.problems", "Disk space");
 
     app.halogen()
+        .tenant(&forge)
         .call_page_action::<HealthPage<User>, RunHealthChecks>(())
         .acting_as_past_challenge(&admin)
-        .await;
+        .await
+        .assert_redirect();
     app.get("/admin/forge/health")
         .acting_as_past_challenge(&admin)
         .await
