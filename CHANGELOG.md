@@ -77,6 +77,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
 - A stat's value, and a value of its description, can be a moment, a size or a length of time, which the browser writes in the reader's locale and a moment in their time zone: `Formatted` with `Stat::description_value` in Rust, and `widgets.Since`, `Date`, `DateTime`, `Time`, `Bytes` and `Duration` with `DescriptionValue` in Go. The Forge's venues say how long ago their last meetup was.
 - `Stat` in the contract takes `valueFormat` and `descriptionValues` (`ValueFormat`, `FormattedValue`), and `@halogenhq/core/formatted-value` exports `formatValue` and `replaceValues`.
+- What a plugin reads of the panel: the name that the request's panel shows for a user, as its user menu does (`halogen::user_name` in Rust, `halogen.UserNameOf` in Go), and whether a workflow run is a panel's import, whose retry is the import's own (`halogen::import::is_run` in Rust, `imports.IsRun` in Go).
+- `Placement`, where a plugin files its resources and pages in the application's panel, its cluster or a sidebar group: `halogen::Placement`, a resource's configuration, with `PageOptions::placement` in Rust, and `halogen.Placement` with a `Placement` setter on resources, store resources and pages in Go. `sidebar_group` and `SidebarGroup` place a link beside them. The Redirects plugin files itself with it.
 
 ### Changed
 
@@ -124,6 +126,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 - Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
 - Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
+- Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
 
 ### Fixed
 
@@ -170,6 +173,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
 - Rust: a repeatable entry's `table` and `schema`, and a choice field's `descriptions`, `icons`, `colors` and `tooltips` and its options, take either order, as in Go. A table with another number of columns than the schema's components, a detail for no option, and toggle buttons that hide a label with no icon or tooltip fail the boot with the others. `table` before `schema` panicked, and so did a detail before its options.
 - Rust: a store resource's form and a filter's form take the form's check at boot, and a custom block's form as it loads, as a resource's form does. An expression cycle or an invalid `regex` there went unreported.
+- Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
+- Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 
 ## [0.4.1] - 2026-12-17
 

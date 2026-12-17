@@ -56,6 +56,12 @@ Set `VERSION` to `Some(env!("CARGO_PKG_VERSION"))` in a published plugin. `halog
 
 Pass those choices into registrations. `page_with` and `custom_page_with` can configure a page's group, slug, label and sort order. Use `configured_resource` to register a resource value. Keep environment settings in the [config section](#config).
 
+### The plugin's place in the panel [#placement]
+
+[`halogen::Placement`](https://docs.rs/halogen/latest/halogen/struct.Placement.html) holds where the application files the plugin's resources and pages: one of its clusters with `cluster::<C>()`, or a sidebar group with `navigation_group(label)`. Keep one in the plugin's value, starting from the plugin's own group, and let the plugin's `cluster` and `navigation_group` setters replace it.
+
+In `register`, a resource declared with `configuration = Placement` takes it through `configured_resource(Resource::with_configuration(placement.clone()))`, and a page through `page_with::<P>(|page| page.placement(&placement))`. In a cluster, their items go to the cluster's sub-navigation and take no group. A link that the plugin adds to the sidebar beside them takes `placement.sidebar_group()`: the cluster's own group in a cluster, or else the placement's.
+
 ## Reading the plugin [#reading-the-plugin]
 
 In a handler, page, render hook or job, `halogen::plugin::<P>().await?` returns an `Arc<P>` for the serving panel. Outside a panel request it selects the first panel that booted with the plugin.
@@ -69,6 +75,8 @@ The lookup fails if the request's panel lacks the plugin. Outside a panel reques
 ```text
 the panel `halogen::Admin@app::models::User` has no plugin `CatalogLinks`
 ```
+
+`halogen::user_name(&user).await?` names a user as the same panel's user menu does: what the application gives [`user_name_with`](../panels/configuration.md#navigation-and-appearance), or else the user's `name` attribute, their login or their key. Store it with what the user did, such as who started a backup, since the plugin can't read the application's model.
 
 ## Configuration [#config]
 
@@ -268,6 +276,10 @@ Read the request tenant with `halogen::tenancy::key`. Match the event's `resourc
 ## Actions that call a service
 
 A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`without_database_transactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call. A query from a thread or a task of the plugin's own can't join it, and fails. Test the action on a panel with `database_transactions()`, as well as on one without.
+
+## A panel's imports among the runs [#import-runs]
+
+A queued import runs as a workflow, among the application's own runs that `laravel::workflow::runs` lists. `halogen::import::is_run(&run.attributes)` tells an import's run by its labels. Its retry is the import's **Try again**, which checks whose import it is and that its [files are kept](../deployment/workers.md), so a plugin that lists the runs offers neither a retry nor a cancel of one.
 
 ## What the boot checks
 
