@@ -307,6 +307,10 @@ function SelectControl({
     const parents = useFormSelector(store, (form) =>
         (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map((parent) => form.values[parent]),
     );
+    const first = typeof optionsFrom === 'string' ? optionsFrom : optionsFrom?.[0];
+    const parentLabel = useFormSelector(store, (form) =>
+        first === undefined ? undefined : form.fields.find((field) => field.name === first)?.label,
+    );
     const taken = useFormSelector(store, (form) =>
         distinctSiblingOptions
             ? siblingChoices(
@@ -335,6 +339,7 @@ function SelectControl({
             optionsUrl={optionsUrl}
             optionLabel={optionLabel}
             parentValue={typeof optionsFrom === 'string' ? parents[0] : optionsFrom ? parents : undefined}
+            parentLabel={parentLabel}
             recordKey={recordKey}
         />
     );

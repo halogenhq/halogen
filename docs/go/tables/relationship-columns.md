@@ -56,7 +56,7 @@ The list loads the related records with the page, in one query for each relation
 
 A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The boot checks the formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` fails the boot.
 
-[Sorting](sort.md) and [search](search.md) go through a `belongs_to` alone: `Sortable` or `Searchable` over another kind of relationship fails the boot. In a table that pages by cursor, the boot refuses a sort by a related value that may be `NULL`.
+[Sorting](sort.md) goes through a `belongs_to` alone, and `Sortable` over another kind of relationship fails the boot. `Searchable` matches the related records' text through a `belongs_to`, `has_one`, `has_many` or `belongs_to_many` relationship. In a table that pages by cursor, the boot refuses a sort by a related value that may be `NULL`.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewRelationshipTextColumn)
 
