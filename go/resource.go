@@ -1781,25 +1781,3 @@ func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, 
 
 	return r.asks(ctx, name, of, record)
 }
-
-// A related model is left out when its policy denies a guest the list.
-func (r *resource) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
-	labels, err := r.optionLabels(ctx, record)
-	if err != nil {
-		return nil, err
-	}
-	for _, input := range r.inputs {
-		if _, ok := labels[input.Field.Column]; !ok || input.Related == nil {
-			continue
-		}
-		allowed, err := lists(input.Related)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			delete(labels, input.Field.Column)
-		}
-	}
-
-	return labels, nil
-}

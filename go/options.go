@@ -114,7 +114,7 @@ func (r *resource) filterOptions(ctx context.Context, filter string, query optio
 			continue
 		}
 		if len(query.Values) > 0 {
-			return bound.OptionLabels(ctx, query.Values)
+			return bound.OptionLabels(ctx, query.Related.scoped(ctx), query.Values)
 		}
 		return bound.Options(ctx, boundQuery(ctx, query))
 	}
@@ -140,81 +140,17 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return nil, err
 	}
-	labels, err := itemOptionLabels(ctx, r.inputs, func() (schema.ResourceRecord, error) {
-		attributes, err := r.editAttributes(record)
-		access.Hide(attributes)
-		return attributes, err
-	})
+	attributes, err := r.editAttributes(record)
 	if err != nil {
 		return nil, err
 	}
-	fields := reflect.ValueOf(record).Elem()
-	for _, input := range recordInputs(r.inputs) {
-		if morph := input.Morph; morph != nil {
-			input = input.OfMorph(keyText(fields.FieldByIndex(morph.Kind.Index)))
-		}
-		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
-			continue
-		}
-		if _, ok := labels[input.Field.Column]; ok {
-			continue
-		}
-		if input.SearchResults {
-			attributes, err := r.editAttributes(record)
-			if err != nil {
-				return nil, err
-			}
-			label, ok, err := chosenLabel(ctx, input, attributes[input.Field.Column])
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				labels[input.Field.Column] = label
-			}
-			continue
-		}
-		if input.Link != nil {
-			attributes, err := r.editAttributes(record)
-			if err != nil {
-				return nil, err
-			}
-			var keys []string
-			if err := json.Unmarshal(attributes[input.Field.Column], &keys); err != nil {
-				return nil, err
-			}
-			found, err := input.OptionLabels(ctx, keys)
-			if err != nil {
-				return nil, err
-			}
-			labels[input.Field.Column] = schema.OptionLabel{Options: nonNil(found)}
-			continue
-		}
-		value := fields.FieldByIndex(input.Field.Index)
-		if value.Kind() == reflect.Pointer {
-			if value.IsNil() {
-				continue
-			}
-			value = value.Elem()
-		}
-		found, err := input.OptionLabels(ctx, []string{fmt.Sprint(value.Interface())})
-		if err != nil {
-			return nil, err
-		}
-		if len(found) > 0 {
-			labels[input.Field.Column] = schema.OptionLabel{Label: found[0].Label}
-		}
-	}
+	access.Hide(attributes)
 
-	return labels, nil
+	return formLabels(ctx, recordInputs(r.inputs), attributes)
 }
 
-// The create form starts on fill, from the URL, or else on each field's default. Anyone can write the URL, so a record
-// that a relationship doesn't offer the user gets no label.
+// The create form starts on fill, from the URL, or else on each field's default.
 func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.Value) (schema.OptionLabels, error) {
-	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok {
-		return schema.OptionLabels{}, nil
-	}
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
@@ -238,73 +174,54 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 		}
 	}
 
-	return startLabels(ctx, panel, recordInputs(r.inputs), start)
+	return formLabels(ctx, recordInputs(r.inputs), start)
 }
 
-// startLabels names the choices that start, the values that a form of inputs starts on, makes.
-func startLabels(ctx context.Context, panel *panel, inputs []bind.Input, start schema.ResourceRecord) (schema.OptionLabels, error) {
-	labels, err := itemOptionLabels(ctx, inputs, func() (schema.ResourceRecord, error) { return start, nil })
+// formLabels names the choices that values, those of a form of inputs by column, make.
+func formLabels(ctx context.Context, inputs []bind.Input, values schema.ResourceRecord) (schema.OptionLabels, error) {
+	labels, err := itemOptionLabels(ctx, inputs, values)
 	if err != nil {
 		return nil, err
 	}
 	for _, input := range inputs {
 		if input.Morph != nil {
-			input = input.OfMorph(keyOf(start[input.Morph.Kind.Column]))
+			input = input.OfMorph(keyOf(values[input.Morph.Kind.Column]))
 		}
-		var chosen any
-		value, ok := start[input.Field.Column]
-		if !ok || input.OptionLabels == nil || input.Related == nil && !input.SearchResults || json.Unmarshal(value, &chosen) != nil {
-			continue
-		}
-		keys := validate.OptionValues(chosen)
-		if input.Related != nil {
-			if keys, err = offeredKeys(ctx, panel, input, keys); err != nil {
-				return nil, err
-			}
-		}
-		if len(keys) == 0 {
-			continue
-		}
-		found, err := input.OptionLabels(ctx, keys)
+		label, ok, err := chosenLabel(ctx, input, values[input.Field.Column])
 		if err != nil {
 			return nil, err
 		}
-		if len(found) == 0 {
-			continue
-		}
-		if _, list := chosen.([]any); list {
-			labels[input.Field.Column] = schema.OptionLabel{Options: found}
-		} else {
-			labels[input.Field.Column] = schema.OptionLabel{Label: found[0].Label}
+		if ok {
+			labels[input.Field.Column] = label
 		}
 	}
 
 	return labels, nil
 }
 
-// offeredKeys returns those of keys whose records input's relationship
-// offers the user on ctx: in its resource's scope, which the user may list,
-// and kept by the field's own query.
-func offeredKeys(ctx context.Context, p *panel, input bind.Input, keys []string) ([]string, error) {
-	related, ok := p.resourceOf(input.Related)
+// optionsOf returns the options of keys, the values that input's select chose. A relationship's are of the records
+// that the user on ctx may list, in its resource's scope and the field's own query, and no other key gets one.
+func optionsOf(ctx context.Context, input bind.Input, keys []string) ([]schema.SelectOption, error) {
+	if input.OptionLabels == nil || len(keys) == 0 {
+		return nil, nil
+	}
+	if input.Related == nil {
+		return input.OptionLabels(ctx, nil, keys)
+	}
+	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
 		return nil, nil
 	}
-	var offered []string
-	for _, key := range keys {
-		if slices.Contains(offered, key) {
-			continue
-		}
-		reached, err := reaches(ctx, related, input.Holds, []any{key})
-		if err != nil {
-			return nil, err
-		}
-		if reached {
-			offered = append(offered, key)
-		}
+	related, ok := panel.resourceOf(input.Related)
+	if !ok {
+		return nil, nil
+	}
+	allowed, err := isAllowed(related.authorizeViewAny(ctx))
+	if err != nil || !allowed {
+		return nil, err
 	}
 
-	return offered, nil
+	return input.OptionLabels(ctx, related.scoped(ctx), keys)
 }
 
 // False when the select labels none of the values that raw, its field's JSON, holds.
@@ -317,7 +234,7 @@ func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (sch
 	if len(values) == 0 {
 		return schema.OptionLabel{}, false, nil
 	}
-	found, err := input.OptionLabels(ctx, values)
+	found, err := optionsOf(ctx, input, values)
 	if err != nil || len(found) == 0 {
 		return schema.OptionLabel{}, false, err
 	}
@@ -328,53 +245,19 @@ func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (sch
 	return schema.OptionLabel{Label: found[0].Label}, true, nil
 }
 
-func itemOptionLabels(ctx context.Context, inputs []bind.Input, read func() (schema.ResourceRecord, error)) (schema.OptionLabels, error) {
+func itemOptionLabels(ctx context.Context, inputs []bind.Input, record schema.ResourceRecord) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
-	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok {
-		return labels, nil
-	}
-	var attributes schema.ResourceRecord
-	var err error
 	for path, input := range optionFields(inputs) {
-		if input.Related == nil && !input.SearchResults || !strings.Contains(path, ".") {
+		if !strings.Contains(path, ".") {
 			continue
 		}
-		if attributes == nil {
-			if attributes, err = read(); err != nil {
-				return nil, err
-			}
-		}
-		keys := itemOptionValues(inputs, attributes, path)
-		if len(keys) == 0 {
-			continue
-		}
-		if input.SearchResults {
-			found, err := input.OptionLabels(ctx, keys)
-			if err != nil {
-				return nil, err
-			}
-			if len(found) > 0 {
-				labels[path] = schema.OptionLabel{Options: found}
-			}
-			continue
-		}
-		related, ok := panel.resourceOf(input.Related)
-		if !ok {
-			continue
-		}
-		allowed, err := isAllowed(related.authorizeViewAny(ctx))
+		found, err := optionsOf(ctx, input, itemOptionValues(inputs, record, path))
 		if err != nil {
 			return nil, err
 		}
-		if !allowed {
-			continue
+		if len(found) > 0 {
+			labels[path] = schema.OptionLabel{Options: found}
 		}
-		found, err := input.Options(ctx, bind.OptionsQuery{Base: related.scoped(ctx).WhereIn(related.keyColumn, keys), Limit: len(keys)})
-		if err != nil {
-			return nil, err
-		}
-		labels[path] = schema.OptionLabel{Options: nonNil(found)}
 	}
 
 	return labels, nil
