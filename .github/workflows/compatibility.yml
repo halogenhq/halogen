@@ -21,7 +21,7 @@ jobs:
     with:
       edition: rust
       package: halogen-backup
-      plugin: halogen_backup::BackupPlugin
+      plugin: halogen_backup::Backup
 
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
