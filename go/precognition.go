@@ -74,15 +74,16 @@ func precognitionResponse(err error) *web.Response {
 	}
 }
 
-// prepared answers a precognitive request about the form of an action's modal or of a page, whose input failed with err.
-func prepared(r *web.Request, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, err error) *web.Response {
+// prepared answers a precognitive request about the form of an action's modal or of a page, whose input, the body or its
+// member, failed with err.
+func prepared(r *web.Request, member string, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, err error) *web.Response {
 	request, _ := validate.PrecognitionOf(r)
 	if err = request.FailuresOf(err); err != nil {
 		return precognitionResponse(err)
 	}
 	var input map[string]any
 	if len(hooks) > 0 {
-		if input, err = r.Bind[map[string]any](); err != nil {
+		if input, err = validate.Cleaned(r, member, inputs, operation); err != nil {
 			return web.Fail(err)
 		}
 	}

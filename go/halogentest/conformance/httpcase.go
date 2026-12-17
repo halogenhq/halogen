@@ -241,7 +241,7 @@ func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
-	last, renderer, captured := &contract.Page{}, "", map[string]string{}
+	last, renderer, captured := &contract.Page{}, "", map[string]any{}
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -370,7 +370,7 @@ func text(value any) string {
 // Every language serves the bundle of the renderer that draws a page at the same path.
 var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
 
-func (r *request) build(root string, last *contract.Page, renderer string, captured map[string]string) (*http.Request, error) {
+func (r *request) build(root string, last *contract.Page, renderer string, captured map[string]any) (*http.Request, error) {
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
@@ -386,12 +386,7 @@ func (r *request) build(root string, last *contract.Page, renderer string, captu
 	contentType := ""
 	switch {
 	case r.JSON != nil:
-		kept := make(map[string]string, len(captured))
-		for name, text := range captured {
-			inQuotes := contract.Encode(text)
-			kept[name] = inQuotes[1 : len(inQuotes)-1]
-		}
-		body.WriteString(filled(string(r.JSON), kept))
+		body.WriteString(filledJSON(string(r.JSON), captured))
 		contentType = "application/json"
 	case len(r.Files) > 0:
 		form := multipart.NewWriter(&body)
@@ -521,7 +516,7 @@ func (e expected) expected() (expected, error) {
 	return replaced, nil
 }
 
-func (e expected) check(r *request, response *webtest.Response, captured map[string]string) ([]string, *contract.Page) {
+func (e expected) check(r *request, response *webtest.Response, captured map[string]any) ([]string, *contract.Page) {
 	var problems []string
 	if response.Status != e.Status {
 		if location := response.Header.Get("Location"); location != "" {

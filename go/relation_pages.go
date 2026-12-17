@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -458,15 +457,17 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error {
-			_, err := writes.store(r)
-			return err
-		})
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if sent.check != nil {
+		_, err := writes.store(r, sent)
+		return precognitionResponse(err)
 	}
 	var record any
 	if err := mp.transaction(r, func(r *web.Request) error {
-		record, err = writes.store(r)
+		record, err = writes.store(r, sent)
 		return err
 	}); err != nil {
 		return pg.failed(r, err)
@@ -541,10 +542,15 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
 	}
-	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.update(r, record) })
+	if sent.check != nil {
+		return precognitionResponse(writes.update(r, record, sent))
+	}
+	sent.replaced = mp.editWrite()
+	err = mp.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
@@ -649,7 +655,7 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 		return mp.runRecovery(r, action, record, "")
 	}
 	if action.Builtin == bind.BuiltinDelete {
-		return mp.deleteWithEvent(r, mp.resource, record, action.Schema.Name, "")
+		return mp.deleteWithEvent(r, mp.resource, action, record, action.Schema.Name, "")
 	}
 	if err := mp.resource.unlink(r, action.Builtin, record); err != nil {
 		return err

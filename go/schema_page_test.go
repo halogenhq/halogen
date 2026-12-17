@@ -249,7 +249,7 @@ func TestAPagesStepRunsItsAfterValidationWhereThePageSubmits(t *testing.T) {
 			PatchJSON("/admin/greetings", map[string]any{"name": name, "message": ""})
 	}
 
-	next(7, "name", "Ada").AssertSuccessfulPrecognition().
+	next(7, "name", " Ada ").AssertSuccessfulPrecognition().
 		AssertHeader("Halogen-Form-State", "%7B%22state%22%3A%7B%22message%22%3A%22Hello%2C%20Ada%22%7D%7D")
 	next(7, "name", "").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")
 	next(7, "message", "Ada").AssertUnprocessable().AssertHeaderMissing("Halogen-Form-State")

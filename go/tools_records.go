@@ -617,11 +617,11 @@ func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply
 	if err != nil {
 		return toolReply{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return toolReply{}, err
 	}
-	record, err := e.create(request)
+	record, err := e.create(r, values)
 	if err != nil {
 		return toolReply{}, refusesWhole("values", err)
 	}
@@ -667,11 +667,11 @@ func (b *toolbox) updateRecord(r *web.Request, asked updateArguments) (toolReply
 			return toolReply{}, e.staleRecord(r, string(asked.Key))
 		}
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPatch, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return toolReply{}, err
 	}
-	err = e.update(request, record, version)
+	err = e.update(r, record, values, version)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return toolReply{}, e.staleRecord(r, string(asked.Key))
 	}
