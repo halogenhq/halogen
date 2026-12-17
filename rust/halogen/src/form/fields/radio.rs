@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, unmatched_option};
+use super::select::{as_text, labelled, options_problem};
 use crate::form::{Field, FormValue, field};
 use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
@@ -34,6 +34,8 @@ struct RadioSpec {
     field: Field,
     options: Vec<SelectOption>,
     option_labels: CatalogLabels<String>,
+    // Whether `options` or `enum_options` gave the options, which a query may leave empty.
+    fixed: bool,
     descriptions: BTreeMap<String, String>,
     boolean: bool,
     inline: bool,
@@ -69,38 +71,41 @@ impl<M, V: FormValue> Radio<M, V> {
         );
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_json_schema(V::json_schema);
+        let mut spec = RadioSpec {
+            field,
+            options: Vec::new(),
+            fixed: false,
+            option_labels: CatalogLabels::default(),
+            descriptions: BTreeMap::new(),
+            boolean: false,
+            inline: false,
+            columns: Responsive::default(),
+            grid_direction: None,
+            disabled: None,
+        };
+        spec.settle_details();
         Self {
-            spec: RadioSpec {
-                field,
-                options: Vec::new(),
-                option_labels: CatalogLabels::default(),
-                descriptions: BTreeMap::new(),
-                boolean: false,
-                inline: false,
-                columns: Responsive::default(),
-                grid_direction: None,
-                disabled: None,
-            },
+            spec,
             model: PhantomData,
         }
     }
 
-    /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
-    /// A value serializes to a string, a number or a boolean of the column's type, as in
-    /// `[(Visibility::Public, "Public")]`, `[(1, "Low"), (2, "High")]` or
-    /// `[(true, "Open"), (false, "Closed")]`. A label is words or a catalog's key, which reads in the
-    /// request's locale.
+    /// Adds options as `(value, label)` pairs after the ones the radio has, shown in this order, and
+    /// allows only their values. A value serializes to a string, a number or a boolean of the
+    /// column's type, as in `[(Visibility::Public, "Public")]`, `[(1, "Low"), (2, "High")]` or
+    /// `[(true, "Open"), (false, "Closed")]`.
+    /// A label is words or a catalog's key, which reads in the request's locale.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes, repeats another
-    /// or mixes a boolean with other values, so that the panel fails to boot.
+    /// When the radio is [`boolean`](Self::boolean), or when a value isn't one the column takes,
+    /// repeats another or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
-            self.spec.options.is_empty() && !self.spec.boolean,
-            "the options of the `{name}` radio are already set"
+            !self.spec.is_yes_or_no(),
+            "the `{name}` radio chooses Yes or No with `boolean`, which takes no other options"
         );
         for (value, label) in options {
             let (value, sent) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
@@ -123,16 +128,17 @@ impl<M, V: FormValue> Radio<M, V> {
             let label = self.spec.option_labels.add(value.clone(), label.into());
             self.spec.options.push(SelectOption::new(value, label));
         }
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
 
-    /// Sets the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// Adds the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
     /// an enum: each of its values, labelled by its [`HasLabel`](crate::HasLabel), in their order.
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// As [`options`](Self::options) does.
     #[track_caller]
     pub fn enum_options(self) -> Self
     where
@@ -147,7 +153,7 @@ impl<M, V: FormValue> Radio<M, V> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// When the radio has options already, so that the panel fails to boot.
     #[track_caller]
     pub fn boolean(mut self) -> Self
     where
@@ -155,7 +161,7 @@ impl<M, V: FormValue> Radio<M, V> {
     {
         let name = self.spec.field.name();
         assert!(
-            self.spec.options.is_empty() && !self.spec.boolean,
+            !self.spec.fixed && !self.spec.boolean,
             "the options of the `{name}` radio are already set"
         );
         self.spec.boolean = true;
@@ -263,19 +269,26 @@ impl RadioSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options);
+        let allowed = labelled(values, &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, false);
         self.settle_details();
     }
 
     fn settle_details(&mut self) {
         let details = [("a description", self.descriptions.keys().collect())];
-        let problem = unmatched_option(&self.field, &self.values(), details);
+        let sources = "`options`, `enum_options` or `boolean`";
+        let given = self.fixed || self.boolean;
+        let problem = options_problem(&self.field, given, sources, &self.values(), details);
         self.field.set_option_problem(problem);
     }
 
+    // Whether `boolean` gave the radio its two choices, rather than options of booleans.
+    fn is_yes_or_no(&self) -> bool {
+        self.boolean && !self.fixed
+    }
+
     fn values(&self) -> Vec<String> {
-        if self.boolean && self.options.is_empty() {
+        if self.is_yes_or_no() {
             return vec![true.to_string(), false.to_string()];
         }
         self.options.iter().map(|option| option.value.clone()).collect()
@@ -496,15 +509,46 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `visibility` radio are already set")]
-    fn options_are_set_once() {
-        let _ = visibility().options([("public", "Public")]);
+    fn options_add_up() {
+        let radio = Radio::<Post, _>::new(PRIORITY)
+            .options([(1, "Low")])
+            .options([(2, "High")]);
+        assert_eq!(
+            schema(radio)["options"],
+            json!([{ "value": "1", "label": "Low" }, { "value": "2", "label": "High" }])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `priority` radio has two options with the value `1`")]
+    fn a_value_is_one_option_across_calls() {
+        let _ = priority().options([(1, "Again")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published` radio chooses Yes or No with `boolean`, which takes no other options")]
+    fn a_boolean_radio_has_its_options() {
+        let _ = Radio::new(Post::PUBLISHED).boolean().options([(true, "Open")]);
     }
 
     #[test]
     #[should_panic(expected = "the options of the `published` radio are already set")]
-    fn a_boolean_radio_has_its_options() {
-        let _ = Radio::new(Post::PUBLISHED).boolean().options([(true, "Open")]);
+    fn options_leave_no_room_for_boolean() {
+        let _ = Radio::new(Post::PUBLISHED).options([(true, "Open")]).boolean();
+    }
+
+    #[test]
+    fn a_radio_without_options_fails_the_boot() {
+        let form = Form::<Post>::new().components((Radio::<Post, _>::new(VISIBILITY),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::NoOptions {
+                field: ["visibility"],
+                sources: "`options`, `enum_options` or `boolean`",
+            })
+        );
+        let form = Form::<Post>::new().components((Radio::new(Post::PUBLISHED).boolean(),));
+        assert_eq!(form.spec.check(&[]), Ok(()));
     }
 
     #[test]

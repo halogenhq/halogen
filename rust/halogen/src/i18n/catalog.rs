@@ -338,6 +338,14 @@ impl<K: PartialEq> CatalogLabels<K> {
         text
     }
 
+    /// The label of `key`: the catalog's, when it gives one, or else `words`.
+    pub(crate) fn label_or(&self, key: &K, words: &str) -> Label {
+        self.0
+            .iter()
+            .find(|(known, _)| known == key)
+            .map_or_else(|| Label::from(words), |(_, label)| label.clone())
+    }
+
     /// The text of `key` in the request's locale, when a catalog gives it.
     pub(crate) fn text(&self, key: &K) -> Option<String> {
         self.0

@@ -330,7 +330,7 @@ func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *i
 
 func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
 	if len(found) > optionsLimit {
-		filter.Props = maps.Clone(filter.Props)
+		filter.Props = ownProps(filter)
 		filter.Props["searchable"] = jsontext.Value("true")
 
 		return withAllOptions(filter, found[:optionsLimit])
@@ -340,7 +340,7 @@ func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filte
 }
 
 func withAllOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
-	props := maps.Clone(filter.Props)
+	props := ownProps(filter)
 	labels := jsontext.Value("{")
 	for i, option := range found {
 		if i > 0 {
@@ -354,6 +354,16 @@ func withAllOptions(filter schema.Filter, found []schema.SelectOption) schema.Fi
 	filter.Props = props
 
 	return filter
+}
+
+// A copy of filter's props to change, which a filter with none of its own, as a bare select filter, holds as nil.
+func ownProps(filter schema.Filter) map[string]jsontext.Value {
+	props := maps.Clone(filter.Props)
+	if props == nil {
+		props = map[string]jsontext.Value{}
+	}
+
+	return props
 }
 
 func isForbidden(err error) bool {

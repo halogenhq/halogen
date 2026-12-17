@@ -509,8 +509,7 @@ fn a_required_column_must_be_required_on_create() {
         Textarea::new(Post::BODY),
         DateTimePicker::new(Post::CREATED_AT),
         DateTimePicker::new(Post::PUBLISHED_AT),
-        Select::new(Post::ID),
-        Select::new(Post::FEATURED),
+        Select::new(Post::ID).options([(1, "First")]),
         Toggle::new(Post::PUBLISHED),
     ));
     let error = form.spec.check(&required).unwrap_err();

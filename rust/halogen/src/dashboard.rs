@@ -420,6 +420,20 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         &self.actions
     }
 
+    fn queued_actions(&self) -> Vec<String> {
+        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    }
+
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a D::User,
+        action: &'a str,
+        input: serde_json::Map<String, serde_json::Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, crate::ActionResult> {
+        Box::pin(self.actions.run(user, self.slug(), action, input, transactions))
+    }
+
     fn upload_rules<'a>(
         &'a self,
         user: &'a D::User,

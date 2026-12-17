@@ -19,5 +19,7 @@
     "posts.archived": "Bài viết lưu trữ",
     "posts.archived_subheading": "Bài viết đã xuất bản hơn 90 ngày, để đính chính và cập nhật cho công cụ tìm kiếm.",
     "comments.title": "Bình luận của :author về :post",
-    "publications.current": "Ấn phẩm hiện tại"
+    "publications.current": "Ấn phẩm hiện tại",
+    "settings.rebuild_search_index": "Xây dựng lại chỉ mục tìm kiếm",
+    "subscribers.remind_pending_readers": "Nhắc độc giả chưa xác nhận"
 }

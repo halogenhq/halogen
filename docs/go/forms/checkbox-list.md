@@ -67,7 +67,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
 
-The boot stops on a list with no options, two options with one value and a value that the column's items can't hold, such as text in a list of numbers.
+The boot stops on a list that names no source of options, two options with one value and a value that the column's items can't hold, such as text in a list of numbers. An `Options` call with no option boots, and a save then checks no value.
 
 [`CheckboxList.Options` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.Options)
 

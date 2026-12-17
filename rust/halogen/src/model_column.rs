@@ -255,6 +255,19 @@ impl<K> KeyOf<K> for K {}
 
 impl<K> KeyOf<K> for Option<K> {}
 
+/// A select's value that chooses one related record, by its key of type `K`, or with an `Option`,
+/// none: what [`Select::edit_option_form`](crate::form::Select::edit_option_form) edits.
+#[diagnostic::on_unimplemented(
+    message = "`edit_option_form` edits the one record that a select chooses, and a `{Self}` select chooses several",
+    label = "this select chooses several records",
+    note = "a select of several records can't tell which one to edit: drop `edit_option_form`, and keep `create_option_form` to add a record"
+)]
+pub trait ChoosesOne<K> {}
+
+impl<K> ChoosesOne<K> for K {}
+
+impl<K> ChoosesOne<K> for Option<K> {}
+
 /// A column type that holds a custom field's, column's or entry's `Value` `V`, or with an `Option`,
 /// may hold none, as [`CustomField::Value`](crate::custom::CustomField::Value) says.
 #[diagnostic::on_unimplemented(

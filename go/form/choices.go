@@ -23,8 +23,11 @@ import (
 const maxItemsForProcessing = 500
 
 type choices struct {
-	options       []schema.SelectOption
-	optionKeys    messages.Labels
+	options    []schema.SelectOption
+	optionKeys messages.Labels
+	// fixed is whether Options or EnumOptions gave the options, which a
+	// query may leave empty.
+	fixed         bool
 	boolean       bool
 	disabledFunc  func(value string) bool
 	columns       *schema.Responsive[int]
@@ -44,7 +47,7 @@ func (c *choices) optionLabels() messages.Labels {
 
 // A boolean field has "true" and "false" without options.
 func (c *choices) values() []string {
-	if c.boolean && len(c.options) == 0 {
+	if c.boolean && !c.fixed {
 		return []string{"true", "false"}
 	}
 	values := make([]string, len(c.options))

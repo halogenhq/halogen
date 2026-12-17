@@ -164,7 +164,8 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
-	m.kind.options, m.record.morph = options, morph
+	// The type select's options are the declared types, which a save may only choose among.
+	m.kind.options, m.kind.fixed, m.record.morph = options, true, morph
 	nullable := isNullable(kind.Type) && isNullable(key.Type)
 	if !nullable {
 		m.Required()

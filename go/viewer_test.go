@@ -192,3 +192,20 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// A select filter whose function finds its options may have no props of its own, as one over a store's column.
+func TestAFilterWithNoPropsOfItsOwnTakesTheOptionsThatAVisitReads(t *testing.T) {
+	bare := schema.Filter{Component: "SelectFilter", Name: "note", Label: "Note"}
+	options := []schema.SelectOption{{Value: "Citadel", Label: "Citadel"}}
+
+	if got := string(withOptions(bare, options).Props["options"]); got != `{"Citadel":"Citadel"}` {
+		t.Errorf("the filter's options are %s", got)
+	}
+	many := slices.Repeat(options, optionsLimit+1)
+	if got := string(withOptions(bare, many).Props["searchable"]); got != "true" {
+		t.Errorf("a filter of more options than a page holds is searchable %s", got)
+	}
+	if bare.Props != nil {
+		t.Errorf("the declared filter's props became %v", bare.Props)
+	}
+}
