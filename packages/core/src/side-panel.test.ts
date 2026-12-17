@@ -42,6 +42,18 @@ describe('the side panel handle', () => {
         }
     });
 
+    it('keeps the width that a key asks for, before the renderer passes a controlled width back', async () => {
+        const onWidthCommit = vi.fn();
+        const view = mount(sidePanelHandle, { width: 448, onWidthCommit }, markup);
+        try {
+            view.part('root')!.focus();
+            await view.keys('ArrowLeft');
+            expect(onWidthCommit).toHaveBeenLastCalledWith(464);
+        } finally {
+            view.unmount();
+        }
+    });
+
     it('widens it with the other arrow in a right-to-left page', async () => {
         const onWidthChange = vi.fn();
         document.documentElement.dir = 'rtl';
