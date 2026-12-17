@@ -991,7 +991,9 @@ func (p *panel) throttledToast(ctx context.Context, tooMany *rate.TooManyAttempt
 // item in the sidebar unless it opts out.
 func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
 	for _, page := range pages {
-		p.engine.pages = append(p.engine.pages, page.panelPage(p))
+		engine := page.panelPage(p)
+		p.engine.pages = append(p.engine.pages, engine)
+		p.engine.shell.registered = append(p.engine.shell.registered, engine)
 	}
 
 	return p
@@ -1056,7 +1058,7 @@ func (p *panel) profileItem(ctx context.Context, base string) (schema.MenuItem, 
 	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.path()), Icon: cmp.Or(p.profile.navigation.icon, schema.IconCircleUser)}, true, nil
 }
 
-// The user menu leads to the profile, and the tenant menu to the tenant's pages.
-func (p *panel) sidebarPages() []*schemaPage {
-	return slices.DeleteFunc(slices.Clone(p.pages), func(page *schemaPage) bool { return page == p.profile || p.isTenantPage(page) })
+// Whether page shows in the sidebar: the profile shows in the user menu, and a tenant's pages in the tenant menu.
+func (p *panel) inSidebar(page *schemaPage) bool {
+	return page != p.profile && !p.isTenantPage(page)
 }

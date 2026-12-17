@@ -196,8 +196,10 @@ func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 // what NewResource and NewStoreResource return, for the panel's users.
 func (p *Panel[U]) Resources(resources ...PanelResource[U]) *Panel[U] {
 	for _, resource := range resources {
-		p.engine.resources = append(p.engine.resources, resource.panelResource(p))
+		engine := resource.panelResource(p)
+		p.engine.resources = append(p.engine.resources, engine)
 		p.engine.declared = append(p.engine.declared, resource)
+		p.engine.shell.registered = append(p.engine.shell.registered, engine)
 	}
 
 	return p
@@ -434,7 +436,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.layoutProblems()...)
-	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.inSidebar))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}

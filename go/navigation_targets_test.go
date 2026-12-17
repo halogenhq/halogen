@@ -306,6 +306,20 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 	}
 }
 
+func TestTheSidebarPutsItsResourcesFirstThenItsPagesAsThePanelAddedThemUnderTheirSort(t *testing.T) {
+	website := halogen.NewCluster("Website").NavigationIcon("globe")
+	desk := halogen.For[staffer]().NewDashboard[struct{}]("desk").Title("Desk")
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Pages(preferences).Dashboards(desk).
+			Resources(lister("redirects", anyone).Cluster(website), lister("articles", anyone), lister("tags", anyone).NavigationSort(1))
+	})
+
+	// The cluster comes where its first member was added, after the pages that came before it.
+	if got := outline(as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": tags articles preferences desk website" {
+		t.Errorf("the sidebar is %q", got)
+	}
+}
+
 func TestAPlacementFilesAPluginsResourcesUnderItsGroupOrInTheApplicationsCluster(t *testing.T) {
 	var grouped, clustered halogen.Placement
 	grouped.NavigationGroup("Operations")
