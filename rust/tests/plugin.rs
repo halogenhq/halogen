@@ -6,21 +6,24 @@
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
+use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, Panel, Plugin, Status, any_user};
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
-    BatchResource, Batches, CancelBatch, CancelRun, FailedJobResource, FailedJobs, Operations, QueueSizesWidget,
-    RetryRun, WorkflowRunResource, WorkflowRuns,
+    BatchResource, Batches, CancelBatch, CancelRun, CheckUser, FailedJobResource, FailedJobs, Operations,
+    OperationsUser, QueueSizesWidget, RetryRun, WorkflowRunResource, WorkflowRuns,
 };
 use halogen_react::React;
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
 use laravel::foundation::{ApplicationBuilder, Providers};
+use laravel::hash::PasswordHash;
 use laravel::queue::Queueable;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::workflow::{Run, RunId, workflow};
+use serde::Serialize;
 use serde_json::json;
 use spatie_package_tools::Package;
 
@@ -56,8 +59,8 @@ fn monitor() -> ScheduleMonitor {
     ScheduleMonitor::new([MonitoredTask::new("newsletter", "0 7 * * *").expect("a task")]).expect("a monitor")
 }
 
-fn panel() -> Panel<FixtureUser> {
-    Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
+fn panel() -> Panel<Member> {
+    Panel::new(any_user::<Member>).renderer::<React>().plugin_with(
         Operations::default()
             .queues([("database", "mail"), ("redis", "mail")])
             .schedule_monitor(monitor()),
@@ -74,11 +77,11 @@ fn create_on_the_database_queue() -> Application {
     configure(panel()).with_env("QUEUE_CONNECTION", "database").create()
 }
 
-fn application(panel: Panel<FixtureUser>) -> Application {
+fn application(panel: Panel<Member>) -> Application {
     configure(panel).create()
 }
 
-fn configure(panel: Panel<FixtureUser>) -> ApplicationBuilder {
+fn configure(panel: Panel<Member>) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(migrations());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
@@ -86,19 +89,61 @@ fn configure(panel: Panel<FixtureUser>) -> ApplicationBuilder {
     }
 }
 
+/// A member of the staff: the first manages the queued work, the second sees it, and the others don't.
+#[derive(Clone, Debug, Serialize)]
+struct Member {
+    id: i64,
+    name: String,
+}
+
+impl Member {
+    fn new(id: i64, name: &str) -> Self {
+        Self {
+            id,
+            name: name.to_owned(),
+        }
+    }
+}
+
+impl Authenticatable for Member {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl OperationsUser for Member {
+    fn can_view_operations(&self) -> bool {
+        self.id <= 2
+    }
+
+    fn can_manage_operations(&self) -> bool {
+        self.id == 1
+    }
+}
+
 /// Who manages the queued work.
-fn ada() -> FixtureUser {
-    FixtureUser::new(1, "Ada")
+fn ada() -> Member {
+    Member::new(1, "Ada")
 }
 
 /// Who sees it alone.
-fn bao() -> FixtureUser {
-    FixtureUser::new(2, "Bao")
+fn bao() -> Member {
+    Member::new(2, "Bao")
 }
 
 /// Who is let into the panel, and not to its queued work.
-fn eve() -> FixtureUser {
-    FixtureUser::new(3, "Eve")
+fn eve() -> Member {
+    Member::new(3, "Eve")
 }
 
 async fn fail_a_job(id: &str, queue: &str, minutes_ago: i64) -> laravel::Result<()> {
@@ -128,14 +173,15 @@ impl Cluster for Support {
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(Operations::default());
-    assert_plugin_conforms::<FixtureUser, React>(
+    assert_plugin_conforms::<Member, React>(Operations::default());
+    assert_plugin_conforms::<Member, React>(
         Operations::default()
             .navigation_group("Administration")
             .queues([("redis", "mail")])
             .schedule_monitor(monitor()),
     );
-    assert_plugin_conforms::<FixtureUser, React>(Operations::default().cluster::<Support>());
+    assert_plugin_conforms::<Member, React>(Operations::default().cluster::<Support>());
+    assert_plugin_conforms::<CheckUser, React>(Operations::default());
 }
 
 #[laravel::test(app = create)]
@@ -168,7 +214,7 @@ async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app
         .await
         .assert_ok()
         .assert_halogen();
-    let cards = page.widget_data::<QueueSizesWidget<FixtureUser>>().await;
+    let cards = page.widget_data::<QueueSizesWidget<Member>>().await;
     let labels: Vec<_> = cards.stats.iter().map(|stat| stat.label.as_str()).collect();
     assert_eq!(labels, ["default on database", "mail on database", "mail on redis"]);
     assert_eq!(cards.stats[2].value, "No answer");
@@ -180,7 +226,7 @@ async fn the_failed_jobs_are_listed_newest_first_without_their_payload(app: Appl
     fail_a_job("job-2", "mail", 5).await?;
     let list = app
         .halogen()
-        .index::<FailedJobResource<FixtureUser>>()
+        .index::<FailedJobResource<Member>>()
         .acting_as(&bao())
         .await;
     list.assert_dont_see("s3cret");
@@ -197,7 +243,7 @@ async fn the_failed_jobs_are_listed_newest_first_without_their_payload(app: Appl
 
     let view = app
         .halogen()
-        .show::<FailedJobResource<FixtureUser>>("job-2")
+        .show::<FailedJobResource<Member>>("job-2")
         .acting_as(&bao())
         .await;
     view.assert_ok().assert_dont_see("s3cret");
@@ -211,8 +257,8 @@ async fn the_failed_jobs_are_listed_newest_first_without_their_payload(app: Appl
 async fn only_a_user_who_manages_the_work_forgets_a_failed_job(app: Application) -> laravel::Result<()> {
     fail_a_job("job-1", "default", 5).await?;
     let forget = || {
-        app.halogen::<FixtureUser>()
-            .call_action::<FailedJobResource<FixtureUser>, DeleteAction>("job-1", ())
+        app.halogen::<Member>()
+            .call_action::<FailedJobResource<Member>, DeleteAction>("job-1", ())
     };
     forget().acting_as(&bao()).await.assert_forbidden();
     assert_eq!(db::table("failed_jobs").count().await?, 1);
@@ -227,8 +273,8 @@ async fn only_a_user_who_manages_the_work_forgets_a_selection_of_failed_jobs(app
         fail_a_job(id, "default", 5).await?;
     }
     let forget = || {
-        app.halogen::<FixtureUser>()
-            .call_bulk_action::<FailedJobResource<FixtureUser>, DeleteBulkAction>(["job-1", "job-2"], ())
+        app.halogen::<Member>()
+            .call_bulk_action::<FailedJobResource<Member>, DeleteBulkAction>(["job-1", "job-2"], ())
     };
     forget().acting_as(&bao()).await.assert_forbidden();
     assert_eq!(db::table("failed_jobs").count().await?, 3);
@@ -252,7 +298,7 @@ async fn a_batch_shows_its_progress_and_is_cancelled(app: Application) -> larave
         })
         .await?;
     app.halogen()
-        .index::<BatchResource<FixtureUser>>()
+        .index::<BatchResource<Member>>()
         .acting_as(&bao())
         .await
         .assert_halogen()
@@ -260,8 +306,8 @@ async fn a_batch_shows_its_progress_and_is_cancelled(app: Application) -> larave
         .equals("records.data.0.state", "failing")
         .equals("records.data.0.progress", 25);
     let cancel = || {
-        app.halogen::<FixtureUser>()
-            .call_action::<BatchResource<FixtureUser>, CancelBatch>(id, ())
+        app.halogen::<Member>()
+            .call_action::<BatchResource<Member>, CancelBatch>(id, ())
     };
     cancel().acting_as(&bao()).await.assert_forbidden();
     cancel()
@@ -284,15 +330,15 @@ async fn a_failed_run_shows_its_step_and_is_retried(app: Application) -> laravel
     .start()
     .await?;
     app.halogen()
-        .show::<WorkflowRunResource<FixtureUser>>(run)
+        .show::<WorkflowRunResource<Member>>(run)
         .acting_as(&bao())
         .await
         .assert_ok()
         .assert_halogen()
         .equals("record.status", "failed")
         .equals("record.steps.0.values.name", "charge the card");
-    app.halogen::<FixtureUser>()
-        .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(run, ())
+    app.halogen::<Member>()
+        .call_action::<WorkflowRunResource<Member>, RetryRun>(run, ())
         .acting_as(&ada())
         .from("/admin/workflow-runs")
         .follow_redirects()
@@ -320,8 +366,8 @@ async fn a_run_that_goes_on_is_cancelled_unless_it_is_a_panels_import(app: Appli
     .attribute("list", "subscribers:1")
     .await?;
     let cancel = |run: RunId| {
-        app.halogen::<FixtureUser>()
-            .call_action::<WorkflowRunResource<FixtureUser>, CancelRun>(run, ())
+        app.halogen::<Member>()
+            .call_action::<WorkflowRunResource<Member>, CancelRun>(run, ())
             .acting_as(&ada())
             .from("/admin/workflow-runs")
     };
@@ -361,14 +407,14 @@ async fn only_a_user_who_manages_the_work_retries_or_cancels_a_run(app: Applicat
     }
     .start()
     .await?;
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     panel
-        .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(failed, ())
+        .call_action::<WorkflowRunResource<Member>, RetryRun>(failed, ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
     panel
-        .call_action::<WorkflowRunResource<FixtureUser>, CancelRun>(waiting, ())
+        .call_action::<WorkflowRunResource<Member>, CancelRun>(waiting, ())
         .acting_as(&bao())
         .await
         .assert_forbidden();
@@ -389,7 +435,7 @@ async fn a_failed_import_is_resumed_by_its_owner_and_not_retried_here(app: Appli
     .attribute("list", "subscribers:1")
     .await?;
     app.halogen()
-        .show::<WorkflowRunResource<FixtureUser>>(import)
+        .show::<WorkflowRunResource<Member>>(import)
         .acting_as(&bao())
         .await
         .assert_halogen()
@@ -397,8 +443,8 @@ async fn a_failed_import_is_resumed_by_its_owner_and_not_retried_here(app: Appli
             "record.resumed_by",
             "From the panel's notifications, which check that the import's file is still kept.",
         );
-    app.halogen::<FixtureUser>()
-        .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(import, ())
+    app.halogen::<Member>()
+        .call_action::<WorkflowRunResource<Member>, RetryRun>(import, ())
         .acting_as(&ada())
         .await
         .assert_forbidden();
@@ -439,16 +485,16 @@ async fn whatever_is_gone_is_told_from_what_is_out_of_reach(app: Application) ->
     .start()
     .await?;
     let (jobs, batches, runs) = (FailedJobs, Batches, WorkflowRuns);
-    assert!(RecordStore::<FixtureUser>::exists(&jobs, "job-1").await?);
-    app.halogen::<FixtureUser>()
-        .call_action::<FailedJobResource<FixtureUser>, DeleteAction>("job-1", ())
+    assert!(RecordStore::<Member>::exists(&jobs, "job-1").await?);
+    app.halogen::<Member>()
+        .call_action::<FailedJobResource<Member>, DeleteAction>("job-1", ())
         .acting_as(&ada())
         .await
         .assert_redirect();
-    assert!(!RecordStore::<FixtureUser>::exists(&jobs, "job-1").await?);
-    assert!(!RecordStore::<FixtureUser>::exists(&batches, "0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53").await?);
-    assert!(RecordStore::<FixtureUser>::exists(&runs, &run.to_string()).await?);
-    assert!(!RecordStore::<FixtureUser>::exists(&runs, "not-a-run").await?);
+    assert!(!RecordStore::<Member>::exists(&jobs, "job-1").await?);
+    assert!(!RecordStore::<Member>::exists(&batches, "0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53").await?);
+    assert!(RecordStore::<Member>::exists(&runs, &run.to_string()).await?);
+    assert!(!RecordStore::<Member>::exists(&runs, "not-a-run").await?);
     Ok(())
 }
 
@@ -486,7 +532,7 @@ struct OtherConfig(&'static str);
 #[derive(Default)]
 struct OtherPackage;
 
-impl Plugin<FixtureUser> for OtherPackage {
+impl Plugin<Member> for OtherPackage {
     const ID: &'static str = "other";
     const SCHEMA: u32 = 1;
     type Config = ();
@@ -495,7 +541,7 @@ impl Plugin<FixtureUser> for OtherPackage {
         providers.add(Package::new("other").config_defaults(OtherConfig("other")));
     }
 
-    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+    fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {
         panel
     }
 }
@@ -503,7 +549,7 @@ impl Plugin<FixtureUser> for OtherPackage {
 /// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
 fn create_beside_another_package() -> Application {
     application(
-        Panel::new(any_user::<FixtureUser>)
+        Panel::new(any_user::<Member>)
             .renderer::<React>()
             .plugin::<OtherPackage>()
             .plugin_with(Operations::default().schedule_monitor(monitor())),

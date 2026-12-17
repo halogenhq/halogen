@@ -18,20 +18,20 @@ include = ["/src", "/lang", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.4.1", default-features = false }
+halogen = { version = "0.5.0-dev.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 spatie-laravel-schedule-monitor = "0.1.7"
 
 [dev-dependencies]
-halogen = { version = "0.4.1", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.4.1"
+halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.5.0-dev.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 spatie-laravel-package-tools = "0.1.9"
 
-# The crates whose library takes another name than the package's.
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
 [package.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"
 spatie-laravel-schedule-monitor = "spatie_schedule_monitor"
@@ -40,7 +40,8 @@ spatie-laravel-package-tools = "spatie_package_tools"
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
 
-# The crate requires Halogen 0.5.0, which is on main until its release.
+# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
+# its repository until it requires a release.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }

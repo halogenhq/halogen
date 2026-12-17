@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -17,9 +19,9 @@ defaults:
     working-directory: rust
 
 jobs:
-  # The crate's format and lints, its unused dependencies, and its dependencies' advisories, licenses, sources and bans,
-  # as `deny.toml` says. halogen enables laravel-rust's `database` feature and leaves the driver to the application, and
-  # that feature compiles only beside a driver, so the crate alone is checked with SQLite's.
+  # halogen enables laravel-rust's `database` feature and leaves the driver to the application, and that feature compiles
+  # only beside a driver, so the crate alone is checked with SQLite's. Then the dependencies, on each change and each
+  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licenses and sources, and the drivers.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +41,10 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cargo machete
       - if: ${{ !cancelled() }}
-        run: cargo deny check
+        run: cargo deny --locked check advisories licenses sources
+      # The application picks the database driver, so the crate's own graph holds none.
+      - if: ${{ !cancelled() }}
+        run: cargo deny --locked --exclude-dev check bans
       # Both editions say the same in the words that they share, from catalogs that differ by what one edition does alone.
       - if: ${{ !cancelled() }}
         run: >-
@@ -107,9 +112,29 @@ jobs:
           workspaces: rust
       - run: cargo test --locked
 
-  # What crates.io gets, the packaged crate, builds.
-  # Red until Halogen 0.5.0 is on crates.io, since a packaged crate leaves out the patch to Halogen's main.
+  # Whether the manifest patches crates.io, as it does while it requires a Halogen between two releases, which
+  # crates.io doesn't have: its `[patch.crates-io]` builds Halogen from a commit of its repository.
+  manifest:
+    runs-on: ubuntu-latest
+    outputs:
+      patched: ${{ steps.patch.outputs.patched }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: patch
+        run: |
+          if grep -q '^\[patch\.crates-io\]' Cargo.toml; then
+            echo "patched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "patched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # What crates.io gets, the packaged crate, builds. A package leaves `[patch]` out and builds on crates.io's releases,
+  # so it waits for the Halogen release that the crate requires.
   package:
+    needs: manifest
+    if: needs.manifest.outputs.patched == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,11 +144,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - run: cargo package --features database-sqlite
+      - run: cargo package --locked --features database-sqlite
 
-  # A pull request's public API against its base branch's, which a semver-compatible release keeps.
+  # A pull request's public API against its base branch's, which a semver-compatible release keeps. It builds the
+  # crate as a dependency, which leaves `[patch]` out, so it waits for the Halogen release as the package does.
   semver:
-    if: github.event_name == 'pull_request'
+    needs: manifest
+    if: github.event_name == 'pull_request' && needs.manifest.outputs.patched == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -18,7 +20,8 @@ defaults:
 
 jobs:
   # The Go module's formatting, vet, golangci-lint, its requirements as `go mod tidy` writes them and the Go
-  # vulnerability database's advisories against its dependencies, at the linters' versions that Halogen's own CI runs.
+  # vulnerability database's advisories against its dependencies, on each change and each week, at the linters' versions
+  # that Halogen's own CI runs.
   lint:
     runs-on: ubuntu-latest
     steps:
