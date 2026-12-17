@@ -46,6 +46,8 @@ Each part is read again, as the viewer, every time the screen opens. It passes t
 
 So when an admin shares a screen of the orders, a member of staff who reads only some orders sees their figures over those alone.
 
+The words stay the owner's. A screen's title, description, headings, labels and text are what the model wrote for the user who saved it, and no viewer's reading changes them. So the header of another user's screen names its owner and the day it was saved, as "Written by Ada, saved Dec 17, 2026. The figures show what you may see."
+
 A part that names something gone, or closed to the viewer, shows "This part isn't available to you." in its place, and the other parts show. The words say nothing of what the part named. The assistant gets that fault with its path, such as `parts[1].date`.
 
 ## Share, pin and copy a screen
@@ -70,13 +72,15 @@ The sample above offers `RevenuePerWeek`.
 |---|---|
 | 12 parts | The screen is refused at `parts` |
 | 6 figures in a stats part | Refused at `parts[i].stats` |
+| 366 buckets of a chart's `last`, 366 days of a figure's `days` | Refused at `parts[i].last` or `parts[i].stats[j].days` |
+| The contract's lengths: 120 characters of a title, a heading or a figure's label, 500 of a description, 1,000 of a search, 5,000 of a text | Refused at the text's path |
 | A filter that the list doesn't declare | Refused at `parts[i].filters.{name}` |
 | A column that the viewer doesn't see, or that the `AI` function keeps out | Refused where it is named, as `parts[i].column`, `date`, `by` or `columns[j]` |
 | A column of the wrong type for its aggregate, its `date` or its `by` | Refused where it is named |
 | A `per_page` that the table doesn't offer | Clamped to a page size that it offers |
 | 50 groups | The 49 of the most value show, and the rest count under **Other** |
 
-A screen with a fault is refused whole when the assistant shows it, with every fault and its path, so that the model corrects the parts and shows it again. A chart's `interval` is a `day`, a `week`, a `month` or a `year`.
+The server checks a screen against the contract's schema each time it resolves one, for the assistant and for a saved screen. A screen with a fault is refused whole when the assistant shows it, with every fault and its path, so that the model corrects the parts and shows it again, and a saved screen past its bounds shows the notice in place of each part. A chart's `interval` is a `day`, a `week`, a `month` or a `year`.
 
 ## See also
 

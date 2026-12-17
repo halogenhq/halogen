@@ -254,7 +254,7 @@ func (p *panel) storeScreen(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(p.screenURL(r, saved.ID)).WithStatus(http.StatusSeeOther)
+	return web.Redirect(p.screenURL(r, saved.ID))
 }
 
 // sourceScreen is the screen that a call of one of the user's conversations composed.

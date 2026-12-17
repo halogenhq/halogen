@@ -370,7 +370,7 @@ func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
 		parts[i] = map[string]any{"type": "text", "text": "A line."}
 	}
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Long", "parts": parts}).
-		AssertFault("parts", "A screen has 1 to 12 parts.")
+		AssertFault("parts", "At most 12 items.")
 
 	fees := map[string]any{"title": "Fees", "parts": []any{
 		map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Fees", "resource": "posts", "aggregate": "sum", "column": "fee"}}},

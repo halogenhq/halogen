@@ -25,6 +25,7 @@ use super::transcript::{self, Transcript};
 use crate::PanelUser;
 use crate::ai::Grant;
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
+use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::schema::{ApprovalAnswer, ConversationPart, MessageChunk, SharedContext, ToolApproval, ToolMessagePart};
 
@@ -432,7 +433,7 @@ impl<U: PanelUser> Working<U> {
             let tools = &tools;
             let made = laravel::stream::iter(allowed)
                 .map(move |call| async move {
-                    let made = tools.call(&call, false).await;
+                    let made = pinned(|| tools.call(&call, false)).await;
                     (call, made)
                 })
                 .buffered(CONCURRENT_CALLS)
@@ -537,7 +538,8 @@ impl<U: PanelUser> Working<U> {
                 }
             } else {
                 let beat = self.beat();
-                beating(HEARTBEAT, || beat.touch(), self.calls().call(&call, true)).await?
+                let calls = self.calls();
+                beating(HEARTBEAT, || beat.touch(), pinned(|| calls.call(&call, true))).await?
             };
             match outcome {
                 Called::Ran { result, output } => {

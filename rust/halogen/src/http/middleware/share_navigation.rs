@@ -46,11 +46,14 @@ impl<U: PanelUser, P: PanelId> Middleware for ShareNavigation<U, P> {
         } else {
             None
         };
+        let impersonated = request
+            .session()
+            .is_ok_and(crate::auth::impersonation::is_impersonating);
         let response = next.run(request).await;
         if let Some(viewer) = viewer
             && !response.status().is_redirection()
         {
-            boxed(|| navigation::share_once(&self.0, viewer.member())).await?;
+            boxed(|| navigation::share_once(&self.0, viewer.member(), impersonated)).await?;
         }
         Ok(response)
     }

@@ -35,8 +35,13 @@ const INPUT: [&str; 13] = [
 
 /// The tool's name, its description and the JSON Schema of what it takes.
 pub(crate) fn definition() -> (&'static str, &'static str, Value) {
+    (NAME, DESCRIPTION, schema().clone())
+}
+
+/// The contract's `Screen`, with the definitions that it names inlined.
+pub(super) fn schema() -> &'static Value {
     static SCHEMA: LazyLock<Value> = LazyLock::new(input_schema);
-    (NAME, DESCRIPTION, SCHEMA.clone())
+    &SCHEMA
 }
 
 fn input_schema() -> Value {

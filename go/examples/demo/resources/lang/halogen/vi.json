@@ -373,6 +373,7 @@
 
     "actions.cancel": "Hủy",
     "actions.clear": "Bỏ chọn",
+    "actions.create": "Tạo",
     "actions.delete": "Xóa",
     "actions.edit": "Sửa",
     "actions.view": "Xem",
@@ -530,6 +531,9 @@
     "infolists.loading": "Đang tải :label…",
 
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
+    "forms.locales.label": "Ngôn ngữ nội dung",
+    "forms.locales.has_errors": ":locale, có lỗi",
+    "forms.locales.missing": ":locale, còn trường bỏ trống",
     "forms.unknown_component": "Thành phần không xác định",
     "forms.actions.copied": "Đã sao chép vào bộ nhớ tạm",
     "forms.actions.copy_failed": "Không sao chép được giá trị.",
@@ -1158,5 +1162,7 @@
     "screens.failed": "Không thay đổi được màn hình. Hãy thử lại.",
     "screens.open_list": "Mở danh sách",
     "screens.deleted": "Đã xóa màn hình",
+    "screens.written_by": "Do :name viết, lưu ngày :date. Các số liệu là những gì bạn được xem.",
+    "screens.former_user": "một người dùng cũ",
     "screens.part.unavailable": "Phần này không dành cho bạn."
 }

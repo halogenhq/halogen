@@ -208,7 +208,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         };
         // A full visit gets these from `ShareNavigation`, once the request's tenant is known.
         if let Some(viewer) = &viewer {
-            panel.extend(navigation::props(&self.0.erased(), viewer.member()));
+            panel.extend(navigation::props(&self.0.erased(), viewer.member(), is_impersonating));
         }
         if self.0.home_url.is_some() && !held {
             // The home follows the tenant, which `IdentifyTenant` identifies after this runs.

@@ -32,7 +32,7 @@
                 "from": "/admin/forge/screens",
                 "json": { "copy": "{shared}" }
             },
-            "response": { "status": 303, "headers": { "location": { "$capture": "copied" } } }
+            "response": { "status": 302, "headers": { "location": { "$capture": "copied" } } }
         },
         {
             "request": { "method": "GET", "path": "{copied}", "inertia": true },

@@ -11,7 +11,7 @@ use crate::assistant::conversation::Assisted;
 use crate::auth::impersonation;
 use crate::resource::key_segment;
 use crate::schema::{PageComponent, Screen, ScreenPartData, ScreenSource};
-use crate::screens::{Resolved, UNAVAILABLE, resolve, resolve_part, show, view};
+use crate::screens::{Resolved, UNAVAILABLE, resolve, resolve_part, view};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser};
 
@@ -82,9 +82,6 @@ pub(crate) async fn called<U: PanelUser, I: PanelId>(
     call: &str,
 ) -> laravel::Result<Screen> {
     let assisted = Assisted::of(panel.erased(), user.clone(), impersonation::is_impersonating(session)).await?;
-    let record = assisted.call(conversation, call).await?;
-    if record.tool_name != show::NAME {
-        return Err(laravel::abort(404));
-    }
-    serde_json::from_value(serde_json::Value::Object(record.input)).map_err(|_| laravel::abort(404))
+    let input = assisted.shown_screen(conversation, call).await?;
+    serde_json::from_value(serde_json::Value::Object(input)).map_err(|_| laravel::abort(404))
 }

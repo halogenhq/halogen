@@ -23,6 +23,8 @@ const ScreenOutput = lazyExport(() => import('@/components/screens/screen-output
 
 type Props = {
     message: ConversationMessage;
+    // Whether its stream is being read, so that its text still grows.
+    reading?: boolean;
     conversation: string | undefined;
     conversationsUrl: string;
     onAnswer: (answers: ApprovalsWrite['answers']) => void;
@@ -30,7 +32,7 @@ type Props = {
 
 // A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each
 // call, and one card for the proposals that wait.
-export function Message({ message, conversation, conversationsUrl, onAnswer }: Props) {
+export function Message({ message, reading = false, conversation, conversationsUrl, onAnswer }: Props) {
     const t = useTranslator();
     const mine = message.role === 'user';
     const waiting = message.parts.filter(
@@ -44,6 +46,7 @@ export function Message({ message, conversation, conversationsUrl, onAnswer }: P
                     key={index}
                     part={part}
                     mine={mine}
+                    reading={reading}
                     conversation={conversation}
                     conversationsUrl={conversationsUrl}
                 />
@@ -56,21 +59,23 @@ export function Message({ message, conversation, conversationsUrl, onAnswer }: P
 function Part({
     part,
     mine,
+    reading,
     conversation,
     conversationsUrl,
 }: {
     part: ConversationPart;
     mine: boolean;
+    reading: boolean;
     conversation: string | undefined;
     conversationsUrl: string;
 }) {
     switch (part.type) {
         case 'text':
-            return mine ? (
-                <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>
-            ) : (
-                <Answer text={part.text} />
-            );
+            if (mine) return <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>;
+            // Drawing Markdown reads the whole text, so drawing it as each word comes costs more the longer the answer
+            // grows, and a long one holds the page. The text shows as it comes, and as Markdown once it ends.
+            if (reading && part.state === 'streaming') return <p className="whitespace-pre-wrap">{part.text}</p>;
+            return <Answer text={part.text} />;
         case 'dynamic-tool':
             if (part.state === 'approval-requested') return null;
             return (

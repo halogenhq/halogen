@@ -1196,5 +1196,7 @@
     "screens.failed": "The screen could not be changed. Try again.",
     "screens.open_list": "Open the list",
     "screens.deleted": "Screen deleted",
+    "screens.written_by": "Written by :name, saved :date. The figures show what you may see.",
+    "screens.former_user": "a former user",
     "screens.part.unavailable": "This part isn't available to you."
 }

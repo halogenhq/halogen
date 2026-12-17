@@ -62,6 +62,7 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 
 - **`suggest-edits`'s values** come back through the offer (`suggestEdits` in `assistant-context.ts`), once for each call, to the form of their record, into the store's `suggestions` by field, or by an item's field's path. A translatable field's suggestion is for one locale.
 - **A field** shows its own under it with Accept and Dismiss, in `FieldSuggestion`, which only a form that got one loads. The form's banner (`SuggestionsBanner`) offers both for all.
+- **A suggested Markdown or rich text** draws as the assistant's answers do, through `renderAnswer`: no image, no HTML, no link out of the panel. The field's own drawing allows images, which a host's policy may load from another site with no click.
 - **Accepting** writes the value as the user would, through the store, so the save, the draft and the validation follow. Accept all leaves out a field that the user edited since the suggestion came, which keeps the edit, by `form-merge.ts`'s rule. The record changes when the user saves.
 
 ## Drawing

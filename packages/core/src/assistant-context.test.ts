@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     contextOffers,
-    isSharedByDefault,
+    isShared,
     offerContext,
+    shareContext,
     sharedFormValues,
     subscribeToContextOffers,
     suggestEdits,
@@ -23,7 +24,47 @@ describe("a page's offers", () => {
         expect(contextOffers()).toEqual([]);
         expect(listener).toHaveBeenCalledTimes(4);
         stop();
-        expect([record, form].map(isSharedByDefault)).toEqual([true, false]);
+        expect([record, form].map(isShared)).toEqual([true, false]);
+    });
+
+    it("keep the user's choice for one form while it shows, never for the next form, nor the same one after a visit", () => {
+        const form = (key?: number) => ({
+            type: 'form' as const,
+            resource: 'posts',
+            ...(key !== undefined && { key }),
+            label: 'This form',
+            read: () => undefined,
+        });
+        const [first, second] = [form(12), form(14)];
+        const withdraw = offerContext(first);
+        shareContext(first, true);
+        expect(isShared(first)).toBe(true);
+        expect(contextOffers()).toEqual([first]);
+        // A visit takes the first form's offer away and brings the next one's, under the same label.
+        withdraw();
+        const next = offerContext(second);
+        expect(isShared(second)).toBe(false);
+        next();
+        const back = offerContext(first);
+        expect(isShared(first)).toBe(false);
+        back();
+    });
+
+    it("keep the user's choice while another offer of the same form takes the place of the first", () => {
+        const offer = () => ({
+            type: 'selection' as const,
+            resource: 'posts',
+            label: 'Selected Posts',
+            read: () => undefined,
+        });
+        const [before, after] = [offer(), offer()];
+        const withdraw = offerContext(before);
+        shareContext(before, true);
+        const kept = offerContext(after);
+        withdraw();
+        expect(isShared(after)).toBe(true);
+        kept();
+        expect(isShared(offer())).toBe(false);
     });
 
     it("share a form's values but a password and a file", () => {
