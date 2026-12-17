@@ -67,7 +67,7 @@ pub(crate) mod relation_managers {
 
 pub(crate) mod relation_manager_actions {
     use super::*;
-    use crate::relation_manager::LINKED;
+    use crate::resource::engine::managers::LINKED;
 
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,

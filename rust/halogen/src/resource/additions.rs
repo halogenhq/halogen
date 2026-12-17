@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
@@ -11,16 +12,16 @@ use super::writes::database_transactions;
 use super::{
     BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
     RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
-    ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
-    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
-    SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
+    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
+    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
+    ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
-use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
 use crate::broadcast::LiveEvent;
+use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
@@ -29,6 +30,7 @@ use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
+use crate::{NotificationAction, ResourcePage};
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
 /// closure that takes the resource's slug, the route keys of the page's records and the user, or
@@ -325,11 +327,11 @@ fn collect_names(items: &[schema::ActionItem], names: &mut Vec<String>) {
     }
 }
 
-fn row_ability(ability: RecordAbility) -> Option<&'static str> {
+fn row_ability(ability: RecordAbility) -> Option<schema::props::RecordAbility> {
     match ability {
-        RecordAbility::View => Some("view"),
-        RecordAbility::Update => Some("update"),
-        RecordAbility::Delete => Some("delete"),
+        RecordAbility::View => Some(schema::props::RecordAbility::View),
+        RecordAbility::Update => Some(schema::props::RecordAbility::Update),
+        RecordAbility::Delete => Some(schema::props::RecordAbility::Delete),
         RecordAbility::Restore | RecordAbility::ForceDelete => None,
     }
 }
@@ -422,7 +424,7 @@ impl<U: Send + Sync + 'static> Added<U> {
         }
         let mut result = None;
         self.inner
-            .identity()
+            .actions()
             .transaction(Box::pin(async {
                 result = run(self.record_access(user, key, ability, true).await).await?;
                 Ok(())
@@ -494,7 +496,10 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     fn identity(&self) -> &dyn ResourceIdentity<U> {
         self.inner.identity()
     }
+}
 
+#[warn(clippy::missing_trait_methods)]
+impl<U: Send + Sync + 'static> ResourceCapabilities<U> for Added<U> {
     fn navigation(&self) -> &dyn ResourceNavigation<U> {
         self.inner.navigation()
     }
@@ -544,7 +549,7 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     }
 
     #[cfg(feature = "dev-mcp")]
-    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<U>> {
+    fn development(&self) -> Option<&dyn crate::resource::ResourceDevelopment<U>> {
         self.inner.development()
     }
 
@@ -559,6 +564,30 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
+    fn problems(&self) -> &[String] {
+        self.inner.schema().problems()
+    }
+
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
+        self.inner.schema().doctor()
+    }
+
+    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().relationships()
+    }
+
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().entry_relations()
+    }
+
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.inner.schema().foreign_keys()
+    }
+
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        self.inner.schema().related_links()
+    }
+
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         self.inner.schema().attribute_schema(name)
     }
@@ -781,6 +810,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
+    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        self.inner.reads().route_key_of(user, key)
+    }
+
     fn index<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -795,7 +828,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
                         let (Placement::Record(ability) | Placement::Bulk(ability)) = action.placement else {
                             continue;
                         };
-                        let allowed = row_ability(ability).is_some_and(|name| abilities.contains(&name));
+                        let allowed = row_ability(ability).is_some_and(|ability| abilities.contains(&ability));
                         if matches!(action.placement, Placement::Bulk(_)) {
                             if allowed && action.page_state(Access::allow()).is_some() {
                                 index
@@ -1006,6 +1039,14 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
 #[warn(clippy::missing_trait_methods)]
 impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
+        self.inner.actions().transaction(write)
+    }
+
+    fn has_transactions(&self) -> bool {
+        self.inner.actions().has_transactions()
+    }
+
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -1062,6 +1103,10 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         input: Option<Map<String, Value>>,
     ) -> BoxFuture<'a, schema::ActionModal> {
         self.inner.actions().action_modal(user, key, action, input)
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        self.inner.actions().action_page(on, action)
     }
 
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
@@ -1122,12 +1167,12 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
                 }
                 return Ok(outcome);
             }
-            let identity = self.inner.identity();
-            if !identity.has_transactions() {
+            let actions = self.inner.actions();
+            if !actions.has_transactions() {
                 return Err(laravel::Error::msg(format!(
                     "the resource `{}` can't run the atomic bulk action `{}`: a store has no transaction to write \
                      every record or none in",
-                    identity.slug(),
+                    self.inner.identity().slug(),
                     added.name(),
                 )));
             }
@@ -1141,7 +1186,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             // `Skip` rolls back its record alone, and any other error the whole run. The run promises
             // that, so it takes its transaction even where the panel's writes run without one.
             let mut failed = None;
-            let ran = identity
+            let ran = actions
                 .transaction(Box::pin(async {
                     for key in keys {
                         match self.run_bulk_on(user, key, ability, true, prepared).await {

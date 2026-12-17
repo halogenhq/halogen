@@ -28,6 +28,7 @@ Core keeps the state that outlives a render in sessions, plain objects with one 
 | Session | Create it | What it runs |
 |---|---|---|
 | `createFormSession` | For each form | Values, validation, live updates, drafts, autosave, conflicts and the save |
+| `createListSession` | For each list | Its visits, the summary that a visit announces and the query that the browser remembers. Call `start()` once the list shows, and the function that it returns when it goes |
 | `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
 | `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted |
 | `createRecordPresence` | For each record's form | Who else has the record open, and the field each of them is in |

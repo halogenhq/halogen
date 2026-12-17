@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
@@ -112,8 +111,8 @@ func (r *resource) formOn(ctx context.Context, record any, declared schema.Form)
 
 // withUnique checks the unique fields of the form's layouts against the related model's table, without the record that
 // record has.
-func (r *resource) withUnique(req *web.Request, record any) *web.Request {
-	return req.WithContext(validate.WithUnique(req.Context(), func(ctx context.Context, field bind.Input) (validation.Rule, error) {
+func (r *resource) withUnique(ctx context.Context, record any) context.Context {
+	return validate.WithUnique(ctx, func(ctx context.Context, field bind.Input) (validation.Rule, error) {
 		at := slices.IndexFunc(r.inputs, func(input bind.Input) bool {
 			return editsRelated(input) && input.Field.Column == validate.ItemsPath(ctx)
 		})
@@ -133,7 +132,7 @@ func (r *resource) withUnique(req *web.Request, record any) *web.Request {
 		}
 
 		return related.unique(ctx, field, own), nil
-	}))
+	})
 }
 
 // checkRelated fails with a conflict when a layout's values name another related record than the one that record has,

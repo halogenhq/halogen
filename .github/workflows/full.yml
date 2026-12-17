@@ -292,6 +292,7 @@ jobs:
     services: *skeleton-services
     env:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
+      GOPRIVATE: halogenhq.dev
     defaults:
       run:
         working-directory: skeleton
@@ -309,7 +310,15 @@ jobs:
           path: skeleton
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: go mod edit -replace halogenhq.dev/halogen=../go && go get halogenhq.dev/halogen/console
+      # A release branch's commit comes from GitHub, as its tag will from the proxy. Any other run takes the checkout, whose
+      # copies may be newer than the committed ones.
+      - run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            go get "halogenhq.dev/halogen/console@$GITHUB_SHA"
+          else
+            go mod edit -replace halogenhq.dev/halogen=../go
+            go get halogenhq.dev/halogen/console
+          fi
       - run: |
           sed -i \
             -e 's|^\t"app/commands"$|\t"halogenhq.dev/halogen/console"\n\n&|' \

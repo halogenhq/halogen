@@ -22,12 +22,12 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
-use crate::form::input::save_alone;
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
+use crate::resource::{Write, WriteKind};
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::spec::TableSpec;
@@ -65,7 +65,7 @@ impl Interface {
 }
 
 /// A resource as a client outside the panel's pages reads and writes it, for one user through one
-/// interface, which [`ResourceSchema::exposed_schema`](crate::ResourceSchema::exposed_schema) builds
+/// interface, which [`ResourceSchema::exposed_schema`](crate::resource::ResourceSchema::exposed_schema) builds
 /// from the typed form, table and actions. Every JSON Schema is 2020-12, inline.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExposedSchema {
@@ -204,7 +204,7 @@ pub struct ExposedActions<'a, U> {
     pub toolbar: &'a BulkActionsSpec<U>,
 }
 
-/// A record that [`ResourceGlobalSearch::search_records`](crate::ResourceGlobalSearch::search_records)
+/// A record that [`ResourceGlobalSearch::search_records`](crate::resource::ResourceGlobalSearch::search_records)
 /// finds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundRecord {
@@ -734,7 +734,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             panel: self.panel.path.to_string(),
             user: serde_json::to_value(self.user.auth_id())?,
             resource: self.resource.identity().slug().to_owned(),
-            lens: self.resource.identity().lens().map(|lens| lens.name().to_owned()),
+            lens: self.resource.navigation().lens().map(|lens| lens.name().to_owned()),
             query,
             expires: now() + CURSOR_LIFETIME_SECONDS,
         })
@@ -880,7 +880,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let mut withheld = self.withheld().await?;
         withheld.add_paths(&schema.computed_entries());
         let mut own = withheld.left_out_of(Value::Object(kept));
-        let relations = self.resource.identity().entry_relations();
+        let relations = self.resource.schema().entry_relations();
         for (name, value) in values {
             if relations.iter().any(|(relation, _)| shows_relation(&name, relation)) {
                 own.insert(name, value);
@@ -938,7 +938,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             if !reachable {
                 continue;
             }
-            if let Some(key) = resource.identity().route_key_of(self.user, &value).await? {
+            if let Some(key) = resource.reads().route_key_of(self.user, &value).await? {
                 related.push(RelatedRecord {
                     field: column,
                     resource: resource.identity().slug().to_owned(),
@@ -964,7 +964,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         }
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource);
-        self.writes()?.store(self.user, values, &related).await
+        self.writes()?
+            .store(self.user, Write::new(WriteKind::Program, values, None), &related)
+            .await
     }
 
     pub(crate) async fn update(
@@ -974,11 +976,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         values: Map<String, Value>,
     ) -> laravel::Result<Updated> {
         let schema = self.schema().await?;
-        let mut values = self.input(values, &schema.update)?;
-        save_alone(values.keys().cloned().collect());
-        values.insert("version".to_owned(), version);
+        let values = self.input(values, &schema.update)?;
+        let write = Write::new(WriteKind::Program, values, Some(version));
         let related = self.panel.related_resources(self.resource);
-        let updated = self.writes()?.update(self.user, key, values, &related).await?;
+        let updated = self.writes()?.update(self.user, key, write, &related).await?;
         match updated {
             Update::Saved(saved) => {
                 crate::collaboration::sync::settle_attachments(self.panel, self.resource, &saved).await;
@@ -1068,14 +1069,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         } else {
             list.schema().declared().table.max_selectable_records
         };
-        selection
-            .resolve_up_to(list, self.user, query, max)
-            .await?
-            .ok_or_else(|| {
-                InvalidInput::new()
-                    .with("selection", format!("The selection holds more than {max} records."))
-                    .into()
-            })
+        selection.resolve(list, self.user, query, max).await?.ok_or_else(|| {
+            InvalidInput::new()
+                .with("selection", format!("The selection holds more than {max} records."))
+                .into()
+        })
     }
 
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> laravel::Result<Vec<String>> {
@@ -1227,7 +1225,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(())
     }
 
-    fn writes(&self) -> laravel::Result<&'a dyn crate::ResourceWrites<U>> {
+    fn writes(&self) -> laravel::Result<&'a dyn crate::resource::ResourceWrites<U>> {
         self.resource.writes().ok_or_else(|| laravel::abort(404))
     }
 
@@ -1485,7 +1483,7 @@ impl DescribedRecords {
     pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
         let declared = with_every_column(resource);
         let kept_out = KeptOut::of(resource, exposure.excluded_fields());
-        let relations = resource.identity().entry_relations();
+        let relations = resource.schema().entry_relations();
         let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
         // A client kept from a field reads the record's own value, which no hook of the form's made.
         let is_formatted = |name: &str| kept_out.is_empty() && resource.schema().formats_state(name);
@@ -1532,7 +1530,7 @@ impl<'a> KeptOut<'a> {
         let relations = if fields.is_empty() {
             Vec::new()
         } else {
-            let keys = resource.identity().foreign_keys().into_iter();
+            let keys = resource.schema().foreign_keys().into_iter();
             keys.filter(|(_, foreign_key)| fields.contains(foreign_key))
                 .map(|(relation, _)| relation)
                 .collect()

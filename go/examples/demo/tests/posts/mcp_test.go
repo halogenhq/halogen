@@ -216,8 +216,9 @@ func TestAClientThatOpensURLsAloneConfirmsThePublishInThePanel(t *testing.T) {
 	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions).
 		Capabilities(map[string]any{"elicitation": map[string]any{"url": map[string]any{}}})
 
-	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": versionFor(t, mcp, post)})
-	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/posts?action=publish&record=%d", post.ID))
+	version := versionFor(t, mcp, post)
+	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": version})
+	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/posts?action=publish&record=%d&version=%v", post.ID, version))
 	mcp.Accept(asked).AssertToolError("confirm_in_panel")
 	if isPublished(client, post) {
 		t.Error("the client published what the panel's modal asks")

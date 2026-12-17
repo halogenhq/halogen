@@ -89,7 +89,7 @@ Use the names in the report to choose the table, column and connection for each 
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
 
-An index for this finding must start with `orders.customer_id`. The [tutorial migration](../tutorial/ship.md#the-lists-have-supporting-indexes) includes that key. Shop uses the same pattern below for another relation, `orders.user_id`, and a separate sort column, `categories.position`.
+An index for this finding must start with `orders.customer_id`. A `#[morph_to]` relation is looked up by its type and its key, so its index starts with both, as the one that `table.morphs(..)` adds does. The [tutorial migration](../tutorial/ship.md#the-lists-have-supporting-indexes) includes that key. Shop uses the same pattern below for another relation, `orders.user_id`, and a separate sort column, `categories.position`.
 
 ::include[../../../rust/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.rs#deployment/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"'}
 

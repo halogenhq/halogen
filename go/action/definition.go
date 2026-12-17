@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
@@ -417,12 +416,12 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		disabled := d.disabled
 		action.Disabled = func(_ context.Context, record any) bool { return disabled(rows.As[M](record)) }
 	}
-	action.Prepare = func(r *web.Request) (any, error) {
+	action.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
 		if len(inputs) == 0 {
 			return *new(I), nil
 		}
 
-		return validate.Input[I](r, "", inputs)
+		return validate.Input[I](ctx, values, inputs)
 	}
 	d.inputs = inputs
 

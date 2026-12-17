@@ -8,6 +8,7 @@ use app::models::{Comment, Post, PostPolicy, Role, Tag, User};
 use halogen::Resource;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use laravel::db::Builder;

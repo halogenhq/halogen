@@ -82,9 +82,27 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    window.history.replaceState({}, '', '/');
 });
 
 describe('ResourceHeaderActions', () => {
+    it('asks before it runs the action that the address names, where the page takes links', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        window.history.replaceState({}, '', '/admin/posts?action=sync-partner-feed');
+        const states = { 'sync-partner-feed': {} };
+        render(<ResourceHeaderActions resource={resource} actions={[sync]} states={states} />);
+        await act(async () => {});
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        cleanup();
+
+        render(<ResourceHeaderActions resource={resource} actions={[sync]} states={states} deepLinks />);
+        const dialog = await screen.findByRole('alertdialog', { name: 'Sync partner feed' });
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
     it("runs the resource's own action under the resource, and hides one the user may not run", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(
@@ -398,16 +416,19 @@ describe('DataTableBulkBar', () => {
             return selection;
         });
         return (
-            <DataTableBulkBar
-                selection={selection}
-                resource={{ ...resource, table, lens }}
-                records={allMatching ? { ...records, total: 40 } : records}
-                query={narrowed}
-                runner={runner}
-                states={{ 'sync-partner-feed': {} }}
-                allowed={allowed}
-                onDeselected={() => {}}
-            />
+            <>
+                <DataTableBulkBar
+                    selection={selection}
+                    resource={{ ...resource, table, lens }}
+                    records={allMatching ? { ...records, total: 40 } : records}
+                    query={narrowed}
+                    runner={runner}
+                    states={{ 'sync-partner-feed': {} }}
+                    allowed={allowed}
+                    onDeselected={() => {}}
+                />
+                {runner.modal}
+            </>
         );
     }
 
@@ -467,6 +488,39 @@ describe('DataTableBulkBar', () => {
         render(<Toolbar selected={[]} lens={lens} />);
         fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenLastCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
+    it('opens a linked bulk action on the records that the address names, and selects them', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        window.history.replaceState(
+            {},
+            '',
+            '/admin/posts?tab=draft&action=publish-selected&records[]=1&records[]=7&versions[1]=3',
+        );
+        const table = { ...resource.table, toolbarActions: [{ ...publishSelected, requiresVersion: true }] };
+        render(<Toolbar selected={[]} table={table} />);
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish selected (2 posts)' });
+        expect(screen.getByText('2 selected')).not.toBeNull();
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?tab=draft' }));
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Publish selected' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/bulk-actions/publish-selected',
+            { keys: ['1', '7'], versions: { '1': '3' }, input: {} },
+            expect.anything(),
+        );
+    });
+
+    it("asks before it runs a linked action of the toolbar's own", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        window.history.replaceState({}, '', '/admin/posts?action=sync-partner-feed');
+        render(<Toolbar selected={[]} />);
+        const dialog = await screen.findByRole('alertdialog', { name: 'Sync partner feed' });
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Sync partner feed' }));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
     it('enables the bulk actions once records are selected', () => {

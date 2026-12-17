@@ -10,7 +10,7 @@
 //! fails to compile. Its key, the field marked `#[row(key)]`, names the record in the resource's URLs
 //! and ends every sort of its list, so that the list keeps one order from page to page.
 //! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` declares a resource over a store,
-//! a [`StoreResource`], in place of `model = ..`.
+//! in place of `model = ..`.
 //!
 //! The features' tables are `#[model]`s that a derive of the trait's name implements the trait
 //! for, written after `#[model(..)]`, with the panel's user in its attribute:
@@ -35,16 +35,12 @@
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
 //! connection.
 
-mod hooks;
+pub(crate) mod hooks;
 mod query;
-mod resource;
+pub(crate) mod resource;
 
 use std::future::Future;
 
-pub use hooks::{
-    DataHook, NotificationHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook,
-    StoreAdditions, StoreRegistration, UserHook, WrittenHooks,
-};
 pub use query::{Stored, record_key};
 
 pub use crate::activity_log::store::ActivityLogStore;
@@ -55,10 +51,6 @@ pub use crate::collaboration::drafts::CollaborationDraftStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
 pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;
-pub use resource::{
-    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record, page_url, row_labels, url,
-    url_at,
-};
 
 use crate::form::FormData;
 use crate::table::{Row, SourceOffer, TableSource, TableSpec};

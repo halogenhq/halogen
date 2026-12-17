@@ -173,7 +173,8 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
             Path::Api(path) => path.clone(),
             Path::Action(name) => {
                 let opening: Vec<&str> = panel
-                    .resources()
+                    .resources
+                    .iter()
                     .filter(|resource| {
                         let access = resource.schema().api_access();
                         access.actions().contains(name) || access.bulk_actions().contains(name)

@@ -4,7 +4,8 @@ use laravel::testing::{RunsWorkflows, TestWorkflow};
 
 use crate::action::{ActionName, QueuedActions};
 use crate::import::{DurableImport, QueuedImport};
-use crate::relation_manager::{ManagesRelation, OwnedBy};
+use crate::relation_manager::OwnedBy;
+use crate::resource::engine::managers::ManagesRelation;
 use crate::{ModelResource, Resource};
 
 const BATCH_PREFIX: &str = "halogen.action.";

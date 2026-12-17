@@ -458,15 +458,17 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error {
-			_, err := writes.store(r)
-			return err
-		})
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if sent.check != nil {
+		_, err := writes.store(r, sent)
+		return precognitionResponse(err)
 	}
 	var record any
 	if err := mp.transaction(r, func(r *web.Request) error {
-		record, err = writes.store(r)
+		record, err = writes.store(r, sent)
 		return err
 	}); err != nil {
 		return pg.failed(r, err)
@@ -541,10 +543,15 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := validate.PrecognitionOf(r); ok {
-		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
+	sent, err := sentWrite(r, writeForm)
+	if err != nil {
+		return web.Fail(err)
 	}
-	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.update(r, record) })
+	if sent.check != nil {
+		return precognitionResponse(writes.update(r, record, sent))
+	}
+	sent.replaced = mp.editWrite()
+	err = mp.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
@@ -601,7 +608,10 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		pg.placeManaged(r, mp)
-		return mp.runAction(r, action, key, record)
+		if answer := mp.asked(r, action); answer != nil {
+			return answer
+		}
+		return mp.answerOnRecord(r, action, key, record)
 	}
 	if asksOnly(r) {
 		record, err := mp.resource.find(r, key)
@@ -649,48 +659,13 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 		return mp.runRecovery(r, action, record, "")
 	}
 	if action.Builtin == bind.BuiltinDelete {
-		return mp.deleteWithEvent(r, mp.resource, record, action.Schema.Name, "")
+		return mp.deleteWithEvent(r, mp.resource, action, record, action.Schema.Name, "")
 	}
 	if err := mp.resource.unlink(r, action.Builtin, record); err != nil {
 		return err
 	}
 
 	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
-}
-
-func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
-	if answer := mp.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := mp.throttleRun(r, action, key); err != nil {
-		return web.Fail(err)
-	}
-	input, err := mp.prepare(r, action)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if isQueued(action) {
-		return mp.queue(r, action, queuedRecord, []string{key}, nil)
-	}
-	r = mp.collectUndo(r, action)
-	var result *bind.Result
-	err = mp.runTransaction(r, action, mp.lockForRun(action), func(r *web.Request) error {
-		current, err := mp.current(r, action, record, r.URL.Query())
-		if err != nil {
-			return err
-		}
-		before := snapshotOf(mp.resource, current)
-		result, err = action.Handle(r, current, input)
-		if err != nil {
-			return err
-		}
-		return before.dispatch(r, current, mp.resource.Labels().Slug, key, action.Schema.Name, "")
-	})
-	if err != nil {
-		return mp.actionFailed(r, err)
-	}
-
-	return mp.respondWithUndo(r, action, result, key)
 }
 
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
@@ -732,10 +707,13 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// Validating reads the body into the request's input, and leaves it to read again.
 	var joined db.Values
 	if action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {
-		if joined, err = mp.manager.joinValues(r); err != nil {
+		values, err := validate.Values(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if joined, err = mp.manager.joinValues(r, values); err != nil {
 			return web.Fail(err)
 		}
 	}

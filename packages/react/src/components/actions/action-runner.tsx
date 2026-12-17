@@ -10,11 +10,13 @@ import {
 } from '@halogenhq/core';
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { opensModal, startAction } from '@/components/actions/action-chunks';
+import { useState, type ReactNode } from 'react';
+import { linkedAction, opensModal, startAction } from '@/components/actions/action-chunks';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { ActionModal } from '@/components/actions/action-modal';
+import { builtinName } from '@/components/actions/builtin-actions';
 import { ViewModal } from '@/components/actions/view-modal';
+import { useActionLink } from '@/hooks/use-action-link';
 import { useTranslator } from '@/lib/i18n';
 import { keepPageOnRefusal } from '@/lib/writes';
 
@@ -88,8 +90,7 @@ type RunnerOptions = {
 // toast tells how it went.
 //
 // A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
-// opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
-// without a modal never runs from an address. The page's address drops the two, so that the modal opens once.
+// opens that action's modal on the record once the page has authorized it, as a link in a notification asks.
 //
 // The modal lives with the page rather than with its trigger: the run re-renders the record, which may remount the
 // trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the row
@@ -100,22 +101,16 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
 
-    const openLinked = useEffectEvent(() => {
-        if (!deepLinks) return;
-        const url = new URL(window.location.href);
-        const [name, key] = [url.searchParams.get('action'), url.searchParams.get('record')];
-        if (name === null || key === null) return;
-        url.searchParams.delete('action');
-        url.searchParams.delete('record');
-        router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
-        const action = actionsOf(deepLinks).find((action) => action.name === name);
-        if (!action || action.inModal || !opensModal(action)) return;
-        const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
+    useActionLink(({ action: name, record: key, version }) => {
+        const found = deepLinks && actionsOf(deepLinks).find((action) => action.name === name);
+        if (!found || key === null || found.resourceAction || opensPage(found)) return false;
+        const action = linkedAction(found);
+        const url = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(name)}`;
         startAction(action);
-        setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true, key } });
+        setOpened({ action, url, trigger: null, scope: null, index: -1, options: { authorize: true, key, version } });
         setOpen(true);
+        return true;
     });
-    useEffect(() => openLinked(), []);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
     const shared = (opened: Opened) => ({
@@ -161,6 +156,11 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
             />
         ));
     return { run, running, modal };
+}
+
+// The built-in Edit and View lead to the record's pages, and an action may show one in a modal.
+function opensPage(action: Action) {
+    return action.inModal === true || builtinName(action) === 'edit' || builtinName(action) === 'view';
 }
 
 // A direct or confirmed action waits for a write or a visit in flight, which it would interrupt.

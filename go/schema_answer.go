@@ -3,52 +3,20 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
-	"fmt"
 	"reflect"
 	"slices"
 	"sync"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
-	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
-
-// A viewer is whom a table or a schema answers: all that Halogen puts on a context for the functions that shape one. A
-// request has one, and a job that delivers to several users one for each.
-type viewer struct {
-	user, panel                          any
-	guest                                bool
-	tenant, locale, formatting, timezone string
-	defaults                             bind.FormDefaults
-}
-
-func viewerOf(ctx context.Context, source users.Users) viewer {
-	v := viewer{
-		panel:      ctx.Value(panelKey{}),
-		guest:      accountflows.IsGuest(ctx),
-		locale:     i18n.Locale(ctx),
-		formatting: i18n.FormattingLocale(ctx),
-		timezone:   i18n.Timezone(ctx).String(),
-		defaults:   bind.FormDefaultsOf(ctx),
-	}
-	if auth.ID(ctx) != "" {
-		v.user = source.Current(ctx)
-	}
-	if tenant, ok := tenantOf(ctx); ok {
-		v.tenant = fmt.Sprint(tenant.Model, "/", tenant.Segment, "/", tenant.Key)
-	}
-
-	return v
-}
 
 type tableView struct {
 	viewer

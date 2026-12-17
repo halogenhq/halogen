@@ -146,7 +146,10 @@ pub(crate) async fn check_unique(
             Err(ValidationError::Failed(error)) => return Err(error),
         }
     }
-    Precognition::asked(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
+    Precognition::asked(
+        input.check(),
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) },
+    )
 }
 
 // Writes the records of the `#[belongs_to]` relations that the form's layouts edit before `record`, which an update

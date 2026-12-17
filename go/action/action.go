@@ -14,7 +14,6 @@ import (
 	"reflect"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
@@ -155,13 +154,12 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	a.modal.apply(bound)
 	bound.Kind = bind.ActionBulk
 	bound.Type = bind.TypeOf(a.action)
-	// A bulk run's body holds the modal's input beside the selection.
-	bound.Prepare = func(r *web.Request) (any, error) {
+	bound.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
 		if len(definition.inputs) == 0 {
 			return *new(I), nil
 		}
 
-		return validate.Input[I](r, "input", definition.inputs)
+		return validate.Input[I](ctx, values, definition.inputs)
 	}
 	bound.Authorize = func(ctx context.Context, record any) error {
 		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))

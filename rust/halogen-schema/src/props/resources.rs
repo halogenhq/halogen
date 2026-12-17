@@ -703,7 +703,7 @@ pub struct TableLayout {
 
 /// A level of a table's sort, or its group, and its direction: `name` in the query string, or
 /// `-name` from the highest value down.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SortLevel {
     /// The column or the group.

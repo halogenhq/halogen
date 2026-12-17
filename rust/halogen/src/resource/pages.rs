@@ -3,12 +3,14 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde_json::Value;
 
+use crate::action::{ActionsSpec, BulkActionsSpec};
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::resource::{PageAnswer, PageForm, RunsOn, SavedRecord, TableAnswer, TableQuery, key_segment};
+use crate::schema::props::RecordAbility;
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
-use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource, ResourcePage};
 
 // The list shows what its records hold rather than what the query string said.
 pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
@@ -69,6 +71,31 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
     query
 }
 
+// Where the pages show the action named `name`, of `lists`: the rows', then those of the headers of the list, the create,
+// the edit and the View page.
+pub(crate) fn action_page<'a, U: Send + Sync + 'static>(
+    lists: [&ActionsSpec<U>; 5],
+    toolbar: &BulkActionsSpec<U>,
+    on: RunsOn<'a>,
+    name: &str,
+) -> Option<ResourcePage<'a, str>> {
+    let [rows, index, create, edit, view] = lists;
+    match on {
+        RunsOn::Record(key) => [
+            (rows, ResourcePage::Index),
+            (edit, ResourcePage::Edit(key)),
+            (view, ResourcePage::View(key)),
+        ]
+        .into_iter()
+        .find_map(|(actions, page)| actions.find(name).is_ok().then_some(page)),
+        RunsOn::NoRecord if index.find_record_less(name).is_ok() || toolbar.find_record_less(name).is_ok() => {
+            Some(ResourcePage::Index)
+        }
+        RunsOn::NoRecord => create.find_record_less(name).is_ok().then_some(ResourcePage::Create),
+        RunsOn::Selection => toolbar.find(name).is_ok().then_some(ResourcePage::Index),
+    }
+}
+
 pub(crate) fn summarizes(table: &schema::Table) -> bool {
     table
         .columns
@@ -101,7 +128,7 @@ pub(crate) async fn offer_related<U: PanelUser>(
     table: &mut schema::Table,
 ) -> laravel::Result<()> {
     let mut related = Vec::new();
-    for (column, _) in resource.identity().relationships() {
+    for (column, _) in resource.schema().relationships() {
         if let Some(found) = panel.related(user, resource, column).await? {
             related.push((column, found));
         }
@@ -172,7 +199,10 @@ pub(crate) fn saved_url<U: PanelUser>(
 
 pub(crate) fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
-    let (update, view) = (saved.can.contains(&"update"), saved.can.contains(&"view"));
+    let (update, view) = (
+        saved.can.contains(&RecordAbility::Update),
+        saved.can.contains(&RecordAbility::View),
+    );
     match page {
         RedirectPage::Index => format!("/{slug}"),
         RedirectPage::View if view => format!("/{slug}/{key}"),
@@ -214,7 +244,7 @@ pub(crate) fn saved_toast<U: PanelUser>(
     if let Some(title) = &saved.title {
         toast = toast.body(title);
     }
-    if saved.can.contains(&"view") {
+    if saved.can.contains(&RecordAbility::View) {
         let url = panel.url(&format!("/{}/{}", schema.slug, key_segment(&saved.key)));
         toast = toast.actions([NotificationAction::new(panel.trans("actions.view", &[])).url(url)]);
     }
@@ -227,7 +257,7 @@ mod tests {
 
     #[test]
     fn a_saved_record_goes_to_the_panels_page_or_the_next_one_the_user_may_open() {
-        let saved = |can: &[&'static str]| SavedRecord {
+        let saved = |can: &[RecordAbility]| SavedRecord {
             key: "a b".into(),
             model_key: Value::from(1),
             can: can.to_vec(),
@@ -235,13 +265,13 @@ mod tests {
             redirect: None,
             notification: None,
         };
-        let all = saved(&["view", "update"]);
+        let all = saved(&[RecordAbility::View, RecordAbility::Update]);
         assert_eq!(saved_path("posts", &all, RedirectPage::Edit), "/posts/a%20b/edit");
         assert_eq!(saved_path("posts", &all, RedirectPage::View), "/posts/a%20b");
         assert_eq!(saved_path("posts", &all, RedirectPage::Index), "/posts");
-        let viewer = saved(&["view"]);
+        let viewer = saved(&[RecordAbility::View]);
         assert_eq!(saved_path("posts", &viewer, RedirectPage::Edit), "/posts/a%20b");
-        let editor = saved(&["update"]);
+        let editor = saved(&[RecordAbility::Update]);
         assert_eq!(saved_path("posts", &editor, RedirectPage::View), "/posts/a%20b/edit");
         for page in [RedirectPage::Edit, RedirectPage::View] {
             assert_eq!(saved_path("posts", &saved(&[]), page), "/posts");

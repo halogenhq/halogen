@@ -11,6 +11,7 @@ use crate::action::{ActionResult, AnyPanelAction, PanelAction};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
+use crate::page::AnyPage;
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
@@ -154,6 +155,17 @@ impl<U: PanelUser> AnyPanel<U> {
 }
 
 impl<U: PanelUser> OpenAction<'_, U> {
+    // The page whose header holds the action, or none for the panel's own.
+    pub(crate) fn page<'p>(&self, panel: &'p AnyPanel<U>) -> Option<&'p dyn AnyPage<U>> {
+        match self {
+            Self::OfPage(runner) => {
+                let mut pages = panel.pages.iter();
+                pages.find(|page| page.page_type() == runner.page).map(|page| &**page)
+            }
+            Self::OfPanel(_) => None,
+        }
+    }
+
     // Fails for a user who may not open the page or run the action.
     pub(crate) async fn exposed(&self, panel: &AnyPanel<U>, user: &U, name: &str) -> laravel::Result<ExposedAction> {
         match self {

@@ -91,7 +91,7 @@ func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(types) != 2 || types[0].Label != "Clip" || types[1].Label != "Stream" ||
-		string(types[0].Value) != `"clip"` || string(types[1].Value) != `"live_stream"` {
+		types[0].Value != "clip" || types[1].Value != "live_stream" {
 		t.Errorf("the type's options are %+v", types)
 	}
 	for _, input := range bound.Inputs {

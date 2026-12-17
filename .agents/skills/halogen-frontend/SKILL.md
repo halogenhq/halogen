@@ -76,7 +76,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
-| `./chart`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./chart`, `./heading`, `./record-modal`, `./action-link`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.

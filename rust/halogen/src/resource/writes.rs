@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::events::FieldChange;
 use crate::form::{FormSpec, has_uploads};
+use crate::resource::WriteKind;
 
 /// Whether the panel of the request or the job wraps its resources' writes in a database
 /// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
@@ -34,10 +35,9 @@ pub(crate) struct SaveTransactions {
     pub(crate) has_files: bool,
 }
 
-/// Whether a save through `form` may store or replace files. The file of an import, which names the columns it
-/// writes in `imported`, holds no uploads.
-pub(crate) fn takes_files(form: &FormSpec, imported: &[&str]) -> bool {
-    imported.is_empty() && has_uploads(form)
+/// Whether a save through `form` may store or replace files. An import's file holds no uploads.
+pub(crate) fn takes_files(form: &FormSpec, kind: &WriteKind) -> bool {
+    *kind != WriteKind::Import && has_uploads(form)
 }
 
 /// The change of the `#[belongs_to_many]` field `field`, whose relation linked the keys `before`, or
