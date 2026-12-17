@@ -196,6 +196,7 @@ type evening struct {
 	Price         *int64           `json:"price"`
 	Capacity      *int32           `json:"capacity"`
 	ReservedSeats int32            `json:"reserved_seats"`
+	Keywords      *string          `json:"keywords"`
 	Speakers      []models.Speaker `json:"speakers"`
 }
 
@@ -211,6 +212,9 @@ func TestARepresentationLeavesOutWhatEachPartHidesOfARecordAndItsLists(t *testin
 			return table.New(table.NewTextColumn(&m.Title), table.NewTextColumn(&m.Price).VisibleFor(adminsAlone)).
 				Expand(entries.New(entries.NewTextEntry(&m.Title), entries.NewTextEntry(&m.ReservedSeats).VisibleFor(adminsAlone)))
 		}).
+		Lenses(halogen.For[models.User]().NewLens[models.Meetup]("by-keyword").Table(func(m *models.Meetup) *table.Table {
+			return table.New(table.NewTextColumn(&m.Title), table.NewTextColumn(&m.Keywords).VisibleFor(adminsAlone))
+		})).
 		Infolist(func(m *models.Meetup) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&m.Title),
@@ -222,29 +226,34 @@ func TestARepresentationLeavesOutWhatEachPartHidesOfARecordAndItsLists(t *testin
 		}).
 		API(func(*models.Meetup) *api.Access {
 			return api.NewReadAccess().Representation(func(m *models.Meetup) evening {
-				return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Speakers.V}
+				return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
 			})
 		}))
 	meetup := lineUp(t, client)
 
 	for role, want := range map[models.Role][2][]string{
 		models.RoleAdmin: {
-			{"capacity", "id", "price", "reserved_seats", "speakers", "title"},
+			{"capacity", "id", "keywords", "price", "reserved_seats", "speakers", "title"},
 			{"email", "github", "headshot", "keynote", "minutes", "name", "topic"},
 		},
 		models.RoleEditor: {{"id", "speakers", "title"}, {"github", "headshot", "keynote", "minutes", "name"}},
 	} {
 		script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role))
-		listed := script.Request(http.MethodGet, "/evenings?per_page=50", nil).AssertOK().JSON[struct {
-			Data []map[string]any `json:"data"`
-		}]().Data
-		at := slices.IndexFunc(listed, func(read map[string]any) bool { return read["title"] == meetup.Title })
-		if at < 0 {
-			t.Fatal("the list lacks the evening")
+		listed := func(query string) map[string]any {
+			rows := script.Request(http.MethodGet, "/evenings?per_page=50"+query, nil).AssertOK().JSON[struct {
+				Data []map[string]any `json:"data"`
+			}]().Data
+			at := slices.IndexFunc(rows, func(read map[string]any) bool { return read["title"] == meetup.Title })
+			if at < 0 {
+				t.Fatalf("the list lacks the evening with %q", query)
+			}
+
+			return rows[at]
 		}
 		for place, read := range map[string]map[string]any{
 			"the record": script.Get("evenings", meetup.ID).AssertOK().JSON[map[string]any](),
-			"the list":   listed[at],
+			"the list":   listed(""),
+			"the lens":   listed("&read=by-keyword"),
 		} {
 			if fields := slices.Sorted(maps.Keys(read)); !slices.Equal(fields, want[0]) {
 				t.Errorf("the %s's script reads %v of %s, not %v", role, fields, place, want[0])
