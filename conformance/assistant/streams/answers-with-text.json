@@ -1,0 +1,101 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "An answer of text alone, in two deltas.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "Two posts are "
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "ready to publish."
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "text-start",
+            "id": "text-1"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "Two posts are "
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "ready to publish."
+        },
+        {
+            "type": "text-end",
+            "id": "text-1"
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "completed"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "Two posts are ready to publish.",
+                "state": "done"
+            }
+        ]
+    }
+}

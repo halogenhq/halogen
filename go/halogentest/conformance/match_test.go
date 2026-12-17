@@ -3,6 +3,7 @@ package conformance
 import (
 	"encoding/json/jsontext"
 	"slices"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/contract"
@@ -124,5 +125,21 @@ func TestTheFirstDifferenceIsAJSONPointer(t *testing.T) {
 	}
 	if _, differs := difference(expected, expected, ""); differs {
 		t.Error("a value differs from itself")
+	}
+}
+
+func TestAStreamIsItsChunksUntilDone(t *testing.T) {
+	chunks, err := readStream("data: {\"type\":\"start\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: [DONE]\n\n")
+	if err != nil || len(chunks) != 2 || chunks[1] != `{"type":"finish-step"}` {
+		t.Fatalf("the stream reads as %v: %v", chunks, err)
+	}
+	for body, want := range map[string]string{
+		"data: {\"type\":\"start\"}\n\n":  "[DONE]",
+		"data: [DONE]\n\ndata: {}\n\n":    "after",
+		"event: ping\n\ndata: [DONE]\n\n": "no data:",
+	} {
+		if _, err := readStream(body); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q reads with %v", body, err)
+		}
 	}
 }
