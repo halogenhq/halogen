@@ -14,9 +14,12 @@ import (
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
+	settings "github.com/halogenhq/halogen-settings/go"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/imports/xlsx"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -118,6 +121,9 @@ func Panel() *halogen.Panel[models.User] {
 		// day it's exported, so the addresses leave the disk two days later
 		// rather than after a week.
 		ExportsRetention(48*time.Hour).
+		// The meetups' organisers keep their sign-ups in Excel, and send the
+		// workbook that it saves.
+		WorkbookImports(xlsx.Reader{}).
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().
@@ -189,8 +195,9 @@ func Panel() *halogen.Panel[models.User] {
 		// The plugin keeps the old links of the posts, which it lists with
 		// its Check a link page in the Website cluster, beside the
 		// publication's settings, and its link to Search Console under the
-		// cluster's desk.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth())
+		// cluster's desk. The publication's settings, which the Settings page
+		// edits and the website reads, are in the Settings plugin's table.
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), settings.New[models.User]())
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.

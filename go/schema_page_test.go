@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -326,6 +328,33 @@ func TestAPagesSaveTellsTheFieldsThatItChangedWithoutTheirSecrets(t *testing.T) 
 	}
 	if key, _ := saves[0].Change("key"); string(key.Old) != "null" || string(key.New) != `"[redacted]"` {
 		t.Errorf("the key changes from %s to %s", key.Old, key.New)
+	}
+}
+
+func TestAPagesSaveThatCantReadItsDataToastsAndGoesBack(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	saved := false
+	page := halogen.NewPage[gatewaySettings]("Gateway", everyone).
+		Form(func(s *gatewaySettings) *form.Form { return form.New(form.NewTextInput(&s.Name)) }).
+		MountFunc(func(context.Context, *staffer) (*gatewaySettings, error) {
+			return nil, errors.New("the settings have no tenant to read")
+		}).
+		SubmitFunc(func(context.Context, *staffer, gatewaySettings) (*halogen.Notification, error) {
+			saved = true
+			return nil, nil
+		})
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)},
+	})
+	browser := client.Client.NewBrowser().
+		WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
+
+	browser.WithoutRedirects().From("/admin/gateway").PatchJSON("/admin/gateway", map[string]any{"name": "The Anvil"}).
+		AssertRedirect("/admin/gateway")
+	// The page can't open either, so the next page that opens shows the toast.
+	halogentest.AssertNotified(t, browser.Get("/admin").AssertOK(), schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
+	if saved {
+		t.Error("the page saved what it couldn't read")
 	}
 }
 

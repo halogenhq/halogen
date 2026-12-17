@@ -768,7 +768,10 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	}
 	data, err := pg.mounted(r)
 	if err != nil {
-		return web.Fail(err)
+		if _, ok := validate.PrecognitionOf(r); ok {
+			return web.Fail(err)
+		}
+		return pg.failed(p, r, err)
 	}
 	operation := pg.operation(data != nil, true)
 	input := pg.input(data)

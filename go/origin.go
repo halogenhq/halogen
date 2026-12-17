@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -194,6 +195,8 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 			return nil, nil, err
 		}
 	}
+
+	resolved = localize.WithTranslations(resolved, p.languages.translated)
 
 	return p, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, p)), nil
 }

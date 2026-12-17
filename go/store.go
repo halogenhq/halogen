@@ -207,6 +207,19 @@ func (r *resource) storeProblems() []error {
 			problems = append(problems, errors.New(problem))
 		}
 	}
+	if len(r.inputs) == 0 {
+		for _, page := range []struct {
+			has          bool
+			name, optOut string
+		}{
+			{!r.withoutCreate, "a Create page", "WithoutCreatePage"},
+			{!r.withoutEdit, "an Edit page", "WithoutEditPage"},
+		} {
+			if page.has {
+				problems = append(problems, fmt.Errorf("it has %s, whose form has no field: give the resource a Form, or leave the page out with %s", page.name, page.optOut))
+			}
+		}
+	}
 	if store.secret != nil {
 		problems = append(problems, store.secret)
 	}
