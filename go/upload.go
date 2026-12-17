@@ -413,11 +413,6 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 	return settled, err
 }
 
-// The run settles the files: committed once it succeeds, and deleted when it fails.
-func (pg *resourcePages) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *upload.Stored, error) {
-	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
-}
-
 // A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.
 func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.Records) error {
 	if len(pg.resource.list.Images) == 0 {

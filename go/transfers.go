@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -107,13 +108,17 @@ func importWith(importer *bind.Importer, encoded jsontext.Value) (*bind.Importer
 	return importer.With(options), nil
 }
 
-// chosenOptions returns the options that the body of r holds, once they are valid, for the transfer's later requests and
-// jobs.
-func chosenOptions(r *web.Request, options *bind.DialogOptions) (jsontext.Value, error) {
+// chosenOptions returns the options that sent, a member of the dialog's body, holds, once they are valid, for the
+// transfer's later requests and jobs.
+func chosenOptions(ctx context.Context, options *bind.DialogOptions, sent jsontext.Value) (jsontext.Value, error) {
 	if options == nil {
 		return nil, nil
 	}
-	chosen, err := options.Prepare(r)
+	values, err := validate.Members(sent)
+	if err != nil {
+		return nil, err
+	}
+	chosen, err := options.Prepare(ctx, values)
 	if err != nil {
 		return nil, err
 	}

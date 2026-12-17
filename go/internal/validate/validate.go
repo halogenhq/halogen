@@ -47,47 +47,34 @@ func Values(r *web.Request) (map[string]jsontext.Value, error) {
 	return values, nil
 }
 
-// Input returns the modal input I that the request's body holds, or its
-// member named member, once [Check] passes it as a create of the fields of
-// inputs, whose probe is an I. Each field that it writes reaches I through
-// its wire type and its Dehydrate.
-func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error) {
-	var input I
-	values, err := valuesOf(r, member)
-	if err != nil {
-		return input, err
-	}
-	_, err = Fill(r, values, inputs, schema.OperationCreate, &input, nil)
-
-	return input, err
-}
-
-// Cleaned returns the input of a form of inputs that the request's body, or
-// its member named member, holds, with each text as its field cleans it.
-func Cleaned(r *web.Request, member string, inputs []bind.Input, operation schema.Operation) (map[string]any, error) {
-	values, err := valuesOf(r, member)
-	if err != nil {
-		return nil, err
-	}
-	_, input, err := Form{Inputs: inputs, Operation: operation, Values: values}.sent(r)
-
-	return input, err
-}
-
-// A member that is no object fails as an empty one does, on what its form requires.
-func valuesOf(r *web.Request, member string) (map[string]jsontext.Value, error) {
-	values, err := Values(r)
-	if err != nil || member == "" {
-		return values, err
-	}
-	held := values[member]
+// Members returns the input that a member of a body holds, by field. One that
+// is no object fails as an empty one does, on what its form requires.
+func Members(held jsontext.Value) (map[string]jsontext.Value, error) {
 	if held.Kind() != '{' {
 		return nil, nil
 	}
-	var own map[string]jsontext.Value
-	err = json.Unmarshal(held, &own)
+	var values map[string]jsontext.Value
+	err := json.Unmarshal(held, &values)
 
-	return own, err
+	return values, err
+}
+
+// Input returns the modal input I that values holds, once [Check] passes it
+// as a create of the fields of inputs, whose probe is an I. Each field that it
+// writes reaches I through its wire type and its Dehydrate.
+func Input[I any](ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input) (I, error) {
+	var input I
+	_, err := Fill(ctx, values, inputs, schema.OperationCreate, &input, nil)
+
+	return input, err
+}
+
+// Cleaned returns values, the input of a form of inputs, with each text as
+// its field cleans it.
+func Cleaned(ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input, operation schema.Operation) (map[string]any, error) {
+	_, input, err := Form{Inputs: inputs, Operation: operation, Values: values}.sent(ctx)
+
+	return input, err
 }
 
 // Fill writes values, the input of a form that writes no resource's record,

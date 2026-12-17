@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -110,7 +111,11 @@ func (pg *resourcePages) blockPreview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	config, err := block.BlockConfig(r)
+	values, err := validate.Values(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	config, err := block.BlockConfig(r, values)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -416,16 +416,19 @@ describe('DataTableBulkBar', () => {
             return selection;
         });
         return (
-            <DataTableBulkBar
-                selection={selection}
-                resource={{ ...resource, table, lens }}
-                records={allMatching ? { ...records, total: 40 } : records}
-                query={narrowed}
-                runner={runner}
-                states={{ 'sync-partner-feed': {} }}
-                allowed={allowed}
-                onDeselected={() => {}}
-            />
+            <>
+                <DataTableBulkBar
+                    selection={selection}
+                    resource={{ ...resource, table, lens }}
+                    records={allMatching ? { ...records, total: 40 } : records}
+                    query={narrowed}
+                    runner={runner}
+                    states={{ 'sync-partner-feed': {} }}
+                    allowed={allowed}
+                    onDeselected={() => {}}
+                />
+                {runner.modal}
+            </>
         );
     }
 

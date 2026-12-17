@@ -385,7 +385,7 @@ path = "tests/conformance.rs"
 harness = false
 ```
 
-The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, and `{ "$contains": [..] }` a list that holds an item for each of its own. `{ "$capture": "token" }` keeps a header's text, or a text or a number of a JSON body, which a later step sends as `{token}` in its path, a header or its JSON body. `"{token}"` alone in a body is the value itself, so a number stays one. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
+The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, and `{ "$contains": [..] }` a list that holds an item for each of its own. `{ "$capture": "token" }` keeps a header's text, or a text or a number of a JSON body or of a page's props or flash, which a later step sends as `{token}` in its path, a header or its JSON body. `"{token}"` alone in a body is the value itself, so a number stays one. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
 
 ## The development server
 

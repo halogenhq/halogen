@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -607,7 +608,10 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		pg.placeManaged(r, mp)
-		return mp.runAction(r, action, key, record)
+		if answer := mp.asked(r, action); answer != nil {
+			return answer
+		}
+		return mp.answerOnRecord(r, action, key, record)
 	}
 	if asksOnly(r) {
 		record, err := mp.resource.find(r, key)
@@ -664,41 +668,6 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
-func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
-	if answer := mp.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := mp.throttleRun(r, action, key); err != nil {
-		return web.Fail(err)
-	}
-	input, err := mp.prepare(r, action)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if isQueued(action) {
-		return mp.queue(r, action, queuedRecord, []string{key}, nil)
-	}
-	r = mp.collectUndo(r, action)
-	var result *bind.Result
-	err = mp.runTransaction(r, action, mp.lockForRun(action), func(r *web.Request) error {
-		current, err := mp.current(r, action, record, r.URL.Query())
-		if err != nil {
-			return err
-		}
-		before := snapshotOf(mp.resource, current)
-		result, err = action.Handle(r, current, input)
-		if err != nil {
-			return err
-		}
-		return before.dispatch(r, current, mp.resource.Labels().Slug, key, action.Schema.Name, "")
-	})
-	if err != nil {
-		return mp.actionFailed(r, err)
-	}
-
-	return mp.respondWithUndo(r, action, result, key)
-}
-
 func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
@@ -738,10 +707,13 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// Validating reads the body into the request's input, and leaves it to read again.
 	var joined db.Values
 	if action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {
-		if joined, err = mp.manager.joinValues(r); err != nil {
+		values, err := validate.Values(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if joined, err = mp.manager.joinValues(r, values); err != nil {
 			return web.Fail(err)
 		}
 	}

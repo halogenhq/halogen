@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -337,7 +338,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 	if err := pg.offers(r, action, record); err != nil {
 		return readyRun{}, err
 	}
-	query := url.Values{}
+	var version string
 	if e.requiresVersions(action) {
 		if !run.versions.sent {
 			return readyRun{}, &missingVersions{[]string{key}}
@@ -346,7 +347,6 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 		if err != nil {
 			return readyRun{}, err
 		}
-		var version string
 		if run.versions.any {
 			var own schema.RecordVersion
 			own, err = e.resource.recordVersion(r, record)
@@ -359,33 +359,29 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 		if err != nil {
 			return readyRun{}, err
 		}
-		query.Set("version", version)
-	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, input, query)
-	if err != nil {
-		return readyRun{}, err
 	}
 	if !run.asks {
-		if err := pg.throttleRun(request, action, key); err != nil {
+		if err := pg.throttleRun(r, action, key); err != nil {
 			return readyRun{}, err
 		}
 	}
-	prepared, err := pg.prepare(request, action)
+	asked, err := pg.prepareProgram(r, action, input)
 	if err != nil {
-		return readyRun{}, under("input", err)
+		return readyRun{}, err
 	}
+	asked.version = version
 
 	return readyRun{keys: []string{key}, run: func() (ranAction, error) {
 		if isQueued(action) {
-			label, batch, err := pg.enqueue(request, action, queuedRecord, []string{key}, nil)
+			label, batch, err := pg.enqueue(r, asked, queuedRecord, []string{key})
 			return ranAction{batch: batch, label: label, records: 1}, err
 		}
 		var result *bind.Result
 		var err error
 		if action.Builtin == bind.BuiltinNone {
-			result, err = pg.runAction(request, action, key, record, prepared)
+			result, err = pg.runAction(r, asked, key, record)
 		} else {
-			err = db.Transaction(request, func(ctx context.Context) error {
+			err = db.Transaction(r, func(ctx context.Context) error {
 				current, err := e.resource.lockRecord(ctx, record)
 				if err != nil {
 					return err
@@ -393,7 +389,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 				return pg.runRecovery(ctx, action, current, "")
 			})
 		}
-		if web.StatusOf(err) == http.StatusConflict && query.Has("version") {
+		if web.StatusOf(err) == http.StatusConflict && version != "" {
 			return ranAction{}, &changedVersion{key, err}
 		}
 		if err != nil {
@@ -407,34 +403,38 @@ func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind
 	if err := pg.offers(r, action, nil); err != nil {
 		return readyRun{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
-	if err != nil {
-		return readyRun{}, err
-	}
 	if !run.asks {
-		if err := pg.throttleRun(request, action, ""); err != nil {
+		if err := pg.throttleRun(r, action, ""); err != nil {
 			return readyRun{}, err
 		}
 	}
-	prepared, err := pg.prepare(request, action)
+	asked, err := pg.prepareProgram(r, action, input)
 	if err != nil {
-		return readyRun{}, under("input", err)
+		return readyRun{}, err
 	}
 
+	return pg.readyAlone(r, asked, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), false), nil
+}
+
+// prepareProgram validates input, what a program sends for the action's modal.
+func (pg *resourcePages) prepareProgram(ctx context.Context, action *bind.Action, input jsontext.Value) (actionRun, error) {
+	values, err := validate.Members(input)
+	if err != nil {
+		return actionRun{}, err
+	}
+	run, err := pg.prepare(ctx, actionRun{action: action, values: values})
+
+	return run, under("input", err)
+}
+
+func (pg *resourcePages) readyAlone(r *web.Request, run actionRun, target files.Target, transacts bool) readyRun {
 	return readyRun{run: func() (ranAction, error) {
-		input, stored, err := pg.storeModalFiles(request, action, prepared)
-		if err != nil {
-			return ranAction{}, under("input", err)
-		}
-		// The action may write the stored files before it fails.
-		stored.Hold(request)
-		result, err := action.Handle(request, nil, input)
-		stored.Settle(request, err)
+		result, err := pg.runAlone(r, run, target, transacts)
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
 		return ranWith(nil, result)
-	}}, nil
+	}}
 }
 
 // A program's run checks every version that it sent before any record runs, where the panel's skips each record that
@@ -453,41 +453,27 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 			return readyRun{}, err
 		}
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, map[string]jsontext.Value{"input": input}, nil)
-	if err != nil {
-		return readyRun{}, err
-	}
 	if !run.asks {
-		if err := pg.throttleRun(request, action, ""); err != nil {
+		if err := pg.throttleRun(r, action, ""); err != nil {
 			return readyRun{}, err
 		}
 	}
-	prepared, err := pg.prepare(request, action)
+	asked, err := pg.prepareProgram(r, action, input)
 	if err != nil {
-		return readyRun{}, under("input", err)
+		return readyRun{}, err
 	}
+	asked.versions, asked.batch = versions, str.ULID()
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
 		if isQueued(action) {
-			label, batch, err := pg.enqueue(request, action, queuedBulk, keys, versions)
+			label, batch, err := pg.enqueue(r, asked, queuedBulk, keys)
 			return ranAction{batch: batch, label: label, records: len(keys)}, err
 		}
-		ctx, tell := gather(context.WithValue(request.Context(), batchKey{}, str.ULID()))
+		ctx, tell := gather(r.Context())
 		defer tell()
-		request := request.WithContext(ctx)
-		trace := newTrace(pg.resource, action.Schema.Name)
-		var outcomes []schema.RecordOutcome
-		var result *bind.Result
-		switch {
-		case action.HandleCollection != nil:
-			var err error
-			if outcomes, result, err = pg.collect(request, trace, action, keys, versions, prepared); err != nil {
-				return ranAction{}, under("input", err)
-			}
-		case action.Atomic:
-			outcomes = pg.runAtomic(request, trace, action, keys, versions, prepared)
-		default:
-			outcomes = pg.runEach(request, trace, action, keys, versions, prepared)
+		outcomes, result, err := pg.runOnKeys(r.WithContext(ctx), asked, keys)
+		if err != nil {
+			return ranAction{}, under("input", err)
 		}
 		if e.exposure().KeptOut != nil {
 			untitle(outcomes)
@@ -665,40 +651,19 @@ func (o panelRun) ready(r *web.Request, input jsontext.Value, asks bool) (readyR
 	if err := pages.offers(r, o.action, nil); err != nil {
 		return readyRun{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
-	if err != nil {
-		return readyRun{}, err
-	}
 	scope, uploads := "panel|"+name, files.Target("")
 	if o.page != nil {
 		scope, uploads = o.page.path()+"|"+name, files.PageActionTarget(o.page.path(), name)
 	}
 	if !asks {
-		if err := pages.throttle(request, o.action.RateLimit, scope); err != nil {
+		if err := pages.throttle(r, o.action.RateLimit, scope); err != nil {
 			return readyRun{}, err
 		}
 	}
-	prepared, err := o.action.Prepare(request)
+	run, err := pages.prepareProgram(r, o.action, input)
 	if err != nil {
-		return readyRun{}, under("input", err)
+		return readyRun{}, err
 	}
 
-	return readyRun{run: func() (ranAction, error) {
-		input, stored, err := storeActionFiles(request, uploads, o.action, prepared)
-		if err != nil {
-			return ranAction{}, under("input", err)
-		}
-		var result *bind.Result
-		err = inPanelTransaction(o.panel, request, func(r *web.Request) error {
-			// The action may write the stored files before it fails.
-			stored.Hold(r)
-			result, err = o.action.Handle(r, nil, input)
-			return err
-		})
-		stored.Settle(request, err)
-		if err != nil {
-			return ranAction{}, under("input", err)
-		}
-		return ranWith(nil, result)
-	}}, nil
+	return pages.readyAlone(r, run, uploads, true), nil
 }

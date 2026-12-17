@@ -210,7 +210,7 @@ func (pg *resourcePages) lockForRun(a *bind.Action) bool {
 
 func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any) error {
 	return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
-		current, err := pg.current(r, action, record, nil)
+		current, err := pg.current(r, action, record, "")
 		if err != nil {
 			return err
 		}

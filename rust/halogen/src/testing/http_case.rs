@@ -710,15 +710,19 @@ impl Expected {
         let mut props = page.props.clone();
         let errors = props.remove("errors").unwrap_or_else(|| Value::Object(Map::new()));
         if let Some(want) = &self.props {
-            matches(want, &Value::Object(props), "props", &mut problems);
+            let props = Value::Object(props);
+            matches(want, &props, "props", &mut problems);
+            capture(want, &props, captured);
         }
         if let Some(want) = &self.flash {
-            let flash = page
-                .flash
-                .iter()
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect();
-            matches(want, &Value::Object(flash), "flash", &mut problems);
+            let flash = Value::Object(
+                page.flash
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect(),
+            );
+            matches(want, &flash, "flash", &mut problems);
+            capture(want, &flash, captured);
         }
         if let Some(want) = &self.errors {
             matches(want, &errors, "errors", &mut problems);
