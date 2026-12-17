@@ -1,6 +1,6 @@
 ---
 title: TextInput
-description: TextInput edits one line of text, a number, an address or a password.
+description: TextInput edits one line of text, a number, an address, a password or a secret.
 type: reference
 related:
   - forms/form-state
@@ -20,9 +20,9 @@ filament: TextInput
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/1]{meta='title="admin/customers.go"'}
 
-**Binds to:** a field of text, of a signed or unsigned integer type, of `float32` or `float64`, a `numeric.Decimal`, a `uuid.UUID` or a `netip.Addr`, a type defined over text or a number, such as a `string` enum, and a pointer to any of them for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
+**Binds to:** a field of text, of a signed or unsigned integer type, of `float32` or `float64`, a `numeric.Decimal`, a `uuid.UUID`, a `netip.Addr` or a [`form.Secret`](#secret), a type defined over text or a number, such as a `string` enum, and a pointer to any of them for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
 
-**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field. A number column refuses `Email`, `Password`, `Tel`, `URL`, `IP`, `IPv4`, `IPv6` and `UUID`. `Revealable` and `CurrentPassword` need `Password`. A `crypt.Encrypted` column takes no field at all, since its value never leaves the server. The server binds the input into the column's type before it validates it.
+**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field. A number column refuses `Email`, `Password`, `Tel`, `URL`, `IP`, `IPv4`, `IPv6` and `UUID`. `Revealable` and `CurrentPassword` need `Password` or a `form.Secret` field. A `crypt.Encrypted` column takes no field at all, since its value never leaves the server. The server binds the input into the column's type before it validates it.
 
 <details>
 <summary>Boot error</summary>
@@ -117,7 +117,7 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 ### Password visibility [#revealable]
 
-`Revealable` adds a button that shows and hides the typed password. It needs `Password`, without which the boot stops.
+`Revealable` adds a button that shows and hides the typed password. It needs `Password` or a `form.Secret` field, without which the boot stops.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/7]{meta='title="admin/team.go"'}
 
@@ -130,6 +130,24 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/8]{meta='title="admin/account.go"'}
 
 [`TextInput.CurrentPassword` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.CurrentPassword)
+
+### Secrets [#secret]
+
+`form.Secret` is text that a form takes and never shows back, such as a payment gateway's key. A text input over a `form.Secret` field is a password without a `Password` call: it masks the typed text, the page never sends the value to the browser, and a blank input keeps the value that the form started from. The [activity log](../resources/activity-log.md#keep-a-secret-out) stores `[redacted]` in its place. A `*form.Secret` field holds no key until one is typed.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/payment-gateway-key]{meta='title="admin/settings.go"'}
+
+`form.NewSecret` wraps a text, `Expose` returns it to the code that needs it, such as the gateway's client, and `IsZero` tells whether it holds any. Printed with `%v` or `%s` it reads `[redacted]`, and `form.Secret([redacted])` with `%#v`, so a log line can't print it. Its JSON Schema is `{"type":"string","writeOnly":true}`, and an action's modal that `FillFunc` fills leaves it out.
+
+A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel for Go, which the database stores encrypted, which refuses to encode as JSON and which the log redacts. That column takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
+
+A table's rows are what its list, the HTTP API and the MCP server read, so the row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`. The boot refuses one, with a problem that names its field:
+
+```text
+its rows hold a form.Secret in Key, which the lists, the API and MCP read: keep the secret in the store, out of its rows
+```
+
+[`form.Secret` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Secret)
 
 ## Numbers
 
