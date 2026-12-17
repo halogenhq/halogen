@@ -89,12 +89,12 @@ Run `cargo run -- queue:work` beside the server for queued exports, imports, act
 
 ### The public deployment
 
-`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) after each run of the `build` workflow that succeeds. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
+`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) each day. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
 
 Three variables, which no other deployment sets, make it a shared demo:
 
 - `DEMO_LOGIN_EMAIL` and `DEMO_LOGIN_PASSWORD` fill in the login form with the account that every visitor shares. That account's email, password and role can't change, and the panel asks nobody for a second factor.
-- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed. Nothing else resets it.
+- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed, as each deploy does.
 
 ## Building the theme
 
@@ -166,7 +166,7 @@ The posts' search tests skip MySQL and MariaDB, whose full-text index reads comm
 
 A queued export starts with a planning job, which the queue's fake holds. A test runs it with `app.job(queue.queued_export_plan::<R, _>())` before it reads the batch.
 
-A pull request runs these tests on PostgreSQL 19. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs these tests on PostgreSQL 19. The nightly round (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
@@ -194,7 +194,7 @@ npm run trace
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
 - `npm run trace` runs `trace.spec.ts` alone, on a seed of its own and without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, rendered by the browser and by the server, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
-Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit, and `trace.yml` runs the trace alone on any branch.
+Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly round adds WebKit.
 
 ## Running the benchmark
 
@@ -207,11 +207,24 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo b
 
 The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
 
-The `bench` workflow runs it each week on every engine, beside [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same:
+The `bench` workflow runs it each week on PostgreSQL, and [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same. It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
 
-- It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
-- Its summary has a table of both editions on PostgreSQL and on SQLite.
-- Its `profile` jobs show the functions that take the CPU time and the allocations of the posts list and the bell's reload. The `profile-rust` and `profile-go` artifacts hold the whole profiles, for the Firefox Profiler (`.perf.gz`), heaptrack and `go tool pprof`.
+On Linux, `perf` and heaptrack show where one case spends its CPU time and its allocations. The first run seeds the database, and the others read it with the same `APP_KEY`. From `rust/`:
+
+```sh
+export DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_CASES='posts: list'
+export APP_KEY="base64:$(openssl rand -base64 32)" RUSTFLAGS='-C force-frame-pointers=yes'
+cargo bench -p halogen-demo --bench panel
+export BENCH_REUSE=1 BENCH_CASE_SECONDS=30 BENCH_SAMPLES=1000000
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="perf record -e cpu-clock:u -F 499 --call-graph fp -o $PWD/posts.data --" \
+    cargo bench -p halogen-demo --bench panel
+perf report -i posts.data
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/posts.heaptrack" \
+    cargo bench -p halogen-demo --features system-allocator --bench panel
+heaptrack_print -f posts.heaptrack.*
+```
 
 ## Coverage map
 
