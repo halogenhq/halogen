@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An event whose data isn't JSON, such as a proxy's page, fails the step after the events before it.",
+    "description": "An event whose data isn't JSON, such as a proxy's page, fails the step after the events before it, and the error doesn't show it, since an event may hold the conversation.",
     "provider": {
         "base_url": "https://api.groq.com/openai/v1",
         "api_key": "gsk-conformance-6d7e8f",
@@ -134,5 +134,9 @@
             "delta": "Four"
         }
     ],
-    "error": {}
+    "error": {
+        "hides": [
+            "Bad Gateway"
+        ]
+    }
 }

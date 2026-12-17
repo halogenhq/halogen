@@ -188,9 +188,10 @@ fn tokens(value: Option<&Value>) -> Option<u64> {
     value.and_then(Value::as_u64).filter(|count| *count > 0)
 }
 
-/// The JSON of an event's data, which a wire's stream always writes.
+/// The JSON of an event's data, which a wire's stream always writes. A failure doesn't name the data, which may hold
+/// the conversation, which no log keeps.
 fn json(data: &str) -> Result<Value, String> {
-    serde_json::from_str(data).map_err(|_| format!("an event isn't JSON: {data}"))
+    serde_json::from_str(data).map_err(|_| "an event isn't JSON".to_owned())
 }
 
 /// The arguments of a tool call, from the text that a stream wrote them in: its JSON, or the text itself
