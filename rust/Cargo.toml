@@ -12,10 +12,13 @@ categories = ["web-programming"]
 # What the crate publishes. `cargo package --list` shows it.
 include = ["/src", "/README.md", "/LICENSE"]
 
-# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
-# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+# The application enables the feature of each driver whose connection it sets with typed options, and `s3` for a disk on
+# S3, which Spatie's crate reads behind features of its own. A check of the crate alone and the API docs take SQLite's.
 [features]
-database-sqlite = ["laravel-rust/database-sqlite"]
+database-mysql = ["laravel-rust/database-mysql", "spatie-laravel-backup/database-mysql"]
+database-postgres = ["laravel-rust/database-postgres", "spatie-laravel-backup/database-postgres"]
+database-sqlite = ["laravel-rust/database-sqlite", "spatie-laravel-backup/database-sqlite"]
+s3 = ["laravel-rust/s3", "spatie-laravel-backup/s3"]
 
 [dependencies]
 halogen = { version = "0.4.1", default-features = false }
