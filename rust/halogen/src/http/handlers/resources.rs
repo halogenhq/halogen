@@ -345,16 +345,11 @@ fn records<U: PanelUser>(
     query: &TableQuery,
     row: Option<&str>,
 ) -> impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static {
-    let inputs = (
-        Arc::clone(resource),
-        user.cloned(),
-        query.clone(),
-        row.map(str::to_owned),
-    );
+    let read = (query.clone(), row.map(str::to_owned));
     memo::once(
-        resource.identity().list_path().into_owned(),
-        inputs,
-        |(resource, user, query, row)| async move {
+        (resource.identity().list_path().into_owned(), read.clone()),
+        (Arc::clone(resource), user.cloned(), read),
+        |(resource, user, (query, row))| async move {
             let narrowing = match row {
                 Some(key) => Narrowing::of_rows(vec![key], LazyStates::Deferred),
                 None => Narrowing::of_list(LazyStates::Deferred),

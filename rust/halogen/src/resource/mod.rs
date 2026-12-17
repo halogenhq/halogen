@@ -1120,7 +1120,7 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 
 /// A table's search, sort, group, filters, tab and page, read from a query string such as
 /// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.
