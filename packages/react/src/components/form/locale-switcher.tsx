@@ -1,5 +1,5 @@
 import { localeMarks, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
-import { addressInLocale, startingLocale } from '@halogenhq/core/form-locales';
+import { addressInLocale, startingLocale } from '@halogenhq/core/content-locales';
 import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
