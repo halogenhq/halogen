@@ -65,6 +65,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
+- A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
+- A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 
 ### Changed
 
