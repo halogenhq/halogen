@@ -2,7 +2,8 @@
 // neither hears the other's saves, as on a network that drops their realtime connections, through which a live form
 // would take a save in as it lands (`live-forms.spec.ts`). A save that another save overtook merges the other save's
 // changes to the fields it left alone without asking, and asks which value to keep where both changed a field. It
-// creates a staff member whose email is unique to the run.
+// creates a staff member whose email is unique to the run. The settings, a page with a version of its own, ask the same
+// and end as the seed left them.
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, logInThroughForm, test, toast } from './support';
@@ -97,4 +98,35 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     await saved(mine).waitFor();
     await mine.reload();
     await expect(name(mine), 'taking theirs saves their name').toHaveValue('Their Second Name');
+});
+
+test('two sessions saving the settings', async ({ browser, run }) => {
+    const mine = await session(browser);
+    const theirs = await session(browser);
+    const tagline = (page: Page) => page.getByLabel('Tagline', { exact: true });
+    const settings = '/admin/forge/website/settings';
+    await mine.goto(settings);
+    await theirs.goto(settings);
+    const seeded = await tagline(mine).inputValue();
+
+    await tagline(theirs).fill(`Theirs ${run}`);
+    await save(theirs);
+    await expect(toast(theirs, 'Saved.').first()).toBeVisible();
+    await tagline(mine).fill(`Mine ${run}`);
+    await save(mine);
+    const dialog = mine.getByRole('alertdialog');
+    await expect(dialog.getByText(`Theirs ${run}`), 'the dialog shows their value').toBeVisible();
+    await expect(dialog.getByText(`Mine ${run}`), 'the dialog shows mine').toBeVisible();
+    await theirs.reload();
+    await expect(tagline(theirs), 'the late save wrote nothing').toHaveValue(`Theirs ${run}`);
+
+    await dialog.getByRole('radio', { name: 'Keep mine' }).click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(toast(mine, 'Saved.').first(), 'the choice is saved on the current version').toBeVisible();
+    await mine.reload();
+    await expect(tagline(mine)).toHaveValue(`Mine ${run}`);
+
+    await tagline(mine).fill(seeded);
+    await save(mine);
+    await expect(toast(mine, 'Saved.').first()).toBeVisible();
 });

@@ -19,7 +19,7 @@ Run `halogen:install --activity-log`, which writes the migration and the model. 
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/1]{meta='title="src/models/activity_entry.rs"'}
 
-`ActivityEntry` maps to `activity_log`. Each entry names its panel and its event, and may carry a resource's slug, a record's key, a bulk run's batch and a tenant. The migration indexes the timelines, the actors and the batches.
+`ActivityEntry` maps to `activity_log`. Each entry names its panel and its event, and may carry the slug of a resource or a page, a record's key, a bulk run's batch and a tenant. The migration indexes the timelines, the actors and the batches.
 
 Deleting a user leaves its entries' actor null. The nullable JSON origin stays empty for the panel's own page writes, and the changes column holds a list of `FieldChange` values.
 
@@ -35,13 +35,15 @@ Panels at different paths may share the table, and each reads the entries of its
 
 A create and a delete each write an entry, and an update writes one only when its data changes. An action records its ID, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
 
+A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record. A `password` field's value is redacted.
+
 Inside a [write transaction](../concepts/writes.md), the entry rolls back with the record. Otherwise Halogen records it when it dispatches the event after the write.
 
 The log also keeps the logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor. An import's end gives the rows written and refused. A failed login has none and goes to the security log alone.
 
 The [origin](../reference/events.md#write-events) tells readers how the actor made the change: an [MCP](../integrations/mcp-server.md) entry reads “Olivia Martin via Claude”, and [API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) entries read “via the API” and “via the assistant”. Client tokens stay private.
 
-`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
+`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, exports, imports and timeline out, and `#[halogen::page(.., without_activity_log)]` a page's saves. Record the application's work outside the panel yourself.
 
 ## Authorize record history
 
@@ -54,6 +56,8 @@ Without that ability, the timeline follows View access. Each read applies the re
 ## Expose the Activity page
 
 The page's ability guards its navigation item and its route. A record's entries also need list access, the record's visibility and its scope, while anyone admitted to Activity reads the security entries that have no record.
+
+A page's entries show to the readers who may open the page, with the fields that it shows them, and under tenants in the tenant that the save ran under. What someone changed on their [profile](../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
 
 Filter by actor, resource, event or date, and search by a record's key. Pages hold 25 entries, or 50 or 100 by choice. Halogen checks the records in chunks without a total, so a deeper page reads the entries before it.
 

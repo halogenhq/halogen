@@ -80,6 +80,14 @@ Return an error from `Handle` and the transaction rolls back. An error with a cl
 
 Each successful run dispatches `halogen.ActionRan` inside the transaction, so a run that rolls back dispatches none. The event carries the panel, the resource, the record's key, the action, the acting user's ID and the changes to the form's fields.
 
+## Call a service outside the transaction [#call-a-service]
+
+A handler that calls a payment gateway, a mail server or another remote API shouldn't hold a transaction open. The order's row stays locked for the length of the call, the connection serves nobody else, and a rollback can't take the call back. Add `WithoutDatabaseTransactions` to the definition. The handler then runs without one, right after the same checks. Open a transaction with `db.Transaction` around the writes that belong together, after the service answered.
+
+On PostgreSQL the setting also keeps a query that fails on purpose, such as a probe, from failing every query after it. When the user needs no answer from the service, [queue the action](queued-actions.md) instead.
+
+The boot refuses the setting on an `Atomic` bulk action, and on an action that runs in no transaction, such as a resource's on no record.
+
 ## Serve several resources of one model
 
 An action names its model and its user, never a resource, so every resource of `models.Order` for `models.User` lists the same type:

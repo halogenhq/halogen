@@ -119,6 +119,7 @@ Page headers and resource triggers share these options. The server checks author
 | `RateLimitedNotificationFunc` | `func(wait time.Duration) Notification` | Explain how long to wait. |
 | `Downloads` | None | Return a file from a record action. |
 | `Atomic` | None | Use one transaction for bulk writes. |
+| `WithoutDatabaseTransactions` | None | Run outside the panel's transaction, as an action that [calls a service](write-an-action.md#call-a-service) does. |
 | `SuccessNotificationTitle`, `FailureNotificationTitle` | Words or a catalog label | Name the outcomes in the bulk report. |
 | `DeselectRecordsAfterCompletion` | None | Clear the selection when done. |
 | `AccessSelectedRecords` | `func(in *I) *[]K` | Fill a field with selected keys. |

@@ -265,6 +265,10 @@ Register listeners for [write events](../concepts/writes.md) in the crate's serv
 
 Read the request tenant with `halogen::tenancy::key`. Match the event's `resource` against the resource slug to follow a particular application resource.
 
+## Actions that call a service
+
+A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`without_database_transactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call. A query from a thread or a task of the plugin's own can't join it, and fails. Test the action on a panel with `database_transactions()`, as well as on one without.
+
 ## What the boot checks
 
 | Problem | What the report identifies |

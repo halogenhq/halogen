@@ -43,13 +43,15 @@ Panels at different paths may share the table, and each reads the entries of its
 
 A create and a delete each write an entry, and an update one only when its data changes. An action records its name, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns. A column that the model's JSON leaves out, such as a password's hash, is stored as `[redacted]`.
 
+A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record. A `Password` field's value is stored as `[redacted]`.
+
 The log writes each entry as Halogen dispatches the [write event](../reference/events.md#write-events). Inside a [write transaction](../concepts/writes.md#transaction-boundaries), the entry rolls back with the record. Without one, it follows the write.
 
 The log also keeps logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor, after the request commits. Their details are the IP address, the request's method and path, the file, or the number of rows, which an import's end splits into written and refused. A failed login has no actor and leaves no entry.
 
 The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An AI client's call to the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's to the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
 
-`WithoutActivityLog` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
+`WithoutActivityLog` leaves a resource's writes, exports, imports and timeline out, or a page's saves. Record the application's work outside the panel yourself.
 
 ## Authorize record history
 
@@ -62,6 +64,8 @@ Without that ability, the timeline follows View access. Each read applies the re
 ## Expose the Activity page
 
 The page's ability guards its route, `/admin/activity`, which answers `403` to anyone else. A record's entries also need the resource's `ViewAny`, the record's scope and its policy's `View`, or `Update` where the policy sets no `View`. Anyone admitted to Activity reads the security entries that have no record. Under tenants, a deleted record's entries show only in the tenant that wrote them.
+
+A page's entries show to the readers who may open the page, with the fields that it shows them, and under tenants in the tenant that the save ran under. What someone changed on their [profile](../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
 
 Filter by actor, resource, event or date, and search by a record's key. Pages hold 25 entries, or 50 or 100 by choice. Halogen checks the records in chunks of 100 without a total, so a deeper page reads the entries before it.
 
