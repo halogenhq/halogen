@@ -252,7 +252,8 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
         .assert_ok()
         .text();
     assert!(!dashboard.contains(&preload), "{dashboard}");
-    let prefetch = format!(r#"<link rel="prefetch" as="script" href="http://localhost/vendor/halogen-react/{list}""#);
+    let prefetch =
+        format!(r#"<link rel="prefetch" as="script" crossorigin href="http://localhost/vendor/halogen-react/{list}""#);
     assert!(dashboard.contains(&prefetch), "{dashboard}");
     assert!(!html.contains(&prefetch), "{html}");
     Ok(())

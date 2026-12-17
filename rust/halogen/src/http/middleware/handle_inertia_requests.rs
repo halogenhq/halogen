@@ -74,7 +74,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 Html::raw(if page.ssr() { "" } else { shell(&page.page().component) }),
             )
             .with_html("preloads", links(r#"rel="modulepreload""#, &preloads))
-            .with_html("prefetches", links(r#"rel="prefetch" as="script""#, &chunks.prefetches))
+            // A module's import is a CORS request, which reuses a prefetch only of the same mode.
+            .with_html(
+                "prefetches",
+                links(r#"rel="prefetch" as="script" crossorigin"#, &chunks.prefetches),
+            )
             .with_html("script", url("app.js"))
             .render()
     }
