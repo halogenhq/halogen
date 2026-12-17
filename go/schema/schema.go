@@ -1040,6 +1040,9 @@ type Infolist struct {
 	Columns Responsive[int] `json:"columns"`
 	// Components is the infolist's entries and layouts, in order.
 	Components []Component `json:"components"`
+	// Locales is the content locales of an infolist with translatable entries, which a switcher
+	// above it offers. The page's `?locale=` names the one that the entries show, or else `active`.
+	Locales *FormLocales `json:"locales,omitzero"`
 }
 
 // InputMode is a text input's `inputMode`.
@@ -1605,6 +1608,9 @@ type Table struct {
 	LazyLoaded *bool `json:"lazyLoaded,omitzero"`
 	// Live refreshes the records as they change.
 	Live *Live `json:"live,omitzero"`
+	// Locales is the content locales of a table with translatable columns, which a switcher above
+	// it offers. The query's `locale` names the one that the columns show.
+	Locales *FormLocales `json:"locales,omitzero"`
 	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select
 	// every matching record only when they are no more.
 	MaxSelectableRecords int64 `json:"maxSelectableRecords"`

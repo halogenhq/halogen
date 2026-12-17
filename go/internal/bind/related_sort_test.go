@@ -49,7 +49,7 @@ func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
 	table := storiesByWriter()
 	for _, d := range []db.Dialect{db.Postgres, db.MySQL, db.SQLite} {
 		terms := relatedTerms(d, *table.Groups[0].Related, ordering{nullable: true, text: true}, true)
-		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, nil)...)
+		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, "", nil)...)
 		var joins []orderJoin
 		for _, term := range terms {
 			if term.join == nil {

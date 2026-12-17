@@ -572,6 +572,8 @@ type bound struct {
 	// What a write of the column's cell checks.
 	editable  *bind.Editable
 	summaries []bind.Summary
+	// Whether the column shows a translatable column's value in the request's content locale.
+	translatable bool
 }
 
 // ValueColor returns the color of the cells whose value is value.

@@ -441,6 +441,10 @@ type Table struct {
 	// Images are the image columns that read their images' paths from a
 	// disk, whose URLs the list sends in their place.
 	Images []ImageColumn
+	// Translatable are the columns that show a translatable column's value
+	// in the request's content locale, which a sort orders by and a search
+	// looks in with the driver's fallback.
+	Translatable []string
 	// Exact are the searched columns whose search matches their exact text,
 	// telling case and accents apart: those that WithoutSearchFolding sets,
 	// and those that aren't text.
@@ -518,6 +522,19 @@ type LiveEvent struct {
 	Event broadcast.Event
 }
 
+// LocaleFilters returns the names of the filters whose options are the
+// panel's content locales.
+func (t *Table) LocaleFilters() []string {
+	var names []string
+	for _, filter := range t.Filters {
+		if filter.Locales {
+			names = append(names, filter.Name)
+		}
+	}
+
+	return names
+}
+
 // SearchIn makes the table's search look in the model's column for the
 // table's column named by, or for the table itself when by is "".
 func (t *Table) SearchIn(column, by string) {
@@ -536,7 +553,7 @@ func (t *Table) SearchIn(column, by string) {
 // index only over all the columns that it covers, and a match in the
 // withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Vector: t.SearchVector, Table: TableOf(t.Model)}
+	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Translatable: t.Translatable, Mode: t.SearchMode, Language: t.SearchLanguage, Vector: t.SearchVector, Table: TableOf(t.Model)}
 	searched.Key, _ = KeyColumn(t.Model)
 	if t.SearchMode == schema.SearchModeFullText {
 		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {

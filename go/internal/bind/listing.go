@@ -50,6 +50,8 @@ func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuer
 	if matching, err = Narrow(ctx, matching, table, query); err != nil {
 		return Listing{}, err
 	}
+	// Every table of a page shows the page's content locale.
+	query.Locale = ShownContentLocale(ctx)
 
 	return Listing{Capped: capped, loaded: q, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, filtered)}, nil
 }
@@ -87,7 +89,7 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 		}
 		sorted = append(sorted, level.Name)
 		descending = level.Descending
-		terms = append(terms, t.sortTerms(d, level, filtered)...)
+		terms = append(terms, t.sortTerms(d, level, query.Locale, filtered)...)
 	}
 	if !slices.Contains(sorted, key) {
 		terms = append(terms, orderTerm{column: key, descending: descending})

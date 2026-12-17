@@ -126,6 +126,9 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 		return shown, err
 	}
 	shown.infolist = &schema.Infolist{Columns: infolist.Schema.Columns, Components: components}
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(infolist.Translatable()) > 0 {
+		shown.infolist.Locales = &locales
+	}
 	for _, entry := range all {
 		if entry.Lazy != "" && !slices.Contains(shown.lazy, entry.Lazy) {
 			shown.lazy = append(shown.lazy, entry.Lazy)
@@ -324,7 +327,7 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 	}
 
-	return states, nil
+	return states, bind.TranslateRecord(ctx, states.Values, bind.TranslatableEntries(shown))
 }
 
 func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {

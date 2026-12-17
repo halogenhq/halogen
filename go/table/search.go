@@ -201,10 +201,12 @@ func searchModeName(mode schema.SearchMode) string {
 func (t *Table) searching(table *bind.Table, hidden []string) error {
 	for name, searched := range table.Individual {
 		for _, column := range searched.Columns {
-			if !slices.Contains(table.Text, column) || slices.Contains(table.Exact, column) {
+			isText := slices.Contains(table.Text, column) || slices.Contains(table.Translatable, column)
+			if !isText || slices.Contains(table.Exact, column) {
 				searched.Exact = append(searched.Exact, column)
 			}
 		}
+		searched.Translatable = table.Translatable
 		table.Individual[name] = searched
 	}
 	if t.searchMode != schema.SearchModeContains && t.searchMode != "" {

@@ -89,6 +89,9 @@ type TableQuery struct {
 	// Group is the group that keeps the records together, which orders them before the sort,
 	// `?group=stage` or `?group=-stage` for the groups from the highest value down.
 	Group *SortLevel `json:"group"`
+	// Locale is the content locale that the table's translatable columns show, `?locale=..`: one of
+	// the table's `locales`, or else their `active`. A table without translatable columns has none.
+	Locale string `json:"locale,omitzero"`
 	// Page is the page, `?page=..`.
 	Page *int64 `json:"page"`
 	// PerPage is the page size, `?per_page=..`.

@@ -26,10 +26,14 @@ func reloadKey(r *web.Request, list *bind.Table) string {
 	return values[len(values)-1]
 }
 
+// A table with translatable columns shows them in the page's content locale.
 func listQuery(r *web.Request, list *bind.Table) schema.TableQuery {
 	query := bind.ParseQuery(r.URL.RawQuery, list)
 	if reloadKey(r, list) != "" {
 		query.Cursor = nil
+	}
+	if len(list.Translatable) > 0 {
+		query.Locale = bind.ShownContentLocale(r)
 	}
 	return query
 }
