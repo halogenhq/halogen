@@ -23,7 +23,7 @@ import (
 
 func TestTheModalsValidateFillAndStepThroughTheirInput(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		orders := admin.Orders().RecordActions(action.NewRecordAction(modals.ChangeCustomer{}))
+		orders := ownActions(admin.Orders().RecordActions(action.NewRecordAction(modals.ChangeCustomer{})))
 		customers := admin.Customers().RecordActions(action.NewRecordAction(modals.TakePhoneOrder{Orders: orders}))
 		products := admin.Products().RecordActions(action.NewRecordAction(modals.Restock{}), action.NewRecordAction(modals.AddPhotos{}))
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).

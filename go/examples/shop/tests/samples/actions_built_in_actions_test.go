@@ -24,7 +24,7 @@ func TestTheBuiltInsCopyAndDeleteUnderThePolicies(t *testing.T) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
-			Resources(builtin.OrderActions(shop.Orders()), builtin.ProductActions(shop.Products()), shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
+			Resources(ownActions(builtin.OrderActions(shop.Orders())), builtin.ProductActions(shop.Products()), shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
