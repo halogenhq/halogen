@@ -321,6 +321,19 @@ impl<R: StoreResource> StoreParts<R> {
                 || !self.toolbar_actions.to_schema().is_empty(),
         };
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
+        if self.declaration.form.fields().next().is_none() {
+            for (page, has, opt_out) in [
+                ("a Create page", pages.create, "without_create_page"),
+                ("an Edit page", pages.edit, "without_edit_page"),
+            ] {
+                if has {
+                    problems.push(format!(
+                        "{name} has {page}, whose form has no field: give the resource `fn form`, or leave the page \
+                         out with `{opt_out}`"
+                    ));
+                }
+            }
+        }
         problems.extend(self.exposure_problems());
         problems.extend(self.page_problems());
         for field in self.declaration.form.fields() {
