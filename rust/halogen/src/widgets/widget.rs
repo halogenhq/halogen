@@ -834,7 +834,8 @@ async fn resolve<U: PanelUser, F>(
     {
         DataKind::Json(value) => Ok(value),
         DataKind::Table(defaults) => {
-            serde_json::to_value(table::page(&panel, &user, defaults, &query).await?).map_err(Into::into)
+            let resource = panel.resource_of(defaults.model()).ok_or_else(|| laravel::abort(404))?;
+            serde_json::to_value(table::page(&panel, &user, &**resource, defaults, &query).await?).map_err(Into::into)
         }
     }
 }

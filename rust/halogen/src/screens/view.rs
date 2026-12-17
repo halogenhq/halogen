@@ -35,10 +35,11 @@ pub(crate) fn view(
                     width,
                     ..ScreenPartView::default()
                 },
-                Some(Resolved::Data(..)) => ScreenPartView {
+                Some(Resolved::Data { list_url, .. }) => ScreenPartView {
                     r#type: kind,
                     data_url: Some(data_url(index)),
                     heading,
+                    list_url: list_url.clone(),
                     width,
                     ..ScreenPartView::default()
                 },
@@ -94,7 +95,11 @@ mod tests {
 
     fn figures() -> Resolved {
         let data = ScreenPartData::Stats(ScreenStatsData::default());
-        Resolved::Data(data, Vec::new())
+        Resolved::Data {
+            data,
+            figures: Vec::new(),
+            list_url: None,
+        }
     }
 
     #[test]
