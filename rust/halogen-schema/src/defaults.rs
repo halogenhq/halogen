@@ -11,6 +11,9 @@ use serde_json::Value;
 
 use crate::*;
 
+// A struct's name, and where its `Default` disagrees with what it reads.
+type Checked = (&'static str, fn() -> Option<String>);
+
 macro_rules! structs {
     ($($name:ty,)*) => {
         [$((stringify!($name), disagreement::<$name> as fn() -> Option<String>),)*]
@@ -92,7 +95,7 @@ fn with_default(directory: &Path, names: &mut BTreeSet<String>) {
     }
 }
 
-fn checked() -> Vec<(&'static str, fn() -> Option<String>)> {
+fn checked() -> Vec<Checked> {
     structs![
         AcceptedRun,
         Action,
