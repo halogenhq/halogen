@@ -1011,7 +1011,7 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 
 func (p *panel) pageProblems() []error {
 	var problems []error
-	taken := p.accountSlugs()
+	taken := p.ownSlugs()
 	for _, resource := range p.resources {
 		taken = append(taken, resource.Labels().Slug)
 	}
@@ -1019,9 +1019,7 @@ func (p *panel) pageProblems() []error {
 		if err := page.boot(); err != nil {
 			problems = append(problems, err)
 		}
-		// The page that registers a tenant answers the panel's own path new.
-		own := page == p.tenantOptions.registration && page.path() == "new"
-		if !own && names.IsReserved(page.path()) || slices.Contains(taken, page.path()) {
+		if names.IsReserved(page.path()) || slices.Contains(taken, page.path()) {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.path()))
 		}
 		taken = append(taken, page.path())
