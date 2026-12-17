@@ -1,0 +1,11 @@
+error: a declaration generic over the host's user takes its user from its parameter `U`: remove `user`
+  --> tests/ui/generic_store_resource_that_names_its_user.rs:32:68
+   |
+32 | #[halogen::resource(store = NoteStore, policy = NotePolicy, user = support::User)]
+   |                                                                    ^^^^^^^^^^^^^
+
+error: `#[halogen::resource]` takes one generic parameter, the host's user, which its type takes: `impl<U: AnnouncementsUser> StoredNoteResource<U>`
+  --> tests/ui/generic_store_resource_that_names_its_user.rs:45:5
+   |
+45 | impl<U: NoteUser, S: RecordStore<U>> halogen::StoreHooks for StoredNoteResource<U, S> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

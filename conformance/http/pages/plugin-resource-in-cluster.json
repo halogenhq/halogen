@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list, its breadcrumb, whose URLs the contract leaves absolute or relative; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
+    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list, its breadcrumb in the editor's Vietnamese, whose URLs the contract leaves absolute or relative; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
     "persona": "editor",
     "steps": [
         {
@@ -11,7 +11,7 @@
                 "props": {
                     "resource": {
                         "slug": "website/redirects",
-                        "breadcrumbs": [{ "title": "Website", "url": "$any" }],
+                        "breadcrumbs": [{ "title": "Trang web", "url": "$any" }],
                         "$etc": true
                     },
                     "subNavigation": [

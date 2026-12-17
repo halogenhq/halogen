@@ -115,7 +115,7 @@ pub fn panel() -> Panel<User> {
         ])
         // Writers start a post from the sidebar, wherever they are.
         .navigation_item(
-            NavigationItem::new("New post")
+            NavigationItem::new(newsroom::Newsroom::NewPost)
                 .url_with(|_| PostResource::url(ResourcePage::Create))
                 .icon(Icon::FilePlus)
                 .group(Desk::Newsroom)
@@ -123,7 +123,7 @@ pub fn panel() -> Panel<User> {
                 .visible_for(PostPolicy::create),
         )
         .navigation_item(
-            NavigationItem::new("Analytics")
+            NavigationItem::new(newsroom::Newsroom::Analytics)
                 .url("https://analytics.google.com/")
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)

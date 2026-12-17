@@ -1,0 +1,12 @@
+      # The crate.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Check the crate's version
+        working-directory: rust
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::rust/Cargo.toml is at $version, and the tag is $TAG."
+            exit 1
+          fi
+      - run: cargo package --features laravel-rust/database-sqlite
+        working-directory: rust

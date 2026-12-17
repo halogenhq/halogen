@@ -278,7 +278,7 @@ func TestTheAudienceDashboardIsTheCommunityTeams(t *testing.T) {
 
 	page := moderator.Get("/admin/forge/audience").AssertOK().
 		AssertInertia("Halogen/Dashboard").
-		AssertProp("dashboard.title", "Audience").
+		AssertProp("dashboard.title", "Độc giả").
 		AssertProp("dashboard.url", "/admin/forge/audience").
 		AssertProp("dashboard.filtersInModal", true).
 		AssertPropMissing("dashboard.persistFilters").

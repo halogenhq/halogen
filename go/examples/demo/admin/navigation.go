@@ -11,19 +11,19 @@ import (
 	"demo/policies"
 )
 
-// The magazine's desks, which group the panel's sidebar.
-const (
-	deskNewsroom       = "Newsroom"
-	deskEvents         = "Events"
-	deskAudience       = "Audience"
-	deskAdministration = "Administration"
+// The magazine's desks, which group the panel's sidebar, each headed in the staff member's language.
+var (
+	deskNewsroom       = newsroomCatalog.Label("desks.newsroom")
+	deskEvents         = newsroomCatalog.Label("desks.events")
+	deskAudience       = newsroomCatalog.Label("desks.audience")
+	deskAdministration = newsroomCatalog.Label("desks.administration")
 )
 
 // Website is what keeps the magazine's website working, under one item of
 // the Administration desk and a sub-navigation, at /admin/{title}/website:
 // the publication's settings, and the Redirects plugin's redirects and
 // Check a link.
-var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
+var Website = halogen.NewCluster(newsroomCatalog.Label("desks.website")).NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
 // Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.
 func desks() []*navigation.Group {
@@ -37,13 +37,13 @@ func desks() []*navigation.Group {
 
 func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 	return []*navigation.Item{
-		navigation.NewItem("New post").
+		navigation.NewItem(newsroomCatalog.Label("desks.new_post")).
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return posts.CreateURL(ctx) }).
 			Icon(schema.IconFilePlus).
 			Group(deskNewsroom).
 			Sort(1).
 			VisibleFor(policies.CreatePost),
-		navigation.NewItem("Analytics").
+		navigation.NewItem(newsroomCatalog.Label("desks.analytics")).
 			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).

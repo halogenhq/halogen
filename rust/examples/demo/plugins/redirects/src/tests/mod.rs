@@ -9,6 +9,8 @@
 //! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
 //! They run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names.
 
+use std::collections::HashMap;
+
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -21,7 +23,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{PostLinks, Redirect, RedirectResource, RedirectStatus, Redirects, RedirectsConfig, RedirectsUser};
 
@@ -106,6 +108,11 @@ impl<U: RedirectsUser> PostLinks for PostResource<U> {
 
     async fn slugs() -> laravel::Result<Vec<String>> {
         Post::query().pluck(Post::slug).await
+    }
+
+    async fn titles(ids: Vec<i64>) -> laravel::Result<HashMap<i64, String>> {
+        let posts = Post::query().filter(Post::id.is_in(ids)).get().await?;
+        Ok(posts.into_iter().map(|post| (post.id, post.title)).collect())
     }
 }
 
@@ -285,6 +292,49 @@ async fn the_users_who_keep_the_links_manage_them_and_readers_read_them(app: App
         .await;
     app.assert_database_missing("redirects", json!({ "from_path": "/sponsors" }))
         .await;
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_list_names_the_post_that_kept_each_link(app: Application) -> laravel::Result<()> {
+    let post = create!(Post {
+        title: "Rust in 2026",
+        slug: "rust-in-2026"
+    })
+    .await?;
+    app.halogen::<FixtureUser>()
+        .update::<Posts>(post.id, FormData::new().set(Post::title, "Rust in 2027"))
+        .acting_as(&writer())
+        .await;
+    create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
+
+    let list = app
+        .halogen::<FixtureUser>()
+        .index::<RedirectResource<FixtureUser>>()
+        .acting_as(&viewer())
+        .await
+        .assert_halogen();
+    let rows = list
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let post_of = |link: &str| {
+        let row = rows.iter().find(|row| row["from_path"] == link);
+        row.expect("the link is in the list")["post"].clone()
+    };
+    assert_eq!(post_of("/posts/rust-in-2026"), "Rust in 2027");
+    assert_eq!(post_of("/rss"), Value::Null);
+    let columns = list
+        .prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let column = columns.last().expect("the list has columns");
+    assert_eq!(
+        (&column["name"], &column["placeholder"]),
+        (&json!("post"), &json!("Added by an editor"))
+    );
     Ok(())
 }
 

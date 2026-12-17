@@ -96,7 +96,7 @@ mod record;
 mod record_less;
 mod restore;
 mod result;
-mod run;
+pub(crate) mod run;
 #[cfg(test)]
 mod tests;
 pub(crate) mod trigger;

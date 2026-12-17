@@ -102,8 +102,8 @@ Read your copies again on each upgrade: a bundled template may follow an API cha
 | Component | Go declarations of fields, columns, entries, widgets and hooks, their schemas, and custom elements of each kind and of a page |
 | Panel and cluster | The panel, its boot test and a cluster |
 | Storage | Each store that `halogen:install` writes, and the migrations of the notifications, saved views, activity log, discussions, collaborative drafts and imported rows |
-| Plugin | An application's plugin and its conformance test; a plugin module's `go.mod`, library, tests, migrations, README, changelog, license, `.gitignore`, Dependabot configuration, Stylelint configuration, CI, compatibility and release workflows, `package.json` and custom-element cases |
-| Theme | A theme module's library, test, stylesheet, README, `.gitignore`, Dependabot configuration, Stylelint configuration, CI and `package.json` |
+| Plugin | An application's plugin and its conformance test; the files of a plugin's Go module, `plugin.module.*`; and in the `plugin/` directory, the asset modules of plugins and the files of a plugin's or a theme's repository outside its module |
+| Theme | The files of a theme's Go module, `theme.module.*` |
 | Renderer | Field, column, entry, custom page, the asset module's build and the theme |
 
 A [custom field, column or entry](custom-components.md) binds to a column, so its templates write a value beside the props. The Go constructor takes the field's pointer, whose type is the value's. `{{.Name}}Value` sits under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
@@ -112,12 +112,12 @@ A renderer provides six templates by name: `component.field`, `component.column`
 
 ### The asset module's build
 
-`extensions.vite.config` builds an asset module for the panel's renderer, and two generators write from it: `make:halogen-component` and `make:halogen-page --custom` for the application's module, written to `vite.halogen.config.ts`, and `make:halogen-plugin --module` for a plugin module's, without `--element`. A copy of yours keeps these placeholders:
+`extensions.vite.config` builds an asset module for the panel's renderer, and two generators write from it: `make:halogen-component` and `make:halogen-page --custom` for the application's module, written to `vite.halogen.config.ts`, and `make:halogen-plugin --module` for a plugin's, without `--element`. A copy of yours keeps these placeholders:
 
-| Placeholder | The application's module | A plugin module's |
+| Placeholder | The application's module | A plugin's module, from `ui/` |
 |---|---|---|
 | `{{ entry }}` | `resources/js/halogen-extensions.ts` | `src/<plugin>.ts` |
-| `{{ out_dir }}` | `public/build/halogen-extensions` | `../go/dist`, the directory that the Go module embeds |
+| `{{ out_dir }}` | `public/build/halogen-extensions` | `dist`, which the build copies into the Go module |
 | `{{ file_name }}` | `extensions.js` | `<plugin>.js` |
 | `{{ build_script }}`, `{{ watch_script }}` | `build:halogen`, `watch:halogen` | `build`, `watch` |
 | `{{ external }}` | The import map's specifiers, which the build leaves to the panel | The same |
@@ -149,7 +149,7 @@ A generator writes its files and prints the line that adds what they declare to 
 | `make:halogen-plugin` | `.Plugins(plugins.Reviews{})`, for a plugin of the application |
 | `make:halogen-panel` | The panel's `Panel()` entry in `Packages` in `bootstrap/app.go` |
 
-`make:halogen-plugin --module` adds nothing to the application. It writes the module under `packages/`, where it publishes from a repository of its own. It prints the `go get`, or the `go mod edit -replace` while you develop it, and the `.Plugins(..)` line that install it. [Package and publish a plugin](../plugins/publish.md) walks through the module.
+`make:halogen-plugin --module` adds nothing to the application. It writes a repository under `packages/`, with the Go module in `go/`. It prints the `go get`, or the `go mod edit -replace` while you develop it, and the `.Plugins(..)` line that install it. [Package and publish a plugin](../plugins/publish.md) walks through it.
 
 A custom component and a custom page also need the asset module that registers them in the browser, and its manifest, the list of what the module registers. The boot check reads it: a panel that renders a component that no loaded module lists fails to boot. `make:halogen-component` and `make:halogen-page --custom` register the component or page in the module, `resources/js/halogen-extensions.ts` for the panel's renderer or `public/halogen/elements.js` for custom elements, and print the manifest that lists it:
 

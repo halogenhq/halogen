@@ -2,6 +2,7 @@ package halogentest
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/url"
 	"slices"
 	"testing"
@@ -23,7 +24,22 @@ import (
 //
 //	halogentest.Import(moderator, "/admin/forge/subscribers", "sheet.csv", []byte("Email,First name\r\nann@example.com,Ann\r\n"), nil)
 func Import(browser *webtest.Client, resource, name string, file []byte, mapping map[string]string) *webtest.Response {
-	fields := url.Values{}
+	return upload(browser, resource, name, file, mapping, url.Values{})
+}
+
+// ImportWith starts an import as Import does, with options, the input of the
+// import's options that the dialog asks for, as SignUpOptions{Confirm: true}.
+func ImportWith(t testing.TB, browser *webtest.Client, resource, name string, file []byte, mapping map[string]string, options any) *webtest.Response {
+	t.Helper()
+	encoded, err := json.Marshal(options)
+	if err != nil {
+		t.Fatalf("halogentest: the import's options: %v", err)
+	}
+
+	return upload(browser, resource, name, file, mapping, url.Values{"options": {string(encoded)}})
+}
+
+func upload(browser *webtest.Client, resource, name string, file []byte, mapping map[string]string, fields url.Values) *webtest.Response {
 	for column, header := range mapping {
 		fields.Set("mapping["+column+"]", header)
 	}
@@ -98,11 +114,19 @@ func (o ImportOutcome) String() string {
 // reason, so that the test shows its cause.
 func ImportRow[U auth.Authenticatable](t testing.TB, ctx context.Context, panel, tenant, resource string, user *U, row [][2]string, mapping map[string]string) (ImportOutcome, error) {
 	t.Helper()
+
+	return ImportRowWith(t, ctx, panel, tenant, resource, user, row, mapping, nil)
+}
+
+// ImportRowWith writes one row as ImportRow does, with options, the input of
+// the import's options that the dialog asks for.
+func ImportRowWith[U auth.Authenticatable](t testing.TB, ctx context.Context, panel, tenant, resource string, user *U, row [][2]string, mapping map[string]string, options any) (ImportOutcome, error) {
+	t.Helper()
 	headers, cells := make([]string, len(row)), make([]string, len(row))
 	for i, cell := range row {
 		headers[i], cells[i] = cell[0], cell[1]
 	}
-	imported, reason, err := testhook.ImportRow(ctx, panel, tenant, resource, user, headers, cells, mapping)
+	imported, reason, err := testhook.ImportRow(ctx, panel, tenant, resource, user, headers, cells, mapping, options)
 	switch {
 	case err != nil:
 		return ImportOutcome{}, err

@@ -92,7 +92,7 @@ A plugin without settings has no `Install`. When the deployment leaves out a set
 
 A plugin installs what it brings to the application through the panel that lists it, with no package of its own in `laravel.Options.Packages`. As the application starts, the panel's `Register` checks the panel, then calls `Install` of each of its plugins. `Install` runs once for the plugin's ID, however many panels list it, with the value of the first panel that does:
 
-::include[../../../go/examples/shop/docs/plugins/reference/banner/plugin.go#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/go/plugin.go"'}
+::include[../../../go/examples/shop/docs/plugins/reference/banner/plugin.go#plugins/reference/5]{meta='title="go/plugin.go"'}
 
 The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`. Its `Packages` adds another package that the plugin builds on, once for the application. The application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents what the `Registrar` offers.
 

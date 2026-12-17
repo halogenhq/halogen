@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -28,7 +29,12 @@ type Importer struct {
 	// Fill is the values that a row writes to columns when it creates a
 	// record, by column.
 	Fill map[string]any
-	Disk string
+	// FillOptions is such values as they read the options that the user
+	// chose, which With gives them.
+	FillOptions map[string]func(options any) any
+	// Options are those that the dialog asks for, or nil.
+	Options *DialogOptions
+	Disk    string
 	// Read reads a file into its rows, the header's first, past the
 	// import's header offset and without its blank rows, or refuses it
 	// with an *ImportRefusal.
@@ -38,14 +44,35 @@ type Importer struct {
 	Line func(cells []string, protected []bool) string
 }
 
+// With returns the import that reads options, the input that its dialog
+// asked for.
+func (i *Importer) With(options any) *Importer {
+	with := *i
+	with.Columns = slices.Clone(i.Columns)
+	for at, column := range with.Columns {
+		if cast := column.CastOptions; cast != nil {
+			with.Columns[at].Cast = func(text string) string { return cast(text, options) }
+		}
+	}
+	with.Fill = maps.Clone(i.Fill)
+	for column, value := range i.FillOptions {
+		with.Fill[column] = value(options)
+	}
+
+	return &with
+}
+
 // ImportColumn is a column that an import writes.
 type ImportColumn struct {
-	Name        string
-	Label       i18n.Label
-	Required    bool
-	Guesses     []string
-	Example     *string
-	Cast        func(text string) string
+	Name     string
+	Label    i18n.Label
+	Required bool
+	Guesses  []string
+	Example  *string
+	Cast     func(text string) string
+	// CastOptions is Cast with the options that the user chose, which With
+	// gives it.
+	CastOptions func(text string, options any) string
 	Separator   *string
 	IgnoreBlank bool
 	Sensitive   bool

@@ -84,13 +84,14 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 		t.Errorf("Audience holds %v", got)
 	}
 
-	// A contributor files no post and reads no analytics.
+	// A contributor files no post and reads no analytics, at desks headed in
+	// their Vietnamese.
 	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts").AssertOK()
 	desks := sidebar(t, contributor)
-	if posts := desks["Newsroom"].Items[0]; len(posts.Children) > 0 {
+	if posts := desks["Tòa soạn"].Items[0]; len(posts.Children) > 0 {
 		t.Errorf("the contributor's posts hold %v", urls(posts.Children))
 	}
-	if got := urls(desks["Administration"].Items); slices.Contains(got, "https://analytics.google.com/") || slices.Contains(got, "http://example.com/admin/forge/activity") {
+	if got := urls(desks["Quản trị"].Items); len(got) == 0 || slices.Contains(got, "https://analytics.google.com/") || slices.Contains(got, "http://example.com/admin/forge/activity") {
 		t.Errorf("the contributor's Administration holds %v", got)
 	}
 }
@@ -181,7 +182,7 @@ func TestAMembersSidebarFollowsTheirRoleAndNotTheirOtherAttributes(t *testing.T)
 	editor := tests.As(t, client, models.RoleEditor)
 	version, keys = onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
 	anvil := sidebar(t, visit(editor, version, keys, "/admin/anvil/posts"))
-	if posts := anvil["Newsroom"].Items[0]; posts.URL != "/admin/anvil/posts" {
+	if posts := anvil["Tòa soạn"].Items[0]; posts.URL != "/admin/anvil/posts" {
 		t.Errorf("The Anvil's posts are %+v", posts)
 	}
 }

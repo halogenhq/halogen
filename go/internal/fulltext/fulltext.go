@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
@@ -26,8 +27,11 @@ var innodbStopwords = []string{
 	"www",
 }
 
-// InnoDB's default innodb_ft_min_token_size.
-const innodbMinWord = 3
+// InnoDB's default innodb_ft_min_token_size and innodb_ft_max_token_size.
+const (
+	innodbMinWord = 3
+	innodbMaxWord = 84
+)
 
 // Table returns the FTS5 table that holds the full-text index of the model
 // table table on SQLite.
@@ -43,24 +47,45 @@ func Postgres(terms []string) string {
 }
 
 // MySQL returns the search's terms as the boolean mode of MySQL and MariaDB
-// reads them: each a quoted phrase, required with + unless InnoDB's index
-// can't hold it, as a stop word or a word shorter than its default
-// innodb_ft_min_token_size, which a record then need not hold.
-func MySQL(terms []string) string {
-	phrases := make([]string, 0, len(terms))
+// reads them, each a quoted phrase that a record must hold, and the terms that
+// InnoDB's index holds no word of, which a record's text must contain instead,
+// since a required phrase without an indexed word matches nothing. A term of
+// stop words alone is left out beside other terms, as PostgreSQL leaves it out.
+func MySQL(terms []string) (query string, unindexed []string) {
+	var phrases, stopped []string
 	for _, term := range terms {
 		term = unquoted(term)
-		if term == "" {
-			continue
+		words := innodbWords(term)
+		switch {
+		case term == "":
+		case slices.ContainsFunc(words, isIndexed):
+			phrases = append(phrases, `+"`+term+`"`)
+		case len(words) > 0 && !slices.ContainsFunc(words, func(word string) bool { return !isStopword(word) }):
+			stopped = append(stopped, term)
+		default:
+			unindexed = append(unindexed, term)
 		}
-		phrase := `"` + term + `"`
-		if utf8.RuneCountInString(term) >= innodbMinWord && !slices.Contains(innodbStopwords, strings.ToLower(term)) {
-			phrase = "+" + phrase
-		}
-		phrases = append(phrases, phrase)
+	}
+	if len(phrases) == 0 && len(unindexed) == 0 {
+		unindexed = stopped
 	}
 
-	return strings.Join(phrases, " ")
+	return strings.Join(phrases, " "), unindexed
+}
+
+// InnoDB's parser ends a word at any character but a letter, a digit and an underscore, so 1.92 is two words.
+func innodbWords(term string) []string {
+	return strings.FieldsFunc(term, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) && r != '_' })
+}
+
+func isIndexed(word string) bool {
+	length := utf8.RuneCountInString(word)
+
+	return length >= innodbMinWord && length <= innodbMaxWord && !isStopword(word)
+}
+
+func isStopword(word string) bool {
+	return slices.Contains(innodbStopwords, strings.ToLower(word))
 }
 
 // Score returns the SQL of the score that a row of PostgreSQL, MySQL or

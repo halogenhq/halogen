@@ -2,10 +2,12 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"path"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -34,7 +36,7 @@ const importBatchChunks = 10
 // A batch's callback runs once and its error is only logged, so the run also reads the batch at this interval.
 const importBatchCheck = 10 * time.Minute
 
-// The hidden context value names the import, so that the pages of its user hear of its end.
+// The hidden context value holds the import, so that the listeners of its run's end have it.
 const importMarker = "halogen.import"
 
 // The run's attributes, by which "Try again" in the panel finds a failed run, checks that it is the user's, and
@@ -51,12 +53,6 @@ const importTurn = 5 * time.Second
 // The newest runs into a list among which one that goes on is looked for: one that was tried again may be older than
 // the runs since.
 const importListRuns = 1000
-
-type importStart struct {
-	Panel  string `json:"panel"`
-	Owner  string `json:"owner"`
-	Import string `json:"import"`
-}
 
 func importProgressKey(id string) string {
 	return "halogen.import-progress." + id
@@ -181,7 +177,7 @@ func startImport(req *web.Request, p *panel, run queuedImport, label string) err
 	for _, token := range run.tokens() {
 		start = start.ClaimToken(token)
 	}
-	marked := log.WithHidden(req, importMarker, importStart{Panel: run.Origin.Panel, Owner: run.Origin.Owner, Import: run.ID})
+	marked := log.WithHidden(req, importMarker, run)
 	started := workflow.Started{Outcome: workflow.StartedExisting}
 	err := run.inTurn(marked, func(ctx context.Context, going workflow.RunID) (err error) {
 		if going == "" {
@@ -256,6 +252,7 @@ func (im *queuedImport) run(run *workflow.Run, jobs panelJobs) error {
 }
 
 func (im *queuedImport) fail(ctx context.Context, jobs panelJobs) error {
+	im.tellEnd(ctx, ImportEndFailed)
 	user, err := jobs.user(ctx, im.Origin.Owner)
 	if err != nil {
 		return err
@@ -286,22 +283,122 @@ func (im *queuedImport) fail(ctx context.Context, jobs panelJobs) error {
 func (p *panel) importListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e workflow.RunCompleted) error {
-			p.importEnded(ctx, e.Workflow)
+			if im, ok := p.importOf(ctx, e.Workflow); ok {
+				p.announceRun(ctx, im.Origin.Owner, im.ID)
+			}
 			return nil
 		}),
 		laravel.Listen(func(ctx context.Context, e workflow.RunFailed) error {
-			p.importEnded(ctx, e.Workflow)
+			if im, ok := p.importOf(ctx, e.Workflow); ok {
+				p.announceRun(ctx, im.Origin.Owner, im.ID)
+			}
 			return nil
+		}),
+		laravel.Listen(func(ctx context.Context, e workflow.RunCancelled) error {
+			im, ok := p.importOf(ctx, e.Workflow)
+			if !ok {
+				return nil
+			}
+			// A batch in flight tells of the end and deletes the files itself, once its jobs have stopped.
+			inFlight, err := im.hasBatchInFlight(ctx, e.RunID)
+			if err != nil || inFlight {
+				return err
+			}
+			return im.cancelled(ctx)
 		}),
 	}
 }
 
-func (p *panel) importEnded(ctx context.Context, name string) {
-	started, ok := log.Hidden[importStart](ctx, importMarker)
-	if !ok || started.Panel != p.id || name != importWorkflowName(p.users.Type()) {
+func (p *panel) importOf(ctx context.Context, name string) (*queuedImport, bool) {
+	im, ok := log.Hidden[queuedImport](ctx, importMarker)
+
+	return &im, ok && im.Origin.Panel == p.id && name == importWorkflowName(p.users.Type())
+}
+
+// A chunk that has run left its result.
+func (im *queuedImport) hasBatchInFlight(ctx context.Context, id workflow.RunID) (bool, error) {
+	run, found, err := workflow.Find(ctx, id)
+	if err != nil || !found {
+		return false, err
+	}
+	queued := 0
+	for _, step := range run.Steps {
+		if strings.HasPrefix(step.Name, "dispatch batch ") {
+			queued++
+		}
+	}
+	disk := im.storage().Use(ctx)
+	for chunk := range min(im.Chunks, queued*importBatchChunks) {
+		if done, err := disk.Exists(ctx, im.resultFile(chunk)); err != nil || !done {
+			return err == nil, err
+		}
+	}
+
+	return false, nil
+}
+
+// A run cancelled as its batch finished comes here from the batch's callback and from the cancel.
+func (im *queuedImport) cancelled(ctx context.Context) error {
+	first, err := cache.Add(ctx, "halogen.import-cancelled."+im.ID, true, queuedRunLifetime)
+	if err != nil {
+		return err
+	}
+	if first {
+		im.tellEnd(ctx, ImportEndCancelled)
+	}
+
+	return im.forget(ctx)
+}
+
+// Its error is reported, so that the import's end goes on.
+func (im *queuedImport) tellEnd(ctx context.Context, end ImportEnd) {
+	p, err := registeredPanel(ctx, im.Origin.Panel)
+	if err != nil {
+		laravel.Report(ctx, err)
 		return
 	}
-	p.announceRun(ctx, started.Owner, started.Import)
+	written, refused, err := im.counts(ctx)
+	if err != nil {
+		laravel.Report(ctx, err)
+		return
+	}
+	dispatch(context.WithValue(ctx, panelKey{}, p), ImportEnded{Panel: p.path, Resource: im.Slug, Actor: im.Origin.Owner, End: end, Written: written, Refused: refused})
+}
+
+// A chunk that a cancelled or failed run left has no result.
+func (im *queuedImport) counts(ctx context.Context) (written, refused int, err error) {
+	rows, err := db.Table(importedRowsTable).Where("import_id", "=", im.ID).Count(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	disk := im.storage().Use(ctx)
+	for chunk := range im.Chunks {
+		done, err := disk.Exists(ctx, im.resultFile(chunk))
+		if err != nil {
+			return 0, 0, err
+		}
+		if !done {
+			continue
+		}
+		failures, err := im.failuresOf(ctx, chunk)
+		if err != nil {
+			return 0, 0, err
+		}
+		refused += len(failures)
+	}
+
+	return int(rows), refused, nil
+}
+
+func (im *queuedImport) failuresOf(ctx context.Context, chunk int) ([]importFailure, error) {
+	stored, err := im.storage().Use(ctx).Get(ctx, im.resultFile(chunk))
+	if err != nil {
+		return nil, err
+	}
+	var failures []importFailure
+	err = json.Unmarshal(stored, &failures)
+
+	return failures, err
 }
 
 func (im *queuedImport) dispatchBatch(ctx context.Context, jobs panelJobs, id workflow.RunID, n int, chunks [2]int) (queue.BatchID, error) {
@@ -424,11 +521,16 @@ func (j importBatchFinished) Finally(ctx context.Context) error {
 		return err
 	}
 	info, found, err := workflow.Find(ctx, j.Run)
-	if err != nil || found && info.Status != workflow.Cancelled {
+	switch {
+	case err != nil:
 		return err
+	case !found:
+		return j.Import.forget(ctx)
+	case info.Status == workflow.Cancelled:
+		return j.Import.cancelled(ctx)
 	}
 
-	return j.Import.forget(ctx)
+	return nil
 }
 
 // importRun is the run of an import, as its attributes find it.

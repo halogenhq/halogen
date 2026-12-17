@@ -92,16 +92,20 @@ laravel make:halogen-theme Soft --module --vendor acme --repository https://gith
 
 The vendor gives the theme and its asset namespace the name `acme-halogen-soft-theme`. Without `--vendor`, the directory is `halogen-soft-theme` and the ID `soft-theme`. The Go module is the repository's `go/` directory, and its package is `softtheme`.
 
-| File | Contents |
+The theme is a repository with [a plugin's layout](../plugins/publish.md#lay-out-the-crate), and the paths on this page start at its root.
+
+| Path | Contents |
 |---|---|
-| `go/go.mod` | The module's path, with the Halogen release it requires |
+| `ui/src/theme.css` | The stylesheet, a starting override of `--radius` |
+| `ui/package.json`, `ui/README.md` | The npm package of the same stylesheet, at the module's version |
+| `go/go.mod` | The module's path, with the version of Halogen that it requires |
 | `go/theme.go` | `New`, which returns the theme with its embedded files |
-| `go/dist/theme.css` | The stylesheet, a starting override of `--radius` |
+| `go/dist/` | A copy of `ui/src/`, which the module embeds |
 | `go/theme_test.go` | The conformance check, and a test that a panel serves and links the theme |
+| `go/README.md` | The install section and the compatibility table |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the changelog and the MIT license |
 | `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
-| `package.json` | The npm package of the same stylesheet |
-| `README.md`, `CHANGELOG.md`, `LICENSE` | The install section, the compatibility table, the changelog and the MIT licence |
-| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml` | The checks of each pull request, the module's release on a version's tag, and weekly updates |
+| `.github/` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
 
 Run `go mod tidy` in `go/` to resolve the module's dependencies. The command prints the `go mod edit -replace` line for the application where you try the theme.
 
@@ -125,7 +129,7 @@ Change the contract's version when you have moved the stylesheet to the next ver
 
 Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row height on its density. The media query leaves touch screens their taller rows.
 
-```css {title="go/dist/theme.css"}
+```css {title="ui/src/theme.css"}
 :root {
     --radius: 0.75rem;
 }
@@ -141,7 +145,14 @@ Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row 
 }
 ```
 
-Put a font or an image in `go/dist/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
+Put a font or an image in `ui/src/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
+
+Copy the files into the module after each change, and commit both. CI fails when they differ.
+
+```shell
+cd ui
+npm run build
+```
 
 :::note[Coming from Filament]
 Filament applications compile a theme with Vite and select it with `viteTheme`. A Halogen theme module contains the finished stylesheet and fonts, which the panel serves.
@@ -166,30 +177,30 @@ The contrast check resolves the tokens, with the theme's `Colors`, in light and 
 
 ### Lint the colors
 
-The generated `styles` job runs [stylelint](https://stylelint.io) on `go/dist`. It refuses a literal color anywhere but in a custom property's value, since a literal ignores the dark appearance and the panel's brand colors. Run it before you push, at the repository's root.
+The `styles` job of the generated `ui.yml` runs [stylelint](https://stylelint.io) on `ui/src`. It refuses a literal color anywhere but in a custom property's value, since a literal ignores the dark appearance and the panel's brand colors. Run it before you push, at the repository's root.
 
 ```shell
-npx stylelint@18.2.0 'go/dist/**/*.css'
+npx stylelint@18.2.0 'ui/src/**/*.css'
 ```
 
 [Keep literal colors in tokens](../../shared/themes.md#keep-literal-colors-in-tokens) shows what to write instead.
 
 ## Publish the module and its npm package [#publish-the-crate-and-its-npm-package]
 
-Keep the theme in the repository whose `go/` directory the module path names. The generated CI formats, vets, lints and tests the module, checks its dependencies for vulnerabilities, lints the stylesheet, and checks that the npm package carries `go/dist/theme.css`.
+Keep the theme in the repository whose `go/` directory the module path names. The generated CI formats, vets, lints and tests the module, checks its dependencies for vulnerabilities, lints the stylesheet, and checks that the npm package carries it.
 
-A Go module's release is a tag with the directory's prefix.
+Publish the first version of the npm package by hand, then configure `release.yml` as its trusted publisher on npm. Tag every version, the first one included.
 
 ```shell
-git tag go/v0.1.0
-git push origin go/v0.1.0
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-The generated `release.yml` then asks the Go module proxy for the version, which lists it on pkg.go.dev. It needs no token.
+The release stops unless `CHANGELOG.md` has a section of the version and `ui/package.json` is at it. Then it tags the module `go/v0.1.0` on the same commit and asks the Go module proxy for it, which lists it on pkg.go.dev. It publishes the npm package when npm doesn't have the version.
 
-The npm package is for applications that [compile their own stylesheet](../../shared/themes.md#add-a-preset-to-the-build). It exports the module's CSS as `acme-halogen-soft-theme/theme.css`. Publish it with `npm publish`, with the `version` of `package.json` at the tag's version.
+The npm package is for applications that [compile their own stylesheet](../../shared/themes.md#add-a-preset-to-the-build). It exports the theme's CSS as `acme-halogen-soft-theme/theme.css`.
 
-A move to the next version of the theme contract is a breaking release of the theme. Name the Halogen minors that each release runs on in the README's compatibility table.
+A move to the next version of the theme contract is a breaking release of the theme. Name the version of Halogen that each release was tested on in the compatibility table of the module's README.
 
 ## See also
 

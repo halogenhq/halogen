@@ -1,4 +1,12 @@
 {
+    "desks.newsroom": "Tòa soạn",
+    "desks.events": "Sự kiện",
+    "desks.audience": "Độc giả",
+    "desks.administration": "Quản trị",
+    "desks.website": "Trang web",
+    "desks.overview": "Tổng quan",
+    "desks.new_post": "Bài viết mới",
+    "desks.analytics": "Phân tích",
     "dashboard.days": "Ngày",
     "search.author": "Tác giả",
     "search.category": "Chuyên mục",

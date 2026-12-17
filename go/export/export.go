@@ -17,8 +17,10 @@ import (
 	"reflect"
 	"time"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/rows"
 )
 
@@ -48,6 +50,7 @@ type Exporter struct {
 	queued     bool
 	unselected bool
 	disk       string
+	options    func() (*bind.DialogOptions, error)
 }
 
 // New returns an export of the columns that the table shows the user and
@@ -103,6 +106,26 @@ func (e *Exporter) FileDisk(disk string) *Exporter {
 	return e
 }
 
+// Options asks the user for options in the export's dialog, under the columns
+// and the kinds of file: build returns their fields over in, a probe of the
+// input I, as an action's modal takes them. A column's StateOptionsFunc and
+// FormatOptionsFunc read what the user chose:
+//
+//	export.New(
+//		export.NewColumn(&p.Email).StateOptionsFunc(func(reader *models.Subscriber, options ReportOptions) any {
+//			return reader.Address(options.Masked)
+//		}),
+//	).Options(func(in *ReportOptions) []form.Component {
+//		return []form.Component{form.NewToggle(&in.Masked).Label("Mask the addresses")}
+//	})
+//
+// The fields upload no file.
+func (e *Exporter) Options[I any](build func(in *I) []form.Component) *Exporter {
+	e.options = func() (*bind.DialogOptions, error) { return dialogoptions.Bind("export", "Export", build) }
+
+	return e
+}
+
 // BindExport resolves the export's columns over probe, a probe of the
 // resource's model.
 func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
@@ -128,12 +151,23 @@ func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
 		}
 		ids[format.ID()] = true
 	}
+	if e.options != nil {
+		var err error
+		if bound.Options, err = e.options(); err != nil {
+			problems = append(problems, err)
+		}
+	}
 	names := map[string]bool{}
 	for _, column := range e.columns {
 		own, err := column.bind(probe, &bound)
 		if err != nil {
 			problems = append(problems, err)
 			continue
+		}
+		for _, input := range []reflect.Type{column.stateInput, column.formatInput} {
+			if input != nil && (bound.Options != nil || e.options == nil) {
+				problems = append(problems, bound.Options.Problem("the export's "+own.Name+" column", input))
+			}
 		}
 		if names[own.Name] {
 			problems = append(problems, fmt.Errorf("the export has two %s columns: keep one", own.Name))
@@ -158,13 +192,18 @@ const (
 // Column is a column of an export's file: one that the table doesn't show,
 // or one of the table's that the file writes otherwise.
 type Column struct {
-	ptr         any
-	kind        columnKind
-	related     string
-	label       i18n.Label
-	model       reflect.Type
-	state       func(record any) any
-	format      func(value any) string
+	ptr     any
+	kind    columnKind
+	related string
+	label   i18n.Label
+	model   reflect.Type
+	state   func(record any) any
+	format  func(value any) string
+	// The types of the options that the two below read.
+	stateInput, formatInput reflect.Type
+	stateOptions            func(record, options any) any
+	formatOptions           func(value, options any) string
+
 	prefix      string
 	suffix      string
 	limit       int
@@ -222,6 +261,18 @@ func (c *Column) Label[T i18n.Words](label T) *Column {
 func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
 	c.model = reflect.TypeFor[M]()
 	c.state = func(record any) any { return state(rows.As[M](record)) }
+	c.stateInput, c.stateOptions = nil, nil
+
+	return c
+}
+
+// StateOptionsFunc writes what state returns for each record, as StateFunc
+// does, with the options that the user chose in the export's dialog, which
+// its Options ask for.
+func (c *Column) StateOptionsFunc[M, I any](state func(record *M, options I) any) *Column {
+	c.model, c.stateInput = reflect.TypeFor[M](), reflect.TypeFor[I]()
+	c.stateOptions = func(record, options any) any { return state(rows.As[M](record), options.(I)) }
+	c.state = nil
 
 	return c
 }
@@ -230,6 +281,18 @@ func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
 // from its JSON, in place of the text that the table shows.
 func (c *Column) FormatFunc(format func(value any) string) *Column {
 	c.format = format
+	c.formatInput, c.formatOptions = nil, nil
+
+	return c
+}
+
+// FormatOptionsFunc writes what format returns for each record's value, as
+// FormatFunc does, with the options that the user chose in the export's
+// dialog, which its Options ask for.
+func (c *Column) FormatOptionsFunc[I any](format func(value any, options I) string) *Column {
+	c.formatInput = reflect.TypeFor[I]()
+	c.formatOptions = func(value, options any) string { return format(value, options.(I)) }
+	c.format = nil
 
 	return c
 }
@@ -274,14 +337,16 @@ func (c *Column) WithoutFormulaInjectionProtection() *Column {
 
 func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportColumn, error) {
 	column := bind.ExportColumn{
-		Label:       c.label,
-		Unprotected: c.unprotected,
-		State:       c.state,
-		Format:      c.format,
-		Prefix:      c.prefix,
-		Suffix:      c.suffix,
-		Limit:       c.limit,
-		Separator:   c.separator,
+		Label:         c.label,
+		Unprotected:   c.unprotected,
+		State:         c.state,
+		Format:        c.format,
+		StateOptions:  c.stateOptions,
+		FormatOptions: c.formatOptions,
+		Prefix:        c.prefix,
+		Suffix:        c.suffix,
+		Limit:         c.limit,
+		Separator:     c.separator,
 	}
 	if c.model != nil && c.model != probe.Type() {
 		return column, fmt.Errorf("an export column's StateFunc reads a *%s, but the export writes %s: write it over *%s", c.model.Name(), probe.Model(), probe.Model())

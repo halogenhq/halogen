@@ -9,8 +9,8 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// A path tells case and accents apart, so the links are searched and sorted as written. A kept link shows its post's key,
-// since a column can't read the title of another resource's record.
+// A path tells case and accents apart, so the links are searched and sorted as written. The plugin adds the column of the
+// post that kept the link, whose title the application reads.
 func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 	labels := make([]schema.ValueLabel, len(statuses))
 	for i, status := range statuses {
@@ -64,7 +64,6 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 					Copyable(),
 				table.NewTextColumn(&r.ToPath).Label("Leads to").Searchable().WithoutSearchFolding(),
 				table.NewTextColumn(&r.Status).Badge().Labels(labels...).Colors(table.ValueColor(StatusFound, schema.ColorWarning)),
-				table.NewTextColumn(&r.PostID).Label("Post").Placeholder("Added by an editor"),
 				table.NewTextColumn(&r.CreatedAt).Label("Kept").Since().Sortable(),
 			).DefaultSort(&r.CreatedAt, table.SortDirectionDesc)
 		})

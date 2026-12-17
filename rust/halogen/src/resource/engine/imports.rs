@@ -12,7 +12,7 @@ use crate::import::{IMPORTED_ROWS_TABLE, ImportedRow, Importer, RECORD_LOCK_SECO
 use crate::resource::BoxFuture;
 
 /// Writes a row of an import, `input`, through `importer`: it updates the record that the row's
-/// resolving column finds, or else creates one unless the import updates alone. False for a row that
+/// resolving column finds, or else creates one, with `fills` too, unless the import updates alone. False for a row that
 /// wrote nothing. A row of a queued import, `imported`, is recorded with its write, so that a chunk
 /// that runs again skips it.
 pub fn import_row<'a>(
@@ -20,7 +20,7 @@ pub fn import_row<'a>(
     writer: Box<dyn Writer + 'a>,
     importer: &'a Importer,
     update_only: bool,
-    input: Map<String, Value>,
+    (input, fills): (Map<String, Value>, Map<String, Value>),
     imported: Option<ImportedRow<'a>>,
 ) -> BoxFuture<'a, bool> {
     Box::pin(async move {
@@ -69,6 +69,7 @@ pub fn import_row<'a>(
                 None if update_only => return Ok(false),
                 None => {
                     importer.fill(&mut input);
+                    input.extend(fills);
                     let names = importer.names();
                     store_record(engine, writer, form, input, Some(&names), false).await?;
                 }
