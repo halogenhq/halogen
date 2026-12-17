@@ -183,7 +183,7 @@ Both clients read orders without their notes, and only the [MCP client](../integ
 
 The macro generates [typed links](linking.md): `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. A configured resource adds `with_configuration`, `configured_url` and `configured_url_in::<P>`. An application's own queries start from `scoped_query`.
 
-`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource's [`StoreHooks`](record-stores.md) take a form, a table, an infolist, rules and actions, and the boot check makes sure its store offers every operation its pages expose.
+`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource's [`StoreHooks`](record-stores.md#register-the-resource) have the hooks above that read no model's table, and the boot check makes sure its store offers every operation its pages expose.
 
 ## Compile errors
 
