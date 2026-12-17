@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
@@ -77,6 +78,24 @@ func TestASpentBudgetRefusesTheNextMessageUntilTomorrow(t *testing.T) {
 	}
 }
 
+func TestAStoppedAnswerStillCountsAgainstTheBudget(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client)
+	provider.Script(halogentest.TextReply("Still thinking.").Usage(600_000, 400_000).Held())
+	t.Cleanup(provider.Release)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- staff.Send("Read every post") }()
+	id := runningConversation(t, client, editor)
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
+	<-answered
+
+	if over := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
+		t.Errorf("a message past the budget that a stopped answer spent answered %d, not 429", over.HTTPStatus)
+	}
+}
+
 func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
@@ -92,6 +111,20 @@ func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 }
 
 // A run that waits for its provider learns of a stop from its row each second, not from the provider's next word.
+// runningConversation is the ID of user's conversation once its answer runs.
+func runningConversation(t *testing.T, client *laraveltest.Client, user *models.User) string {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		listed := tests.AsUser(client, user).GetJSON(forgeAssistant + "/assistant/conversations").AssertOK().JSON[schema.ConversationPage]()
+		if len(listed.Data) > 0 && listed.Data[0].Status == schema.MessageStatusRunning {
+			return listed.Data[0].ID
+		}
+	}
+	t.Fatal("the run never started")
+
+	return ""
+}
+
 func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
@@ -99,17 +132,7 @@ func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
 	t.Cleanup(provider.Release)
 	answered := make(chan *halogentest.AssistantAnswer, 1)
 	go func() { answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Think it over") }()
-
-	var conversation string
-	for deadline := time.Now().Add(10 * time.Second); conversation == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		listed := tests.AsUser(client, editor).GetJSON(forgeAssistant + "/assistant/conversations").AssertOK().JSON[schema.ConversationPage]()
-		if len(listed.Data) > 0 && listed.Data[0].Status == schema.MessageStatusRunning {
-			conversation = listed.Data[0].ID
-		}
-	}
-	if conversation == "" {
-		t.Fatal("the run never started")
-	}
+	conversation := runningConversation(t, client, editor)
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(conversation).Stop().AssertNoContent()
 
 	select {

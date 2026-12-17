@@ -64,8 +64,9 @@ func (r Reply) Usage(input, output int64) Reply {
 	return r
 }
 
-// Held is the reply kept open after its words until the fake's Release, as
-// a slow model does, so that a test stops the run or follows it meanwhile.
+// Held is the reply kept open after its words and its usage until the fake's
+// Release, as a slow model does, so that a test stops the run or follows it
+// meanwhile.
 func (r Reply) Held() Reply {
 	r.held = true
 
@@ -169,6 +170,9 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 			return
 		}
 		if reply.held {
+			if reply.usage != (assistant.Usage{}) && !yield(reply.usage, nil) {
+				return
+			}
 			select {
 			case <-f.released:
 			case <-ctx.Done():
