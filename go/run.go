@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
@@ -61,10 +62,45 @@ func (pg *resourcePages) prepare(ctx context.Context, run actionRun) (actionRun,
 	return run, err
 }
 
-// runAlone runs an action that takes no record, whose files it stores for target, in the panel's transaction when
-// transacts.
-func (pg *resourcePages) runAlone(r *web.Request, run actionRun, target files.Target, transacts bool) (*bind.Result, error) {
-	input, stored, err := storeActionFiles(r, run, target)
+// A runPlace is what offers an action that takes no record.
+type runPlace struct {
+	// What its runs count under.
+	scope string
+	// What its modal's files are for.
+	target files.Target
+	// Whether the panel's transaction holds its run.
+	transacts bool
+	ran       func(panel, action, actor string) writeEvent
+}
+
+func onResource(slug, action string) runPlace {
+	return runPlace{
+		scope: slug + "|" + action, target: files.ResourceActionTarget(slug, action),
+		ran: func(panel, action, actor string) writeEvent {
+			return ResourceActionRan{Panel: panel, Resource: slug, Action: action, Actor: actor}
+		},
+	}
+}
+
+// The browser names an action of a modal's footer after its parent, as publish.preview, which its uploads are for.
+func onPage(path string, action *bind.Action, sent string) runPlace {
+	return runPlace{
+		scope: path + "|" + action.Schema.Name, target: files.PageActionTarget(path, sent), transacts: true,
+		ran: func(panel, action, actor string) writeEvent {
+			return PageActionRan{Panel: panel, Page: path, Action: action, Actor: actor}
+		},
+	}
+}
+
+func onPanel(scope string) runPlace {
+	return runPlace{scope: scope, transacts: true, ran: func(panel, action, actor string) writeEvent {
+		return PanelActionRan{Panel: panel, Action: action, Actor: actor}
+	}}
+}
+
+// runAlone runs an action that takes no record at place.
+func (pg *resourcePages) runAlone(r *web.Request, run actionRun, place runPlace) (*bind.Result, error) {
+	input, stored, err := storeActionFiles(r, run, place.target)
 	if err != nil {
 		return nil, err
 	}
@@ -73,10 +109,12 @@ func (pg *resourcePages) runAlone(r *web.Request, run actionRun, target files.Ta
 		// The action may write the stored files before it fails.
 		stored.Hold(r)
 		var err error
-		result, err = run.action.Handle(r, nil, input)
-		return err
+		if result, err = run.action.Handle(r, nil, input); err != nil {
+			return err
+		}
+		return dispatchWrite(r, place.ran(panelOf(r), run.action.Schema.Name, auth.ID(r)))
 	}
-	if transacts {
+	if place.transacts {
 		err = pg.runTransaction(r, run.action, false, handle)
 	} else {
 		err = handle(r)
@@ -86,15 +124,15 @@ func (pg *resourcePages) runAlone(r *web.Request, run actionRun, target files.Ta
 	return result, err
 }
 
-// answerAlone answers the request for a run of an action that takes no record, which counts under scope.
-func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, scope string, target files.Target, transacts bool) *web.Response {
+// answerAlone answers the request for a run of an action that takes no record at place.
+func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place runPlace) *web.Response {
 	if err := pg.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
 	if answer := pg.asked(r, action); answer != nil {
 		return answer
 	}
-	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
+	if err := pg.throttle(r, action.RateLimit, place.scope); err != nil {
 		return web.Fail(err)
 	}
 	run, err := sentRun(r, action)
@@ -104,7 +142,7 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, scope 
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := pg.runAlone(r, run, target, transacts)
+	result, err := pg.runAlone(r, run, place)
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}

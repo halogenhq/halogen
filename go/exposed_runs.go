@@ -18,7 +18,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -413,7 +412,7 @@ func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind
 		return readyRun{}, err
 	}
 
-	return pg.readyAlone(r, asked, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), false), nil
+	return pg.readyAlone(r, asked, onResource(pg.resource.Labels().Slug, action.Schema.Name)), nil
 }
 
 // prepareProgram validates input, what a program sends for the action's modal.
@@ -427,9 +426,9 @@ func (pg *resourcePages) prepareProgram(ctx context.Context, action *bind.Action
 	return run, under("input", err)
 }
 
-func (pg *resourcePages) readyAlone(r *web.Request, run actionRun, target files.Target, transacts bool) readyRun {
+func (pg *resourcePages) readyAlone(r *web.Request, run actionRun, place runPlace) readyRun {
 	return readyRun{run: func() (ranAction, error) {
-		result, err := pg.runAlone(r, run, target, transacts)
+		result, err := pg.runAlone(r, run, place)
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
@@ -651,12 +650,12 @@ func (o panelRun) ready(r *web.Request, input jsontext.Value, asks bool) (readyR
 	if err := pages.offers(r, o.action, nil); err != nil {
 		return readyRun{}, err
 	}
-	scope, uploads := "panel|"+name, files.Target("")
+	place := onPanel("panel|" + name)
 	if o.page != nil {
-		scope, uploads = o.page.path()+"|"+name, files.PageActionTarget(o.page.path(), name)
+		place = onPage(o.page.path(), o.action, name)
 	}
 	if !asks {
-		if err := pages.throttle(r, o.action.RateLimit, scope); err != nil {
+		if err := pages.throttle(r, o.action.RateLimit, place.scope); err != nil {
 			return readyRun{}, err
 		}
 	}
@@ -665,5 +664,5 @@ func (o panelRun) ready(r *web.Request, input jsontext.Value, asks bool) (readyR
 		return readyRun{}, err
 	}
 
-	return pages.readyAlone(r, run, uploads, true), nil
+	return pages.readyAlone(r, run, place), nil
 }

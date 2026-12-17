@@ -11,8 +11,10 @@ use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
 use crate::schema::props::{
-    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, NewAccessTokenOptions,
+    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, AiTenantOption,
+    NewAccessTokenOptions,
 };
+use crate::tenancy::Membership;
 use crate::{PanelUser, Resource};
 
 pub(crate) const TOKENS: &str = "/access-tokens";
@@ -30,6 +32,7 @@ pub(crate) enum Refusal {
     NoScope,
     Scope,
     Resource,
+    Tenant,
     Lifetime,
 }
 
@@ -42,21 +45,28 @@ pub(crate) enum Place<'a> {
 pub(crate) struct Offer {
     scopes: BTreeSet<Scope>,
     resources: Vec<AiResourceOption>,
+    // The user's, or none in a panel without tenants.
+    tenants: Option<Vec<Membership>>,
     lifetimes: Vec<u16>,
 }
 
 impl Offer {
     // A token opens nothing by itself: each call still runs under its interface's access and the user's policies.
     pub(crate) async fn of<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
-        Self::reaching(panel, user, panel.ai.api.is_some()).await
+        Self::reaching(panel, user, panel.ai.api.is_some(), memberships(panel, user).await?).await
     }
 
     // A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
     pub(crate) async fn of_client<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
-        Self::reaching(panel, user, false).await
+        Self::reaching(panel, user, false, memberships(panel, user).await?).await
     }
 
-    async fn reaching<U: PanelUser>(panel: &AnyPanel<U>, user: &U, with_api: bool) -> laravel::Result<Self> {
+    async fn reaching<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        user: &U,
+        with_api: bool,
+        tenants: Option<Vec<Membership>>,
+    ) -> laravel::Result<Self> {
         let mut scopes = BTreeSet::new();
         let mut resources = Vec::new();
         for resource in panel
@@ -101,12 +111,13 @@ impl Offer {
         Ok(Self {
             scopes,
             resources,
+            tenants,
             lifetimes: lifetimes(&laravel::now(), panel.mcp_settings().max_token_lifetime)?,
         })
     }
 
     // A forged request may name what the offer doesn't.
-    pub(crate) fn grant(&self, scopes: &[String], resources: &[String]) -> Result<Grant, Refusal> {
+    pub(crate) fn grant(&self, scopes: &[String], resources: &[String], tenants: &[String]) -> Result<Grant, Refusal> {
         if scopes.is_empty() {
             return Err(Refusal::NoScope);
         }
@@ -114,7 +125,14 @@ impl Offer {
         if !scopes.iter().all(offered) {
             return Err(Refusal::Scope);
         }
-        let grant = Grant::new(scopes.iter().filter_map(|scope| scope.parse::<Scope>().ok()));
+        let mut grant = Grant::new(scopes.iter().filter_map(|scope| scope.parse::<Scope>().ok()));
+        if !tenants.is_empty() {
+            let ids = self.tenant_ids(tenants);
+            if ids.len() != tenants.iter().collect::<BTreeSet<_>>().len() {
+                return Err(Refusal::Tenant);
+            }
+            grant = grant.within_tenants(ids);
+        }
         if resources.is_empty() {
             return Ok(grant);
         }
@@ -135,6 +153,29 @@ impl Offer {
         &self.resources
     }
 
+    pub(crate) fn tenants(&self) -> &[Membership] {
+        self.tenants.as_deref().unwrap_or_default()
+    }
+
+    // The IDs of those of the user's tenants whose keys `keys` lists.
+    pub(crate) fn tenant_ids(&self, keys: &[String]) -> BTreeSet<String> {
+        self.tenants()
+            .iter()
+            .filter(|tenant| keys.contains(&tenant.key))
+            .map(|tenant| tenant.id.clone())
+            .collect()
+    }
+
+    pub(crate) fn tenant_options(&self) -> Option<Vec<AiTenantOption>> {
+        let option = |tenant: &Membership| AiTenantOption {
+            value: tenant.key.clone(),
+            label: tenant.name.clone(),
+        };
+        self.tenants
+            .as_ref()
+            .map(|tenants| tenants.iter().map(option).collect())
+    }
+
     pub(crate) fn lifetime(&self, days: u16) -> Result<laravel::time::Span, Refusal> {
         if self.lifetimes.contains(&days) {
             Ok(i64::from(days).days())
@@ -150,6 +191,7 @@ impl Offer {
             self.lifetimes.last().copied().unwrap_or_default()
         };
         NewAccessTokenOptions {
+            tenants: self.tenant_options(),
             scopes: self.scopes.iter().map(|scope| scope.as_str().to_owned()).collect(),
             resources: self.resources,
             expires_in_days: self.lifetimes,
@@ -157,6 +199,13 @@ impl Offer {
             confirm_url,
         }
     }
+}
+
+async fn memberships<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Option<Vec<Membership>>> {
+    Ok(match panel.tenancy.members() {
+        Some(members) => Some(members.memberships(user, panel.tenancy.attribute()).await?),
+        None => None,
+    })
 }
 
 fn lifetimes(now: &ZonedDateTime, longest: impl Into<ZonedDateTimeArithmetic>) -> laravel::Result<Vec<u16>> {
@@ -188,6 +237,8 @@ pub(crate) async fn state<U: PanelUser>(
         return Ok(None);
     }
     let now = laravel::now().timestamp();
+    let memberships = memberships(panel, user).await?;
+    let tenants = memberships.as_deref().unwrap_or_default();
     let base = match place {
         Place::Own => String::new(),
         Place::Record { resource, key } => format!("/{resource}/{}", key_segment(key)),
@@ -199,17 +250,21 @@ pub(crate) async fn state<U: PanelUser>(
     };
     if let Some(store) = &panel.ai.access_tokens {
         let tokens = store.tokens(user).await?;
-        state.tokens = tokens.iter().map(|token| item(panel, token, now)).collect();
+        state.tokens = tokens.iter().map(|token| item(panel, tenants, token, now)).collect();
         state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
-        if let Place::Own = place {
-            let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
-            state.new_token = Some(Offer::of(panel, user).await?.options(confirm_url));
-        }
     }
     if let Some(oauth) = oauth {
         let clients = oauth.connected_clients(user).await?;
-        state.clients = clients.iter().map(|client| client_item(panel, client)).collect();
+        state.clients = clients
+            .iter()
+            .map(|client| client_item(panel, tenants, client))
+            .collect();
         state.clients_url = Some(panel.url(&format!("{base}{CLIENTS}")));
+    }
+    if state.is_own && panel.ai.access_tokens.is_some() {
+        let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
+        let offer = Offer::reaching(panel, user, panel.ai.api.is_some(), memberships).await?;
+        state.new_token = Some(offer.options(confirm_url));
     }
     Ok(Some(state))
 }
@@ -223,11 +278,16 @@ pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
     panel.ai.mcp.is_some().then(|| panel.root_url(MCP))
 }
 
-pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToken, now: Timestamp) -> AccessTokenItem {
+pub(crate) fn item<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    tenants: &[Membership],
+    token: &PersonalAccessToken,
+    now: Timestamp,
+) -> AccessTokenItem {
     AccessTokenItem {
         id: token.id.clone(),
         name: token.name.clone(),
-        grant: summary(panel, &token.grant),
+        grant: summary(panel, tenants, &token.grant),
         created_at: token.created_at.to_string(),
         last_used_at: token.last_used_at.map(|used| used.to_string()),
         expires_at: token.expires_at.to_string(),
@@ -235,7 +295,7 @@ pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToke
     }
 }
 
-fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -> AiClientItem {
+fn client_item<U: PanelUser>(panel: &AnyPanel<U>, tenants: &[Membership], connected: &ConnectedClient) -> AiClientItem {
     let client = &connected.client;
     let host = client.host();
     AiClientItem {
@@ -243,14 +303,14 @@ fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -
         name: client.name.clone(),
         host: (!host.is_empty()).then_some(host),
         logo_url: client.logo_uri.clone(),
-        grant: summary(panel, &connected.grant),
+        grant: summary(panel, tenants, &connected.grant),
         issuer: connected.issuer.clone(),
         connected_at: connected.connected_at.to_string(),
         last_used_at: None,
     }
 }
 
-fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
+fn summary<U: PanelUser>(panel: &AnyPanel<U>, tenants: &[Membership], grant: &Grant) -> AiGrantSummary {
     let scopes: BTreeSet<Scope> = grant.scopes().map(|granted| granted.scope).collect();
     let narrowed: Option<BTreeSet<&str>> = grant.scopes().map(|granted| granted.resource.as_deref()).collect();
     let resources = narrowed.map(|mut slugs| {
@@ -266,7 +326,23 @@ fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
     AiGrantSummary {
         scopes: scopes.iter().map(|scope| scope.as_str().to_owned()).collect(),
         resources,
+        tenants: grant.tenants().map(|ids| tenant_names(tenants, ids)),
     }
+}
+
+// In the order of the user's tenants. One that they left has its key alone.
+fn tenant_names<'a>(tenants: &[Membership], ids: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut ids: BTreeSet<&str> = ids.collect();
+    let mut names: Vec<String> = tenants
+        .iter()
+        .filter(|tenant| ids.remove(tenant.id.as_str()))
+        .map(|tenant| tenant.name.clone())
+        .collect();
+    names.extend(
+        ids.into_iter()
+            .map(|id| id.split_once(':').map_or(id, |(_, key)| key).to_owned()),
+    );
+    names
 }
 
 pub(crate) fn own_prop<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> inertia::Prop {
@@ -324,6 +400,20 @@ pub(crate) async fn member<U: PanelUser>(resource: &dyn Resource<U>, user: &U, k
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_limit_shows_the_user_s_tenants_by_name_and_one_that_they_left_by_its_key() {
+        let title = |key: &str, name: &str| Membership {
+            id: format!("Publication:{key}"),
+            key: key.to_owned(),
+            segment: name.to_lowercase(),
+            name: name.to_owned(),
+            avatar_url: None,
+        };
+        let tenants = [title("2", "Anvil"), title("1", "Forge")];
+        let ids = ["Publication:1", "Publication:2", "Publication:7"];
+        assert_eq!(tenant_names(&tenants, ids.into_iter()), ["Anvil", "Forge", "7"]);
+    }
 
     #[test]
     fn new_token_offers_a_week_a_month_and_a_quarter_within_the_longest_lifetime() {

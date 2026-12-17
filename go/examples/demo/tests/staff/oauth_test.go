@@ -78,7 +78,16 @@ func (c *connecting) ask(scope string, changes ...string) *webtest.Response {
 func (c *connecting) allow(page *webtest.Response, scopes ...string) *webtest.Response {
 	c.t.Helper()
 
-	return c.browser.PostJSON(authorize, map[string]any{"request": page.Prop[string]("request"), "allow": true, "scopes": scopes, "resources": []string{}})
+	return c.allowIn(page, []string{}, scopes...)
+}
+
+// allowIn answers page as allow does, for the titles whose keys are titles.
+func (c *connecting) allowIn(page *webtest.Response, titles []string, scopes ...string) *webtest.Response {
+	c.t.Helper()
+
+	return c.browser.PostJSON(authorize, map[string]any{
+		"request": page.Prop[string]("request"), "allow": true, "scopes": scopes, "resources": []string{}, "tenants": titles,
+	})
 }
 
 // answer returns the parameters that an answer sends the browser back to the client with.
@@ -219,6 +228,73 @@ func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
 		return e.Client == claude.id && e.Added.String() == "actions:posts"
 	})
 	claude.exchange(code).AssertOK().AssertJSONPath("scope", "read:posts write:posts actions:posts")
+}
+
+func TestAClientThatLinhKeepsInTheForgeStaysThereAsItRefreshesAndStepsUp(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	forge, anvil := publicationKey(t, client, "forge"), publicationKey(t, client, "anvil")
+	tokens := func(answer *webtest.Response) issued {
+		t.Helper()
+		return claude.exchange(claude.answer(answer).Get("code")).AssertOK().JSON[issued]()
+	}
+	assertAnswers := func(bearer, place string, want int) {
+		t.Helper()
+		halogentest.NewMCP(t, client, "admin", "/admin"+place+"/mcp", nil).Token(bearer).Call("tools/list", nil).AssertStatus(want)
+	}
+
+	page := claude.ask("read delete").AssertOK().
+		AssertProp("tenantOptions", []map[string]any{{"value": anvil, "label": "The Anvil"}, {"value": forge, "label": "The Forge"}}).
+		AssertPropMissing("selectedTenants")
+	first := tokens(claude.allowIn(page, []string{forge}, "read", "delete"))
+	if first.Scope != "read delete" {
+		t.Errorf("OAuth's scopes name a title: %s", first.Scope)
+	}
+	assertAnswers(first.AccessToken, "/forge", http.StatusOK)
+	assertAnswers(first.AccessToken, "/anvil", http.StatusNotFound)
+	assertAnswers(first.AccessToken, "", http.StatusForbidden)
+
+	// Neither a refresh nor a request within the consent leads out of The Forge.
+	refreshed := claude.refresh(first.RefreshToken, "scope", "read").AssertOK().JSON[issued]()
+	again := tokens(claude.ask("read"))
+	for _, bearer := range []string{refreshed.AccessToken, again.AccessToken} {
+		assertAnswers(bearer, "/forge", http.StatusOK)
+		assertAnswers(bearer, "/anvil", http.StatusNotFound)
+	}
+
+	// The step-up starts in The Forge. Linh lets it into The Anvil too, where Delete, which this page doesn't show, is
+	// asked for on its own.
+	page = claude.ask("read write").AssertOK().AssertProp("isStepUp", true).AssertProp("selectedTenants", []string{forge})
+	wider := tokens(claude.allowIn(page, []string{forge, anvil}, "read", "write"))
+	assertAnswers(wider.AccessToken, "/anvil", http.StatusOK)
+	page = claude.ask("read delete").AssertOK().AssertProp("scopes.1.scope", "delete").AssertProp("scopes.1.isGranted", false)
+
+	// Back in The Forge alone, the client's tokens for both titles stop.
+	narrower := tokens(claude.allowIn(page, []string{forge}, "read"))
+	assertAnswers(wider.AccessToken, "/forge", http.StatusUnauthorized)
+	assertAnswers(narrower.AccessToken, "/forge", http.StatusOK)
+	assertAnswers(narrower.AccessToken, "/anvil", http.StatusNotFound)
+}
+
+func TestACodeForMoreTitlesThanTheConsentLeavesIsSpentForNothing(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	forge := publicationKey(t, client, "forge")
+
+	// Linh limits the client before it exchanges the code that she gave it for every title.
+	early := claude.code("read")
+	claude.answer(claude.allowIn(claude.ask("read write").AssertOK(), []string{forge}, "read"))
+	claude.exchange(early).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+}
+
+func TestAnAnswerForATitleThatItsWriterDoesntWorkForGivesTheClientNothing(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAuthor)
+
+	answer := claude.answer(claude.allowIn(claude.ask("read").AssertOK(), []string{publicationKey(t, client, "anvil")}, "read"))
+	if answer.Get("error") != "access_denied" || answer.Has("code") {
+		t.Errorf("the client gets %v", answer)
+	}
 }
 
 func TestTheConsentPageOffersTheResourcesThatTheMCPServerOpens(t *testing.T) {

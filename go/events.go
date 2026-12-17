@@ -254,12 +254,15 @@ type ImportEnded struct {
 
 type writeEvent interface{ from(origin Origin) any }
 
-func (e RecordCreated) from(origin Origin) any { e.Origin = origin; return e }
-func (e RecordUpdated) from(origin Origin) any { e.Origin = origin; return e }
-func (e RecordDeleted) from(origin Origin) any { e.Origin = origin; return e }
-func (e PageSaved) from(origin Origin) any     { e.Origin = origin; return e }
-func (e ActionRan) from(origin Origin) any     { e.Origin = origin; return e }
-func (e BulkActionRan) from(origin Origin) any { e.Origin = origin; return e }
+func (e RecordCreated) from(origin Origin) any     { e.Origin = origin; return e }
+func (e RecordUpdated) from(origin Origin) any     { e.Origin = origin; return e }
+func (e RecordDeleted) from(origin Origin) any     { e.Origin = origin; return e }
+func (e PageSaved) from(origin Origin) any         { e.Origin = origin; return e }
+func (e ActionRan) from(origin Origin) any         { e.Origin = origin; return e }
+func (e BulkActionRan) from(origin Origin) any     { e.Origin = origin; return e }
+func (e ResourceActionRan) from(origin Origin) any { e.Origin = origin; return e }
+func (e PageActionRan) from(origin Origin) any     { e.Origin = origin; return e }
+func (e PanelActionRan) from(origin Origin) any    { e.Origin = origin; return e }
 
 // Outside a transaction the write is saved already, so a listener's failure is reported, as db.Transaction reports one
 // that comes after its commit. Inside one, only a listener that runs at dispatch fails, and the write with it.

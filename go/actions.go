@@ -615,3 +615,35 @@ type BulkActionRan struct {
 	Actor    string
 	Origin   Origin
 }
+
+// ResourceActionRan is the run of a resource's action on no record, such as
+// one of its list's header.
+type ResourceActionRan struct {
+	Panel    string
+	Resource string
+	// Action is the action's name, such as "sync-partner-feed".
+	Action string
+	Actor  string
+	Origin Origin
+}
+
+// PageActionRan is the run of a header action of a schema page, a custom
+// page or a dashboard.
+type PageActionRan struct {
+	Panel string
+	// Page is the page's path under the panel, such as website/settings,
+	// and empty for the home dashboard.
+	Page   string
+	Action string
+	Actor  string
+	Origin Origin
+}
+
+// PanelActionRan is the run of an action of the panel itself, such as one of
+// its user menu.
+type PanelActionRan struct {
+	Panel  string
+	Action string
+	Actor  string
+	Origin Origin
+}

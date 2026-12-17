@@ -110,6 +110,19 @@ func TestAnEditorDeletesOnlyAnImageThatNoArticleShows(t *testing.T) {
 	})
 }
 
+func TestTheActivityPageListsTheDeletionOfAnImageThatIsGone(t *testing.T) {
+	client := tests.New(t)
+	const list = "/admin/forge/media"
+	halogentest.CallAction(tests.As(t, client, models.RoleEditor).From(list).WithoutRedirects(), list+"/hanoi-meetup-room.jpg", "delete", nil).AssertFound()
+
+	log := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted").AssertOK().
+		AssertProp("records.data.0.record_key", "hanoi-meetup-room.jpg").
+		AssertProp("records.data.0.entry.kind", "deleted")
+	if url, listed := log.Prop[schema.RecordURLs]("recordUrls")[log.Prop[string]("records.data.0.id")]; !listed || url != nil {
+		t.Errorf("the entry links to %v", url)
+	}
+}
+
 func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
 	client := tests.New(t)
 

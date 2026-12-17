@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator approves a comment, and an editor marks it as spam before the moderator undoes the approval from its toast. The undo writes nothing over the editor's change, and says that it kept the comment.",
+    "description": "A moderator approves a comment, and an editor marks it as spam before the moderator undoes the approval from its toast. The undo writes nothing over the editor's change, and says that it kept the comment. The moderator opens the list on a tab, since her own default view leads elsewhere.",
     "persona": "moderator",
     "steps": [
         {
@@ -8,7 +8,7 @@
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/comments" },
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "approved" } },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
@@ -25,7 +25,7 @@
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/comments" },
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "approved" } },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",

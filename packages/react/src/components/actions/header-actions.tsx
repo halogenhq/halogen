@@ -9,11 +9,12 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
 import type { ActionLink } from '@halogenhq/core/action-link';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { chunks, linkedAction } from '@/components/actions/action-chunks';
-import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
+import { chunks } from '@/components/actions/action-chunks';
+import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';

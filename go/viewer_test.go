@@ -133,7 +133,7 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 		Slug: "stories",
 		Table: schema.Table{
 			Columns: []schema.Column{{Component: "TextColumn", Props: named("title")}, {Component: "TextColumn", Props: named("note")}},
-			Filters: []schema.Filter{{Component: "TrashedFilter", Name: "trashed"}, {Component: "SelectFilter", Name: "desk", Props: named("desk")}},
+			Filters: []schema.Filter{{Component: "TrashedFilter", Name: "trashed"}, {Component: "SelectFilter", Name: "desk", Props: map[string]jsontext.Value{}}},
 		},
 		Form: schema.Form{Components: []schema.Component{{Component: "TextInput", Props: named("title")}, {Component: "TextInput", Props: named("note")}}},
 	}
@@ -162,7 +162,7 @@ func TestWhatAReaderChangesOfASchemaStaysItsOwn(t *testing.T) {
 		}
 		return string(text)
 	}
-	if answered() != answered() {
+	if first, second := answered(), answered(); first != second {
 		t.Fatal("two readers of a request have two schemas")
 	}
 

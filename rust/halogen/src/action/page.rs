@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
+use super::run::ran_on_page;
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
@@ -171,6 +172,20 @@ impl<P: PanelPage> PageActions<P> {
         self.shown().into_iter().map(Entry::to_schema).collect()
     }
 
+    // Each action's name and label, for the activity log.
+    pub(crate) fn labels(&self) -> Vec<(String, String)> {
+        self.shown()
+            .into_iter()
+            .flat_map(Entry::actions)
+            .map(|action| action.localized_schema())
+            .map(|action| (action.name, action.label))
+            .collect()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     pub(crate) async fn header_for(&self, user: &P::User) -> laravel::Result<PageHeader> {
         let mut states = BTreeMap::new();
         let actions = items_for(self.shown(), user, &mut states).await?;
@@ -195,7 +210,9 @@ impl<P: PanelPage> PageActions<P> {
             action.authorize(user).await?;
             action.throttle(user, &format!("page:{}", P::SLUG)).await?;
             let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
-            action.run(user, input, Some(&uploads)).await
+            let result = action.run(user, input, Some(&uploads)).await?;
+            ran_on_page(user, path, action.name()).await?;
+            Ok(result)
         };
         crate::page::transaction(transactions && !action.leaves_transactions(), Box::pin(run)).await
     }

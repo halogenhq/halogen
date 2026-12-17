@@ -1,7 +1,7 @@
-import { isBuiltinFilterName } from './filters';
 import type {
     BuiltinColumn,
     BuiltinComponent,
+    BuiltinFilter,
     Column,
     Component,
     CustomEntry,
@@ -74,6 +74,20 @@ const builtinColumns: Record<BuiltinColumn['component'], true> = {
     SelectColumn: true,
     TextInputColumn: true,
 };
+
+// No host's or plugin's filter takes one of these names.
+const builtinFilters: Record<BuiltinFilter['component'], true> = {
+    TernaryFilter: true,
+    TrashedFilter: true,
+    SelectFilter: true,
+    QueryFilter: true,
+    QueryBuilder: true,
+    DateFilter: true,
+};
+
+export function isBuiltinFilterName(name: string): name is BuiltinFilter['component'] {
+    return Object.hasOwn(builtinFilters, name);
+}
 
 export function isBuiltinColumn(column: Column): column is BuiltinColumn {
     return Object.hasOwn(builtinColumns, column.component);

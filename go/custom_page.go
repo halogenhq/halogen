@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
@@ -490,7 +489,7 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 
-	return (&resourcePages{panel: p}).answerAlone(r, action, slug+"|"+action.Schema.Name, files.PageActionTarget(slug, r.PathValue("action")), true)
+	return (&resourcePages{panel: p}).answerAlone(r, action, onPage(slug, action, r.PathValue("action")))
 }
 
 func (c *customPage) handle(p *panel, r *web.Request) *web.Response {

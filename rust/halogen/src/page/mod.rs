@@ -172,9 +172,13 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         Box::pin(async { Ok(false) })
     }
 
-    // Whether the activity log records the page's saves, which the Activity page shows under `title`, with the fields
-    // that `narrowing` leaves the viewer.
+    // Whether the activity log keeps the saves of the page's form and the runs of its header actions. The Activity page
+    // shows them under `title`, with the fields that `narrowing` leaves the viewer.
     fn has_activity_log(&self) -> bool {
+        true
+    }
+
+    fn has_submit(&self) -> bool {
         false
     }
 
@@ -182,9 +186,14 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         String::new()
     }
 
+    // Each header action's name and label.
+    fn action_labels(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     fn narrowing<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Narrowing> {
         let _ = user;
-        Box::pin(async { Err(laravel::abort(404)) })
+        Box::pin(async { Ok(Narrowing::of_actions(self.title(), self.action_labels())) })
     }
 
     fn header_actions(&self) -> &dyn Any;
