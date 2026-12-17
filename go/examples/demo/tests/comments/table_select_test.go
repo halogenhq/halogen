@@ -110,7 +110,10 @@ func cellsOf(t *testing.T, records any) []map[string]any {
 }
 
 func TestARecordsCellsReadTheSameWhereverItsTableShows(t *testing.T) {
-	posts := panels.NewResource[models.Post]().Policy(open[models.Post]()).
+	posts := panels.NewResource[models.Post]().Policy(open[models.Post]()).WithoutCreatePage().
+		Form(func(p *models.Post) *form.Form {
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+		}).
 		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).

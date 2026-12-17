@@ -56,8 +56,8 @@ func TestAModeratorsAgentDeletesACommentOnceSheConfirmsIt(t *testing.T) {
 	asked := mcp.Tool("delete-record", map[string]any{"resource": "comments", "key": spam.ID})
 	// The client is kept from the reader's email, which the resource's
 	// computed title may read, so the confirmation names the comment by its
-	// reader.
-	if message := asked.AssertInputRequired(); message != "Delete “Quill Reader”?" {
+	// reader, and asks in the moderator's language.
+	if message := asked.AssertInputRequired(); message != "Xóa “Quill Reader”?" {
 		t.Errorf("the client asks %q", message)
 	}
 	if isTrashed(client, spam) {
