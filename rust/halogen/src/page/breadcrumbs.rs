@@ -25,7 +25,10 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
     });
     breadcrumbs.push(schema::Breadcrumb {
         title: resource.identity().record_title(record)?,
-        url: Some(format!("{list}/{}", key_segment(key))),
+        url: resource
+            .authorization()
+            .has_view_page()
+            .then(|| format!("{list}/{}", key_segment(key))),
     });
     breadcrumbs.push(schema::Breadcrumb { title: page, url: None });
     Ok(breadcrumbs)

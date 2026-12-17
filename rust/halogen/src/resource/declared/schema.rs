@@ -426,7 +426,12 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             };
             let access = form_access(self, &parts.form, user).await?;
             let table = table_for(self.table(), Some(user)).await?;
-            exposed_schema(&parts.form, &access, &table, actions, user, exposure).await
+            let schema = exposed_schema(&parts.form, &access, &table, actions, user, exposure).await?;
+            Ok(if parts.writes.version_check {
+                schema
+            } else {
+                schema.without_versions()
+            })
         })
     }
 }
