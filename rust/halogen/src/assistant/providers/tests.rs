@@ -258,6 +258,22 @@ async fn run(wire: &str) {
     assert!(problems.is_empty(), "{}", problems.join("\n\n"));
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Limits {
+    attempts: u32,
+    idle_seconds: i64,
+}
+
+#[test]
+fn every_wire_holds_to_the_shared_limits() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/assistant/providers/limits.json");
+    let text = fs::read_to_string(&path).expect("the limits read");
+    let limits: Limits = serde_json::from_str(&text).expect("the limits are JSON");
+    assert_eq!(super::ATTEMPTS, limits.attempts);
+    assert_eq!(super::IDLE_MINUTES * 60, limits.idle_seconds);
+}
+
 #[laravel::test(app = application)]
 async fn anthropic_answers_its_cases(_app: Application) {
     run("anthropic").await;

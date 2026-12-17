@@ -18,10 +18,8 @@ pub use self::openai::OpenAi;
 pub use self::openai_compatible::OpenAiCompatible;
 use super::provider::{ProviderError, StepEvent, StepStream};
 
-// A request is sent three times at most, and never again once an event has arrived.
+// `conformance/assistant/providers/limits.json` holds both editions to these.
 const ATTEMPTS: u32 = 3;
-
-// A model may think for minutes before its first event.
 const IDLE_MINUTES: i64 = 5;
 
 /// What a wire makes of each event of its stream.
