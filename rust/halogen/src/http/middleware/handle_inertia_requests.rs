@@ -151,7 +151,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // admin acts as them, so that nobody reads a colleague's conversations.
         let is_impersonating = request
             .session()
-            .is_ok_and(|session| crate::auth::impersonation::is_impersonating(session));
+            .is_ok_and(crate::auth::impersonation::is_impersonating);
         let assistant = match (member.as_ref(), &self.0.ai.assistant) {
             (Some(user), Some(assistant)) if !outside_tenant && !is_impersonating => {
                 assistant
