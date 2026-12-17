@@ -151,6 +151,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 		filters: reflect.TypeFor[F](),
 		bound: bind.Widget{
 			Name:        names.Kebab(bind.TypeName(t)),
+			Filters:     reflect.TypeFor[F](),
 			Type:        t,
 			Component:   content.component(),
 			WhenVisible: content.whenVisible(),
@@ -312,7 +313,7 @@ func (i *Item) BindWidget(target bind.WidgetTarget) (bind.Widget, error) {
 	if target.User != nil && target.User != i.user {
 		problems = append(problems, fmt.Errorf("the %s widget is for %s users, but its page is for %s users", i.bound.Name, i.user.Name(), target.User.Name()))
 	}
-	if i.filters != target.Filters && i.filters != reflect.TypeFor[struct{}]() {
+	if !target.OwnFilters && i.filters != target.Filters && i.filters != reflect.TypeFor[struct{}]() {
 		problems = append(problems, fmt.Errorf("the %s widget reads %s filters, which its page doesn't have: a dashboard's widgets read its filters, and a resource's page has none", i.bound.Name, nameOf(i.filters)))
 	}
 	if i.bound.Fresh < 0 || i.bound.Stale < i.bound.Fresh {
