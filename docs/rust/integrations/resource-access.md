@@ -5,7 +5,7 @@ type: how-to
 related:
   - integrations/mcp-server
   - integrations/assistant
-  - shared/mcp-tools
+  - shared/ai-tools
   - testing/mcp
 prerequisites:
   - integrations
@@ -58,5 +58,5 @@ The action's own `authorize` decides, after the page's for a header action. The 
 
 - How-to | [Serve an MCP server](mcp-server.md)
 - How-to | [Add the in-panel assistant](assistant.md)
-- Reference | [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing | [Test the MCP server](../testing/mcp.md)
