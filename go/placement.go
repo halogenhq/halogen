@@ -33,8 +33,8 @@ func (p *Placement) Cluster(c *Cluster) *Placement {
 	return p
 }
 
-// NavigationGroup files their items under the sidebar group labeled label,
-// words or a catalog's label, matched by its key.
+// NavigationGroup files their items under the sidebar group labeled label
+// outside a cluster, words or a catalog's label, matched by its key.
 func (p *Placement) NavigationGroup[T i18n.Words](label T) *Placement {
 	group := i18n.LabelOf(label)
 	p.group = &group
@@ -57,13 +57,13 @@ func (p *Placement) SidebarGroup() i18n.Label {
 	}
 }
 
-// Placement files the resource where placement says, in a cluster or under
-// a sidebar group.
+// Placement files the resource where placement says, in a cluster or else
+// under a sidebar group.
 func (r *Resource[M, U]) Placement(placement *Placement) *Resource[M, U] {
-	if placement.cluster != nil {
+	switch {
+	case placement.cluster != nil:
 		r.Cluster(placement.cluster)
-	}
-	if placement.group != nil {
+	case placement.group != nil:
 		r.NavigationGroup(*placement.group)
 	}
 
@@ -78,26 +78,26 @@ func (s *StoreResource[R, U]) Placement(placement *Placement) *StoreResource[R, 
 	return s
 }
 
-// Placement files the page where placement says, in a cluster or under a
-// sidebar group.
+// Placement files the page where placement says, in a cluster or else
+// under a sidebar group.
 func (c *CustomPage[U]) Placement(placement *Placement) *CustomPage[U] {
-	if placement.cluster != nil {
+	switch {
+	case placement.cluster != nil:
 		c.Cluster(placement.cluster)
-	}
-	if placement.group != nil {
+	case placement.group != nil:
 		c.NavigationGroup(*placement.group)
 	}
 
 	return c
 }
 
-// Placement files the page where placement says, in a cluster or under a
-// sidebar group.
+// Placement files the page where placement says, in a cluster or else
+// under a sidebar group.
 func (pg *Page[D, U]) Placement(placement *Placement) *Page[D, U] {
-	if placement.cluster != nil {
+	switch {
+	case placement.cluster != nil:
 		pg.Cluster(placement.cluster)
-	}
-	if placement.group != nil {
+	case placement.group != nil:
 		pg.NavigationGroup(*placement.group)
 	}
 

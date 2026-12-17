@@ -70,13 +70,13 @@ The URL carries each column's terms under a key such as `search_columns[email]`,
 
 ## Search a related record's column
 
-The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a `belongs_to` relationship and a column of its related model. This orders table shows the order's number alone, and also searches its ID and its customer's email.
+The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a relationship and a column of its related model: a `belongs_to`, `has_one`, `has_many` or `belongs_to_many` relationship. This orders table shows the order's number alone, and also searches its ID and its customer's email.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
 
-The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot, as does a relationship other than a `belongs_to`.
+The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot, as does a polymorphic or a through relationship.
 
-Each term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, so that the foreign key's index finds the orders, and past 1,000 it filters through the subquery.
+Through a `belongs_to` relationship, a term reads up to 1,000 matching customers' keys first, in every mode, so that the foreign key's index finds the orders. Past 1,000, and through any other relationship, a subquery finds them.
 
 ## Choose a search mode
 
