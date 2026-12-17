@@ -13,7 +13,7 @@ use super::writes::EditForm;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
-use crate::form::{ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
+use crate::form::{FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
 use crate::resource::{BoxFuture, ErasedRecord};
 
 /// What a save takes from its input for one related value, which only that value reads.
@@ -144,13 +144,23 @@ impl RelatedFiles {
     }
 
     /// The upload that `token` names for the field `field`, which this save may take, or none.
-    pub(crate) async fn find(&self, field: &str, token: &str) -> laravel::Result<Option<KeptUpload>> {
-        kept_upload(&self.target, field, token).await
+    pub(crate) async fn find(
+        &self,
+        field: &str,
+        token: &str,
+        rules: Option<&FileRules>,
+    ) -> laravel::Result<Option<KeptUpload>> {
+        kept_upload(&self.target, field, token, rules).await
     }
 
     /// Takes the upload that `token` names for the field `field`, which goes once the save commits.
-    pub(crate) async fn take(&self, field: &str, token: &str) -> laravel::Result<Option<KeptUpload>> {
-        let found = self.find(field, token).await?;
+    pub(crate) async fn take(
+        &self,
+        field: &str,
+        token: &str,
+        rules: Option<&FileRules>,
+    ) -> laravel::Result<Option<KeptUpload>> {
+        let found = self.find(field, token, rules).await?;
         if let Some(upload) = &found {
             self.with(|left| left.uploads.push(upload.clone()));
         }

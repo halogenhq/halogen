@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::Field;
 use super::fields::select::{LabelsFn, SearchFn, SearchOptions};
-use crate::form::KeptUpload;
+use crate::form::{FileRules, KeptUpload};
 use crate::resource::BoxFuture;
 use crate::resource::engine::related_values::RelatedFiles;
 use crate::schema::SelectOption;
@@ -129,6 +129,7 @@ pub struct Check<'a> {
     pub(crate) creates: bool,
     pub(crate) locale: String,
     pub(crate) files: Option<&'a RelatedFiles>,
+    pub(crate) rules: Option<&'a FileRules>,
 }
 
 impl Check<'_> {
@@ -163,7 +164,7 @@ impl Check<'_> {
         let Some(files) = self.files else {
             return Ok(None);
         };
-        let found: Option<KeptUpload> = files.find(self.field, token).await?;
+        let found: Option<KeptUpload> = files.find(self.field, token, self.rules).await?;
         Ok(found.map(Upload))
     }
 }
@@ -175,6 +176,7 @@ pub struct Save<'a> {
     pub(crate) locale: String,
     pub(crate) field: &'static str,
     pub(crate) files: &'a RelatedFiles,
+    pub(crate) rules: Option<&'a FileRules>,
 }
 
 impl Save<'_> {
@@ -213,7 +215,7 @@ impl Save<'_> {
     /// When `token` names no file that waits for this field, which [`check`](RelatedValue::check) refuses first, or
     /// when the upload's disk can't be read.
     pub async fn upload(&self, token: &str) -> laravel::Result<Upload> {
-        match self.files.take(self.field, token).await? {
+        match self.files.take(self.field, token, self.rules).await? {
             Some(upload) => Ok(Upload(upload)),
             None => {
                 let message = format!("The selected {} is invalid.", self.field);
