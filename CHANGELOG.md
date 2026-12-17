@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
 - The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
 - Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.

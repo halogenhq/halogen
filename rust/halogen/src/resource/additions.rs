@@ -20,11 +20,13 @@ use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
+use crate::broadcast::LiveEvent;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
+use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
@@ -565,6 +567,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().computed_entries()
     }
 
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        self.inner.schema().other_tables()
+    }
+
     fn declared(&self) -> schema::Resource {
         let mut declared = self.inner.schema().declared();
         declared
@@ -734,6 +740,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
         self.inner.schema().footer_widgets()
+    }
+
+    fn live_events(&self) -> &[LiveEvent] {
+        self.inner.schema().live_events()
     }
 
     fn mcp_access(&self) -> &Exposure {

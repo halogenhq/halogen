@@ -3,6 +3,7 @@
 //! resources are these tests'.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, User};
 use halogen::action::Actions;
@@ -12,7 +13,7 @@ use halogen::form::{Form, Repeater, TextInput};
 use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel};
+use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel, PanelColumn};
 use laravel::auth::Access;
 use laravel::foundation::Providers;
 use laravel::http::Method;
@@ -260,6 +261,20 @@ fn with_evenings() -> Application {
     serving(app::admin::panel().resource::<EveningResource>())
 }
 
+/// With a plugin's column on the resource.
+fn with_extended_evenings() -> Application {
+    serving(app::admin::panel().resource::<EveningResource>().resources_with(
+        |resource, additions| match resource.slug() {
+            "evenings" => additions.add_column(PanelColumn::new("attendees", attendees).label("Attendees")),
+            _ => additions,
+        },
+    ))
+}
+
+async fn attendees(_slug: &str, keys: &[String], _user: Option<&User>) -> laravel::Result<BTreeMap<String, Value>> {
+    Ok(keys.iter().map(|key| (key.clone(), json!(40))).collect())
+}
+
 fn with_bookings() -> Application {
     serving(app::admin::panel().resource::<BookingResource>())
 }
@@ -424,6 +439,17 @@ async fn a_program_reads_no_speakers_email_that_its_users_view_page_hides(app: A
 async fn a_representation_leaves_out_what_each_part_of_the_panel_hides_from_its_user(
     app: Application,
 ) -> laravel::Result<()> {
+    evenings_hold_what_each_role_sees(&app).await
+}
+
+#[laravel::test(app = with_extended_evenings)]
+async fn a_representation_of_a_resource_that_a_plugin_extends_leaves_out_as_much(
+    app: Application,
+) -> laravel::Result<()> {
+    evenings_hold_what_each_role_sees(&app).await
+}
+
+async fn evenings_hold_what_each_role_sees(app: &Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let evening = line_up().await?;
     let private = ["price", "capacity", "reserved_seats", "keywords"];
