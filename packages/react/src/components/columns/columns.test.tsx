@@ -390,6 +390,20 @@ describe('SelectColumnCell', () => {
     });
 
     // T35.9: a searchable cell announces what its search finds in the panel's language, not UI SDK's English.
+    it('reads as the chosen label, with no control, where the user may not change it', () => {
+        const options = [
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+        ];
+        for (const searchableOptions of [false, true]) {
+            render(<SelectColumnCell column={{ ...base, options, searchableOptions }} value="approved" record={{}} />);
+            expect(screen.queryByRole('button')).toBeNull();
+            expect(screen.queryByRole('combobox')).toBeNull();
+            expect(screen.getByText('Approved')).toBeTruthy();
+            cleanup();
+        }
+    });
+
     it("says how many options a searchable cell's search finds in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
