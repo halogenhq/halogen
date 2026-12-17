@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A field that the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge. A disabled field's value was muted on a hairline, which read as an empty placeholder.
 - Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes checks its dependencies with cargo-machete and with cargo-deny over its own `deny.toml` (advisories, licenses, sources, and no database driver outside its tests), in place of `rustsec/audit-check`, and runs Cargo on its committed `Cargo.lock`. Its `package` and `semver` jobs and the directory's Rust check wait while its manifest patches crates.io, and its release refuses a patched manifest. On a Halogen between two releases, the generator writes the renderer of its tests and a `[patch.crates-io]` from the commit that the application's lock holds. A Go module's `lint` job runs `go mod tidy -diff`.
 - A member of a cluster with a navigation group of its own fails the boot in both editions: Go's `Register` returns it where Go ignored the group, and Rust checks what a page or a dashboard declares, where it checked only a page's registration. Go refuses a clustered resource's `NavigationParentItem` and `NavigationActiveIcon` too, as Rust does, and a navigation item or a parent item that names a cluster's member names its cluster.
@@ -139,6 +140,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A select that searches the options of another field says which field to fill first while that field is empty, as "Choose Lead type first", where it showed an empty box.
+- The sidebar opens the group of the current page, whatever the browser kept, until the user closes it on that page.
+- Each end of a date range's or a date filter's range names its calendar button by its own field, as "Choose a date for From". The start's was named by the range.
 - In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
