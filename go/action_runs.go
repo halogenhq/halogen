@@ -50,7 +50,19 @@ func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 		return nil, err
 	}
 
-	return current, r.loadLinks(ctx, []any{current})
+	return current, r.loadRelated(ctx, current)
+}
+
+func (r *resource) findLocked(ctx context.Context, key string) (any, error) {
+	if r.records != nil {
+		return r.findStored(ctx, key)
+	}
+	record, err := r.includingTrash(ctx).LockForUpdate().FromRouteBy(ctx, key, r.routeKey)
+	if err != nil {
+		return nil, err
+	}
+
+	return record, r.loadRelated(ctx, record)
 }
 
 func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
@@ -389,7 +401,7 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
-		return pg.delete(replacingWrite(r, replacedWrite{delete: action.Delete}), trace, record)
+		return pg.delete(replacingWrite(r, replacedWrite{delete: action.Delete}), trace, action, record)
 	case bind.BuiltinReplicate:
 		return pg.replicate(r, trace, action, record)
 	}
@@ -618,7 +630,7 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	return pg.panel.respond(r, result)
 }
 
-func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Response {
+func (pg *resourcePages) delete(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
 	var writes *resource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
@@ -628,7 +640,7 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Re
 		return web.Fail(err)
 	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.deleteLocked(r, writes, record)
+		return pg.deleteLocked(r, writes, action, record)
 	})
 	if err != nil {
 		return pg.actionFailed(r, err)
@@ -684,16 +696,17 @@ func (pg *resourcePages) runTransaction(r *web.Request, action *bind.Action, loc
 	return db.Transaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
-// An action that requires the version runs on the record read again and locked, which the version is compared with.
+// The record as the last write left it, whose row the run's transaction locks, and which is offered the action again.
 func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
-	if !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
+	compared := requiresVersion(action) && query.Has("version")
+	if pg.resource.isStored() && !action.Undoable && !compared {
 		return record, nil
 	}
 	current, err := pg.resource.lockRecord(ctx, record)
 	if err != nil {
 		return nil, err
 	}
-	if !requiresVersion(action) || !query.Has("version") {
+	if !compared {
 		return current, pg.offers(ctx, action, current)
 	}
 	version, err := pg.resource.recordVersion(ctx, current)
@@ -1053,7 +1066,7 @@ func (e *rejected) Error() string {
 
 // The record comes back beside the error, for its title.
 func (pg *resourcePages) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) (any, error) {
-	record, err := pg.resource.find(r, key)
+	record, err := pg.resource.findLocked(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
 		return nil, &rejected{}
 	}
@@ -1065,19 +1078,7 @@ func (pg *resourcePages) runOn(r *web.Request, action *bind.Action, key string, 
 }
 
 func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key string, record any, versions map[string]any, input any) error {
-	var err error
-	sent, check := versions[key]
-	check = check && requiresVersion(action)
-	if !check && pg.lockForRun(action) {
-		record, err = pg.resource.lockRecord(r, record)
-		if err != nil {
-			return err
-		}
-	}
-	if check {
-		if record, err = pg.resource.lockRecord(r, record); err != nil {
-			return err
-		}
+	if sent, ok := versions[key]; ok && requiresVersion(action) {
 		version, err := pg.resource.recordVersion(r, record)
 		if err != nil {
 			return err
