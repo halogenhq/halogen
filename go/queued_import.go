@@ -163,7 +163,10 @@ func (p *panel) pruneImportedRows(ctx context.Context, imports []string) error {
 
 func startImport(req *web.Request, p *panel, run queuedImport, label string) error {
 	// A retry reads the list of a run that no worker has taken yet.
-	start := workflow.Attribute("resource", names.Stored(run.Origin.Resource)).Attribute(importrun.List, run.uniqueKey())
+	start := workflow.Attribute("resource", names.Stored(run.Origin.Resource)).
+		Attribute(importrun.Import, run.ID).
+		Attribute(importrun.Rows, strconv.Itoa(run.Rows)).
+		Attribute(importrun.List, run.uniqueKey())
 	if run.Origin.Relation != "" {
 		start = start.Attribute("relation", names.Stored(run.Origin.Relation))
 	}
