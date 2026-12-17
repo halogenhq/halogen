@@ -68,8 +68,10 @@ func (*Plugin[U]) ID() string { return "health" }
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install installs the package of the checks, whose runs the database keeps
-// unless the application configures other stores, once for the application.
+// Install installs the package of the checks, once for the application. The
+// port keeps its results in the cache by default, which holds no history, so
+// the plugin puts its database store first, as the crate's default is, unless
+// the application configures other stores.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	app.Migrations(migrations.All...)
 	inDatabase := func(config *spatie.Config) {
@@ -90,6 +92,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		page.NavigationGroup(p.group)
 	}
 	panel.
+		Catalog(catalog).
 		Pages(page).
 		Widgets(widgets.New(HealthSummary[U]{page: page}).VisibleFor(View[U]))
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -26,24 +28,29 @@ import (
 	health "github.com/halogenhq/halogen-health/go"
 )
 
-// user is the tests' user, whom the panel lets in and whose first one sees
-// the application's health.
-type user struct{ ID int64 }
+// member is someone whom the panel lets in, and whom the application lets
+// see the results and run the checks, or not.
+type member struct {
+	ID   int64
+	Sees bool
+	Runs bool
+}
 
-func (u user) AuthIdentifier() string   { return strconv.FormatInt(u.ID, 10) }
-func (user) AuthPassword() string       { return "" }
-func (user) AuthRememberToken() string  { return "" }
-func (u user) CanViewHealth() bool      { return u.ID == 1 }
-func (u user) CanRunHealthChecks() bool { return u.ID == 1 }
+func (m member) AuthIdentifier() string   { return strconv.FormatInt(m.ID, 10) }
+func (member) AuthPassword() string       { return "" }
+func (member) AuthRememberToken() string  { return "" }
+func (m member) CanViewHealth() bool      { return m.Sees }
+func (m member) CanRunHealthChecks() bool { return m.Runs }
 
 var (
-	admin = user{ID: 1}
-	staff = user{ID: 2}
+	admin  = member{ID: 1, Sees: true, Runs: true}
+	viewer = member{ID: 2, Sees: true}
+	staff  = member{ID: 3}
 )
 
-// everyone lets every user into the panel.
-func everyone() auth.Ability[user] {
-	return func(context.Context, *user) error { return nil }
+// everyone lets every member into the panel.
+func everyone() auth.Ability[member] {
+	return func(context.Context, *member) error { return nil }
 }
 
 // finds is a check that always finds the same.
@@ -64,7 +71,17 @@ func checks(config *spatie.Config) {
 	config.Checks = []spatie.Registration{database, disk}
 }
 
-func panel(plugin *health.Plugin[user]) *halogen.Panel[user] {
+// refuses is a store that refuses every run, as a full disk or a lost
+// connection would.
+type refuses struct{}
+
+var errRefused = errors.New("the store refuses the run")
+
+func (refuses) Save(context.Context, spatie.Snapshot) error { return errRefused }
+
+func (refuses) Latest(context.Context) (*spatie.Snapshot, error) { return nil, nil }
+
+func panel(plugin *health.Plugin[member]) *halogen.Panel[member] {
 	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin)
 }
 
@@ -74,34 +91,46 @@ func panel(plugin *health.Plugin[user]) *halogen.Panel[user] {
 func newApp(t testing.TB) *laraveltest.Client {
 	t.Helper()
 
-	return newAppOf(t, panel(health.New[user](checks)))
+	return newAppOf(t, panel(health.New[member](checks)))
 }
 
-func newAppOf(t testing.TB, panel *halogen.Panel[user]) *laraveltest.Client {
+func newAppOf(t testing.TB, panel *halogen.Panel[member]) *laraveltest.Client {
 	t.Helper()
 
 	return laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{panel.Dashboards(halogen.For[user]().NewDashboard[struct{}](""))},
+		Packages: []laravel.Package{panel.Dashboards(halogen.For[member]().NewDashboard[struct{}](""))},
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
 	)
 }
 
+func runChecks(client *laraveltest.Client, as *member) *webtest.Response {
+	return halogentest.CallResourceAction(client.ActingAs(as).From("/admin/health").Client, "/admin/health", "run-health-checks", nil)
+}
+
+func assertRuns(t *testing.T, client *laraveltest.Client, want int) {
+	t.Helper()
+	client.AssertDatabaseCount(spatie.HistoryItem{}.TableName(), want)
+}
+
 func TestThePluginConforms(t *testing.T) {
 	schemas := os.DirFS(t.TempDir())
-	halogentest.AssertPluginConforms(t, panel(health.New[user]()), "health", schemas)
-	halogentest.AssertPluginConforms(t, panel(health.New[user](checks).NavigationGroup("Administration")), "health", schemas)
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", func() auth.Ability[health.CheckUser] {
+		return func(context.Context, *health.CheckUser) error { return nil }
+	}).Renderer(react.New()).Plugins(health.New[health.CheckUser]()), "health", schemas)
+	halogentest.AssertPluginConforms(t, panel(health.New[member](checks).NavigationGroup("Administration")), "health", schemas)
 }
 
 func TestThePageIsEmptyBeforeTheFirstRun(t *testing.T) {
 	page := newApp(t).ActingAs(&admin).Get("/admin/health").AssertOK()
 
 	halogentest.AssertPageActionVisible(t, page, "run-health-checks")
-	if cards := halogentest.StatsOverviewData[health.HealthChecks[user]](t, page); len(cards.Stats) != 0 {
+	if cards := halogentest.StatsOverviewData[health.HealthChecks[member]](t, page); len(cards.Stats) != 0 {
 		t.Errorf("the page has the cards %+v before any run", cards.Stats)
 	}
+	page.ReloadOnly("navigationBadges").AssertProp("navigationBadges", map[string]any{})
 }
 
 func TestRunningTheChecksShowsTheirResultsAndKeepsTheRun(t *testing.T) {
@@ -123,55 +152,103 @@ func TestTheChecksRunOnAPanelWithTransactions(t *testing.T) {
 		lost.Label = "Lost table"
 		config.Checks = append([]spatie.Registration{lost}, config.Checks...)
 	}
-	client := newAppOf(t, panel(health.New[user](failing)).DatabaseTransactions())
-	ran := halogentest.CallResourceAction(client.ActingAs(&admin).From("/admin/health").Client, "/admin/health", "run-health-checks", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusWarning, "1 check needs attention.")
+	client := newAppOf(t, panel(health.New[member](failing)).DatabaseTransactions())
+	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusWarning, "1 check needs attention.")
 	client.ActingAs(&admin).Get("/admin/health").AssertOK().AssertProp("table.records.total", 1)
 }
 
 func runsTheChecks(t *testing.T, client *laraveltest.Client) {
 	t.Helper()
-	ran := halogentest.CallResourceAction(client.ActingAs(&admin).From("/admin/health").Client, "/admin/health", "run-health-checks", nil)
-	halogentest.AssertNotified(t, ran, schema.StatusWarning, "1 check needs attention.")
+	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusWarning, "1 check needs attention.")
 
 	page := client.ActingAs(&admin).Get("/admin/health").AssertOK()
-	cards := halogentest.StatsOverviewData[health.HealthChecks[user]](t, page).Stats
+	cards := halogentest.StatsOverviewData[health.HealthChecks[member]](t, page).Stats
 	if len(cards) != 2 || cards[0].Label != "Database" || string(cards[0].Value) != `"3 ms"` ||
 		cards[1].Label != "Disk space" || string(cards[1].Value) != `"82%"` || cards[1].Color != schema.ColorWarning {
 		t.Errorf("the cards are %+v", cards)
 	}
+	page.AssertProp("table.records.total", 1).
+		AssertProp("table.records.data.0.status", "warning").
+		AssertProp("table.records.data.0.problems", "Disk space")
+	page.ReloadOnly("navigationBadges").
+		AssertProp("navigationBadges./admin/health", map[string]any{"label": "1", "color": "danger"})
 
 	home := client.ActingAs(&admin).Get("/admin").AssertOK()
-	summary := halogentest.StatsOverviewData[health.HealthSummary[user]](t, home).Stats
+	summary := halogentest.StatsOverviewData[health.HealthSummary[member]](t, home).Stats
 	if len(summary) != 1 || summary[0].Label != "Checks that need attention" || string(summary[0].Value) != "1" ||
 		summary[0].URL == nil || !strings.HasSuffix(*summary[0].URL, "/admin/health") {
 		t.Errorf("the summary is %+v", summary)
 	}
 }
 
-func TestTheHistoryReadsTheRunsNewestFirst(t *testing.T) {
-	ctx := newApp(t).Context()
-	for range 3 {
+func TestTheHistoryListsTheRunsNewestFirstAPageAtATime(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	for range 11 {
 		if _, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	type run struct {
+		ID int64 `json:"id"`
+	}
+	ids := func(rows []run) []int64 {
+		found := make([]int64, len(rows))
+		for i, row := range rows {
+			found[i] = row.ID
+		}
 
-	page, err := health.HealthRuns[user]{}.Records(ctx, halogen.SourceQuery{Page: 1, PerPage: 2}, &admin)
-	if err != nil {
-		t.Fatal(err)
+		return found
 	}
-	if page.Total == nil || *page.Total != 3 || len(page.Rows) != 2 || page.Rows[0].ID < page.Rows[1].ID {
-		t.Fatalf("the page is %+v", page)
+
+	first := client.ActingAs(&admin).Get("/admin/health").AssertOK().AssertProp("table.records.total", 11)
+	newest := ids(first.Prop[[]run]("table.records.data"))
+	if len(newest) != 10 || !slices.IsSortedFunc(newest, func(a, b int64) int { return cmp.Compare(b, a) }) {
+		t.Fatalf("the first page has the runs %v", newest)
 	}
-	if run := page.Rows[0]; run.Status != health.RunStatusWarning || run.Problems == nil || *run.Problems != "Disk space" {
-		t.Errorf("the run is %+v", run)
+	oldest := ids(client.ActingAs(&admin).Get("/admin/health?page=2").AssertOK().Prop[[]run]("table.records.data"))
+	if len(oldest) != 1 || oldest[0] >= newest[9] {
+		t.Errorf("the second page has the runs %v after %v", oldest, newest)
 	}
+}
+
+func TestAUserRunsTheChecksFiveTimesAMinute(t *testing.T) {
+	client := newApp(t)
+	client.Freeze()
+	for range 5 {
+		runChecks(client, &admin).AssertOK()
+	}
+	runChecks(client, &admin).AssertTooManyRequests().AssertHeaderPresent("Retry-After")
+	assertRuns(t, client, 5)
+}
+
+func TestARunWhileTheChecksArePausedSaysSo(t *testing.T) {
+	client := newApp(t)
+	client.Command("health:pause").AssertSuccessful()
+	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusWarning, "The checks are paused.")
+	assertRuns(t, client, 0)
+}
+
+func TestARunThatFailsIsReportedAndSaysSo(t *testing.T) {
+	client := newAppOf(t, panel(health.New[member](checks, func(config *spatie.Config) {
+		config.Stores = append(config.Stores, refuses{})
+	})))
+	halogentest.AssertNotified(t, runChecks(client, &admin), schema.StatusDanger, "The checks didn't finish.")
+	client.AssertReported(errRefused)
+}
+
+func TestAUserWhoSeesTheResultsAndCantRunTheChecks(t *testing.T) {
+	client := newApp(t)
+	page := client.ActingAs(&viewer).Get("/admin/health").AssertOK()
+	halogentest.AssertPageActionHidden(t, page, "run-health-checks")
+	runChecks(client, &viewer).AssertForbidden()
+	assertRuns(t, client, 0)
 }
 
 func TestAUserWhoCantSeeTheResultsGetsNoneOfThem(t *testing.T) {
 	client := newApp(t)
 	client.ActingAs(&staff).Get("/admin/health").AssertForbidden()
-	halogentest.CallResourceAction(client.ActingAs(&staff).Client, "/admin/health", "run-health-checks", nil).AssertForbidden()
-	halogentest.AssertWidgetHidden[health.HealthSummary[user]](t, client.ActingAs(&staff).Get("/admin").AssertOK())
+	runChecks(client, &staff).AssertForbidden()
+	halogentest.AssertWidgetHidden[health.HealthSummary[member]](t, client.ActingAs(&staff).Get("/admin").AssertOK())
+	assertRuns(t, client, 0)
 }

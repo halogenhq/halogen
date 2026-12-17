@@ -6,22 +6,24 @@ import (
 	"go.laravel.com/auth"
 )
 
-// User is what the plugin asks of the application's user.
+// User is what the plugin asks of the application's user. The checks are the
+// whole application's, whatever the panel's tenant, so its methods answer for
+// the application's own staff, never for a tenant's admin.
 type User interface {
 	auth.Authenticatable
 	// CanViewHealth reports whether the user sees the checks' results, which
 	// name the application's services and may quote their errors.
 	CanViewHealth() bool
-	// CanRunHealthChecks reports whether the user runs the checks, which sends
-	// their notifications as a scheduled run does.
+	// CanRunHealthChecks reports whether the user runs the checks, which calls
+	// every check and sends their notifications as a scheduled run does.
 	CanRunHealthChecks() bool
 }
 
 // View lets the users who see the checks' results open the Health page.
 func View[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
+	return func(ctx context.Context, user *U) error {
 		if !(*user).CanViewHealth() {
-			return auth.Deny("You can't see the application's health.")
+			return auth.Deny(catalog.Message(ctx, textCantView))
 		}
 
 		return nil
@@ -30,9 +32,9 @@ func View[U User]() auth.Ability[U] {
 
 // Run lets the users who run the checks run them.
 func Run[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
+	return func(ctx context.Context, user *U) error {
 		if !(*user).CanRunHealthChecks() {
-			return auth.Deny("You can't run the health checks.")
+			return auth.Deny(catalog.Message(ctx, textCantRun))
 		}
 
 		return nil

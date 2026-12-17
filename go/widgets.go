@@ -28,8 +28,8 @@ func (HealthChecks[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState("No results yet").
-			Description("The checks run when health:check does, or when you run them here.").
+		widgets.NewEmptyState(catalog.Label(textNoResults)).
+			Description(catalog.Label(textNoResultsDescription)).
 			Icon(schema.IconHeartPulse),
 	), nil
 }
@@ -71,14 +71,15 @@ func (s HealthSummary[U]) Content(ctx context.Context, _ *widgets.Context[U, str
 	if err != nil {
 		return nil, err
 	}
-	stat := widgets.NewStat("Health", "No results yet")
+	health := catalog.Message(ctx, textHealth)
+	stat := widgets.NewStat(health, catalog.Message(ctx, textSummaryNoResults))
 	if latest != nil {
 		if found := problems(*latest); len(found) > 0 {
-			stat = widgets.NewStat("Checks that need attention", len(found)).
+			stat = widgets.NewStat(catalog.Message(ctx, textSummaryAttention), len(found)).
 				Description(labelsOf(found)).
 				Color(schema.ColorDanger)
 		} else {
-			stat = widgets.NewStat("Health", "All checks pass").Color(schema.ColorSuccess)
+			stat = widgets.NewStat(health, catalog.Message(ctx, textSummaryAllPass)).Color(schema.ColorSuccess)
 		}
 	}
 
