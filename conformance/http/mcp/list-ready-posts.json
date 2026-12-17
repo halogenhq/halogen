@@ -1,0 +1,119 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor's AI client lists the posts that are ready and not yet published. Each record carries the version that a run of `publish-selected`, a bulk action that requires versions, sends back, so the client publishes them without reading each post again.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "editor"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "editor",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "editor",
+                "json": {
+                    "name": "Publishing assistant",
+                    "scopes": [
+                        "read",
+                        "actions"
+                    ],
+                    "resources": [
+                        "posts"
+                    ],
+                    "expiresInDays": 30
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "plainText": {
+                        "$capture": "agent"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "list-records"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "list-records",
+                        "arguments": {
+                            "resource": "posts",
+                            "filters": {
+                                "stage": [
+                                    "ready"
+                                ],
+                                "published": false
+                            }
+                        },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "resource": "posts",
+                            "records": {
+                                "$contains": [
+                                    {
+                                        "key": "$any",
+                                        "title": "$any",
+                                        "attributes": "$any",
+                                        "version": "$any"
+                                    }
+                                ]
+                            },
+                            "count": "$any",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}
