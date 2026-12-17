@@ -488,6 +488,14 @@ impl Text for PasswordHash {
     const NULLABLE: bool = false;
 }
 
+impl Text for Secret {
+    const NULLABLE: bool = false;
+}
+
+impl Text for Option<Secret> {
+    const NULLABLE: bool = true;
+}
+
 /// A column type that a search can look in: a table's searchable column, or the title of a
 /// relationship select. The search matches with `LIKE`, which a database only runs on text.
 #[diagnostic::on_unimplemented(

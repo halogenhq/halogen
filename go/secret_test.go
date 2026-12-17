@@ -111,3 +111,26 @@ func TestAStoresRowsHoldNoSecret(t *testing.T) {
 		t.Errorf("the boot fails with %s", message)
 	}
 }
+
+func TestAPageTablesRowsHoldNoSecret(t *testing.T) {
+	entries := halogen.NewSourceTable(vault{}, func(e *vaultEntry) *string { return &e.Name }, func(e *vaultEntry) *table.Table {
+		return table.New(table.NewTextColumn(&e.Name))
+	})
+	page := halogen.NewPage[preferences]("Vault", everyone).Table(entries)
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page))
+	if !strings.Contains(message, "its rows hold a form.Secret in Key") {
+		t.Errorf("the boot fails with %s", message)
+	}
+}
+
+func TestAPageOverAStoreTakesNoHookOfItsOwnForIt(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := halogen.NewPage[gateway]("Gateway", everyone).
+		Form(func(g *gateway) *form.Form { return form.New(form.NewTextInput(&g.Name)) }).
+		MountFunc(func(context.Context, *staffer) (*gateway, error) { return nil, nil }).
+		Store(&gatewayStore{})
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)}})
+	if err == nil || !strings.Contains(err.Error(), "takes its mount, version and save from its Store, which its MountFunc would replace") {
+		t.Errorf("the boot fails with %v", err)
+	}
+}

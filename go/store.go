@@ -111,9 +111,8 @@ type recordStore struct {
 	delete  func(ctx context.Context, key string) error
 	exists  func(ctx context.Context, key string) (bool, error)
 	version func(record any) string
-	// secret names a field of the rows that holds a form.Secret, which the
-	// boot refuses.
-	secret string
+	// secret refuses rows that hold a form.Secret.
+	secret error
 
 	// What boot makes.
 	table *sourceTable
@@ -123,7 +122,7 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 	store := &recordStore{
 		name: reflect.TypeOf(source).String(), key: resolvedOver(key), capabilities: source.Capabilities,
 		newTable: func(key string, list bind.Table) *sourceTable { return newSourceTable(source, key, list) },
-		secret:   secretField(reflect.TypeFor[R]()),
+		secret:   secretRows(reflect.TypeFor[R]()),
 	}
 	if finder, ok := source.(StoreFinder[R, U]); ok {
 		store.find = func(ctx context.Context, key string) (any, error) {
@@ -208,8 +207,8 @@ func (r *resource) storeProblems() []error {
 			problems = append(problems, errors.New(problem))
 		}
 	}
-	if store.secret != "" {
-		problems = append(problems, fmt.Errorf("its rows hold a form.Secret in %s, which the lists, the API and MCP read: keep the secret in the store, out of its rows", store.secret))
+	if store.secret != nil {
+		problems = append(problems, store.secret)
 	}
 	for _, input := range r.inputs {
 		if editsRelated(input) {
@@ -457,27 +456,24 @@ func (r *resource) storedListing(req *web.Request, query schema.TableQuery) (rec
 	return table.read(req, seen, query, "page")
 }
 
-// secretField returns the name of the first exported field of row that holds
-// a form.Secret, or "" for none.
-func secretField(row reflect.Type) string {
+// secretRows refuses a type of rows with an exported field that holds a
+// form.Secret, since every read of a row would send it.
+func secretRows(row reflect.Type) error {
 	for row.Kind() == reflect.Pointer {
 		row = row.Elem()
 	}
 	if row.Kind() != reflect.Struct {
-		return ""
+		return nil
 	}
 	for field := range row.Fields() {
-		if !field.IsExported() {
-			continue
-		}
 		held := field.Type
 		for held.Kind() == reflect.Pointer || held.Kind() == reflect.Slice {
 			held = held.Elem()
 		}
-		if held == reflect.TypeFor[form.Secret]() {
-			return field.Name
+		if field.IsExported() && held == reflect.TypeFor[form.Secret]() {
+			return fmt.Errorf("its rows hold a form.Secret in %s, which the lists, the API and MCP read: keep the secret in the store, out of its rows", field.Name)
 		}
 	}
 
-	return ""
+	return nil
 }

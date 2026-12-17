@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -22,6 +23,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -72,10 +74,14 @@ type schemaPage struct {
 	navigation   pageNavigation
 	form         func(submits bool) (bind.Form, error)
 	// input returns a copy of data for a submit to fill, or empty data for nil.
-	input        func(data any) any
-	mount        func(ctx context.Context) (any, error)
-	version      func(ctx context.Context) (string, error)
-	submit       func(ctx context.Context, data any) (*Notification, error)
+	input   func(data any) any
+	mount   func(ctx context.Context) (any, error)
+	version func(ctx context.Context) (string, error)
+	submit  func(ctx context.Context, data any) (*Notification, error)
+	// stored is whether a Store gave mount, version and submit, and hooked
+	// names the setters that the page called for them itself.
+	stored       bool
+	hooked       []string
 	unlogged     bool
 	redirect     func(ctx context.Context, data any) (string, error)
 	subscription *bool
@@ -269,6 +275,7 @@ func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
 // MountFunc fills the form with the data that mount returns for the user,
 // which the page then edits; nil leaves the form to its fields' defaults.
 func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, error)) *Page[D, U] {
+	pg.engine.hooked = append(pg.engine.hooked, "MountFunc")
 	pg.engine.mount = nil
 	if mount != nil {
 		pg.engine.mount = func(ctx context.Context) (any, error) {
@@ -301,6 +308,7 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 // transaction, whatever the panel's DatabaseTransactions, so that
 // LockForUpdate keeps another save waiting until this one ends.
 func (pg *Page[D, U]) VersionFunc(version func(ctx context.Context, user *U) (string, error)) *Page[D, U] {
+	pg.engine.hooked = append(pg.engine.hooked, "VersionFunc")
 	pg.engine.version = func(ctx context.Context) (string, error) { return version(ctx, auth.User[U](ctx)) }
 
 	return pg
@@ -320,6 +328,7 @@ func (pg *Page[D, U]) WithoutActivityLog() *Page[D, U] {
 // shows, or nil for the panel's "Saved.". A page without one shows its
 // form read-only.
 func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data D) (*Notification, error)) *Page[D, U] {
+	pg.engine.hooked = append(pg.engine.hooked, "SubmitFunc")
 	pg.engine.submit = submittedOver(submit)
 
 	return pg
@@ -344,11 +353,15 @@ type PageStore[D any, U auth.Authenticatable] interface {
 // [Page.MountFunc], [Page.VersionFunc] and [Page.SubmitFunc] do with the
 // store's Mount, Version and Save. A save shows the panel's "Saved.".
 func (pg *Page[D, U]) Store(store PageStore[D, U]) *Page[D, U] {
-	return pg.MountFunc(store.Mount).
+	hooked := pg.engine.hooked
+	pg.MountFunc(store.Mount).
 		VersionFunc(store.Version).
 		SubmitFunc(func(ctx context.Context, user *U, data D) (*Notification, error) {
 			return nil, store.Save(ctx, user, data)
 		})
+	pg.engine.hooked, pg.engine.stored = hooked, true
+
+	return pg
 }
 
 // SubmitFor lets only the users whom ability allows submit the form; the
@@ -435,6 +448,9 @@ func (pg *schemaPage) boot() error {
 	}
 	if pg.table != nil && pg.table.problem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
+	}
+	if pg.stored && len(pg.hooked) > 0 {
+		problems = append(problems, fmt.Errorf("%s takes its mount, version and save from its Store, which its %s would replace: remove it, or the Store", pg.place(pg.slug), strings.Join(pg.hooked, " and ")))
 	}
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
@@ -708,10 +724,39 @@ func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.R
 	if err != nil {
 		return err
 	}
+	// An entry shows no Secret, with a field or without one.
+	for _, name := range secretNames(reflect.TypeOf(data)) {
+		delete(states.Values, name)
+	}
 	maps.Copy(record, states.Values)
 	maps.Copy(urls, states.URLs)
 
 	return nil
+}
+
+// secretNames returns the JSON names of data's fields that hold a
+// form.Secret.
+func secretNames(data reflect.Type) []string {
+	for data != nil && data.Kind() == reflect.Pointer {
+		data = data.Elem()
+	}
+	if data == nil || data.Kind() != reflect.Struct {
+		return nil
+	}
+	var names []string
+	for field := range data.Fields() {
+		held := field.Type
+		if held.Kind() == reflect.Pointer {
+			held = held.Elem()
+		}
+		if !field.IsExported() || held != reflect.TypeFor[form.Secret]() {
+			continue
+		}
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		names = append(names, cmp.Or(name, field.Name))
+	}
+
+	return names
 }
 
 func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
