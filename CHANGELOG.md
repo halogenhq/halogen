@@ -74,6 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
 - `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
 - The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
