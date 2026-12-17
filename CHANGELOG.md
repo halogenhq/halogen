@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 - **Breaking:** `@halogenhq/core` exports no `NOTIFICATION`, `FIELD_FOCUS` or `fieldFocus`. `createRealtime` and `createRecordPresence` of `@halogenhq/core/realtime` read what they named.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 
 ### Fixed
 

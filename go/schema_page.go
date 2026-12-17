@@ -758,7 +758,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	} else {
 		err = submit(r)
 	}
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
 	}
@@ -813,7 +813,7 @@ func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, e
 		return nil, err
 	}
 
-	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
+	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
 }
 
 // What a save changes of stored, which is nil on a page without a mount. A record page's save has no event of its own.

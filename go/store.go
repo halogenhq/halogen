@@ -405,7 +405,7 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	}
 	access.Hide(theirs)
 
-	return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
 func (r *resource) deleteStored(ctx context.Context, record any) error {

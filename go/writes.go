@@ -28,16 +28,16 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// ConflictError is a save that another save overtook: the record changed
+// conflictError is a save that another save overtook: the record changed
 // since the version that the save carries, so the save wrote nothing. The
 // edit page receives Conflict as its conflict flash, and its form merges the
 // other save's values.
-type ConflictError struct {
+type conflictError struct {
 	Conflict schema.Conflict
 }
 
 // Error says that the record changed.
-func (e *ConflictError) Error() string {
+func (e *conflictError) Error() string {
 	return "halogen: the record changed since the version that the save carries"
 }
 

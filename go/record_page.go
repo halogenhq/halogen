@@ -274,7 +274,7 @@ func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 		}
 	}
 
-	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
 func onRecord(r *web.Request, record any) *web.Request {

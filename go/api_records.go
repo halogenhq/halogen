@@ -233,7 +233,7 @@ func (p *panel) apiUpdate(r *web.Request, place apiPlace, key string) *web.Respo
 		return call.stale(r, key)
 	}
 	err = call.update(r, record, version)
-	if _, conflict := errors.AsType[*ConflictError](err); conflict {
+	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return call.stale(r, key)
 	}
 	if err != nil {
