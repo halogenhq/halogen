@@ -571,8 +571,7 @@ impl<U: PanelUser> Assisted<U> {
         shared: Vec<SharedContext>,
         answers: Option<Vec<crate::schema::ApprovalAnswer>>,
     ) -> laravel::Result<Response> {
-        let turns: Vec<Steps> = before.iter().map(|message| Steps::read(&message.steps)).collect();
-        let history = steps::history(turns.iter().map(|steps| steps.messages.as_slice()));
+        let history = steps::history(before.iter().map(|message| Steps::read(&message.steps).sent()));
         let (sink, chunks) = mpsc::unbounded_channel();
         let assistant = self.assistant();
         Run {
