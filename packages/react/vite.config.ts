@@ -99,6 +99,8 @@ const groups = [
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
     },
+    // The registry's textarea, which a form's textarea, the assistant's composer and a discussion's load on use.
+    { name: 'textarea', test: modules('/react/src/components/ui/textarea\\.tsx$') },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
         name: 'form',
