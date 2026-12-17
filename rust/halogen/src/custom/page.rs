@@ -316,14 +316,14 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .map_or_else(P::title, RegisteredPage::title)
         .text();
     let cluster = match page.cluster() {
-        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        Some(cluster) => Some(crate::cluster::page_props(panel.shared(), &user, cluster, page.slug(), &title).await?),
         None => None,
     };
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     let icon_nodes = icon_nodes::prop(
         icon_nodes::of(&(&header.actions, &header.states)),
-        crate::cluster::icon_nodes(&panel, &user, page.cluster(), page.slug()),
+        crate::cluster::icon_nodes(panel.shared(), &user, page.cluster(), page.slug()),
     );
     let mut props = props! {
         title => title,

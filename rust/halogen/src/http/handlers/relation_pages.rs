@@ -32,7 +32,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     if let Some(lens) = panel.lens(&slug, &key, &page) {
-        return resources::list(&panel, user, lens, &request, Props::new(), IconNodes::new()).await;
+        return resources::list(panel.shared(), user, lens, &request, Props::new(), IconNodes::new()).await;
     }
     let resource = panel.resource_at(&user, &slug).await?;
     for sub_page in resource.navigation().sub_navigation() {
@@ -46,13 +46,13 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                     slug: record_page_path(resource.identity().slug(), &key, &page),
                     breadcrumbs: record_breadcrumbs(&panel, &*resource, &owner, &key, title)?,
                     sub_navigation,
-                    sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key).await?,
+                    sub_navigation_badges: sub_navigation_badges(panel.shared(), &user, &resource, &key).await?,
                 };
                 let props = record_page.show(&panel, &user, owner, version, frame).await?;
                 return Ok(inertia::render(PageComponent::PagesShow, props).into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
-                return relation_page(&panel, &user, &resource, &key, manager, &request).await;
+                return relation_page(panel.shared(), &user, &resource, &key, manager, &request).await;
             }
             _ => {}
         }
@@ -63,11 +63,11 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let (owner, items) = owner(&panel, &user, &*resource, &key, &page).await?;
     let nodes = icon_nodes::of(&items);
     let mut props = Props::new().with("subNavigation", items);
-    if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key).await? {
+    if let Some(badges) = sub_navigation_badges(panel.shared(), &user, &resource, &key).await? {
         props.insert("subNavigationBadges", badges);
     }
     let nested = panel.nest(&*resource, &key, nested, owner)?;
-    resources::list(&panel, user, nested, &request, props, nodes).await
+    resources::list(panel.shared(), user, nested, &request, props, nodes).await
 }
 
 // A save that another came before goes back with the `conflict`, never as a `409`.
@@ -133,7 +133,7 @@ pub(crate) fn find_record_page<'r, U>(
 
 // The related policy authorizes each run, so a user who may only view the owner still works with its related records.
 async fn relation_page<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -161,7 +161,7 @@ async fn relation_page<U: PanelUser>(
         record.insert(attribute.into(), Value::String(identity.record_title(&owner)?));
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
-    let (table_panel, table_user, registered_manager) = (panel.clone(), user.clone(), registered.clone());
+    let (table_panel, table_user, registered_manager) = (Arc::clone(panel), user.clone(), registered.clone());
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
         let related = related_for(&table_panel, &table_user, manager.related_model()).await?;

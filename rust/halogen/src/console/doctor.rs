@@ -343,10 +343,10 @@ type BoxCheckup = Arc<dyn Fn() -> BoxFuture<'static, Report> + Send + Sync>;
 pub(crate) struct PanelDoctor(BoxCheckup);
 
 impl PanelDoctor {
-    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
-        let panel = panel.clone();
+    pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Self {
+        let panel = Arc::clone(panel);
         Self(Arc::new(move || {
-            let panel = panel.clone();
+            let panel = Arc::clone(&panel);
             Box::pin(async move { checkup(&panel).await })
         }))
     }

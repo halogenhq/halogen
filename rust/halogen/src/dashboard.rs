@@ -130,7 +130,7 @@ pub trait Dashboard: PanelPage {
 pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    fn props<'a>(&'a self, panel: &'a AnyPanel<U>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
+    fn props<'a>(&'a self, panel: &'a Arc<AnyPanel<U>>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
 
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
 
@@ -266,7 +266,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
 
     fn props<'a>(
         &'a self,
-        panel: &'a AnyPanel<D::User>,
+        panel: &'a Arc<AnyPanel<D::User>>,
         user: &'a D::User,
         query_string: &'a str,
     ) -> BoxFuture<'a, Props> {
