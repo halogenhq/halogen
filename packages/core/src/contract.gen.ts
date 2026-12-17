@@ -6083,7 +6083,7 @@ export type IconColumn = ColumnBase & {
      */
     colors?: ValueColor[];
     /**
-     * The color of `false`. It defaults to danger.
+     * The color of `false`. It defaults to gray.
      */
     falseColor?: Color;
     /**
@@ -7818,7 +7818,7 @@ export type IconEntry = EntryBase & {
      */
     colors?: ValueColor[];
     /**
-     * The color of `false`. It defaults to danger.
+     * The color of `false`. It defaults to gray.
      */
     falseColor?: Color;
     /**

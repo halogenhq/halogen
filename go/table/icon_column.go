@@ -74,7 +74,7 @@ func NewJoinRowIconColumn[J, V any](field func(row *J) *V) *IconColumn {
 }
 
 // Boolean shows a bool column's value as a check in the success color, or a
-// cross in the danger color.
+// gray cross.
 func (c *IconColumn) Boolean() *IconColumn {
 	c.boolean = true
 

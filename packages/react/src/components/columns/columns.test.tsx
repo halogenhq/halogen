@@ -2,6 +2,7 @@
 import {
     type CustomColumn,
     type CustomColumnProps,
+    type IconColumn,
     type ImageColumn,
     type ResourceRecord,
     type TextColumn,
@@ -290,6 +291,19 @@ describe('IconColumnCell', () => {
         );
         expect((await screen.findByRole('img', { name: 'students' })).classList).toContain('size-6');
         expect(container.querySelector('.flex-wrap')).not.toBeNull();
+    });
+
+    it('draws false as a gray cross, and true as a success check, unless the column names their colors', () => {
+        const color = (column: Partial<IconColumn>, value: boolean) => {
+            render(<IconColumnCell column={{ ...base, boolean: true, ...column }} value={value} record={{}} />);
+            const classes = [...screen.getByRole('img').classList];
+            cleanup();
+            return classes;
+        };
+        expect(color({}, false)).toContain('color-gray');
+        expect(color({}, false)).not.toContain('color-danger');
+        expect(color({}, true)).toContain('color-success');
+        expect(color({ falseColor: 'danger' }, false)).toContain('color-danger');
     });
 
     it('takes the icon, color and tooltip that the row carries for the cell', async () => {

@@ -48,7 +48,7 @@ impl<M, V> IconEntry<M, V> {
         }
     }
 
-    /// Shows `true` as a check in the success color and `false` as a cross in the danger color.
+    /// Shows `true` as a check in the success color and `false` as a gray cross.
     pub fn boolean(mut self) -> Self
     where
         V: Boolean,
