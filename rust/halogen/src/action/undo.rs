@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
-use crate::form::save_alone;
+use crate::form::{format_states, save_alone};
 use crate::i18n;
 use crate::panel::AnyPanel;
 use crate::resource::Update;
@@ -240,6 +240,8 @@ pub(crate) async fn restore<U: PanelUser>(
     for record in pending.records {
         save_alone(record.previous.keys().cloned().collect());
         let mut input = record.previous;
+        // The form takes its own values back, not its columns'.
+        format_states(resource.schema().form_fields(), &mut input)?;
         if !record.version.is_null() {
             input.insert("version".into(), record.version);
         }
