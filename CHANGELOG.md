@@ -11,3 +11,7 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 - Downloads streamed from the disk, behind an ability of their own and the user's password.
 - Deleting a backup, but for the last one of its destination.
 - The number of unhealthy destinations in the sidebar.
+
+### Fixed
+
+- In Rust, laravel-backup's service provider registers beside another Spatie package, whether the application or another plugin brings it.

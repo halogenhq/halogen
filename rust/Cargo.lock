@@ -2229,6 +2229,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-laravel-backup",
+ "spatie-laravel-package-tools",
  "tokio",
  "tokio-util",
  "tracing",

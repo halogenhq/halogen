@@ -40,7 +40,8 @@ use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
 use halogen::testing::FixtureUser;
 use halogen::{Cluster, Panel, PanelId, Plugin};
-use laravel::container::Registrar;
+use laravel::config::{Config, Env};
+use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
 pub use spatie_backup;
 
@@ -92,7 +93,7 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for BackupPlugin {
     type Config = ();
 
     fn providers(&self, providers: &mut Providers) {
-        providers.add(spatie_backup::service_provider());
+        providers.add(Spatie(spatie_backup::service_provider()));
         providers.add(BackupServiceProvider {
             queue: self.queue.clone(),
         });
@@ -119,6 +120,27 @@ impl ServiceProvider for BackupServiceProvider {
         events.listen(runs::on_cleanup);
         events.listen(runs::on_healthy);
         events.listen(runs::on_unhealthy);
+    }
+}
+
+// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once.
+struct Spatie<P>(P);
+
+impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
+    fn providers(&self, providers: &mut Providers) {
+        self.0.providers(providers);
+    }
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        self.0.config(config, env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        self.0.register(app);
+    }
+
+    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
+        self.0.boot(app)
     }
 }
 

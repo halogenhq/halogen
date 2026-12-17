@@ -1,6 +1,6 @@
 //! The Backup plugin conforms to the panel's plugin contract, and in an application of its own it shows the archives and
-//! what is wrong with a destination, follows a backup to its end, and keeps downloads and deletions to who may. The
-//! tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! what is wrong with a destination, follows a backup to its end, keeps downloads and deletions to who may, and registers
+//! laravel-backup beside another Spatie package. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
 use std::fs::{self, File};
 use std::path::PathBuf;
@@ -9,15 +9,17 @@ use halogen::action::DeleteAction;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, any_user};
+use halogen::{Cluster, Panel, Plugin, any_user};
 use halogen_backup::spatie_backup::Config;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
 use halogen_backup::{BackUpNow, BackupPlugin, BackupResource, DestinationCards, DownloadBackup, LastRun, MakeBackup};
 use halogen_react::React;
 use laravel::Application;
 use laravel::config::filesystems::LocalDisk;
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use laravel::{event, queue};
+use spatie_package_tools::Package;
 
 type Backups = BackupResource<FixtureUser>;
 
@@ -39,13 +41,18 @@ fn archive(root: &std::path::Path, name: &str, size: u64) {
 }
 
 fn create() -> Application {
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .plugin::<BackupPlugin>(),
+    )
+}
+
+fn application(panel: Panel<FixtureUser>) -> Application {
     let root = root();
     archive(&root, OLD, 1024);
     // Sparse, so it takes no room. It's past what `storage::get` reads into memory.
     archive(&root, NEW, 64 * 1024 * 1024);
-    let panel = Panel::new(any_user::<FixtureUser>)
-        .renderer::<React>()
-        .plugin::<BackupPlugin>();
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_config(move |config, _| {
         config
             .filesystems
@@ -243,4 +250,46 @@ async fn a_scheduled_run_that_fails_shows_why(app: Application) -> laravel::Resu
     .await?;
     assert_last_run(&app, &["pg_dump isn't installed"]).await;
     Ok(())
+}
+
+/// The settings of the other package.
+#[derive(Clone, Debug, PartialEq)]
+struct OtherConfig(&'static str);
+
+/// Another plugin whose service provider is a package of Spatie's tools, as laravel-backup's is.
+#[derive(Default)]
+struct OtherPackage;
+
+impl Plugin<FixtureUser> for OtherPackage {
+    const ID: &'static str = "other";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+    }
+
+    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+        panel
+    }
+}
+
+/// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
+fn create_beside_another_package() -> Application {
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .plugin::<OtherPackage>()
+            .plugin::<BackupPlugin>(),
+    )
+}
+
+#[laravel::test(app = create_beside_another_package)]
+async fn laravel_backup_registers_beside_another_spatie_package(app: Application) {
+    assert_eq!(app.config().get::<OtherConfig>(), Some(&OtherConfig("other")));
+    assert!(app.config().get::<Config>().is_some());
+    app.command("backup:list")
+        .await
+        .assert_successful()
+        .assert_output_contains(r#""backup_name": "shop""#);
 }
