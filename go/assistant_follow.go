@@ -2,6 +2,8 @@ package halogen
 
 import (
 	"encoding/json/v2"
+	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -15,41 +17,47 @@ const followEvery = time.Second
 
 // streamAnswer streams the answer answerID of the conversation: its message
 // from its start, then the run as it goes on, from this process when the run
-// is its own, and else from the row.
+// is its own, and else from the row. The AI SDK's UI message stream is data
+// lines alone, where the framework's event stream names each event.
 func (p *panel) streamAnswer(r *web.Request, conversation, answerID string) *web.Response {
-	return web.EventStream{
-		End: &web.Event{Data: "[DONE]"},
-		Stream: func(send func(web.Event) error) error {
-			var stream chunker
-			write := func(events []runEvent) error {
-				for _, event := range events {
-					chunks, err := stream.chunks(event)
+	return web.Stream(func(w io.Writer) error {
+		var stream chunker
+		write := func(events []runEvent) error {
+			for _, event := range events {
+				chunks, err := stream.chunks(event)
+				if err != nil {
+					return err
+				}
+				for _, chunk := range chunks {
+					encoded, err := json.Marshal(chunk)
 					if err != nil {
 						return err
 					}
-					for _, chunk := range chunks {
-						encoded, err := json.Marshal(chunk)
-						if err != nil {
-							return err
-						}
-						if err := send(web.Event{Data: string(encoded)}); err != nil {
-							return err
-						}
+					if _, err := fmt.Fprintf(w, "data: %s\n\n", encoded); err != nil {
+						return err
 					}
 				}
-
-				return nil
-			}
-			liveRuns.Lock()
-			live := liveRuns.runs[answerID]
-			liveRuns.Unlock()
-			if live != nil {
-				return followLive(r, live, write)
 			}
 
-			return p.followRow(r, conversation, answerID, write)
-		},
-	}.Response().WithHeader("x-vercel-ai-ui-message-stream", "v1")
+			return nil
+		}
+		liveRuns.Lock()
+		live := liveRuns.runs[answerID]
+		liveRuns.Unlock()
+		var err error
+		if live != nil {
+			err = followLive(r, live, write)
+		} else {
+			err = p.followRow(r, conversation, answerID, write)
+		}
+		if err != nil || r.Context().Err() != nil {
+			return err
+		}
+		_, err = io.WriteString(w, "data: [DONE]\n\n")
+
+		return err
+	}).WithHeader("Content-Type", "text/event-stream").WithHeader("Cache-Control", "no-cache").
+		WithHeader("x-vercel-ai-ui-message-stream", "v1")
 }
 
 func followLive(r *web.Request, live *liveRun, write func([]runEvent) error) error {
