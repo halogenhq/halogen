@@ -69,6 +69,8 @@ export type ListSession = {
     sort: (sort: string | undefined) => void;
     group: (group: SortLevel | null) => void;
     showTab: (tab: string) => void;
+    // The content locale that the translatable columns show, which the server reads their values in.
+    showLocale: (locale: string) => void;
     // Every filter that is on.
     filter: (filters: Record<string, FilterValue>) => void;
     // One filter, which `undefined` turns off.
@@ -211,6 +213,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
             inBrowser() ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined }),
         group: (group) => visit({ [GROUP]: groupParam(options.resource.table, group), page: undefined }),
         showTab: (tab) => visit({ tab, page: undefined }),
+        showLocale: (locale) => visit({ locale, page: undefined }),
         filter,
         changeFilter: (name, value) => {
             const { [name]: _, ...others } = options.query.filters;

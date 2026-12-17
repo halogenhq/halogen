@@ -345,8 +345,11 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
+				// An editor finds a post by a phrase of its text, its writer,
+				// its URL or its ID, the most relevant first, or by the subject
+				// of a newsletter issue that led with it.
 				SearchPlaceholder(newsroomCatalog.Label("posts.search")).
-				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
+				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content, table.NewRelatedSearch(&p.Issues, "subject")).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
 				SearchVector().

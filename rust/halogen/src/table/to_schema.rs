@@ -112,6 +112,10 @@ impl TableSpec {
                 expand_single: self.expand_single,
                 // A list page drops it in a panel that doesn't broadcast, and adds it in one that does.
                 live: self.live_auto.then_some(schema::Live { auto: true }),
+                locales: self
+                    .has_translatable_columns()
+                    .then(crate::form::translatable::current)
+                    .flatten(),
                 ..schema::Table::default()
             };
         self.pagination_schema(&mut table);
@@ -137,6 +141,15 @@ impl TableSpec {
         problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));
+        for column in self.columns.iter().map(|column| column.column()) {
+            if column.searches_locale_map() {
+                problems.push(format!(
+                    "{owner}'s `{}` column searches a JSON column, whose text only a translatable column reads: add \
+                     `translatable()` to it",
+                    column.name()
+                ));
+            }
+        }
         if self.poll_toggle && self.poll.is_none() {
             problems.push(format!(
                 "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"

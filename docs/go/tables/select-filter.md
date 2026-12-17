@@ -45,7 +45,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
 | [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
 | [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
-| [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(*model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
+| [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(context.Context, *model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
 | [Choices found on the server](#search_results_with) | `SearchResultsFunc` | `func(ctx, string) ([]schema.SelectOption, error)` | Finds the choices as the user types. |
 | [Labels of found choices](#option_labels_with) | `OptionLabelsFunc` | `func(ctx, []string) ([]schema.SelectOption, error)` | Labels the chosen values, and keeps those it offers. |
 
@@ -143,7 +143,7 @@ Label each related record with a function over it, such as a customer's name and
 
 ## Choices of a query [#selectfilterquery]
 
-`table.NewQuerySelectFilter` returns a `*table.QuerySelectFilter` that reads `filter[name]` and constrains no column. Its `QueryFunc` receives the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
+`table.NewQuerySelectFilter` returns a `*table.QuerySelectFilter` that reads `filter[name]` and constrains no column. Its `QueryFunc` receives the request's context, the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/customer-country]{meta='title="admin/orders.go"'}
 

@@ -48,7 +48,7 @@ The resource's arguments place its item in the sidebar.
 |---|---|
 | `navigation_icon`, `navigation_active_icon` | The icon at rest, and while one of the resource's pages is open |
 | `navigation_group` | The group of the panel that the item sits in, a value of the panel's group type |
-| `navigation_sort` | Its position: items with a sort come first, lowest first, and the rest keep the order of registration |
+| `navigation_sort` | Its position: items with a sort come first, lowest first, and the rest keep [the panel's order](../panels/navigation.md#declare-navigation-groups) |
 | `navigation_parent_item` | The resource that it sits under |
 | `navigation = false` | No item, with the routes kept |
 
@@ -80,11 +80,11 @@ A record's title shows in the headings of its edit and View pages, browser tabs,
 
 ## Word the page headings
 
-Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. The `record_heading` hook words it yourself: here the list says when orders ship, and a shipped order's edit page says that it has left.
+Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. Two hooks word it yourself: here the list says when orders ship, and a shipped order's edit page says that it has left.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
-The hook returns a `PageHeading`, and each field that it sets replaces one part of the page.
+Each hook returns a `PageHeading`, and each field that it sets replaces one part of the page.
 
 | Field of `PageHeading` | Effect |
 |---|---|
@@ -93,7 +93,7 @@ The hook returns a `PageHeading`, and each field that it sets replaces one part 
 | `subheading` | A line below the heading |
 | `breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
 
-A field left `None` keeps its default. `record_heading` takes the page as a `ResourcePage`, the type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`, so the edit and View pages load the record for it. `page_heading` takes a `RecordLessPage` instead, `Index` or `Create`, and words the list and the create page alone, which load no record. A resource writes one of the two, and the macro refuses both. Each is `async`, runs on every visit, and takes the user and the registration's configuration, `&()` without one. A relation manager has no page of its own, and `RelationManagerHooks` has neither hook.
+A field left `None` keeps its default, and `PageHeading::default()` keeps them all. `page_heading` words the list and the create page, which load no record, and takes the page as a `RecordLessPage`: `Index` or `Create`. `record_heading` words the edit and View pages, and takes the page's `Operation`, `Edit` or `View`, with the record that the page loaded. A resource may write both. Each is `async`, runs on every visit, and takes the user and the registration's configuration, `&()` without one. A relation manager has no page of its own, and `RelationManagerHooks` has neither hook.
 
 ## Register a resource twice [#register-a-configured-resource]
 
@@ -112,7 +112,7 @@ Each method of the configuration replaces one part of the resource for its regis
 | `cluster` | The resource's cluster, whose path and sub-navigation the registration joins |
 | `has_create_page` | `true`. With `false`, the list offers no creation, and Create and Store answer `404` |
 
-`configuration = OrderList` makes `OrderList` the `Configuration` of the resource's `ResourceHooks`, which `query`, `page_heading` and `record_heading` take as their third argument. The panel's module registers the default with `resource`, and the packing queue with `configured_resource` over `OrderResource::with_configuration(OrderList::Packing)`.
+`configuration = OrderList` makes `OrderList` the `Configuration` of the resource's `ResourceHooks`, which `query`, `page_heading` and `record_heading` take as their last argument. The panel's module registers the default with `resource`, and the packing queue with `configured_resource` over `OrderResource::with_configuration(OrderList::Packing)`.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
@@ -157,9 +157,9 @@ The panel takes more as you enable them:
 - Tenant billing takes its route's slug, `billing` by default.
 - A home dashboard takes `actions` and `fields`.
 
-[`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md#register-a-store) checks a store's slug against the table, `new`, `manifest.webmanifest` and the account pages' default paths, ignoring case.
+A panel with tenants puts each tenant's slug where a resource's would stand in another panel. [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md#register-a-store) checks a tenant's slug against the table, `new`, `manifest.webmanifest` and the account pages' default paths, ignoring case.
 
-Below a record, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, so neither a [record page](record-pages.md) nor a nested resource may use them. A nested resource can't use `create` either.
+Below a record, `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `action-downloads`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, so neither a [record page](record-pages.md) nor a nested resource may use them.
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 

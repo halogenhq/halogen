@@ -3,6 +3,8 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -84,6 +86,52 @@ type declaration struct {
 	inputs                        []bind.Input
 	export                        *bind.Exporter
 	imports                       *bind.Importer
+	// What shows in the request's content locale: the table's translatable columns, the infolist's translatable
+	// entries, and the filters whose options are the content locales.
+	translatedTable, translatedInfolist bool
+	localeFilters                       []string
+}
+
+// Whether a part of the schema names the panel's content locales.
+func (d declaration) namesLocales() bool {
+	return d.translatedTable || d.translatedInfolist || len(d.localeFilters) > 0
+}
+
+// The parts of the schema that name the content locales name those of the request.
+func (d declaration) inLocales(declared schema.Resource, locales *schema.FormLocales) (schema.Resource, error) {
+	if locales == nil {
+		return declared, nil
+	}
+	if d.translatedTable {
+		declared.Table.Locales = locales
+	}
+	if d.translatedInfolist && declared.Infolist != nil {
+		infolist := *declared.Infolist
+		infolist.Locales = locales
+		declared.Infolist = &infolist
+	}
+	if len(d.localeFilters) == 0 {
+		return declared, nil
+	}
+	options := make(schema.FilterOptions, len(locales.Available))
+	for i, locale := range locales.Available {
+		options[i] = schema.SelectOption{Value: locale.Code, Label: locale.Label}
+	}
+	encoded, err := json.Marshal(options)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	filters := slices.Clone(declared.Table.Filters)
+	for i, filter := range filters {
+		if slices.Contains(d.localeFilters, filter.Name) {
+			filter.Props = maps.Clone(filter.Props)
+			filter.Props["options"] = encoded
+			filters[i] = filter
+		}
+	}
+	declared.Table.Filters = filters
+
+	return declared, nil
 }
 
 // Revision is the hash of everything that the boot decides of the schema. A
@@ -165,6 +213,8 @@ type schemaAnswer struct {
 	ExportOptions  *actionAnswer       `json:"exportOptions,omitempty"`
 	ImportOptions  *actionAnswer       `json:"importOptions,omitempty"`
 	Form           formAnswer          `json:"form"`
+	// The panel's content locales as the request labels them, for a table, an infolist or a filter that names them.
+	Locales *schema.FormLocales `json:"locales,omitzero"`
 
 	declaration declaration
 	revision    string
@@ -240,6 +290,9 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 		if answer.Infolist, err = bind.ResolveInfolistAccess(ctx, infolist); err != nil {
 			return nil, err
 		}
+	}
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && d.namesLocales() {
+		answer.Locales = &locales
 	}
 	answer.built = sync.OnceValues(func() (schema.Resource, error) { return d.build(answer) })
 	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
@@ -326,6 +379,9 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 		return schema.Resource{}, err
 	}
 	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
+		return schema.Resource{}, err
+	}
+	if declared, err = d.inLocales(declared, answer.Locales); err != nil {
 		return schema.Resource{}, err
 	}
 	if answer.Guest {
@@ -543,6 +599,8 @@ func (r *resource) declaration() declaration {
 		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
 		tableAdjustments: r.list.Adjustments, unshownSearch: r.list.UnshownSearch, adjustments: r.adjustments, inputs: r.inputs,
 		export: r.export, imports: r.imports,
+		translatedTable: len(r.list.Translatable) > 0, localeFilters: r.list.LocaleFilters(),
+		translatedInfolist: r.entries.infolist != nil && len(r.entries.infolist.Translatable()) > 0,
 	}
 }
 

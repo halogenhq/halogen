@@ -121,13 +121,28 @@ func (p *panel) slugProblems(resources [][2]string) []error {
 		}
 		taken = append(taken, [2]string{slug, owner})
 	}
+	own := p.ownSlugs()
 	for _, entry := range taken {
-		if first := firstSegment(entry[0]); slices.Contains(p.accountSlugs(), first) || names.IsReserved(first) {
+		if first := firstSegment(entry[0]); slices.Contains(own, first) || names.IsReserved(first) {
 			problems = append(problems, fmt.Errorf("halogen: %s has the slug %s, one of the panel's own paths, whose routes would answer in its place: give it another", entry[1], entry[0]))
 		}
 	}
 
 	return problems
+}
+
+// The paths that the panel takes as its settings turn them on, beside those that every panel takes: the account pages',
+// the Activity page's, and the home dashboard's actions and options.
+func (p *panel) ownSlugs() []string {
+	own := p.accountSlugs()
+	if p.activity.page != nil {
+		own = append(own, activitySlug)
+	}
+	if slices.ContainsFunc(p.dashboards, (*dashboard).isHome) {
+		own = append(own, "actions", "fields")
+	}
+
+	return own
 }
 
 func firstSegment(slug string) string {

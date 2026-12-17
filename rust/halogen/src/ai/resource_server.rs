@@ -76,12 +76,15 @@ pub enum Credential {
         /// The token's name, such as `Claude Code`.
         name: String,
     },
-    /// An OAuth access token, by its row's ID and its client's.
+    /// An OAuth access token, by its row's ID and its client's, with its client's name.
     Oauth {
         /// The token's row's ID.
         token: String,
         /// The ID of its client's row.
         client: String,
+        /// The name that the client registered, such as `Claude`, which the consent page showed, or
+        /// the ID of its row once the user's consent is gone.
+        name: String,
     },
 }
 
@@ -169,12 +172,19 @@ pub(crate) async fn caller<U: PanelUser>(
         && let Some((user, token)) = oauth.authenticate(bearer).await?
         && audiences.contains(&token.resource.as_str())
     {
+        let name = oauth
+            .connected_clients(&user)
+            .await?
+            .into_iter()
+            .find(|connected| connected.client.id == token.client)
+            .map_or_else(|| token.client.clone(), |connected| connected.client.name);
         return Ok(Some(AiCaller {
             user,
             grant: token.grant,
             credential: Credential::Oauth {
                 token: token.id,
                 client: token.client,
+                name,
             },
         }));
     }
@@ -269,6 +279,7 @@ mod tests {
             key(Credential::Oauth {
                 token: token.to_owned(),
                 client: "claude".to_owned(),
+                name: "Claude".to_owned(),
             })
         };
         assert_eq!(refreshed("1"), "oauth:claude");

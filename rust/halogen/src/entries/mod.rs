@@ -28,7 +28,9 @@ pub use key_value_entry::KeyValueEntry;
 pub use relation::EntryRelation;
 pub(crate) use relation::EntryRelationSpec;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
-pub(crate) use spec::{EntryBase, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states};
+pub(crate) use spec::{
+    EntryBase, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states, translate_states,
+};
 pub use text_entry::{EntryList, TextEntry};
 
 /// The resource's record actions that an infolist section shows in its header, beside its heading,

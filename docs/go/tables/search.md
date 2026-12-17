@@ -70,11 +70,11 @@ The URL carries each column's terms under a key such as `search_columns[email]`,
 
 ## Search a related record's column
 
-The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a relationship and a column of its related model: a `belongs_to`, `has_one`, `has_many` or `belongs_to_many` relationship. This orders table shows the order's number alone, and also searches its ID and its customer's email.
+The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a relationship and a column of its related model. This orders table shows the order's number alone, and also searches its ID and its customer's email.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
 
-The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot, as does a polymorphic or a through relationship.
+The default placeholder names the target **Customer email**, after the relationship and the column. The panel looks the column up on the related model when it boots, and a name that the model lacks fails the boot. Any relationship to one model works: a polymorphic one keeps the related rows whose type column names the list's model, and a through one reads the intermediate model's table, as Laravel for Go reads them. A `morph_to` relates records of several models and fails the boot with `which relates records of several models: search a relationship to one`.
 
 Through a `belongs_to` relationship, a term reads up to 1,000 matching customers' keys first, in every mode, so that the foreign key's index finds the orders. Past 1,000, and through any other relationship, a subquery finds them.
 

@@ -11,8 +11,14 @@ import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
+import { Suspense } from '@/components/suspense';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/hooks/use-form-store';
+import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
+
+// Only an infolist with translatable entries shows it.
+const InfolistLocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'InfolistLocaleSwitcher');
 
 // The record's page holds every entry in a card, and a modal holds them itself.
 type Place = { fillsPage?: boolean };
@@ -56,6 +62,11 @@ function RecordInfolist({
             );
     return (
         <>
+            {infolist.locales && fillsPage && (
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
+                    <InfolistLocaleSwitcher locales={infolist.locales} />
+                </Suspense>
+            )}
             <InfolistRenderer
                 infolist={infolist}
                 record={record}
