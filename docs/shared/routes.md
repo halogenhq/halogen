@@ -262,7 +262,7 @@ A panel that keeps screens adds `{panel}/screens`. Each route reads the screens 
 | Method | Path | Answers |
 |---|---|---|
 | `GET` | `/screens` | The page `Halogen/Screens/Index`, the user's screens first, then the shared ones |
-| `POST` | `/screens` | A save, `{ "source": .. }` of a call's screen or `{ "copy": id }` of a screen that the user may open, as the user's own: `303` to its page |
+| `POST` | `/screens` | A save, `{ "source": .. }` of a call's screen or `{ "copy": id }` of a screen that the user may open, as the user's own: `302` to its page |
 | `GET` | `/screens/{id}` | The page `Halogen/Screens/Show`, each part read again as the viewer |
 | `PATCH` | `/screens/{id}` | A change of its `title`, `shared` or `pinned`, by its owner alone: `403` to another user |
 | `DELETE` | `/screens/{id}` | Its deletion, by its owner alone |

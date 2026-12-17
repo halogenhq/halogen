@@ -9,6 +9,7 @@ use laravel::validation::{InvalidInput, Sometimes};
 use crate::ai::Grant;
 use crate::ai::Scope;
 use crate::ai::tools::Toolbox;
+use crate::auth::impersonation;
 use crate::http::handlers::screen_calls::called;
 use crate::panel::AnyPanel;
 use crate::schema::{PageComponent, SavedScreen, Status};
@@ -48,8 +49,9 @@ pub(crate) struct UpdateScreen {
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
 ) -> laravel::Result<Page> {
-    let store = admitted(&panel, &user).await?;
+    let store = admitted(&panel, &user, &session).await?;
     let base = base_url(&panel);
     let screens: Vec<SavedScreen> = store
         .screens(&user, &place(&panel))
@@ -72,7 +74,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     session: Session,
     Valid(input): Valid<StoreScreen>,
 ) -> laravel::Result<Redirect> {
-    let store = admitted(&panel, &user).await?;
+    let store = admitted(&panel, &user, &session).await?;
     let (title, screen) = match (input.copy, input.source) {
         (Some(copy), None) => {
             let original = store
@@ -105,9 +107,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Page> {
-    let store = admitted(&panel, &user).await?;
+    let store = admitted(&panel, &user, &session).await?;
     let stored = store
         .screen(&user, &place(&panel), &id)
         .await?
@@ -141,10 +144,11 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateScreen>,
 ) -> laravel::Result<Redirect> {
-    let store = owned(&panel, &user, &id).await?;
+    let store = owned(&panel, &user, &session, &id).await?;
     let shared = input.shared.present().copied();
     if shared == Some(true) && !assistant(&panel)?.can_share_screens(&user).await? {
         return Err(laravel::abort(403));
@@ -163,9 +167,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
-    let store = owned(&panel, &user, &id).await?;
+    let store = owned(&panel, &user, &session, &id).await?;
     store.delete(&user, &place(&panel), &id).await?;
     notify(&panel, "screens.deleted")?;
     Ok(Redirect::to(format!("{}/screens", base_url(&panel))))
@@ -173,8 +178,13 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
 
 // The panel's screens, when the user owns the screen `id`: another user's that they may open is a `403`, and one that they
 // may not a `404`.
-async fn owned<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: &str) -> laravel::Result<Screens<U>> {
-    let store = admitted(panel, user).await?;
+async fn owned<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    session: &Session,
+    id: &str,
+) -> laravel::Result<Screens<U>> {
+    let store = admitted(panel, user, session).await?;
     match store.screen(user, &place(panel), id).await? {
         Some(screen) if screen.is_own => Ok(store),
         Some(_) => Err(laravel::abort(403)),
@@ -186,10 +196,15 @@ fn assistant<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&crate::assis
     panel.ai.assistant.as_ref().ok_or_else(|| laravel::abort(404))
 }
 
-// The panel's screens, for a user who may open its assistant.
-pub(crate) async fn admitted<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Screens<U>> {
+// The panel's screens, for a user who may open its assistant, and never while an admin acts as them, as the assistant
+// isn't.
+pub(crate) async fn admitted<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    session: &Session,
+) -> laravel::Result<Screens<U>> {
     let store = panel.ai.screens.clone().ok_or_else(|| laravel::abort(404))?;
-    if !assistant(panel)?.admits(user).await? {
+    if impersonation::is_impersonating(session) || !assistant(panel)?.admits(user).await? {
         return Err(laravel::abort(404));
     }
     Ok(store)
