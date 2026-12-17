@@ -29,7 +29,8 @@ type Model interface {
 	Delete(ctx context.Context, record any) error
 
 	Load(ctx context.Context, record any, relations ...string) error
-	LoadMissing(ctx context.Context, record any, relations ...string) error
+	// LoadMissing loads the relations that records lack in one query each.
+	LoadMissing(ctx context.Context, records []any, relations ...string) error
 	AttachTo(ctx context.Context, record any, relation string, key any) error
 	AttachMissingTo(ctx context.Context, record any, relation string, key any) error
 	// AttachWith links key with values in the join row's columns.
@@ -102,8 +103,19 @@ func (modelOf[M]) Load(ctx context.Context, record any, relations ...string) err
 	return model.Load(ctx, As[M](record), relations...)
 }
 
-func (modelOf[M]) LoadMissing(ctx context.Context, record any, relations ...string) error {
-	return model.LoadMissing(ctx, As[M](record), relations...)
+func (modelOf[M]) LoadMissing(ctx context.Context, records []any, relations ...string) error {
+	models := make([]M, len(records))
+	for i, record := range records {
+		models[i] = *As[M](record)
+	}
+	if err := model.LoadManyMissing(ctx, models, relations...); err != nil {
+		return err
+	}
+	for i, record := range records {
+		*As[M](record) = models[i]
+	}
+
+	return nil
 }
 
 func (modelOf[M]) AttachTo(ctx context.Context, record any, relation string, key any) error {
