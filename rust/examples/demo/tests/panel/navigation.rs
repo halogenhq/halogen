@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::support::{Masthead, forge};
 
-const WEBSITE: &str = "http://localhost/admin/forge/website";
+const WEBSITE: &str = "/admin/forge/website";
 
 /// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {

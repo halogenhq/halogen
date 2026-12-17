@@ -234,7 +234,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     key: &str,
     active: ActivePage<'_>,
 ) -> laravel::Result<Vec<schema::SubNavigationItem>> {
-    let base = panel.url(&format!("/{}/{}", resource.identity().slug(), key_segment(key)));
+    let base = panel.link(&format!("/{}/{}", resource.identity().slug(), key_segment(key)));
     let mut items = Vec::new();
     // Every page of the record but its edit page shows the record, which the user must be able to view.
     let can_view = resource
@@ -363,7 +363,7 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
                 continue;
             };
             if let Some(badge) = badge.await? {
-                badges.insert(panel.url(&format!("/{path}")), badge.into_schema());
+                badges.insert(panel.link(&format!("/{path}")), badge.into_schema());
             }
         }
         Ok::<_, laravel::Error>(badges)

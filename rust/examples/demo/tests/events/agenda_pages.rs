@@ -75,24 +75,18 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         .equals(
             "resource.breadcrumbs",
             json!([
-                { "title": "Meetups", "url": "http://localhost/admin/forge/meetups" },
-                { "title": "Rust Hanoi", "url": format!("http://localhost/admin/forge/meetups/{}", hanoi.id) },
+                { "title": "Meetups", "url": "/admin/forge/meetups" },
+                { "title": "Rust Hanoi", "url": format!("/admin/forge/meetups/{}", hanoi.id) },
             ]),
         );
     assert_eq!(
         items(page.prop("subNavigation").expect("the meetup's sub-navigation")),
         [
-            (
-                "View".to_owned(),
-                format!("http://localhost/admin/forge/meetups/{}", hanoi.id)
-            ),
-            (
-                "Edit".to_owned(),
-                format!("http://localhost/admin/forge/meetups/{}/edit", hanoi.id)
-            ),
+            ("View".to_owned(), format!("/admin/forge/meetups/{}", hanoi.id)),
+            ("Edit".to_owned(), format!("/admin/forge/meetups/{}/edit", hanoi.id)),
             (
                 "Agenda".to_owned(),
-                format!("http://localhost/admin/forge/meetups/{}/agenda-items", hanoi.id)
+                format!("/admin/forge/meetups/{}/agenda-items", hanoi.id)
             ),
         ]
     );
@@ -273,7 +267,7 @@ async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: 
     let (hanoi, mut slots) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
     slots[0].update().confirmed(true).await?;
     let (saigon, _) = programme("Rust Saigon", &["Keynote"]).await?;
-    let agenda = format!("http://localhost/admin/forge/meetups/{}/agenda-items", hanoi.id);
+    let agenda = format!("/admin/forge/meetups/{}/agenda-items", hanoi.id);
 
     // The badge loads after the meetup's page, and counts that meetup's slots alone.
     app.halogen()

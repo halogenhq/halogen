@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator may open a post's Comments, Tags and SEO preview under View, with no Edit item. A read-only preview refuses writes.",
+    "description": "A moderator may open a post's Comments, Tags and SEO preview under View, with no Edit item, and the preview's breadcrumbs lead back to the post and its list, each linked by its path. A read-only preview refuses writes.",
     "persona": "moderator",
     "steps": [
         {
@@ -12,10 +12,10 @@
                     "relation": { "name": "comments", "$etc": true },
                     "relationManager:comments": "$any",
                     "subNavigation": [
-                        { "label": "Xem", "$etc": true },
-                        { "label": "Comments", "isActive": true, "$etc": true },
-                        { "label": "Tags", "$etc": true },
-                        { "label": "SEO preview", "$etc": true }
+                        { "label": "Xem", "url": "/admin/forge/posts/1", "$etc": true },
+                        { "label": "Comments", "url": "/admin/forge/posts/1/comments", "isActive": true, "$etc": true },
+                        { "label": "Tags", "url": "/admin/forge/posts/1/tags", "$etc": true },
+                        { "label": "SEO preview", "url": "/admin/forge/posts/1/seo-preview", "$etc": true }
                     ],
                     "$etc": true
                 }
@@ -27,7 +27,7 @@
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/posts/1/seo-preview" },
-            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "page": { "title": "SEO preview", "$etc": true }, "record": { "title": "$any", "slug": "$any", "$etc": true }, "$etc": true } }
+            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "page": { "title": "SEO preview", "$etc": true }, "record": { "title": "$any", "slug": "$any", "$etc": true }, "breadcrumbs": [{ "title": "$any", "url": "/admin/forge/posts" }, { "title": "$any", "url": "/admin/forge/posts/1" }, { "title": "SEO preview" }], "$etc": true } }
         },
         {
             "request": { "method": "PATCH", "path": "/admin/forge/posts/1/seo-preview", "json": { "title": "Rewritten" } },

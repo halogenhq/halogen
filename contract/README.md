@@ -37,6 +37,8 @@ Leave a flag out where its default holds. A flag that turns a default off is nam
 | Minute and second steps | 1 to 59 |
 | Grid counts, numeric spans, `lineClamp` and the length of a one-time code | From 1 |
 
+A link between the panel’s own pages is a path, such as `/admin/posts/12`, with the tenant’s segment where the URL has one. That holds for an item of the sidebar or of a sub-navigation and for a breadcrumb. A badge of an item is keyed by the same path.
+
 An object is closed with `additionalProperties: false`. Where several schemas share an object, such as `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`, each part stays open and the whole closes with `unevaluatedProperties: false`.
 
 `BuiltinComponent`, `BuiltinColumn` and `BuiltinFilter` are unions of what Halogen ships, told apart by `component`. Each branch is closed, so a built-in carries only the props that its definition names.
