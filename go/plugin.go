@@ -22,6 +22,9 @@
 //	halogen.NewPanel("admin", policies.ViewPanel).Plugins(
 //		tags.New[models.User]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[models.Meetup](),
 //	)
+//
+// Every word that the plugin shows is a key of Catalog, which an application
+// translates with the panel's CatalogTranslations.
 package tags
 
 import (
@@ -123,14 +126,15 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 	return nil
 }
 
-// Register adds the module that draws the field, and the pages.
+// Register adds the plugin's catalog, the module that draws the field, and
+// the pages.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
+	panel.Catalog(Catalog).AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
 		Components(component).
 		Stylesheets("halogen-tags.css").
 		Schema(1))
 	for _, page := range p.pages {
-		panel.Resources(resourceOf[U](page))
+		panel.Resources(resourceOf[U](page, sharedIn(p.shared, page.tagType)))
 	}
 }
 
@@ -140,7 +144,11 @@ type sharedTypes struct {
 }
 
 func isShared(ctx context.Context, tagType *string) bool {
-	return slices.ContainsFunc(laravel.ServicesOf[*sharedTypes](ctx).types, func(shared *string) bool {
+	return sharedIn(laravel.ServicesOf[*sharedTypes](ctx).types, tagType)
+}
+
+func sharedIn(types []*string, tagType *string) bool {
+	return slices.ContainsFunc(types, func(shared *string) bool {
 		return shared == nil && tagType == nil || shared != nil && tagType != nil && *shared == *tagType
 	})
 }

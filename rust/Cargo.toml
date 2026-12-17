@@ -9,9 +9,10 @@ license = "MIT"
 repository = "https://github.com/halogenhq/halogen-tags"
 keywords = ["halogen", "halogen-plugin", "tags"]
 categories = ["web-programming"]
-# What the crate publishes: its sources, the element's bundle in `dist` and the migrations in `database` with `build.rs`,
-# which watches them. `cargo package --list` shows them.
-include = ["/src", "/dist", "/database", "/build.rs", "/README.md", "/LICENSE"]
+# What the crate publishes: its sources, the element's bundle in `dist`, its catalog in `lang`, `resources` with the
+# element's props schema, and the migrations in `database` with `build.rs`, which watches them. `cargo package --list`
+# shows them.
+include = ["/src", "/dist", "/lang", "/resources", "/database", "/build.rs", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.

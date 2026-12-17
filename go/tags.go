@@ -79,7 +79,24 @@ func (t *Tags[M]) CreatesTagsFor[U any](ability func() auth.Ability[U]) *Tags[M]
 // Input returns the field that writes these tags, over field, a pointer to
 // the model's field tagged db:"-" that holds them.
 func (t *Tags[M]) Input(field *[]Choice) *form.CustomField {
-	return form.NewRelatedCustomField[M](field, component, t)
+	return form.NewRelatedCustomField[M](field, component, t).Props(inputProps{Labels: inputLabels{
+		Remove: Catalog.Label(textRemove),
+		Create: Catalog.Label(textCreate),
+		Empty:  Catalog.Label(textEmpty),
+	}})
+}
+
+// What the field's element receives as its props, which
+// resources/js/halogen/spatie-tags-input.schema.json describes: its words, in
+// the request's locale, with :name for the element to fill.
+type inputProps struct {
+	Labels inputLabels `json:"labels"`
+}
+
+type inputLabels struct {
+	Remove i18n.Label `json:"remove"`
+	Create i18n.Label `json:"create"`
+	Empty  i18n.Label `json:"empty"`
 }
 
 // Column returns a column of the names of these tags that each record
@@ -298,7 +315,7 @@ func (t *Tags[M]) Labels(ctx context.Context, keys []string) ([]schema.SelectOpt
 func optionsOf(tags []spatie.Tag, locale string) []schema.SelectOption {
 	options := make([]schema.SelectOption, len(tags))
 	for i, tag := range tags {
-		options[i] = form.Option(strconv.FormatInt(tag.ID, 10), nameOf(tag, locale))
+		options[i] = schema.SelectOption{Value: strconv.FormatInt(tag.ID, 10), Label: nameOf(tag, locale)}
 	}
 
 	return options
@@ -307,11 +324,8 @@ func optionsOf(tags []spatie.Tag, locale string) []schema.SelectOption {
 // Save writes the tags of this type that value holds on record, creating a
 // new one for a user whom the field lets, and returns the change of their
 // names.
-func (t *Tags[M]) Save(ctx context.Context, record *M, value []Choice, save *form.Save) (*form.Change, error) {
+func (t *Tags[M]) Save(ctx context.Context, record *M, value []Choice, _ *form.Save) (*form.Change, error) {
 	locale := i18n.Locale(ctx)
-	if err := t.check(ctx, value, save.Field, locale); err != nil {
-		return nil, err
-	}
 	key := keyOf(record)
 	before, err := t.assigned(ctx, []int64{key}, locale)
 	if err != nil {
@@ -406,9 +420,9 @@ func namesOf(tags []Choice) []string {
 	return names
 }
 
-// check refuses a tag of another type, and a new one from a user whom the
+// Check refuses a tag of another type, and a new one from a user whom the
 // field doesn't let create tags, as the field's errors by the tag's place.
-func (t *Tags[M]) check(ctx context.Context, value []Choice, field, locale string) error {
+func (t *Tags[M]) Check(ctx context.Context, _ *M, value []Choice, check *form.Check) error {
 	creates := false
 	if t.creates != nil && slices.ContainsFunc(value, func(tag Choice) bool { return tag.ID == 0 }) {
 		var err error
@@ -422,20 +436,20 @@ func (t *Tags[M]) check(ctx context.Context, value []Choice, field, locale strin
 			ids = append(ids, tag.ID)
 		}
 	}
-	known, err := spatie.From(ctx).Query(t.selection(ctx, locale)).WhereIn("id", ids).Pluck[int64](ctx, "id")
+	known, err := spatie.From(ctx).Query(t.selection(ctx, i18n.Locale(ctx))).WhereIn("id", ids).Pluck[int64](ctx, "id")
 	if err != nil {
 		return err
 	}
 	var invalid validation.Errors
 	for at, tag := range value {
-		key := field + "." + strconv.Itoa(at)
+		key := check.Field + "." + strconv.Itoa(at)
 		switch {
 		case tag.ID != 0 && !slices.Contains(known, tag.ID):
-			invalid.Add(key, "The tag isn't one of this field's.")
+			invalid.Add(key, Catalog.Message(ctx, textUnknownTag))
 		case tag.ID == 0 && strings.TrimSpace(tag.Name) == "":
-			invalid.Add(key, "A new tag needs a name.")
+			invalid.Add(key, Catalog.Message(ctx, textUnnamedTag))
 		case tag.ID == 0 && !creates:
-			invalid.Add(key, "Choose one of the tags that exist.")
+			invalid.Add(key, Catalog.Message(ctx, textExistingTags))
 		}
 	}
 	if len(invalid) == 0 {

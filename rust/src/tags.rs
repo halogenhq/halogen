@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use halogen::custom::CustomField;
 use halogen::form::{Change, Check, Read, RelatedValue, Save};
+use halogen::i18n::{Catalog, Label};
 use laravel::auth::Ability;
 use laravel::db::{self, Builder, col};
 use laravel::model::Model;
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use spatie_tags::{Config, HasTags, TagModel};
 
-use crate::types;
+use crate::{TagsText, types};
 
 /// A tag that a field holds: one that exists by its `id`, with its `name` in the reader's locale, or one to create by
 /// its `name` alone, in the locale of the user who saves.
@@ -30,8 +31,35 @@ pub struct SpatieTagsInput;
 
 impl CustomField for SpatieTagsInput {
     const COMPONENT: &'static str = "SpatieTagsInput";
-    type Props = ();
+    type Props = SpatieTagsInputProps;
     type Value = Vec<TagChoice>;
+}
+
+/// What `SpatieTagsInput` receives as `props`, which `resources/js/halogen/spatie-tags-input.schema.json` describes.
+#[derive(Clone, Debug, Serialize)]
+pub struct SpatieTagsInputProps {
+    pub labels: SpatieTagsInputLabels,
+}
+
+/// The words that `SpatieTagsInput` shows, labels that read in each request's locale. The element fills `:name`.
+#[derive(Clone, Debug, Serialize)]
+pub struct SpatieTagsInputLabels {
+    pub remove: Label,
+    pub create: Label,
+    pub empty: Label,
+}
+
+impl SpatieTagsInputProps {
+    /// The words of the plugin's catalog.
+    pub(crate) fn new() -> Self {
+        Self {
+            labels: SpatieTagsInputLabels {
+                remove: TagsText::Remove.into(),
+                create: TagsText::Create.into(),
+                empty: TagsText::Empty.into(),
+            },
+        }
+    }
 }
 
 type Allowing<'a> = Pin<Box<dyn Future<Output = laravel::Result<bool>> + Send + 'a>>;
@@ -45,7 +73,7 @@ const FOUND: u64 = 50;
 /// unless the plugin shares it with `shared_type`.
 ///
 /// ```ignore
-/// SpatieTagsInput::related("topics", (), Tags::<Meetup>::of_type("topic").creates_tags_for(MeetupPolicy::create))
+/// Tags::<Meetup>::of_type("topic").creates_tags_for(MeetupPolicy::create).input("topics")
 /// ```
 pub struct Tags<M> {
     tag_type: Option<String>,
@@ -207,7 +235,7 @@ impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
             .collect())
     }
 
-    async fn check(&self, value: &Vec<TagChoice>, check: &Check<'_>) -> laravel::Result<()> {
+    async fn check(&self, _record: Option<&M>, value: &Vec<TagChoice>, check: &Check<'_>) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
         let creates = match &self.creates {
             Some(creates) if value.iter().any(|tag| tag.id.is_none()) => creates(check).await?,
@@ -225,13 +253,13 @@ impl<M: HasTags + Send + Sync + 'static> RelatedValue<M> for Tags<M> {
         for (at, tag) in value.iter().enumerate() {
             match tag.id {
                 Some(id) if !known.contains(&id) => {
-                    errors.add(format!("{}.{at}", check.field()), "The tag isn't one of this field's.");
+                    errors.add(format!("{}.{at}", check.field()), TagsText::UnknownTag.message());
                 }
                 None if tag.name.trim().is_empty() => {
-                    errors.add(format!("{}.{at}", check.field()), "A new tag needs a name.");
+                    errors.add(format!("{}.{at}", check.field()), TagsText::UnnamedTag.message());
                 }
                 None if !creates => {
-                    errors.add(format!("{}.{at}", check.field()), "Choose one of the tags that exist.");
+                    errors.add(format!("{}.{at}", check.field()), TagsText::ExistingTags.message());
                 }
                 _ => {}
             }
