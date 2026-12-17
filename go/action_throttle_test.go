@@ -13,9 +13,11 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/rate"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 )
@@ -68,6 +70,61 @@ func TestARunOverTheActionsRateLimitShowsItsOwnToast(t *testing.T) {
 		AssertFlash("toasts.0.status", "warning")
 	if sent != 1 {
 		t.Errorf("the action sent %d emails", sent)
+	}
+}
+
+type captioning struct {
+	Text string `json:"text"`
+}
+
+type (
+	describe    struct{}
+	describeAll struct{}
+)
+
+func captioned(d *action.Definition[clipping, captioning]) *action.Definition[clipping, captioning] {
+	return d.RateLimit(rate.PerMinute(1)).Schema(func(in *captioning) []form.Component {
+		return []form.Component{form.NewTextInput(&in.Text).Required()}
+	})
+}
+
+func (describe) Definition(d *action.Definition[clipping, captioning]) *action.Definition[clipping, captioning] {
+	return captioned(d)
+}
+
+func (describe) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (describe) Handle(context.Context, *clipping, *staffer, captioning) (*action.Result, error) {
+	return action.Success("Captioned."), nil
+}
+
+func (describeAll) Definition(d *action.Definition[clipping, captioning]) *action.Definition[clipping, captioning] {
+	return captioned(d)
+}
+
+func (describeAll) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (describeAll) Handle(context.Context, *clipping, *staffer, captioning) error { return nil }
+
+func TestARunWithInvalidInputCountsAgainstTheActionsRateLimit(t *testing.T) {
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}, versions: map[string]string{}}
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutViewPage().EditHeaderActions().
+			RecordActions(action.NewRecordAction(describe{})).
+			ToolbarActions(action.NewBulkAction(describeAll{})))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	for path, body := range map[string]func(text string) map[string]any{
+		"/admin/clippings/hanoi.png/actions/describe": func(text string) map[string]any { return map[string]any{"text": text} },
+		"/admin/clippings/bulk-actions/describe-all": func(text string) map[string]any {
+			return map[string]any{"keys": []string{"hanoi.png"}, "input": map[string]any{"text": text}}
+		},
+	} {
+		run := func(text string) *webtest.Response {
+			return client.From("/admin/clippings").WithoutRedirects().PostJSON(path, body(text))
+		}
+		run("").AssertUnprocessable()
+		run("The Old Quarter at dusk").AssertStatus(http.StatusTooManyRequests)
 	}
 }
 

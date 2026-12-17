@@ -1,0 +1,223 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's AI client deletes a comment once she confirms it. The first call deletes nothing: it asks her, with a state for the client to send back with her answer. Her yes to one comment deletes no other. With the same arguments it deletes the comment, and the same answer again runs nothing.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Comment assistant",
+                    "scopes": ["read", "delete"],
+                    "resources": ["comments"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "agent" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": { "resource": "comments", "key": "2" },
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "resultType": "input_required",
+                        "requestState": { "$capture": "state" },
+                        "inputRequests": {
+                            "confirm": {
+                                "method": "elicitation/create",
+                                "params": { "mode": "form", "message": "$any", "$etc": true },
+                                "$etc": true
+                            }
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": { "resource": "comments", "key": "3" },
+                        "inputResponses": { "confirm": { "action": "accept", "content": { "confirm": true } } },
+                        "requestState": "{state}",
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": { "error": "invalid_confirmation", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 40, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": { "resource": "comments", "key": "2" },
+                        "inputResponses": { "confirm": { "action": "accept", "content": { "confirm": true } } },
+                        "requestState": "{state}",
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": { "resource": "comments", "deleted": true, "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 39, "spam": 10 }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "delete-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "delete-record",
+                        "arguments": { "resource": "comments", "key": "2" },
+                        "inputResponses": { "confirm": { "action": "accept", "content": { "confirm": true } } },
+                        "requestState": "{state}",
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } }
+                        }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "isError": true,
+                        "structuredContent": { "error": "invalid_confirmation", "$etc": true },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

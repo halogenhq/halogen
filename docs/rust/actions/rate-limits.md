@@ -34,7 +34,7 @@ Set the window with `Limit::per_minute`, `Limit::per_hour` or `Limit::per_day`. 
 
 A row, header and toast button for the same order share the allowance. Another order gets its own. The limiter uses the application's default cache store and replenishes attempts over the chosen period.
 
-Precognition and a request stopped for password confirmation don't use an attempt. A download counts when the user follows the link that executes the handler. If a mail provider limits the whole account, enforce that budget separately.
+An attempt counts once access is checked, whether or not its input is valid. Precognition and a request stopped for password confirmation don't use one. A download counts when the user follows the link that executes the handler. If a mail provider limits the whole account, enforce that budget separately.
 
 ## Test the refusal
 

@@ -63,6 +63,9 @@ func TestACapturedTextIsKeptByItsName(t *testing.T) {
 	if captured["token"] != "halogen_1" {
 		t.Errorf("captured %v", captured)
 	}
+	if text := filled("Bearer {token}, {other}", captured); text != "Bearer halogen_1, {other}" {
+		t.Errorf("the header is %q", text)
+	}
 }
 
 func TestAnAbsentKeyHasNoValue(t *testing.T) {

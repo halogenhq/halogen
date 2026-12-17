@@ -1278,7 +1278,12 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
             };
             let access = form_access(self, parts.form(), user).await?;
             let table = table_for(parts.table(), Some(user)).await?;
-            exposed_schema(parts.form(), &access, &table, actions, user, exposure).await
+            let schema = exposed_schema(parts.form(), &access, &table, actions, user, exposure).await?;
+            Ok(if parts.declaration.version_check {
+                schema
+            } else {
+                schema.without_versions()
+            })
         })
     }
 }

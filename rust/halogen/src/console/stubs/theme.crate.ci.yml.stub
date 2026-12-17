@@ -32,7 +32,7 @@ jobs:
         with:
           workspaces: rust
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+      - run: cargo clippy --all-targets --features database-sqlite -- -D warnings
 
   # The theme's tests, `assert_theme_conforms` among them.
   test:
@@ -64,7 +64,7 @@ jobs:
             echo "::error::The package leaves out dist/theme.css."
             exit 1
           fi
-      - run: cargo package --features laravel-rust/database-sqlite
+      - run: cargo package --features database-sqlite
 
   # A pull request's public API against its base branch's, which a semver-compatible release keeps.
   semver:
@@ -81,7 +81,7 @@ jobs:
           manifest-path: rust/Cargo.toml
           baseline-rev: ${{ github.event.pull_request.base.sha }}
           feature-group: only-explicit-features
-          features: laravel-rust/database-sqlite
+          features: database-sqlite
 
   # RustSec's advisories against the dependencies, on each change and each week.
   audit:

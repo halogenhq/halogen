@@ -1,11 +1,34 @@
 name: Set up Go
-description: Installs the Go release that go/go.mod names and restores the modules and the build cache of every go.sum.
+description: Installs the Go release that go/go.mod names and restores the modules and the dependencies' build.
+inputs:
+  cache:
+    description: restore to read the cache, save for the one job that also writes it, or empty for none.
+    default: restore
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+    - id: go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go/go.mod
         # go.mod names no patch, and an older cached one fails govulncheck on the standard library.
         check-latest: true
-        cache-dependency-path: go/**/go.sum
+        # Its key is the same in every job, so the first to finish would save its build in place of the others'.
+        cache: false
+    - if: inputs.cache == 'restore' || (inputs.cache == 'save' && github.ref != 'refs/heads/main')
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.GOCACHE }}
+          ${{ steps.go.outputs.GOMODCACHE }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go/**/go.sum') }}
+        restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
+    # Only main saves, so pull requests' caches don't evict main's from the repository's quota.
+    - if: inputs.cache == 'save' && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.GOCACHE }}
+          ${{ steps.go.outputs.GOMODCACHE }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go/**/go.sum') }}
+        restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
