@@ -491,27 +491,29 @@ impl halogen::ResourceHooks for PostResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
-            TextEntry::relationship(Post::user, User::name)
-                .label("Author")
-                .suffix_action::<ChangeAuthor>(),
-            TextEntry::new(Post::stage)
-                .badge()
-                .labels(Stage::options())
-                .colors(Stage::colors()),
-            TextEntry::relationship(Post::tags, Tag::handle)
-                .label("Tags")
-                .badge()
-                .prefix("#")
-                .limit_list(5)
-                .expandable_limited_list()
-                .placeholder("No tags"),
-            IconEntry::new(Post::published).boolean(),
-            // The lock or the globe says Private or Public on hover and to a screen reader.
-            IconEntry::new(Post::visibility)
-                .icons(Visibility::icons())
-                .colors(Visibility::colors())
-                .labels(Visibility::options())
-                .icon_only(),
+            // The post's short facts read across the page, as a property list, rather than down it.
+            Grid::new().columns(3).column_span_full().schema((
+                TextEntry::relationship(Post::user, User::name)
+                    .label("Author")
+                    .suffix_action::<ChangeAuthor>(),
+                TextEntry::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors()),
+                TextEntry::relationship(Post::tags, Tag::handle)
+                    .label("Tags")
+                    .badge()
+                    .prefix("#")
+                    .limit_list(5)
+                    .expandable_limited_list()
+                    .placeholder("No tags"),
+                IconEntry::new(Post::published).boolean(),
+                // The lock or the globe beside Private or Public.
+                IconEntry::new(Post::visibility)
+                    .icons(Visibility::icons())
+                    .colors(Visibility::colors())
+                    .labels(Visibility::options()),
+            )),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")
@@ -534,16 +536,18 @@ impl halogen::ResourceHooks for PostResource {
                 .check_file_existence()
                 .placeholder("No cover")
                 .column_span_full(),
-            TextEntry::new(Post::seo_title)
-                .label("SEO title")
-                .limit(60)
-                .placeholder("The title"),
-            TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
-            TextEntry::new(Post::canonical_url)
-                .label("Canonical URL")
-                .placeholder("Written here")
-                .copyable()
-                .suffix_url_action(open_original()),
+            Grid::new().columns(3).column_span_full().schema((
+                TextEntry::new(Post::seo_title)
+                    .label("SEO title")
+                    .limit(60)
+                    .placeholder("The title"),
+                TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
+                TextEntry::new(Post::canonical_url)
+                    .label("Canonical URL")
+                    .placeholder("Written here")
+                    .copyable()
+                    .suffix_url_action(open_original()),
+            )),
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
             Section::new("Fee")
                 .description("What the magazine pays the writer, in đồng.")
@@ -554,6 +558,7 @@ impl halogen::ResourceHooks for PostResource {
                     .placeholder("No fee"),)),
             Section::new("Publishing")
                 .header_actions(InfolistActions::new().add::<Publish>())
+                .columns(3)
                 .schema((
                     TextEntry::new(Post::published_at)
                         .since()
