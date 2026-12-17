@@ -401,7 +401,7 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
-		return pg.delete(replacingWrite(r, replacedWrite{delete: action.Delete}), trace, action, record)
+		return pg.delete(r, trace, action, record)
 	case bind.BuiltinReplicate:
 		return pg.replicate(r, trace, action, record)
 	}
@@ -661,14 +661,15 @@ func (pg *resourcePages) leaveRecord(r *web.Request) *web.Response {
 	return web.Redirect(keepListQuery(list, r.Referer()))
 }
 
-func (pg *resourcePages) withEditWrite(r *web.Request) *web.Request {
+// editWrite is the SaveFunc of the built-in Edit, whose modal the save is of, or nil for the resource's own save.
+func (pg *resourcePages) editWrite() func(ctx context.Context, record any, values db.Values) error {
 	for _, action := range bind.Actions(pg.placed(placeRecord)) {
 		if action.Builtin == bind.BuiltinEdit && action.Save != nil {
-			return replacingWrite(r, replacedWrite{save: action.Save})
+			return action.Save
 		}
 	}
 
-	return r
+	return nil
 }
 
 // What the action's modal reads before a run, which alone needs a recent password confirmation.
@@ -1105,7 +1106,7 @@ func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key st
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.runRecovery(r, action, record, batch)
 	case bind.BuiltinDelete:
-		return pg.deleteWithEvent(r, pg.resource, record, action.Schema.Name, batch)
+		return pg.deleteWithEvent(r, pg.resource, action, record, action.Schema.Name, batch)
 	case bind.BuiltinDetach, bind.BuiltinDissociate:
 		if err := pg.resource.unlink(r, action.Builtin, record); err != nil {
 			return err

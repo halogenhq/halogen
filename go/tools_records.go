@@ -618,11 +618,11 @@ func (s *mcpServer) createRecord(r *web.Request, asked createArguments, _ mcpwir
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	record, err := e.create(request)
+	record, err := e.create(r, values)
 	if err != nil {
 		return mcpwire.Result{}, refusesWhole("values", err)
 	}
@@ -668,11 +668,11 @@ func (s *mcpServer) updateRecord(r *web.Request, asked updateArguments, _ mcpwir
 			return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
 		}
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPatch, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	err = e.update(request, record, version)
+	err = e.update(r, record, values, version)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
 	}

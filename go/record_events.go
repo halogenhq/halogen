@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -89,9 +91,9 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
 }
 
-func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, record any, name, batch string) error {
+func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, action *bind.Action, record any, name, batch string) error {
 	snapshot := snapshotOf(pg.resource, record)
-	if err := writes.destroy(ctx, record); err != nil {
+	if err := writes.destroy(ctx, record, action.Delete); err != nil {
 		return err
 	}
 	return snapshot.dispatch(ctx, nil, pg.resource.Labels().Slug, "", name, batch)

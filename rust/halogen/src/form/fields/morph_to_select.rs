@@ -620,7 +620,7 @@ mod tests {
         let form = Form::<Banner>::new().components((target,));
         assert_eq!(
             errors(&form, json!({ "target_type": null, "target_id": null })),
-            ["The target field is required.", "The target type field is required."]
+            ["The target type field is required.", "The target field is required."]
         );
     }
 

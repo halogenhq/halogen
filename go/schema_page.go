@@ -706,9 +706,13 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	filled, err := validate.FillWritten(r, "", pg.inputs, operation, input, stored)
+	values, err := validate.Values(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	filled, err := validate.Fill(r, values, pg.inputs, operation, input, stored)
 	if _, ok := validate.PrecognitionOf(r); ok {
-		return prepared(r, pg.inputs, pg.stepHooks, operation, err)
+		return prepared(r, "", pg.inputs, pg.stepHooks, operation, err)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -717,15 +721,11 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	// the current one, a record's locked until the save ends.
 	sent, versioned := "", false
 	if pg.record != nil || pg.version != nil {
-		if sent, versioned, err = sentVersion(r); err != nil {
+		if sent, versioned, err = versionIn(values); err != nil {
 			return web.Fail(err)
 		}
 	}
-	body, err := r.Bind[map[string]any]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := checkCurrentPasswords(r, filled, body); err != nil {
+	if err := checkCurrentPasswords(r, filled, values); err != nil {
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
@@ -737,7 +737,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			}
 		}
 		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
-		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored, nil)
+		settled, _, err := upload.StoreForm(r, upload.SessionOf(r), files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored, nil)
 		if err != nil {
 			return err
 		}

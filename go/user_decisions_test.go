@@ -51,6 +51,14 @@ func TestAnImpersonatedUserAndAGuestGetAnswersOfTheirOwn(t *testing.T) {
 	policy.assertAsked(t, 3)
 }
 
+func TestEachCopyOfAUserSharesItsAnswers(t *testing.T) {
+	ctx, posts, policy := requestOf(t, http.MethodGet), &resource{}, &answers{}
+	for range 3 {
+		policy.allows(t, ctx, posts, &discussant{id: "1"}, "create", true)
+	}
+	policy.assertAsked(t, 1)
+}
+
 func TestAUserWhoSwitchesTenantsGetsAnAnswerInEach(t *testing.T) {
 	ctx, posts, editor, policy := requestOf(t, http.MethodGet), &resource{}, &discussant{id: "1"}, &answers{}
 	for range 2 {

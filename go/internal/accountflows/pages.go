@@ -197,7 +197,11 @@ func (p *Page[I]) Form(ctx context.Context) (schema.Form, error) {
 // panel's input and the host's check of its own.
 func (p *Page[I]) Read(r *web.Request) (input *I, authenticate func() error, err error) {
 	record := reflect.New(p.record)
-	if err := validate.Fill(r, "", p.form.Inputs, schema.OperationCreate, record.Interface(), nil); err != nil {
+	values, err := validate.Values(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := validate.Fill(r, values, p.form.Inputs, schema.OperationCreate, record.Interface(), nil); err != nil {
 		return nil, nil, err
 	}
 	data, input := partsOf[I](record)
