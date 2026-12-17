@@ -3,6 +3,7 @@ package operations_test
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -177,6 +178,17 @@ func work(t *testing.T, client *laraveltest.Client, name string) {
 	}
 }
 
+// valueOf returns a stat's value as the page shows it.
+func valueOf(t *testing.T, stat schema.Stat) string {
+	t.Helper()
+	var value any
+	if err := json.Unmarshal(stat.Value, &value); err != nil {
+		t.Fatal(err)
+	}
+
+	return fmt.Sprint(value)
+}
+
 func count(t *testing.T, ctx context.Context, table string) int {
 	t.Helper()
 	rows, err := db.Table(table).Count(ctx)
@@ -225,7 +237,7 @@ func TestTheQueuesPageHasACardForTheDefaultQueueAndEachNamedOne(t *testing.T) {
 	if want := []string{"default on database", "mail on database", "mail on redis"}; !slices.Equal(labels, want) {
 		t.Fatalf("the cards are %v, not %v", labels, want)
 	}
-	if got := fmt.Sprint(cards[2].Value); got != "No answer" {
+	if got := valueOf(t, cards[2]); got != "No answer" {
 		t.Errorf("the card of an unreadable queue says %s", got)
 	}
 }
@@ -421,7 +433,7 @@ func TestOnlyAUserWhoManagesTheWorkRetriesAFailedJob(t *testing.T) {
 
 func TestABatchsFailedJobsAreQueuedAgain(t *testing.T) {
 	client := newQueuedApp(t)
-	id, err := queue.NewBatch(sendReset{Token: "s3cret"}).Name("Password resets").OnConnection("database").OnQueue("default").Dispatch(client.Context())
+	id, err := queue.NewBatch(sendReset{Token: "s3cret"}).Name("Password resets").AllowFailures().OnConnection("database").OnQueue("default").Dispatch(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +478,8 @@ func TestAFailedImportIsResumedByItsOwnerAndNotRetriedHere(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&viewer).Get("/admin/workflow-runs/"+string(imported)).AssertOK().AssertProp("record.is_import", true)
+	client.ActingAs(&viewer).Get("/admin/workflow-runs/"+string(imported)).AssertOK().
+		AssertProp("record.resumed_by", "From the panel's notifications, which check that the import's file is still kept.")
 	halogentest.CallAction(client.ActingAs(&manager).Client, "/admin/workflow-runs/"+string(imported), "retry-run", nil).AssertForbidden()
 	if found, _, err := workflow.Find(ctx, imported); err != nil || found.Status != workflow.Failed {
 		t.Errorf("the import's run is %s: %v", found.Status, err)

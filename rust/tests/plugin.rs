@@ -16,7 +16,7 @@ use halogen_operations::{
 use halogen_react::React;
 use laravel::Application;
 use laravel::db::{self, values};
-use laravel::foundation::Providers;
+use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::queue::Queueable;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -56,23 +56,34 @@ fn monitor() -> ScheduleMonitor {
     ScheduleMonitor::new([MonitoredTask::new("newsletter", "0 7 * * *").expect("a task")]).expect("a monitor")
 }
 
-fn create() -> Application {
-    application(
-        Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
-            Operations::default()
-                .queues([("database", "mail"), ("redis", "mail")])
-                .schedule_monitor(monitor()),
-        ),
+fn panel() -> Panel<FixtureUser> {
+    Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
+        Operations::default()
+            .queues([("database", "mail"), ("redis", "mail")])
+            .schedule_monitor(monitor()),
     )
 }
 
+// Its jobs run as they're dispatched, as the workflows' steps do.
+fn create() -> Application {
+    configure(panel()).create()
+}
+
+/// The application whose jobs wait on the database queue for a worker.
+fn create_on_the_database_queue() -> Application {
+    configure(panel()).with_env("QUEUE_CONNECTION", "database").create()
+}
+
 fn application(panel: Panel<FixtureUser>) -> Application {
+    configure(panel).create()
+}
+
+fn configure(panel: Panel<FixtureUser>) -> ApplicationBuilder {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(migrations());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
         Err(_) => app,
     }
-    .create()
 }
 
 /// Who manages the queued work.
@@ -149,7 +160,7 @@ async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app
     Ok(())
 }
 
-#[laravel::test(app = create)]
+#[laravel::test(app = create_on_the_database_queue)]
 async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app: Application) {
     let page = app
         .get("/admin/queues")
@@ -361,6 +372,15 @@ async fn a_failed_import_is_resumed_by_its_owner_and_not_retried_here(app: Appli
     .attribute("rows", "12")
     .attribute("list", "subscribers:1")
     .await?;
+    app.halogen()
+        .show::<WorkflowRunResource<FixtureUser>>(import)
+        .acting_as(&bao())
+        .await
+        .assert_halogen()
+        .equals(
+            "record.resumed_by",
+            "From the panel's notifications, which check that the import's file is still kept.",
+        );
     app.halogen::<FixtureUser>()
         .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(import, ())
         .acting_as(&ada())
