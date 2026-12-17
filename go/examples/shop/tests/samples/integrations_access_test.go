@@ -16,7 +16,7 @@ import (
 )
 
 func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
-	client := client(t, access.Panel())
+	client := client(t, admin.ContentLocales(access.Panel()))
 	ctx := client.Context()
 	user := client.Find[models.User](1)
 	plain := halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: access.ReadOrders()})
@@ -41,7 +41,7 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 }
 
 func TestTheProfileOffersAWeekAndAMonthUnderShopsLimit(t *testing.T) {
-	panel := access.Panel().Profile(admin.ProfilePage())
+	panel := admin.ContentLocales(access.Panel()).Profile(admin.ProfilePage())
 	client := client(t, panel)
 	user := client.Find[models.User](1)
 

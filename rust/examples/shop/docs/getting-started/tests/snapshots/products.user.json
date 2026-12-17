@@ -41,6 +41,18 @@
                     "maxLength": 255
                   },
                   {
+                    "component": "TextInput",
+                    "maxLength": 160,
+                    "name": "summary",
+                    "label": "Summary",
+                    "required": false,
+                    "translatable": true,
+                    "columnSpan": {
+                      "default": "full"
+                    },
+                    "nullable": true
+                  },
+                  {
                     "component": "RichEditor",
                     "fileAttachmentsMaxSize": 12288,
                     "name": "description",

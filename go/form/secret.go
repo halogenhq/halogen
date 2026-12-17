@@ -58,6 +58,13 @@ func (s *Secret) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return json.UnmarshalDecode(dec, &s.text)
 }
 
+// UnmarshalText reads the text, as a form's request binds it.
+func (s *Secret) UnmarshalText(text []byte) error {
+	s.text = string(text)
+
+	return nil
+}
+
 func isSecret(t reflect.Type) bool {
 	return valueType(t) == reflect.TypeFor[Secret]()
 }

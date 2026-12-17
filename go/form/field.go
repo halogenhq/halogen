@@ -665,6 +665,11 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Translatable:    f.translatable,
 		RequiredLocales: f.requiredLocales,
 	}
+	if f.translatable {
+		// A request binds a db.JSON as an object of its own fields, so the map of locales binds as the JSON that it
+		// holds, which the translations' own validation checks.
+		input.Wire, input.Dehydrate = unwrapped(column.Type)
+	}
 
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
 }
