@@ -325,6 +325,13 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         false
     }
 
+    /// The names that the entries of the View page and of a row's expansion compute, which may mask the
+    /// attributes of those names: each behind the repeatable entries that hold it, as in
+    /// `["speakers", "email"]`.
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        Vec::new()
+    }
+
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its
     /// schema with every field, column and action.
     ///

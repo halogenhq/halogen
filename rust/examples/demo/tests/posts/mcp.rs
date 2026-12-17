@@ -2,11 +2,14 @@
 //! publishes a post once she confirms it. A change since she read it blocks the publish even after
 //! confirmation. Without the version she read, the agent never asks her to confirm.
 
-use app::models::{Post, Role, Stage, User};
+use app::models::{Post, PostPolicy, Role, Stage, User};
 use halogen::ai::Scope;
-use halogen::mcp::Tool;
+use halogen::form::{Form, Select, TextInput};
+use halogen::mcp::{McpAccess, Tool};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::TestMcp;
 use halogen::testing::prelude::*;
+use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -219,5 +222,67 @@ async fn an_admin_s_agent_reads_the_desk_by_stage_and_sums_no_fee(app: Applicati
     mcp.tool(Tool::ListRecords, json!({ "resource": "posts", "group": "fee" }))
         .await
         .assert_tool_error("invalid");
+    Ok(())
+}
+
+/// The admins alone see who reviews a post.
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "assignments")]
+impl halogen::ResourceHooks for AssignmentResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required(),
+            Select::relationship(Post::reviewer_id, User::name).visible_for(PostPolicy::view_fee),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+    }
+}
+
+fn with_assignments() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<AssignmentResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_assignments)]
+async fn an_agent_follows_no_relationship_that_the_form_hides_from_its_user(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let reviewer = staff(Role::Author).await?;
+    let mut post = draft(&staff(Role::Author).await?, "Rust 1.92 lands").await?;
+    post.update().reviewer_id(Some(reviewer.id)).await?;
+
+    for (role, related) in [
+        (
+            Role::Admin,
+            json!([{ "field": "reviewer_id", "resource": "staff", "key": reviewer.id.to_string() }]),
+        ),
+        (Role::Editor, json!([])),
+    ] {
+        let reader = staff(role).await?;
+        let read = app
+            .halogen()
+            .tenant(&forge)
+            .mcp(&reader)
+            .tool(Tool::GetRecord, json!({ "resource": "assignments", "key": post.id }))
+            .await;
+        read.assert_ok();
+        let record = read.structured();
+        assert_eq!(record["related"], related, "{role:?} reads {record}");
+        assert_eq!(
+            record["attributes"].get("reviewer_id").is_some(),
+            role == Role::Admin,
+            "{role:?} reads {record}"
+        );
+    }
     Ok(())
 }
