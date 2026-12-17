@@ -85,7 +85,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	page := healthPage[U]().Placement(&p.placement)
 	panel.
-		Catalog(catalog).
+		Catalog(Catalog).
 		Pages(page).
 		Widgets(widgets.New(HealthSummary[U]{page: page}).VisibleFor(View[U]))
 }

@@ -114,14 +114,14 @@ func labelsOf(checks []spatie.Result) string {
 
 func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
 	// A column's value labels are words, which the panel takes as it boots.
-	status := func(key text) string { return catalog.Message(context.Background(), key) }
+	status := func(key text) string { return Catalog.Message(context.Background(), key) }
 
 	return halogen.NewSourceTable(healthRuns[U]{},
 		func(r *healthRun) *int64 { return &r.ID },
 		func(r *healthRun) *table.Table {
 			return table.New(
-				table.NewTextColumn(&r.FinishedAt).Label(catalog.Label(textFinished)).DateTime().SinceTooltip(),
-				table.NewTextColumn(&r.Status).Label(catalog.Label(textStatus)).Badge().
+				table.NewTextColumn(&r.FinishedAt).Label(Catalog.Label(textFinished)).DateTime().SinceTooltip(),
+				table.NewTextColumn(&r.Status).Label(Catalog.Label(textStatus)).Badge().
 					Labels(
 						table.ValueLabel(runPassed, status(textPassed)),
 						table.ValueLabel(runWarning, status(textWarning)),
@@ -132,11 +132,11 @@ func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
 						table.ValueColor(runWarning, schema.ColorWarning),
 						table.ValueColor(runFailed, schema.ColorDanger),
 					),
-				table.NewTextColumn(&r.Problems).Label(catalog.Label(textProblems)).Placeholder(catalog.Label(textNoProblems)),
+				table.NewTextColumn(&r.Problems).Label(Catalog.Label(textProblems)).Placeholder(Catalog.Label(textNoProblems)),
 			).
 				DefaultSort(&r.ID, table.SortDirectionDesc).
-				EmptyStateHeading(catalog.Label(textNoRuns)).
-				EmptyStateDescription(catalog.Label(textNoRunsDescription)).
+				EmptyStateHeading(Catalog.Label(textNoRuns)).
+				EmptyStateDescription(Catalog.Label(textNoRunsDescription)).
 				Paginated(10, 25, 50)
 		},
 	)

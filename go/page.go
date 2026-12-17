@@ -2,7 +2,6 @@ package health
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	spatie "github.com/spatie/laravel-health-go"
@@ -17,7 +16,7 @@ import (
 )
 
 func healthPage[U User]() *halogen.Page[struct{}, U] {
-	return halogen.NewPage[struct{}](catalog.Label(textHealth), View[U]).
+	return halogen.NewPage[struct{}](Catalog.Label(textHealth), View[U]).
 		AccessAbility("HealthPolicy::view").
 		Slug("health").
 		NavigationIcon(schema.IconHeartPulse).
@@ -48,7 +47,7 @@ type RunHealthChecks[U User] struct{}
 
 // Definition labels the action and limits its runs.
 func (RunHealthChecks[U]) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label(catalog.Label(textRunChecks)).Icon(schema.IconRefreshCw).RateLimit(rate.PerMinute(5))
+	return d.Label(Catalog.Label(textRunChecks)).Icon(schema.IconRefreshCw).RateLimit(rate.PerMinute(5))
 }
 
 // Authorize lets the users who run the checks run them.
@@ -67,8 +66,8 @@ func (RunHealthChecks[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action
 		if err != nil {
 			laravel.Report(ctx, err)
 
-			return halogen.NewNotification(catalog.Message(ctx, textUnfinished)).
-				Body(catalog.Message(ctx, textUnfinishedBody)).
+			return halogen.NewNotification(Catalog.Message(ctx, textUnfinished)).
+				Body(Catalog.Message(ctx, textUnfinishedBody)).
 				Status(schema.StatusDanger).
 				Send(ctx)
 		}
@@ -84,16 +83,13 @@ func (RunHealthChecks[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action
 
 func toast(ctx context.Context, snapshot *spatie.Snapshot) *halogen.Notification {
 	if snapshot == nil {
-		return halogen.NewNotification(catalog.Message(ctx, textPaused)).
-			Body(catalog.Message(ctx, textPausedBody)).
+		return halogen.NewNotification(Catalog.Message(ctx, textPaused)).
+			Body(Catalog.Message(ctx, textPausedBody)).
 			Status(schema.StatusWarning)
 	}
-	switch count := len(problems(*snapshot)); count {
-	case 0:
-		return halogen.NewNotification(catalog.Message(ctx, textAllPass)).Status(schema.StatusSuccess)
-	case 1:
-		return halogen.NewNotification("1 check needs attention.").Status(schema.StatusWarning)
-	default:
-		return halogen.NewNotification(fmt.Sprintf("%d checks need attention.", count)).Status(schema.StatusWarning)
+	if count := len(problems(*snapshot)); count > 0 {
+		return halogen.NewNotification(Catalog.MessageCount(ctx, textNeedAttention, count, nil)).Status(schema.StatusWarning)
 	}
+
+	return halogen.NewNotification(Catalog.Message(ctx, textAllPass)).Status(schema.StatusSuccess)
 }

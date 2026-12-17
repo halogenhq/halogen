@@ -7,6 +7,8 @@ pub(crate) enum HealthText {
     RunChecks,
     #[key("run_checks.passed")]
     AllPass,
+    #[key("run_checks.attention")]
+    NeedAttention,
     #[key("run_checks.paused")]
     Paused,
     #[key("run_checks.paused_body")]

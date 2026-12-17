@@ -14,6 +14,7 @@ const (
 	textHealth               text = "health"
 	textRunChecks            text = "run_checks.label"
 	textAllPass              text = "run_checks.passed"
+	textNeedAttention        text = "run_checks.attention"
 	textPaused               text = "run_checks.paused"
 	textPausedBody           text = "run_checks.paused_body"
 	textUnfinished           text = "run_checks.failed"
@@ -39,8 +40,10 @@ const (
 //go:embed lang/en.json
 var english []byte
 
-var catalog = i18n.NewCatalog("health",
-	textHealth, textRunChecks, textAllPass, textPaused, textPausedBody, textUnfinished, textUnfinishedBody,
+// Catalog is what the plugin says, which an application translates with
+// halogen.Panel.CatalogTranslations, key for key of lang/en.json.
+var Catalog = i18n.NewCatalog("health",
+	textHealth, textRunChecks, textAllPass, textNeedAttention, textPaused, textPausedBody, textUnfinished, textUnfinishedBody,
 	textFinished, textStatus, textProblems, textNoProblems, textNoRuns, textNoRunsDescription, textPassed,
 	textWarning, textFailed, textNoResults, textNoResultsDescription, textSummaryNoResults, textSummaryAllPass,
 	textSummaryAttention, textCantView, textCantRun,

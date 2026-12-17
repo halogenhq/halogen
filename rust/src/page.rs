@@ -95,7 +95,6 @@ fn toast(snapshot: Option<&Snapshot>) -> Notification {
     };
     match problems(snapshot).count() {
         0 => Notification::new(HealthText::AllPass.message()).status(Status::Success),
-        1 => Notification::new("1 check needs attention.").status(Status::Warning),
-        count => Notification::new(format!("{count} checks need attention.")).status(Status::Warning),
+        count => Notification::new(HealthText::NeedAttention.message_count(count as u64, &[])).status(Status::Warning),
     }
 }

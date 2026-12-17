@@ -23,7 +23,7 @@ type User interface {
 func View[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanViewHealth() {
-			return auth.Deny(catalog.Message(ctx, textCantView))
+			return auth.Deny(Catalog.Message(ctx, textCantView))
 		}
 
 		return nil
@@ -34,7 +34,7 @@ func View[U User]() auth.Ability[U] {
 func Run[U User]() auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !(*user).CanRunHealthChecks() {
-			return auth.Deny(catalog.Message(ctx, textCantRun))
+			return auth.Deny(Catalog.Message(ctx, textCantRun))
 		}
 
 		return nil
