@@ -55,21 +55,35 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(web.Errorf(http.StatusBadRequest, "%s", err))
 	}
-	pending, invalid := asked.Authorization(client, redirectURI, p.mcpURL(r))
+	doors, err := p.doors(r, p.users.Current(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	reached := make([]string, len(doors))
+	for i, d := range doors {
+		reached[i] = d.url
+	}
+	pending, invalid := asked.Authorization(client, redirectURI, reached)
 	if invalid != nil {
 		return sendBack(r, oauth.Answer(redirectURI, asked["state"], p.rootURL(r), "error", invalid.Code, "error_description", invalid.Description))
 	}
+	target := doors[slices.Index(reached, pending.Resource)]
 	user := auth.ID(r)
-	consent, given, err := p.ai.oauth.Consent(r, user, client)
+	consent, given, err := p.ai.oauth.Consent(r, user, client, p.serverURL(r, target.server))
 	if err != nil {
 		return web.Fail(err)
 	}
-	offer, err := p.clientOffer(r)
+	offer, err := p.clientOffer(r, target.server)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if within := oauth.WhereAllowed(pending.Grant, consent); given && within.IsWithin(consent) && offers(offer.scopes, within) {
+	if within := target.narrow(oauth.WhereAllowed(pending.Grant, consent)); given && target.reachedBy(consent) && within.IsWithin(consent) && offers(offer.scopes, within) {
 		return p.authorized(r, pending, within)
+	}
+	// What the client may do at the panel's other servers shows as granted too.
+	granted, err := p.ai.oauth.Granted(r, user, client)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	id := str.Random(40)
@@ -79,8 +93,9 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	resources := consentResources(offer)
 	props := pages.OAuthAuthorize{
 		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.Host(), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
-		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: given,
-		Scopes: p.consentScopes(r, pending.Grant, consent, offer.scopes), Resources: resources, SelectedResources: []string{},
+		Server: schema.OAuthServer{URL: target.url, Label: p.doorLabel(r, target)},
+		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: len(granted) > 0,
+		Scopes: p.consentScopes(r, pending.Grant, granted, offer.scopes), Resources: resources, SelectedResources: []string{},
 		TenantOptions: offer.tenantOptions(), SelectedTenants: offer.selectedTenants(consent),
 	}
 	for _, scope := range pending.Grant.Scopes() {
@@ -111,7 +126,15 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	offer, err := p.clientOffer(r)
+	// The user may have left the tenant since the page showed.
+	target, err := p.door(r, p.users.Current(r), pending.Resource)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if target == nil {
+		return sendBack(r, oauth.Answer(pending.RedirectURI, pending.State, p.rootURL(r), "error", "access_denied"))
+	}
+	offer, err := p.clientOffer(r, target.server)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -125,14 +148,15 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	if len(answer.Tenants) > 0 {
 		grant = grant.OnlyTenantIDs(offer.tenantIDs(answer.Tenants)...)
 	}
-	if !answer.Allow || grant.IsEmpty() {
+	// An answer that leaves out the tenant whose URL the client asked for gives it nothing there.
+	if !answer.Allow || target.narrow(grant).IsEmpty() {
 		return sendBack(r, oauth.Answer(pending.RedirectURI, pending.State, p.rootURL(r), "error", "access_denied"))
 	}
 	client, err := p.ai.oauth.KnownClient(r, pending.ClientID)
 	if err != nil {
 		return refusedClient(err)
 	}
-	allowed, err := p.ai.oauth.Allow(r, auth.ID(r), client, grant)
+	allowed, err := p.ai.oauth.Allow(r, auth.ID(r), client, p.serverURL(r, target.server), grant)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -140,7 +164,7 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 		p.dispatchAI(r, allowed)
 	}
 
-	return p.authorized(r, pending, grant)
+	return p.authorized(r, pending, target.narrow(grant))
 }
 
 func (p *panel) authorized(r *web.Request, pending *oauth.Authorization, grant ai.Grant) *web.Response {
@@ -214,20 +238,22 @@ func chosenGrant(asked ai.Grant, scopes, resources, listed []string) ai.Grant {
 	return ticked.Only(narrowed...)
 }
 
-// Whether grant asks for nothing but the scopes that the user's role is offered for a personal access token: no
-// client gets more.
+// Whether grant asks for nothing but the scopes that the user's role is offered at the client's server: no client gets
+// more.
 func offers(offered []ai.Scope, grant ai.Grant) bool {
 	return !slices.ContainsFunc(grant.Scopes(), func(asked ai.ResourceScope) bool { return !slices.Contains(offered, asked.Scope) })
 }
 
-func (p *panel) consentScopes(r *web.Request, asked, granted ai.Grant, offered []ai.Scope) []schema.ConsentScope {
+// A scope that any of the client's consents grants shows as granted.
+func (p *panel) consentScopes(r *web.Request, asked ai.Grant, granted []ai.Grant, offered []ai.Scope) []schema.ConsentScope {
 	has := func(grant ai.Grant, scope ai.Scope) bool {
 		return slices.ContainsFunc(grant.Scopes(), func(held ai.ResourceScope) bool { return held.Scope == scope })
 	}
 	scopes := []schema.ConsentScope{}
 	for _, scope := range offered {
 		if has(asked, scope) {
-			scopes = append(scopes, schema.ConsentScope{Scope: string(scope), Label: p.trans(r, "oauth.scopes."+string(scope), nil), IsGranted: has(granted, scope)})
+			isGranted := slices.ContainsFunc(granted, func(grant ai.Grant) bool { return has(grant, scope) })
+			scopes = append(scopes, schema.ConsentScope{Scope: string(scope), Label: p.trans(r, "oauth.scopes."+string(scope), nil), IsGranted: isGranted})
 		}
 	}
 

@@ -23,12 +23,18 @@ import (
 // its metadata, the token endpoint, the revocation and the registration.
 type Endpoints struct {
 	Server *Server
-	// Provider is the organization's identity provider, nil without one.
+	// Provider is the organization's identity provider, nil without one or
+	// without an MCP server, the only server that its grant issues tokens
+	// for.
 	Provider *IdentityProvider
 	Users    users.Users
-	// Issuer returns the URL that identifies the server, the panel's, and
-	// Resource that of the panel's MCP server.
-	Issuer, Resource func(ctx context.Context) string
+	// Issuer returns the URL that identifies the server, the panel's, and MCP
+	// that of the panel's MCP server, which an identity provider's grant is
+	// for.
+	Issuer, MCP func(ctx context.Context) string
+	// ConsentOf returns the URL of the consent that a token bound to resource
+	// stands on, or false for a resource that is no server of the panel.
+	ConsentOf func(ctx context.Context, resource string) (string, bool)
 	// Admit asks the panel's ability of user.
 	Admit func(r *web.Request, user auth.Authenticatable) error
 	// Dispatch logs an event of package ai and tells the application's
@@ -85,10 +91,8 @@ func (e *Endpoints) Token(r *web.Request) *web.Response {
 }
 
 func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters) (*Tokens, error) {
-	resource, asked := e.Resource(r), parameters["resource"]
-	if asked != "" && !IsResource(asked, resource) {
-		return nil, InvalidTarget("the `resource` isn't this panel's MCP server")
-	}
+	asked := strings.TrimRight(parameters["resource"], "/")
+	consentOf := func(resource string) (string, bool) { return e.ConsentOf(r, resource) }
 	switch parameters["grant_type"] {
 	case "authorization_code":
 		code, redirectURI, verifier := parameters["code"], parameters["redirect_uri"], parameters["code_verifier"]
@@ -99,7 +103,7 @@ func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters
 			return nil, InvalidRequest("the request has no `resource`")
 		}
 
-		return e.Server.Exchange(r, client, code, redirectURI, verifier, resource)
+		return e.Server.Exchange(r, client, code, redirectURI, verifier, asked, consentOf)
 	case "refresh_token":
 		if parameters["refresh_token"] == "" {
 			return nil, InvalidRequest("the request has no `refresh_token`")
@@ -109,14 +113,14 @@ func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters
 			return nil, &Error{"invalid_scope", "the `scope` names a scope that the panel doesn't have"}
 		}
 
-		return e.Server.Refresh(r, client, parameters["refresh_token"], scope, resource)
+		return e.Server.Refresh(r, client, parameters["refresh_token"], scope, asked, consentOf)
 	case JWTBearer:
 		if parameters["assertion"] == "" {
 			return nil, InvalidRequest("the request has no `assertion`")
 		}
 
 		return e.assert(r, client, AssertionRequest{
-			Assertion: parameters["assertion"], ClientID: client.ClientID, Issuer: e.Issuer(r), Resource: resource,
+			Assertion: parameters["assertion"], ClientID: client.ClientID, Issuer: e.Issuer(r), Resource: e.MCP(r),
 		})
 	case "":
 		return nil, InvalidRequest("the request has no `grant_type`")

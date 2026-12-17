@@ -44,11 +44,12 @@ func createOAuthTables(ctx context.Context) error {
 		table.ULID("id").Primary()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.ForeignULID("oauth_client_id").References("halogen_oauth_clients").CascadeOnDelete()
+		table.String("resource")
 		table.JSON("scopes")
 		table.String("issuer").Nullable()
 		table.Timestamps()
 
-		table.Unique("user_id", "oauth_client_id")
+		table.Unique("user_id", "oauth_client_id", "resource")
 	}); err != nil {
 		return err
 	}

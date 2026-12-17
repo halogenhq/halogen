@@ -22,14 +22,14 @@ func scripted() *halogen.Panel[user] {
 	return halogen.NewPanel("admin", everyone).AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).API(api.New())
 }
 
-func TestAnAPITakesPersonalAccessTokensAndKeepsItsOwnPaths(t *testing.T) {
+func TestAnAPITakesACredentialAndKeepsItsOwnPaths(t *testing.T) {
 	search := panels.NewResource[post]().Slug("search").Policy(open[post]()).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		API(func(*post) *api.Access { return api.NewReadAccess() })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).API(api.New().Search()).Resources(search))
 	for _, want := range []string{
-		`its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`,
+		`its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`,
 		"the search resource opens to the API, whose own /search path would shadow it: give it another Slug",
 	} {
 		if !strings.Contains(message, "halogen: the admin panel: "+want) {

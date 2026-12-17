@@ -61,7 +61,9 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		middleware.ThrottlePerMinute(apiPerAddress).WithBucket("halogen.api"),
 		web.MiddlewareFunc(p.authenticateAPI),
 	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
-	for _, depth := range apiDepths {
+	// Named at its root, which an OAuth token of a tenant's API is bound to.
+	api.Match(apiMethods, path, p.serveAPI).Name("halogen." + p.id + ".api")
+	for _, depth := range apiDepths[1:] {
 		api.Match(apiMethods, path+depth, p.serveAPI)
 	}
 }
@@ -75,11 +77,11 @@ func (p *panel) apiMetadataURL(r *web.Request) string {
 	return r.Root() + protectedResourcePath + p.apiRoot(r)
 }
 
-// It names no authorization server, since the API takes personal access tokens alone.
+// It names the panel's authorization server when it has one, which issues tokens for this URL.
 func (p *panel) showAPIMetadata(r *web.Request) *web.Response {
 	resource := r.Root() + strings.TrimPrefix(r.URL.Path, protectedResourcePath)
 
-	return oauth.Document(oauth.ProtectedResourceMetadata(resource, p.brandName))
+	return oauth.Document(oauth.ProtectedResourceMetadata(resource, p.brandName, p.issuers(r)...))
 }
 
 // RFC 6750's challenge, which leads a script to the API's metadata.
@@ -92,20 +94,25 @@ func (p *panel) apiChallenge(r *web.Request, failure, detail string) *web.Respon
 	return web.Fail(&web.Error{Status: http.StatusUnauthorized, Message: detail, Header: http.Header{"WWW-Authenticate": {challenge}}})
 }
 
-// Only a personal access token reaches the API: the panel's OAuth tokens are issued for its MCP server alone (RFC 8707).
-// The panel's ability, the tenant and the limits per user come before any handler, and each refusal
-// that the panel or a policy answers is a security event.
+// A personal access token reaches the API, and an OAuth token that the panel's authorization server issued for this very
+// URL (RFC 8707): the API at the panel's URL, or under the tenant that the request names. The panel's ability, the
+// tenant and the limits per user come before any handler, and each refusal that the panel or a policy answers is a
+// security event.
 func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	bearer := r.BearerToken()
 	if bearer == "" {
-		return p.apiChallenge(r, "", "Send a personal access token in an `Authorization: Bearer` header.")
+		return p.apiChallenge(r, "", "Send a personal access token or an OAuth access token in an `Authorization: Bearer` header.")
 	}
-	caller, err := p.callerOf(r, bearer, "")
+	audience, err := p.calledURL(r, tokenServerAPI)
+	if err != nil {
+		return web.Fail(err)
+	}
+	caller, err := p.callerOf(r, bearer, audience)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if caller == nil {
-		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired or revoked: send a personal access token that works.")
+		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired, revoked or for another server: send a token that works here.")
 	}
 	r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAPI, Client: caller.client, Token: caller.token}))
 	denied := func() {

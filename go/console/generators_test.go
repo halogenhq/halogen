@@ -281,7 +281,7 @@ func TestInstallOpensThePanelToAIClientsWithAI(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/oauth.go"), `var OAuth = ai.NewOAuthServer("halogen_oauth")`)
 	for pattern, want := range map[string][]string{
 		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`},
-		"*_create_halogen_oauth_tables.go":        {"func createOAuthTables(ctx context.Context) error", `table.Unique("user_id", "oauth_client_id")`},
+		"*_create_halogen_oauth_tables.go":        {"func createOAuthTables(ctx context.Context) error", `table.String("resource")`, `table.Unique("user_id", "oauth_client_id", "resource")`},
 	} {
 		found, err := filepath.Glob(filepath.Join(base, "database/migrations", pattern))
 		if err != nil || len(found) != 1 {
