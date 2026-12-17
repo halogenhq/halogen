@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/assistant"
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -97,6 +98,8 @@ func blind() *halogen.Panel[models.User] {
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
 		API(api.New()).
 		MCP(mcp.New()).
+		Conversations(admin.Conversations).
+		Assistant(assistant.New()).
 		Resources(posts, staff)
 }
 
@@ -256,4 +259,32 @@ func TestAnAgentReadsNoAuthorWhoseKeyIsKeptOut(t *testing.T) {
 	} {
 		agent.Tool("list-records", blind(asked)).AssertToolError("invalid")
 	}
+}
+
+func TestTheAssistantSendsItsProviderNoAuthorWhoseKeyIsKeptOut(t *testing.T) {
+	client, _, post := signedPost(t)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("list-records", map[string]any{"resource": "blind-posts", "search": "Zephyr"}),
+		halogentest.CallReply("get-record", map[string]any{"resource": "blind-posts", "key": post.ID}),
+		halogentest.TextReply("It's the Zephyr release."),
+	)
+
+	halogentest.NewAssistant(t, client, "/blind/forge", tests.Staff(t, client.Context(), models.RoleAdmin)).
+		Send("Who wrote the Zephyr post?").
+		AssertToolCalled("get-record").
+		AssertText("It's the Zephyr release.")
+
+	// The last step sends every result of the run.
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		if len(step.Messages) < 5 {
+			return false
+		}
+		for _, told := range []string{"Lan Pham", "Signed", `"user_id`} {
+			if halogentest.StepContains(step, told) {
+				t.Errorf("the provider was sent %q of the author", told)
+			}
+		}
+
+		return halogentest.StepContains(step, post.Title)
+	})
 }
