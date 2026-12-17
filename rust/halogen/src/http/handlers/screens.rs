@@ -10,9 +10,16 @@ use crate::ai::Scope;
 use crate::ai::tools::Toolbox;
 use crate::panel::AnyPanel;
 use crate::schema::{PageComponent, SavedScreen, Status};
-use crate::screens::{ScreenChanges, Screens, StoredScreen, UNAVAILABLE, base_url, place, resolve, view};
+use crate::screens::{NewScreen, ScreenChanges, Screens, StoredScreen, UNAVAILABLE, base_url, place, resolve, view};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, PanelId, PanelUser};
+
+#[laravel::input]
+#[validate(authenticated)]
+pub(crate) struct StoreScreen {
+    #[validate(required, max_length(26))]
+    copy: String,
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -39,6 +46,29 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         PageComponent::ScreensIndex,
         Props::new().with("screens", screens),
     ))
+}
+
+// A copy of a screen that the user may open is theirs alone, with its title and its queries, which resolve for them as
+// the original does.
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Valid(input): Valid<StoreScreen>,
+) -> laravel::Result<Redirect> {
+    let store = admitted(&panel, &user).await?;
+    let original = store
+        .screen(&user, &place(&panel), &input.copy)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    let copy = NewScreen {
+        title: original.title,
+        screen: original.screen,
+        shared: false,
+        pinned: false,
+    };
+    let id = store.create(&user, &place(&panel), copy).await?;
+    notify(&panel, "screens.saved")?;
+    Ok(Redirect::to(format!("{}/screens/{id}", base_url(&panel))))
 }
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(

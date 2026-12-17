@@ -107,6 +107,8 @@ pub(crate) trait AnyScreens<U>: Send + Sync {
 
     fn screen<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str) -> BoxFuture<'a, Option<StoredScreen<U>>>;
 
+    fn create<'a>(&'a self, user: &'a U, place: &'a str, screen: NewScreen) -> BoxFuture<'a, String>;
+
     fn update<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str, changes: ScreenChanges) -> BoxFuture<'a, ()>;
 
     fn delete<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str) -> BoxFuture<'a, ()>;
@@ -125,6 +127,10 @@ impl<S: ScreenStore<U> + laravel::model::Model, U: Send + Sync + 'static> AnyScr
 
     fn screen<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str) -> BoxFuture<'a, Option<StoredScreen<U>>> {
         Box::pin(S::screen(user, place, id))
+    }
+
+    fn create<'a>(&'a self, user: &'a U, place: &'a str, screen: NewScreen) -> BoxFuture<'a, String> {
+        Box::pin(S::create(user, place, screen))
     }
 
     fn update<'a>(&'a self, user: &'a U, place: &'a str, id: &'a str, changes: ScreenChanges) -> BoxFuture<'a, ()> {
