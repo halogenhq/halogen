@@ -158,14 +158,18 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 |---|---|---|
 | `Load` | `form.RelatedValue[M, V]` | `func(ctx context.Context, records []*M) ([]V, error)`, the value of each record, in their order |
 | `Save` | `form.RelatedValue[M, V]` | `func(ctx context.Context, record *M, value V, save *form.Save) (*form.Change, error)`, which writes the value beside the record and returns its change for the activity log, nil when it didn't change |
-| `Check` | `form.RelatedChecker[V]` | `func(ctx context.Context, value V, check *form.Check) error`, which checks the whole value beside the field's rules, before the save's transaction and on a precognitive request too |
+| `Check` | `form.RelatedChecker[M, V]` | `func(ctx context.Context, record *M, value V, check *form.Check) error`, which checks the whole value beside the field's rules and the record that an edit changes, nil on create, before the save writes anything and on a precognitive request too |
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
 | `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
-`form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone. `save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
+`form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both.
+
+An edit's `Check` gets the record that the save writes. The save opens a transaction for the related value and reads the record again there with its row locked, while a precognitive request and an import's row check the record as they first read it. A value that names its rows by their keys can be sent another record's, so `Check` refuses an item that the record doesn't hold, such as another product's photo. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone.
+
+`save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
 
 ### Give a field, a column and an entry the value
 
@@ -176,7 +180,7 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 | `table.NewRelatedCustomColumn[M, V]` | The column's name, the component's name and the related value, or any `table.RelatedLoader[M, V]` | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `Load`. `Props` sets its props. |
 | `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |
 
-The field's rules, visibility and conditions decide what reaches `Save`, and a user who doesn't see the field reads no value on the form or the View page. A column loads the values itself, so give it the field's `VisibleFor`. Its cells show a placeholder until the page holds their values, and `Sortable` or `Searchable` on it fails the boot. Its type arguments are written out, since Go infers none from a value's methods. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
+The field's rules, visibility and conditions decide what reaches `Check` and `Save`, and a user who doesn't see the field reads no value on the form or the View page. A column loads the values itself, so give it the field's `VisibleFor`. Its cells show a placeholder until the page holds their values, and `Sortable` or `Searchable` on it fails the boot. Its type arguments are written out, since Go infers none from a value's methods. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
 
 ### Offer options to search
 
@@ -187,7 +191,7 @@ Implement `form.RelatedSearcher` too for a value that the user picks, such as a 
 
 The route keeps the gates of a select's options. A user whom the field isn't shown to, or who sees it but may not change it, gets a `403`. So does a user whom the resource's policy allows neither `ViewAny` nor `Create`.
 
-The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `Save`, with a `*web.InputError` on the field.
+The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `Check`, with a `*web.InputError` that names the item by its place, such as `tags.2`, as a repeater's errors do.
 
 ### Take files
 

@@ -157,7 +157,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `Value` | `Serialize + DeserializeOwned + JsonSchema` | The value's type. The form's state, the input and the record's attributes hold its JSON under the field's name, and the HTTP API and the MCP server describe it with its JSON Schema. |
 | `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
 | `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
-| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
+| `check` | `async fn(&self, Option<&M>, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value beside the record that an edit changes, `None` on create, before the save writes anything, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
 | `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
@@ -167,6 +167,8 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `import` | `async fn(&self, &str, &Check<'_>) -> laravel::Result<Self::Value>` | Returns the value that an import's cell writes, which the save then checks and writes as any other. |
 
 `Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
+
+An edit's `check` gets the record that the save writes. A save that checks a version or a form lock reads it again with its row locked, and any other save, a precognitive one included, checks the record as it first read it. A value that names its rows by their keys can be sent another record's, so `check` refuses an item that the record doesn't hold, such as another product's photo.
 
 ### Give a field, a column and an entry the value
 
