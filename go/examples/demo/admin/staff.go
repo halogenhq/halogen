@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -198,8 +199,8 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
 
-func roleLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(roles))
+func roleLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(roles))
 	for i, role := range roles {
 		labels[i] = table.ValueLabel(string(role), role.Label())
 	}
@@ -390,8 +391,8 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		ToolbarActions(action.NewDetachBulkAction())
 }
 
-func stageLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(workflow))
+func stageLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(workflow))
 	for i, stage := range workflow {
 		labels[i] = table.ValueLabel(string(stage), stage.Label())
 	}

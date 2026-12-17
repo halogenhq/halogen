@@ -2,6 +2,7 @@ package admin
 
 //#region tutorial/products/9
 import (
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -13,8 +14,8 @@ type status interface {
 	Icon() schema.Icon
 }
 
-func statusLabels[S status](values []S) []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(values))
+func statusLabels[S status](values []S) []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(values))
 	for i, s := range values {
 		labels[i] = table.ValueLabel(s, s.Label())
 	}

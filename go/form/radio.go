@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/validation"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -44,9 +45,9 @@ func (r *Radio) Options(options ...schema.SelectOption) *Radio {
 
 // EnumOptions offers values, such as each constant of an enum type, labelled
 // by their Label method.
-func (r *Radio) EnumOptions[E Labeled](values ...E) *Radio {
+func (r *Radio) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Radio {
 	for _, value := range values {
-		r.options = append(r.options, Option(fmt.Sprint(value), value.Label()))
+		r.options = append(r.options, enumOption(value, &r.optionKeys))
 	}
 
 	return r

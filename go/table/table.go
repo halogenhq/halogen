@@ -826,6 +826,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	t.present(&table.Schema, names)
 	for _, column := range columns {
 		label, own, props := column.label, column.texts.messages(), column.hostProps
+		options, labels := column.options.Messages(), column.labels.Messages()
 		summaries := slices.DeleteFunc(slices.Clone(column.summaries), func(summary bind.Summary) bool { return summary.Label == nil })
 		column, err := column.schema()
 		if err != nil {
@@ -833,7 +834,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			continue
 		}
 		table.Schema.Columns = append(table.Schema.Columns, column)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: bind.MessageOf(label), Texts: own, Summaries: summaries, HostProps: props})
+		adjust(&table, bind.TableAdjustment{
+			Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: bind.MessageOf(label), Texts: own,
+			Options: options, Labels: labels, Summaries: summaries, HostProps: props,
+		})
 	}
 	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
@@ -842,7 +846,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 }
 
 func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
-	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 || len(adjustment.Summaries) > 0 || adjustment.HostProps != nil {
+	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 ||
+		len(adjustment.Options) > 0 || len(adjustment.Labels) > 0 || len(adjustment.Summaries) > 0 || adjustment.HostProps != nil {
 		table.Adjustments = append(table.Adjustments, adjustment)
 	}
 }

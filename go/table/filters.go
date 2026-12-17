@@ -282,6 +282,7 @@ type SelectFilter struct {
 	filter
 
 	shown        schema.SelectFilter
+	optionKeys   messages.Labels
 	loadOptions  func(ctx context.Context) ([]schema.SelectOption, error)
 	optionsUser  reflect.Type
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
@@ -410,20 +411,32 @@ func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 // labelled by their Label method, as form.Select's EnumOptions does:
 //
 //	table.NewSelectFilter(&p.Stage).EnumOptions(models.StageDraft, models.StagePublished)
-func (f *SelectFilter) EnumOptions[E form.Labeled](values ...E) *SelectFilter {
+func (f *SelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectFilter {
 	options := make([]schema.SelectOption, len(values))
+	var keys messages.Labels
 	for i, value := range values {
-		options[i] = form.Option(fmt.Sprint(value), value.Label())
+		text := fmt.Sprint(value)
+		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
 	}
+	f.Options(options...)
+	f.optionKeys = keys
 
-	return f.Options(options...)
+	return f
 }
 
 // Options sets the options, in the order the filter shows them.
 func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 	f.shown.Options = slices.Clone(options)
+	f.optionKeys = nil
 
 	return f
+}
+
+func (f *SelectFilter) adjustment() bind.TableAdjustment {
+	adjustment := f.filter.adjustment()
+	adjustment.Options = f.optionKeys.Messages()
+
+	return adjustment
 }
 
 // OptionsFunc sets the options that options gives the list's user, in the

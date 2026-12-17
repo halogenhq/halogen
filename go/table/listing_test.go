@@ -465,6 +465,74 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+type stage string
+
+const (
+	stageDraft  stage = "draft"
+	stageReview stage = "review"
+)
+
+var stages = i18n.NewCatalog("stages", stageDraft, stageReview).
+	Messages("en", []byte(`{"draft": "Draft", "review": "In review"}`)).
+	Messages("vi", []byte(`{"draft": "Bản nháp", "review": "Đang duyệt"}`))
+
+func (s stage) Label() i18n.Label {
+	return stages.Label(s)
+}
+
+func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Status).Badge().Labels(
+				table.ValueLabel(stageDraft, stageDraft.Label()),
+				table.ValueLabel(stageReview, stageReview.Label()),
+				table.ValueLabel("published", "Live"),
+			),
+		).Filters(table.NewSelectFilter(&s.Status).EnumOptions(stageDraft, stageReview))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := func(at schema.Table) []string {
+		var labels []schema.ValueLabel
+		if err := json.Unmarshal(at.Columns[0].Props["labels"], &labels); err != nil {
+			t.Fatal(err)
+		}
+		var options schema.FilterOptions
+		if err := json.Unmarshal(at.Filters[0].Props["options"], &options); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, label := range labels {
+			words = append(words, label.Label)
+		}
+		for _, option := range options {
+			words = append(words, option.Value+": "+option.Label)
+		}
+		return words
+	}
+	inLocale := func(locale string) []string {
+		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return shown(adjusted)
+	}
+	english := []string{"Draft", "In review", "Live", "draft: Draft", "review: In review"}
+	if got := shown(bound.Schema); !slices.Equal(got, english) {
+		t.Errorf("the labels at boot are %q", got)
+	}
+	if got := inLocale("vi"); !slices.Equal(got, []string{"Bản nháp", "Đang duyệt", "Live", "draft: Bản nháp", "review: Đang duyệt"}) {
+		t.Errorf("the labels in vi are %q", got)
+	}
+	if got := inLocale("en"); !slices.Equal(got, english) {
+		t.Errorf("the labels in en are %q", got)
+	}
+	if got := shown(bound.Schema); !slices.Equal(got, english) {
+		t.Errorf("a request in vi changed the table as it was bound: %q", got)
+	}
+}
+
 func TestTheWordsInsideAColumnAndAFilterReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("newsroom", "cover", "total", "headline", "writer", "hint").
 		Messages("en", []byte(`{"cover": "Cover", "total": "In total", "headline": "Headline", "writer": "Writer", "hint": "Who wrote it."}`)).

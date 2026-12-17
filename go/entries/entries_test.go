@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 )
 
 type author struct {
@@ -541,6 +542,41 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 	}
 	if len(children) != 1 || children[0].Label != "Bình luận" || len(table) != 1 || table[0].Label != "Bình luận" {
 		t.Errorf("the entry in vi has the children %+v and the table %+v", children, table)
+	}
+}
+
+func TestAnEntrysValueLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "draft").
+		Messages("en", []byte(`{"draft": "Draft"}`)).
+		Messages("vi", []byte(`{"draft": "Bản nháp"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Slug).Badge().Labels(table.ValueLabel("draft", catalog.Label("draft")), table.ValueLabel("live", "Live")),
+			entries.NewIconEntry(&p.Title).Labels(table.ValueLabel("draft", catalog.Label("draft"))),
+		)
+	})
+	labels := func(locale string) []string {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, component := range adjusted.Components {
+			var labels []schema.ValueLabel
+			if err := json.Unmarshal(component.Props["labels"], &labels); err != nil {
+				t.Fatal(err)
+			}
+			for _, label := range labels {
+				words = append(words, label.Label)
+			}
+		}
+		return words
+	}
+	if got := labels("vi"); strings.Join(got, ", ") != "Bản nháp, Live, Bản nháp" {
+		t.Errorf("the labels in vi are %q", got)
+	}
+	if got := labels("en"); strings.Join(got, ", ") != "Draft, Live, Draft" {
+		t.Errorf("the labels in en are %q", got)
 	}
 }
 

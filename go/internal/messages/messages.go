@@ -199,6 +199,55 @@ func WordsOf[T i18n.Words](words T) (string, *i18n.Label) {
 	return any(words).(string), nil
 }
 
+// IsWords reports whether label is words, the same in every locale, rather
+// than a catalog's label.
+func IsWords(label i18n.Label) bool {
+	return label.Equal(i18n.LabelOf(label.Key()))
+}
+
+// Labels are the catalog's labels among those of a list of options or
+// values, by the text of each value, which a request reads in its own locale.
+type Labels map[string]i18n.Label
+
+// Add keeps label as the label of value, in place of an earlier one, when a
+// catalog gives it, and returns its words as they read at boot.
+func (l *Labels) Add(value string, label i18n.Label) string {
+	if IsWords(label) {
+		delete(*l, value)
+		return label.Key()
+	}
+	if *l == nil {
+		*l = Labels{}
+	}
+	(*l)[value] = label
+
+	return label.Message(context.Background())
+}
+
+// Messages returns the function that reads each label in a request's
+// locale, by its value, or nil for none.
+func (l Labels) Messages() map[string]func(ctx context.Context) string {
+	if len(l) == 0 {
+		return nil
+	}
+	messages := make(map[string]func(ctx context.Context) string, len(l))
+	for value, label := range l {
+		messages[value] = label.Message
+	}
+
+	return messages
+}
+
+// In returns each label's words in the locale of ctx, by its value.
+func (l Labels) In(ctx context.Context) map[string]string {
+	words := make(map[string]string, len(l))
+	for value, label := range l {
+		words[value] = label.Message(ctx)
+	}
+
+	return words
+}
+
 // Props encodes a host component's props, nil as an empty object, as they
 // read at boot: each i18n.Label in them as its message in en, with its
 // :name placeholders for the component to fill. When they hold a label, it

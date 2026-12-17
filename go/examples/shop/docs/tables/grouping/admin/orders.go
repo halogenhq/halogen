@@ -3,7 +3,7 @@ package admin
 
 //#region tables/grouping/1
 import (
-	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -11,7 +11,7 @@ import (
 
 // OrdersTable groups orders by their stage or the day the customer ordered.
 func OrdersTable(o *models.Order) *table.Table {
-	var labels []schema.ValueLabel
+	var labels []i18n.ValueLabel
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
 	}

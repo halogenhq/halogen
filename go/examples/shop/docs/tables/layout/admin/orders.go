@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -46,8 +47,8 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 // statusLabels are the order statuses' labels, as the badge shows them.
-func statusLabels() []schema.ValueLabel {
-	var labels []schema.ValueLabel
+func statusLabels() []i18n.ValueLabel {
+	var labels []i18n.ValueLabel
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
 	}

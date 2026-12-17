@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -60,9 +61,9 @@ func (t *ToggleButtons) Options(options ...schema.SelectOption) *ToggleButtons {
 
 // EnumOptions offers values, such as each constant of an enum type, labelled
 // by their Label method.
-func (t *ToggleButtons) EnumOptions[E Labeled](values ...E) *ToggleButtons {
+func (t *ToggleButtons) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *ToggleButtons {
 	for _, value := range values {
-		t.options = append(t.options, Option(fmt.Sprint(value), value.Label()))
+		t.options = append(t.options, enumOption(value, &t.optionKeys))
 	}
 
 	return t

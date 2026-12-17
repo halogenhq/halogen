@@ -174,6 +174,12 @@ type TableAdjustment struct {
 	// Constraints, when set, return the labels that a catalog gives the
 	// constraints of a query builder, by their name.
 	Constraints map[string]func(ctx context.Context) string
+	// Options, when set, return the labels that a catalog gives a select
+	// column's or a select filter's options, by their value.
+	Options map[string]func(ctx context.Context) string
+	// Labels, when set, return the labels that a catalog gives a column's
+	// values, by the value's JSON.
+	Labels map[string]func(ctx context.Context) string
 	// HostProps, when set, returns a custom column's or filter's own props
 	// for the request on ctx, whose catalog's labels read in its locale.
 	HostProps func(ctx context.Context) (jsontext.Value, error)
@@ -194,6 +200,8 @@ type AdjustedPart struct {
 	Texts       map[string]string             `json:"texts,omitempty"`
 	Summaries   map[schema.SummaryKind]string `json:"summaries,omitempty"`
 	Constraints map[string]string             `json:"constraints,omitempty"`
+	Options     map[string]string             `json:"options,omitempty"`
+	Labels      map[string]string             `json:"labels,omitempty"`
 	HostProps   jsontext.Value                `json:"hostProps,omitzero"`
 	Form        *Adjusted                     `json:"form,omitzero"`
 }
@@ -203,7 +211,11 @@ type AdjustedPart struct {
 func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedTable, error) {
 	resolved := make(AdjustedTable, 0, len(adjustments))
 	for _, adjustment := range adjustments {
-		part := AdjustedPart{Part: adjustment.Part, Index: adjustment.Index, Texts: wordsOf(ctx, adjustment.Texts), Constraints: wordsOf(ctx, adjustment.Constraints)}
+		part := AdjustedPart{
+			Part: adjustment.Part, Index: adjustment.Index,
+			Texts: wordsOf(ctx, adjustment.Texts), Constraints: wordsOf(ctx, adjustment.Constraints),
+			Options: wordsOf(ctx, adjustment.Options), Labels: wordsOf(ctx, adjustment.Labels),
+		}
 		if adjustment.Label != nil {
 			part.Label = new(adjustment.Label(ctx))
 		}
@@ -314,6 +326,20 @@ func (p AdjustedPart) column(column *schema.Column) error {
 		return err
 	}
 	column.Props = withHostProps(column.Props, p.HostProps)
+	if len(p.Options) > 0 {
+		if column.Props, err = listProp(column.Props, "options", func(options []schema.SelectOption) []schema.SelectOption {
+			return LabelOptions(options, p.Options)
+		}); err != nil {
+			return err
+		}
+	}
+	if len(p.Labels) > 0 {
+		if column.Props, err = listProp(column.Props, "labels", func(labels []schema.ValueLabel) []schema.ValueLabel {
+			return LabelValues(labels, p.Labels)
+		}); err != nil {
+			return err
+		}
+	}
 	if len(p.Summaries) == 0 {
 		return nil
 	}
@@ -335,6 +361,18 @@ func (p AdjustedPart) filter(filter *schema.Filter) error {
 		return err
 	}
 	filter.Props = withHostProps(filter.Props, p.HostProps)
+	if len(p.Options) > 0 {
+		var options schema.FilterOptions
+		if err := json.Unmarshal(filter.Props["options"], &options); err != nil {
+			return fmt.Errorf("the %s filter's options: %w", filter.Name, err)
+		}
+		encoded, err := json.Marshal(schema.FilterOptions(LabelOptions(options, p.Options)))
+		if err != nil {
+			return err
+		}
+		filter.Props = maps.Clone(filter.Props)
+		filter.Props["options"] = encoded
+	}
 	if len(p.Constraints) > 0 {
 		if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
 			if label, ok := p.Constraints[constraint.Name]; ok {
@@ -409,14 +447,20 @@ func withHostProps(props map[string]jsontext.Value, host jsontext.Value) map[str
 }
 
 func entryProps[T any](props map[string]jsontext.Value, prop string, change func(entry *T)) (map[string]jsontext.Value, error) {
-	var entries []T
-	if err := json.Unmarshal(props[prop], &entries); err != nil {
+	return listProp(props, prop, func(entries []T) []T {
+		for i := range entries {
+			change(&entries[i])
+		}
+		return entries
+	})
+}
+
+func listProp[T any](props map[string]jsontext.Value, prop string, change func(list []T) []T) (map[string]jsontext.Value, error) {
+	var list []T
+	if err := json.Unmarshal(props[prop], &list); err != nil {
 		return nil, fmt.Errorf("the %s: %w", prop, err)
 	}
-	for i := range entries {
-		change(&entries[i])
-	}
-	encoded, err := json.Marshal(entries)
+	encoded, err := json.Marshal(change(list))
 	if err != nil {
 		return nil, err
 	}

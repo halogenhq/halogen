@@ -559,6 +559,8 @@ type bound struct {
 	custom  *schema.CustomColumn
 	// A custom column's own props for a request, when a catalog's label in them reads in its locale.
 	hostProps func(ctx context.Context) (jsontext.Value, error)
+	// A catalog's labels of a select column's options, by their value, and of a column's values, by their JSON.
+	options, labels messages.Labels
 	// An image stays off the card's meta.
 	image   bool
 	storage *files.Storage
@@ -584,11 +586,12 @@ func ValueColor(value any, color schema.Color) schema.ValueColor {
 	return schema.ValueColor{Value: encoded, Color: color}
 }
 
-// ValueLabel returns the text that the cells whose value is value show.
-func ValueLabel(value any, label string) schema.ValueLabel {
+// ValueLabel returns what the cells whose value is value show: words, or a
+// catalog's label, which reads in the request's locale.
+func ValueLabel[T i18n.Words](value any, label T) i18n.ValueLabel {
 	encoded, _ := json.Marshal(value)
 
-	return schema.ValueLabel{Value: encoded, Label: label}
+	return i18n.ValueLabel{Value: encoded, Label: i18n.LabelOf(label)}
 }
 
 // ValueIcon returns the icon of the cells whose value is value.

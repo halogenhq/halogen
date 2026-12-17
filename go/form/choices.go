@@ -12,8 +12,10 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -22,10 +24,24 @@ const maxItemsForProcessing = 500
 
 type choices struct {
 	options       []schema.SelectOption
+	optionKeys    messages.Labels
 	boolean       bool
 	disabledFunc  func(value string) bool
 	columns       *schema.Responsive[int]
 	gridDirection schema.GridDirection
+}
+
+// enumOption returns value's option, which writes its text and shows its
+// label, and keeps a catalog's label in keys for each request to read in its
+// locale.
+func enumOption[E Labeled[T], T i18n.Words](value E, keys *messages.Labels) schema.SelectOption {
+	text := fmt.Sprint(value)
+
+	return Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
+}
+
+func (c *choices) optionLabels() messages.Labels {
+	return c.optionKeys
 }
 
 // A boolean field has "true" and "false" without options.

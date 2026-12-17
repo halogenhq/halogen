@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -310,5 +311,55 @@ func TestToggleButtonsOfSeveralOptionsTakeAListColumn(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "needs a list column") {
 		t.Errorf("toggle buttons of several options over text boot with %v", err)
+	}
+}
+
+type channel string
+
+const (
+	channelEmail channel = "email"
+	channelSMS   channel = "sms"
+)
+
+var channels = i18n.NewCatalog("channels", channelEmail, channelSMS).
+	Messages("en", []byte(`{"email": "Email", "sms": "Text message"}`)).
+	Messages("vi", []byte(`{"email": "Thư điện tử", "sms": "Tin nhắn"}`))
+
+func (c channel) Label() i18n.Label {
+	return channels.Label(c)
+}
+
+func TestEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(
+			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]string{"sms": "To a phone."}),
+			form.NewCheckboxList(&i.Channels).EnumOptions(channelEmail, channelSMS),
+		)
+	})
+	labels := func(at bind.Form, i int) []string {
+		var options []schema.SelectOption
+		if err := json.Unmarshal(at.Schema.Components[i].Props["options"], &options); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, option := range options {
+			words = append(words, option.Label)
+			if option.Description != nil {
+				words = append(words, *option.Description)
+			}
+		}
+		return words
+	}
+	if got := slices.Concat(labels(bound, 0), labels(bound, 1)); !slices.Equal(got, []string{"Email", "Text message", "To a phone.", "Email", "Text message"}) {
+		t.Errorf("the options at boot are %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vi := bound
+	vi.Schema = adjusted
+	if got := slices.Concat(labels(vi, 0), labels(vi, 1)); !slices.Equal(got, []string{"Thư điện tử", "Tin nhắn", "To a phone.", "Thư điện tử", "Tin nhắn"}) {
+		t.Errorf("the options in vi are %q", got)
 	}
 }

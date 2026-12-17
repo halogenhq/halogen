@@ -506,7 +506,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		link, err = c.relatedLink(probe, field.Column)
 		problems = append(problems, err)
 	}
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render, labels: textformat.ValueLabels(&c.formatter)}
 
 	return column, errors.Join(problems...)
 }

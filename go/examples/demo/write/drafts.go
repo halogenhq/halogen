@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -143,8 +144,8 @@ func stageIcons() map[string]schema.Icon {
 
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
 
-func stageLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, len(workflow))
+func stageLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, len(workflow))
 	for i, stage := range workflow {
 		labels[i] = table.ValueLabel(string(stage), stage.Label())
 	}

@@ -31,10 +31,17 @@ func OptionGroup(label string, options ...schema.SelectOption) schema.OptionGrou
 
 // Labeled is a value with a label, such as a constant of an enum type,
 // which a select offers with [Select.EnumOptions]: the option writes the
-// value and shows its label.
-type Labeled interface {
+// value and shows its label, words or a catalog's label, which reads in the
+// request's locale. An enum's constants may be its catalog's keys:
+//
+//	var kinds = i18n.NewCatalog("kinds", KindImage, KindVideo)
+//
+//	func (k Kind) Label() i18n.Label {
+//		return kinds.Label(k)
+//	}
+type Labeled[T i18n.Words] interface {
 	comparable
-	Label() string
+	Label() T
 }
 
 // Select is a field that chooses its column's value from options: fixed
@@ -45,6 +52,7 @@ type Select struct {
 	textKeys
 
 	options            []schema.SelectOption
+	optionKeys         messages.Labels
 	groups             []schema.OptionGroup
 	disabledOptions    []string
 	disabledFunc       func(value string) bool
@@ -137,9 +145,9 @@ func (s *Select) Options(options ...schema.SelectOption) *Select {
 
 // EnumOptions offers values, such as each constant of an enum type, labelled
 // by their Label method.
-func (s *Select) EnumOptions[E Labeled](values ...E) *Select {
+func (s *Select) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Select {
 	for _, value := range values {
-		s.options = append(s.options, Option(fmt.Sprint(value), value.Label()))
+		s.options = append(s.options, enumOption(value, &s.optionKeys))
 	}
 
 	return s
@@ -959,4 +967,8 @@ func (s *Select) DistinctSiblingOptions() *Select {
 	s.distinctSiblingOptions = true
 
 	return s.Distinct()
+}
+
+func (s *Select) optionLabels() messages.Labels {
+	return s.optionKeys
 }

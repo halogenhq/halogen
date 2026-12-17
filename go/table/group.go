@@ -28,7 +28,7 @@ type Group struct {
 	date          bool
 	label         string
 	labelKey      *i18n.Label
-	labels        []schema.ValueLabel
+	labels        []i18n.ValueLabel
 	collapsible   bool
 	descending    bool
 }
@@ -71,10 +71,11 @@ func (g *Group) Label[T i18n.Words](label T) *Group {
 	return g
 }
 
-// Labels titles each group by its value's label, and orders the groups as
-// the labels are, rather than by the value: the stages of the editors' plan
-// in their workflow's order. The values without a label follow them.
-func (g *Group) Labels(labels ...schema.ValueLabel) *Group {
+// Labels titles each group by its value's label, as table.ValueLabel gives
+// it, and orders the groups as the labels are, rather than by the value: the
+// stages of the editors' plan in their workflow's order. A catalog's label
+// reads in the request's locale. The values without a label follow them.
+func (g *Group) Labels(labels ...i18n.ValueLabel) *Group {
 	g.labels = append(g.labels, labels...)
 
 	return g
