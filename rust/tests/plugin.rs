@@ -31,6 +31,7 @@ laravel::db::migrations!(fn migrations = "tests/database/migrations");
 /// A payment whose provider answers or doesn't.
 #[derive(Queueable)]
 struct Charge {
+    payment: u32,
     declined: bool,
 }
 
@@ -47,7 +48,8 @@ impl Charge {
         })
         .tries(1)
         .await?;
-        run.wait_for::<()>("the bank's answer").await?;
+        run.wait_for::<()>(format!("the bank's answer to payment {}", self.payment))
+            .await?;
         Ok(())
     }
 }
@@ -132,7 +134,7 @@ async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app
         .assert_ok()
         .assert_halogen();
     page.equals("panel.navigation.0.label", "Operations");
-    for (index, label) in ["Queues", "Failed jobs", "Batches", "Workflows", "Schedule"]
+    for (index, label) in ["Queues", "Failed Jobs", "Batches", "Workflows", "Schedule"]
         .iter()
         .enumerate()
     {
@@ -245,7 +247,12 @@ async fn a_batch_shows_its_progress_and_is_cancelled(app: Application) -> larave
 
 #[laravel::test(app = create)]
 async fn a_failed_run_shows_its_step_and_is_retried(app: Application) -> laravel::Result<()> {
-    let run: RunId = Charge { declined: true }.start().await?;
+    let run: RunId = Charge {
+        payment: 1,
+        declined: true,
+    }
+    .start()
+    .await?;
     app.halogen()
         .show::<WorkflowRunResource<FixtureUser>>(run)
         .acting_as(&bao())
@@ -253,7 +260,7 @@ async fn a_failed_run_shows_its_step_and_is_retried(app: Application) -> laravel
         .assert_ok()
         .assert_halogen()
         .equals("record.status", "failed")
-        .equals("record.steps.0.name", "charge the card");
+        .equals("record.steps.0.values.name", "charge the card");
     app.halogen::<FixtureUser>()
         .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(run, ())
         .acting_as(&ada())
@@ -267,13 +274,21 @@ async fn a_failed_run_shows_its_step_and_is_retried(app: Application) -> laravel
 
 #[laravel::test(app = create)]
 async fn a_run_that_goes_on_is_cancelled_unless_it_is_a_panels_import(app: Application) -> laravel::Result<()> {
-    let run: RunId = Charge { declined: false }.start().await?;
-    let import: RunId = Charge { declined: false }
-        .start()
-        .attribute("import", "subscribers")
-        .attribute("rows", "12")
-        .attribute("list", "subscribers:1")
-        .await?;
+    let run: RunId = Charge {
+        payment: 1,
+        declined: false,
+    }
+    .start()
+    .await?;
+    let import: RunId = Charge {
+        payment: 2,
+        declined: false,
+    }
+    .start()
+    .attribute("import", "subscribers")
+    .attribute("rows", "12")
+    .attribute("list", "subscribers:1")
+    .await?;
     let cancel = |run: RunId| {
         app.halogen::<FixtureUser>()
             .call_action::<WorkflowRunResource<FixtureUser>, CancelRun>(run, ())
