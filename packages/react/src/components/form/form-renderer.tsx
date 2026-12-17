@@ -63,7 +63,6 @@ import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
-import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
@@ -112,6 +111,7 @@ const EntryView = lazyExport(entryChunk, 'EntryView');
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.
 const LocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'LocaleSwitcher');
+const TableOfContents = lazyExport(() => import('@/components/layouts/table-of-contents'), 'TableOfContents');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
@@ -191,9 +191,15 @@ export function FormRenderer({
     );
 }
 
+// Only a form that asks for its table of contents loads it, in the room that it takes.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
-    return <TableOfContents headings={headings} />;
+    if (headings.length === 0) return null;
+    return (
+        <Suspense fallback={<div aria-hidden="true" className="h-(--section-links-height)" />}>
+            <TableOfContents headings={headings} />
+        </Suspense>
+    );
 }
 
 // In a grid of their own columns, one column each.
