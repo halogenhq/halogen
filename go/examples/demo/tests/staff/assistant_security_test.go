@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -139,14 +140,18 @@ func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
 	conversation := forgeAssistant + "/assistant/conversations/" + id
 	foreign := tests.AsUser(client, editor).WithHeader("Sec-Fetch-Site", "cross-site")
 
-	const expired = 419
-	foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
-	foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
-	foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}).AssertStatus(expired)
-	foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
-	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
-	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
-	tests.AsUser(client, editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+	for _, refused := range []*webtest.Response{
+		foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}),
+		foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}),
+		foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}),
+		foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}),
+		foreign.DeleteJSON(conversation+"/run", nil),
+		foreign.DeleteJSON(conversation, nil),
+	} {
+		refused.AssertForbidden().AssertHeader("X-Csrf-Error", "token-mismatch")
+	}
+	tests.AsUser(client, editor).GetJSON(conversation).AssertOK().
+		AssertJSONPath("conversation.title", "Remember the deadline.").AssertJSONCount("messages", 2)
 }
 
 func TestAnUpdateWaitsForTheUserWithItsChangesAndWritesOnceApproved(t *testing.T) {
