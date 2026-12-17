@@ -704,6 +704,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         schema
     }
 
+    fn loads_filter_options(&self) -> bool {
+        self.inner.schema().loads_filter_options()
+    }
+
     fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,

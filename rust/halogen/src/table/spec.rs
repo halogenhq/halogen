@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +19,7 @@ use super::{
 use crate::broadcast::LiveEvent;
 use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::i18n::Label;
+use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord, Labels, RecordFn, RecordOptions};
 use crate::schema::{self, Color, ColumnLayout, Icon};
 
@@ -110,6 +111,20 @@ pub trait FilterSpec: Send + Sync + 'static {
     /// The related records that a relationship filter offers, and how it labels them. None by
     /// default.
     fn record_options(&self) -> Option<&RecordOptions> {
+        None
+    }
+
+    /// The options that a select filter's `options_with` gives `user`, which each visit of the list
+    /// reads, or `None` for a filter without them, or for a user of another type than its closure's,
+    /// which the boot refuses. None by default.
+    fn load_options(&self, user: ErasedUser<'_>) -> Option<BoxFuture<'static, Vec<schema::SelectOption>>> {
+        let _ = user;
+        None
+    }
+
+    /// The type of the user that `load_options`'s closure takes, by its `TypeId` and its name. None
+    /// by default.
+    fn options_user(&self) -> Option<(TypeId, &'static str)> {
         None
     }
 

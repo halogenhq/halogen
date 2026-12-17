@@ -1,4 +1,7 @@
+use std::any::{TypeId, type_name};
+use std::future::Future;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use schemars::Schema;
 use serde::Serialize;
@@ -9,8 +12,9 @@ use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, HasRelation, Marker, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
-use crate::resource::RecordOptions;
-use crate::schema;
+use crate::resource::engine::viewer::ErasedUser;
+use crate::resource::{BoxFuture, RecordOptions};
+use crate::schema::{self, SelectOption};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// The value of the choice that [`empty_option`](SelectFilter::empty_option) adds, which
@@ -41,6 +45,16 @@ struct SelectFilterSpec {
     value_json_schema: fn() -> Schema,
     options: Vec<String>,
     relationship: Option<RecordOptions>,
+    loader: Option<OptionsLoader>,
+}
+
+type LoadOptions = dyn Fn(ErasedUser<'_>) -> Option<BoxFuture<'static, Vec<SelectOption>>> + Send + Sync;
+
+// What `options_with` gives a user of the type `user`.
+struct OptionsLoader {
+    user: TypeId,
+    user_type: &'static str,
+    load: Arc<LoadOptions>,
 }
 
 impl<M, V, R> std::fmt::Debug for SelectFilter<M, V, R> {
@@ -151,6 +165,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 value_json_schema,
                 options: Vec::new(),
                 relationship: None,
+                loader: None,
             },
             model: PhantomData,
         }
@@ -167,6 +182,10 @@ impl<M, V, R> SelectFilter<M, V, R> {
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.filter.name();
+        assert!(
+            self.spec.loader.is_none(),
+            "the `{name}` filter's options are already set with `options_with`"
+        );
         let mut labels = Map::new();
         self.spec.options.clear();
         for (value, label) in options {
@@ -183,6 +202,64 @@ impl<M, V, R> SelectFilter<M, V, R> {
             self.spec.options.push(value);
         }
         self.spec.schema.options = Some(labels);
+        self
+    }
+
+    /// Sets the choices that `options` gives the list's user, as `(value, label)` pairs in the order
+    /// they are shown, each value one of the column's: what the server reads as each visit of the
+    /// list asks, such as the distinct values that a plugin's table holds, as in
+    /// `options_with(|_user: User| async move { Ok(vec![("photos", "Photos")]) })`. The list page
+    /// loads them after the records, as a relationship filter's related records, so the resource's
+    /// schema, which every user with the same answer shares, holds none. A value outside them filters
+    /// the list as any value of the column does, within what the list shows the user.
+    ///
+    /// # Panics
+    ///
+    /// When the filter has its options or is a [`relationship`](Self::relationship) filter, so that
+    /// the panel fails to boot.
+    #[track_caller]
+    pub fn options_with<U, F, Fut, I, O, L>(mut self, options: F) -> Self
+    where
+        U: Clone + Send + Sync + 'static,
+        F: Fn(U) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.filter.name();
+        assert!(
+            self.spec.relationship.is_none(),
+            "the `{name}` filter offers the related records, which `options_with` can't replace"
+        );
+        assert!(
+            self.spec.options.is_empty(),
+            "the `{name}` filter's options are already set"
+        );
+        let load = move |user: ErasedUser<'_>| -> Option<BoxFuture<'static, Vec<SelectOption>>> {
+            let found = options(user.downcast_ref::<U>()?.clone());
+            Some(Box::pin(async move {
+                found
+                    .await?
+                    .into_iter()
+                    .map(|(value, label)| {
+                        let value = serde_json::to_value(value).ok().as_ref().and_then(option_text);
+                        let value = value.ok_or_else(|| {
+                            laravel::abort_with(
+                                500,
+                                format!("an option of the `{name}` filter must serialize to text or a number"),
+                            )
+                        })?;
+                        Ok(SelectOption::new(value, label))
+                    })
+                    .collect()
+            }))
+        };
+        self.spec.loader = Some(OptionsLoader {
+            user: TypeId::of::<U>(),
+            user_type: type_name::<U>(),
+            load: Arc::new(load),
+        });
         self
     }
 
@@ -334,6 +411,14 @@ impl FilterSpec for SelectFilterSpec {
         self.relationship.as_ref()
     }
 
+    fn load_options(&self, user: ErasedUser<'_>) -> Option<BoxFuture<'static, Vec<SelectOption>>> {
+        (self.loader.as_ref()?.load)(user)
+    }
+
+    fn options_user(&self) -> Option<(TypeId, &'static str)> {
+        self.loader.as_ref().map(|loader| (loader.user, loader.user_type))
+    }
+
     /// One of the options, each the column's value that it filters by, titled by its label, or with
     /// none, a value of the column or a related record's key; a list of them for a
     /// [`multiple`](SelectFilter::multiple) filter. The empty option is
@@ -404,6 +489,73 @@ mod tests {
             Some(Constraint::Equals("title", json!("world")))
         );
         assert_eq!(filter.spec.constraint(&"other".into()), None);
+    }
+
+    #[derive(Clone)]
+    struct Editor {
+        desk: &'static str,
+    }
+
+    fn by_desk() -> SelectFilter<Post, String> {
+        SelectFilter::<Post>::new(Post::TITLE)
+            .options_with(|editor: Editor| async move { Ok(vec![(editor.desk, format!("The {} desk", editor.desk))]) })
+    }
+
+    #[tokio::test]
+    async fn options_with_reads_each_users_options_outside_the_schema() {
+        let filter = by_desk();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
+        assert!(
+            schema.get("options").is_none(),
+            "the schema, which other users share, holds none"
+        );
+        let options = |desk| {
+            filter
+                .spec
+                .load_options(ErasedUser::new(&Editor { desk }))
+                .expect("the editor's options")
+        };
+        assert_eq!(
+            options("news").await.unwrap(),
+            [SelectOption::new("news", "The news desk")]
+        );
+        assert_eq!(
+            options("sport").await.unwrap(),
+            [SelectOption::new("sport", "The sport desk")]
+        );
+        assert!(
+            filter.spec.load_options(ErasedUser::new(&User)).is_none(),
+            "a user of another type gets none"
+        );
+        assert_eq!(
+            filter.spec.constraint(&"culture".into()),
+            Some(Constraint::Equals("title", json!("culture"))),
+            "any value of the column filters the list"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_table_gives_the_filter_its_users_options() {
+        let table = crate::table::TableSpec::from(crate::table::Table::<Post>::new().filters((by_desk(),)));
+        assert!(table.loads_filter_options());
+        let mut schema = table.to_schema();
+        table
+            .fill_loaded_options(&mut schema, ErasedUser::new(&Editor { desk: "news" }))
+            .await
+            .unwrap();
+        assert_eq!(schema.filters[0].props["options"], json!({ "news": "The news desk" }));
+        let problems = table.callback_problems::<User>("PostResource");
+        assert!(
+            problems.len() == 1 && problems[0].starts_with("PostResource's `title` filter's `options_with` takes a `"),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "offers the related records, which `options_with` can't replace")]
+    fn a_relationship_filter_keeps_its_related_records() {
+        let _ = SelectFilter::<Post>::relationship(Post::user, User::NAME)
+            .options_with(|_: Editor| async { Ok(Vec::<(String, String)>::new()) });
     }
 
     #[test]
