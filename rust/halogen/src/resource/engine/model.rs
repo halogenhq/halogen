@@ -11,7 +11,7 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::columns::{ColumnFact, DescribedAs, Literal, Searched};
+use super::columns::{ColumnFact, ColumnKind, Decoded, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
 use super::order::RelatedTrash;
 use super::query::ModelQuery;
@@ -23,7 +23,9 @@ use crate::model_column::RelationValue;
 use crate::model_database::text_matches;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
+use crate::schema::Interval;
 use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
+use crate::widgets::{Aggregate, Aggregates, GroupRow, TrendRow, Within, grouped};
 
 /// What the engine knows of a resource's model: its table, the columns and the relations that the
 /// resource's declarations name, and how its keys and its records read. `#[halogen::resource]`
@@ -96,6 +98,26 @@ trait RecordFacts: Send + Sync {
         before: &'a ErasedRecord<'a>,
         precision: u8,
     ) -> BoxFuture<'a, ()>;
+
+    fn aggregate(&self, query: ModelQuery, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value>;
+
+    fn trend(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        date: &'static str,
+        interval: Interval,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> BoxFuture<'static, Vec<TrendRow>>;
+
+    fn group(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        column: &'static str,
+        key: Decoded,
+    ) -> BoxFuture<'static, Vec<GroupRow<Value>>>;
 }
 
 struct Of<M>(fn() -> Builder<M>);
@@ -212,6 +234,32 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
             (stamp.set)(record.downcast_mut::<M>()?, now);
             Ok(())
         })
+    }
+
+    fn aggregate(&self, query: ModelQuery, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value> {
+        M::aggregate(query.downcast::<M>(), aggregate, within)
+    }
+
+    fn trend(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        date: &'static str,
+        interval: Interval,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> BoxFuture<'static, Vec<TrendRow>> {
+        M::trend(query.downcast::<M>(), aggregate, date, interval, from, to)
+    }
+
+    fn group(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        column: &'static str,
+        key: Decoded,
+    ) -> BoxFuture<'static, Vec<GroupRow<Value>>> {
+        grouped(query.downcast::<M>(), aggregate, column, key)
     }
 }
 
@@ -603,6 +651,46 @@ impl ModelFacts {
 
     fn declared(&self, name: &str) -> Option<&ColumnFact> {
         self.columns.iter().find(|column| column.name() == name)
+    }
+
+    // The model's column `name` that the declarations name, with what an aggregate reads of it.
+    pub(crate) fn aggregated_column(&self, name: &str) -> Option<(&'static str, ColumnKind)> {
+        self.declared(name).map(|column| (column.name(), column.kind))
+    }
+
+    // The value of `aggregate` over `query`'s records, within `within`'s dates when it has them, as a typed `Stat` reads
+    // it.
+    pub(crate) fn aggregate(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        within: Option<Within>,
+    ) -> BoxFuture<'static, Value> {
+        self.record.aggregate(query, aggregate, within)
+    }
+
+    // The rows of each bucket of `interval` of `date` between `from` and `to`, as a typed `Trend` reads them.
+    pub(crate) fn trend(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        date: &'static str,
+        interval: Interval,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> BoxFuture<'static, Vec<TrendRow>> {
+        self.record.trend(query, aggregate, date, interval, from, to)
+    }
+
+    // The rows of each value of `column`, which `key` reads, as a typed `Partition` by the column's values reads them.
+    pub(crate) fn group(
+        &self,
+        query: ModelQuery,
+        aggregate: Aggregate,
+        column: &'static str,
+        key: Decoded,
+    ) -> BoxFuture<'static, Vec<GroupRow<Value>>> {
+        self.record.group(query, aggregate, column, key)
     }
 
     /// `value` bound as the type of the model's column `name`, so that a date compares as one rather

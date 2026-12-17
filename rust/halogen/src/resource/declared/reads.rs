@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
+use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
 use crate::resource::engine::finders::{find_key, record_links, tree_node};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
@@ -39,6 +40,16 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         withheld: Vec<&'static str>,
     ) -> BoxFuture<'a, Option<ColumnSummaries>> {
         summaries(self.engine(user), query, withheld)
+    }
+
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated> {
+        aggregate(self.engine(Some(user)), query, aggregation, withheld)
     }
 
     fn matching_keys<'a>(
