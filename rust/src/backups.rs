@@ -16,6 +16,7 @@ use crate::{Archive, Archives, BackupPolicy, BackupText, BackupUser, Placement};
 
 #[halogen::resource(
     store = Archives,
+    slug = "backups",
     policy = BackupPolicy,
     configuration = Placement,
     model_label = BackupText::Archive,

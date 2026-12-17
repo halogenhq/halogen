@@ -105,6 +105,7 @@ func (DownloadArchive[U]) Handle(ctx context.Context, archive *Archive, _ *U, _ 
 
 func backupsResource[U User](queue string) *halogen.StoreResource[Archive, U] {
 	return halogen.NewStoreResource(Archives[U]{}, func(a *Archive) *string { return &a.ID }).
+		Slug("backups").
 		Policy(policy[U]()).
 		ModelLabel(catalog.Label(textArchive)).
 		PluralModelLabel(catalog.Label(textArchives)).
