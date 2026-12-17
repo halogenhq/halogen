@@ -1,6 +1,6 @@
 import type { ConversationMessage } from '@halogenhq/core';
 import { announce } from '@ui-sdk/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
@@ -11,8 +11,9 @@ import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
 // A conversation with the assistant, in the side panel. The newest text stays in view while the user is at the end, and
-// a finished answer and a proposal that waits are announced once, never each word.
-export function Assistant() {
+// a finished answer and a proposal that waits are announced once, never each word. New conversation sits in the side
+// panel's header, through `tools`.
+export function Assistant({ tools }: { tools: (content: ReactNode) => ReactNode }) {
     const t = useTranslator();
     const { assistant } = usePanel();
     const conversation = useConversation(assistant!.conversationsUrl);
@@ -30,13 +31,12 @@ export function Assistant() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-halogen-assistant="">
-            <div className="flex items-center justify-end border-b px-4 py-2 empty:hidden">
-                {messages.length > 0 && (
+            {messages.length > 0 &&
+                tools(
                     <Button variant="ghost" size="sm" onClick={conversation.restart} disabled={reading}>
                         {t('assistant.new')}
-                    </Button>
+                    </Button>,
                 )}
-            </div>
             <div
                 ref={scroller}
                 className="flex-1 overflow-y-auto p-4"

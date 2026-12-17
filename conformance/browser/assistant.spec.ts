@@ -42,6 +42,8 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
 
     const desk = await ask(panel, vi, 'What waits for a review?');
     await expect(desk).toContainText(closing('What waits for a review?'));
+    // The step says what it did, and the screen's own title heads its card alone.
+    await expect(desk.getByText(vi['assistant.did.showed'], { exact: true })).toBeVisible();
     const screen = desk.getByRole('region', { name: 'Review desk', exact: true });
     const table = screen.getByRole('table');
     await expect(records(table).first(), 'the seed has posts in review').toBeVisible();
@@ -140,8 +142,16 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     const title = page.getByLabel('Title', { exact: true });
     await title.fill(`Suggested excerpt, retitled ${run}`);
 
-    // The form goes with the message once he turns its chip on.
+    // The form's action bar, which his change shows, stops at the page's side and leaves the composer uncovered.
     const panel = await openAssistant(page, vi);
+    const composer = panel.getByRole('textbox', { name: vi['assistant.composer.label'], exact: true });
+    const covered = await composer.evaluate((box) => {
+        const { x, y, width, height } = box.getBoundingClientRect();
+        return !box.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    expect(covered, "the form's action bar covers the composer").toBe(false);
+
+    // The form goes with the message once he turns its chip on.
     const chip = panel.getByRole('button', { name: vi['assistant.context.form'], exact: true });
     await expect(chip, 'the form is off until he turns it on').toHaveAttribute('aria-pressed', 'false');
     await chip.click();

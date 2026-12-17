@@ -34,6 +34,9 @@ type Place = {
     // Where the open panel draws its content.
     target: HTMLElement | null;
     setTarget: (target: HTMLElement | null) => void;
+    // Where its owner draws its own buttons in the header, beside Close.
+    tools: HTMLElement | null;
+    setTools: (tools: HTMLElement | null) => void;
 };
 
 const SidePanelContext = createContext<Place | null>(null);
@@ -52,14 +55,15 @@ const WIDTH = 448;
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
-    const place = useMemo(() => ({ opened, setOpened, target, setTarget }), [opened, target]);
+    const [tools, setTools] = useState<HTMLElement | null>(null);
+    const place = useMemo(() => ({ opened, setOpened, target, setTarget, tools, setTools }), [opened, target, tools]);
     return <SidePanelContext value={place}>{children}</SidePanelContext>;
 }
 
 // Where the side panel docks beside `children`, the page.
 export function SidePanelDock({ children }: { children: ReactNode }) {
     const t = useTranslator();
-    const { opened, setOpened, setTarget } = use(SidePanelContext)!;
+    const { opened, setOpened, setTarget, setTools } = use(SidePanelContext)!;
     const { overPage } = useShellSidebar();
     const isOpen = opened !== null;
     const close = () => setOpened(null);
@@ -107,6 +111,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                             <Description className="text-sm text-muted-foreground">{opened.description}</Description>
                         )}
                     </div>
+                    <div ref={setTools} className="flex items-center gap-1 empty:hidden" />
                     {dialog ? (
                         <SheetClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
                             {close}
@@ -130,7 +135,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     return (
         <>
             <div className="flex min-w-0 flex-1">
-                <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+                {/* The page's column cuts what bleeds out of it, as the action bar's backdrop, at the docked panel. */}
+                <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
                 {!overPage && isOpen && (
                     <section
                         id={panelId}
@@ -170,13 +176,20 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     );
 }
 
-const NO_PLACE: Place = { opened: null, setOpened: () => {}, target: null, setTarget: () => {} };
+const NO_PLACE: Place = {
+    opened: null,
+    setOpened: () => {},
+    target: null,
+    setTarget: () => {},
+    tools: null,
+    setTools: () => {},
+};
 
 // The side panel of the owner `id`, headed by `heading`: whether it has the place, and what draws its content there,
 // through a portal, so that the content keeps its owner's state and props. Opening it closes the other one. Outside the
 // panel's layout, as in a test of one component, it stays closed.
 export function useSidePanel(id: string, heading: Heading) {
-    const { opened, setOpened, target } = use(SidePanelContext) ?? NO_PLACE;
+    const { opened, setOpened, target, tools } = use(SidePanelContext) ?? NO_PLACE;
     const isOpen = opened?.id === id;
     const { title, description } = heading;
     // The header follows its owner, such as a conversation that a first message titles.
@@ -191,6 +204,8 @@ export function useSidePanel(id: string, heading: Heading) {
         open: useCallback(() => setOpened({ id, title, description }), [setOpened, id, title, description]),
         close: useCallback(() => setOpened(null), [setOpened]),
         portal: (content: ReactNode) => (isOpen && target ? createPortal(content, target) : null),
+        // Buttons of its own in the header, beside Close.
+        tools: (content: ReactNode) => (isOpen && tools ? createPortal(content, tools) : null),
     };
 }
 

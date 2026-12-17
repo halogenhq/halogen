@@ -35,6 +35,10 @@ function table(params: Record<string, unknown>): TableWidgetData {
                 headerActions: [],
                 searchable: true,
                 paginationPageOptions: [2],
+                tabs: [
+                    { name: 'all', label: 'All' },
+                    { name: 'needs_review', label: 'Needs a reviewer' },
+                ],
             },
         },
         records: {
@@ -50,7 +54,7 @@ function table(params: Record<string, unknown>): TableWidgetData {
         can: {},
         recordActions: {},
         paginated: true,
-        query: { search, searchColumns: {}, sort: [], filters: {}, page, perPage: 2 },
+        query: { search, searchColumns: {}, sort: [], filters: {}, tab: 'all', page, perPage: 2 },
     } as unknown as TableWidgetData;
 }
 
@@ -166,6 +170,8 @@ describe('a screen', () => {
         expect(request.mock.lastCall?.[0].url).toBe('/admin/screens/s1/2');
         expect(Number(request.mock.lastCall?.[0].params.page)).toBe(2);
         expect(visit).not.toHaveBeenCalled();
+        // The part's query names its tab, so the list's tabs stay on the list.
+        expect(screen.queryByRole('tablist')).toBeNull();
     });
 
     it('shows a part that failed to load with Try again, beside the others', async () => {

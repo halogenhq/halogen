@@ -26,6 +26,11 @@ function Owner({ id, title }: { id: string; title: string }) {
                     {title} counted {count}
                 </button>,
             )}
+            {side.tools(
+                <button type="button" onClick={() => setCount(0)}>
+                    Reset {title}
+                </button>,
+            )}
         </>
     );
 }
@@ -84,6 +89,9 @@ describe('the side panel', () => {
         opener.focus();
         fireEvent.click(opener);
         await screen.findByRole('region', { name: 'Notes' });
+        // The owner's own buttons sit in the header, before Close.
+        const reset = screen.getByRole('button', { name: 'Reset Notes' });
+        expect(reset.parentElement?.nextElementSibling).toBe(screen.getByRole('button', { name: 'Close' }));
         fireEvent.click(screen.getByRole('button', { name: 'Close' }));
         expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull();
         expect(document.activeElement).toBe(opener);

@@ -1168,6 +1168,7 @@
     "assistant.did.ran": "Ran :action",
     "assistant.did.queued": "Started :action",
     "assistant.did.shared": "Read what you shared",
+    "assistant.did.showed": "Showed a screen",
     "assistant.shared.new": "New :resource",
     "assistant.shared.screen": "Screen",
     "assistant.stopped_by_user": "The user stopped it.",

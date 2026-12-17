@@ -935,6 +935,11 @@ describe('pages and selection', () => {
         expect(screen.getByText('Showing 1 to 2')).toBeTruthy();
     });
 
+    it('offers no Previous and Next on the only page', () => {
+        renderTable();
+        expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+    });
+
     it('selects the rows between the last one clicked and a shift-clicked one', () => {
         const three = [...data, { id: 3, title: 'Zero-cost futures', status: 'draft' }];
         const keys = three.map((record) => String(record.id));
