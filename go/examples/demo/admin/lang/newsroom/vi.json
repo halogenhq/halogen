@@ -17,5 +17,7 @@
     "search.meetup": "Sự kiện",
     "posts.subheading": "Mọi bài viết của ấn phẩm, từ đề xuất đến khi xuất bản.",
     "posts.archived": "Bài viết lưu trữ",
-    "posts.archived_subheading": "Bài viết đã xuất bản hơn 90 ngày, để đính chính và cập nhật cho công cụ tìm kiếm."
+    "posts.archived_subheading": "Bài viết đã xuất bản hơn 90 ngày, để đính chính và cập nhật cho công cụ tìm kiếm.",
+    "settings.rebuild_search_index": "Xây dựng lại chỉ mục tìm kiếm",
+    "subscribers.remind_pending_readers": "Nhắc độc giả chưa xác nhận"
 }

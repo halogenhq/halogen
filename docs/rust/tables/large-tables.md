@@ -88,7 +88,7 @@ On PostgreSQL, make the customer's email searchable with `SearchMode::Trigram`. 
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
-Choose `SearchMode::FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `SearchMode::Engine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a related record's column reads the related keys first, and filters through a subquery past 1,000 of them.
+Choose `SearchMode::FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `SearchMode::Engine` for a model in a search engine. The engine hands the list at most 1,000 keys, before the scope and the filters apply. A search of a column of a `#[belongs_to]` relation's record reads the related keys first, in every mode, and filters through a subquery past 1,000 of them. Through any other relation, a subquery finds the records.
 
 ## Show the list before its records
 

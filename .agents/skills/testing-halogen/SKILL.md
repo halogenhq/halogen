@@ -234,7 +234,7 @@ Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Upd
 Run the job as the worker would, rather than the code inside it:
 
 - **An export** queues its plan first. Run it with `app.job(queue.queued_export_plan::<R, _>())`, then read the batch with `assert_export_queued`, and its jobs and callback with `queued_export`.
-- **A queued action** gives its jobs and its finish from `queued_run`, or `queued_relation_manager_run`.
+- **A queued action** gives its jobs and its finish from `queued_run`, `queued_page_run` or `queued_relation_manager_run`, over the panel's notification model, whose derive writes them.
 - **An import** runs with `app.run_import_workflow::<R>(user, import)`.
 - **Access that changes** between the dispatch and the run is the case worth testing: change the role or the membership between the two steps. A plan that loses its access sends **Export failed** and deletes its frozen keys.
 - **The fakes' assertions** are verb-phrase traits, such as `AssertsQueuedActions`, `AssertsQueuedExports`, `AssertsHalogenBroadcasts` and `AssertsDatabaseNotifications`. Add to them by the same pattern.

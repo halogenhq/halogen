@@ -22,19 +22,25 @@ pub struct ReindexPost {
 #[job]
 impl ReindexPost {
     async fn handle(self) -> laravel::Result<()> {
-        ActivityEntry::record(NewActivity {
-            user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
-            origin: Origin::current(),
-            panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
-            resource: Some("posts".to_owned()),
-            record_key: Some(self.post_id.to_string()),
-            event: "reindexed".to_owned(),
-            batch: None,
-            tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),
-            changes: Vec::new(),
-        })
-        .await
+        reindex(self.post_id).await
     }
+}
+
+/// Updates the website's search index of the title that the work runs under with the post `post_id`, and notes it in
+/// the activity log, for the staff member that the context names.
+pub async fn reindex(post_id: i64) -> laravel::Result<()> {
+    ActivityEntry::record(NewActivity {
+        user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
+        origin: Origin::current(),
+        panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
+        resource: Some("posts".to_owned()),
+        record_key: Some(post_id.to_string()),
+        event: "reindexed".to_owned(),
+        batch: None,
+        tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),
+        changes: Vec::new(),
+    })
+    .await
 }
 
 /// Tells the staff member whose address is `login`, if one has it, that someone at `ip` may be guessing their

@@ -317,6 +317,7 @@ impl halogen::ResourceHooks for PostResource {
                     RichEditor::new(Post::content)
                         .collaborative()
                         .disabled_when(field(Post::stage).eq("ready"))
+                        .hint("Locked while the post is Ready.")
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),
@@ -583,7 +584,10 @@ impl halogen::ResourceHooks for PostResource {
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
-                TextColumn::new(Post::id).label("ID").sortable().toggleable(),
+                TextColumn::new(Post::id)
+                    .label("ID")
+                    .sortable()
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Post::title)
                     .description(Post::excerpt)
                     .weight(FontWeight::SemiBold)
@@ -594,7 +598,7 @@ impl halogen::ResourceHooks for PostResource {
                 TextColumn::new(Post::slug)
                     .font_family(FontFamily::Mono)
                     .size(TextSize::ExtraSmall)
-                    .toggleable(),
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Post::stage)
                     .badge()
                     .labels(Stage::options())
@@ -624,12 +628,13 @@ impl halogen::ResourceHooks for PostResource {
                         .since_tooltip()
                         .sortable()
                         .card_meta(),
-                    TextColumn::new(Post::expires_on).date().toggleable(),
+                    TextColumn::new(Post::expires_on).date().toggleable_hidden_by_default(),
                     // Editors pin a post to the home page from the list as they plan the front page.
                     ToggleColumn::new(Post::featured)
                         .on_icon(Icon::Pin)
                         .off_icon(Icon::PinOff)
-                        .visible_for(PostPolicy::feature),
+                        .visible_for(PostPolicy::feature)
+                        .toggleable_hidden_by_default(),
                 ),
             ))
             .columns((
@@ -650,21 +655,25 @@ impl halogen::ResourceHooks for PostResource {
                     .money("VND")
                     .default(0)
                     .summarize(Sum::new().label("Fees"))
-                    .visible_for(PostPolicy::view_fee),
+                    .visible_for(PostPolicy::view_fee)
+                    .toggleable_hidden_by_default(),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
                 // A post that draws abuse closes its comments from the list.
-                CheckboxColumn::new(Post::comments_enabled).label("Comments open"),
+                CheckboxColumn::new(Post::comments_enabled)
+                    .label("Comments open")
+                    .toggleable_hidden_by_default(),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
                     .alt("Cover")
                     .disk("local")
                     .image_width(48)
-                    .image_height(32),
+                    .image_height(32)
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Post::created_at)
                     .date_time()
                     .label("Created")
                     .sortable()
-                    .toggleable(),
+                    .toggleable_hidden_by_default(),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
@@ -698,10 +707,12 @@ impl halogen::ResourceHooks for PostResource {
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),
                 // The comments in the trash don't count as answers.
                 TernaryFilter::query("has_comments").label("Has comments").query_with(
-                    |query: Builder<Post>, _user: &User, value| match value {
-                        Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
-                        Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
-                        None => query,
+                    |query: Builder<Post>, _user: &User, value| {
+                        if value {
+                            query.has_where(Post::comments, Comment::deleted_at.is_null())
+                        } else {
+                            query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null())
+                        }
                     },
                 ),
                 QueryFilter::new("reading_time")

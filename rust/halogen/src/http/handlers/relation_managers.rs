@@ -380,11 +380,13 @@ pub(crate) mod actions {
         }
         let ran = match ran {
             Ok(mut result) if result.is_pending_queue() => {
-                let (input, label) = result.take_pending_queue().unwrap_or_default();
-                let queued = QueuedRun::record(&user, (&slug, &action, &label), related_key, version, input)
-                    .managed(key, relation);
-                manager.actions().queue_run(&user, queued).await?;
-                return queued_response(&panel, &label, request.header("referer"));
+                let pending = result.take_pending_queue().unwrap_or_default();
+                let label = pending.label;
+                let queued = QueuedRun::record(&user, (&slug, &action, &label), related_key, version, pending.input)
+                    .managed(key, relation)
+                    .options(pending.options);
+                let queued = manager.actions().queue_run(&user, queued).await;
+                return queued_response(&panel, &label, request.header("referer"), queued);
             }
             ran => ran,
         };
@@ -502,8 +504,8 @@ pub(crate) mod bulk_actions {
                 .await?;
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
                 .managed(key, relation);
-            manager.actions().queue_run(&user, queued).await?;
-            return queued_response(&panel, &definition.label, request.header("referer"));
+            let queued = manager.actions().queue_run(&user, queued).await;
+            return queued_response(&panel, &definition.label, request.header("referer"), queued);
         }
         let actions = manager.actions();
         let outcome = gathered(actions.run_bulk_action(&user, &action, &keys, versions, run.input)).await?;

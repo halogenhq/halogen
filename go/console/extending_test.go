@@ -186,7 +186,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)",
 		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
 	)
-	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n")
+	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n", "      default-days: 7\n  - package-ecosystem: npm\n    directory: /ui\n")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
 		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
 		"      edition: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
@@ -257,11 +257,54 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
+	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
+		"      edition: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",
+		"checks the theme as the directory's own runs do")
 	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
 	compiles(t, filepath.Join(base, root, "go"))
 
 	client.Command("make:halogen-theme Soft").AssertFailed().AssertErrorOutputContains("with --module")
 	client.Command("make:halogen-theme --module").AssertFailed().AssertErrorOutputContains("name it")
+}
+
+func TestMakeIconSetWritesAnIconSetModule(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-icon-set PhosphorIcons --repository https://github.com/halogenhq/halogen-phosphor-icons").AssertSuccessful().
+		AssertErrorOutputContains("Add it with `.IconSet(phosphoricons.New())` on the panel.")
+	root := "packages/halogen-phosphor-icons/"
+	assertHolds(t, read(t, base, root+"go/icon_set.go"), "package phosphoricons", "func New() *halogen.IconSet {",
+		`halogen.NewIconSet("phosphor-icons", drawings)`,
+		`Bell      schema.Icon = "custom:phosphor-icons-bell"`,
+		"schema.IconAliasTopbarOpenDatabaseNotificationsButton: Bell,")
+	assertHolds(t, read(t, base, root+"go/icon_set_test.go"), `phosphoricons "github.com/halogenhq/halogen-phosphor-icons/go"`,
+		"halogentest.AssertIconSetConforms(t, phosphoricons.New())", "IconSet(phosphoricons.New())")
+	assertHolds(t, read(t, base, root+"go/icons.json"), `"phosphor-icons-dashboard": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],`)
+	assertHolds(t, read(t, base, root+"go/README.md"), "IconSet(phosphoricons.New())", "phosphoricons.Bell")
+	assertHolds(t, read(t, base, root+"README.md"), "The Phosphor icon set of [Halogen]", "## Drawings", "starts with `phosphor-icons-`")
+	assertHolds(t, read(t, base, root+"CHANGELOG.md"), "- The Phosphor icon set.")
+	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
+		"      edition: go\n      package: github.com/halogenhq/halogen-phosphor-icons/go\n      plugin: phosphoricons.New\n      mode: icon-set\n",
+		"checks the icon set as the directory's own runs do")
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n")
+	dependabot := read(t, base, root+".github/dependabot.yml")
+	assertHolds(t, dependabot, "directory: /go")
+	for _, file := range []string{"stylelint.config.mjs", "ui/.gitignore", ".github/workflows/ui.yml"} {
+		if _, err := os.Stat(filepath.Join(base, root, file)); err == nil {
+			t.Errorf("the icon set, which has no frontend, has %s", file)
+		}
+	}
+	if strings.Contains(dependabot, "npm") {
+		t.Errorf("dependabot updates an npm package that the set doesn't have:\n%s", dependabot)
+	}
+	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-phosphor-icons/go")
+	compiles(t, filepath.Join(base, root, "go"))
+
+	client.Command("make:halogen-icon-set Lucent --vendor Acme --repository https://github.com/acme/acme-halogen-lucent-icons").AssertSuccessful()
+	assertHolds(t, read(t, base, "packages/acme-halogen-lucent-icons/go/icon_set.go"), `halogen.NewIconSet("acme-halogen-lucent-icons", drawings)`)
+	client.Command("make:halogen-icon-set PhosphorIcons --repository https://github.com/halogenhq/halogen-phosphor-icons").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-icon-set Other").AssertFailed().AssertErrorOutputContains("needs --repository")
+	client.Command("make:halogen-icon-set").AssertFailed().AssertErrorOutputContains("name it")
 }
 
 func TestMakePageWritesEachKindOfPage(t *testing.T) {

@@ -1,0 +1,20 @@
+{
+    "{{ id }}-dashboard": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-chevron": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-bell": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-sun": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-moon": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-monitor": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-log-out": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-search": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-filter": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-plus": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-eye": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-pencil": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-trash": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-link": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-unlink": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-download": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-upload": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]],
+    "{{ id }}-restore": [["rect", {"x": "4", "y": "4", "width": "16", "height": "16", "rx": "2"}]]
+}

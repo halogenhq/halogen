@@ -39,9 +39,10 @@ func (*Version) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 //go:generate go run gen_icons.go
 
-// Icon is a Lucide icon, by its kebab-case name, such as IconPencil, or one that the host's asset
-// module registers, as "custom:<name>" with a kebab-case name. The contract lists the names of the
-// Lucide release that the panel draws, which icons.go holds as constants.
+// Icon is a Lucide icon, by its kebab-case name, such as IconPencil, or a custom one, as
+// "custom:<name>" with a kebab-case name, which an icon set draws or the host's asset module
+// registers. The contract lists the names of the Lucide release that the panel draws, which icons.go
+// holds as constants.
 type Icon string
 
 // ValidationErrors is the errors prop of a page after a save that failed validation: the first

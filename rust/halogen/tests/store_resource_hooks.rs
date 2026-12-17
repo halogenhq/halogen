@@ -1,7 +1,7 @@
 //! The hooks of a resource over a record store, which The Forge's Media library has no use for: the actions of its
 //! page headers, its widgets, badge, headings and titles, the pages under a record, what runs around the store's writes and
-//! where they lead, a registration in the application's own structure, and a resource in its list's modals. The store
-//! is a help desk's, in memory.
+//! where they lead, a registration in the application's own structure, which a plugin's placement in a cluster files
+//! there without its group, and a resource in its list's modals. The store is a help desk's, in memory.
 
 use std::sync::Mutex;
 
@@ -20,8 +20,8 @@ use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{
-    Action, ActionDefinition, ActionResult, Badge, Cluster, Icon, Notification, Panel, RecordLessPage, Resource,
-    ResourceConfiguration, ResourcePage, Row, Status, SubNavigation, any_user, schema,
+    Action, ActionDefinition, ActionResult, Badge, Cluster, Icon, Notification, Panel, Placement, RecordLessPage,
+    Resource, ResourceConfiguration, ResourcePage, Row, Status, SubNavigation, any_user, schema,
 };
 use laravel::auth::Access;
 use laravel::event::Event;
@@ -407,6 +407,18 @@ impl ResourceConfiguration for Place {
     configuration = Place
 )]
 impl halogen::StoreHooks for FiledTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+}
+
+/// The tickets that a plugin files where the application's placement says.
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, slug = "placed-tickets", configuration = Placement)]
+impl halogen::StoreHooks for PlacedTicketResource {
     fn form(form: Form<Ticket>) -> Form<Ticket> {
         form.components((TextInput::new(Ticket::subject),))
     }
@@ -827,6 +839,19 @@ fn a_registration_takes_its_place_in_the_applications_structure() {
     let support = FiledTicketResource::with_configuration(Place::InSupport);
     assert_eq!(support.identity().slug(), "support/filed-tickets");
     assert!(support.identity().cluster().is_some());
+}
+
+#[test]
+fn a_placement_in_a_cluster_files_the_registration_there_without_its_group() {
+    let placement = || Placement::default().navigation_group("Readers").cluster::<Support>();
+    let placed = PlacedTicketResource::with_configuration(placement());
+    assert_eq!(placed.identity().slug(), "support/placed-tickets");
+    assert!(placed.navigation().navigation_group().is_none());
+    assert_panel_boots(
+        &Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .configured_resource(PlacedTicketResource::with_configuration(placement())),
+    );
 }
 
 #[laravel::test(app = create)]

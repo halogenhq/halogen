@@ -124,7 +124,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
                 .first();
             await draft.getByRole('button', { name: 'Publish', exact: true }).click();
-            await page.getByRole('dialog', { name: 'Publish' }).getByText('Leave it empty to publish now.').waitFor();
+            await page.getByRole('dialog', { name: 'Publish' }).getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await audit(page, 'the Publish modal');
             await page.keyboard.press('Escape');
             await page.getByRole('dialog').waitFor({ state: 'detached' });

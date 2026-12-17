@@ -31,7 +31,7 @@ Each order is a row of a table, under four headings in the order of the four ent
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Item schema](#schema) | `schema` | Entries and layouts of the item | Sets what each item shows. |
+| [Item schema](#schema) | `schema` | Entries and layouts of the item | Adds to what each item shows. |
 | [Item columns](#columns) | `columns` | A number or `Responsive` | Lays out the entries inside each item. |
 | [Item grid](#grid) | `grid` | A number or `Responsive` | Places the items beside one another. |
 | [Table presentation](#table) | `table` | `TableColumn`s | Shows each item as a table's row. |
@@ -106,7 +106,7 @@ the `orders` entry's items load with the record, so they hold no lazy section
 
 ### Table presentation [#table]
 
-`table` shows the items as the rows of a table, with one `TableColumn` for each component of the schema, in order. Call it before or after `schema`. `TableColumn::new` takes the heading, words or a catalog's key, and `hidden_header_label`, `wrap_header`, `alignment` and `width` set the column. A hidden heading still reads out to screen readers. A column whose component the user may not see goes with it.
+`table` shows the items as the rows of a table, with one `TableColumn` for each component of the schema, in order. Call it before or after `schema`. A second call replaces the first's columns. `TableColumn::new` takes the heading, words or a catalog's key, and `hidden_header_label`, `wrap_header`, `alignment` and `width` set the column. A hidden heading still reads out to screen readers. A column whose component the user may not see goes with it.
 
 A table with another number of columns than the schema has components fails the boot:
 
