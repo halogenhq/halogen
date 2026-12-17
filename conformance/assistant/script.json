@@ -63,7 +63,7 @@
                     ]
                 },
                 {
-                    "text": "{1/outcomes/0/title} and the others are published."
+                    "text": "Published the {0/count} posts that waited for a review."
                 }
             ]
         },
@@ -163,31 +163,8 @@
                     "text": "Here is this quarter's publishing, by section."
                 }
             ]
-        },
-        {
-            "ask": "Delete the spam comments",
-            "persona": "viewer",
-            "steps": [
-                {
-                    "calls": [
-                        {
-                            "tool": "run-action",
-                            "input": {
-                                "resource": "comments",
-                                "action": "delete",
-                                "selection": {
-                                    "all": true,
-                                    "read": "spam"
-                                }
-                            }
-                        }
-                    ]
-                },
-                {
-                    "text": "{0/message}"
-                }
-            ]
         }
     ],
-    "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone: {questions}."
+    "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone: {questions}.",
+    "failed": "I couldn't do that: {error}"
 }

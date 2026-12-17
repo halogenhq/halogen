@@ -1,12 +1,13 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "The Forge's assistant script",
-    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. In the words, {n/pointer} is the value at the JSON pointer of the result of the run's n-th call, counted from 0, and {questions} the questions that the script knows.",
+    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. In the words, {n/pointer} is the value at the JSON pointer in the output of the run's n-th call, counted from 0, and {questions} the questions that the script knows.",
     "type": "object",
     "additionalProperties": false,
     "required": [
         "questions",
-        "otherwise"
+        "otherwise",
+        "failed"
     ],
     "properties": {
         "$schema": {
@@ -23,6 +24,11 @@
             "type": "string",
             "minLength": 1,
             "description": "The answer to any other message, which says that the assistant runs a script."
+        },
+        "failed": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer, in place of the next step, once a call fails or is declined: {error} is what the call answered."
         }
     },
     "$defs": {
