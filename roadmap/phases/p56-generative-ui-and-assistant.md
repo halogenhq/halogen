@@ -267,7 +267,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 ### Approvals
 
 - **Every write asks:** `create-record`, `update-record`, `delete-record` and `run-action`. There is no setting against it. Over MCP the client asks its user before a call. Here Halogen is the client.
-- **A proposal is checked before it is shown:** authorized, validated, its records found. A person isn't asked to approve what those checks already refuse.
+- **A proposal is checked before it is shown:** authorized, validated, its records found. A person isn't asked to approve what those checks already refuse. An action's proposal names the records that it takes: one that its policy refuses, that it hides or disables, or that is gone is left out, and a call that leaves none is refused with the first one's reason, the policy's words.
 - **A save's proposal shows its changes,** from the write's `preview`: the rules, the version and the `mutate_before_*` hooks run, and nothing is written. A `before_*` hook and a replaced save don't run there, so either may still refuse the write or save something else, and a mutate hook that isn't repeatable gives another value. `integrations/assistant` says so.
 - **It is frozen:** the tool, the arguments, the keys that a selection matched, and each record's version where the resource checks versions. It is kept in the message's row. The browser gets its ID and its words.
 - **Its words are the server's:** the action's label, the records' titles, each field's label with its old and its proposed value. Nothing that the model wrote is in it, but the values themselves, which are shown as text.
