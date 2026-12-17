@@ -75,6 +75,23 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: /^Create/ })).toBeNull();
     });
 
+    it('opens on the pages, then the actions, and matches the starts of their words', async () => {
+        const creatableResources = [
+            { modelLabel: 'post', url: '/admin/posts/create' },
+            { modelLabel: 'comment', url: '/admin/comments/create' },
+        ];
+        page({}, 1, { creatableResources });
+        palette();
+        const options = () => screen.queryAllByRole('option').map((option) => option.textContent ?? '');
+        expect(options().indexOf('Posts')).toBeLessThan(options().indexOf('Create post'));
+
+        // "react" follows the letters of "Create comment" but starts none of its words.
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'react' } });
+        await waitFor(() => expect(options()).toEqual([]));
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'po' } });
+        await waitFor(() => expect(options()).toEqual(['Posts', 'Create post']));
+    });
+
     it("visits a create page and a list, and opens a simple resource's modal over its own list", async () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         const creatableResources = [

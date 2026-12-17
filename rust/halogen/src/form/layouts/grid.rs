@@ -11,7 +11,7 @@ use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 ///     .columns(Responsive::default().from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3))
 ///     .schema((
 ///         TextInput::new(Post::title).column_span(Responsive::default().from(ContainerSize::Xl, 2)),
-///         Select::new(Post::status),
+///         Select::new(Post::status).enum_options(),
 ///     ))
 /// ```
 ///

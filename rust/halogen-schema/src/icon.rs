@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use crate::custom::{self, is_kebab_case};
 
 /// A [lucide](https://lucide.dev/icons) icon, such as `Icon::Users`, which serializes as its name,
-/// `users`, or an icon that the host's asset module registers, such as `Icon::custom("forge-anvil")`,
-/// which serializes as `custom:forge-anvil`.
+/// `users`, or a custom one, which an icon set draws or the host's asset module registers, such as
+/// `Icon::custom("forge-anvil")`, which serializes as `custom:forge-anvil`.
 ///
 /// The icons are associated constants rather than enum variants. Variants such as `Option`, `Box`
 /// and `User` would be importable items, and compiler errors would then spell `Option<bool>` as
@@ -25,11 +25,13 @@ pub struct Icon {
 /// at this one.
 pub const LUCIDE_VERSION: &str = "1.89.0";
 
-/// The drawings of lucide icons, by name, which a response carries beside the names: each icon's SVG
-/// elements, in order, in a view box of 24 by 24.
+/// The drawings of the icons that a response names, lucide's and those of an icon set, by the icon
+/// as it serializes, which a response carries beside the names: each icon's SVG elements, in order,
+/// in a view box of 24 by 24.
 pub type IconNodes = BTreeMap<String, Vec<IconElement>>;
 
-/// An element of a lucide icon's drawing: its tag, such as `path`, and its attributes.
+/// An element of an icon's drawing: its tag, one of SVG's basic shapes such as `path`, and its
+/// attributes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IconElement(pub String, pub BTreeMap<String, String>);
 
@@ -38,10 +40,10 @@ impl Icon {
         Self { name, is_custom: false }
     }
 
-    /// The icon that the host's asset module registers as `name`, as in
-    /// `registerHalogenIcon('forge-anvil', ForgeAnvil)`, such as the mark of the host's logo. It goes
-    /// wherever a lucide icon goes, in a `const` too. An icon that no asset module registers leaves an
-    /// empty space of an icon's size.
+    /// The custom icon `name`: one that an icon set draws, whose name starts with the set's ID, such as
+    /// `phosphor-icons-house`, or one that the host's asset module registers, as in
+    /// `registerHalogenIcon('forge-anvil', ForgeAnvil)`. It goes wherever a lucide icon goes, in a
+    /// `const` too. An icon that neither draws leaves an empty space of an icon's size.
     ///
     /// # Panics
     ///
@@ -60,7 +62,7 @@ impl Icon {
         self.name
     }
 
-    /// Whether the host's asset module registers the icon, rather than lucide drawing it.
+    /// Whether an icon set or the host's asset module draws the icon, rather than lucide.
     pub fn is_custom(self) -> bool {
         self.is_custom
     }

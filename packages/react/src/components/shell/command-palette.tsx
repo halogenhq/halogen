@@ -1,4 +1,4 @@
-import { rememberedUrl, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
+import { rememberedUrl, startsWords, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -53,10 +53,13 @@ function Detail({ children }: { children: string }) {
     return <span className="w-1/3 shrink-0 truncate text-end text-xs text-muted-foreground">{children}</span>;
 }
 
-// The server already matched and ordered the global search's records; a keyword counts a little less than the label.
+// The server already matched and ordered the global search's records. The panel's own commands match by the starts of
+// their words, which letters scattered across a label don't, and a keyword counts a little less than the label.
+const wordScore = (text: string, query: string) =>
+    startsWords(text, query) ? Math.max(fuzzyScore(text, query), 0.01) : 0;
 const filter: ListFilter<string> = (item, query) =>
     item.value.startsWith(RECORD_VALUE) ||
-    Math.max(fuzzyScore(item.label, query), ...(item.keywords ?? []).map((word) => fuzzyScore(word, query) * 0.9));
+    Math.max(wordScore(item.label, query), ...(item.keywords ?? []).map((word) => wordScore(word, query) * 0.9));
 
 function searchStatus(t: Translator, state: GlobalSearchState, count: number, others: number): string {
     switch (state) {
@@ -145,6 +148,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                 <CommandEmpty>
                     {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
                 </CommandEmpty>
+                {/* Composed commands keep this order: what a search finds before what it creates. */}
                 <CommandList>
                     {recent.length > 0 && (
                         <CommandGroup heading={t('command_palette.recent')}>
@@ -163,6 +167,34 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             ))}
                         </CommandGroup>
                     )}
+                    <CommandGroup heading={t('command_palette.navigation')}>
+                        {!panel.homeUrl && (
+                            <CommandItem
+                                value={`page:${panel.path}`}
+                                label={t('pages.dashboard.title')}
+                                onSelect={() => visit(panel.path)}
+                            >
+                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
+                                <Title>{t('pages.dashboard.title')}</Title>
+                            </CommandItem>
+                        )}
+                        {(panel.navigation ?? []).flatMap((group) =>
+                            group.items.map((item) => (
+                                <CommandItem
+                                    key={item.url}
+                                    value={`page:${item.url}`}
+                                    label={item.label}
+                                    keywords={group.label ? [group.label] : undefined}
+                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
+                                >
+                                    {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
+                                    <Title>{item.label}</Title>
+                                    {group.label && <Detail>{group.label}</Detail>}
+                                </CommandItem>
+                            )),
+                        )}
+                    </CommandGroup>
+                    <GlobalSearchResults groups={search.groups} visit={visit} />
                     {(creatable.length > 0 || actions.length > 0) && (
                         <CommandGroup heading={t('command_palette.actions')}>
                             {creatable.map((resource) => {
@@ -198,34 +230,6 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             })}
                         </CommandGroup>
                     )}
-                    <CommandGroup heading={t('command_palette.navigation')}>
-                        {!panel.homeUrl && (
-                            <CommandItem
-                                value={`page:${panel.path}`}
-                                label={t('pages.dashboard.title')}
-                                onSelect={() => visit(panel.path)}
-                            >
-                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                <Title>{t('pages.dashboard.title')}</Title>
-                            </CommandItem>
-                        )}
-                        {(panel.navigation ?? []).flatMap((group) =>
-                            group.items.map((item) => (
-                                <CommandItem
-                                    key={item.url}
-                                    value={`page:${item.url}`}
-                                    label={item.label}
-                                    keywords={group.label ? [group.label] : undefined}
-                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
-                                >
-                                    {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
-                                    <Title>{item.label}</Title>
-                                    {group.label && <Detail>{group.label}</Detail>}
-                                </CommandItem>
-                            )),
-                        )}
-                    </CommandGroup>
-                    <GlobalSearchResults groups={search.groups} visit={visit} />
                     <CommandGroup heading={t('command_palette.help')}>
                         <CommandItem
                             value="shortcuts"

@@ -117,7 +117,7 @@ export {
 } from './navigation';
 export { listUrl, recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
-export { foldSearch } from './search-fold';
+export { foldSearch, startsWords } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
 export { watchStuck } from './stuck';
 export {

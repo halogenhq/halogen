@@ -140,6 +140,24 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 			func(i *issue) *form.Form { return form.New(form.NewSeparatedTagsInput(&i.Keywords, " ")) },
 			"must hold more than whitespace",
 		},
+		"a radio without options": {
+			func(i *issue) *form.Form { return form.New(form.NewRadio(&i.Status)) },
+			"the status radio names no source of options: call Options, EnumOptions or Boolean",
+		},
+		"a checkbox list without options": {
+			func(i *issue) *form.Form { return form.New(form.NewCheckboxList(&i.Channels)) },
+			"the channels checkbox list names no source of options: call Options or EnumOptions",
+		},
+		"toggle buttons without options": {
+			func(i *issue) *form.Form { return form.New(form.NewToggleButtons(&i.Status)) },
+			"the status toggle buttons name no source of options: call Options, EnumOptions or Boolean",
+		},
+		"a value in two calls": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewRadio(&i.Status).Options(form.Option("draft", "Draft")).Options(form.Option("draft", "Again")))
+			},
+			"draft",
+		},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -148,6 +166,37 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 				t.Errorf("the error is %v, not one that says %q", err, test.want)
 			}
 		})
+	}
+}
+
+func TestAChoicesOptionsAddUpAcrossCalls(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(
+			form.NewSelect(&i.Status).Options(form.Option("draft", "Draft")).Options(form.Option("sent", "Sent")),
+			form.NewRadio(&i.Slug).Options(form.Option("draft", "Draft")).Options(form.Option("sent", "Sent")),
+			form.NewCheckboxList(&i.Channels).Options(form.Option("web", "Website")).Options(form.Option("print", "Print")),
+			form.NewToggleButtons(&i.SendAt).Options(form.Option("draft", "Draft")).Options(form.Option("sent", "Sent")),
+		)
+	})
+	for i := range bound.Inputs {
+		options, _ := component(t, bound, i)["options"].([]any)
+		if len(options) != 2 {
+			t.Errorf("the %s field offers %v, want the options of both calls", bound.Inputs[i].Field.Column, options)
+		}
+	}
+	if got := messages(t, bound.Inputs[1], "sent"); len(got) != 0 {
+		t.Errorf("the radio refuses the option of its second call: %v", got)
+	}
+}
+
+func TestAChoiceWhoseSourceGivesNoOptionBootsAndTakesNoValue(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewSelect(&i.Status).Options(), form.NewRadio(&i.Slug).Options())
+	})
+	for i := range bound.Inputs {
+		if got := messages(t, bound.Inputs[i], "draft"); len(got) == 0 {
+			t.Errorf("the %s field takes a value that no option has", bound.Inputs[i].Field.Column)
+		}
 	}
 }
 

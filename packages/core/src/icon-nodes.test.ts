@@ -34,6 +34,11 @@ describe('the drawings of a response', () => {
         expect(iconNode('folder')).toEqual(drawing('folder'));
     });
 
+    it("keep an icon set's drawing by its custom name", () => {
+        keepPageIconNodes({ panel: { iconNodes: { 'custom:forge-icons-anvil': drawing('anvil') } } });
+        expect(iconNode('custom:forge-icons-anvil')).toEqual(drawing('anvil'));
+    });
+
     it('come from a flash and leave out a name that none covers', () => {
         keepIconNodes({ toasts: [{ icon: 'bell' }], iconNodes: { bell: drawing('bell') } });
         keepIconNodes(undefined);

@@ -115,6 +115,12 @@ describe('icons', () => {
         expect(icons.$defs.LucideIcon.enum).toEqual(released);
     });
 
+    // An icon set's drawings keep the same rules, which each backend's boot checks.
+    it("draw lucide's icons with the shapes and attributes of `IconElement`", () => {
+        const lucide = join(import.meta.dirname, '../../../node_modules/lucide-static/icon-nodes.json');
+        expect(validate('icons.schema.json#/$defs/IconNodes', json(lucide))).toEqual([]);
+    });
+
     // Each backend finds the icons that a value names, whose drawings it sends, by these names.
     it('sit in a property named `icon` or `..Icon`, or in a map named `icons`', () => {
         type Node = { $ref?: string; properties?: Record<string, Node>; additionalProperties?: Node } & object;
@@ -125,7 +131,8 @@ describe('icons', () => {
             if ($ref?.endsWith('#/$defs/Icon') && !/^(icon|.+Icon|icons\[\])$/.test(name)) misnamed.push(name);
             for (const [property, value] of Object.entries(properties)) visit(value, property);
             visit(additionalProperties, `${name}[]`);
-            for (const value of Object.values(rest)) visit(value, name);
+            // A map's keys, such as the icons of `IconNodes`, name no icon of a value.
+            for (const [key, value] of Object.entries(rest)) if (key !== 'propertyNames') visit(value, name);
         };
         for (const file of files) visit(json(join(contract, file)), file);
         expect(misnamed).toEqual([]);

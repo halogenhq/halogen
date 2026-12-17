@@ -48,6 +48,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
+    fixed: bool,
     descriptions: BTreeMap<String, String>,
     icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
@@ -111,29 +113,32 @@ impl<M, V: FormValue> Select<M, V> {
         Self::with_field(Field::of(&column, V::NULLABLE))
     }
 
-    /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
-    /// A value serializes to a string or a number of the column's type, or of its items' type on a
-    /// list column, as in `[(Status::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`.
+    /// Adds options as `(value, label)` pairs after the ones the select has, shown in this order,
+    /// and allows only their values. A value serializes to a string or a number of the column's
+    /// type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]` or
+    /// `[(1, "Low"), (2, "High")]`.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// When the select is [`boolean`](Self::boolean) or loads its options, or when a value isn't one
+    /// the column takes or repeats another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        self.spec.assert_no_options();
-        self.spec.options = self.choices(options);
+        self.spec.assert_fixed_options();
+        let options = self.choices(options);
+        self.spec.options.extend(options);
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
 
-    /// Sets the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// Adds the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
     /// an enum, or whose list holds such a type: each of its values, labelled by its
     /// [`HasLabel`](crate::HasLabel), in their order. A form writes the value from its serde name.
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// As [`options`](Self::options) does.
     #[track_caller]
     pub fn enum_options(self) -> Self
     where
@@ -142,14 +147,13 @@ impl<M, V: FormValue> Select<M, V> {
         self.options(enum_options::<V>())
     }
 
-    /// Sets the options under headings, as `(heading, options)` pairs, each group's options as
-    /// [`options`](Self::options) takes them, shown after any options without a group. A value is
-    /// one option across the groups.
+    /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
+    /// [`options`](Self::options) takes them, after the groups the select has, and shown after any
+    /// options without a group. A value is one option across the groups.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// As [`options`](Self::options) does.
     #[track_caller]
     pub fn option_groups<G, I, O, L>(mut self, groups: impl IntoIterator<Item = (G, I)>) -> Self
     where
@@ -158,11 +162,8 @@ impl<M, V: FormValue> Select<M, V> {
         O: Serialize,
         L: Into<String>,
     {
-        assert!(
-            self.spec.option_groups.is_empty() && self.spec.field.options_from().is_none() && !self.spec.boolean,
-            "the options of the `{}` select are already set",
-            self.spec.field.name()
-        );
+        self.spec.assert_fixed_options();
+        self.spec.fixed = true;
         for (label, options) in groups {
             let options = self.choices(options);
             self.spec.option_groups.push(OptionGroup {
@@ -181,7 +182,7 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// When the select has options already, so that the panel fails to boot.
     #[track_caller]
     pub fn boolean(mut self) -> Self
     where
@@ -256,10 +257,6 @@ impl<M, V: FormValue> Select<M, V> {
         let name = self.spec.field.name();
         self.spec.assert_no_options();
         assert!(
-            self.spec.option_groups.is_empty(),
-            "the options of the `{name}` select are already set"
-        );
-        assert!(
             self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
@@ -293,6 +290,7 @@ impl<M, V: FormValue> Select<M, V> {
             parents: names,
             load: Arc::new(load),
         });
+        self.spec.settle_details();
         self
     }
 
@@ -321,10 +319,6 @@ impl<M, V: FormValue> Select<M, V> {
         let name = self.spec.field.name();
         self.spec.assert_no_options();
         assert!(
-            self.spec.option_groups.is_empty(),
-            "the options of the `{name}` select are already set"
-        );
-        assert!(
             self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `search_results_with` finds as the user types"
         );
@@ -352,6 +346,7 @@ impl<M, V: FormValue> Select<M, V> {
         });
         self.spec.searchable = true;
         self.spec.presentation.search_results = true;
+        self.spec.settle_details();
         self.retype()
     }
 
@@ -398,6 +393,7 @@ impl<M, V: FormValue> Select<M, V> {
         self.spec.field.set_morph(options);
         self.spec.searchable = true;
         self.spec.presentation.search_results = true;
+        self.spec.settle_details();
         self
     }
 
@@ -500,23 +496,26 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             field.set_default(Value::Array(Vec::new()));
             field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         }
+        let mut spec = SelectSpec {
+            field,
+            options: Vec::new(),
+            option_groups: Vec::new(),
+            fixed: false,
+            descriptions: BTreeMap::new(),
+            icons: BTreeMap::new(),
+            disabled: None,
+            boolean: false,
+            searchable: false,
+            multiple: V::LIST,
+            min_items: None,
+            max_items: None,
+            preload: false,
+            presentation: schema::Select::default(),
+            words: Words::default(),
+        };
+        spec.settle_details();
         Self {
-            spec: SelectSpec {
-                field,
-                options: Vec::new(),
-                option_groups: Vec::new(),
-                descriptions: BTreeMap::new(),
-                icons: BTreeMap::new(),
-                disabled: None,
-                boolean: false,
-                searchable: false,
-                multiple: V::LIST,
-                min_items: None,
-                max_items: None,
-                preload: false,
-                presentation: schema::Select::default(),
-                words: Words::default(),
-            },
+            spec,
             model: PhantomData,
         }
     }
@@ -724,14 +723,24 @@ impl SelectSpec {
             .unwrap_or_else(|| panic!("{what} of the `{name}` select is for a value that isn't a string or a number"))
     }
 
-    fn settle_details(&mut self) {
+    pub(super) fn settle_details(&mut self) {
         let values: Vec<String> = self.fixed_options().map(|option| option.value.clone()).collect();
         let details = [
             ("a description", self.descriptions.keys().collect()),
             ("an icon", self.icons.keys().collect()),
         ];
-        let problem = unmatched_option(&self.field, &values, details);
+        let given = self.fixed || self.loads_options();
+        let problem = options_problem(&self.field, given, SELECT_SOURCES, &values, details);
         self.field.set_option_problem(problem);
+    }
+
+    // Whether the options come from elsewhere than the fixed ones: `boolean`'s two, or those that the server loads.
+    fn loads_options(&self) -> bool {
+        self.boolean
+            || self.field.options_from().is_some()
+            || self.field.relationship().is_some()
+            || self.field.search_options().is_some()
+            || self.field.morph().is_some()
     }
 
     fn fixed_options(&self) -> impl Iterator<Item = &SelectOption> {
@@ -765,8 +774,17 @@ impl SelectSpec {
     #[track_caller]
     fn assert_no_options(&self) {
         assert!(
-            self.options.is_empty() && self.field.options_from().is_none() && !self.boolean,
+            !self.fixed && !self.loads_options(),
             "the options of the `{}` select are already set",
+            self.field.name()
+        );
+    }
+
+    #[track_caller]
+    fn assert_fixed_options(&self) {
+        assert!(
+            !self.loads_options(),
+            "the `{}` select has options of another source, which fixed options can't join",
             self.field.name()
         );
     }
@@ -1299,6 +1317,28 @@ pub(super) fn as_text(value: Value) -> Option<String> {
     }
 }
 
+// The setters that give a select its options, which the boot names to a select that has none.
+const SELECT_SOURCES: &str =
+    "`options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`";
+
+// What keeps a choice field from booting: no setter of `sources` was `given`, or a detail is for a value that none of
+// its `values` holds. A source that gives no option, such as a query that finds no record, is the data's, not a problem.
+pub(super) fn options_problem<'a>(
+    field: &Field,
+    given: bool,
+    sources: &'static str,
+    values: &[String],
+    details: impl IntoIterator<Item = (&'static str, Vec<&'a String>)>,
+) -> Option<SchemaError> {
+    if !given {
+        return Some(SchemaError::NoOptions {
+            field: [field.name()],
+            sources,
+        });
+    }
+    unmatched_option(field, values, details)
+}
+
 // The first value among `details`, such as ("a description", the values that `descriptions` named), that
 // no option holds, for the form's check at boot.
 pub(super) fn unmatched_option<'a>(
@@ -1474,9 +1514,58 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `status` select are already set")]
-    fn options_are_set_once() {
-        let _ = status().options([("draft", "Draft")]);
+    fn options_add_up() {
+        let select = Select::<Post, _>::new(STATUS)
+            .options([(Status::Published, "Published")])
+            .option_groups([("Unpublished", [(Status::Draft, "Draft")])]);
+        assert!(errors(select, json!("draft")).is_empty());
+        let select = Select::new(PRIORITY).options([(1, "Low")]).options([(2, "High")]);
+        assert_eq!(
+            schema(select)["options"],
+            json!([{ "value": "1", "label": "Low" }, { "value": "2", "label": "High" }])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `status` select has two options with the value `draft`")]
+    fn a_value_is_one_option_across_calls() {
+        let _ = status().options([(Status::Draft, "Again")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published` select has options of another source, which fixed options can't join")]
+    fn a_boolean_select_takes_no_fixed_options() {
+        let _ = Select::<Post, _>::new(Post::PUBLISHED).boolean().options([(1, "Open")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `priority` select are already set")]
+    fn fixed_options_leave_no_room_for_another_source() {
+        let _ = Select::new(PRIORITY)
+            .options(Vec::<(i64, &str)>::new())
+            .options_with(COUNTRY, |_: i64| async { Ok([(1, "Low")]) });
+    }
+
+    #[test]
+    fn a_select_whose_options_are_empty_allows_no_value() {
+        let none = || Select::new(STATUS).options(Vec::<(Status, &str)>::new());
+        assert_eq!(Form::<Post>::new().components((none(),)).spec.check(&[]), Ok(()));
+        assert!(errors(none(), Value::Null).is_empty());
+        assert_eq!(errors(none(), json!("draft")).len(), 1);
+    }
+
+    #[test]
+    fn a_select_without_a_source_of_options_fails_the_boot() {
+        let form = Form::<Post>::new()
+            .components((Select::<Post, _>::new(STATUS).descriptions([(Status::Draft, "Not live yet")]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::NoOptions {
+                field: ["status"],
+                sources: SELECT_SOURCES,
+            })
+        );
+        assert_eq!(search_form().spec.check(&[]), Ok(()));
     }
 
     #[test]
@@ -1600,13 +1689,6 @@ mod tests {
         assert!(select.spec.field.is_distinct());
         assert_eq!(schema(select)["distinctSiblingOptions"], json!(true));
         assert!(schema(status()).get("distinctSiblingOptions").is_none());
-    }
-
-    #[test]
-    fn a_select_without_options_allows_no_value() {
-        let none = || Select::new(STATUS).options(Vec::<(Status, &str)>::new());
-        assert!(errors(none(), Value::Null).is_empty());
-        assert_eq!(errors(none(), json!("draft")).len(), 1);
     }
 
     #[test]
@@ -1947,8 +2029,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `city_id` select are already set")]
-    fn dependent_options_replace_no_options() {
+    #[should_panic(expected = "the `city_id` select has options of another source, which fixed options can't join")]
+    fn dependent_options_take_no_fixed_ones() {
         let _ = city().options([(10, "Paris")]);
     }
 
