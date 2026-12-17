@@ -7,14 +7,17 @@
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
+use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{Panel, PanelUser, any_user};
 use halogen_react::React;
-use halogen_tags::{Tags, TagsPage, TagsPlugin};
+use halogen_tags::{CheckUser, Tags, TagsPage, TagsPlugin, TagsUser};
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::db::{self, col};
+use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::testing::prelude::*;
+use serde::Serialize;
 use serde_json::{Value, json};
 use spatie_tags::{HasTags, Tag};
 
@@ -28,6 +31,36 @@ pub struct Meetup {
 
 impl HasTags for Meetup {
     type Tag = spatie_tags::Tag;
+}
+
+/// An organizer of the meetups: Ada names new topics and keeps the topics' list, and Bao chooses among the topics that
+/// exist.
+#[derive(Clone, Debug, Serialize)]
+pub struct Organizer {
+    pub id: i64,
+    pub name: String,
+}
+
+impl Authenticatable for Organizer {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl TagsUser for Organizer {
+    fn can_manage_tags(&self) -> bool {
+        self.id == 1
+    }
 }
 
 pub struct MeetupPolicy;
@@ -53,8 +86,7 @@ impl MeetupPolicy {
         true
     }
 
-    /// Ada names new topics, and the others choose among those that exist.
-    pub fn create_topics(user: &FixtureUser) -> bool {
+    pub fn create_topics(user: &Organizer) -> bool {
         user.id == 1
     }
 }
@@ -90,10 +122,10 @@ fn plugin() -> TagsPlugin {
 }
 
 fn create() -> Application {
-    let panel = Panel::new(any_user::<FixtureUser>)
+    let panel = Panel::new(any_user::<Organizer>)
         .renderer::<React>()
         .plugin_with(plugin())
-        .resource::<MeetupResource<FixtureUser>>();
+        .resource::<MeetupResource<Organizer>>();
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
@@ -102,12 +134,18 @@ fn create() -> Application {
     .create()
 }
 
-fn ada() -> FixtureUser {
-    FixtureUser::new(1, "Ada")
+fn ada() -> Organizer {
+    Organizer {
+        id: 1,
+        name: "Ada".to_owned(),
+    }
 }
 
-fn bao() -> FixtureUser {
-    FixtureUser::new(2, "Bao")
+fn bao() -> Organizer {
+    Organizer {
+        id: 2,
+        name: "Bao".to_owned(),
+    }
 }
 
 async fn topic(name: &str) -> laravel::Result<Tag> {
@@ -134,8 +172,9 @@ fn listed(page: &Value) -> Vec<Value> {
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(TagsPlugin::default());
-    assert_plugin_conforms::<FixtureUser, React>(plugin());
+    assert_plugin_conforms::<Organizer, React>(TagsPlugin::default());
+    assert_plugin_conforms::<Organizer, React>(plugin());
+    assert_plugin_conforms::<CheckUser, React>(TagsPlugin::default());
 }
 
 #[laravel::test(app = create)]

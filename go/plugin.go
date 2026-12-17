@@ -154,5 +154,8 @@ func (u CheckUser) AuthIdentifier() string { return strconv.FormatInt(u.ID, 10) 
 // AuthPassword returns no password.
 func (CheckUser) AuthPassword() string { return "" }
 
+// AuthRememberToken returns no token.
+func (CheckUser) AuthRememberToken() string { return "" }
+
 // CanManageTags lets the check open the Tags pages.
 func (CheckUser) CanManageTags() bool { return true }
