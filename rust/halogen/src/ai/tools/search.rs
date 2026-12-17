@@ -5,7 +5,8 @@ use serde_json::{Map, Value};
 use super::{Answer, Refusal, Toolbox};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::resource::exposed::{self, Interface};
+use crate::records::Interface;
+use crate::records::search::search;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +39,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
             resources.push(resource);
         }
     }
-    let found = exposed::search(toolbox.user, &resources, Interface::Ai, &query).await?;
+    let found = search(toolbox.user, &resources, Interface::Ai, &query).await?;
     let results: Vec<Hit> = found
         .into_iter()
         .flat_map(|found| {

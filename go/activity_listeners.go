@@ -44,6 +44,9 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 
 		return record(ctx, activity)
 	}
+	ran := func(ctx context.Context, panel, place, actor, action string) error {
+		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: place, Event: action})
+	}
 	security := func(ctx context.Context, panel, slug, actor, event string, details ...FieldChange) error {
 		return record(ctx, Activity{Actor: actor, Panel: panel, Resource: names.RegisteredSlug(slug), Event: event, Changes: details})
 	}
@@ -65,6 +68,15 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		}),
 		laravel.ListenAtDispatch(func(ctx context.Context, e BulkActionRan) error {
 			return write(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, e.Batch, e.Changes)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e ResourceActionRan) error {
+			return ran(ctx, e.Panel, names.RegisteredSlug(e.Resource), e.Actor, e.Action)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e PageActionRan) error {
+			return ran(ctx, e.Panel, e.Page, e.Actor, e.Action)
+		}),
+		laravel.ListenAtDispatch(func(ctx context.Context, e PanelActionRan) error {
+			return ran(ctx, e.Panel, "", e.Actor, e.Action)
 		}),
 		laravel.Listen(func(ctx context.Context, e LoggedIn) error {
 			return security(ctx, e.Panel, "", e.Actor, "logged_in", detail("ip", e.IP))

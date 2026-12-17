@@ -9,12 +9,13 @@ use crate::ai::Operation;
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::redaction::{redact, redact_user_defaults};
+use crate::resource::Exposure;
 use crate::resource::ResourceDevelopment;
 use crate::resource::{PageAnswer, PageForm, RecordLessPage};
 use crate::schema::ActionItem;
 use crate::tenancy::Identified;
 use crate::workplace::Workplace;
-use crate::{Exposure, PanelUser, Resource, i18n, schema};
+use crate::{PanelUser, Resource, i18n, schema};
 
 /// A panel as the development server reads it, whatever its users' type.
 pub(crate) trait DevelopmentPanel: Send + Sync {

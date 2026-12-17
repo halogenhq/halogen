@@ -64,8 +64,8 @@ type ActivityEntry struct {
 	RecordKey *string `json:"recordKey,omitzero"`
 	// RecordURL is the record's View page, when the record still exists and the viewer may view it.
 	RecordURL *string `json:"recordUrl,omitzero"`
-	// Resource is the slug of the record's resource, or of the page whose form was saved, when the
-	// entry has one.
+	// Resource is the slug of the resource or of the page that the entry happened on, when it has
+	// one: a record's resource, a saved page, or the resource or page whose action ran on no record.
 	Resource *string `json:"resource,omitzero"`
 	// ResourceLabel is what one record of the resource is called, such as "post", or the title of the
 	// page.
@@ -102,7 +102,7 @@ const (
 	ActivityKindUpdated ActivityKind = "updated"
 	// A record was deleted.
 	ActivityKindDeleted ActivityKind = "deleted"
-	// An action ran on a record.
+	// An action ran, on a record, or on none from a resource, a page or the panel.
 	ActivityKindAction ActivityKind = "action"
 	// A bulk action ran on a record, among the others of its run, which share its batch.
 	ActivityKindBulkAction ActivityKind = "bulkAction"

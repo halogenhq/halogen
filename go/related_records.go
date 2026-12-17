@@ -165,29 +165,19 @@ func (r *resource) checkRelated(ctx context.Context, record any, written written
 }
 
 // writePreceding writes the records of the belongs-to relationships that the form's layouts edit, before record, and
-// returns the foreign keys of those that it creates. What they held stays with the list for the change that
-// writeChildren reports.
+// returns the foreign keys of those that it creates.
 func (r *resource) writePreceding(ctx context.Context, record any, written written) (db.Values, error) {
 	keys := db.Values{}
 	for i := range written.children {
-		list := &written.children[i]
-		children := list.input.Children
-		if !children.Precedes() {
+		value, ok := relatedValueOf(written.children[i].input).(precedingValue)
+		if !ok {
 			continue
 		}
-		var err error
-		if list.old, err = storedItems(children, record); err != nil {
+		column, key, err := value.writeBefore(ctx, &written.children[i], record, written)
+		if err != nil {
 			return nil, err
 		}
-		var related any
-		if related, list.wrote, err = writeRelated(ctx, *list, record, written); err != nil {
-			return nil, err
-		}
-		key := reflect.New(children.Local.Type).Elem()
-		if err := setField(key, heldKey(reflect.ValueOf(related).Elem().FieldByIndex(children.Foreign.Index))); err != nil {
-			return nil, fmt.Errorf("halogen: the %s relationship's foreign key: %w", children.Relation.Name, err)
-		}
-		keys[children.Local.Column] = key.Interface()
+		keys[column] = key
 	}
 
 	return keys, nil

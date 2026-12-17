@@ -34,8 +34,11 @@ A store's methods are its capabilities. Each is an interface of package `halogen
 | `StoreUpdater` | `Update(ctx, key, version, data, user)` | `Stored{Record: r}`, or `Stored{Record: r, Stale: true}` without a write |
 | `StoreDeleter` | `Delete(ctx, key, user)` | `nil` once the record is removed |
 | `StoreVersioner` | `Version(record)` | The record's version |
+| `StoreExister` | `Exists(ctx, key)` | Whether the store holds a record with that key, whoever may see it |
 
 `StoreVersioner` supplies an external revision, such as a file's modification time and size, which `Update` receives and compares as it writes. Without one, the version is a hash of the record as the edit page shows it, which Halogen compares before it calls the store, so it can't catch a change during the call.
+
+`Find` answers `nil` alike for a record that is gone and for one outside the user's reach. The [activity log](activity-log.md#expose-the-activity-page) asks `Exists` about each record that `Find` doesn't give its reader. A record that is gone shows its entries, its deletion among them, to the readers who may list the resource, under the tenant that wrote them. A record that exists stays hidden. A store without `Exists` keeps every such entry hidden, since the record may be another user's. Every user finds every photo here, so `Exists` would make the same lookup as `Find`.
 
 ## Register the resource
 
@@ -81,5 +84,6 @@ In a test beside the store, fake the public disk with `laraveltest.FakeDisk`, an
 ## See also
 
 - How-to: [Handle concurrent edits](stale-saves.md)
+- How-to: [Keep an activity log](activity-log.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

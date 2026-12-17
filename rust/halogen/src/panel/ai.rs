@@ -14,7 +14,7 @@ use crate::api::Api;
 use crate::assistant::{Assistant, ConversationStore, Conversations};
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
-use crate::resource::exposed::ExposedAction;
+use crate::records::ExposedAction;
 use crate::screens::{ScreenStore, Screens};
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 

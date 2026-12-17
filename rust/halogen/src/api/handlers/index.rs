@@ -1,6 +1,5 @@
 use laravel::http::header;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use super::{Call, Place, RouteParams};
@@ -8,8 +7,8 @@ use crate::PanelUser;
 use crate::ai::Operation;
 use crate::api::problem;
 use crate::panel::AnyPanel;
+use crate::records::{ListQuery, ResourceError};
 use crate::resource::TableQuery;
-use crate::resource::exposed::ListRequest;
 use crate::schema::RecordPage;
 
 // An error names the query's parameter, since no JSON Pointer locates a query string.
@@ -21,10 +20,10 @@ pub(crate) async fn index<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let call = Call::new(panel, &request, place, &params, Operation::List).await?;
     let (asked, page) = page_request(request.uri().query().unwrap_or_default());
-    let records = match call.exposed().page(asked, page).await {
+    let records = match call.records().paginated(asked, page).await {
         Ok(records) => records,
-        Err(error) if error.is::<InvalidInput>() => return problem::invalid_query(&error),
-        Err(error) => return Err(error),
+        Err(ResourceError::Invalid(invalid)) => return problem::invalid_query(&invalid.into()),
+        Err(error) => return Err(error.into()),
     };
     let Value::Object(page) = records.page else {
         return Err(laravel::Error::msg("a page of records isn't a paginator"));
@@ -37,9 +36,9 @@ pub(crate) async fn index<U: PanelUser>(
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(body)).into_response())
 }
 
-fn page_request(query: &str) -> (ListRequest, Option<u64>) {
+fn page_request(query: &str) -> (ListQuery, Option<u64>) {
     let parsed = TableQuery::parse(query);
-    let mut asked = ListRequest {
+    let mut asked = ListQuery {
         search: parsed.search,
         filters: parsed
             .filters
@@ -48,7 +47,7 @@ fn page_request(query: &str) -> (ListRequest, Option<u64>) {
             .collect(),
         per_page: parsed.per_page,
         cursor: parsed.cursor,
-        ..ListRequest::default()
+        ..ListQuery::default()
     };
     for (key, value) in form_urlencoded::parse(query.as_bytes()) {
         let value = value.trim();

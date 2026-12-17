@@ -193,7 +193,7 @@ impl<U: PanelUser> ResourceDevelopment<U> for DeclaredResource<'_, U> {
             &self.parts.edit_actions,
             &self.parts.view_actions,
         ];
-        let actions = crate::resource::ExposedActions {
+        let actions = crate::records::ExposedActions {
             records: &records,
             toolbar: &self.parts.toolbar_actions,
         };

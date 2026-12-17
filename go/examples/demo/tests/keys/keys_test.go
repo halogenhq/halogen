@@ -1,5 +1,5 @@
-// Package keys tests imports at a publisher whose editors, imprints and
-// collections have UUID keys, which nothing of The Forge has, with its cache,
+// Package keys tests a publisher whose editors, imprints and collections have
+// UUID keys and no updated_at, which nothing of The Forge has, with its cache,
 // its workflows and its batches in the database, whose string columns hold 255
 // characters.
 package keys
@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -82,7 +83,15 @@ type Collection struct {
 	ID    uuid.UUID `json:"id"`
 	Title string    `json:"title"`
 
-	Books []Book `json:"books,omitzero" model:"has_many"`
+	Books  []Book  `json:"books,omitzero" model:"has_many"`
+	Genres []Genre `json:"genres,omitzero" model:"belongs_to_many"`
+}
+
+type Genre struct {
+	model.Model
+
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 type Book struct {
@@ -124,6 +133,15 @@ func createCatalogTables(ctx context.Context) error {
 			table.ForeignUUID("collection_id").Constrained()
 			table.String("title")
 		}),
+		dbschema.Create(ctx, "genres", func(table *dbschema.Blueprint) {
+			table.UUID("id").Primary()
+			table.String("name")
+		}),
+		dbschema.Create(ctx, "collection_genre", func(table *dbschema.Blueprint) {
+			table.ForeignUUID("collection_id").Constrained()
+			table.ForeignUUID("genre_id").Constrained()
+			table.Primary("collection_id", "genre_id")
+		}),
 	)
 }
 
@@ -163,9 +181,14 @@ func panel() *halogen.Panel[Editor] {
 		Table(func(b *Book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		Import(func(b *Book) *imports.Importer { return imports.New(imports.NewColumn(&b.Title).RequiredMapping()) })
 	collections := panels.NewResource[Collection]().WithoutTenantScope().Policy(policy[Collection]()).
-		Form(func(c *Collection) *form.Form { return form.New(form.NewTextInput(&c.Title).Required()) }).
+		Form(func(c *Collection) *form.Form {
+			return form.New(form.NewTextInput(&c.Title).Required(), form.NewBelongsToManySelect(&c.Genres, "name"))
+		}).
 		Table(func(c *Collection) *table.Table { return table.New(table.NewTextColumn(&c.Title)) }).
 		RelationManagers(manager)
+	genres := panels.NewResource[Genre]().WithoutTenantScope().Policy(policy[Genre]()).
+		Form(func(g *Genre) *form.Form { return form.New(form.NewTextInput(&g.Name).Required()) }).
+		Table(func(g *Genre) *table.Table { return table.New(table.NewTextColumn(&g.Name)) })
 	books := panels.NewResource[Book]().WithoutCreatePage().WithoutTenantScope().Policy(policy[Book]()).
 		Table(func(b *Book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
@@ -173,14 +196,16 @@ func panel() *halogen.Panel[Editor] {
 		Renderer(react.New()).
 		Tenant[Imprint]().
 		DatabaseNotifications(databasenotifications.New("notifications")).
-		Resources(collections, books)
+		Resources(collections, genres, books)
 }
 
 type publisher struct {
 	*laraveltest.Client
-	editor  Editor
-	manager string
-	edit    string
+	editor     Editor
+	collection Collection
+	genres     []Genre
+	manager    string
+	edit       string
 }
 
 func newPublisher(t *testing.T) publisher {
@@ -201,12 +226,18 @@ func newPublisher(t *testing.T) publisher {
 	ctx := client.Context()
 	editor := Editor{Name: "Lan Pham", Email: "lan.pham@example.com", Password: "unused", IsActive: true}
 	imprint, collection := Imprint{Name: "Red River"}, Collection{Title: "Deltas"}
-	if err := cmp.Or(model.Create(ctx, &editor), model.Create(ctx, &imprint), model.Create(ctx, &collection)); err != nil {
+	genres := []Genre{{Name: "Rivers"}, {Name: "Travel"}}
+	err := cmp.Or(model.Create(ctx, &editor), model.Create(ctx, &imprint), model.Create(ctx, &collection),
+		model.Create(ctx, &genres[0]), model.Create(ctx, &genres[1]))
+	if err != nil {
 		t.Fatal(err)
 	}
 	record := "/admin/" + imprint.ID.String() + "/collections/" + collection.ID.String()
 
-	return publisher{Client: client, editor: editor, manager: record + "/relations/books", edit: record + "/edit"}
+	return publisher{
+		Client: client, editor: editor, collection: collection, genres: genres,
+		manager: record + "/relations/books", edit: record + "/edit",
+	}
 }
 
 func (p publisher) importSheet() {
@@ -267,4 +298,29 @@ func TestAManagersImportIsTriedAgainUnderUUIDKeys(t *testing.T) {
 	p.ActingAs(&p.editor).From(p.edit).PostJSON(retry, map[string]any{}).AssertRedirect(p.edit).AssertFlash("toasts.0.title", "Import resumed")
 	run.Advance().AssertCompleted()
 	p.assertImported(t)
+}
+
+// A collection has no updated_at, so its version is a hash of its edit
+// record, whose genres a save that changes them alone moves: a save from the
+// version before it writes nothing.
+func TestASaveOfTheGenresAloneMovesTheHashThatVersionsACollection(t *testing.T) {
+	p := newPublisher(t)
+	browser := p.ActingAs(&p.editor).WithoutRedirects()
+	record := strings.TrimSuffix(p.edit, "/edit")
+	version := browser.Get(p.edit).AssertOK().Prop[any]("record.version")
+	save := func(genre Genre) map[string]any {
+		return map[string]any{"title": "Deltas", "genres": []string{genre.ID.String()}, "version": version}
+	}
+	rivers, travel := p.genres[0], p.genres[1]
+
+	browser.From(p.edit).PatchJSON(record, save(rivers)).AssertRedirect(p.edit)
+	p.ActingAs(&p.editor).From(p.edit).PatchJSON(record, save(travel)).
+		AssertFlash("conflict.theirs.genres", []any{rivers.ID.String()})
+	collection := p.collection
+	if err := model.Load(p.Context(), &collection, "genres"); err != nil {
+		t.Fatal(err)
+	}
+	if len(collection.Genres) != 1 || collection.Genres[0].Name != "Rivers" {
+		t.Errorf("the collection has the genres %+v", collection.Genres)
+	}
 }
