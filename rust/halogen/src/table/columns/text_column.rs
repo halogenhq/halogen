@@ -2,17 +2,16 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
-use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
 
 use laravel::time::tz::TimeZone;
 
-use super::CellStates;
+use super::{CellStates, Loader, related_loader};
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
-use crate::form::{self, List, Read, RelatedValue};
+use crate::form::{self, List, RelatedValue};
 use crate::i18n::Label;
 use crate::model_column::{
     DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
@@ -138,8 +137,6 @@ impl<V: List> ColumnList<Computed> for V {}
 impl<V: List> ColumnList<Loaded> for V {}
 impl<V: List> ColumnList<Joined> for V {}
 impl<V> ColumnList<Related> for V {}
-
-type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
@@ -337,21 +334,9 @@ impl<M, V> TextColumn<M, V, Loaded> {
         V: Serialize + Send + 'static,
         R: RelatedValue<M, Value = V>,
     {
-        let value = Arc::new(value);
         let mut column = Self::of(Column::computed(name), None);
         column.spec.builtin.lazy = true;
-        column.spec.loader = Some(Box::new(move |records: &[ErasedRecord<'_>]| {
-            let records: Vec<M> = records.iter().map(|record| record.typed::<M>().clone()).collect();
-            let value = Arc::clone(&value);
-            Box::pin(async move {
-                let records: Vec<&M> = records.iter().collect();
-                let values = value.load(&records, &Read::current()).await?;
-                Ok(values
-                    .into_iter()
-                    .map(|value| serde_json::to_value(value).unwrap_or(Value::Null))
-                    .collect())
-            })
-        }));
+        column.spec.loader = Some(related_loader(value));
         column
     }
 }

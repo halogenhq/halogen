@@ -1,7 +1,10 @@
+use halogen_settings::Group;
 use laravel::routing::Params;
-use laravel::view::{View, data, view};
+use laravel::view::{Html, View, data, view};
+use serde_json::Value;
 
 use crate::admin::blocks::MeetupCard;
+use crate::admin::pages::Settings;
 use crate::models::{Post, Publication, User};
 
 /// A post as the website shows it, before it's published: the link of the panel's Preview, whose
@@ -22,8 +25,8 @@ pub async fn preview(post: Post) -> laravel::Result<View> {
 }
 
 /// A public post of a title on the website, under the title's slug and the post's, which the
-/// newsletter's stories link to. A draft, a members' or private post, one scheduled for later and
-/// one past its last day are not found.
+/// newsletter's stories link to, with the publisher's JSON-LD from the publication's settings. A
+/// draft, a members' or private post, one scheduled for later and one past its last day are not found.
 pub async fn show(Params((publication, slug)): Params<(String, String)>) -> laravel::Result<View> {
     let publication = Publication::query()
         .filter(Publication::slug.eq(publication.as_str()))
@@ -42,11 +45,26 @@ pub async fn show(Params((publication, slug)): Params<(String, String)>) -> lara
         .file_attachments_disk("local")
         .to_html()
         .await?;
+    let structured_data = structured_data(Settings::load().await?.structured_data);
     Ok(view(
         "posts.show",
         data! { title => post.title, excerpt => post.excerpt, author, publication => publication.name },
     )
-    .with_html("content", content))
+    .with_html("content", content)
+    .with_html("structured_data", Html::raw(structured_data.unwrap_or_default())))
+}
+
+/// The publisher's JSON-LD as a script element holds it: its JSON written again, with `<`, `>` and `&`
+/// escaped, so that no value of the editors' closes the element. Settings refuse JSON that doesn't
+/// parse, so none shows when it doesn't.
+fn structured_data(stored: Option<String>) -> Option<String> {
+    let data: Value = serde_json::from_str(&stored?).ok()?;
+    Some(
+        data.to_string()
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('&', "\\u0026"),
+    )
 }
 
 /// The address of `post` on the website, under the slug of its title, `publication`.

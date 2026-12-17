@@ -2087,6 +2087,7 @@ dependencies = [
  "halogen-health",
  "halogen-react",
  "halogen-redirects",
+ "halogen-settings",
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",
@@ -2169,6 +2170,17 @@ dependencies = [
  "serde_json",
  "serde_with",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "halogen-settings"
+version = "0.1.0"
+source = "git+https://github.com/halogenhq/halogen-settings?branch=main#eb0042538df8752e7527afc43c42e93d29ae072f"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

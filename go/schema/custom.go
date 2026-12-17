@@ -70,6 +70,9 @@ type CustomColumn struct {
 	Custom string `json:"custom"`
 	// Description is the record's attribute whose value shows below each cell's, smaller and muted.
 	Description *string `json:"description,omitzero"`
+	// Lazy is whether the value is one that the server loads apart from the record, which the cell
+	// shows a placeholder for until the page's LazyStates holds it, and then hands the component.
+	Lazy *bool `json:"lazy,omitzero"`
 	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
 	Props jsontext.Value `json:"props"`
 	// Tooltip is the text shown on hover or focus of each cell.
