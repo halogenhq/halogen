@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -615,6 +616,12 @@ func (x *run) fail(ctx context.Context, err error) error {
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
 	x.steps.Stepped++
+	defer func() {
+		// A step that failed, or that the user stopped, spent what its provider reported so far.
+		if tokens := x.going.InputTokens + x.going.OutputTokens; tokens > 0 {
+			err = cmp.Or(err, x.panel.ai.conversations.Spend(context.WithoutCancel(ctx), auth.ID(x.r), tokens))
+		}
+	}()
 	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.steps.Stepped)
 	var response assistant.StepResponse
 	defer func() {
@@ -651,6 +658,11 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 			x.spent.InputTokens += event.Usage.InputTokens
 			x.spent.OutputTokens += event.Usage.OutputTokens
 			x.going = assistant.Usage{}
+			if spent := event.Usage.InputTokens + event.Usage.OutputTokens; spent > 0 {
+				if err := x.panel.ai.conversations.Spend(ctx, auth.ID(x.r), spent); err != nil {
+					return false, false, err
+				}
+			}
 		}
 		x.heartbeat(ctx)
 	}

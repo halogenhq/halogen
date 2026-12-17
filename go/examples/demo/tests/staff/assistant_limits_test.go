@@ -65,17 +65,14 @@ func TestAUserSendsTenMessagesAMinuteAtMost(t *testing.T) {
 
 func TestASpentBudgetRefusesTheNextMessageUntilTomorrow(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.Staff(t, ctx, models.RoleEditor)
-	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted."))
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted.").Usage(600_000, 400_000))
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
-	answer := staff.Send("Remember the deadline.")
-	if _, err := db.Table("halogen_conversation_messages").WhereEq("conversation_id", answer.Message.Metadata.ConversationID).
-		Update(ctx, db.Values{"input_tokens": 1_000_000}); err != nil {
-		t.Fatal(err)
-	}
+	staff.Send("Remember the deadline.").AssertStatus(schema.MessageStatusCompleted)
+	// A deleted conversation keeps what its steps spent.
+	staff.RequestTo(http.MethodDelete, "/"+staff.Conversation(), nil).AssertNoContent()
 
-	if over := staff.Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
+	if over := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
 		t.Errorf("a message past the day's budget answered %d, not 429", over.HTTPStatus)
 	}
 }

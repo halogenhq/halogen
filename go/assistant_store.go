@@ -60,6 +60,11 @@ type ConversationStore interface {
 	// Resume takes the answer id, which awaits the user's approval, back to
 	// running, once, and reports false when another request took it first.
 	Resume(ctx context.Context, conversation, id string) (bool, error)
-	// TokensSince returns the tokens of the user's answers since since.
+	// Spend keeps the tokens that a step of the user's read and wrote, which
+	// no deletion of a conversation takes back.
+	Spend(ctx context.Context, user string, tokens int64) error
+	// TokensSince returns the tokens of the user's steps since since.
 	TokensSince(ctx context.Context, user string, since time.Time) (int64, error)
+	// PruneSpent forgets the tokens spent before before.
+	PruneSpent(ctx context.Context, before time.Time) error
 }
