@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+    contextOffers,
     type Action,
     type Records,
     type RecordActionsPosition,
@@ -1215,6 +1216,41 @@ describe('the query that the browser remembers', () => {
         renderTable(undefined, {}, { savedViews });
         expect(visits()).toEqual(['/admin/posts']);
         expect(localStorage.getItem(KEY)).toBeNull();
+    });
+});
+
+describe('the selection as the assistant shares it', () => {
+    it('offers a list’s selection while it has records, which a message reads as a bulk action sends it', async () => {
+        const table = renderTable();
+        const offered = () => contextOffers().filter((offer) => offer.type === 'selection');
+        expect(offered()).toEqual([]);
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await waitFor(() => expect(offered().map((offer) => offer.label)).toEqual(['Selected posts']));
+        fireEvent.click(within(within(table).getAllByRole('row')[2]).getByRole('checkbox'));
+        expect(offered()[0].read()).toEqual({
+            type: 'selection',
+            resource: 'posts',
+            selection: { keys: ['1', '2'] },
+            query: '',
+        });
+        fireEvent.click(screen.getByRole('button', { name: t('table.selection.clear') }));
+        await waitFor(() => expect(offered()).toEqual([]));
+    });
+
+    it('offers none of a table that another page embeds', async () => {
+        const runner = { run: () => {}, running: null, modal: null };
+        const embedded = {
+            namespace: 'posts',
+            prop: 'posts',
+            recordUrl: () => '/admin/posts/1',
+            runnerFor: () => runner,
+            url: '/admin/staff/1/posts',
+            runner,
+        };
+        const table = renderTable(undefined, {}, { embedded });
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(contextOffers()).toEqual([]);
     });
 });
 
