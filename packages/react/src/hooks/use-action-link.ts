@@ -1,4 +1,4 @@
-import { actionLink, withoutActionLink, type ActionLink } from '@halogenhq/core';
+import { actionLink, withoutActionLink, type ActionLink } from '@halogenhq/core/action-link';
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent } from 'react';
 

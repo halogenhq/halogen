@@ -82,7 +82,7 @@ type (
 
 func linkedTags() *halogen.Resource[models.Tag, models.User] {
 	return halogen.For[models.User]().NewResource[models.Tag]().Policy(open[models.Tag]()).
-		Form(func(tag *models.Tag) *form.Form { return form.New(form.NewTextInput(&tag.Name)) }).
+		Form(func(tag *models.Tag) *form.Form { return form.New(form.NewTextInput(&tag.Name).Required()) }).
 		Table(func(tag *models.Tag) *table.Table { return table.New(table.NewTextColumn(&tag.Name)) }).
 		RecordActions(action.NewRecordAction(Shred{})).
 		ToolbarActions(action.NewBulkAction(ShredSelected{})).
