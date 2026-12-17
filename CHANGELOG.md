@@ -30,7 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
-- Go: the HTTP API counts a call against an action's rate limit once its input is valid, answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
+- Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
+- Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
 - `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
 - In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
@@ -39,6 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
 - In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
+- In Rust, on a resource `without_version_check`, an AI client and a script run an action that requires versions without one. They were asked for a version that no read of such a record gives.
+- In Rust, the breadcrumb of a record whose resource has no View page is no link, as in Go. It led to a `404`.
 - In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
 - The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.

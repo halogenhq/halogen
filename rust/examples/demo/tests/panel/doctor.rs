@@ -8,6 +8,7 @@
 use app::admin::resources::PostResource;
 use app::models::User;
 use halogen::Plugin;
+use halogen_health::Health;
 use halogen_redirects::Redirects;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -25,7 +26,7 @@ async fn the_forges_tables_match_its_resources(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Result<()> {
+async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
     app.command("halogen:doctor")
         .await
         .assert_successful()
@@ -45,14 +46,24 @@ async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Res
     assert_eq!(admin["findings"], json!([]));
     assert_eq!(
         admin["plugins"],
-        json!([{
-            "id": "redirects",
-            "name": "Redirects",
-            "version": <Redirects<PostResource> as Plugin<User>>::VERSION,
-            "schema": 1,
-            "assetModules": [{ "module": "redirects/redirects.js", "renderer": null }],
-            "configSection": "set",
-        }])
+        json!([
+            {
+                "id": "redirects",
+                "name": "Redirects",
+                "version": <Redirects<PostResource> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "redirects/redirects.js", "renderer": null }],
+                "configSection": "set",
+            },
+            {
+                "id": "health",
+                "name": "Health",
+                "version": <Health as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [],
+                "configSection": "none",
+            },
+        ])
     );
     assert_eq!(admin["themes"], json!([{ "id": "forge-theme", "contract": 1 }]));
     assert!(
