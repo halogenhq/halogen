@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that your panel's `Register` returns, then change the setting it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report's first line, and each line names its panel and resource, as the messages below show with Shop's names. A table's own problems follow `its table:`. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that your panel's `Register` returns, then change the setting it names. `laravel.New` puts `laravel: the package *halogen.Panel[shop/models.User]: ` before the report. Each message below is its resource's only problem, after `halogen:`, the panel and the resource, and a table's after `its table:`. With several, the first carries those prefixes and the others follow on lines of their own. The messages below use Shop's names, and your report gives your types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run.
 
 ## Tables
 
@@ -20,7 +20,7 @@ Find the message that your panel's `Register` returns, then change the setting i
 halogen: the admin panel's products resource: its table's low_stock filter applies a query that it has none of: give it one with QueryFunc
 ```
 
-`table.NewQueryFilter`, `table.NewFormQueryFilter` and `table.NewQueryTernaryFilter` keep the records through their `QueryFunc` alone, which takes the request's context, the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../tables/query-filter.md) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
+`table.NewQueryFilter`, `table.NewFormQueryFilter`, `table.NewQueryTernaryFilter` and `table.NewQuerySelectFilter` keep the records through their `QueryFunc` alone, which takes the request's context, the model's query and the panel's user. Give the filter its function, as Shop's [low stock filter](../tables/query-filter.md) does. A custom filter without one fails with `its table: the low_stock filter has no query: give it one with QueryFunc`.
 
 ### A named sort without its order
 
@@ -28,7 +28,7 @@ halogen: the admin panel's products resource: its table's low_stock filter appli
 halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc
 ```
 
-Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives, as [Sort by an order that no column holds](../tables/sort.md#sort-by-an-order-that-no-column-holds) shows. A `QueryFunc` on a `table.NewSort` over a column fails too, since a column orders by itself.
+Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives, as [Sort by an order that no column holds](../tables/sort.md#sort-by-an-order-that-no-column-holds) shows. A `table.NewSort` over a column orders by its column, so a `QueryFunc` on it fails with `a sort by a column orders by its column: give QueryFunc to a NewNamedSort`.
 
 ### A closure of another user type
 
@@ -122,13 +122,21 @@ halogen: the admin panel's products resource: its table: the table's filters for
 
 Declare the filter in `Filters`, or remove its name from the [filter layout](../tables/filter-layout.md).
 
+### A default tab that no tab has
+
+```text
+halogen: the admin panel's orders resource: its table: the table's DefaultTab names everything, which isn't one of its tabs
+```
+
+Name one of the table's [tabs](../tables/tabs.md#open-another-tab-first) in `DefaultTab`, or remove it to open the first. Two tabs of one name fail with `the table has two tabs named pending: keep one`.
+
 ### A polling toggle without polling
 
 ```text
 halogen: the admin panel's orders resource: its table: the table's PollingToggle toggles nothing: add Poll to the table
 ```
 
-Set `Poll(30 * time.Second)` before offering the toggle, or remove `PollingToggle()`.
+Set `Poll(30 * time.Second)` before you offer the toggle, or remove `PollingToggle()`.
 
 ### A count limit on a list that does not count
 
@@ -136,7 +144,7 @@ Set `Poll(30 * time.Second)` before offering the toggle, or remove `PollingToggl
 halogen: the admin panel's orders resource: its table: the table counts no records, which SimplePaginate() pages without: remove CountLimit(500) or SimplePaginate()
 ```
 
-Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either, as [Paginate and count](../tables/pagination.md) explains.
+Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either, and `WithoutPagination()` pages as `SimplePaginate()` does, as [Paginate and count](../tables/pagination.md) explains.
 
 ### One page combined with a cursor
 
@@ -144,7 +152,7 @@ Keep numbered pages with a count limit, or drop the limit from a list that pages
 halogen: the admin panel's orders resource: its table: a table without pagination cannot use CursorPaginate
 ```
 
-`InfiniteScroll()` pages by cursor, so it reports this beside `WithoutPagination()` too. Choose one page of every record, or cursor pages. `InfiniteScroll` with `LazyLoaded` or `SimplePaginate` fails with `InfiniteScroll needs cursor pages loaded with the list: remove LazyLoaded or SimplePaginate`.
+`WithoutPagination()` followed by `CursorPaginate()` or `InfiniteScroll()`, which pages by cursor, reports this. Choose one page of every record, or cursor pages. `InfiniteScroll` with `LazyLoaded`, `SimplePaginate` or a later `WithoutPagination` fails with `InfiniteScroll needs cursor pages loaded with the list: remove LazyLoaded or SimplePaginate`.
 
 ### Full-text relevance combined with a cursor
 
@@ -168,7 +176,7 @@ Search in full text through the stored `search_vector` column, which [Database c
 halogen: the admin panel's products resource: its table's featured column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit
 ```
 
-A cell's write is the Edit page's save of that field alone, so the form needs a field of the column that the edit page writes. Shop's product form has `form.NewToggle(&p.Featured)` beside the list's `table.NewToggleColumn(&p.Featured)`. See [Edit records in the table](../tables/editable-cells.md).
+A cell's write is the Edit page's save of that field alone, so the form needs a field of the column that the Edit page writes. Shop's product form has `form.NewToggle(&p.Featured)` beside the list's `table.NewToggleColumn(&p.Featured)`. See [Edit records in the table](../tables/editable-cells.md).
 
 ### A cursor-paginated table sorted by a nullable column
 
@@ -176,7 +184,7 @@ A cell's write is the Edit page's save of that field alone, so the form needs a 
 halogen: the admin panel's orders resource: its table: the table pages by cursor, which can't sort by the shipped_at column, which may hold NULL: leave it unsortable, or page by number
 ```
 
-Sort cursor pages only by columns whose fields aren't pointers, or page by number. A default sort by such a column fails with `the table pages by cursor: the default sort by shipped_at may hold NULL`.
+Sort cursor pages only by columns whose fields aren't pointers, or page by number. A related record's column fails the same way when its own column or the foreign key may hold `NULL`. A default sort by such a column fails with `the table pages by cursor: the default sort by shipped_at may hold NULL`.
 
 ### Cursor groups ordered by labels
 
@@ -200,7 +208,7 @@ Group cursor pages by a column whose field isn't a pointer, such as the order's 
 halogen: the admin panel's orders resource: its table: the table pages by cursor, which can't sort by by_total, an order that no column holds: page by number
 ```
 
-Replace the named sort with a sort by a column, or use numbered pages. A sortable column of a related record fails with `the table pages by cursor, which can't sort by the category__name column, a related record's: leave it unsortable, or page by number`.
+Replace the named sort with a sort by a column, or use numbered pages.
 
 ### A cursor sort by a count
 
@@ -284,7 +292,9 @@ Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.
 
 ## Tables backed by a source
 
-`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), and a resource over a [record store](../resources/record-stores.md) after `its store <type>:`. A source table also refuses cursor pages, tabs, groups and `Reorderable`, which only a model's query can serve, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
+`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), with no `halogen:` before them.
+
+A resource over a [record store](../resources/record-stores.md) reports the same problems after `its store <type>:`. A source table also refuses what only a model's query serves: cursor pages, tabs, groups and `Reorderable`, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
 
 ### A source cannot sort a column
 
@@ -360,7 +370,7 @@ Pass at least one `imports.NewColumn` to `imports.New`.
 halogen: the admin panel's customers resource: its import writes email through the form, which has no field for it: add one
 ```
 
-An import writes each row through the resource's form, so add the column's field to the form, or remove the import column.
+An import writes each row through the resource's form. Add the column's field to the form, or remove the import column. A fill of a column without a field fails the same way, with `its import fills discount through the form, which has no field for it: add one`.
 
 ### Duplicate import columns
 
@@ -392,7 +402,7 @@ Give the import `ResolveRecord(&c.Email)`, so that an `UpdateOnly()` import find
 halogen: the admin panel's customers resource: its import: the import resolves records by email, which it doesn't import: add an imports.NewColumn for it
 ```
 
-Import the column that `ResolveRecord` names. Shop's customer import resolves by email, which `imports.NewColumn(&c.Email)` imports. See [Test exports and imports](../testing/exports-and-imports.md).
+Import the column that `ResolveRecord` names. Shop's customer import resolves by email, which `imports.NewColumn(&c.Email)` imports. See [Import records](../resources/imports.md).
 
 ### Options that the dialog doesn't ask for
 
