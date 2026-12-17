@@ -259,16 +259,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
     let slugs = panel.auth.slugs.clone();
     let has_database_notifications = panel.notifications.database.is_some();
-    let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.ai.oauth.is_some();
+    let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
+    let has_oauth = has_servers && panel.ai.oauth.is_some();
     let ai = AiRoutes {
-        has_account: (panel.ai.mcp.is_some() || panel.ai.api.is_some())
-            && (panel.ai.access_tokens.is_some() || has_oauth),
+        has_account: has_servers && (panel.ai.access_tokens.is_some() || has_oauth),
         has_oauth,
-        has_registration: panel
-            .ai
-            .mcp
-            .as_ref()
-            .is_some_and(|mcp| mcp.has_dynamic_client_registration),
+        has_registration: has_oauth && panel.ai.has_registration,
     };
     let has_saved_views = panel.features.saved_views.is_some();
     let has_locales = !panel.localization.translator.offered().is_empty();
@@ -361,8 +357,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
     if panel.ai.mcp.is_some() {
-        mcp_routes::<U, I>(route, &panel.path, ai);
+        mcp_routes::<U, I>(route, &panel.path);
         tenant_mcp_route::<U, I>(route, panel);
+    }
+    if ai.has_oauth {
+        oauth_routes::<U, I>(route, &panel.path, ai);
     }
     crate::api::routes::routes::<U, I>(route, panel);
 
@@ -677,15 +676,26 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
             .with(LimitBody::bytes(4 << 20))
             .with(ReportMaintenance)
     };
+    // Each tenant's URL has its own metadata, since a client checks that it names the very URL that it called.
+    let metadata = |route: &mut Router, path: &str| {
+        route
+            .get(
+                &format!("/.well-known/oauth-protected-resource{path}"),
+                protected_resource::show::<U, I>,
+            )
+            .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
+    };
     match tenancy.domain.as_deref() {
         Some(domain) => {
             let path = format!("{}/mcp", panel.path);
             route.domain(domain).group(|route| {
+                metadata(route, &path);
                 post_alone(route, &path, protected_resource::store::<U, I>, middleware());
             });
         }
         None => {
             let path = format!("{}{}/mcp", panel.path, tenancy.route_path());
+            metadata(route, &path);
             post_alone(route, &path, protected_resource::store::<U, I>, middleware());
         }
     }
@@ -707,7 +717,7 @@ async fn refuse_other_methods() -> laravel::Error {
     not_allowed("POST")
 }
 
-fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRoutes) {
+fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str) {
     route
         .get(
             &format!("/.well-known/oauth-protected-resource{path}/mcp"),
@@ -724,9 +734,10 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
         protected_resource::store::<U, I>,
         middleware,
     );
-    if !ai.has_oauth {
-        return;
-    }
+}
+
+// The authorization server, which issues the tokens of the MCP server and of the HTTP API.
+fn oauth_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRoutes) {
     route
         .get(
             &format!("/.well-known/oauth-authorization-server{path}"),

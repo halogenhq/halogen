@@ -34,7 +34,7 @@ pub fn panel() -> Panel<User> {
         .renderer::<React>()
         .access_tokens::<AccessToken>()
         .oauth::<OauthClient>()
-        .mcp(halogen::ai::Mcp::new().oauth())
+        .mcp(halogen::ai::Mcp::new())
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("1.75rem")

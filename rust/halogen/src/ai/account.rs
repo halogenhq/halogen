@@ -6,12 +6,13 @@ use laravel::inertia::{self, Props};
 use laravel::time::{Timestamp, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 
 use super::oauth::ConnectedClient;
+use super::oauth::servers::Server;
 use super::{Grant, Operation, PersonalAccessToken, Scope};
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
 use crate::schema::props::{
-    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, AiTenantOption,
+    AccessTokenItem, AiAccessState, AiClientItem, AiClientServer, AiGrantSummary, AiResourceOption, AiTenantOption,
     NewAccessTokenOptions,
 };
 use crate::tenancy::Membership;
@@ -53,18 +54,25 @@ pub(crate) struct Offer {
 impl Offer {
     // A token opens nothing by itself: each call still runs under its interface's access and the user's policies.
     pub(crate) async fn of<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
-        Self::reaching(panel, user, panel.ai.api.is_some(), memberships(panel, user).await?).await
+        let servers = (panel.ai.mcp.is_some(), panel.ai.api.is_some());
+        Self::reaching(panel, user, servers, memberships(panel, user).await?).await
     }
 
-    // A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
-    pub(crate) async fn of_client<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
-        Self::reaching(panel, user, false, memberships(panel, user).await?).await
+    // A client's token is for one server alone (RFC 8707), so its consent offers what that server opens.
+    pub(crate) async fn of_client<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        user: &U,
+        server: Server,
+    ) -> laravel::Result<Self> {
+        let servers = (server == Server::Mcp, server == Server::Api);
+        Self::reaching(panel, user, servers, memberships(panel, user).await?).await
     }
 
+    // `servers` says whether the offer reaches the MCP server's resources and the API's.
     async fn reaching<U: PanelUser>(
         panel: &AnyPanel<U>,
         user: &U,
-        with_api: bool,
+        (with_mcp, with_api): (bool, bool),
         tenants: Option<Vec<Membership>>,
     ) -> laravel::Result<Self> {
         let mut scopes = BTreeSet::new();
@@ -76,8 +84,8 @@ impl Offer {
         {
             let schema = resource.schema();
             let accesses: Vec<_> = [
-                panel.ai.mcp.is_some().then(|| schema.ai_access()),
-                with_api.then(|| schema.api_access()),
+                (with_mcp && panel.ai.mcp.is_some()).then(|| schema.ai_access()),
+                (with_api && panel.ai.api.is_some()).then(|| schema.api_access()),
             ]
             .into_iter()
             .flatten()
@@ -201,7 +209,10 @@ impl Offer {
     }
 }
 
-async fn memberships<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Option<Vec<Membership>>> {
+pub(crate) async fn memberships<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Option<Vec<Membership>>> {
     Ok(match panel.tenancy.members() {
         Some(members) => Some(members.memberships(user, panel.tenancy.attribute()).await?),
         None => None,
@@ -254,24 +265,22 @@ pub(crate) async fn state<U: PanelUser>(
         state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
     }
     if let Some(oauth) = oauth {
-        let clients = oauth.connected_clients(user).await?;
-        state.clients = clients
-            .iter()
-            .map(|client| client_item(panel, tenants, client))
-            .collect();
+        let consents = oauth.connected_clients(user).await?;
+        state.clients = client_items(panel, tenants, &consents);
         state.clients_url = Some(panel.url(&format!("{base}{CLIENTS}")));
     }
     if state.is_own && panel.ai.access_tokens.is_some() {
         let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
-        let offer = Offer::reaching(panel, user, panel.ai.api.is_some(), memberships).await?;
+        let servers = (panel.ai.mcp.is_some(), panel.ai.api.is_some());
+        let offer = Offer::reaching(panel, user, servers, memberships).await?;
         state.new_token = Some(offer.options(confirm_url));
     }
     Ok(Some(state))
 }
 
 fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
-    let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
-    panel.ai.oauth.as_ref().filter(|_| has_oauth)
+    let has_servers = panel.ai.mcp.is_some() || panel.ai.api.is_some();
+    panel.ai.oauth.as_ref().filter(|_| has_servers)
 }
 
 pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
@@ -295,19 +304,56 @@ pub(crate) fn item<U: PanelUser>(
     }
 }
 
-fn client_item<U: PanelUser>(panel: &AnyPanel<U>, tenants: &[Membership], connected: &ConnectedClient) -> AiClientItem {
-    let client = &connected.client;
-    let host = client.host();
-    AiClientItem {
-        id: client.id.clone(),
-        name: client.name.clone(),
-        host: (!host.is_empty()).then_some(host),
-        logo_url: client.logo_uri.clone(),
-        grant: summary(panel, tenants, &connected.grant),
-        issuer: connected.issuer.clone(),
-        connected_at: connected.connected_at.to_string(),
-        last_used_at: None,
+// One item for each client, the newest first, with its consents at each server, the MCP server before the API.
+fn client_items<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    tenants: &[Membership],
+    consents: &[ConnectedClient],
+) -> Vec<AiClientItem> {
+    let mut items: Vec<(AiClientItem, Vec<(Option<Server>, AiClientServer)>)> = Vec::new();
+    for connected in consents {
+        let client = &connected.client;
+        let server = Server::of_resource(&connected.resource);
+        let label = server.map_or_else(
+            || connected.resource.clone(),
+            |server| panel.trans(server.label(false), &[]),
+        );
+        let consent = AiClientServer {
+            label,
+            grant: summary(panel, tenants, &connected.grant),
+            issuer: connected.issuer.clone(),
+        };
+        let connected_at = connected.connected_at.to_string();
+        match items.iter_mut().find(|(item, _)| item.id == client.id) {
+            Some((item, servers)) => {
+                servers.push((server, consent));
+                if connected_at < item.connected_at {
+                    item.connected_at = connected_at;
+                }
+            }
+            None => {
+                let host = client.host();
+                let item = AiClientItem {
+                    id: client.id.clone(),
+                    name: client.name.clone(),
+                    host: (!host.is_empty()).then_some(host),
+                    logo_url: client.logo_uri.clone(),
+                    servers: Vec::new(),
+                    connected_at,
+                    last_used_at: None,
+                };
+                items.push((item, vec![(server, consent)]));
+            }
+        }
     }
+    items
+        .into_iter()
+        .map(|(mut item, mut servers)| {
+            servers.sort_by_key(|(server, _)| *server != Some(Server::Mcp));
+            item.servers = servers.into_iter().map(|(_, consent)| consent).collect();
+            item
+        })
+        .collect()
 }
 
 fn summary<U: PanelUser>(panel: &AnyPanel<U>, tenants: &[Membership], grant: &Grant) -> AiGrantSummary {

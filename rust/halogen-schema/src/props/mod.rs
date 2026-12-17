@@ -23,8 +23,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use ai_access::{
-    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, AiTenantOption, CreatedAccessToken,
-    NewAccessTokenOptions,
+    AccessTokenItem, AiAccessState, AiClientItem, AiClientServer, AiGrantSummary, AiResourceOption, AiTenantOption,
+    CreatedAccessToken, NewAccessTokenOptions,
 };
 pub use auth::{
     AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps,
