@@ -1,10 +1,14 @@
 use std::fmt;
 
-use laravel::db::{self, Builder};
-use laravel::model::Model;
+use laravel::db::{self, Builder, Condition};
+use laravel::model::{CreateBuilder, Model};
+use laravel::validation::Unique;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::finders::key_value;
+use super::model::ModelFacts;
+use super::related::missing_rule;
 use super::writer::{ChildAccess, Writer};
 use super::writes::EditForm;
 use crate::RecordAbility;
@@ -12,19 +16,78 @@ use crate::events::FieldChange;
 use crate::form::input::{FormInput, to_wire};
 use crate::form::{Child, ChildMoment, ChildWrite, ChildWrites, Children, HasMany, ItemKeys, kept_children_error};
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::tenancy::ownership::owner_of;
 
 /// A has-many repeater of a resource's form, or of the items of another, whose items are the
-/// related records of its relation.
+/// related records of its relation, or a layout of the form over the one record of a relation.
 pub struct ChildFact {
     path: &'static str,
     name: &'static str,
     records: Box<dyn ChildRecords>,
     nested: Vec<ChildFact>,
+    one: Option<One>,
+}
+
+struct One {
+    precedes: bool,
+    unique: fn(&str) -> Option<Unique>,
 }
 
 impl ChildFact {
     pub(super) fn name(&self) -> &'static str {
         self.name
+    }
+
+    pub(super) fn path(&self) -> &'static str {
+        self.path
+    }
+
+    // Whether the field is a layout over the one record of the relation.
+    pub(super) fn is_one(&self) -> bool {
+        self.one.is_some()
+    }
+
+    // Whether the form's record holds the related record's key, so that a save writes the related record first.
+    pub(super) fn precedes(&self) -> bool {
+        self.one.as_ref().is_some_and(|one| one.precedes)
+    }
+
+    pub(super) fn is_required_by(&self, model: &ModelFacts) -> bool {
+        self.precedes() && model.foreign_key(self.name).is_some_and(|foreign| foreign.required)
+    }
+
+    // The related model's columns that a create must set and that the layout's fields could leave out.
+    pub(super) fn required(&self) -> Vec<&'static str> {
+        self.records.required()
+    }
+
+    pub(super) fn has_unique_rule(&self, column: &str) -> bool {
+        self.one.as_ref().is_some_and(|one| (one.unique)(column).is_some())
+    }
+
+    // The `unique` rule of the related model's `column`, without the record `own`.
+    pub(super) fn unique_rule(&self, column: &str, own: Option<&ErasedRecord<'_>>) -> laravel::Result<Unique> {
+        let rule = self.one.as_ref().and_then(|one| (one.unique)(column));
+        self.records.unique(column, rule, own)
+    }
+
+    // The one related record that `parent` has, with its JSON, locked for the update when `lock`.
+    pub(super) async fn load_one(
+        &self,
+        parent: &ErasedRecord<'_>,
+        field: &HasMany,
+        lock: bool,
+    ) -> laravel::Result<Option<(ErasedRecord<'static>, Value)>> {
+        Ok(self.records.load(parent, field, lock).await?.into_iter().next())
+    }
+
+    // `child`, a related record, as the field's item, with those of the repeaters in it.
+    pub(super) async fn item(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<Value> {
+        item_of(self, child, self.records.json(child)?, field, false).await
+    }
+
+    pub(super) fn key_of(&self, child: &ErasedRecord<'_>, field: &HasMany) -> laravel::Result<Value> {
+        Ok(self.records.json(child)?[field.key()].take())
     }
 
     /// The repeater at `path`, the field `name` of its form, whose items are the records that
@@ -45,12 +108,53 @@ impl ChildFact {
             records: Box::new(ChildOf {
                 path,
                 relation,
+                query: None,
                 create,
                 update,
                 delete,
             }),
             nested: Vec::new(),
+            one: None,
         }
+    }
+
+    /// The layout over the record that `relation`, a `#[belongs_to]` relation, relates to a record of
+    /// `P`, which a save writes before that record: `create` inserts one through `query`, the related
+    /// model's own, and `unique` gives the `unique` rule of a column.
+    pub fn belongs_to<P: Model, N: Model + Serialize>(
+        name: &'static str,
+        relation: fn(&P) -> Builder<N>,
+        query: fn() -> Builder<N>,
+        create: for<'a> fn(Builder<N>, &'a mut Child) -> BoxFuture<'a, N>,
+        update: for<'a> fn(&'a mut N, &'a mut Child) -> BoxFuture<'a, ()>,
+        delete: fn(N) -> BoxFuture<'static, ()>,
+        unique: fn(&str) -> Option<Unique>,
+    ) -> Self {
+        Self {
+            path: name,
+            name,
+            records: Box::new(ChildOf {
+                path: name,
+                relation,
+                query: Some(query),
+                create,
+                update,
+                delete,
+            }),
+            nested: Vec::new(),
+            one: Some(One { precedes: true, unique }),
+        }
+    }
+
+    /// The layout over the one record of a `#[has_one]` relation, which a save writes after the form's
+    /// record, and whose columns' `unique` rules `unique` gives.
+    #[must_use]
+    pub fn has_one(mut self, unique: fn(&str) -> Option<Unique>) -> Self {
+        self.one = Some(One {
+            precedes: false,
+            unique,
+        });
+        self
     }
 
     /// With `nested`, the repeaters of its items.
@@ -81,9 +185,20 @@ trait ChildRecords: Send + Sync {
 
     fn all<'a>(&'a self, parent: &'a ErasedRecord<'a>) -> BoxFuture<'a, Vec<ErasedRecord<'static>>>;
 
-    fn create<'a>(&'a self, parent: &'a ErasedRecord<'a>, item: &'a mut Child) -> BoxFuture<'a, ErasedRecord<'static>>;
+    // Without a `parent`, as a `#[belongs_to]` relation's record, the related model's own query creates it.
+    fn create<'a>(
+        &'a self,
+        parent: Option<&'a ErasedRecord<'a>>,
+        item: &'a mut Child,
+    ) -> BoxFuture<'a, ErasedRecord<'static>>;
 
     fn update<'a>(&'a self, child: &'a mut ErasedRecord<'static>, item: &'a mut Child) -> BoxFuture<'a, ()>;
+
+    fn json(&self, child: &ErasedRecord<'_>) -> laravel::Result<Value>;
+
+    fn required(&self) -> Vec<&'static str>;
+
+    fn unique(&self, column: &str, rule: Option<Unique>, own: Option<&ErasedRecord<'_>>) -> laravel::Result<Unique>;
 
     fn delete(&self, child: ErasedRecord<'static>) -> BoxFuture<'static, ()>;
 
@@ -93,6 +208,7 @@ trait ChildRecords: Send + Sync {
 struct ChildOf<P, N> {
     path: &'static str,
     relation: fn(&P) -> Builder<N>,
+    query: Option<fn() -> Builder<N>>,
     create: for<'a> fn(Builder<N>, &'a mut Child) -> BoxFuture<'a, N>,
     update: for<'a> fn(&'a mut N, &'a mut Child) -> BoxFuture<'a, ()>,
     delete: fn(N) -> BoxFuture<'static, ()>,
@@ -124,10 +240,55 @@ impl<P: Model, N: Model + Serialize> ChildRecords for ChildOf<P, N> {
         })
     }
 
-    fn create<'a>(&'a self, parent: &'a ErasedRecord<'a>, item: &'a mut Child) -> BoxFuture<'a, ErasedRecord<'static>> {
+    fn create<'a>(
+        &'a self,
+        parent: Option<&'a ErasedRecord<'a>>,
+        item: &'a mut Child,
+    ) -> BoxFuture<'a, ErasedRecord<'static>> {
         Box::pin(async move {
-            let child = (self.create)((self.relation)(parent.downcast_ref()?), item).await?;
+            let query = match (self.query, parent) {
+                (Some(query), _) => query(),
+                (None, Some(parent)) => (self.relation)(parent.downcast_ref()?),
+                (None, None) => {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{}` relation's record needs the record that it belongs to",
+                        self.path
+                    )));
+                }
+            };
+            let child = (self.create)(query, item).await?;
+            if let Some(owner) = owner_of::<N, Condition, CreateBuilder<N>>(None) {
+                (owner.attach)(&child, false).await?;
+            }
             Ok(ErasedRecord::owned(self.path, child))
+        })
+    }
+
+    fn json(&self, child: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        Ok(to_wire(serde_json::to_value(child.downcast_ref::<N>()?)?))
+    }
+
+    // Without a has-one's foreign key, which its relation fills in.
+    fn required(&self) -> Vec<&'static str> {
+        N::META
+            .columns
+            .iter()
+            .filter(|column| column.required && (self.query.is_some() || column.relations.is_empty()))
+            .map(|column| column.name)
+            .collect()
+    }
+
+    fn unique(&self, column: &str, rule: Option<Unique>, own: Option<&ErasedRecord<'_>>) -> laravel::Result<Unique> {
+        let rule = rule.ok_or_else(|| missing_rule::<N>(column))?;
+        let rule = match owner_of::<N, Condition, CreateBuilder<N>>(None).and_then(|owner| (owner.condition)()) {
+            Some(tenant) => rule.filter(tenant),
+            None => rule,
+        };
+        Ok(match own {
+            Some(own) => rule
+                .ignore(key_value(own.downcast_ref::<N>()?))
+                .ignore_column(N::META.key.name()),
+            None => rule,
         })
     }
 
@@ -150,6 +311,20 @@ impl<P: Model, N: Model + Serialize> ChildRecords for ChildOf<P, N> {
     }
 }
 
+/// A create of a related record through `query`, with the request's tenant written in when a
+/// tenant-owned resource owns the model.
+///
+/// # Errors
+///
+/// When the owner can't write the tenant in.
+pub fn tenant_create<N: Model>(query: Builder<N>) -> laravel::Result<N::Create> {
+    let create = query.create();
+    match owner_of::<N, Condition, CreateBuilder<N>>(None) {
+        Some(owner) => Ok((owner.fill)(create.into())?.into()),
+        None => Ok(create),
+    }
+}
+
 // The related records that `query` finds, with their JSON, in the order of the repeater's order column, else of their
 // keys, as many as the repeater reads, locked for the update when `lock`.
 async fn related_records<N: Model + Serialize>(
@@ -165,7 +340,7 @@ async fn related_records<N: Model + Serialize>(
         query = query.order_by(db::col(format!("{}.{order}", N::META.table)).order(db::Direction::Asc));
     }
     query = query.order_by(N::META.key);
-    if let Some(limit) = field.limit() {
+    if let Some(limit) = field.is_one().then_some(1).or(field.limit()) {
         query = query.limit(limit);
     }
     query
@@ -265,8 +440,8 @@ pub(crate) async fn add_children(
 }
 
 // The related records of the repeater that `field` describes, which `parent` has, as its items, each with those of the
-// repeaters in its items, locked for the update when `lock`.
-fn load_children<'a>(
+// repeaters in its items, locked for the update when `lock`. A layout's one record is that item alone, or `null`.
+pub(super) fn load_children<'a>(
     fact: &'a ChildFact,
     parent: &'a ErasedRecord<'a>,
     field: &'a HasMany,
@@ -275,17 +450,31 @@ fn load_children<'a>(
     Box::pin(async move {
         let mut items = Vec::new();
         for (record, json) in fact.records.load(parent, field, lock).await? {
-            let mut item = field.project(json);
-            for nested in &fact.nested {
-                if let (Value::Object(values), Some(nested_field)) = (&mut item, field.has_many(nested.name)) {
-                    let loaded = load_children(nested, &record, nested_field, lock).await?;
-                    values.insert(nested.name.to_owned(), loaded);
-                }
-            }
-            items.push(item);
+            items.push(item_of(fact, &record, json, field, lock).await?);
         }
-        Ok(Value::Array(items))
+        Ok(if field.is_one() {
+            items.pop().unwrap_or_default()
+        } else {
+            Value::Array(items)
+        })
     })
+}
+
+async fn item_of(
+    fact: &ChildFact,
+    record: &ErasedRecord<'_>,
+    json: Value,
+    field: &HasMany,
+    lock: bool,
+) -> laravel::Result<Value> {
+    let mut item = field.project(json);
+    for nested in &fact.nested {
+        if let (Value::Object(values), Some(nested_field)) = (&mut item, field.has_many(nested.name)) {
+            let loaded = load_children(nested, record, nested_field, lock).await?;
+            values.insert(nested.name.to_owned(), loaded);
+        }
+    }
+    Ok(item)
 }
 
 // The items of the repeaters in an item, with the repeater that takes them and the keys that a version check saw.
@@ -316,39 +505,63 @@ fn write_items<'a>(
         if let Some(checked) = checked {
             Children::retain_checked(&mut stored, key, checked);
         }
-        let ChildWrites { writes, left_out } = items.pair(stored, key, field.order_column());
+        let ChildWrites { writes, left_out } = if field.is_one() {
+            ChildWrites {
+                writes: items.pair_one(stored.into_iter().next(), key).into_iter().collect(),
+                left_out: Vec::new(),
+            }
+        } else {
+            items.pair(stored, key, field.order_column())
+        };
         let deletes = if field.is_deletable() { left_out } else { Vec::new() };
         let mut wrote = !deletes.is_empty();
-        let user = writer.user().as_any();
         for write in writes {
-            match write {
-                ChildWrite::Update(mut item, mut child) => {
-                    policy.authorize(&child, RecordAbility::Update).await?;
-                    let nested = take_nested(fact, field, &mut item, checked);
-                    fact.records.update(&mut child, &mut item).await?;
-                    field.run_hook(ChildMoment::AfterSave, child.as_any(), user).await?;
-                    wrote = true;
-                    wrote |= write_nested(writer, fact, &child, nested, false).await?;
-                }
-                ChildWrite::Create(mut item) => {
-                    policy.authorize_create().await?;
-                    let nested = take_nested(fact, field, &mut item, checked);
-                    let child = fact.records.create(parent, &mut item).await?;
-                    field.run_hook(ChildMoment::AfterCreate, child.as_any(), user).await?;
-                    wrote = true;
-                    wrote |= write_nested(writer, fact, &child, nested, true).await?;
-                }
-                ChildWrite::Keep(mut item, child) => {
-                    let nested = take_nested(fact, field, &mut item, checked);
-                    wrote |= write_nested(writer, fact, &child, nested, false).await?;
-                }
-            }
+            wrote |= write_item(writer, fact, Some(parent), write, field, &mut *policy, checked)
+                .await?
+                .1;
         }
         for child in deletes {
             delete_child(writer, fact, &*policy, field, child).await?;
         }
         Ok(wrote)
     })
+}
+
+// Writes one item as a related record of `parent`, which it returns with whether the item, or one of the repeaters in
+// it, wrote any.
+pub(super) async fn write_item(
+    writer: &dyn Writer,
+    fact: &ChildFact,
+    parent: Option<&ErasedRecord<'_>>,
+    write: ChildWrite<ErasedRecord<'static>>,
+    field: &HasMany,
+    policy: &mut (dyn ChildAccess + '_),
+    checked: Option<&[ItemKeys]>,
+) -> laravel::Result<(ErasedRecord<'static>, bool)> {
+    let user = writer.user().as_any();
+    match write {
+        ChildWrite::Update(mut item, mut child) => {
+            policy.authorize(&child, RecordAbility::Update).await?;
+            let nested = take_nested(fact, field, &mut item, checked);
+            fact.records.update(&mut child, &mut item).await?;
+            field.run_hook(ChildMoment::AfterSave, child.as_any(), user).await?;
+            write_nested(writer, fact, &child, nested, false).await?;
+            Ok((child, true))
+        }
+        ChildWrite::Create(mut item) => {
+            policy.authorize_create().await?;
+            let nested = take_nested(fact, field, &mut item, checked);
+            let child = fact.records.create(parent, &mut item).await?;
+            field.run_hook(ChildMoment::AfterCreate, child.as_any(), user).await?;
+            write_nested(writer, fact, &child, nested, true).await?;
+            Ok((child, true))
+        }
+        ChildWrite::Keep(mut item, child) => {
+            let nested = take_nested(fact, field, &mut item, checked);
+            let wrote = write_nested(writer, fact, &child, nested, false).await?;
+            Ok((child, wrote))
+        }
+    }
 }
 
 // The items of the repeaters in `item`, which their writes take before the item's own values.

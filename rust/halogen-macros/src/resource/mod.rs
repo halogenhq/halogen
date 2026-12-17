@@ -62,7 +62,7 @@ use self::finders::finders;
 use self::form_records::{FormRecords, current_version, form_records};
 use self::generics::UserParameter;
 pub(crate) use self::generics::declared_user;
-use self::has_many::{has_many_code, has_many_repeaters};
+use self::has_many::{has_many_code, has_many_repeaters, preceding};
 use self::infolist::Infolist;
 use self::kind::resource_kind;
 use self::labels::resource_labels;
@@ -249,14 +249,23 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         relations: relation_columns,
     } = shown_columns(model, tables);
     let relations = relations(&relation_columns, &exchange.export_relations);
-    let saving = Saving::of(declaration, &columns, &lifecycle, &version)?;
+    let saving = Saving::of(declaration, &columns, &preceding(&has_many), &lifecycle, &version)?;
     let filters = relation_filters(declaration, tables, &table_filters, &relationships);
     let links = links(&many);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
         return Err(syn::Error::new_spanned(
             &repeater.relation,
-            "a relation manager's form can't repeat the related records of its own records: manage them with the \
-             related model's resource",
+            match repeater.layout {
+                Some(_) => {
+                    "a relation manager's form can't edit another related record, since its one modal can't follow \
+                     each record's policy: edit it on the create and edit pages of the related model's resource, or in \
+                     that record's own"
+                }
+                None => {
+                    "a relation manager's form can't repeat the related records of its own records: manage them with \
+                     the related model's resource"
+                }
+            },
         ));
     }
     let children = has_many_code(resource, user, &has_many);

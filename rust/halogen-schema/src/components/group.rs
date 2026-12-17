@@ -32,9 +32,28 @@ pub struct Group {
     pub inline_label: bool,
     /// The fields and layouts inside the group.
     pub children: Vec<Component>,
+    /// The related record that the group edits, whose fields its children are. The form holds their
+    /// values under the relationship's name, as an object.
+    pub relationship: Option<LayoutRelationship>,
 }
 
 builtin!(Group);
+
+/// The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.
+/// The form takes the layout as one field, named for the relationship, which the layout's conditions
+/// hide or show whole. Its children are named within it, so an error of one is at `customer.email`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LayoutRelationship {
+    /// The relationship's name, such as `customer`.
+    pub name: String,
+    /// The name of the related record's key, such as `id`, under which the values of a record that
+    /// exists hold it. A save writes no other record than the one that the values name.
+    pub key: String,
+    /// What the panel calls the record where it names the form's fields, as in a conflict of two
+    /// saves.
+    pub label: String,
+}
 
 /// Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
 /// it, and the expressions over the form's values that show or hide it. Its fields carry them too, so
@@ -92,6 +111,18 @@ mod tests {
         assert_eq!(
             round_trip(BuiltinComponent::Group(Group::default())),
             json!({ "component": "Group", "children": [] })
+        );
+        let related = round_trip(BuiltinComponent::Group(Group {
+            relationship: Some(LayoutRelationship {
+                name: "customer".into(),
+                key: "id".into(),
+                label: "Customer".into(),
+            }),
+            ..Group::default()
+        }));
+        assert_eq!(
+            related["relationship"],
+            json!({ "name": "customer", "key": "id", "label": "Customer" })
         );
     }
 }

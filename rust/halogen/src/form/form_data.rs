@@ -90,6 +90,19 @@ impl<M> FormData<M> {
         self
     }
 
+    /// Sets the fields of the layout that edits the one record of `relation`, a `#[belongs_to]` or
+    /// `#[has_one]` relation such as `Order::customer`, to `values`, the related model's, as in
+    /// `set_related(Order::customer, FormData::new().set(Customer::email, "ann@example.com"))`.
+    pub fn set_related<R, Q, N>(mut self, _relation: R, values: FormData<N>) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R, Related = N>,
+    {
+        self.values
+            .insert(relation_name::<R>().to_owned(), Value::Object(values.into_values()));
+        self
+    }
+
     /// Sends the record's version that the edit page opened with, its `record.version`, so that the
     /// update writes nothing when another save overtook it.
     pub fn version(mut self, version: Value) -> Self {

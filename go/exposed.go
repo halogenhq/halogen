@@ -385,6 +385,11 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err := e.authorizeView(r, record); err != nil {
 		return exposedRecord{}, err
 	}
+	// What the record shows loads only the related records that the user reaches, and its version covers them all.
+	version, err := e.resource.formVersion(r, record)
+	if err != nil {
+		return exposedRecord{}, err
+	}
 	var attributes schema.ResourceRecord
 	var view schema.RecordView
 	if e.exposure().Represent != nil {
@@ -401,10 +406,6 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	// The version is the entity tag, which the answer carries beside the attributes.
 	delete(attributes, "version")
 	routeKey, err := e.resource.routeKeyOf(record)
-	if err != nil {
-		return exposedRecord{}, err
-	}
-	version, err := e.resource.formVersion(r, record)
 	if err != nil {
 		return exposedRecord{}, err
 	}
@@ -442,6 +443,13 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 			access = access.Hiding(bind.Refusable(expansion.Entries))
 		}
 	}
+	// The load below keeps the related records that the user reaches alone, which would hide one that the policy refuses.
+	accesses := make([]bind.Access, len(records))
+	for i, record := range records {
+		if accesses[i], err = e.resource.onRecord(r, access, record); err != nil {
+			return nil, err
+		}
+	}
 	// The host's function reads the record as the list or the View page loaded it, so what a VisibleFunc reads loads
 	// after it.
 	lacking := make([]bool, len(records))
@@ -450,10 +458,10 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 			return nil, err
 		}
 	}
-	refusable := access.Hiding(bind.Refusable(asked))
+	refusable := bind.Refusable(asked)
 	for i, record := range records {
 		if lacking[i] {
-			refusable.Hide(represented[i])
+			accesses[i].Hiding(refusable).Hide(represented[i])
 			continue
 		}
 		whole, err := wire.Record(record)
@@ -463,7 +471,7 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 		if err := bind.HideRefused(asked, record, whole, represented[i], false); err != nil {
 			return nil, err
 		}
-		access.Hide(represented[i])
+		accesses[i].Hide(represented[i])
 	}
 
 	return represented, nil

@@ -5,6 +5,7 @@ import (
 	"encoding"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"reflect"
 	"slices"
 	"time"
@@ -103,8 +104,7 @@ func (r *resource) inputFor(column string) (bind.Input, bool) {
 func fieldProps(components []schema.Component) map[string]map[string]jsontext.Value {
 	props := map[string]map[string]jsontext.Value{}
 	for _, component := range components {
-		var name string
-		if value, ok := component.Props["name"]; ok && json.Unmarshal(value, &name) == nil && name != "" {
+		if name := bind.FieldOf(component); name != "" {
 			props[name] = component.Props
 			continue
 		}
@@ -179,7 +179,12 @@ func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]a
 		if raw, ok := props["children"]; ok {
 			_ = json.Unmarshal(raw, &children)
 		}
-		described["type"], described["items"] = "array", itemSchema(items, fieldProps(children))
+		item := itemSchema(items, fieldProps(children))
+		if items.One {
+			maps.Copy(described, item)
+		} else {
+			described["type"], described["items"] = "array", item
+		}
 	}
 
 	return described

@@ -134,6 +134,41 @@ describe('FormRenderer', () => {
         expect(store.current.submitted).toEqual({ title: 'T' });
     });
 
+    it("draws a related record's layout as a form of its own, and leaves it out of the form while it hides", () => {
+        const schema = [
+            { component: 'TextInput', name: 'email', label: 'Email', required: false },
+            { component: 'Toggle', name: 'known', label: 'Known', required: false },
+            {
+                component: 'Fieldset',
+                label: 'Customer',
+                columns: {},
+                relationship: { name: 'customer', key: 'id', label: 'Customer' },
+                visibleWhen: { op: 'isTrue', field: 'known' },
+                children: [
+                    { component: 'TextInput', name: 'email', label: 'Email', required: true },
+                    {
+                        component: 'TextInput',
+                        name: 'phone',
+                        label: 'Phone',
+                        required: false,
+                        visibleWhen: { op: 'filled', field: 'email' },
+                    },
+                ],
+            },
+        ] as Component[];
+        const ada = { id: 7, email: 'ada@example.com', phone: '1' };
+        const store = renderForm({ email: 'shop@example.com', known: true, customer: ada }, schema);
+        const email = document.getElementById('customer.email') as HTMLInputElement;
+        expect(email.value).toBe('ada@example.com');
+        fireEvent.change(email, { target: { value: '' } });
+        expect(store.current.values).toMatchObject({ email: 'shop@example.com', customer: { id: 7, email: '' } });
+        expect(document.getElementById('customer.phone')?.closest('[hidden]')).not.toBeNull();
+
+        fireEvent.click(screen.getByRole('switch'));
+        expect(screen.getByText('Customer').closest('[hidden]')).not.toBeNull();
+        expect(store.current.submitted).toEqual({ email: 'shop@example.com', known: false });
+    });
+
     it('focuses the field with autofocus when the page opens', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },

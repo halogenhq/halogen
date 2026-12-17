@@ -178,9 +178,22 @@ func (a Access) IsLocked(column string) bool {
 	return a.hidden[column] || a.readOnly[column]
 }
 
+// Without returns the access with the field of column hidden too, such as a
+// layout over a related record that the user may not view.
+func (a Access) Without(column string) Access {
+	hidden := maps.Clone(a.hidden)
+	if hidden == nil {
+		hidden = map[string]bool{}
+	}
+	hidden[column] = true
+	a.hidden = hidden
+
+	return a
+}
+
 // Hide removes the values of the hidden fields from record, such as the
 // record of an edit page, and those of the hidden fields of each list's
-// items from its items.
+// items, and of a related record's layout, from theirs.
 func (a Access) Hide(record schema.ResourceRecord) {
 	for column := range a.hidden {
 		delete(record, column)
@@ -193,6 +206,16 @@ func (a Access) Hide(record schema.ResourceRecord) {
 func (a Access) HideItems(record schema.ResourceRecord) {
 	for key, items := range a.items {
 		column, block, _ := strings.Cut(key, ".")
+		if record[column].Kind() == '{' {
+			var related schema.ResourceRecord
+			if json.Unmarshal(record[column], &related) == nil {
+				items.Hide(related)
+				if encoded, err := json.Marshal(related, json.Deterministic(true)); err == nil {
+					record[column] = encoded
+				}
+			}
+			continue
+		}
 		var list []map[string]jsontext.Value
 		if json.Unmarshal(record[column], &list) != nil {
 			continue
@@ -219,7 +242,8 @@ func (a Access) HideItems(record schema.ResourceRecord) {
 }
 
 // Form returns form as the user sees it: without the hidden fields, with
-// the read-only ones marked so, and each list's items' fields likewise.
+// the read-only ones marked so, and each list's items' fields, and those of a
+// related record's layout, likewise.
 func (a Access) Form(form schema.Form) schema.Form {
 	if !a.isRestricted() {
 		return form
@@ -228,7 +252,7 @@ func (a Access) Form(form schema.Form) schema.Form {
 		if a.hidden[column] {
 			return false
 		}
-		if a.readOnly[column] {
+		if a.readOnly[column] && !EditsRelated(*component) {
 			setProp(component, "readOnly", jsontext.Value("true"))
 		}
 		a.itemsForm(column, component)
@@ -334,7 +358,7 @@ func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
 func eachField(components []schema.Component, change func(column string, component *schema.Component) bool) []schema.Component {
 	changed := make([]schema.Component, 0, len(components))
 	for _, component := range components {
-		if column := nameOf(component); column != "" {
+		if column := FieldOf(component); column != "" {
 			if !change(column, &component) {
 				continue
 			}
@@ -355,6 +379,27 @@ func eachField(components []schema.Component, change func(column string, compone
 func setProp(component *schema.Component, name string, value jsontext.Value) {
 	component.Props = maps.Clone(component.Props)
 	component.Props[name] = value
+}
+
+// FieldOf returns the name that component has among its form's fields and
+// entries: its own, or that of the relationship whose record it edits, within
+// which its children are named. It is "" for any other layout.
+func FieldOf(component schema.Component) string {
+	if name := nameOf(component); name != "" {
+		return name
+	}
+	var relationship schema.LayoutRelationship
+	if value, ok := component.Props["relationship"]; ok && json.Unmarshal(value, &relationship) == nil {
+		return relationship.Name
+	}
+
+	return ""
+}
+
+// EditsRelated reports whether component is a layout over one related record,
+// rather than a field, whose relationship holds the records that it offers.
+func EditsRelated(component schema.Component) bool {
+	return nameOf(component) == "" && FieldOf(component) != ""
 }
 
 func nameOf(component schema.Component) string {

@@ -155,6 +155,9 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	if err != nil {
 		return nil, err
 	}
+	if access, err = r.onRecord(ctx, access, record); err != nil {
+		return nil, err
+	}
 	labels, err := itemOptionLabels(ctx, r.inputs, func() (schema.ResourceRecord, error) {
 		attributes, err := r.editAttributes(record)
 		access.Hide(attributes)
@@ -407,8 +410,12 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 		block, rest, _ = strings.Cut(rest, ".")
 	}
 	kind, ok := list.Items.Kind(block)
-	var items []schema.ResourceRecord
-	if !ok || json.Unmarshal(raw, &items) != nil {
+	items := make([]schema.ResourceRecord, 1)
+	var into any = &items
+	if list.Items.One {
+		into = &items[0]
+	}
+	if !ok || json.Unmarshal(raw, into) != nil {
 		return nil
 	}
 	var keys []string

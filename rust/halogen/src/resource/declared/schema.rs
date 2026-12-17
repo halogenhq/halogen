@@ -9,7 +9,9 @@ use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
-use crate::macro_support::{FormActionEntry, fill_access, form_access, form_for, resource_table, table_for};
+use crate::macro_support::{
+    FormActionEntry, create_access, fill_access, form_access, form_for, resource_table, table_for,
+};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
@@ -250,7 +252,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode))
+        Box::pin(async move {
+            let access = fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode).await?;
+            create_access(self, &self.edit_form(), user, access).await
+        })
     }
 
     fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
@@ -262,7 +267,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         user: &'a U,
         form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        Box::pin(form_for(self, form, user))
+        Box::pin(async move {
+            let (_, access) = form_for(self, form, user).await?;
+            let access = create_access(self, &self.edit_form(), user, access).await?;
+            Ok((form.to_schema_for(&access), access))
+        })
     }
 
     fn create_option_form_problems(&self, form: &FormSpec) -> Vec<String> {

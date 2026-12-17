@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { isBuiltin, isCustomField, shownFields, type FormField } from './components';
+import { isBuiltin, isCustomField, shownFields, type FormField, type RelatedRecord } from './components';
 import { derive, derivedFrom } from './derive';
 import { readDigits } from './format';
 import type { Translator } from './i18n';
@@ -228,11 +228,22 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
                 return { ...item, data: { ...data, ...initialValues(shownFields(block.children), data) } };
             });
         }
+        case 'RelatedRecord': {
+            const fields = shownFields(component.children);
+            return isObject(json) ? { ...json, ...initialValues(fields, json) } : initialValues(fields);
+        }
         case 'Hidden':
             return json;
         default:
             throw new Error(`Unhandled field ${JSON.stringify(component satisfies never)}`);
     }
+}
+
+// Whether two values of a related record's layout are another record's: each holds the key of its own, or none for one
+// that doesn't exist.
+export function isAnotherRecord({ key }: RelatedRecord, a: unknown, b: unknown): boolean {
+    const keyOf = (value: unknown) => (isObject(value) ? (value[key] ?? null) : null);
+    return keyOf(a) !== keyOf(b);
 }
 
 // An empty text of a nullable column stores no value.

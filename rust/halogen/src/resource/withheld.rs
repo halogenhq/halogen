@@ -4,9 +4,10 @@ use std::collections::btree_map::Entry;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Resource, TableAnswer};
+use super::{Resource, TableAnswer, field_name};
 use crate::PanelUser;
 use crate::macro_support::table_for;
+use crate::panel::AnyPanel;
 use crate::table::spec::TableAccess;
 
 /// What a `visible_for` hides from a user in any part of the panel: the form, the table, a lens's
@@ -15,14 +16,18 @@ use crate::table::spec::TableAccess;
 /// something else under it, such as a masked value, so it changes nothing.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Withheld {
-    // Each field whole, which is `None`, or some of the fields of its items.
+    // Each field whole, which is `None`, or some of the fields of its items or of its related record.
     fields: BTreeMap<String, Option<Withheld>>,
     // Of a builder's items, which are `{ "type": .., "data": .. }`, by the type.
     blocks: BTreeMap<String, Option<Withheld>>,
 }
 
 impl Withheld {
-    pub(crate) async fn of<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<Self> {
+    pub(crate) async fn of<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        resource: &dyn Resource<U>,
+        user: &U,
+    ) -> laravel::Result<Self> {
         let schema = resource.schema();
         let declared = schema.declared();
         // The declared table lacks the columns that it shows to some users alone.
@@ -39,6 +44,16 @@ impl Withheld {
             let shown = table_for(table, Some(user)).await?.to_schema();
             withheld.add(Self::between(&every.columns, &shown.columns)?);
             withheld.add(Self::between(&every.expansion, &shown.expansion)?);
+        }
+        // A list and a timeline have no related record to ask its policy about.
+        for layout in schema
+            .form_fields()
+            .into_iter()
+            .filter(|field| field.edits_related_record())
+        {
+            if panel.related(user, resource, layout.name()).await?.is_none() {
+                withheld.add_paths(&[vec![layout.name()]]);
+            }
         }
         Ok(withheld)
     }
@@ -93,8 +108,13 @@ impl Withheld {
                 attributes.remove(name);
                 continue;
             };
-            let items = attributes.get_mut(name).and_then(Value::as_array_mut);
-            for item in items.into_iter().flatten().filter_map(Value::as_object_mut) {
+            // The items of a list, or the one related record that a layout edits.
+            let items = match attributes.get_mut(name) {
+                Some(Value::Array(items)) => items.as_mut_slice(),
+                Some(related) => std::slice::from_mut(related),
+                None => continue,
+            };
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
                 withheld.leave_out_of(item);
                 withheld.leave_out_of_block(item);
             }
@@ -148,7 +168,7 @@ impl Names {
 
     fn collect(&mut self, schema: &Value) {
         match schema {
-            Value::Object(component) => match component.get("name").and_then(Value::as_str) {
+            Value::Object(component) => match field_name(component) {
                 Some(name) => self.fields.entry(name.to_owned()).or_default().collect_items(component),
                 None => component.values().for_each(|value| self.collect(value)),
             },
@@ -256,6 +276,28 @@ mod tests {
         let partly = (shown.clone(), list("RepeatableEntry", "speakers", &["name"]));
         for parts in [[hidden.clone(), partly.clone()], [partly, hidden]] {
             assert!(withheld(&parts).holds("speakers"));
+        }
+    }
+
+    #[test]
+    fn a_related_records_hidden_fields_are_withheld_under_the_relations_name_alone() {
+        let layout = |names: &[&str]| {
+            json!([{
+                "component": "Group",
+                "relationship": { "name": "venue", "key": "id", "label": "Venue" },
+                "children": fields(names),
+            }])
+        };
+        let record = json!({ "name": "Kept", "phone": "Kept", "venue": { "id": 4, "name": "Hall", "phone": "024" } });
+        for (shown, left) in [
+            (
+                layout(&["name"]),
+                json!({ "name": "Kept", "phone": "Kept", "venue": { "id": 4, "name": "Hall" } }),
+            ),
+            (json!([]), json!({ "name": "Kept", "phone": "Kept" })),
+        ] {
+            let withheld = withheld(&[(layout(&["name", "phone"]), shown)]);
+            assert_eq!(Value::Object(withheld.left_out_of(record.clone())), left);
         }
     }
 

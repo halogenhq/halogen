@@ -32,7 +32,7 @@ func ItemsForProcessing(inputs []bind.Input, values map[string]any) error {
 		if most := input.Items.MaxItemsForProcessing; most > 0 && len(list) > most {
 			return web.Errorf(http.StatusRequestEntityTooLarge, "The `%s` field processes at most %d items.", input.Field.Column, most)
 		}
-		for _, value := range list {
+		for _, value := range input.Items.In(input.Field.Column, values[input.Field.Column]) {
 			item, _ := value.(map[string]any)
 			block := ""
 			if input.Items.Blocks {
@@ -78,9 +78,15 @@ func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Va
 		if field.Items == nil {
 			continue
 		}
-		// A list that failed to bind binds as none.
-		list, _ := wire.Elem().Field(i).Interface().([]any)
-		listed, err := validateList(r, field, list, operation)
+		var listed validation.Errors
+		var err error
+		if field.Items.One {
+			listed, err = validateRelated(r, field, wire.Elem().Field(i), operation)
+		} else {
+			// A list that failed to bind binds as none.
+			list, _ := wire.Elem().Field(i).Interface().([]any)
+			listed, err = validateList(r, field, list, operation)
+		}
 		if err != nil {
 			return err
 		}
@@ -116,6 +122,36 @@ func onFields(inputs []bind.Input, failed validation.Errors) validation.Errors {
 	}
 
 	return invalid
+}
+
+// The values of a related record's layout fail under the layout's name, as customer.email. None are as empty ones, so
+// that what the record requires fails there too.
+func validateRelated(r *web.Request, field bind.Input, value reflect.Value, operation schema.Operation) (validation.Errors, error) {
+	var invalid validation.Errors
+	column := field.Field.Column
+	values, ok := value.Interface().(map[string]any)
+	if !ok && !value.IsNil() {
+		invalid.Add(column, fmt.Sprintf("The %s field is invalid.", field.AttributeIn(r)))
+		return invalid, nil
+	}
+	access, err := itemAccess(r, field)
+	if err != nil {
+		return nil, err
+	}
+	within := r.WithContext(context.WithValue(r.Context(), itemsPathKey{}, column))
+	item, failed, err := validateItem(within, &field.Items.Kinds[0], values, operation, access)
+	if err != nil {
+		return nil, err
+	}
+	item.Key = field.Children.KeyOf(values)
+	value.Set(reflect.ValueOf(item))
+	for _, failure := range failed {
+		for _, message := range failure.Messages {
+			invalid.Add(column+"."+failure.Field, message)
+		}
+	}
+
+	return invalid, nil
 }
 
 func validateList(r *web.Request, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {

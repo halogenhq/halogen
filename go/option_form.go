@@ -195,6 +195,9 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if declared.Form, err = related.resource.formOn(r, nil, declared.Form); err != nil {
+		return web.Fail(err)
+	}
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
@@ -272,6 +275,8 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	}
 	if locked != nil {
 		declared.Form = *locked
+	} else if declared.Form, err = related.resource.formOn(r, record, declared.Form); err != nil {
+		return web.Fail(err)
 	}
 	key, err := related.resource.routeKeyOf(record)
 	if err != nil {

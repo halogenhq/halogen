@@ -858,12 +858,13 @@ async fn member_record_view<U: PanelUser>(
         mut record,
         entry_urls,
         can_view,
+        locked_form,
         infolist,
         lazy_sections,
         ..
     } = resource.reads().view_record(Some(user), key, &related).await?;
     hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-    let access = resource.schema().form_access(user).await?;
+    let (form, access) = record_access(&**resource, user, locked_form).await?;
     let mut view = schema::props::RecordView {
         entry_urls,
         ..schema::props::RecordView::default()
@@ -879,10 +880,23 @@ async fn member_record_view<U: PanelUser>(
         view.download_urls = Some(download_urls(fields, &record, can_view).await?);
     }
     view.record = serde_json::from_value(record)?;
-    let form = PageForm::Seen(FieldAccess::clone(&access));
     let answer = PageAnswer::of(&**resource, Some(user), Some(form), infolist).await?;
     view.resource = drawn_schema(&**resource, &answer);
     Ok(view)
+}
+
+// The form of a record's page, its own where the record locks it or a policy withholds its related records, with what
+// the user may do with its fields.
+async fn record_access<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    own: Option<(schema::Form, FieldAccess)>,
+) -> laravel::Result<(PageForm, Arc<FieldAccess>)> {
+    if let Some((form, access)) = own {
+        return Ok((PageForm::OfRecord(form), Arc::new(access)));
+    }
+    let access = resource.schema().form_access(user).await?;
+    Ok((PageForm::Seen(FieldAccess::clone(&access)), access))
 }
 
 async fn guest_record_view<U: PanelUser>(
@@ -962,13 +976,7 @@ async fn record_page<U: PanelUser>(
     } = record;
     render_hook::enter(HookPage::record(resource.identity().slug(), record_key.clone()));
     hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-    let (form, access) = match locked_form.filter(|_| operation == Operation::Edit) {
-        Some((form, access)) => (PageForm::Locked(form), Arc::new(access)),
-        None => {
-            let access = resource.schema().form_access(user).await?;
-            (PageForm::Seen(FieldAccess::clone(&access)), access)
-        }
-    };
+    let (form, access) = record_access(&**resource, user, locked_form).await?;
     let (component, page) = match operation {
         Operation::View => (PageComponent::ResourcesView, Operation::View),
         _ => (PageComponent::ResourcesEdit, Operation::Edit),

@@ -24,7 +24,7 @@ The server reads each value as its column's Go type and validates it with the fi
 | Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |
 | Check the operation | `BeforeCreate` or `BeforeSave` |
 | Write the record | `model.Create` or `model.Update`, or the function that `CreateRecordFunc` or `SaveRecordFunc` sets in its place |
-| Write related data | The links of a belongs-to-many field and the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) |
+| Write related data | The links of a belongs-to-many field, the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) and the record of a [layout over a relationship](../layouts/section-and-fieldset.md#groupbelongs_to), which comes before the form's record when that one belongs to it |
 | Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |
 | Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |
 | Finish the request | A redirect and the toast |
@@ -36,7 +36,7 @@ An error ends the write at its stage. Whether an earlier database change survive
 `Panel.DatabaseTransactions` runs each create, save and delete in a database transaction with its hooks and its event, and a resource leaves it with `WithoutDatabaseTransactions`. These writes take a transaction whatever the setting:
 
 - A save that carries a version, or whose form `FormLockedFunc` may lock.
-- A create or a save that links belongs-to-many records, writes the records of a has-many repeater or takes a [file upload](../forms/file-upload.md).
+- A create or a save that links belongs-to-many records, writes the records of a has-many repeater or of a layout over a relationship, or takes a [file upload](../forms/file-upload.md).
 - A save whose tree select must keep the record out of its own branch.
 
 The files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
@@ -49,7 +49,7 @@ A bulk run has an outcome for each record. One order can ship while the policy r
 
 ## Version tokens and stale edits
 
-An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater covers the related records too.
+An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater or a layout over a relationship covers the related records too.
 
 The next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
 

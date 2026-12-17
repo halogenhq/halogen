@@ -27,7 +27,6 @@ import {
     type ListFieldProps,
     ListItem,
     useItem,
-    useItemContext,
     useItemKeys,
 } from '@/components/fields/item-list';
 import { RepeaterItem } from '@/components/fields/repeater';
@@ -48,6 +47,7 @@ import { FieldError, FieldSet } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { useItemContext } from '@/hooks/use-item-context';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 

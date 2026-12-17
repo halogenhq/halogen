@@ -30,8 +30,8 @@ export function rememberDraft(key: string, fields: FormField[], values: FormValu
     router.remember({ version: version ?? null, values: kept } satisfies Draft, key);
 }
 
-// A password, an upload, whose token stands for a file that the user chose, and a repeater or builder that holds one. A
-// host's field keeps its value, as its JSON is its own.
+// A password, an upload, whose token stands for a file that the user chose, and a repeater, a builder or a related
+// record that holds one. A host's field keeps its value, as its JSON is its own.
 export function isSecret(field: FormField): boolean {
     if (isCustomField(field)) return false;
     switch (field.component) {
@@ -40,6 +40,7 @@ export function isSecret(field: FormField): boolean {
         case 'FileUpload':
             return true;
         case 'Repeater':
+        case 'RelatedRecord':
             return shownFields(field.children).some(isSecret);
         case 'Builder':
             return field.blocks.some((block) => shownFields(block.children).some(isSecret));

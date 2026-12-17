@@ -16,6 +16,7 @@ use crate::{HasRelation, ModelColumn};
 /// FieldPath::item(Meetup::speakers, Speaker::headshot); // speakers.headshot
 /// FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo); // sections.sponsor.logo
 /// FieldPath::relationship(Post::tags); // tags
+/// FieldPath::related(Order::customer, Customer::email); // customer.email
 /// ```
 pub struct FieldPath<M> {
     path: Cow<'static, str>,
@@ -61,6 +62,18 @@ impl<M> FieldPath<M> {
     {
         let _ = relation;
         Self::new(relation_name::<R>())
+    }
+
+    /// The field of `field` in the layout that edits the record of `relation`: `related(Order::customer,
+    /// Customer::email)` is `customer.email`.
+    pub fn related<R, Q, N, F>(relation: R, field: F) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R, Related = N>,
+        F: ModelColumn<N>,
+    {
+        let _ = relation;
+        Self::new(format!("{}.{}", relation_name::<R>(), field.name()))
     }
 
     pub(super) fn as_str(&self) -> &str {

@@ -41,13 +41,18 @@ func leftOut(inputs []bind.Input, required []string) []string {
 	var fields []string
 	for _, input := range inputs {
 		column := input.Field.Column
+		// The layout of a belongs-to's record gives the foreign key.
+		gives := input.Children != nil && input.Children.Precedes()
+		if gives {
+			column = input.Children.Local.Column
+		}
 		if !slices.Contains(required, column) || given[column] || slices.Contains(fields, column) {
 			continue
 		}
 		conditions := input.Conditions
 		canBeLeftOut := !input.Writes(schema.OperationCreate) || conditions.VisibleWhen != nil || conditions.HiddenWhen != nil ||
 			conditions.DisabledWhen != nil || input.VisibleFor != nil || input.EditableFor != nil
-		if canBeLeftOut || !slices.Contains(input.RequiredOn, schema.OperationCreate) {
+		if canBeLeftOut || !gives && !slices.Contains(input.RequiredOn, schema.OperationCreate) {
 			fields = append(fields, column)
 		}
 	}
@@ -82,8 +87,12 @@ func childColumnProblems(inputs []bind.Input) []error {
 			return column == children.Foreign.Column || children.Position != nil && column == children.Position.Column
 		})
 		if fields := leftOut(children.Inputs, required); len(fields) > 0 {
-			problems = append(problems, fmt.Errorf("its form's %s repeater: an item could leave out %s, whose column %s requires: show the field, with no expression or policy that hides or locks it, and make it Required, or make the column a pointer or tag it db:\",default\"",
-				children.Relation.Name, strings.Join(fields, ", "), children.Relation.Related.Name()))
+			what := "repeater: an item"
+			if children.One() {
+				what = "relationship: its record"
+			}
+			problems = append(problems, fmt.Errorf("its form's %s %s could leave out %s, whose column %s requires: show the field, with no expression or policy that hides or locks it, and make it Required, or make the column a pointer or tag it db:\",default\"",
+				children.Relation.Name, what, strings.Join(fields, ", "), children.Relation.Related.Name()))
 		}
 		problems = append(problems, childColumnProblems(children.Inputs)...)
 	}

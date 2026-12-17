@@ -11,10 +11,12 @@ pub(super) mod fused_group;
 pub(super) mod grid;
 pub(super) mod group;
 pub mod prime;
+pub(super) mod related;
 pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
+use self::related::Related;
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{
     EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, InfolistEntry,
@@ -185,12 +187,24 @@ trait Layout {
 // How a layout draws the components that it holds, apart from what every layout does with them.
 trait Frame: Send + Sync + 'static {
     fn draw(&self, visibility: Visibility, children: Vec<schema::Component>) -> schema::Component;
+
+    // Only a group and a fieldset edit a related record.
+    fn draw_related(
+        &self,
+        visibility: Visibility,
+        children: Vec<schema::Component>,
+        relationship: schema::LayoutRelationship,
+    ) -> schema::Component {
+        let _ = relationship;
+        self.draw(visibility, children)
+    }
 }
 
 struct LayoutSpec<F, C: ?Sized> {
     frame: F,
     shown: Shown,
     components: Vec<Box<C>>,
+    related: Option<Related>,
 }
 
 impl<F, C: LayoutChildSpec + ?Sized> LayoutSpec<F, C> {
@@ -199,10 +213,19 @@ impl<F, C: LayoutChildSpec + ?Sized> LayoutSpec<F, C> {
             frame,
             shown: Shown::default(),
             components: Vec::new(),
+            related: None,
         }
     }
 
+    #[track_caller]
     fn add(&mut self, mut components: Vec<Box<C>>) {
+        if let Some(related) = &self.related {
+            panic!(
+                "a layout edits the `{}` relation's record, so it holds that record's fields alone: put the form's own \
+                 components in another layout",
+                related.field.name()
+            );
+        }
         hide_children(&mut components, &self.shown.visibility);
         self.components.extend(components);
     }
@@ -210,7 +233,11 @@ impl<F, C: LayoutChildSpec + ?Sized> LayoutSpec<F, C> {
 
 impl<F: Frame, C: ?Sized> LayoutSpec<F, C> {
     fn draw(&self, children: Vec<schema::Component>) -> schema::Component {
-        self.frame.draw(self.shown.visibility.clone(), children)
+        let visibility = self.shown.visibility.clone();
+        match &self.related {
+            Some(related) => self.frame.draw_related(visibility, children, related.relationship()),
+            None => self.frame.draw(visibility, children),
+        }
     }
 }
 
@@ -219,25 +246,41 @@ impl<F, C: LayoutChildSpec + ?Sized> Layout for LayoutSpec<F, C> {
         &mut self.shown
     }
 
+    // A related record's fields read its own values in their conditions, so the layout's go on the field that holds it.
     fn hide_children(&mut self, layout: &Visibility) {
         hide_children(&mut self.components, layout);
+        if let Some(related) = &mut self.related {
+            related.field.hide_with(layout);
+        }
+    }
+}
+
+impl<F: Frame> LayoutSpec<F, dyn FormComponentSpec> {
+    fn children(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        match &self.related {
+            Some(related) => related.children(access),
+            None => children_schema(&self.components, access),
+        }
     }
 }
 
 impl<F: Frame> FormComponentSpec for LayoutSpec<F, dyn FormComponentSpec> {
     fn to_schema(&self) -> schema::Component {
-        self.draw(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
+        self.draw(self.children(&FieldAccess::default()).unwrap_or_default())
     }
 
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
         if self.shown.is_denied(access) {
             return None;
         }
-        children_schema(&self.components, access).map(|children| self.draw(children))
+        self.children(access).map(|children| self.draw(children))
     }
 
     fn fields(&self) -> Vec<&Field> {
-        children_fields(&self.components)
+        match &self.related {
+            Some(related) => vec![&related.field],
+            None => children_fields(&self.components),
+        }
     }
 
     fn hide_with(&mut self, layout: &Visibility) {

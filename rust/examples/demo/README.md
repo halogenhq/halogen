@@ -909,7 +909,7 @@ The magazine has no use for these features, in either edition unless an entry na
 - **The layouts' other options:** `EmptyState`, `Icon` and `Image` in a form, `Section::secondary`, `persist_collapsed`, `persist_tab`, `without_container`, a skippable wizard, its `start_on_step` and `submit_label`, a step's `after_validation`, `Form::max_width` and `column_start`. [Compose sections, columns and tabs](../../../docs/rust/layouts/compose.md).
 - **The lists' other modes:** `Repeater::simple` and `grid`, `reorderable_with_buttons`, the block picker's columns, search and groups, and `block_previews`. [Repeater](../../../docs/rust/forms/repeater.md).
 - **Files:** `image_editor_aspect_ratios`, a crop or a resize on its own, `min_size`, `min_files`, `openable`, `without_previews`, `max_parallel_uploads` and `file_name_with`. [FileUpload](../../../docs/rust/forms/file-upload.md).
-- **Nested writes:** a has-many list in a has-many list, its typed child hooks, `Fieldset::has_one`, `Group::belongs_to` and a repeater over join rows. The agenda is the one list of records of their own. [Repeater](../../../docs/rust/forms/repeater.md).
+- **Nested writes:** a has-many list in a has-many list, its typed child hooks, a fieldset or a group over one related record, and a repeater over join rows. The agenda is the one list of records of their own, and the editors choose a venue or an author among those that exist. [Repeater](../../../docs/rust/forms/repeater.md).
 - **Reordering a key-value list:** its column is a map, which keeps no order.
 
 **Tables**

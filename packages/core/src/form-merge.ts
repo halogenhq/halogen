@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { FormField } from './components';
-import { initialValue, type FormValues } from './form-values';
+import { isRelatedRecord, type FormField } from './components';
+import { initialValue, isAnotherRecord, type FormValues } from './form-values';
 import { sameJson } from './json';
 
 // A field that both this form and a save that overtook it changed: its value here, and theirs.
@@ -13,7 +13,8 @@ export type FieldConflict = {
 // The three-way merge of a form whose save another save overtook: `base` holds the values the form started from,
 // `mine` the form's values, and `theirs` the record as the other save left it. A field that both changed to different
 // values is a conflict, which keeps this form's value until the user chooses. Their values become the new `base`. A
-// field that their record doesn't carry, such as a password, keeps this form's value.
+// field that their record doesn't carry, such as a password, keeps this form's value. A related record's layout takes
+// theirs once the record relates another, since what the user entered was the last one's.
 export function mergeConflict({
     fields,
     base,
@@ -33,7 +34,7 @@ export function mergeConflict({
         merged.base[field.name] = their;
         const [was, own] = [base[field.name], mine[field.name]];
         if (sameJson(their, was) || sameJson(their, own)) continue;
-        if (sameJson(own, was)) {
+        if (sameJson(own, was) || relatesAnother(field, was, their)) {
             merged.values[field.name] = their;
         } else {
             merged.conflicts.push({ field, mine: own, theirs: their });
@@ -66,7 +67,7 @@ export function mergeSaved({
         if (their === undefined) continue;
         const [was, then, now] = [base[field.name], snapshot[field.name], latest[field.name]];
         if (sameJson(their, was)) continue;
-        if (sameJson(then, was) && sameJson(now, then)) {
+        if ((sameJson(then, was) && sameJson(now, then)) || relatesAnother(field, was, their)) {
             merged.base[field.name] = their;
             merged.values[field.name] = their;
         } else if (sameJson(now, their)) {
@@ -76,6 +77,10 @@ export function mergeSaved({
         }
     }
     return merged;
+}
+
+function relatesAnother(field: FormField, was: unknown, their: unknown): boolean {
+    return isRelatedRecord(field) && isAnotherRecord(field, was, their);
 }
 
 // The values a form starts from once its save of the fields `only` alone, sent as `mine`, lands as `saved`, whose

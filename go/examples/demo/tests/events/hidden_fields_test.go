@@ -723,3 +723,89 @@ func TestAnEntryThatHidesAFieldTakesItOutOfTheTimelineAndARepresentation(t *test
 		}
 	}
 }
+
+// A meetup's form edits its venue, whose phone number the admins alone see.
+func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) {
+	type hosted struct {
+		ID    int64         `json:"id"`
+		Title string        `json:"title"`
+		Venue *models.Venue `json:"venue"`
+	}
+	venues := func() *halogen.Resource[models.Venue, models.User] {
+		return panels.NewResource[models.Venue]().WithoutCreatePage().
+			Policy(Policy[models.Venue]{
+				ViewAny: policies.ViewAnyVenues, View: policies.ViewVenue, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+			}).
+			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
+	}
+	for name, access := range map[string]struct {
+		api func(m *models.Meetup) *api.Access
+		mcp func(m *models.Meetup) *mcp.Access
+	}{
+		"the whole resource": {
+			func(*models.Meetup) *api.Access { return api.NewReadAccess() },
+			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
+		},
+		"a resource without a field": {
+			func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+			func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+		},
+		"a representation": {
+			func(*models.Meetup) *api.Access {
+				return api.NewReadAccess().Representation(func(m *models.Meetup) hosted { return hosted{m.ID, m.Title, m.Venue} })
+			},
+			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := feed(t, venues(), hiding("gatherings").
+				Form(func(m *models.Meetup) *form.Form {
+					return form.New(form.NewTextInput(&m.Title), form.NewGroup().Relationship(&m.Venue, func(v *models.Venue) []form.Component {
+						return []form.Component{
+							form.NewTextInput(&v.Name).Required(),
+							form.NewTextInput(&v.Address).Required(),
+							form.NewTextInput(&v.City).Required(),
+							form.NewTextInput(&v.CountryCode).Required(),
+							form.NewTextInput(&v.Capacity).Required(),
+							form.NewTextInput(&v.Phone).VisibleFor(adminsAlone),
+						}
+					}))
+				}).
+				API(access.api).MCP(access.mcp))
+			venue := hall(t, client, "The Barn")
+			meetup := lineUp(t, client)
+			if err := model.Update(client.Context(), meetup, db.Values{"venue_id": venue.ID}); err != nil {
+				t.Fatal(err)
+			}
+			page := "/feed/gatherings/" + itoa(meetup.ID)
+			const phone = "+84 24 3936 0000"
+			tests.As(t, client, models.RoleAdmin).WithoutRedirects().PatchJSON(page, map[string]any{"venue": map[string]any{
+				"id": venue.ID, "name": "The Old Barn", "address": venue.Address, "city": venue.City,
+				"country_code": venue.CountryCode, "capacity": venue.Capacity, "phone": phone,
+			}}).AssertFound()
+
+			for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
+				view := tests.As(t, client, role).Get(page).AssertOK()
+				timeline := view.ReloadOnly("activity").AssertOK()
+				changed := map[string]bool{}
+				for _, change := range timeline.Prop[[]schema.ActivityChange]("activity.data.0.changes") {
+					changed[change.Field] = true
+				}
+				if !changed["venue.name"] || changed["venue.phone"] != sees {
+					t.Errorf("the %s's timeline shows changes of %v", role, changed)
+				}
+				for place, body := range map[string]string{"the View page": view.Body, "the timeline": timeline.Body} {
+					if !strings.Contains(body, "The Old Barn") || strings.Contains(body, phone) != sees {
+						t.Errorf("%s shows the %s %s", place, role, body)
+					}
+				}
+				for program, read := range reads(t, client, role, "gatherings", meetup.ID) {
+					venue, _ := read["venue"].(map[string]any)
+					if _, ok := venue["phone"]; venue["name"] != "The Old Barn" || ok != sees {
+						t.Errorf("the %s's %s reads the venue %v", role, program, venue)
+					}
+				}
+			}
+		})
+	}
+}

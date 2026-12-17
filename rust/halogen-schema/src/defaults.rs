@@ -196,6 +196,7 @@ fn checked() -> Vec<Checked> {
         Infolist,
         KeyValue,
         KeyValueEntry,
+        LayoutRelationship,
         Live,
         LiveField,
         MarkdownEditor,

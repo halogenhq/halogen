@@ -1,14 +1,31 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
+use syn::LitStr;
+use syn::ext::IdentExt;
 
-pub(super) fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
-    let mutable = (!columns.is_empty()).then(|| quote!(mut));
+// `related` are the `#[belongs_to]` relations whose records the form's layouts create first, whose keys the builder's
+// setters take.
+pub(super) fn write(
+    kind: TokenStream,
+    builder: TokenStream,
+    columns: &[syn::Ident],
+    related: &[syn::Ident],
+) -> TokenStream {
+    let mutable = (!columns.is_empty() || !related.is_empty()).then(|| quote!(mut));
+    let names = related
+        .iter()
+        .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
     quote! {
         let #mutable form = form;
         let #mutable #kind = #builder;
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
                 #kind = through(&ResourceModel::#columns, #kind).#columns(value);
+            }
+        )*
+        #(
+            if let ::core::option::Option::Some(record) = take_related(&mut form, #names, ResourceModel::#related)? {
+                #kind = #kind.#related(record);
             }
         )*
         form.finish()?;

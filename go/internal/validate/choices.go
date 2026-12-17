@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"iter"
 	"maps"
 	"slices"
 	"strconv"
@@ -135,8 +136,12 @@ func Submitted(ctx context.Context, inputs []bind.Input, values map[string]any, 
 	submitted := maps.Clone(values)
 	maps.DeleteFunc(submitted, func(column string, _ any) bool { return states.IsExcluded(column) })
 	for _, list := range inputs {
-		items, _ := submitted[list.Field.Column].([]any)
-		if list.Items == nil || len(items) == 0 {
+		if list.Items == nil {
+			continue
+		}
+		column := list.Field.Column
+		items := slices.Collect(second(list.Items.In(column, submitted[column])))
+		if len(items) == 0 {
 			continue
 		}
 		var access bind.Access
@@ -163,7 +168,9 @@ func Submitted(ctx context.Context, inputs []bind.Input, values map[string]any, 
 				kept[i] = map[string]any{"type": block, "data": own}
 			}
 		}
-		submitted[list.Field.Column] = kept
+		if submitted[column] = kept; list.Items.One {
+			submitted[column] = kept[0]
+		}
 	}
 
 	return submitted, nil
@@ -203,14 +210,13 @@ func itemFields(inputs []bind.Input, values, stored map[string]any, path, key st
 			continue
 		}
 		name := list.Field.Column
-		items, _ := values[name].([]any)
-		for i, item := range items {
+		for itemPath, item := range list.Items.In(name, values[name]) {
 			own, block, data := itemValues(list.Items, item)
 			kind, ok := list.Items.Kind(block)
 			if !ok {
 				continue
 			}
-			kindPath, itemKey := path+name+"."+block+".", key+name+"."+strconv.Itoa(i)+"."
+			kindPath, itemKey := path+name+"."+block+".", key+itemPath+"."
 			if data {
 				itemKey += "data."
 			}
@@ -228,6 +234,10 @@ func itemFields(inputs []bind.Input, values, stored map[string]any, path, key st
 func relatedRecord(list bind.Input, item, stored map[string]any) map[string]any {
 	if list.Children == nil {
 		return nil
+	}
+	if list.Items.One {
+		record, _ := stored[list.Field.Column].(map[string]any)
+		return record
 	}
 	records, _ := stored[list.Field.Column].([]any)
 	for _, each := range records {
@@ -323,9 +333,10 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 			if field.Items == nil {
 				continue
 			}
-			items, _ := value.([]any)
-			keptItems, _ := kept[name].([]any)
-			for i, item := range items {
+			keptItems := slices.Collect(second(field.Items.In(name, kept[name])))
+			i := -1
+			for itemPath, item := range field.Items.In(name, value) {
+				i++
 				fields, block, data := itemValues(field.Items, item)
 				kind, ok := field.Items.Kind(block)
 				if !ok {
@@ -337,7 +348,7 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 						keeps = storedValues
 					}
 				}
-				path := prefix + name + "." + strconv.Itoa(i) + "."
+				path := prefix + itemPath + "."
 				if data {
 					path += "data."
 				}
@@ -356,6 +367,16 @@ func searchResults(ctx context.Context, inputs []bind.Input, input map[string]an
 	}
 
 	return nil
+}
+
+func second[K, V any](pairs iter.Seq2[K, V]) iter.Seq[V] {
+	return func(yield func(V) bool) {
+		for _, value := range pairs {
+			if !yield(value) {
+				return
+			}
+		}
+	}
 }
 
 func itemValues(items *bind.Items, item any) (map[string]any, string, bool) {
