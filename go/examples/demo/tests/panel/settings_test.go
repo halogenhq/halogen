@@ -80,6 +80,7 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 	client.Travel(time.Minute)
 	editor.WithoutRedirects().PatchJSON(page, settings("The Anvil", opened)).AssertRedirect(page)
 	late := editor.From(page).PatchJSON(page, settings("The Kiln", opened)).AssertOK()
+	halogentest.AssertNotNotified(t, late)
 	conflict := late.Flash[schema.Conflict]("conflict")
 	if theirs := string(conflict.Theirs["site_name"]); theirs != `"The Anvil"` || saved() != "The Anvil" {
 		t.Fatalf("the late save brought %s and left %s", theirs, saved())
