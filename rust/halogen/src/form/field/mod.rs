@@ -507,6 +507,8 @@ impl Field {
             label: self.label(),
             required,
             without_required_mark: self.without_required_mark,
+            translatable: false,
+            required_locales: Vec::new(),
             required_on: if required {
                 Vec::new()
             } else {
