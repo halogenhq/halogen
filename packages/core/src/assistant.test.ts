@@ -13,6 +13,7 @@ import {
 import type { MessageChunk } from './contract.gen';
 import type { Translator } from './i18n';
 import { endSession } from './session-ended';
+import { RECORD_PROPS } from './table-query';
 
 vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
@@ -115,6 +116,8 @@ describe('createConversation', () => {
         await vi.waitFor(() =>
             expect(reload).toHaveBeenCalledExactlyOnceWith({
                 except: ['record'],
+                // A list that scrolls infinitely takes its rows in place of the merged old ones.
+                reset: RECORD_PROPS,
                 invalidateCacheTags: ['halogen:posts'],
                 preserveErrors: true,
             }),

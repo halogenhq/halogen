@@ -19,6 +19,7 @@ import type {
 import { describeError } from './errors';
 import type { Translator } from './i18n';
 import { endSession } from './session-ended';
+import { RECORD_PROPS } from './table-query';
 import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
 
 export { createMessageReader, readChunks, requestStream } from './assistant-stream';
@@ -30,10 +31,13 @@ export const MESSAGE_LIMIT = 10_000;
 const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-action']);
 
 // The page shows what an approved write changed, as an action's own run does: its props again, and no prefetched page
-// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form.
+// of the resources that it wrote. An edit page's record stays, since the user may be typing in its form. A list that
+// scrolls infinitely merges its rows on a partial reload, so they start again from its first page in place of the old.
 function showWrites(resources: Set<string | null>) {
     const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
-    void afterWrites().then(() => router.reload({ except: ['record'], invalidateCacheTags, preserveErrors: true }));
+    void afterWrites().then(() =>
+        router.reload({ except: ['record'], reset: RECORD_PROPS, invalidateCacheTags, preserveErrors: true }),
+    );
 }
 
 export function conversationUrl(conversationsUrl: string, id: string): string {

@@ -112,6 +112,11 @@ test('a moderator approves the pending comments through the assistant, then undo
     for (const reader of readers) await expect(card, 'the card names the comments').toContainText(reader);
     await card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true }).click();
     await expect(proposed).toContainText(closing(question));
+    // The list behind takes the approval without a reload: its pending tab, which scrolls infinitely, empties.
+    await expect(
+        page.getByText(fill(vi['table.no_results.heading'], { label: 'comments' })),
+        'the approved comments leave the pending tab',
+    ).toBeVisible();
 
     // A reload keeps the conversation, whose step still offers its Undo.
     await page.goto(pending);
