@@ -14,123 +14,124 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- A relation manager with a `join_row_form` in Rust or a `JoinRowForm` in Go edits the join row in its Edit and View modals, beside the related record's own fields. One save writes both, and the record's version covers the join row.
 - A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
 - `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
 - `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
 - Go: the panel's MCP server, which `MCP(mcp.New())` serves at `{panel}/mcp` to personal access tokens and OAuth clients, with the tools of the Rust edition. Its reads, writes and actions pass the checks of the panel's pages, its user confirms what can't be undone, and a queued action is a task that the client follows. A resource's `MCP` function opens more than its reads.
 - Go: `Destructive` in an action's definition has an AI client ask its user before a run.
-- `halogentest.NewMCP` calls a panel's MCP server in a test.
+- `halogentest.NewMCP` calls a panel's MCP server in a test, and a result's `Structured` reads it as a type.
+- An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
 - A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. What a lens's table hides from a user leaves every answer about the record, as what the resource's own table hides does. `TestPanel::lens` sends a test's requests to one.
 - `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under. In Rust, that is the optional field `lens` of `halogen::schema::Resource`: end a literal of the struct with `..Default::default()`.
-- `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
 - A group or a fieldset edits one related record, of a belongs-to or a has-one, in the form's own save: `Group::belongs_to` and `Fieldset::has_one` in Rust, `Group.Relationship` and `Fieldset.Relationship` in Go. The related resource's policy decides whether the user changes its fields, reads them or doesn't see them. A test names such a field with `FieldPath::related` and sets the record with `FormData::set_related`.
 - `Fieldset` and `Group` in the contract take `relationship`, with the related record's name, key and label. `@halogenhq/core` shows such a layout as one field, `RelatedRecord`, and its `FormStore` takes `related`. In Rust, that is the optional field `relationship` of `halogen::schema::Fieldset` and `Group`: end a literal of either with `..Default::default()`.
+- A relation manager with a `join_row_form` in Rust or a `JoinRowForm` in Go edits the join row in its Edit and View modals, beside the related record's own fields. One save writes both, and the record's version covers the join row.
+- `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
+- A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
+- A form's fields take `translatable` and `requiredLocales` in the contract, and the form takes `locales`, its content locales and the one that it shows first (`FormLocales`, `ContentLocale`). In Rust, these are the optional fields `translatable` and `required_locales` of `halogen::schema::FieldBase` and `locales` of `Form`: end a literal of either with `..Default::default()`.
 - `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
-- The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
 - Go: `table.NewLoadedTextColumn` shows a lazy column whose values one call reads for a page's records, as Rust's `TextColumn::loaded` does.
+- A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
+- Rust: `AnyPanel::records` opens a resource's records for a user to the application's own code and to a plugin: `list`, `read`, `create`, `update`, `delete` and `run` through the resource's policy, scope, form, hooks and events, `check_delete` and `check_run` without a write, and a `ResourceError` for each refusal. `halogen::panel` gives the request's panel.
 - `#[halogen::resource(store = ..)]` takes a resource generic over the application's user, as one over a model is, so a plugin crate can ship a resource over a record store.
 - `StoreHooks` has the hooks of a model's resource that read no model's table, as Go's `StoreResource` does: the header actions of the list and the create page, `record_sub_navigation`, `navigation_badge`, `page_heading`, `record_heading`, `record_title`, `form_locked`, the write hooks, the redirects and the toasts.
 - A resource over a record store has widgets: `header_widgets` and `footer_widgets` in Rust, `HeaderWidgets` and `FooterWidgets` in Go.
 - `#[halogen::resource(store = ..)]` takes `configuration`, so a plugin can file its resource in the application's cluster or navigation group, and `simple`.
+- A record store tells a record that is gone from one that the user may not see: `Capability::Exists` with `RecordStore::exists` in Rust, `StoreExister` in Go. The Activity page then shows the entries of a record that is gone, its deletion among them, as a model's.
+- Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
 - An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
 - `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors.
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
-- Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
-- Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
+- The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
 - The activity log records each save of a schema page, with the fields that it changed, and the Activity page shows it to the users who may open the page. The panel dispatches `PageSaved` for it. `#[halogen::page(.., without_activity_log)]` in Rust and `Page.WithoutActivityLog` in Go leave a page out. The log redacts a `password` field alone, so make a field that holds a secret one before you upgrade.
 - `Page::version` in Rust and `Page.VersionFunc` in Go check a schema page's save against the save before it, as an edit page's is, and merge the two in the form.
 - `ActionDefinition::without_database_transactions` in Rust and `Definition.WithoutDatabaseTransactions` in Go run an action outside the panel's transaction, for one that calls a service.
+- The activity log keeps each run of an action on no record: a resource's, a page's header action and the panel's own, such as the user menu's. The panel dispatches `ResourceActionRan`, `PageActionRan` and `PanelActionRan` for them, and the Activity page shows each to whom may list the resource or open the page.
+- Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
+- `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
 - `halogen::testing::HttpCases` and `halogentest.HTTPCases` keep a response's header, or a text of a page's props or flash, with `$capture`, and send a captured text in a step's path and JSON body too.
-- `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
-- A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 - `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
 - `@halogenhq/core/action-run`, how the actions of a page run in a renderer: `createActionRun` holds the modal that an action opens and posts its run, `createActionModal` reads what that modal shows of its record, and `@halogenhq/core/table` has a bulk action's endpoint and selection.
 - `@halogenhq/core/database-notifications` runs the notifications' drawer, and `createAllSummaries` of `@halogenhq/core/table` a list's summaries of every record.
-- Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - `createListSession` of `@halogenhq/core/table` runs a list's query for a renderer: its visits, the summary that a visit announces, and the query that the browser remembers.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
-- A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
-- Rust: `AnyPanel::records` opens a resource's records for a user to the application's own code and to a plugin: `list`, `read`, `create`, `update`, `delete` and `run` through the resource's policy, scope, form, hooks and events, `check_delete` and `check_run` without a write, and a `ResourceError` for each refusal. `halogen::panel` gives the request's panel.
-- An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
-- The activity log keeps each run of an action on no record: a resource's, a page's header action and the panel's own, such as the user menu's. The panel dispatches `ResourceActionRan`, `PageActionRan` and `PanelActionRan` for them, and the Activity page shows each to whom may list the resource or open the page.
-- A record store tells a record that is gone from one that the user may not see: `Capability::Exists` with `RecordStore::exists` in Rust, `StoreExister` in Go. The Activity page then shows the entries of a record that is gone, its deletion among them, as a model's.
+- Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 
 ### Changed
 
-- A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - **Breaking:** a resource declares what AI clients reach in `fn ai` with `halogen::ai::AiAccess` in Rust, in place of `fn mcp` with `halogen::mcp::McpAccess`, and in `Resource.AI` with `ai.Access` in Go, in place of `Resource.MCP` with `mcp.Access`. The trait `ai::AiAccess` and `ai::can` are gone, and the development server says `aiAccess` in place of `mcpAccess`.
 - **Breaking:** `halogen::mcp::Tool` is `halogen::ai::Tool`, and the module `halogen::mcp` is gone.
 - **Breaking:** the catalog's `mcp.confirmation.run`, `.record` and `.records` are `ai.proposals.run`, `.record` and `.records`.
 - **Breaking:** `Origin::Assistant` holds the `conversation` in which the user approved the write, as `Origin.Conversation` does in Go and `ActivityOrigin.conversation` in the contract.
-- **Breaking:** `PageComponent` is `#[non_exhaustive]` in Rust, so a patch may add a page.
 - **Breaking:** no resource and no page takes the slug `assistant` or `screens`.
 - **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
-- **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
-- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, the lines of a CSV file in `export`, the limits of `imports` but `MaxRows`, the doctor's inspection, package `lang`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `DiscussionKey`, `RecordDiscussion`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** Rust: a resource's public face is its `identity()`. `reads()`, `writes()`, `schema()`, `actions()` and the other accessors of `Resource`, their traits from `ResourceNavigation` to `ResourceDiscussions`, and the names of `relation_manager`, `store`, `export`, `import`, `discussions`, `activity_log` and `tenancy` that generated code alone calls leave the API. `AnyPanel::resources` gives each resource's `ResourceIdentity`, which has `model_label` and `plural_model_label` in place of `labels`. `halogen::table` exports `TableQuery`, which a widget's `table_query` returns. `ExposedSchema`, `ExposedField`, `ExposedAction` and `ActionTarget` are in `halogen::records`.
+- **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
+- **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
+- **Breaking:** `PageComponent` is `#[non_exhaustive]` in Rust, so a patch may add a page.
+- **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, the lines of a CSV file in `export`, the limits of `imports` but `MaxRows`, the doctor's inspection, package `lang`, `FormDataOf`, `RunState`, `EntryOf` and `EntryBinder` of package `form`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `DiscussionKey`, `RecordDiscussion`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** Go's activity log is a store of entries, `halogen.ActivityLogStore`, in the shape of Rust's: `Record`, `Timeline`, `List`, `Actors`, `Prune` and `HasTable`. The panel draws the timeline and the Activity page itself, so a log kept outside the database no longer does. `halogen.Activity` is an entry to write and `halogen.StoredActivity` one read back, in place of `activitylog.Entry`.
-- A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
-- In Rust, a list that redirects to its default view doesn't ask for its schema first.
-- **Breaking:** Go's `halogentest/conformance` holds what tests Halogen itself: the runners of the HTTP cases, of builder parity and of the development server's cases. `halogentest` keeps what tests a panel.
-- The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
-- Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
-- Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
-- `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
-- A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
-- The dialog that asks which value to keep after two saves of one form reads "Someone else saved changes first", since a page's form asks it too.
-- In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
+- **Breaking:** Go's `halogentest/conformance` holds what tests Halogen itself: the runners of the HTTP cases, of builder parity and of the development server's cases. `halogentest` keeps what tests a panel, and checks a value against the contract with `Validate`, in place of `ValidatePage` and its kin.
 - **Breaking:** `@halogenhq/core` exports no `NOTIFICATION`, `FIELD_FOCUS` or `fieldFocus`. `createRealtime` and `createRecordPresence` of `@halogenhq/core/realtime` read what they named.
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
-- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
-- **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
-- `without_activity_log` on a schema page leaves its header actions' runs out of the activity log beside its saves, and the boot refuses it only on a page with neither.
-- Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
+- A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
-- **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
+- `without_activity_log` on a schema page leaves its header actions' runs out of the activity log beside its saves, and the boot refuses it only on a page with neither.
+- Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
+- The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
+- Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
+- Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
+- In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
+- The dialog that asks which value to keep after two saves of one form reads "Someone else saved changes first", since a page's form asks it too.
+- `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`, and `halogen:stubs` publishes its templates in both editions.
+- A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
+- A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
+- In Rust, a list that redirects to its default view doesn't ask for its schema first.
+- Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 
 ### Fixed
 
-- Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
-- `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
-- The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
 - Go: the HTTP API and the MCP server write a number past 2^53 - 1 as the client sent it. It lost its last digits.
 - Go: the Delete of a relation manager's row runs its own `DeleteFunc`, as in Rust. It ran the related resource's delete and said nothing.
 - Go: a wizard step's `AfterValidation` in a bulk action's modal reads the fields of its step. It read none.
 - Go: an action that answers with a download takes the files that its modal uploads. It refused each one as invalid.
-- A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
 - Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
-- In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
-- A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.
-- Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
 - In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
+- Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.
+- Go: a resource with `WithoutViewPage` serves its records' own pages, their relation pages and the resources nested under them to whom the policy's `View` allows. Each answered a `404`. Its list and edit page show the private images and files of those records too.
+- In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
+- In Go, an entry's `VisibleFunc` on the View page reads the relationships that the infolist shows, as in Rust. It ran before they loaded.
+- In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
+- Go: a relationship select, a filter and a discussion read a key of a type that reads text, such as a `uuid.UUID`, as that text. They read it as JSON, which refused it.
+- `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
+- In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
+- Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
 - In Rust, on a resource `without_version_check`, an AI client and a script run an action that requires versions without one. They were asked for a version that no read of such a record gives.
 - In Rust, the breadcrumb of a record whose resource has no View page is no link, as in Go. It led to a `404`.
 - In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
-- The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
-- Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.
 - Rust: a `TextColumn::loaded` column shows nothing in a select's table, a relation manager and a table widget, as documented. It showed a placeholder that never ended.
-- On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.
-- Go: a resource with `WithoutViewPage` serves its records' own pages, their relation pages and the resources nested under them to whom the policy's `View` allows. Each answered a `404`. Its list and edit page show the private images and files of those records too.
-- An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
-- A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
-- A generated crate's `semver` job has the base commit that it compares a pull request with.
-- The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
-- In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
-- In Go, an entry's `VisibleFunc` on the View page reads the relationships that the infolist shows, as in Rust. It ran before they loaded.
-- The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
-- In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 - Rust: a row of an import that creates a record writes the columns of its file and those that the import fills, as Go does. It also wrote the default of a disabled or read-only field whose column the file left out.
 - Rust: an action that `Panel::resources_with` adds to a resource dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan`, as in Go, so the activity log and the open lists learn of its run.
+- A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
+- The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
+- The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
+- On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.
+- An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
+- The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
+- A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.
+- A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
+- A generated crate's `semver` job has the base commit that it compares a pull request with.
+- The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 
 ## [0.4.1] - 2026-12-17
 
