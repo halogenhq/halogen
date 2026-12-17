@@ -138,6 +138,45 @@ async fn an_approved_save_runs_once_as_the_user_via_the_assistant(app: Applicati
 }
 
 #[laravel::test]
+async fn a_proposal_shows_an_action_s_input(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Pinning in practice").await?;
+    let read = version(&app, &editor, &post).await;
+    let _provider = app.fake_assistant().script([
+        Reply::call(
+            "run-action",
+            json!({
+                "resource": "posts",
+                "action": "publish",
+                "keys": [post.id],
+                "version": read,
+                "input": { "published_at": "2027-01-05T02:00:00Z" },
+            }),
+        ),
+        Reply::text("It waits for you."),
+    ]);
+    let asked = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Publish the pinning post on Tuesday morning")
+        .await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+
+    // The card shows when the post goes out, under the modal's own label, before anyone approves it.
+    let proposal = &proposals(&asked)[0];
+    let input: Vec<(&str, &str, &serde_json::Value)> = proposal
+        .input
+        .iter()
+        .map(|input| (input.field.as_str(), input.label.as_str(), &input.value))
+        .collect();
+    assert_eq!(input, [("published_at", "Publish at", &json!("2027-01-05T02:00:00Z"))]);
+    assert!(!Post::find_or_fail(post.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_approved_save_of_a_post_changed_since_writes_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
