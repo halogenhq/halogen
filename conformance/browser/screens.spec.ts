@@ -15,7 +15,8 @@ const PHONE = { width: 390, height: 800 };
 const QUESTION = 'How did publishing go this quarter?';
 const TITLE = 'Publishing this quarter';
 
-const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
+// The first cell with text, past a list's selection checkbox, which a screen's table has none of.
+const titlesOf = (table: Locator) => records(table).getByRole('cell').filter({ hasText: /\S/ }).first().allInnerTexts();
 
 test.describe.serial('a screen for the team', () => {
     test('the admin saves the answer as a screen, shares it and pins it', async ({ page }) => {
