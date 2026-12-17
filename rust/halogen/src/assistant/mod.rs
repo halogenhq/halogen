@@ -334,22 +334,18 @@ impl<U: Send + Sync + 'static> Assistant<U> {
 
     /// Whether the panel can answer: a provider set in code, or one that the environment names.
     pub(crate) async fn has_provider(&self) -> bool {
-        Answering::provider().await.is_some() || self.provider_problem().is_none()
+        Answering::provider().await.is_some()
+            || self.provider.is_some()
+            || matches!(laravel::config().section::<Settings>().provider(), Ok(Some(_)))
     }
 
-    /// Why the assistant has no provider, which `halogen:doctor` reports.
+    /// Why the provider that the environment names can't answer, which `halogen:doctor` reports. An unset
+    /// `AI_PROVIDER` is none: it keeps the assistant off on purpose.
     pub(crate) fn provider_problem(&self) -> Option<String> {
         if self.provider.is_some() {
             return None;
         }
-        match laravel::config().section::<Settings>().provider() {
-            Ok(Some(_)) => None,
-            Ok(None) => Some(
-                "AI_PROVIDER is unset, so the assistant is off: name a provider in .env, such as                  `AI_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`"
-                    .to_owned(),
-            ),
-            Err(problem) => Some(problem),
-        }
+        laravel::config().section::<Settings>().provider().err()
     }
 
     // What the pages tell a user who may open the assistant, whose conversations answer under `path`, the panel's or its

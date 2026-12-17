@@ -27,7 +27,7 @@ Register the store with `Conversations`, then the assistant. `Register` returns 
 - `Suggestions` are the questions that it offers to start with, six at most.
 - `Instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 
-The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and `halogen:doctor` says why a panel has none. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
+The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and a provider that it names without its key or model stops the boot. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
 
 ## Choose who opens it
 
@@ -57,7 +57,7 @@ A write's activity log entry reads “via the assistant”, with the conversatio
 
 ## Share what the page shows
 
-The model reads only what the user shares. The composer's chips offer the record on the page, the list as it is filtered, the records selected in it, or the form with its unsaved values, and each starts off. The assistant reads a shared record again as the user, so it never shows the model what they can't open. A shared list or selection gives the model its resource and query, which `list-records` reads under the same gates.
+The model reads only what the user shares. The composer's chips offer the record on the page, the list as it is filtered, the records selected in it, or the form with its unsaved values, and each starts off. The assistant reads a shared item again as the user, so it never shows the model what they can't open, and a selection shares 20 records at most.
 
 A shared form gives the model the values of the fields that the form's write takes from the user, without a password or a file, and offers `suggest-edits`. Its values wait beside the form's fields, each checked as the form's input, until the user accepts or dismisses them. Nothing is saved until the user saves the form.
 

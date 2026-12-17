@@ -1,10 +1,10 @@
+// Package tests holds the tests of the Go edition's page "Test the assistant"
+// (docs/go/testing/assistant.md).
 package tests
 
 //#region testing/assistant/answer
 import (
 	"testing"
-
-	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
@@ -16,7 +16,7 @@ import (
 )
 
 func TestTheAssistantAnswersFromTheOrders(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAssistant))
+	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	client.Create(factories.Order, func(o *models.Order) {
 		o.Number = "87201"
