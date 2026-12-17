@@ -764,7 +764,9 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		}
 		return toolReply{proposal: asks}, nil
 	}
-	if err := run(); err != nil {
+	if err := run(); errors.Is(err, errStale) {
+		return toolReply{}, newToolError("stale", "Someone saved the record after the version that you sent, so nothing was deleted. Read it again, then delete it with its current version if it should still go.")
+	} else if err != nil {
 		return toolReply{}, err
 	}
 
