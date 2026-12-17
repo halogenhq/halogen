@@ -667,6 +667,7 @@ impl<U: PanelUser> Assisted<U> {
             grant: &Calls::<U>::every_scope(),
             actions: &[],
             shared: context,
+            calls_url: None,
         };
         let mut labels = Vec::new();
         for shared in context {
