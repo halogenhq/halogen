@@ -8652,7 +8652,8 @@ export type TernaryFilter = FilterBase & {
 export type TrashedFilter = FilterBase & {};
 /**
  * A filter of the records whose column holds the chosen option, or one of the chosen options, or
- * that relate the chosen record, `filter[name]=value` or `filter[name][]=value`.
+ * that relate the chosen record, or that the server's query keeps for them, `filter[name]=value` or
+ * `filter[name][]=value`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectFilter".
@@ -8695,6 +8696,12 @@ export type SelectFilter = FilterBase & {
      * The belongs-to relationship whose related record the filter chooses.
      */
     relationship?: FilterRelationship;
+    /**
+     * Whether the server finds the options as the user types, from the filter-options endpoint's
+     * `?search=`, and labels the chosen ones from its `?values[]=`, rather than the filter holding
+     * them.
+     */
+    searchResults?: boolean;
     /**
      * Whether the user types to narrow the options.
      */

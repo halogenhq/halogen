@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 	"time"
@@ -133,6 +134,20 @@ func filters(t testing.TB) []conformance.Parts {
 						EmptyOption().
 						EmptyOptionLabel("Nobody"),
 					table.NewTernaryFilter(&p.Featured).Default(true),
+				).
+				FiltersLayout(schema.FiltersLayoutDropdown)
+		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			rust := func(context.Context, string) ([]schema.SelectOption, error) {
+				return []schema.SelectOption{form.Option("rust", "Rust")}, nil
+			}
+			return table.New(table.NewTextColumn(&p.Title)).
+				Filters(
+					table.NewQuerySelectFilter("topics").
+						Placeholder("Any topic").
+						Multiple().
+						SearchResultsFunc(rust).
+						OptionLabelsFunc(func(ctx context.Context, _ []string) ([]schema.SelectOption, error) { return rust(ctx, "") }),
 				).
 				FiltersLayout(schema.FiltersLayoutDropdown)
 		}))},

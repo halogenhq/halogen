@@ -2181,6 +2181,17 @@ fn filters() -> Vec<Built> {
                 .filters_layout(FiltersLayout::Dropdown)
                 .to_schema(),
         ),
+        Built::table(
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((SelectFilter::query("topics")
+                    .placeholder("Any topic")
+                    .multiple()
+                    .search_results_with(|_: String| async { Ok([("rust", "Rust")]) })
+                    .option_labels_with(|_: Vec<String>| async { Ok([("rust", "Rust")]) }),))
+                .filters_layout(FiltersLayout::Dropdown)
+                .to_schema(),
+        ),
     ]
 }
 

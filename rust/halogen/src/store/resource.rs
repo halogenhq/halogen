@@ -1342,6 +1342,15 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(self.parts().form().dependent_options(field, parent))
     }
 
+    fn filter_search_results<'a>(
+        &'a self,
+        filter: &'a str,
+        search: &'a str,
+        values: Vec<String>,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        Box::pin(self.parts().table().filter_search_results(filter, search, values))
+    }
+
     /// A store's records are no model's related records, so they are no relationship's options.
     fn record_options<'a>(
         &'a self,

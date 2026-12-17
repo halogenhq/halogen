@@ -126,6 +126,7 @@ impl TableSpec {
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
         problems.extend(self.closure_problems(owner));
+        problems.extend(self.filters.iter().flat_map(|filter| filter.problems(owner)));
         problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));
