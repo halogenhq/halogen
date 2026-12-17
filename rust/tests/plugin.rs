@@ -114,6 +114,8 @@ async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Applicati
     app.halogen()
         .call_page_action::<HealthPage<FixtureUser>, RunHealthChecks>(())
         .acting_as(&ada)
+        .from("/admin/health")
+        .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Warning, "1 check needs attention.");
