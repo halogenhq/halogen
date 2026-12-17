@@ -1,5 +1,6 @@
 // Package contract checks JSON against the definitions of the wire's contract
-// that go/schema embeds, offline, for the test kit.
+// that go/schema embeds, offline: for the test kit, and for the screens that
+// the assistant composes.
 package contract
 
 import (
@@ -24,6 +25,8 @@ const (
 	DefinitionFormActionResult = "schema.schema.json#/$defs/FormActionResult"
 	DefinitionActionModal      = "schema.schema.json#/$defs/ActionModal"
 	DefinitionSelectTable      = "schema.schema.json#/$defs/SelectTable"
+	DefinitionScreen           = "screens.schema.json#/$defs/Screen"
+	DefinitionScreenPart       = "screens.schema.json#/$defs/ScreenPart"
 )
 
 // Each definition compiles once, offline, against the files that go/schema embeds.
@@ -111,6 +114,32 @@ func Validate(definition string, value []byte) error {
 	return contract.validate(definition, value, func(c *jsonschema.Compiler) (*jsonschema.Schema, error) {
 		return c.Compile(schema.ContractBase + definition)
 	})
+}
+
+// Check returns where value, JSON, isn't what the contract's definition
+// describes, as the validator's errors, which name each place and keyword:
+// nil when it is.
+func Check(definition string, value []byte) (*jsonschema.ValidationError, error) {
+	contract, err := loadContract()
+	if err != nil {
+		return nil, err
+	}
+	compiled, err := contract.schema(definition, func(c *jsonschema.Compiler) (*jsonschema.Schema, error) {
+		return c.Compile(schema.ContractBase + definition)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("the contract's %s doesn't compile: %w", definition, err)
+	}
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(value))
+	if err != nil {
+		return nil, fmt.Errorf("the value isn't JSON: %w", err)
+	}
+	var invalid *jsonschema.ValidationError
+	if err := compiled.definition.Validate(instance); !errors.As(err, &invalid) {
+		return nil, err
+	}
+
+	return invalid, nil
 }
 
 // PageDefinition returns the definition of the props of the Inertia page whose component this is:
