@@ -217,6 +217,7 @@ impl halogen::ResourceHooks for CommentResource {
             .delete()
             .bulk_action::<ApproveSelected>()
             .bulk_action::<MarkSelectedAsSpam>()
+            .bulk_action::<DeleteBulkAction>()
             .without_fields([Comment::author_email])
     }
 

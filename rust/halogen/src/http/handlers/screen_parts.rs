@@ -1,4 +1,5 @@
 use laravel::prelude::*;
+use laravel::session::Session;
 
 use super::screens::admitted;
 use crate::ai::tools::Toolbox;
@@ -12,12 +13,13 @@ use crate::{Panel, PanelId, PanelUser};
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     Params(Segments((id, part))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<ScreenPartData>> {
     // A route's parameters are text, so the part's index is read here.
     let part: usize = part.parse().map_err(|_| laravel::abort(404))?;
-    let store = admitted(&panel, &user).await?;
+    let store = admitted(&panel, &user, &session).await?;
     let stored = store
         .screen(&user, &place(&panel), &id)
         .await?

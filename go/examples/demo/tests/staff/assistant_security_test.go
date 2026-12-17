@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -294,4 +295,30 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 			e.Path == "/admin/assistant/conversations/"+conversation &&
 			e.Origin.Kind == schema.ActivityOriginKindAssistant && e.Origin.Conversation == conversation
 	})
+}
+
+func TestAMessageSentInsteadOfAnAnswerDeclinesTheProposal(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	read := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Tool("get-record", map[string]any{"resource": "comments", "key": comment}).AssertOK()
+	version := read.Structured[struct {
+		Version jsontext.Value `json:"version"`
+	}]().Version
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("update-record", map[string]any{"resource": "comments", "key": comment, "version": version, "values": map[string]any{"author_name": "Renamed"}}),
+		halogentest.TextReply("Never mind, then."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Rename the comment's author").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	staff.Send("Actually, leave it").AssertStatus(schema.MessageStatusCompleted)
+
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, "sent a message instead of approving")
+	})
+	staff.Approve(asked).AssertHTTPStatus(http.StatusConflict)
+	if name, err := db.Table("comments").WhereEq("id", comment).Value[string](ctx, "author_name"); err != nil || name == "Renamed" {
+		t.Errorf("the declined proposal renamed the author %q: %v", name, err)
+	}
 }
