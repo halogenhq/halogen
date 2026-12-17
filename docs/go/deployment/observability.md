@@ -48,6 +48,7 @@ The following events belong to [halogen](https://pkg.go.dev/halogenhq.dev/haloge
 | `AuthorizationDenied` | An authenticated request returned `403` or a save reported a denial in a toast | Actor, method, path without query | Warn |
 | `ExportDownloaded` | An export was downloaded | Actor, resource, file for a queued export | Info |
 | `ImportStarted` | An import was queued | Actor, resource, row count | Info |
+| `ImportEnded` | An import finished, failed or was cancelled | Actor, resource, rows written and refused | Info, or Warn for a failure |
 
 The account events belong to the [accounts package](https://pkg.go.dev/halogenhq.dev/halogen/accounts), and the panel logs each at Info as `Panel account event`, with the event's type, such as `accounts.PasswordConfirmationFailed`, under `event`. Match that name to tell a refused confirmation from a successful one.
 

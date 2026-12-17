@@ -441,7 +441,7 @@ func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	pg = pg.reading()
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorizeViewPage(r, record) }); err != nil {
 		return web.Fail(err)
 	}
 	view, err := pg.recordViewOf(r, record)

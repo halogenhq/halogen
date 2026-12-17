@@ -1,4 +1,12 @@
 {
+    "desks.newsroom": "Newsroom",
+    "desks.events": "Events",
+    "desks.audience": "Audience",
+    "desks.administration": "Administration",
+    "desks.website": "Website",
+    "desks.overview": "Overview",
+    "desks.new_post": "New post",
+    "desks.analytics": "Analytics",
     "dashboard.days": "Days",
     "search.author": "Author",
     "search.category": "Category",
