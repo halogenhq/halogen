@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
+- In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
 - In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
 - The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
@@ -50,7 +51,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
-- In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
 
 ### Security
 
