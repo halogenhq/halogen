@@ -594,7 +594,7 @@ func (x *run) instructions() string {
 func (x *run) toolbox() *toolbox {
 	grant := ai.NewGrant(ai.ScopeRead, ai.ScopeWrite, ai.ScopeDelete, ai.ScopeActions)
 
-	return &toolbox{panel: x.panel, caller: &caller{user: x.panel.users.Current(x.r), grant: grant, credential: "assistant:" + x.conversation}}
+	return &toolbox{panel: x.panel, caller: &caller{user: x.panel.users.Current(x.r), grant: grant, credential: "assistant:" + x.conversation}, asksEveryWrite: true}
 }
 
 // callTools calls each tool: the reads four at a time, and each write as a

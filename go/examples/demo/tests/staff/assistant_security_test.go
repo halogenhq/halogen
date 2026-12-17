@@ -172,3 +172,29 @@ func TestAnUpdateWaitsForTheUserWithItsChangesAndWritesOnceApproved(t *testing.T
 		t.Errorf("the approved update left the author %q", name)
 	}
 }
+
+func TestAnActionThatAsksNothingOnThePanelStillWaitsForTheUser(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	pending := func() int {
+		count, err := db.Table("comments").WhereEq("status", "pending").Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	before := pending()
+	if before == 0 {
+		t.Fatal("the seed has no pending comment")
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve the pending comments").AssertProposed("run-action")
+
+	if after := pending(); after != before {
+		t.Errorf("the action ran before the moderator approved it: %d pending comments, not %d", after, before)
+	}
+}

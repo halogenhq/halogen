@@ -29,6 +29,9 @@ type toolbox struct {
 	caller *caller
 	// The actions of the panel and of its pages that the caller opens.
 	actions []bind.ActionRef
+	// asksEveryWrite asks the user before every action, as the assistant does, where an MCP client asks its own user
+	// before a call and the panel asks only before an action that confirms.
+	asksEveryWrite bool
 }
 
 // approval reports whether the user said yes to a call. A tool asks past the resource's gates, so that a call that they
