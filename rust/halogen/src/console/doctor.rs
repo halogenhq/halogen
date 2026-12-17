@@ -44,8 +44,9 @@ pub struct Inspection {
     pub table: &'static str,
     /// The model's columns.
     pub model_columns: Vec<&'static str>,
-    /// The model's columns that hold the key of a `#[belongs_to]` relation.
-    pub relation_keys: Vec<&'static str>,
+    /// The columns that each `#[belongs_to]` and `#[morph_to]` relation of the model is looked up by
+    /// (see [`relation_keys`]).
+    pub relation_keys: Vec<Vec<&'static str>>,
     /// A nested resource's column that holds its parent record's key, which every query of its list
     /// filters by, so an index serves its sorts after that column.
     pub parent_key: Option<&'static str>,
@@ -90,14 +91,34 @@ pub struct DatabaseIndex {
     pub unique: bool,
 }
 
+/// The columns of each `#[belongs_to]` and `#[morph_to]` relation of `M`: a key, after its type for a
+/// morph, in the order of the model's fields.
+pub fn relation_keys<M: Model>() -> Vec<Vec<&'static str>> {
+    let mut keys: Vec<(&str, Vec<&str>)> = Vec::new();
+    for column in M::META.columns {
+        for relation in column.relations {
+            match keys.iter_mut().find(|(name, _)| name == relation) {
+                Some((_, columns)) => columns.push(column.name),
+                None => keys.push((relation, vec![column.name])),
+            }
+        }
+    }
+    keys.into_iter().map(|(_, columns)| columns).collect()
+}
+
 impl Inspection {
     fn has_column(&self, name: &str) -> bool {
         self.columns.iter().any(|column| column.name == name)
     }
 
-    /// Whether an index starts with `columns`, so that a lookup or a sort by them uses it.
+    /// Whether an index starts with `columns`, in any order, so that a lookup by them uses it.
     fn leads_an_index(&self, columns: &[String]) -> bool {
-        self.indexes.iter().any(|index| index.columns.starts_with(columns))
+        self.indexes.iter().any(|index| {
+            index
+                .columns
+                .get(..columns.len())
+                .is_some_and(|lead| columns.iter().all(|column| lead.contains(column)))
+        })
     }
 
     /// The columns that every query of the list filters by equality: the parent's key and the
@@ -175,7 +196,7 @@ impl Inspection {
         }
         let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
         for key in &self.relation_keys {
-            let key = vec![(*key).to_owned()];
+            let key: Vec<String> = key.iter().map(|column| (*column).to_owned()).collect();
             if !keys.contains(&key) {
                 keys.push(key);
             }
@@ -821,6 +842,8 @@ fn report_findings(console: &mut Console, findings: &[String]) {
 
 #[cfg(test)]
 mod tests {
+    use laravel::model::{MorphTo, MorphType, model, morph};
+
     use super::*;
     use crate::form::{FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
@@ -829,6 +852,27 @@ mod tests {
     use crate::table::{Table, TextColumn};
     use crate::testing::FixtureUser;
     use crate::{AssetModule, Panel};
+
+    #[model]
+    pub struct Article {
+        pub id: i64,
+        pub title: String,
+    }
+
+    #[morph]
+    pub enum Leadable {
+        Article(Article),
+    }
+
+    #[model]
+    pub struct Newsletter {
+        pub id: i64,
+        pub lead_type: Option<MorphType<Leadable>>,
+        pub lead_id: Option<i64>,
+
+        #[morph_to]
+        pub lead: MorphTo<Option<Leadable>>,
+    }
 
     fn inspection() -> Inspection {
         let column = |name: &str, nullable| DatabaseColumn {
@@ -842,7 +886,7 @@ mod tests {
         Inspection {
             table: "posts",
             model_columns: vec!["id", "user_id", "title", "body"],
-            relation_keys: vec!["user_id"],
+            relation_keys: vec![vec!["user_id"]],
             parent_key: None,
             tenant_key: None,
             columns: vec![
@@ -889,6 +933,29 @@ mod tests {
             findings(&posts, Vec::new(), Table::new()),
             [
                 "`posts.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
+            ]
+        );
+    }
+
+    #[test]
+    fn a_morph_is_looked_up_by_its_type_and_its_key() {
+        assert_eq!(relation_keys::<Newsletter>(), [vec!["lead_type", "lead_id"]]);
+        let mut posts = inspection();
+        posts.relation_keys.push(vec!["lead_type", "lead_id"]);
+        let index = |columns: [&str; 2]| DatabaseIndex {
+            columns: columns.map(str::to_owned).to_vec(),
+            unique: false,
+        };
+        for indexed in [["lead_type", "lead_id"], ["lead_id", "lead_type"]] {
+            posts.indexes.push(index(indexed));
+            assert_eq!(findings(&posts, Vec::new(), Table::new()), Vec::<String>::new());
+            posts.indexes.pop();
+        }
+        posts.indexes.push(index(["lead_id", "title"]));
+        assert_eq!(
+            findings(&posts, Vec::new(), Table::new()),
+            [
+                "`posts.lead_type, lead_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up."
             ]
         );
     }
