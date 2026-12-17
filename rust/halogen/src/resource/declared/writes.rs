@@ -14,6 +14,7 @@ use crate::macro_support::{
     SavedRecord, Trace, Update, Writing, changes, export, export_chunk, has_imported_rows_table, import_row,
     imported_lines, plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
 };
+use crate::resource::engine::writes::{preview_store, preview_update};
 use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
 
@@ -73,6 +74,20 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, Update> {
         let writer = Box::new(Writing::new(user, related));
         update(self.engine(Some(user)), writer, key, write)
+    }
+
+    fn preview<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        write: Write,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Vec<FieldChange>> {
+        let writer = Box::new(Writing::new(user, related));
+        match key {
+            Some(key) => preview_update(self.engine(Some(user)), writer, key, write),
+            None => preview_store(self.engine(Some(user)), writer, &self.parts.form, write),
+        }
     }
 
     fn delete_model<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {

@@ -814,6 +814,22 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Update>;
 
+    /// What [`store`](Self::store) would write from `write`, or [`update`](Self::update) when `key`
+    /// names the record, as its event would carry it: it fails where the write would, by the policy,
+    /// the form's lock, the rules and the version, and writes nothing. It runs the model's write in a
+    /// transaction that it rolls back, with the resource's `mutate_before_*` hook alone of its hooks.
+    /// A resource whose writes no transaction holds previews nothing, a `404`.
+    fn preview<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        write: Write,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Vec<FieldChange>> {
+        let _ = (user, key, write, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
     /// records: through its `delete_record`, the model, or into the trash when it
     /// [soft-deletes](super::SoftDeletes) them, as a relation manager of the model deletes its rows.

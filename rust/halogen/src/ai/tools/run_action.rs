@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links};
 use crate::action::version_text;
 use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::precognition;
@@ -143,12 +143,20 @@ async fn resource_action<U: PanelUser>(
     }
     let keys = exposed.keys(&action, &run).await?;
     require_versions(&action, &run, &keys)?;
-    if action.needs_confirmation() && !approval.is_given().await? {
+    if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         exposed.check_action(&action, &run, &keys, input).await?;
         let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
         return Ok(Reply::Proposal(Proposal {
             message: message(toolbox.panel, &*resource, &action, &keys, &titles),
             deep_link: links::of_run(toolbox.panel, &*resource, &action, &run, &keys),
+            writes: Writes {
+                label: action.label.clone(),
+                resource: Some(slug),
+                keys,
+                titles,
+                changes: Vec::new(),
+                is_destructive: action.needs_confirmation(),
+            },
         }));
     }
     let title = match &run {
@@ -202,11 +210,16 @@ async fn panel_action<U: PanelUser>(
         )
         .into());
     }
-    if action.needs_confirmation() && !approval.is_given().await? {
+    if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         precognition::check(open.run(panel, user, &name, arguments.input.clone())).await?;
         return Ok(Reply::Proposal(Proposal {
             message: panel.trans("ai.proposals.run", &[("action", &action.label)]),
             deep_link: links::of_page(panel, &open, &name),
+            writes: Writes {
+                label: action.label.clone(),
+                is_destructive: action.needs_confirmation(),
+                ..Writes::default()
+            },
         }));
     }
     let result = open.run(panel, user, &name, arguments.input).await?;

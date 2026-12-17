@@ -22,6 +22,7 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
+use crate::events::FieldChange;
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
@@ -996,6 +997,29 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 })
             }
         }
+    }
+
+    // What `create` would write, which writes nothing.
+    pub(crate) async fn preview_create(&self, values: Map<String, Value>) -> laravel::Result<Vec<FieldChange>> {
+        let schema = self.schema().await?;
+        let values = self.input(values, &schema.create)?;
+        let related = self.panel.related_resources(self.resource);
+        let write = Write::new(WriteKind::Program, values, None);
+        self.writes()?.preview(self.user, None, write, &related).await
+    }
+
+    // What `update` would write, which writes nothing. A version that a save overtook is a `409`.
+    pub(crate) async fn preview_update(
+        &self,
+        key: &str,
+        version: Value,
+        values: Map<String, Value>,
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let schema = self.schema().await?;
+        let values = self.input(values, &schema.update)?;
+        let related = self.panel.related_resources(self.resource);
+        let write = Write::new(WriteKind::Program, values, Some(version));
+        self.writes()?.preview(self.user, Some(key), write, &related).await
     }
 
     // The locked record must still be at `version`, as the client read it.

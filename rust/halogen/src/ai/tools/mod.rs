@@ -23,6 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
+use crate::events::FieldChange;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
 use crate::tenancy::{Identified, TenantOwnership};
@@ -237,6 +238,12 @@ pub(crate) struct Toolbox<'a, U> {
 /// refuse doesn't use it up.
 pub(crate) trait Approval: Send + Sync {
     fn is_given(&self) -> Pin<Box<dyn Future<Output = Result<bool, Refusal>> + Send + '_>>;
+
+    // Whether every write waits for the user, as the assistant's do, where an MCP client asks before what can't be
+    // undone alone.
+    fn asks_every_write(&self) -> bool {
+        false
+    }
 }
 
 /// What a tool gives its caller.
@@ -262,6 +269,20 @@ impl From<Answer> for Reply {
 pub(crate) struct Proposal {
     pub(crate) message: String,
     pub(crate) deep_link: Option<String>,
+    /// What the call writes, which the assistant's card shows and its approval runs again.
+    pub(crate) writes: Writes,
+}
+
+/// What a proposal writes: the records, by their route keys in their resource, and the changes that a save's
+/// preview gives.
+#[derive(Default)]
+pub(crate) struct Writes {
+    pub(crate) label: String,
+    pub(crate) resource: Option<String>,
+    pub(crate) keys: Vec<String>,
+    pub(crate) titles: Vec<String>,
+    pub(crate) changes: Vec<FieldChange>,
+    pub(crate) is_destructive: bool,
 }
 
 impl<U: PanelUser> Toolbox<'_, U> {
@@ -276,8 +297,8 @@ impl<U: PanelUser> Toolbox<'_, U> {
             Tool::ListRecords => list::call(self, read(arguments)?).await?.into(),
             Tool::GetRecord => get::call(self, read(arguments)?).await?.into(),
             Tool::SearchRecords => search::call(self, read(arguments)?).await?.into(),
-            Tool::CreateRecord => create::call(self, read(arguments)?).await?.into(),
-            Tool::UpdateRecord => update::call(self, read(arguments)?).await?.into(),
+            Tool::CreateRecord => create::call(self, read(arguments)?, approval).await?,
+            Tool::UpdateRecord => update::call(self, read(arguments)?, approval).await?,
             Tool::DeleteRecord => delete::call(self, read(arguments)?, approval).await?,
             Tool::RunAction => run_action::call(self, read(arguments)?, approval).await?,
         })
