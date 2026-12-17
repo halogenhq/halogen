@@ -190,9 +190,7 @@ impl<U: BackupUser> halogen::StoreHooks for BackupResource<U> {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add::<DownloadBackup>()
-            .add_with::<DeleteAction>(|delete| delete.visible_with(|backup: &Backup| !backup.is_newest))
+        actions.add::<DownloadBackup>().add::<DeleteAction>()
     }
 
     // Each deletion reads the disks, and a selection could take all but one archive at a press.

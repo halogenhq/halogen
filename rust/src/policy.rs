@@ -1,6 +1,8 @@
 use halogen::PanelUser;
 use laravel::auth::Access;
 
+use crate::Backup;
+
 /// What the plugin asks of the application's user, as `impl BackupUser for User`. A backup holds the
 /// data of every tenant, so answer for the application's own staff, never for a tenant's
 /// administrators.
@@ -39,8 +41,11 @@ impl BackupPolicy {
         false
     }
 
-    /// Deletes a backup.
-    pub fn delete<U: BackupUser, R>(user: &U, _record: &R) -> Access {
+    /// Deletes a backup, but for the last one of its destination.
+    pub fn delete<U: BackupUser>(user: &U, backup: &Backup) -> Access {
+        if backup.is_newest {
+            return Access::deny("It is the last backup of its destination.");
+        }
         Self::manage(user)
     }
 
