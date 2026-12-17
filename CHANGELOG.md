@@ -93,7 +93,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
-- Go: an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
 
 ### Fixed
 
