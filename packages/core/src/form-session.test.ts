@@ -668,6 +668,24 @@ describe("a session's validation", () => {
         expect(precognition.created).toHaveLength(1);
     });
 
+    it('validates a translatable field in the locale that the user types in alone', () => {
+        const { session } = open({
+            components: [{ component: 'TextInput', name: 'title', label: 'Title', translatable: true }] as Component[],
+            endpoint: { method: 'post', url: '/admin/meetups' },
+            locales: {
+                available: [
+                    { code: 'en', label: 'English' },
+                    { code: 'vi', label: 'Vietnamese' },
+                ],
+                active: 'en',
+            },
+        });
+        session.setLocale('vi');
+        session.setValue('title', 'Gặp mặt');
+        session.validateField('title');
+        expect(precognition.created[0].validate).toHaveBeenCalledWith('title.vi', 'Gặp mặt', expect.any(Object));
+    });
+
     it('finds every step valid in a form that saves nowhere', () => {
         const { session } = open({ components: capacity });
         const onValid = vi.fn();
