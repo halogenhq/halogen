@@ -950,7 +950,7 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
         .map(|field| (field.name().to_owned(), field))
         .chain(item_form_fields(form.fields()));
     for (path, field) in fields {
-        if field.relationship().is_some() {
+        if field.relationship().is_some() || field.morph().is_some() {
             problems.push(format!(
                 "{manager}'s `join_row_form` has `{path}` as a relationship select, whose records no resource \
                  of the join row scopes: give it `options`"

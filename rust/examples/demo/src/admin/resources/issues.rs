@@ -2,8 +2,9 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::api::ApiAccess;
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, FormState, Operation, Radio, RichEditor,
-    RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons, Wizard, field,
+    Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, FormState, MorphToSelect,
+    MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons,
+    Wizard, field,
 };
 use halogen::mcp::McpAccess;
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
@@ -15,12 +16,19 @@ use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::http::handlers::posts;
 use crate::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Publication, SponsorBlock, StoryBlock,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Meetup, Post, Publication, SponsorBlock, StoryBlock,
     SubscriberTag, User,
 };
 
 /// The time zone that the newsletter goes out in.
 const SEND_ZONE: &str = "Asia/Ho_Chi_Minh";
+
+/// When `meetup` starts, in the newsletter's time zone.
+pub(in crate::admin) fn meetup_time(meetup: &Meetup) -> Option<String> {
+    let zone = TimeZone::get(SEND_ZONE).ok()?;
+    let starts = meetup.starts_at.to_zoned_datetime(zone);
+    Some(starts.strftime("%A %-d %B %Y, %H:%M").to_string())
+}
 
 /// 08:00 on the Monday after today, in the newsletter's time zone.
 fn next_monday_morning() -> Option<Timestamp> {
@@ -96,6 +104,17 @@ impl halogen::ResourceHooks for IssueResource {
                         TextInput::new(Issue::preheader)
                             .max_length(150)
                             .helper_text("The line that email clients show after the subject."),
+                        // The week opens with an article, or with the meetup that comes up.
+                        MorphToSelect::new(
+                            Issue::lead_type,
+                            Issue::lead_id,
+                            (
+                                MorphToSelectType::new(Post::title),
+                                MorphToSelectType::new(Meetup::title)
+                                    .query_with(|meetups, _: &User| meetups.filter(Meetup::cancelled_at.is_null()))
+                                    .option_description_with(meetup_time),
+                            ),
+                        ),
                         // The note greets each reader by name, which the send fills in. Email clients
                         // mangle tables, so its toolbar has none.
                         RichEditor::new(Issue::intro)

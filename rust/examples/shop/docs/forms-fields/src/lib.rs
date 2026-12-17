@@ -14,6 +14,7 @@ pub mod color_picker;
 pub mod date_range_picker;
 pub mod date_time_picker;
 pub mod hidden;
+pub mod morph_to_select;
 pub mod one_time_code_input;
 pub mod radio;
 pub mod relationship_select;

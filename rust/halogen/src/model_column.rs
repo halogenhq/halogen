@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::{Json, col};
 use laravel::hash::PasswordHash;
-use laravel::model::{Column, CreateBuilder, Model, Relation};
+use laravel::model::{Column, CreateBuilder, Model, Morph, MorphType, Relation};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{DatabaseRules, Exists, Rule, Unique};
@@ -548,6 +548,26 @@ impl<T: DateTime> DateTime for Option<T> {
     const NULLABLE: bool = true;
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
     const WITHOUT_TIMEZONE: bool = T::WITHOUT_TIMEZONE;
+}
+
+/// The type column of a `#[morph_to]` relation, which [`MorphToSelect`](crate::form::MorphToSelect)
+/// writes: laravel-rust's `MorphType` of the relation's `#[morph]` enum, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a `{Self}` column doesn't hold the type of a polymorphic relation",
+    label = "expected the type column of a `#[morph_to]` relation",
+    note = "`MorphToSelect` takes the relation's two columns, a `MorphType<Commentable>` and its key, as `MorphToSelect::new(Comment::commentable_type, Comment::commentable_id, ..)` does"
+)]
+pub trait MorphColumn {
+    /// The `#[morph]` enum, which lists the models that the relation may hold.
+    type Morph: Morph;
+}
+
+impl<E: Morph> MorphColumn for MorphType<E> {
+    type Morph = E;
+}
+
+impl<T: MorphColumn> MorphColumn for Option<T> {
+    type Morph = T::Morph;
 }
 
 /// A column type that `TimePicker` can edit: a time of day, without a date or a time zone.

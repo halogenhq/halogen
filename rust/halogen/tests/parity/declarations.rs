@@ -20,9 +20,9 @@ use halogen::form::FormState;
 use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
     DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language,
-    MarkdownEditor, MarkdownEditorTool, OneTimeCodeInput, Operation, Radio, Repeater, RichEditor, RichEditorNode,
-    RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker,
-    Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
+    MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio, Repeater,
+    RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text,
+    TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
@@ -2812,6 +2812,78 @@ fn select_search_results() -> Vec<Built> {
     )]
 }
 
+mod morphs {
+    use laravel::model::{MorphTo, MorphType, model, morph};
+
+    #[model]
+    pub struct Article {
+        pub id: i64,
+        pub title: String,
+    }
+
+    #[model]
+    pub struct Meetup {
+        pub id: i64,
+        pub title: String,
+    }
+
+    #[morph]
+    pub enum Leadable {
+        Article(Article),
+        Meetup(Meetup),
+    }
+
+    #[model]
+    pub struct Newsletter {
+        pub id: i64,
+        pub lead_type: Option<MorphType<Leadable>>,
+        pub lead_id: Option<i64>,
+
+        #[morph_to]
+        pub lead: MorphTo<Option<Leadable>>,
+    }
+
+    #[model]
+    pub struct Banner {
+        pub id: i64,
+        pub target_type: MorphType<Leadable>,
+        pub target_id: i64,
+
+        #[morph_to]
+        pub target: MorphTo<Leadable>,
+    }
+}
+
+fn morph_to_select() -> Vec<Built> {
+    use morphs::{Article, Banner, Meetup, Newsletter};
+
+    vec![
+        Built::form(
+            Form::<Newsletter>::new()
+                .components((MorphToSelect::new(
+                    Newsletter::lead_type,
+                    Newsletter::lead_id,
+                    (
+                        MorphToSelectType::new(Article::title),
+                        MorphToSelectType::new(Meetup::title).label("Event"),
+                    ),
+                ),))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Banner>::new()
+                .components((MorphToSelect::new(
+                    Banner::target_type,
+                    Banner::target_id,
+                    (MorphToSelectType::new(Article::title),),
+                )
+                .label("Opens")
+                .placeholder("Search the archive"),))
+                .to_schema(),
+        ),
+    ]
+}
+
 fn tree_select() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3116,6 +3188,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("relation-manager-actions", relation_manager_actions),
         ("select-choices", select_choices),
         ("select-search-results", select_search_results),
+        ("morph-to-select", morph_to_select),
         ("tree-select", tree_select),
         ("chart-widgets", chart_widgets),
         ("dashboards", dashboards),

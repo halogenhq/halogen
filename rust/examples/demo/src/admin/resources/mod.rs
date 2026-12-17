@@ -14,6 +14,7 @@ pub use agenda_items::AgendaItemResource;
 pub use categories::CategoryResource;
 pub use comments::CommentResource;
 pub use issues::IssueResource;
+pub(super) use issues::meetup_time;
 pub use media::MediaResource;
 pub use meetups::MeetupResource;
 pub use posts::{PostResource, Shelf};

@@ -69,14 +69,19 @@ pub(crate) async fn form_options<U: PanelUser>(
         return Err(laravel::abort(403));
     }
     let (found, locked) = located(form.fields(), access, field).ok_or_else(|| laravel::abort(404))?;
-    if found.relationship().is_none() && found.options_from().is_none() && found.search_options().is_none() {
+    if !found.loads_options() {
         return Err(laravel::abort(404));
     }
     // A read-only select shows its choice from the page's option labels and never searches.
     if locked {
         return Err(laravel::abort(403));
     }
-    if let Some(options) = found.relationship() {
+    if let Some(morph) = found.morph()
+        && morph.of(Some(&query.parent)).is_none()
+    {
+        return Ok(FieldOptions::List(Vec::new()));
+    }
+    if let Some(options) = found.record_options_of(&query.parent) {
         let related = options
             .model()
             .and_then(|model| panel.resource_of(model))
@@ -114,7 +119,7 @@ pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
     let mut labels = OptionLabels::default();
     for field in form.fields() {
         let (Some(options), Some(value)) = (
-            field.relationship(),
+            field.record_options_in(values),
             values.get(field.name()).filter(|value| !value.is_null()),
         ) else {
             continue;
@@ -203,7 +208,7 @@ pub(crate) fn related_models(form: &FormSpec) -> Vec<(&'static str, TypeId)> {
     let items = item_form_fields(form.fields());
     form.fields()
         .chain(items.into_iter().map(|(_, field)| field))
-        .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
+        .flat_map(|field| field.related_models())
         .collect()
 }
 

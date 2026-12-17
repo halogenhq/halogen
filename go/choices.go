@@ -30,6 +30,22 @@ func chosenIn(ctx context.Context, field bind.Input) (validation.Rule, error) {
 	}
 }
 
+// offers reports whether the key of a polymorphic relationship is of a
+// record that its type offers the user on ctx, in the scope of the type's
+// resource, which the user may list.
+func (p *panel) offers(ctx context.Context, of bind.MorphType, key string) (bool, error) {
+	related, ok := p.resourceOf(of.Related)
+	if !ok {
+		return false, nil
+	}
+	keys, err := of.Records.Parse([]string{key})
+	if err != nil {
+		return false, nil
+	}
+
+	return reaches(ctx, related, of.Records.Holds, keys)
+}
+
 type heldItemsKey struct{}
 
 // An item keeps the choice that an item of the record being edited holds, as the record's own fields keep theirs.

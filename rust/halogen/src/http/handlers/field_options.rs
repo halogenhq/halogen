@@ -52,10 +52,32 @@ pub(crate) async fn options<U: PanelUser>(
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
+    let morph = resource
+        .schema()
+        .form_fields()
+        .into_iter()
+        .filter(|candidate| candidate.name() == field)
+        .find_map(Field::morph);
+    if let Some(morph) = morph {
+        if access.is_read_only(field) {
+            return Err(laravel::abort(403));
+        }
+        let Some(options) = morph.of(Some(&query.parent)) else {
+            return Ok(Json(FieldOptions::List(Vec::new())));
+        };
+        let related = options.model().and_then(|model| panel.resource_of(model));
+        let Some(related) = related else {
+            return Err(laravel::abort(403));
+        };
+        if !related.authorization().can_view_any(Some(user)).await? {
+            return Err(laravel::abort(403));
+        }
+        return offered(&**related, options).await;
+    }
     let item = if field.contains('.') {
         let fields = resource.schema().form_fields();
         let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
-        if item.relationship().is_none() && item.options_from().is_none() && item.search_options().is_none() {
+        if !item.loads_options() {
             return Err(laravel::abort(404));
         }
         if locked {

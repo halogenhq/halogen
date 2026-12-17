@@ -428,6 +428,34 @@ type relatedResource struct {
 	ownerKey string
 }
 
+// addMorphs adds the polymorphic relationships of the resource's form to relations, each with the resource of the type
+// that the record holds.
+func (s *mcpServer) addMorphs(r *web.Request, e exposed, record any, relations map[string]relatedResource) error {
+	access, err := e.resource.hidingAccess(r)
+	if err != nil {
+		return err
+	}
+	for _, input := range e.resource.inputs {
+		column := input.Field.Column
+		if input.Morph == nil || e.exposure().KeptOut.Holds(column) || access.IsHidden(column) {
+			continue
+		}
+		kind, err := columnValue(record, input.Morph.Kind.Column)
+		if err != nil {
+			return err
+		}
+		chosen := input.OfMorph(keyText(reflect.ValueOf(kind)))
+		if chosen.Related == nil {
+			continue
+		}
+		if related, ok := s.panel.linkedResourceOf(chosen.Related); ok && slices.Contains(s.reachable(r), related) {
+			relations[column] = relatedResource{related, related.keyColumn}
+		}
+	}
+
+	return nil
+}
+
 // related names the records that the record belongs to, which get-record would let the caller read.
 func (s *mcpServer) related(r *web.Request, e exposed, record any) ([]relatedRecord, error) {
 	related := []relatedRecord{}
@@ -436,6 +464,9 @@ func (s *mcpServer) related(r *web.Request, e exposed, record any) ([]relatedRec
 	}
 	relations, err := s.relations(r, e)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.addMorphs(r, e, record, relations); err != nil {
 		return nil, err
 	}
 	for _, column := range slices.Sorted(maps.Keys(relations)) {

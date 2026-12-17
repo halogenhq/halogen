@@ -20,6 +20,7 @@ func init() {
 		"v1/select.json":                     selectField,
 		"v1/select-choices.json":             selectChoices,
 		"v1/select-search-results.json":      selectSearchResults,
+		"v1/morph-to-select.json":            morphToSelect,
 		"v1/tree-select.json":                treeSelect,
 		"v1/checkbox-list.json":              checkboxList,
 		"v1/radio.json":                      radio,
@@ -119,6 +120,43 @@ func selectField(t testing.TB) []halogentest.Parts {
 					return []schema.SelectOption{form.Option("rust", "Rust")}, nil
 				}, &p.Status),
 			)
+		}))},
+	}
+}
+
+type leadable interface{ leadable() }
+
+func (*article) leadable() {}
+func (*meetup) leadable()  {}
+
+type newsletter struct {
+	ID       int64   `json:"id"`
+	LeadType *string `json:"lead_type"`
+	LeadID   *int64  `json:"lead_id"`
+
+	Lead leadable `json:"lead,omitzero" model:"morph_to"`
+}
+
+type banner struct {
+	ID         int64  `json:"id"`
+	TargetType string `json:"target_type"`
+	TargetID   int64  `json:"target_id"`
+
+	Target leadable `json:"target,omitzero" model:"morph_to"`
+}
+
+func morphToSelect(t testing.TB) []halogentest.Parts {
+	return []halogentest.Parts{
+		{Form: new(formOf(t, func(n *newsletter) *form.Form {
+			return form.New(form.NewMorphToSelect(&n.Lead,
+				form.NewMorphToSelectType[article]("title"),
+				form.NewMorphToSelectType[meetup]("title").Label("Event"),
+			))
+		}))},
+		{Form: new(formOf(t, func(b *banner) *form.Form {
+			return form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[article]("title")).
+				Label("Opens").
+				Placeholder("Search the archive"))
 		}))},
 	}
 }

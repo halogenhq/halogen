@@ -3,6 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::Json;
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
+use laravel::model::{Morph, MorphType};
 use laravel::numeric::Decimal;
 use laravel::str::{Ulid, Uuid};
 use laravel::time::{Timestamp, civil};
@@ -18,11 +19,11 @@ use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
-use super::{Field, FormData, FormSpec, Operation};
+use super::{Field, FormData, FormSpec, Operation, Written};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
-use crate::resource::ErasedRecord;
+use crate::resource::{ErasedRecord, RecordOptions};
 use crate::schema::FormStatePatch;
 use crate::table::option_text;
 
@@ -473,6 +474,24 @@ impl FormValue for Value {
 }
 
 /// `null` clears the column.
+/// The type column of a `#[morph_to]` relation, sent as the morph name of one of the models that the
+/// enum `E` lists.
+impl<E: Morph> FormValue for MorphType<E> {
+    type Input = MorphType<E>;
+
+    fn decode(value: Value) -> Option<MorphType<E>> {
+        deserialize(value)
+    }
+
+    fn encode(input: MorphType<E>) -> Value {
+        Value::String(input.name().to_owned())
+    }
+
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "string" }))
+    }
+}
+
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;
 
@@ -765,6 +784,9 @@ impl FormInput {
     /// one, only a value that one of `record`'s items holds for the select already passes. Its errors
     /// go under the item's path, as `sections.2.data.post_id`.
     ///
+    /// The key of a polymorphic relation is checked with its type, which a [`MorphToSelect`](super::MorphToSelect)
+    /// writes beside it, against the resource of that type's model: a write that changes one of the two checks both.
+    ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
     pub async fn check_relationships<U: Sync + 'static>(
@@ -994,6 +1016,30 @@ fn mutate_dehydrated(
     Ok(())
 }
 
+// Whether `options` offer `user` the record whose key is `key`, as the resource in `related` of their model reads them.
+async fn can_choose<U: Sync + 'static>(
+    related: &[(&str, &dyn Resource<U>)],
+    user: &U,
+    options: &RecordOptions,
+    key: &Value,
+) -> laravel::Result<bool> {
+    let resource = related
+        .iter()
+        .map(|(_, resource)| *resource)
+        .find(|resource| options.model() == Some(resource.identity().model()));
+    let Some(resource) = resource else {
+        return Ok(false);
+    };
+    if !resource.authorization().can_view_any(Some(user)).await? {
+        return Ok(false);
+    }
+    let found = resource
+        .reads()
+        .record_options_for(user, options, std::slice::from_ref(key))
+        .await?;
+    Ok(found.iter().all(Option::is_some))
+}
+
 // The check of `FormInput::check_relationships`, which an action's modal runs on its input too.
 pub(crate) async fn check_relationships<U: Sync + 'static>(
     form: &FormSpec,
@@ -1006,6 +1052,17 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
     let mut errors = InvalidInput::new();
     for field in form.fields() {
         let name = field.name();
+        if let Some(morph) = field.morph() {
+            let allowed = match morph.written(name, values, record) {
+                Written::Kept => true,
+                Written::Chosen(options, key) => can_choose(related, user, options, key).await?,
+                Written::Invalid => false,
+            };
+            if !allowed {
+                add_invalid_choice(&mut errors, form, name);
+            }
+            continue;
+        }
         let (Some(options), Some((_, resource)), Some(value)) = (
             field.relationship(),
             related.iter().find(|(column, _)| *column == name),
@@ -1060,23 +1117,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
         if kept {
             continue;
         }
-        let resource = related
-            .iter()
-            .map(|(_, resource)| *resource)
-            .find(|resource| options.model() == Some(resource.identity().model()));
-        let allowed = match resource {
-            Some(resource) => {
-                resource.authorization().can_view_any(Some(user)).await?
-                    && resource
-                        .reads()
-                        .record_options_for(user, options, std::slice::from_ref(value))
-                        .await?
-                        .iter()
-                        .all(Option::is_some)
-            }
-            None => false,
-        };
-        if !allowed {
+        if !can_choose(related, user, options, value).await? {
             let label = item.field.field_rules().attribute(&item.field.label());
             let key = format!("{}.{name}", item.item);
             errors.add(key, format!("The selected {label} is invalid."));

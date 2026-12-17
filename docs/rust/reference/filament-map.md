@@ -165,6 +165,7 @@ Fields take the model's typed columns, and [Forms](../forms/index.md) covers eac
 | `->createOptionForm([..])`, `->editOptionForm([..])` | `.create_option_form()`, which opens the related resource's form, or `.create_option_form_with(\|form\| ..)` with fields of its own; `.edit_option_form()` edits the selected record in the related resource's form |
 | `Select::make('status')->options(OrderStatus::class)` | `Select::new(Order::status).enum_options()` |
 | A tree select over `parent_id` | `Select::tree(Product::category_id, Category::name, Category::parent_id)` |
+| `MorphToSelect::make('target')->types([Type::make(Product::class)->titleAttribute('name')])` | `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name),))` |
 | `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `new` |
 | `DatePicker`, `DateTimePicker`, `TimePicker` | `DatePicker`, `DateTimePicker`, `TimePicker`, which draw their own calendar unless `.native()` |
 | `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names. `RichEditor` writes HTML, or TipTap JSON on a `Value` column. |

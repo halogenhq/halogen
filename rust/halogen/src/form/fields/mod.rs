@@ -9,6 +9,7 @@ pub(super) mod file_upload;
 pub(super) mod hidden;
 pub(super) mod key_value;
 pub(super) mod markdown_editor;
+pub(super) mod morph_to_select;
 pub(super) mod one_time_code_input;
 pub(super) mod radio;
 pub(crate) mod relation;
