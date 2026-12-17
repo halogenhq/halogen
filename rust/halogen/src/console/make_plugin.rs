@@ -840,8 +840,7 @@ mod tests {
         assert!(readme.contains("cargo add halogen-link-checker"), "{readme}");
         assert!(
             readme.contains(&format!(
-                "| halogen | halogen-link-checker |\n|---|---|\n| {} | 0.1 |",
-                env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0
+                "| halogen | halogen-link-checker |\n|---|---|\n| {HALOGEN_MINOR} | 0.1 |"
             )),
             "{readme}"
         );
