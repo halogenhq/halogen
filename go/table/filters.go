@@ -282,6 +282,8 @@ type SelectFilter struct {
 	filter
 
 	shown        schema.SelectFilter
+	loadOptions  func(ctx context.Context) ([]schema.SelectOption, error)
+	optionsUser  reflect.Type
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
 	narrow       func(ctx context.Context, query rows.Rows) rows.Rows
 	narrowed     reflect.Type
@@ -424,6 +426,27 @@ func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 	return f
 }
 
+// OptionsFunc sets the options that options gives the list's user, in the
+// order the filter shows them, each value one of the column's: what the
+// server reads as each visit of the list asks, such as the distinct values
+// that a plugin's table holds.
+//
+//	table.NewSelectFilter(&m.Collection).OptionsFunc(func(ctx context.Context, user *models.User) ([]schema.SelectOption, error) {
+//		return collections(ctx)
+//	})
+//
+// The list page loads them after the records, as a relationship's filter's
+// related records, so the resource's schema, which every user with the same
+// answer shares, holds none. A value outside them filters the list as any
+// value of the column does, within what the list shows the user. The
+// resource checks U against its own when the panel registers.
+func (f *SelectFilter) OptionsFunc[U any](options func(ctx context.Context, user *U) ([]schema.SelectOption, error)) *SelectFilter {
+	f.optionsUser = reflect.TypeFor[U]()
+	f.loadOptions = func(ctx context.Context) ([]schema.SelectOption, error) { return options(ctx, auth.User[U](ctx)) }
+
+	return f
+}
+
 // Placeholder sets the text of the filter's select while it keeps every
 // record.
 func (f *SelectFilter) Placeholder[T i18n.Words](placeholder T) *SelectFilter {
@@ -506,6 +529,9 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	var name, label, column string
 	var columnType reflect.Type
 	var relation relationshipFilter
+	if f.loadOptions != nil && (f.relationship != nil || len(shown.Options) > 0) {
+		problems = append(problems, errors.New("a select filter's OptionsFunc gives its options, which Options or a relationship gives too: keep one"))
+	}
 	if f.relationship != nil {
 		found, err := f.relationship(probe)
 		if err != nil {
@@ -528,8 +554,8 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		if label == "" {
 			label = field.Label()
 		}
-		if len(shown.Options) == 0 {
-			problems = append(problems, fmt.Errorf("the %s select filter offers no option: call Options", name))
+		if len(shown.Options) == 0 && f.loadOptions == nil {
+			problems = append(problems, fmt.Errorf("the %s select filter offers no option: call Options or OptionsFunc", name))
 		}
 	}
 	shown.FilterBase = f.base(name, label)
@@ -540,7 +566,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		options[i] = option.Value
 	}
 	choices := options
-	if emptyOption {
+	if emptyOption && f.loadOptions == nil {
 		choices = append(slices.Clone(options), emptyChoice)
 	}
 	bound := bind.Filter{
@@ -576,6 +602,9 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 			}
 			return constraints, nil
 		},
+	}
+	if f.loadOptions != nil {
+		bound.LoadOptions, bound.LoadOptionsUser = f.loadOptions, f.optionsUser
 	}
 	if f.relationship != nil {
 		bound.Tells = []string{relation.foreignKey, relation.name + "__" + relation.title}
