@@ -11,6 +11,7 @@ use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
+use crate::entries::InfolistSpec;
 use crate::http::routes::PANEL_SEGMENTS;
 use crate::page::{AnyPage, Page, Registered};
 use crate::panel;
@@ -56,6 +57,13 @@ impl BootChecks {
         self.slugs
             .push((self.owner(name), resource.identity().slug().to_owned()));
         self.problems.extend_from_slice(resource.schema().problems());
+        let infolist = resource
+            .schema()
+            .infolist()
+            .into_iter()
+            .flat_map(InfolistSpec::problems);
+        self.problems
+            .extend(infolist.map(|problem| format!("{name}'s infolist: {problem}")));
         let schema = resource.schema().declared();
         self.custom_components(name, &schema);
         self.custom_widgets(name, resource.schema().header_widgets());

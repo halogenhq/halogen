@@ -129,14 +129,19 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// # Panics
     ///
-    /// When the infolist has a lazy section, which the modal shows at once, or a relationship entry,
-    /// whose relation only a resource's own infolist names.
+    /// When the infolist has a lazy section, which the modal shows at once, a relationship entry,
+    /// whose relation only a resource's own infolist names, or an entry that can't show, such as a
+    /// repeatable entry whose table has another number of columns than its schema has components.
     pub fn content(mut self, content: Infolist<M>) -> Self {
         assert!(
             content.to_schema().lazy_sections().is_empty(),
             "an action's modal shows its content at once, so it has no lazy section",
         );
-        self.spec.record_modal.content = Some(content.into());
+        let content = InfolistSpec::from(content);
+        if let Some(problem) = content.problems().first() {
+            panic!("an action's modal content can't show: {problem}");
+        }
+        self.spec.record_modal.content = Some(content);
         self
     }
 

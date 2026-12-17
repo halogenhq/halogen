@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled};
+use super::select::{as_text, labelled, unmatched_option};
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
@@ -212,11 +212,12 @@ impl<M, V> CheckboxList<M, V> {
     }
 
     /// Shows text under the labels of some options, as `(value, text)` pairs, such as
-    /// `Audience::descriptions()` from `#[derive(HasDescription)]`.
+    /// `Audience::descriptions()` from `#[derive(HasDescription)]`, before or after the options. The
+    /// panel fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string or a number.
     #[track_caller]
     pub fn descriptions<O: Serialize, D: Into<String>>(
         mut self,
@@ -224,13 +225,12 @@ impl<M, V> CheckboxList<M, V> {
     ) -> Self {
         let name = self.spec.field.name();
         for (value, text) in descriptions {
-            let value = serde_json::to_value(value)
-                .ok()
-                .and_then(as_text)
-                .filter(|value| self.spec.options.iter().any(|option| option.value == *value))
-                .unwrap_or_else(|| panic!("a description of the `{name}` checkbox list isn't for one of its options"));
+            let value = serde_json::to_value(value).ok().and_then(as_text).unwrap_or_else(|| {
+                panic!("a description of the `{name}` checkbox list is for a value that isn't a string or a number")
+            });
             self.spec.descriptions.insert(value, text.into());
         }
+        self.spec.settle_details();
         self
     }
 
@@ -314,6 +314,14 @@ impl CheckboxListSpec {
             .filter(|value| !disabled.contains(value));
         let allowed = labelled(values, &self.options);
         self.field.rules_mut().one_of_options(allowed, true);
+        self.settle_details();
+    }
+
+    fn settle_details(&mut self) {
+        let values: Vec<String> = self.options.iter().map(|option| option.value.clone()).collect();
+        let details = [("a description", self.descriptions.keys().collect())];
+        let problem = unmatched_option(&self.field, &values, details);
+        self.field.set_option_problem(problem);
     }
 
     fn to_builtin(&self) -> schema::CheckboxList {
@@ -359,7 +367,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponentSpec, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
     use crate::schema::ContainerSize;
 
@@ -486,9 +494,21 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a description of the `tags` checkbox list isn't for one of its options")]
-    fn a_description_is_for_an_option() {
-        let _ = tags().descriptions([("java", "Not offered.")]);
+    fn a_description_is_for_an_option_whichever_comes_first() {
+        let before = CheckboxList::<Post, _>::new(Post::TAGS)
+            .descriptions([("rust", "Systems, safely.")])
+            .options([("rust", "Rust"), ("go", "Go")]);
+        assert_eq!(schema(before)["descriptions"], json!({ "rust": "Systems, safely." }));
+
+        let form = Form::<Post>::new().components((tags().descriptions([("java", "Not offered.")]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::UnmatchedOption {
+                field: ["tags"],
+                detail: "a description",
+                value: "java".into(),
+            })
+        );
     }
 
     #[test]

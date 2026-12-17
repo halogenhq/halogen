@@ -31,7 +31,7 @@ export function translator({ panel }: Localized): Translator {
         const { count } = replacements;
         const forms = typeof count === 'number' ? [`${key}.${rules.select(count)}`, `${key}.other`] : [];
         const message = [key, ...forms].map((candidate) => messages[candidate]).find((found) => found !== undefined);
-        return replace(message ?? key, replacements);
+        return replacePlaceholders(message ?? key, replacements);
     };
 }
 
@@ -48,7 +48,7 @@ export function localeName(locale: string): string {
 }
 
 // In one pass, as the server does. An unknown `:name` stays as it is.
-function replace(message: string, replacements: Replacements) {
+export function replacePlaceholders(message: string, replacements: Replacements) {
     return message.replace(/:(\w+)/g, (placeholder, name: string) =>
         Object.hasOwn(replacements, name) ? String(replacements[name]) : placeholder,
     );

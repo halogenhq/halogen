@@ -879,11 +879,12 @@ pub(crate) struct KeptUpload {
 }
 
 /// The upload that `token` names, when the upload route kept it for the field `field` of `target`'s form, in this
-/// session, and it waits still.
+/// session, and it waits still, within `rules`.
 pub(crate) async fn kept_upload(
     target: &UploadTarget,
     field: &str,
     token: &str,
+    rules: Option<&FileRules>,
 ) -> laravel::Result<Option<KeptUpload>> {
     let session = laravel::session::csrf_token().ok();
     let binding = target.binding(field);
@@ -895,7 +896,14 @@ pub(crate) async fn kept_upload(
     let Some(token) = token else {
         return Ok(None);
     };
-    if !disk(token.disk.as_deref())?.exists(&token.path).await? {
+    let waiting = disk(token.disk.as_deref())?;
+    if !waiting.exists(&token.path).await? {
+        return Ok(None);
+    }
+    // Checked again, as a file field's upload is, in case the rules changed since the upload.
+    if let Some(rules) = rules
+        && rules.problem(&waiting, &token.path).await?.is_some()
+    {
         return Ok(None);
     }
     Ok(Some(KeptUpload {

@@ -28,7 +28,7 @@ pub use aggregate::{
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;
-pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};
+pub use stats::{EmptyState, Formatted, ListUrl, Stat, StatValue, StatsOverviewWidget};
 pub use table::{ModelQueryOf, TableWidget};
 pub(crate) use table::{TableDefaults, can_list, page as table_page};
 pub use widget::CustomWidget;

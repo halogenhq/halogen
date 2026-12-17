@@ -18,7 +18,7 @@ use halogen::api::ApiAccess;
 use halogen::auth::HasImpersonation;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
-use halogen::form::{FileUpload, Form, TextInput};
+use halogen::form::{FileUpload, Form, Select, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
@@ -480,6 +480,26 @@ impl halogen::StoreHooks for CaptionedImageResource {
     }
 }
 
+#[halogen::resource(
+    store = ReadOnlyLibrary,
+    policy = ImagePolicy,
+    user = User,
+    slug = "described-images",
+    without_create_page,
+    without_edit_page
+)]
+impl halogen::StoreHooks for DescribedImageResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((Select::new(Image::name)
+            .descriptions([("sunset.jpg", "Over the bay.")])
+            .options([("harbour.jpg", "Harbour")]),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+}
+
 /// The staff, as a directory outside the application's database lists them.
 pub struct Directory;
 
@@ -756,6 +776,20 @@ fn a_resource_without_a_form_boots_without_the_pages_that_fill_one() {
         "{report}"
     );
     assert!(!report.contains("a Create page, whose form"), "{report}");
+}
+
+#[test]
+fn a_stores_form_takes_the_forms_check() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<DescribedImageResource>();
+    let report = boot_report(&panel);
+    assert!(
+        report.contains(
+            "DescribedImageResource: `name` gives a description to `sunset.jpg`, which none of its options holds"
+        ),
+        "{report}"
+    );
 }
 
 #[test]

@@ -149,7 +149,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `Value` | `Serialize + DeserializeOwned + JsonSchema` | The value's type. The form's state, the input and the record's attributes hold its JSON under the field's name, and the HTTP API and the MCP server describe it with its JSON Schema. |
 | `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
 | `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
-| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request. Every value passes by default. |
+| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
 | `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
@@ -187,7 +187,7 @@ The server doesn't hold a saved key to the search's results, since the value may
 
 The value's code takes the file at the save:
 
-- `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
+- `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still within the field's rules, which the save checks again in case they changed since the upload. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
 - `Save::upload(token)` takes it. `Upload::name()` is the file's name on the user's device, and `Upload::read()` opens it as a stream, with its size and MIME type, never read into memory whole.
 
 The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `Save::on_rollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
