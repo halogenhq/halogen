@@ -4,7 +4,7 @@ mod store;
 use darling::FromMeta;
 use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
-use proc_macro2::{Delimiter, Group, Punct, Spacing, TokenStream, TokenTree};
+use proc_macro2::{Punct, Spacing, TokenStream, TokenTree};
 use syn::{Expr, ExprLit, Lit, LitInt, Path, Type};
 
 pub(crate) use self::resource::{Args, GlobalColumn, title_column};
@@ -117,7 +117,7 @@ pub(crate) fn parse<T: FromMeta>(tokens: TokenStream) -> syn::Result<T> {
 }
 
 /// The attribute's items, as darling reads them, with a value that holds a comma between angle
-/// brackets, as `store = TenantStore<Settings, Shop>`, kept whole in an invisible group, since darling
+/// brackets, as `store = TenantStore<Settings, Shop>`, kept whole as a turbofish, since darling
 /// ends a value at its first comma.
 pub(crate) fn meta_list(tokens: TokenStream) -> syn::Result<Vec<NestedMeta>> {
     let mut grouped = TokenStream::new();
@@ -151,20 +151,27 @@ pub(crate) fn meta_list(tokens: TokenStream) -> syn::Result<Vec<NestedMeta>> {
     NestedMeta::parse_meta_list(grouped)
 }
 
-// `key = value`, with the value in an invisible group when it holds a comma.
+// `key = Path<A, B>`, written `Path::<A, B>` when the arguments hold a comma: an expression, which syn
+// reads whole, where `Path<A, B>` is a comparison that a comma ends. A type takes the turbofish too.
 fn whole(item: Vec<TokenTree>, nested_comma: bool) -> Vec<TokenTree> {
-    let equals = item.iter().position(
-        |tree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == '=' && punct.spacing() == Spacing::Alone),
-    );
-    match equals {
-        Some(equals) if nested_comma => {
-            let mut item = item;
-            let value: TokenStream = item.split_off(equals + 1).into_iter().collect();
-            item.push(TokenTree::Group(Group::new(Delimiter::None, value)));
-            item
-        }
-        _ => item,
+    if !nested_comma {
+        return item;
     }
+    let mut written: Vec<TokenTree> = Vec::with_capacity(item.len() + 2);
+    let (mut in_value, mut done) = (false, false);
+    for tree in item {
+        if let TokenTree::Punct(punct) = &tree {
+            let after_colons = matches!(written.last(), Some(TokenTree::Punct(before)) if before.as_char() == ':');
+            if in_value && !done && punct.as_char() == '<' && !after_colons {
+                written
+                    .extend([Punct::new(':', Spacing::Joint), Punct::new(':', Spacing::Alone)].map(TokenTree::Punct));
+                done = true;
+            }
+            in_value |= punct.as_char() == '=' && punct.spacing() == Spacing::Alone;
+        }
+        written.push(tree);
+    }
+    written
 }
 
 // An expression, so that a misspelt icon doesn't compile.

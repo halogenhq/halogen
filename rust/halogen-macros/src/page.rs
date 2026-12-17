@@ -611,7 +611,7 @@ mod tests {
         .to_string()
         .replace(' ', "");
         assert!(
-            tenant.contains("<TenantStore<Settings,Shop>as::halogen::PageStore<Self::User>>::mount(user)"),
+            tenant.contains("<TenantStore::<Settings,Shop>as::halogen::PageStore<Self::User>>::mount(user)"),
             "{tenant}"
         );
 
