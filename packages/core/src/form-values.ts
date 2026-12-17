@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isCustomField, shownFields, type FormField, type RelatedRecord } from './components';
 import { derive, derivedFrom } from './derive';
+import { isTranslatable } from './form-locales';
 import { readDigits } from './format';
 import type { Translator } from './i18n';
 import { isObject, sameJson } from './json';
@@ -162,6 +163,7 @@ export function copyNotification(t: Translator, done: boolean): Notification {
 export function initialValue(component: FormField, value: unknown): FormDataConvertible | undefined {
     const json = value as FormDataConvertible | undefined;
     if (isCustomField(component)) return json ?? null;
+    if (isTranslatable(component)) return isObject(json) ? json : {};
     switch (component.component) {
         case 'TextInput':
             if (component.type === 'number') {
