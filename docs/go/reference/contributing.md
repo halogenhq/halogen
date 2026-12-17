@@ -70,7 +70,7 @@ One configuration, `go/.golangci.yml`, covers every module. It runs golangci-lin
 
 In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. It also compiles each package's `Example` functions and compares the output of those that state one. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
 
-A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
+A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite against Laravel for Go's minimum, which `go.mod` requires, and The Forge, the plugin and Shop's smoke cases on PostgreSQL too. A nightly run adds MySQL, MariaDB, an older PostgreSQL release and Laravel for Go's latest tag, and a weekly one its `0.x` branch.
 
 ## Run the frontend checks
 

@@ -89,12 +89,12 @@ Run `cargo run -- queue:work` beside the server for queued exports, imports, act
 
 ### The public deployment
 
-`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) after each run of the `build` workflow that succeeds. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
+`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) each day. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
 
 Three variables, which no other deployment sets, make it a shared demo:
 
 - `DEMO_LOGIN_EMAIL` and `DEMO_LOGIN_PASSWORD` fill in the login form with the account that every visitor shares. That account's email, password and role can't change, and the panel asks nobody for a second factor.
-- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed. Nothing else resets it.
+- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed, as each deploy does.
 
 ## Building the theme
 
@@ -166,7 +166,7 @@ The posts' search tests skip MySQL and MariaDB, whose full-text index reads comm
 
 A queued export starts with a planning job, which the queue's fake holds. A test runs it with `app.job(queue.queued_export_plan::<R, _>())` before it reads the batch.
 
-A pull request runs these tests on PostgreSQL 19. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs these tests on PostgreSQL 19. The nightly round (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
@@ -194,7 +194,7 @@ npm run trace
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
 - `npm run trace` runs `trace.spec.ts` alone, on a seed of its own and without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, rendered by the browser and by the server, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
-Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit, and `trace.yml` runs the trace alone on any branch.
+Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly round adds WebKit.
 
 ## Running the benchmark
 
