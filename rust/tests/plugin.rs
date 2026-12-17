@@ -64,6 +64,23 @@ impl Default for Webhook {
     }
 }
 
+/// A group that holds its secrets under an `Option` and in a list of nested groups.
+#[derive(Debug, Clone, Default, PartialEq, Input, Serialize, Deserialize)]
+pub struct Vault {
+    fallback_key: Option<Secret>,
+    endpoints: Vec<Endpoint>,
+}
+
+impl Group for Vault {
+    const NAME: &'static str = "vault";
+}
+
+#[derive(Debug, Clone, PartialEq, Input, Serialize, Deserialize)]
+pub struct Endpoint {
+    url: String,
+    secret: Secret,
+}
+
 /// The tenant of the panel with teams.
 #[model(route_key = "slug")]
 pub struct Team {
@@ -161,8 +178,12 @@ fn payments(provider: &str, api_key: &str) -> FormData<Payments> {
 }
 
 async fn payload(tenant: &str) -> laravel::Result<String> {
+    stored(Payments::NAME, tenant).await
+}
+
+async fn stored(name: &str, tenant: &str) -> laravel::Result<String> {
     let payload: Option<String> = db::table("halogen_settings")
-        .filter(col("name").eq("payments"))
+        .filter(col("name").eq(name))
         .filter(col("tenant").eq(tenant))
         .value("payload")
         .await?;
@@ -210,6 +231,27 @@ async fn a_group_is_typed_and_its_secrets_are_encrypted_in_the_table_and_the_cac
     assert!(
         !cached.to_string().contains(KEY) && !cached.to_string().contains(SIGNING_SECRET),
         "{cached}"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_secret_under_an_option_or_in_a_list_is_encrypted_too(_app: Application) -> laravel::Result<()> {
+    let vault = Vault {
+        fallback_key: Some(Secret::new("sk_live_fallback")),
+        endpoints: vec![Endpoint {
+            url: "https://example.com/hook".to_owned(),
+            secret: Secret::new("whsec_endpoint"),
+        }],
+    };
+    vault.save().await?;
+    assert_eq!(Vault::load().await?, vault);
+
+    let row = stored(Vault::NAME, "").await?;
+    assert!(row.contains("https://example.com/hook"), "{row}");
+    assert!(
+        !row.contains("sk_live_fallback") && !row.contains("whsec_endpoint"),
+        "{row}"
     );
     Ok(())
 }

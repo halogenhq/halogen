@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -95,6 +96,21 @@ type webhook struct {
 
 var defaulted = payments{}.Defaults()
 
+// vault is a group that holds its secrets under a pointer, in a list of
+// nested groups and in a map.
+type vault struct {
+	FallbackKey *form.Secret           `json:"fallback_key"`
+	Endpoints   []endpoint             `json:"endpoints"`
+	Signing     map[string]form.Secret `json:"signing"`
+}
+
+func (vault) Group() string { return "vault" }
+
+type endpoint struct {
+	URL    string      `json:"url"`
+	Secret form.Secret `json:"secret"`
+}
+
 func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
@@ -139,7 +155,13 @@ func newApp(t *testing.T, panel *halogen.Panel[user]) *laraveltest.Client {
 
 func payload(t *testing.T, ctx context.Context, tenant string) string {
 	t.Helper()
-	text, err := db.Table("halogen_settings").Where("name", "=", "payments").Where("tenant", "=", tenant).Value[string](ctx, "payload")
+
+	return stored(t, ctx, payments{}.Group(), tenant)
+}
+
+func stored(t *testing.T, ctx context.Context, name, tenant string) string {
+	t.Helper()
+	text, err := db.Table("halogen_settings").Where("name", "=", name).Where("tenant", "=", tenant).Value[string](ctx, "payload")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +216,31 @@ func TestAGroupIsTypedAndItsSecretsAreEncryptedInTheTableAndTheCache(t *testing.
 	}
 	if text := entry["payload"].(string); strings.Contains(text, key) || strings.Contains(text, signingSecret) {
 		t.Errorf("the cache holds %s", text)
+	}
+}
+
+func TestASecretUnderAPointerInAListOrInAMapIsEncryptedToo(t *testing.T) {
+	ctx := newApp(t, panel()).Context()
+	saved := vault{
+		FallbackKey: new(form.NewSecret("sk_live_fallback")),
+		Endpoints:   []endpoint{{URL: "https://example.com/hook", Secret: form.NewSecret("whsec_endpoint")}},
+		Signing:     map[string]form.Secret{"stripe": form.NewSecret("whsec_signing")},
+	}
+	if err := settings.Save(ctx, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, err := settings.Load[vault](ctx); err != nil || !reflect.DeepEqual(*loaded, saved) {
+		t.Fatalf("the vault loads %+v: %v", loaded, err)
+	}
+
+	row := stored(t, ctx, vault{}.Group(), "")
+	if !strings.Contains(row, "https://example.com/hook") {
+		t.Errorf("the row holds %s", row)
+	}
+	for _, secret := range []string{"sk_live_fallback", "whsec_endpoint", "whsec_signing"} {
+		if strings.Contains(row, secret) {
+			t.Errorf("the row holds %s in the clear: %s", secret, row)
+		}
 	}
 }
 
