@@ -449,11 +449,34 @@ impl<U: PanelUser> Toolbox<'_, U> {
 
     /// Checks values that the assistant suggests for `form`, the form that the user shared, as the form's
     /// own input: nothing is saved.
+    /// The values of a form that the user shared that the model may read: those of the fields that the
+    /// form's write takes from the user through AI, but secrets.
+    pub(crate) async fn shared_form(&self, form: &crate::schema::SharedForm) -> Result<Value, Refusal> {
+        let (key, resource) = self.form_resource(form).await?;
+        let values = self
+            .records(&*resource)
+            .shared_values(key.as_deref(), form.values.clone())
+            .await?;
+        Ok(json!({ "values": values }))
+    }
+
     pub(crate) async fn suggest(
         &self,
         form: &crate::schema::SharedForm,
         suggested: Vec<(String, Value)>,
     ) -> Result<crate::schema::EditSuggestions, Refusal> {
+        let (key, resource) = self.form_resource(form).await?;
+        Ok(self
+            .records(&*resource)
+            .check_suggestions(key.as_deref(), form.values.clone(), suggested)
+            .await?)
+    }
+
+    // The key of a shared form's record, and its resource as the form's write reaches it.
+    async fn form_resource(
+        &self,
+        form: &crate::schema::SharedForm,
+    ) -> Result<(Option<String>, Arc<dyn Resource<U>>), Refusal> {
         let key = form.key.as_ref().map(key_text);
         let parent = form
             .parent
@@ -466,10 +489,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
             None => Operation::Create,
         };
         let resource = self.resource(&form.resource, parent, operation).await?;
-        Ok(self
-            .records(&*resource)
-            .check_suggestions(key.as_deref(), form.values.clone(), suggested)
-            .await?)
+        Ok((key, resource))
     }
 
     /// The title of the record `key` of the resource `slug`, with its page that the user may open.

@@ -9,6 +9,7 @@ use laravel::numeric::Decimal;
 use laravel::str::Str;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::models::{Category, OrderItem, Tag, User, keeps_catalog};
 
@@ -93,7 +94,11 @@ pub struct Product {
     pub deleted_at: Option<Timestamp>,
     /// The colors the product comes in, as CSS colors such as `#1f2937`.
     pub colors: Option<Json<Vec<String>>>,
-
+    //#region forms/translatable-fields/model
+    /// The line under the name on the store page, in each of the shop's languages, as
+    /// `{"en": "Soft linen, washed", "vi": "Vải lanh mềm, đã giặt"}`.
+    pub summary: Option<Json<Value>>,
+    //#endregion forms/translatable-fields/model
     #[belongs_to]
     pub category: BelongsTo<Category>,
     #[has_many]

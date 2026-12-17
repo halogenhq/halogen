@@ -19,6 +19,7 @@ pub mod form_state;
 pub mod index;
 pub mod live_fields;
 pub mod transforming_values;
+pub mod translatable_fields;
 pub mod tree_selects;
 pub mod validation;
 pub mod validation_rules;

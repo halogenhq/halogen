@@ -1,0 +1,97 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A product's summary keeps a value for each of the shop's content locales: the create page offers them, a save validates each under its own name, removes a blank one and writes the others as a map.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "locales": {
+                                "available": [
+                                    { "code": "en", "label": "English" },
+                                    { "code": "vi", "label": "Vietnamese" }
+                                ],
+                                "active": "en"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "summary": {
+                        "en": "A board of bamboo, end grain up, that keeps a knife's edge sharp for longer than any board of plastic or glass, and that takes oil once a month to stay as smooth as the day it came",
+                        "vi": "Thớt tre"
+                    }
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": {
+                        "summary.en": ["The summary (English) field must not be greater than 160 characters."]
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "summary": { "en": "End grain bamboo, kind to a knife", "vi": "  " }
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/products/bamboo-cutting-board/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/bamboo-cutting-board/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "slug": "bamboo-cutting-board",
+                        "summary": { "en": "End grain bamboo, kind to a knife" },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
