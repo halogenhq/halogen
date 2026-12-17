@@ -4,3 +4,9 @@ package schema
 // resource's RecordTitleFunc gives it, beside its attributes, for a resource
 // whose title isn't one attribute. No model column can be named so.
 const RecordTitle = "$title"
+
+// RecordLocales is the key under which a record, a list's row or an
+// infolist's entry states carry the content locale that gave each
+// translatable column's or entry's value, by name, where the shown locale had
+// none and the translation driver fell back to another.
+const RecordLocales = "$locales"

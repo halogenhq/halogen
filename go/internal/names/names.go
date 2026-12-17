@@ -143,20 +143,31 @@ func LabelsOf(name string) Labels {
 	return Labels{Slug: Plural(Kebab(name)), Model: model, Plural: plural, Navigation: Title(plural)}
 }
 
-// The first segments of a panel's own paths, those that only the Rust edition's panel has yet included, and the
-// assistant's two, whose routes come in a patch, which can't take a slug that a resource may have.
+// The first segments of the paths that every panel takes, the same as the Rust edition's, beside the account pages'
+// paths and the Activity page's, which the panel's settings decide. The assistant's two routes come in a patch, which
+// can't take a slug that a resource may have.
 var reserved = []string{
-	"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest", "api",
-	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
+	"api", "logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", "activity", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
+	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
 	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready", "assistant", "screens",
 }
 
+// What a panel with tenants takes at its root beside them, where a tenant's slug would stand: the page that registers
+// a tenant, the account pages' default paths and the web app's manifest.
+var tenantRoot = []string{"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest"}
+
 // IsReserved reports whether segment, in any case, is the first segment of
-// one of a panel's own paths.
+// one of the paths that every panel takes.
 func IsReserved(segment string) bool {
 	return slices.ContainsFunc(reserved, func(path string) bool { return strings.EqualFold(path, segment) })
+}
+
+// IsReservedTenantSlug reports whether slug, in any case, is the first
+// segment of one of the paths of a panel with tenants, where a tenant's slug
+// would stand.
+func IsReservedTenantSlug(slug string) bool {
+	return IsReserved(slug) || slices.ContainsFunc(tenantRoot, func(path string) bool { return strings.EqualFold(path, slug) })
 }
 
 // The second segments of a record's own paths, which a nested resource or a record page would answer in their place.

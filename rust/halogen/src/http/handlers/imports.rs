@@ -150,7 +150,7 @@ async fn start<U: PanelUser>(
                     .columns
                     .iter()
                     .find(|column| column.name == name)
-                    .map_or(name, |column| &column.label);
+                    .map_or(name.as_str(), |column| column.label.as_str());
                 let message = panel.trans("imports.mapping.required", &[("column", &label)]);
                 errors.add(format!("mapping.{name}"), message);
             }

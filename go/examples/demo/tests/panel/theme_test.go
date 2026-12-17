@@ -102,10 +102,11 @@ func TestTheThemeAndTheAssetModuleArriveCompressedAndStayInTheBrowser(t *testing
 	client.Get("/build/halogen-extensions/manifest.json").AssertOK()
 }
 
-func TestEachStaffMemberShowsWithTheirPortrait(t *testing.T) {
+func TestAWriterShowsWithTheirPortraitAndAnEditorWithTheirInitials(t *testing.T) {
 	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK()
-	if url := editor.Prop[*string]("auth.user.avatarUrl"); url == nil || !strings.HasPrefix(*url, "/storage/") {
-		t.Errorf("the editor's avatar is %v", url)
+	author := tests.As(t, client, models.RoleAuthor).Get("/admin/forge").AssertOK()
+	if url := author.Prop[*string]("auth.user.avatarUrl"); url == nil || !strings.HasPrefix(*url, "/storage/") {
+		t.Errorf("the author's avatar is %v", url)
 	}
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().AssertProp("auth.user.avatarUrl", nil)
 }

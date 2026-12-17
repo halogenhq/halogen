@@ -8,9 +8,9 @@ use super::model::ModelFacts;
 use super::query::ModelQuery;
 use super::search::table_relevance;
 use super::viewer::Viewer;
-use crate::model_database::quote_column;
+use crate::model_database::{json_text, quote_column};
 use crate::resource::TableQuery;
-use crate::table::{Collation, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
+use crate::table::{Collation, Column, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
 
 // The conditions that keep the records that the table's relation columns show or count out of the trash, by relation,
 // for each relation whose related model's resource in the panel soft-deletes its records.
@@ -52,6 +52,10 @@ pub(crate) struct Sort<'m> {
     model: &'m ModelFacts,
     levels: Vec<Level>,
     pub(super) trash: RelatedTrash,
+    driver: Driver,
+    // The translatable columns, which order by their value in the request's content locale.
+    translated: Vec<&'static str>,
+    locale: Option<String>,
 }
 
 #[derive(Clone)]
@@ -173,7 +177,19 @@ impl<'m> Sort<'m> {
                 by: By::Column,
             });
         }
-        Ok(Self { model, levels, trash })
+        let translated = table
+            .iter_columns()
+            .filter(|column| column.is_translatable())
+            .map(Column::name)
+            .collect();
+        Ok(Self {
+            model,
+            levels,
+            trash,
+            driver,
+            translated,
+            locale: crate::form::translatable::shown(),
+        })
     }
 
     // Whether the order is by columns alone, which a keyset can page after a record by.
@@ -181,13 +197,19 @@ impl<'m> Sort<'m> {
         self.levels.iter().all(|level| matches!(level.by, By::Column))
     }
 
-    // Whether the order reads another table: a related record's column, or the scores of a full-text search.
+    // Whether the order reads more than the model's own columns: a related record's column, the scores of a full-text
+    // search, or a translation's value in its JSON column, which a cursor can only compare as a selected value.
     pub(crate) fn joins(&self) -> bool {
         self.levels.iter().any(|level| match level.by {
-            By::Column => self.model.related_column(&level.name).is_some(),
+            By::Column => self.model.related_column(&level.name).is_some() || self.translation(&level.name).is_some(),
             By::Relevance(_) => true,
             By::Query(_) | By::Labels(_) => false,
         })
+    }
+
+    // The content locale whose value a sort by the translatable column `name` reads.
+    fn translation(&self, name: &str) -> Option<&str> {
+        self.locale.as_deref().filter(|_| self.translated.contains(&name))
     }
 
     // The order the other way round, which reads the last records of a keyset order first.
@@ -240,7 +262,7 @@ impl<'m> Sort<'m> {
         let target = self.target(&level.name, level.ordering);
         let nulls = level
             .ordering
-            .filter(|_| self.model.is_nullable(&level.name))
+            .filter(|_| self.model.is_nullable(&level.name) || self.translation(&level.name).is_some())
             .and_then(|ordering| nulls_key(ordering.driver, level.direction, ordering.nulls));
         let query = self.joined(query, &level.name);
         let query = match nulls {
@@ -293,6 +315,13 @@ impl<'m> Sort<'m> {
             && let Some(relation) = self.model.relation(shown.relation())
         {
             return relation.count(self.trash.of(relation.name()));
+        }
+        if let Some(locale) = self.translation(name) {
+            let text = json_text(self.driver, &self.model.qualified(name), locale);
+            return match ordering.and_then(|ordering| translation_collation(self.driver, ordering.collation)) {
+                Some(collation) => Expr::from(raw!(AssertSqlSafe(format!("{text} collate {collation}")))),
+                None => Expr::from(raw!(AssertSqlSafe(text))),
+            };
         }
         self.collated(&self.model.qualified(name), name, ordering)
     }
@@ -354,6 +383,17 @@ pub(crate) fn collation_name(driver: Driver, collation: Collation) -> Option<&'s
         (Collation::Binary, Driver::Postgres) => Some("\"C\""),
         (Collation::Binary, Driver::MySql | Driver::MariaDb) => Some("utf8mb4_bin"),
         _ => None,
+    }
+}
+
+// The collation of a translation's text, as `collation_name` gives a column's. MySQL's and MariaDB's JSON functions return
+// their text in `utf8mb4_bin`, which tells case apart, so alphabetical order names their accent- and case-insensitive
+// collation where a column would keep its own.
+fn translation_collation(driver: Driver, collation: Collation) -> Option<&'static str> {
+    match (collation, driver) {
+        (Collation::CaseInsensitive, Driver::MySql) => Some("utf8mb4_0900_ai_ci"),
+        (Collation::CaseInsensitive, Driver::MariaDb) => Some("utf8mb4_uca1400_ai_ci"),
+        _ => collation_name(driver, collation),
     }
 }
 

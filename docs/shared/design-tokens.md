@@ -91,7 +91,7 @@ These are the default theme's values. A panel that [sets its brand colors](../ru
 | `--gray-hover` | `#4f5359` | `#8f929a` |
 | `--gray-subtle` | `#f0f0ec` | `#2b2c27` |
 | `--gray-text` | `#4f5359` | `#c1c4c9` |
-| `--chart-1` | `#23261e` | `#c9f31d` |
+| `--chart-1` | `#23261e` | `#d6d8cf` |
 | `--chart-2` | `#1d9999` | `#36baba` |
 | `--chart-3` | `#d27908` | `#f0a646` |
 | `--chart-4` | `#c34189` | `#e670ac` |

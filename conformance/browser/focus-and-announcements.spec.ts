@@ -225,14 +225,14 @@ test("a search announces the list's result summary once", async ({ page }) => {
     // Typed a key at a time, as a person types, which the list searches once the typing pauses.
     await page.getByRole('textbox', { name: 'Search', exact: true }).pressSequentially('in practice', { delay: 40 });
     await page.waitForURL(/search=in/);
-    const summary = page.getByRole('main').getByText(/^Showing 1 to \d+ of 12 results$/);
+    const summary = page.getByRole('main').getByText(/^1 to \d+ of 12$/);
     await expect(summary, 'the search finds the twelve posts in practice').toBeVisible();
     const text = (await summary.textContent())!;
     await expect.poll(announced, 'a live region reads the summary').toContain(text);
     // Longer than the announcement's debounce, so that a second one would have come.
     await page.clock.runFor(1500);
     expect(
-        (await announced()).filter((each) => each.startsWith('Showing')),
+        (await announced()).filter((each) => /^\d+ to \d+ of /.test(each)),
         'the summary is announced once',
     ).toEqual([text]);
 
@@ -240,7 +240,7 @@ test("a search announces the list's result summary once", async ({ page }) => {
     await page.getByRole('button', { name: 'Next' }).click();
     await expect
         .poll(announced, 'a page change announces its range')
-        .toContainEqual(expect.stringMatching(/^Showing 11 to 12 of 12 results$/));
+        .toContainEqual(expect.stringMatching(/^11 to 12 of 12$/));
 });
 
 test("a tab's name tells its errors apart from its label", async ({ page, errors, run }) => {

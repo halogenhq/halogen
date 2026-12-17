@@ -31,17 +31,19 @@ type staffMember struct {
 	recovery string
 }
 
+// The writers have portraits, which the website prints under their
+// articles; the rest of the staff show their initials.
 var staffMembers = []staffMember{
 	{
 		name: "Linh Tran", email: "test@example.com", role: models.RoleAdmin, locale: "en",
-		bio:    "Editor-in-chief of The Forge, and its first writer.",
-		avatar: "avatars/linh-tran.png", verified: true, secret: "KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO",
+		bio:      "Editor-in-chief of The Forge, and its first writer.",
+		verified: true, secret: "KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO",
 		recovery: "forgeadmin-singlecode",
 	},
 	{
 		name: "Minh Nguyen", email: "editor@example.com", role: models.RoleEditor, locale: "vi",
-		bio:    "Edits the News and Tutorials sections.",
-		avatar: "avatars/minh-nguyen.png", verified: true, secret: "KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO",
+		bio:      "Edits the News and Tutorials sections.",
+		verified: true, secret: "KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO",
 	},
 	{
 		name: "An Pham", email: "author@example.com", role: models.RoleAuthor, locale: "en",
@@ -55,13 +57,13 @@ var staffMembers = []staffMember{
 	},
 	{
 		name: "Chi Vo", email: "moderator@example.com", role: models.RoleModerator, locale: "vi",
-		bio:    "Runs the comments, the meetups and the newsletter's audience.",
-		avatar: "avatars/chi-vo.png", verified: true,
+		bio:      "Runs the comments, the meetups and the newsletter's audience.",
+		verified: true,
 	},
 	{
 		// A board member who reads the panel from Berlin.
 		name: "Dung Hoang", email: "viewer@example.com", role: models.RoleViewer, locale: "en",
-		timezone: "Europe/Berlin", avatar: "avatars/dung-hoang.png", verified: true,
+		timezone: "Europe/Berlin", verified: true,
 	},
 	{name: "Hai Do", email: "invited@example.com", role: models.RoleAuthor, locale: "en"},
 }

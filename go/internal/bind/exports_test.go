@@ -87,6 +87,39 @@ type colleague struct {
 	Name string `json:"name"`
 }
 
+type product struct {
+	Name    string         `json:"name"`
+	Summary map[string]any `json:"summary"`
+}
+
+func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
+	locales := []schema.ContentLocale{{Code: "en", Label: "English"}, {Code: "vi", Label: "Vietnamese"}}
+	summary := textOf("summary", schema.TextColumn{})
+	summary.Label = "Summary"
+	sheet := Sheet{{Name: "name", Label: "Name"}, summary}.InLocales([]string{"summary"}, locales)
+	if names, want := sheet.Names(), []string{"name", "summary_en", "summary_vi"}; !slices.Equal(names, want) {
+		t.Fatalf("the columns are %v, not %v", names, want)
+	}
+	if headers, _ := sheet.Headers(); !slices.Equal(headers, []string{"Name", "Summary (English)", "Summary (Vietnamese)"}) {
+		t.Errorf("the headers are %v", headers)
+	}
+	if chosen, unknown, ok := sheet.Select([]string{"summary_vi"}); !ok || unknown != "" || len(chosen) != 1 {
+		t.Errorf("choosing summary_vi gave %v, %q, %v", chosen.Names(), unknown, ok)
+	}
+	reader := sheet.Reader(t.Context(), &Table{}, nil, time.UTC)
+	for _, c := range []struct {
+		record *product
+		want   []ExportCell
+	}{
+		{&product{Name: "Linen", Summary: map[string]any{"en": "Soft linen", "vi": nil}}, []ExportCell{{"Linen", false}, {"Soft linen", false}, {"", false}}},
+		{&product{Name: "Jute"}, []ExportCell{{"Jute", false}, {"", false}, {"", false}}},
+	} {
+		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
+		}
+	}
+}
+
 func textOf(name string, column schema.TextColumn) SheetColumn {
 	column.Name = name
 

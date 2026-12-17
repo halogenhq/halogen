@@ -14,7 +14,7 @@ use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, for
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::{CatalogLabels, Label};
-use crate::model_column::{DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationValue, Text};
+use crate::model_column::{DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationValue, Text};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
@@ -81,6 +81,21 @@ impl<M, V> TextEntry<M, V> {
     /// Shows the record's value of `column`, as its model serializes it.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(EntryBase::new(column.name()), None)
+    }
+
+    /// Shows a translatable column's value in the page's content locale, which a switcher above
+    /// the infolist picks and the page keeps in its address as `?locale=vi`. The panel's
+    /// [`translation_driver`](crate::Panel::translation_driver) reads the value, and a value that it
+    /// fell back to another locale for is marked with that locale.
+    ///
+    /// The panel fails to boot without content locales or a driver, and when the driver doesn't
+    /// translate the column.
+    pub fn translatable(mut self) -> Self
+    where
+        V: LocaleMap,
+    {
+        self.spec.entry.set_translatable();
+        self
     }
 }
 

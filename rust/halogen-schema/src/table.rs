@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use crate::{
     ActionItem, Alignment, CardRole, Color, ColumnGroup, ColumnLayout, Component, ContainerSize, EmptyStateComponent,
-    Filter, FiltersFormComponent, FiltersLayout, Icon, Infolist, RecordClick, Responsive, VerticalAlignment, Width,
-    components,
+    Filter, FiltersFormComponent, FiltersLayout, FormLocales, Icon, Infolist, RecordClick, Responsive,
+    VerticalAlignment, Width, components,
 };
 
 /// The list page of a resource.
@@ -26,6 +26,9 @@ pub struct Table {
     pub header_actions: Vec<ActionItem>,
     /// Refreshes the records as they change.
     pub live: Option<Live>,
+    /// The content locales of a table with translatable columns, which a switcher above it offers.
+    /// The query's `locale` names the one that the columns show.
+    pub locales: Option<FormLocales>,
     /// The sort of a list whose query asks for none.
     pub default_sort: Option<DefaultSort>,
     /// The levels of the default sort after `defaultSort`, which order the records that it orders

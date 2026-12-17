@@ -21,7 +21,7 @@ use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
 use crate::model_column::RelationValue;
-use crate::model_database::text_matches;
+use crate::model_database::{text_matches, translation_matches, untranslated};
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
 use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
@@ -740,6 +740,27 @@ impl ModelFacts {
         mode: SearchMode,
     ) -> laravel::Result<Condition> {
         text_matches(&self.connection()?, column, term, folded, mode)
+    }
+
+    // The condition that the translatable column `name` holds text that contains `term` in one of `locales`.
+    pub(crate) fn translation_matches(
+        &self,
+        name: &str,
+        locales: &[String],
+        term: &str,
+        folded: bool,
+    ) -> laravel::Result<Condition> {
+        let connection = self.connection()?;
+        let matches = locales
+            .iter()
+            .map(|locale| translation_matches(&connection, &self.qualified(name), locale, term, folded))
+            .collect::<laravel::Result<Vec<_>>>()?;
+        Ok(db::any(matches))
+    }
+
+    // The condition that the translatable column `name` holds no text in `locale`.
+    pub(crate) fn untranslated(&self, name: &str, locale: &str) -> laravel::Result<Condition> {
+        Ok(untranslated(self.connection()?.driver(), &self.qualified(name), locale))
     }
 
     // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of

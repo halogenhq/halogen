@@ -350,8 +350,9 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 	if sort := r.list.Schema.DefaultSort; sort != nil {
 		sorted = append(sorted, sort.Column)
 	}
+	// A translatable column sorts by a locale's text, which no index on the column holds.
 	for _, column := range sorted {
-		if own(column) && !slices.Contains(inspection.Sorted, column) {
+		if own(column) && !slices.Contains(r.list.Translatable, column) && !slices.Contains(inspection.Sorted, column) {
 			inspection.Sorted = append(inspection.Sorted, column)
 		}
 	}

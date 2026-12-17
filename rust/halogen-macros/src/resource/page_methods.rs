@@ -25,7 +25,9 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     })
 }
 
-/// The typed resource's `page_heading`, with whether the resource words its records' pages.
+/// The typed resource's `page_heading`, with whether the resource words its records' pages: its
+/// `page_heading` words the list and the create page, and its `record_heading` the edit and View
+/// pages, which load their record for it.
 pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStream, bool)> {
     if declaration.manager.is_some() {
         return Ok((TokenStream::new(), false));
@@ -39,32 +41,34 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
         declaration.function("page_heading"),
         declaration.function("record_heading"),
     );
-    let (hook, words_records) = match (page_heading, record_heading) {
-        (Some(_), Some(hook)) => {
-            return Err(two_headings(hook));
+    if page_heading.is_none() && record_heading.is_none() {
+        return Ok((TokenStream::new(), false));
+    }
+    let default = quote!(::core::result::Result::Ok(::core::default::Default::default()));
+    let record_less = |page: TokenStream| match page_heading {
+        Some(hook) => {
+            let call = declaration.call(hook);
+            quote!(#call(::halogen::macro_support::RecordLessPage::#page, user, #configuration).await)
         }
-        (None, None) => return Ok((TokenStream::new(), false)),
-        (Some(hook), None) => (hook, false),
-        (None, Some(hook)) => (hook, true),
+        None => default.clone(),
     };
-    let call = declaration.call(hook);
-    // `page_heading` words the list and the create page alone, so the edit and View pages load no record for it.
-    let page = if words_records {
-        quote! {
-            let page: ::halogen::ResourcePage<'a, ResourceModel> =
-                page.try_map(::halogen::ErasedRecord::downcast_ref::<ResourceModel>)?;
+    let with_record = |operation: TokenStream| match record_heading {
+        Some(hook) => {
+            let call = declaration.call(hook);
+            quote! {
+                #call(
+                    ::halogen::form::Operation::#operation,
+                    record.downcast_ref::<ResourceModel>()?,
+                    user,
+                    #configuration,
+                )
+                .await
+            }
         }
-    } else {
-        quote! {
-            let page = match page {
-                ::halogen::ResourcePage::Index => ::halogen::macro_support::RecordLessPage::Index,
-                ::halogen::ResourcePage::Create => ::halogen::macro_support::RecordLessPage::Create,
-                ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
-                    return ::core::result::Result::Ok(::core::default::Default::default());
-                }
-            };
-        }
+        None => default.clone(),
     };
+    let (index, create) = (record_less(quote!(Index)), record_less(quote!(Create)));
+    let (edit, view) = (with_record(quote!(Edit)), with_record(quote!(View)));
     let method = quote! {
         fn page_heading<'a>(
             &'a self,
@@ -72,19 +76,16 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
             page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
         ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading>> {
             ::core::option::Option::Some(::std::boxed::Box::pin(async move {
-                #page
-                #call(page, user, #configuration).await
+                match page {
+                    ::halogen::ResourcePage::Index => #index,
+                    ::halogen::ResourcePage::Create => #create,
+                    ::halogen::ResourcePage::Edit(record) => #edit,
+                    ::halogen::ResourcePage::View(record) => #view,
+                }
             }))
         }
     };
-    Ok((method, words_records))
-}
-
-pub(crate) fn two_headings(record_heading: &syn::ImplItemFn) -> syn::Error {
-    syn::Error::new_spanned(
-        &record_heading.sig.ident,
-        "`record_heading` words every page of the resource, the list and the create page too: remove `page_heading`",
-    )
+    Ok((method, record_heading.is_some()))
 }
 
 #[cfg(test)]
@@ -93,7 +94,7 @@ mod tests {
     use crate::resource::declared;
 
     #[test]
-    fn a_resource_words_its_pages_with_one_heading_hook() {
+    fn a_resource_words_its_record_less_pages_and_its_records_pages_with_a_hook_each() {
         let hooks = quote!(
             impl halogen::ResourceHooks for PostResource {
                 async fn page_heading(page: RecordLessPage, user: &User, _: &()) -> laravel::Result<PageHeading> {
@@ -101,7 +102,8 @@ mod tests {
                 }
 
                 async fn record_heading(
-                    page: ResourcePage<'_, Post>,
+                    operation: Operation,
+                    post: &Post,
                     user: &User,
                     _: &(),
                 ) -> laravel::Result<PageHeading> {
@@ -110,23 +112,19 @@ mod tests {
             }
         );
         declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
-            let error = page_heading(declaration).unwrap_err().to_string();
-            assert!(error.starts_with("`record_heading` words every page"), "{error}");
+            let (_, words_records) = page_heading(declaration).unwrap();
+            assert!(words_records);
         });
-        let record = quote!(
+        let record_less = quote!(
             impl halogen::ResourceHooks for PostResource {
-                async fn record_heading(
-                    page: ResourcePage<'_, Post>,
-                    user: &User,
-                    _: &(),
-                ) -> laravel::Result<PageHeading> {
+                async fn page_heading(page: RecordLessPage, user: &User, _: &()) -> laravel::Result<PageHeading> {
                     Ok(PageHeading::default())
                 }
             }
         );
-        declared(quote!(model = Post, policy = PostPolicy), record, |declaration| {
+        declared(quote!(model = Post, policy = PostPolicy), record_less, |declaration| {
             let (_, words_records) = page_heading(declaration).unwrap();
-            assert!(words_records);
+            assert!(!words_records);
         });
     }
 }

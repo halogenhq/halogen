@@ -92,7 +92,7 @@ const newsroomZone = "Asia/Ho_Chi_Minh"
 
 // inTimeZones keeps the staff who read the panel in one of zones: those who
 // set it, and for the newsroom's own, those who set none.
-func inTimeZones(query *model.Builder[models.User], _ *models.User, zones []string) *model.Builder[models.User] {
+func inTimeZones(_ context.Context, query *model.Builder[models.User], _ *models.User, zones []string) *model.Builder[models.User] {
 	if !slices.Contains(zones, newsroomZone) {
 		return query.WhereIn("timezone", zones)
 	}

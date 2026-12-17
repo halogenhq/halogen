@@ -55,6 +55,7 @@ pub(crate) fn resource() -> Resource {
                 }
                 .into(),
             ],
+            locales: None,
         }),
         table: Table {
             columns: vec![Column {

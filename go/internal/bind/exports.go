@@ -196,6 +196,31 @@ type SheetColumn struct {
 	Selected    bool
 	text        *schema.TextColumn
 	own         *ExportColumn
+	// A translatable column's in one content locale: the column, and the
+	// locale whose value the cells hold.
+	column, locale string
+}
+
+// InLocales returns the sheet with each of translatable's columns, the
+// table's translatable columns, as a column for each of locales, the panel's
+// content locales: named after the column and the locale, as summary_vi,
+// labelled with the locale, its cells the locale's values.
+func (s Sheet) InLocales(translatable []string, locales []schema.ContentLocale) Sheet {
+	var sheet Sheet
+	for _, column := range s {
+		if !slices.Contains(translatable, column.Name) {
+			sheet = append(sheet, column)
+			continue
+		}
+		for _, locale := range locales {
+			shown := column
+			shown.Name, shown.Label = column.Name+"_"+locale.Code, column.Label+" ("+locale.Label+")"
+			shown.column, shown.locale = column.Name, locale.Code
+			sheet = append(sheet, shown)
+		}
+	}
+
+	return sheet
 }
 
 // Sheet is the columns that an export may write for a user, in order.
@@ -378,6 +403,20 @@ func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggr
 	}
 	if related, ok := table.Related[c.Name]; ok {
 		return related.read
+	}
+	if c.locale != "" {
+		return func(writer *wire.Writer, record any) (jsontext.Value, error) {
+			translations, err := writer.Attribute(record, c.column)
+			if err != nil || translations.Kind() != '{' {
+				return nil, err
+			}
+			var values map[string]jsontext.Value
+			if err := json.Unmarshal(translations, &values); err != nil {
+				return nil, err
+			}
+
+			return values[c.locale], nil
+		}
 	}
 
 	return func(writer *wire.Writer, record any) (jsontext.Value, error) { return writer.Attribute(record, c.Name) }

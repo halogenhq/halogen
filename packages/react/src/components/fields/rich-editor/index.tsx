@@ -9,6 +9,7 @@ import {
     type RichEditorBlock,
     type TextColor,
     type UploadTarget,
+    formatKilobytes,
 } from '@halogenhq/core';
 import { registeredEditorExtensions } from '@halogenhq/core/registry';
 import { editorUrl } from '@halogenhq/core/rich-content';
@@ -35,6 +36,7 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -129,6 +131,7 @@ function EditorField({
     const panel = usePanel();
     const auth = useAuth();
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const live = useLiveFields();
     const locked = disabled || !!readOnly;
     // The value the editor wrote last, which a value from elsewhere, such as a reset, differs from.
@@ -277,7 +280,7 @@ function EditorField({
         for (const file of files) {
             const maxSize = component.fileAttachmentsMaxSize;
             if (maxSize != null && file.size > maxSize * 1024) {
-                setFailure(t('forms.fields.file_upload.too_large', { size: maxSize }));
+                setFailure(t('forms.fields.file_upload.too_large', { size: formatKilobytes(maxSize, locale) }));
                 continue;
             }
             const end = trackUpload?.();

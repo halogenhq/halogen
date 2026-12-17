@@ -573,6 +573,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
 		}
+		if column.translatable {
+			table.Translatable = append(table.Translatable, column.base.Name)
+		}
 		if options.visibleFor != nil {
 			if table.VisibleFor == nil {
 				table.VisibleFor = map[string]*bind.Ability{}

@@ -29,7 +29,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     let resource = called_url(&panel, &request);
     panel.enter_as(&request, &caller.user);
-    panel.share_forms();
+    panel.share_forms(&request).await;
     resource_server::enter_tenant(&panel, &caller, &mut request).await?;
     mcp::serve(panel.erased(), caller, request, resource).await
 }

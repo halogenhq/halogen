@@ -43,6 +43,7 @@ pub(crate) async fn filtered(
                 records
             }
             Constraint::Related(name, keys) => records.filter_some(offered_condition(model, table, name, &keys, user)?),
+            Constraint::Untranslated(name, locale) => records.filter(model.untranslated(name, &locale)?),
             constraint => records.filter_some(condition(model, constraint)),
         };
     }
@@ -109,6 +110,7 @@ async fn searched(
     Ok(records)
 }
 
+// A translatable column matches its text in the request's content locale and the driver's fallback.
 async fn term_conditions(
     model: &ModelFacts,
     table: &TableSpec,
@@ -118,11 +120,15 @@ async fn term_conditions(
 ) -> laravel::Result<Vec<Condition>> {
     let mut conditions = Vec::new();
     for name in columns {
-        conditions.extend(
-            model
-                .search_condition(name, term, table.is_search_folded(name), mode)
-                .await?,
-        );
+        let folded = table.is_search_folded(name);
+        if table.is_translatable(name) {
+            let locales = crate::form::translatable::searched_locales().await;
+            if !locales.is_empty() {
+                conditions.push(model.translation_matches(name, &locales, term, folded)?);
+            }
+            continue;
+        }
+        conditions.extend(model.search_condition(name, term, folded, mode).await?);
     }
     Ok(conditions)
 }
