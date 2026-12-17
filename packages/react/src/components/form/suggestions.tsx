@@ -36,6 +36,8 @@ export function useFormOffer(store: FormStore, resource: Resource, record: Resou
         if (isLocked) return;
         return offerContext({
             type: 'form',
+            resource: slug,
+            key,
             label,
             read: () => {
                 const { fields, values } = store.getSnapshot();
