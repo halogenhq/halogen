@@ -553,8 +553,8 @@ fn key_text(key: &Value) -> String {
 }
 
 // The groups of a chart by a relation, named by the related records that the viewer may see, through their resource's
-// gates as `get-record` passes them: the 49 of the most value, then "Other" with the rest, the rows that relate none and
-// those that the viewer may not see.
+// gates as `get-record` passes them, which one query reads for the 49 of the most value. "Other" holds the rest, the
+// rows that relate none and those of the records that the viewer may not see.
 async fn named_by_related<U: PanelUser>(
     toolbox: &Toolbox<'_, U>,
     related: TypeId,
@@ -576,7 +576,7 @@ async fn named_by_related<U: PanelUser>(
         }
     };
     let (ranked, mut rest) = ranked(groups);
-    let keys: Vec<String> = ranked.iter().map(|row| key_text(&row.key)).collect();
+    let keys: Vec<Value> = ranked.iter().map(|row| row.key.clone()).collect();
     let titles = toolbox
         .records(&*resource)
         .viewable_titles(&keys)

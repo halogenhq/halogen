@@ -1070,6 +1070,14 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().record_links(user, keys)
     }
 
+    fn viewable_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+        self.inner.reads().viewable_records(user, keys)
+    }
+
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
         self.inner.reads().tree_node(parent, key)
     }
