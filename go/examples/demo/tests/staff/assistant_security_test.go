@@ -4,14 +4,17 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -270,4 +273,24 @@ func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
 			t.Errorf("the proposal names %+v and counts %v, not the pending comment alone", proposed.Records, proposed.Count)
 		}
 	}
+}
+
+func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
+	client := tests.New(t)
+	events := eventtest.New(client)
+	viewer := tests.Staff(t, client.Context(), models.RoleViewer)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.TextReply("I may not."),
+	)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, viewer).Send("Approve the pending comments").
+		AssertToolError("run-action", "Only moderators and editors moderate comments.")
+
+	conversation := answer.Message.Metadata.ConversationID
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
+		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Method == http.MethodPost &&
+			e.Path == "/admin/assistant/conversations/"+conversation &&
+			e.Origin.Kind == schema.ActivityOriginKindAssistant && e.Origin.Conversation == conversation
+	})
 }

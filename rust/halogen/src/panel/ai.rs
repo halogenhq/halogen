@@ -244,6 +244,7 @@ fn assistant_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     match &panel.ai.assistant {
         Some(assistant) => {
             problems.extend(assistant.problems());
+            problems.extend(open_action_problems(panel, "its assistant proposes", &assistant.actions));
             if panel.ai.conversations.is_none() {
                 problems.push(
                     "its assistant keeps each user's conversations, and the panel keeps none: add \
@@ -341,6 +342,10 @@ fn unopened_actions<U: PanelUser>(panel: &AnyPanel<U>) -> impl Iterator<Item = S
     let is_open = |name: &str| {
         ai.mcp.as_ref().is_some_and(|mcp| mcp.actions.contains(&name))
             || ai.api.as_ref().is_some_and(|api| api.actions.contains(&name))
+            || ai
+                .assistant
+                .as_ref()
+                .is_some_and(|assistant| assistant.actions.contains(&name))
     };
     panel
         .actions
@@ -349,8 +354,9 @@ fn unopened_actions<U: PanelUser>(panel: &AnyPanel<U>) -> impl Iterator<Item = S
         .filter(move |name| !is_open(name))
         .map(|name| {
             format!(
-                "it adds the action `{name}`, which neither its API nor its MCP server opens: open it with \
-                 `.action::<A>()` on its `Api` or its `Mcp`, or show it in the user menu with `MenuItem::action`"
+                "it adds the action `{name}`, which none of its API, its MCP server and its assistant opens: open it \
+                 with `.action::<A>()` on its `Api`, its `Mcp` or its `Assistant`, or show it in the user menu with \
+                 `MenuItem::action`"
             )
         })
 }
