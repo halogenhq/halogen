@@ -255,6 +255,8 @@ A page's `PageAnswer` adds the form's access, what the record hides of the infol
 
 **Whatever shapes the schema is in the declaration or in the answer.** A closure that `schema_for` ran would show one user's schema to another under the same key. When an input has no value that names it, put its output in the answer. `rust/examples/demo/tests/panel/schema_keys.rs` proves the rule over The Forge's personas and locales.
 
+A `GET` or `HEAD` asks what a policy or a page says of the user alone once: `decided_once` (`http/user_decisions.rs`) keeps the answer in the request's memos by user, tenant, panel, resource or page, and ability. `user_decisions::enter` marks the request, for the panel's pages and the HTTP API. A write has no mark and asks each time, since a policy may count what the write changed. A check that skips `Policy`, `page::authorize` or `dashboard::authorize` asks again.
+
 A record is read once too:
 
 - **`reading(user, &record, future)`** (`resource/decisions.rs`) keeps what the policy says of that record to that user while `future` runs. `decided` is the check that looks there first, and the generated `allows` goes through it.

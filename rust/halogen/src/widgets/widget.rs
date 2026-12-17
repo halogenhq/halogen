@@ -802,7 +802,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             crate::tenancy::ownership::cache_scope(),
         ))?;
         // The whole digest: two users' keys that met would show one the other's data.
-        let key = cache_key("halogen:widget", &[self.type_name, &shown]);
+        let key = cache_key("halogen:widget", &[&panel.name(), self.type_name, &shown]);
         let (content, name) = (self.content, self.name.clone());
         laravel::cache::flexible(&key, fresh, stale, async move || {
             resolve(content, &name, panel, user, filters, (location, resource), query_string).await

@@ -20,7 +20,7 @@ Give `Resource.Policy` a `halogen.Policy[M, U]`. A list ability returns `auth.Ab
 
 ::include[../../../go/examples/shop/docs/users-and-access/policies/admin/orders.go#users-and-access/policies/1]{meta='title="admin/orders.go"'}
 
-An ability returns nil to allow the operation. Use `auth.Allow` for a boolean decision or `auth.Deny` to give the user a reason. Propagate errors from database calls. The compiler checks signatures and panel registration reports missing required abilities.
+An ability returns nil to allow the operation. Use `auth.Allow` for a boolean decision or `auth.Deny` to give the user a reason. Propagate errors from database calls. The compiler checks signatures and panel registration reports missing required abilities. A request that only reads asks each ability once about a user, and once about a user and a record. A write asks each time, so a policy can count what the user has written.
 
 ## Panel and presentation abilities
 

@@ -4,6 +4,7 @@ pub(crate) mod middleware;
 pub(crate) mod partial;
 pub(crate) mod precognition;
 pub(crate) mod routes;
+pub(crate) mod user_decisions;
 
 use laravel::rate_limit::{self, Limit};
 

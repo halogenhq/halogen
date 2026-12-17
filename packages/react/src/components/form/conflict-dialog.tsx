@@ -22,6 +22,7 @@ import {
 import { controlSurface } from '@/components/fields/control-state';
 import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -44,8 +45,10 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
     const choice = (name: string) => choices[name] ?? 'mine';
 
     return (
+        // The body holds it, since the form that renders it would hold its radios and submit on Enter in one.
         <AlertDialog
             open
+            container={body}
             onOpenChange={(open) => {
                 if (!open) onDismiss();
             }}

@@ -298,7 +298,7 @@ func (p *panel) localize(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	return next(r.WithContext(bind.WithFormDefaults(ctx, p.formDefaults)))
+	return next(r.WithContext(asksOnce(bind.WithFormDefaults(ctx, p.formDefaults), r)))
 }
 
 func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.Context, error) {

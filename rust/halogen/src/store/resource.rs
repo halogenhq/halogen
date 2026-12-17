@@ -27,6 +27,7 @@ use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, Record
 use crate::form::{
     Field, FieldAccess, FormData, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, json_schema,
 };
+use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -1377,7 +1378,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async move {
             let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
-            trace.authorize(R::check_view_any(user)).await?.authorize()?;
+            trace.authorize(view_any::<R>(user)).await?.authorize()?;
             let parts = self.parts();
             let query = crate::macro_support::validate_filters(parts.table(), query).await?;
             let store = laravel::resolve::<R::Store>().await?;
@@ -1390,7 +1391,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async move {
             let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
-            trace.authorize(R::check_view_any(user)).await?.authorize()?;
+            trace.authorize(view_any::<R>(user)).await?.authorize()?;
             let parts = self.parts();
             let table = table_for(parts.table(), Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
@@ -1441,7 +1442,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
     ) -> BoxFuture<'a, Vec<String>> {
         Box::pin(async move {
             let trace = Trace::new(self.slug(), "index");
-            trace.authorize(R::check_view_any(user)).await?.authorize()?;
+            trace.authorize(view_any::<R>(user)).await?.authorize()?;
             let parts = self.parts();
             let table = table_for(parts.table(), Some(user)).await?;
             let query = client_query(&table, crate::macro_support::validate_filters(&table, query).await?);
@@ -1536,7 +1537,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let user = member(user)?;
             // The expansion belongs to the list, so it shows what the list may.
             let trace = Trace::new(self.slug(), "index");
-            trace.authorize(R::check_view_any(user)).await?.authorize()?;
+            trace.authorize(view_any::<R>(user)).await?.authorize()?;
             let table = table_for(self.parts().table(), Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -1590,7 +1591,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 return Err(laravel::abort(404));
             }
             let trace = Trace::new(self.slug(), "store");
-            trace.authorize(R::check_create(user)).await?.authorize()?;
+            trace.authorize(create::<R>(user)).await?.authorize()?;
             let hooks = R::hooks();
             let (mut data, files) = trace
                 .validate(parts.validate(user, Operation::Create, None, input, related))
@@ -1747,14 +1748,14 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
     fn can_view_any<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             match user {
-                Some(user) => Ok(R::check_view_any(user).await?.allowed()),
+                Some(user) => Ok(view_any::<R>(user).await?.allowed()),
                 None => Ok(false),
             }
         })
     }
 
     fn can_create<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().declaration.pages.create && R::check_create(user).await?.allowed()) })
+        Box::pin(async move { Ok(self.parts().declaration.pages.create && create::<R>(user).await?.allowed()) })
     }
 
     fn has_create_page(&self) -> bool {
@@ -1943,7 +1944,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 RunsOn::NoRecord => self.parts().record_less_action(action)?.form_for(user).await,
                 RunsOn::Selection => {
                     let form = self.parts().toolbar_actions.find(action)?.form()?;
-                    R::check_view_any(user).await?.authorize()?;
+                    view_any::<R>(user).await?.authorize()?;
                     Ok(form)
                 }
             }
@@ -2119,6 +2120,14 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
 
 fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
     user.ok_or_else(|| laravel::abort(403))
+}
+
+async fn view_any<R: StoreResource>(user: &R::User) -> laravel::Result<Access> {
+    decided_once(TypeId::of::<R>(), "view_any", Some(user), R::check_view_any(user)).await
+}
+
+async fn create<R: StoreResource>(user: &R::User) -> laravel::Result<Access> {
+    decided_once(TypeId::of::<R>(), "create", Some(user), R::check_create(user)).await
 }
 
 async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> laravel::Result<R::Model> {

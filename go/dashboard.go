@@ -171,7 +171,13 @@ func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Das
 // VisibleFor shows the dashboard, its page and its sidebar item, only to
 // the users whom ability allows; any other gets a 403.
 func (d *Dashboard[U, F]) VisibleFor(ability func() auth.Ability[U]) *Dashboard[U, F] {
-	d.engine.visible = users.CheckOf(ability)
+	engine, check := d.engine, users.CheckOf(ability)
+	if check == nil {
+		return d
+	}
+	engine.visible = func(ctx context.Context) error {
+		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return check(ctx) })
+	}
 
 	return d
 }

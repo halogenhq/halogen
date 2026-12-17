@@ -15,6 +15,7 @@ use crate::form::options::{
 };
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormSpec, Operation};
+use crate::http::user_decisions::decided_once;
 use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
@@ -249,9 +250,18 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     }
 }
 
+pub(crate) fn authorize<D: Dashboard>(user: &D::User) -> BoxFuture<'_, Access> {
+    Box::pin(decided_once(
+        TypeId::of::<D>(),
+        "authorize",
+        Some(user),
+        D::authorize(user),
+    ))
+}
+
 impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
     fn authorize<'a>(&'a self, user: &'a D::User) -> BoxFuture<'a, Access> {
-        Box::pin(D::authorize(user))
+        authorize::<D>(user)
     }
 
     fn props<'a>(
@@ -391,11 +401,11 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn can_access<'a>(&'a self, user: &'a D::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(D::authorize(user).await?.allowed()) })
+        Box::pin(async move { Ok(authorize::<D>(user).await?.allowed()) })
     }
 
     fn authorize<'a>(&'a self, user: &'a D::User) -> BoxFuture<'a, Access> {
-        Box::pin(D::authorize(user))
+        authorize::<D>(user)
     }
 
     fn header_actions(&self) -> &dyn Any {
