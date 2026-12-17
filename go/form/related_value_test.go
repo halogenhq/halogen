@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -87,21 +88,25 @@ func (*tags) Import(_ context.Context, cell string) ([]string, error) {
 	return strings.Split(cell, ", "), nil
 }
 
-func TestARelatedValueImportsAndCopiesItselfThroughItsOwnMethodsAlone(t *testing.T) {
-	erased := func(value form.RelatedValue[clipping, []string]) bind.RelatedValue {
-		probe, c := bind.NewProbe[clipping]()
-		bound, err := form.New(form.NewRelatedCustomField[clipping](&c.Labels, "LabelsInput", value)).BindForm(probe)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return bound.Inputs[0].RelatedValue
+// erased is value as the engine holds it, once its field binds.
+func erased(t *testing.T, value form.RelatedValue[clipping, []string]) bind.RelatedValue {
+	t.Helper()
+	probe, c := bind.NewProbe[clipping]()
+	bound, err := form.New(form.NewRelatedCustomField[clipping](&c.Labels, "LabelsInput", value)).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
 	}
+
+	return bound.Inputs[0].RelatedValue
+}
+
+func TestARelatedValueImportsAndCopiesItselfThroughItsOwnMethodsAlone(t *testing.T) {
 	ctx := context.Background()
 	rollsBack := bind.RelatedSave{Created: true, OnRollback: func(undo func(context.Context)) { undo(ctx) }}
 	source, replica := &clipping{ID: 1}, &clipping{ID: 2}
 
 	kept := &tags{}
-	value := erased(kept)
+	value := erased(t, kept)
 	imported, err := value.Import(ctx, "go, rust")
 	if read, _ := imported.([]string); !value.Imports() || err != nil || !slices.Equal(read, []string{"go", "rust"}) {
 		t.Errorf("the tags import %v: %v", imported, err)
@@ -113,7 +118,7 @@ func TestARelatedValueImportsAndCopiesItselfThroughItsOwnMethodsAlone(t *testing
 		t.Errorf("the save's rollback leaves the tags as they are: %v", err)
 	}
 
-	value = erased(labels{})
+	value = erased(t, labels{})
 	if _, err := value.Import(ctx, "go"); value.Imports() || err == nil {
 		t.Error("labels that no import reads import a cell")
 	}
@@ -193,5 +198,56 @@ func TestARelatedFieldThatUploadsSendsItsRulesAndTakesTheFilesThatTheSaveFinds(t
 	_, err = form.New(form.NewCustomField(&c.Title, "ScanInput").Uploads(form.NewFileRules())).BindForm(probe)
 	if want := "the title field takes uploads, which only a related value keeps"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a column's custom field that uploads binds with %v", err)
+	}
+}
+
+// scanned keeps a clipping's labels, each the token of a scan that must wait for the field.
+type scanned struct {
+	labels
+	checked *form.Check
+}
+
+func (s *scanned) Check(ctx context.Context, tokens []string, check *form.Check) error {
+	s.checked = check
+	var invalid validation.Errors
+	for i, token := range tokens {
+		scan, err := check.Upload(ctx, token)
+		if err != nil {
+			return err
+		}
+		if scan == nil {
+			invalid.Add(fmt.Sprintf("%s.%d", check.Field, i), "Upload the scan again.")
+		}
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
+}
+
+func TestARelatedValueChecksWhatTheSaveWritesWithTheUploadsThatItFinds(t *testing.T) {
+	ctx := context.Background()
+	kept := &scanned{}
+	value := erased(t, kept)
+	finds := bind.RelatedCheck{Field: "labels", Creates: true, Upload: func(_ context.Context, token string) (files.Token, bool, error) {
+		return files.Token{Name: "scan.png"}, token == "mine", nil
+	}}
+
+	err := value.Check(ctx, []string{"mine", "another session's"}, finds)
+	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields.Messages("labels.1")) == 0 || len(invalid.Fields.Messages("labels.0")) > 0 {
+		t.Errorf("the check of a scan that waits and one that doesn't fails with %v", err)
+	}
+	if kept.checked == nil || kept.checked.Field != "labels" || !kept.checked.Creates {
+		t.Errorf("the value checks for %+v", kept.checked)
+	}
+	if err := value.Check(ctx, []string{"mine"}, finds); err != nil {
+		t.Errorf("the check of a scan that waits fails with %v", err)
+	}
+	if err := value.Check(ctx, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err == nil {
+		t.Error("a check that finds no upload, as an import's, passes a scan")
+	}
+	if err := erased(t, labels{}).Check(ctx, []string{"mine"}, bind.RelatedCheck{Field: "labels"}); err != nil {
+		t.Errorf("labels that check nothing fail with %v", err)
 	}
 }
