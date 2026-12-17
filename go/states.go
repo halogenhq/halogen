@@ -326,14 +326,13 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	if _, ok := validate.PrecognitionOf(r); !ok {
 		return nil
 	}
-	_, err := pg.prepare(r, action)
-	member := ""
-	if action.Kind == bind.ActionBulk {
-		// A bulk run's body holds the modal's input beside the selection.
-		member = "input"
+	run, err := sentRun(r, action)
+	if err != nil {
+		return web.Fail(err)
 	}
+	_, err = pg.prepare(r, run)
 
-	return prepared(r, member, action.Inputs, action.StepHooks, schema.OperationCreate, err)
+	return prepared(r, run.values, action.Inputs, action.StepHooks, schema.OperationCreate, err)
 }
 
 const formStateSegment = "form-state"

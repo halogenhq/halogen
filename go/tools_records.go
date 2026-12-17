@@ -92,11 +92,7 @@ func (b *toolbox) listRecords(r *web.Request, asked listArguments) (toolReply, e
 	if asked.Summaries {
 		reads.Set("summaries", "true")
 	}
-	request, err := programRequest(r.Context(), r, http.MethodGet, nil, reads)
-	if err != nil {
-		return toolReply{}, err
-	}
-	request = e.within(request)
+	request := e.within(listRequest(r, reads))
 	listed, err := e.list(request)
 	if err != nil {
 		return toolReply{}, err

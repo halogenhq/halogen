@@ -11,8 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type batchKey struct{}
-
 type actionSnapshot struct {
 	id     any
 	before schema.ResourceRecord

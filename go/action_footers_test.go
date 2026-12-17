@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -24,12 +25,8 @@ func TestAFooterModalValidatesItsParentsInputWithTheApplicationsServices(t *test
 		WithContext(client.Context())
 	// The parent's rules, such as a relationship's existence, reach the
 	// application's database and cache.
-	parent := &bind.Action{Prepare: func(req *web.Request) (any, error) {
-		input, err := req.Bind[map[string]string]()
-		if err != nil {
-			return nil, err
-		}
-		return input["published_at"], cache.Put(req, "halogen.footer-test", true, time.Minute)
+	parent := &bind.Action{Prepare: func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
+		return string(values["published_at"]), cache.Put(ctx, "halogen.footer-test", true, time.Minute)
 	}}
 	var filled any
 	footer := &bind.Action{Parent: parent, FooterModal: func(_ context.Context, _ any, input any) (schema.ActionModal, error) {
@@ -40,7 +37,7 @@ func TestAFooterModalValidatesItsParentsInputWithTheApplicationsServices(t *test
 	if _, err := (&resourcePages{}).footerModal(r, footer, nil); err != nil {
 		t.Fatal(err)
 	}
-	if filled != "2027-01-04T09:00:00Z" {
+	if filled != `"2027-01-04T09:00:00Z"` {
 		t.Errorf("the footer's modal starts from %v", filled)
 	}
 }

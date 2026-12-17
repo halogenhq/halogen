@@ -20,7 +20,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page; `user_decisions.go`, what it says of the user alone |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go` and `internal/wire`, which write the rows, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
 | Its writes | `write.go`, what a writer hands over, `writes.go`, `children.go`, the related records of a has-many repeater, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
-| Actions | `actions.go` places them, `action_runs.go` and `selection.go` run them, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
+| Actions | `actions.go` places them, `run.go` runs one, for `action_runs.go` and `selection.go`, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
 | Relation managers | `relation_manager.go`, `relation_pages.go` |
 | Pages of the panel's own | `schema_page.go`, `record_page.go`, `custom_page.go`, `dashboard.go`, `cluster.go` |
 | Plugins and assets | `plugin*.go`, `assetmodules.go`, `renderer.go`, `custom_elements.go` |
@@ -155,6 +155,7 @@ The files disk must be private, and `Register` refuses one that the configuratio
 
 An action is a host's type whose methods declare it (`Definition`, `Authorize`, `Handle`), listed with the constructor of its kind. Its setters there change how it shows in that place.
 
+- A run is a value too (`run.go`): the action, the modal's values, the versions that the user saw and the session of its uploads. `runAction` runs one on a record, `runOnKeys` on a selection and `runAlone` on none. A page, a program, a queued job and a download's link all end there, so a rule of a run goes in one of the three.
 - A run authorizes before it answers anything, and a precognitive request stops once the input is valid.
 - `RequiresVersion` runs on the record read again with its row locked. Each record of a bulk run has a transaction of its own, and `Atomic` gives the whole run one.
 - An all-matching selection is counted in the list's scope, to one past `MaxSelectableRecords`.
@@ -221,7 +222,7 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 An application links the SDK for its panel's server once it imports package `mcp`, whose `New` hands the panel `internal/mcpserver`:
 
 - `internal/mcpserver` is the transport and the only code of the server that imports the SDK. `internal/mcpwire` is what passes between it and the panel: a call, its answers and a task.
-- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the resource's own `store` and `update`. It runs an action through the pages' handler, with a request of their shape. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
+- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the resource's own `store` and `update`. It runs an action as an `actionRun`, as they do. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
 - A refusal that the client's model can act on is a `toolError`, and the tools' names, schemas and codes are `docs/shared/mcp-tools.md`'s, the same in Rust.
 - `halogentest.NewMCP` calls the server through the panel's routes.
 

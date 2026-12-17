@@ -1,7 +1,6 @@
 package halogen
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -27,8 +26,11 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -405,86 +407,8 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	case bind.BuiltinReplicate:
 		return pg.replicate(r, trace, action, record)
 	}
-	// A download counts as its link runs it.
-	if !action.Downloads {
-		if err := pg.throttleRun(r, action, key); err != nil {
-			return web.Fail(err)
-		}
-	}
-	input, err := pg.prepare(r, action)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if isQueued(action) {
-		return pg.queue(r, action, queuedRecord, []string{key}, nil)
-	}
-	if action.Downloads {
-		return pg.pendDownload(r, action, key)
-	}
-	r = pg.collectUndo(r, action)
-	running, span := trace.start(r, "write")
-	result, failed := pg.run(running, action, key, record, input)
-	span.End()
-	if failed != nil {
-		return failed
-	}
 
-	return pg.respondWithUndo(r, action, result, key)
-}
-
-func (pg *resourcePages) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
-	result, err := pg.runAction(r, action, key, record, input)
-	if err != nil {
-		return nil, pg.actionFailed(r, err)
-	}
-
-	return result, nil
-}
-
-// A download's run holds no transaction, since its file streams once the run has returned.
-func (pg *resourcePages) runAction(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, error) {
-	input, stored, err := pg.storeModalFiles(r, action, input)
-	if err != nil {
-		return nil, err
-	}
-	var result *bind.Result
-	handle := func(r *web.Request, current any) error {
-		// The action may write the stored files before it fails.
-		stored.Hold(r)
-		var err error
-		before := snapshotOf(pg.resource, current)
-		if result, err = action.Handle(r, current, input); err != nil {
-			return err
-		}
-		return before.dispatch(r, current, pg.resource.Labels().Slug, key, action.Schema.Name, "")
-	}
-	if action.Downloads {
-		current := record
-		if requiresVersion(action) {
-			err = db.Transaction(r, func(ctx context.Context) error {
-				var err error
-				current, err = pg.current(r.WithContext(ctx), action, record, r.URL.Query())
-				return err
-			})
-		}
-		if err == nil {
-			err = handle(r, current)
-		}
-	} else {
-		err = pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
-			current, err := pg.current(r, action, record, r.URL.Query())
-			if err != nil {
-				return err
-			}
-			return handle(r, current)
-		})
-	}
-	stored.Settle(r, err)
-	if err != nil {
-		return nil, err
-	}
-
-	return result, nil
+	return pg.answerOnRecord(r, action, key, record)
 }
 
 type pendingDownload struct {
@@ -515,18 +439,14 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 	return cache.Forget(ctx, key)
 }
 
-func (pg *resourcePages) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
-	body, err := r.JSON[map[string]jsontext.Value]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	input, err := json.Marshal(body)
+func (pg *resourcePages) pendDownload(r *web.Request, run actionRun, key string) *web.Response {
+	input, err := json.Marshal(run.values)
 	if err != nil {
 		return web.Fail(err)
 	}
 	token := str.Random(40)
 	slug := pg.resource.Labels().Slug
-	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: action.Schema.Name, Input: input, Version: r.URL.Query().Get("version")}
+	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: run.action.Schema.Name, Input: input, Version: run.version}
 	if err := cache.Put(r, downloadKey(token), pending, downloadLifetime); err != nil {
 		return web.Fail(err)
 	}
@@ -565,27 +485,20 @@ func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
 	if err := pg.offers(r, action, record); err != nil {
 		return web.Fail(err)
 	}
-	target := "/"
-	if pending.Version != "" {
-		target += "?" + url.Values{"version": {pending.Version}}.Encode()
+	if err := pg.throttleRun(r, action, pending.Key); err != nil {
+		return web.Fail(err)
 	}
-	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target, bytes.NewReader(pending.Input))
+	run := actionRun{action: action, version: pending.Version, session: upload.SessionOf(r)}
+	if run.values, err = validate.Members(pending.Input); err == nil {
+		run, err = pg.prepare(r, run)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	request.Header.Set("Content-Type", "application/json")
-	run := builtRequest(request)
-	if err := pg.throttleRun(run, action, pending.Key); err != nil {
-		return web.Fail(err)
-	}
-	input, err := pg.prepare(run, action)
-	if err != nil {
-		return web.Fail(err)
-	}
-	result, failed := pg.run(run, action, pending.Key, record, input)
+	result, err := pg.runAction(r, run, pending.Key, record)
 	switch {
-	case failed != nil:
-		return failed
+	case err != nil:
+		return pg.actionFailed(r, err)
 	case result == nil || result.Download == nil:
 		return web.Fail(errors.New("a download action answered without a file: return action.Download"))
 	}
@@ -602,32 +515,9 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	if err := pg.refuseReadOnly(r, action.Schema.Name, runNoRecord); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.offers(r, action, nil); err != nil {
-		return web.Fail(err)
-	}
-	if answer := pg.asked(r, action); answer != nil {
-		return answer
-	}
-	if err := pg.throttleRun(r, action, ""); err != nil {
-		return web.Fail(err)
-	}
-	input, err := pg.prepare(r, action)
-	if err != nil {
-		return web.Fail(err)
-	}
-	input, stored, err := pg.storeModalFiles(r, action, input)
-	if err != nil {
-		return web.Fail(err)
-	}
-	// The action may write the stored files before it fails.
-	stored.Hold(r)
-	result, err := action.Handle(r, nil, input)
-	stored.Settle(r, err)
-	if err != nil {
-		return pg.actionFailed(r, err)
-	}
+	slug := pg.resource.Labels().Slug
 
-	return pg.panel.respond(r, result)
+	return pg.answerAlone(r, action, slug+"|"+action.Schema.Name, files.ResourceActionTarget(slug, action.Schema.Name), false)
 }
 
 func (pg *resourcePages) delete(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
@@ -698,8 +588,8 @@ func (pg *resourcePages) runTransaction(r *web.Request, action *bind.Action, loc
 }
 
 // The record as the last write left it, whose row the run's transaction locks, and which is offered the action again.
-func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
-	compared := requiresVersion(action) && query.Has("version")
+func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, sent string) (any, error) {
+	compared := requiresVersion(action) && sent != ""
 	if pg.resource.isStored() && !action.Undoable && !compared {
 		return record, nil
 	}
@@ -714,7 +604,7 @@ func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record a
 	if err != nil {
 		return nil, err
 	}
-	if version.String() != query.Get("version") {
+	if version.String() != sent {
 		label := pg.resource.Labels().In(ctx).ModelLabel
 		return nil, web.Errorf(http.StatusConflict, "%s", pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label}))
 	}
@@ -897,19 +787,18 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err := pg.panel.accounts.CheckAction(r, action.Schema, nil, false); err != nil {
 		return web.Fail(err)
 	}
-	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
-	run, err := r.Bind[bulkRun]()
+	selection, err := r.Bind[bulkRun]()
 	if err == nil {
-		err = run.check()
+		err = selection.check()
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	if run.All && requiresVersion(action) {
+	if selection.All && requiresVersion(action) {
 		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(schema.StatusDanger).send(r)
 		return web.Back()
 	}
-	keys, err := pg.selected(r, run, isQueued(action))
+	keys, err := pg.selected(r, selection, isQueued(action))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -919,25 +808,26 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err := pg.throttleRun(r, action, ""); err != nil {
 		return web.Fail(err)
 	}
-	input, err := pg.prepare(r, action)
+	run, err := sentRun(r, action)
+	if err == nil {
+		run, err = pg.prepare(r, run)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
+	run.versions, run.batch = selection.Versions, str.ULID()
 	if isQueued(action) {
-		return pg.queue(r, action, queuedBulk, keys, run.Versions)
+		return pg.queue(r, run, queuedBulk, keys)
 	}
 	ctx, tell := gather(pg.collectUndo(r, action))
 	defer tell()
 	r = r.WithContext(ctx)
-	trace := newTrace(pg.resource, action.Schema.Name)
-	if action.HandleCollection != nil {
-		return pg.runCollection(r, trace, action, keys, run.Versions, input)
+	outcomes, result, err := pg.runOnKeys(r, run, keys)
+	if err != nil {
+		return web.Fail(err)
 	}
-	var outcomes []schema.RecordOutcome
-	if action.Atomic {
-		outcomes = pg.runAtomic(r, trace, action, keys, run.Versions, input)
-	} else {
-		outcomes = pg.runEach(r, trace, action, keys, run.Versions, input)
+	if result != nil {
+		return pg.panel.respond(r, result)
 	}
 	if err := pg.bulkToast(r, action, outcomes); err != nil {
 		return web.Fail(err)
@@ -946,11 +836,11 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+func (pg *resourcePages) runEach(r *web.Request, trace trace, run actionRun, keys []string) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	deadline := time.Now().Add(inRequestBudget)
 	for at, key := range keys {
-		if time.Now().After(deadline) {
+		if !run.queued && time.Now().After(deadline) {
 			reason := pg.panel.trans(r, "actions.queued.out_of_time", nil)
 			for _, key := range keys[at:] {
 				outcomes = append(outcomes, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &reason})
@@ -959,8 +849,8 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, action *bind.Actio
 		}
 		var record any
 		err := trace.write(r, func(r *web.Request) error {
-			return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) (err error) {
-				record, err = pg.runOn(r, action, key, versions, input)
+			return pg.runTransaction(r, run.action, pg.lockForRun(run.action), func(r *web.Request) (err error) {
+				record, err = pg.runOn(r, run, key)
 				return err
 			})
 		})
@@ -971,19 +861,19 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, action *bind.Actio
 }
 
 // Each record has a savepoint: a rejected one keeps its values alone, and any other error rolls back the whole run.
-func (pg *resourcePages) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+func (pg *resourcePages) runAtomic(r *web.Request, trace trace, run actionRun, keys []string) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	failed := ""
 	err := trace.write(r, func(r *web.Request) error {
 		return db.Transaction(r, func(ctx context.Context) error {
-			run := r.WithContext(ctx)
+			r := r.WithContext(ctx)
 			for _, key := range keys {
 				var record any
-				err := db.Transaction(run, func(ctx context.Context) (err error) {
-					record, err = pg.runOn(run.WithContext(ctx), action, key, versions, input)
+				err := db.Transaction(r, func(ctx context.Context) (err error) {
+					record, err = pg.runOn(r.WithContext(ctx), run, key)
 					return err
 				})
-				outcome := pg.outcomeOf(run, key, record, err)
+				outcome := pg.outcomeOf(r, key, record, err)
 				if outcome.Outcome == schema.OutcomeFailed {
 					failed = key
 					outcomes = append(outcomes, outcome)
@@ -1066,7 +956,7 @@ func (e *rejected) Error() string {
 }
 
 // The record comes back beside the error, for its title.
-func (pg *resourcePages) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) (any, error) {
+func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (any, error) {
 	record, err := pg.resource.findLocked(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
 		return nil, &rejected{}
@@ -1075,11 +965,12 @@ func (pg *resourcePages) runOn(r *web.Request, action *bind.Action, key string, 
 		return nil, err
 	}
 
-	return record, pg.runOnRecord(r, action, key, record, versions, input)
+	return record, pg.runOnRecord(r, run, key, record)
 }
 
-func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key string, record any, versions map[string]any, input any) error {
-	if sent, ok := versions[key]; ok && requiresVersion(action) {
+func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, record any) error {
+	action, batch := run.action, run.batch
+	if sent, ok := run.versions[key]; ok && requiresVersion(action) {
 		version, err := pg.resource.recordVersion(r, record)
 		if err != nil {
 			return err
@@ -1100,7 +991,6 @@ func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key st
 		return &rejected{message: message}
 	}
 	slug := pg.resource.Labels().Slug
-	batch, _ := r.Value(batchKey{}).(string)
 	before := snapshotOf(pg.resource, record)
 	switch action.Builtin {
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
@@ -1112,7 +1002,7 @@ func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key st
 			return err
 		}
 	default:
-		if _, err := action.Handle(r, record, input); err != nil {
+		if _, err := action.Handle(r, record, run.input); err != nil {
 			return err
 		}
 	}
@@ -1472,13 +1362,4 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	}
 
 	return denial.Message, true
-}
-
-func (pg *resourcePages) prepare(r *web.Request, action *bind.Action) (any, error) {
-	input, err := action.Prepare(r)
-	if err != nil {
-		return nil, err
-	}
-
-	return pg.withSelection(r, action, input)
 }
