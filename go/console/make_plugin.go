@@ -233,7 +233,7 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 			[2]string{at("go/migrations/migrations.go"), "plugin.module.migrations.go.stub"},
 			[2]string{at("go/migrations/" + migration + ".go"), "plugin.module.migration.go.stub"})
 	}
-	files := append(repositoryFiles(root),
+	files := append(append(repositoryFiles(root), uiFiles(root)...),
 		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
 		[2]string{at("go/README.md"), "plugin.module.readme.md.stub"},
 		[2]string{at(".github/workflows/go.yml"), "plugin.module.ci.yml.stub"},
@@ -308,6 +308,7 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 		"readme_database": "",
 		"readme_engines":  "",
 		"renderers":       "",
+		"mode":            "",
 	}
 	addRequirement(values)
 	testJob, frontend := "plugin.module.ci.test.yml.stub", "plugin/readme.element.md.stub"
@@ -328,6 +329,7 @@ func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, 
 		"frontend":               {frontend},
 		"copies":                 {"plugin/package.copy.json.stub"},
 		"compatibility_editions": {"plugin.module.compatibility.yml.stub"},
+		"dependabot_editions":    uiDependabot,
 		"release_checks":         {"plugin.module.release.check.yml.stub"},
 		"release_jobs":           {"plugin.module.release.yml.stub"},
 	}); err != nil {
@@ -393,28 +395,38 @@ func repositoryPath(link string) (string, error) {
 	return strings.TrimSuffix(strings.Trim(at, "/"), ".git"), nil
 }
 
-// repositoryFiles are the files of a repository that a plugin and a theme
-// have the same, whichever editions it holds, but for the parts that each
-// edition adds to them.
+// repositoryFiles are the files of a repository that a plugin, a theme and
+// an icon set have the same, whichever editions it holds, but for the parts
+// that each edition adds to them.
 func repositoryFiles(root string) [][2]string {
 	return [][2]string{
 		{root + "/README.md", "plugin/readme.md.stub"},
 		{root + "/CHANGELOG.md", "plugin/changelog.md.stub"},
 		{root + "/LICENSE", "plugin/license.stub"},
-		{root + "/stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"},
 		{root + "/.github/dependabot.yml", "plugin/dependabot.yml.stub"},
 		{root + "/.github/workflows/release.yml", "plugin/release.yml.stub"},
 		{root + "/.github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"},
+	}
+}
+
+// uiFiles are the files of a repository whose frontend is in ui/, a
+// plugin's or a theme's, that its editions have the same.
+func uiFiles(root string) [][2]string {
+	return [][2]string{
+		{root + "/stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"},
 		{root + "/ui/.gitignore", "plugin/gitignore.stub"},
 	}
 }
 
-// addParts fills each key of parts with its stubs, and the keys that a
-// plugin and a theme share with the Go edition's own.
+// uiDependabot is what dependabot updates of a repository whose frontend is
+// in ui/: the Go module's dependencies and the npm package's.
+var uiDependabot = []string{"plugin.module.dependabot.yml.stub", "plugin/dependabot.ui.yml.stub"}
+
+// addParts fills each key of parts with its stubs, and the README's table
+// of editions with the Go edition's row.
 func addParts(base string, values map[string]string, parts map[string][]string) error {
 	values["edition"] = "go"
 	parts["readme_editions"] = []string{"plugin.module.readme.edition.md.stub"}
-	parts["dependabot_editions"] = []string{"plugin.module.dependabot.yml.stub"}
 	filled := map[string]string{}
 	for key, names := range parts {
 		var texts []string

@@ -353,6 +353,7 @@ fn make_crate(
     let kept = ["ui", "rust"].map(|directory| path(&format!("{directory}/resources/js/halogen/.gitkeep")));
 
     let mut templates = repository_files(&root);
+    templates.extend(ui_files(&root));
     templates.extend([
         (path("rust/Cargo.toml"), "plugin.crate.toml.stub"),
         (path("rust/src/lib.rs"), "plugin.crate.rs.stub"),
@@ -456,6 +457,7 @@ fn make_crate(
             ("bundle", if element { "src" } else { "dist" }),
             ("bundle_files", &bundle_files),
             ("renderers", &renderers),
+            ("mode", ""),
             ("test_job", &database.test_job),
             ("include_note", database.include_note),
             ("include_database", database.include),
@@ -479,10 +481,7 @@ fn make_crate(
             part(project, "plugin.crate.readme.edition.md.stub", &values),
         ),
         ("frontend", part(project, readme, &values)),
-        (
-            "dependabot_editions",
-            part(project, "plugin.crate.dependabot.yml.stub", &values),
-        ),
+        ("dependabot_editions", dependabot_with_ui(project, &values)),
         (
             "compatibility_editions",
             part(project, "plugin.crate.compatibility.yml.stub", &values),
@@ -586,11 +585,9 @@ pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
         ("README.md", "plugin/readme.md.stub"),
         ("CHANGELOG.md", "plugin/changelog.md.stub"),
         ("LICENSE", "plugin/license.stub"),
-        ("stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"),
         (".github/dependabot.yml", "plugin/dependabot.yml.stub"),
         (".github/workflows/release.yml", "plugin/release.yml.stub"),
         (".github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"),
-        ("ui/.gitignore", "plugin/gitignore.stub"),
         // crates.io's archive holds the crate's directory alone.
         ("rust/LICENSE", "plugin/license.stub"),
         ("rust/.gitignore", "plugin.crate.gitignore.stub"),
@@ -598,6 +595,25 @@ pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
     ]
     .map(|(file, stub)| (format!("{root}/{file}"), stub))
     .into()
+}
+
+/// The files of a repository whose frontend `ui` builds, a plugin's or a theme's.
+pub(super) fn ui_files(root: &str) -> Vec<(String, &'static str)> {
+    [
+        ("stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"),
+        ("ui/.gitignore", "plugin/gitignore.stub"),
+    ]
+    .map(|(file, stub)| (format!("{root}/{file}"), stub))
+    .into()
+}
+
+/// The updates of the crate's dependencies and of the frontend's in `ui`.
+pub(super) fn dependabot_with_ui(project: &Project, values: &[(&str, &str)]) -> String {
+    format!(
+        "{}\n{}",
+        part(project, "plugin.crate.dependabot.yml.stub", values),
+        part(project, "plugin/dependabot.ui.yml.stub", values)
+    )
 }
 
 /// The script that copies what `ui` builds into the crate, from the template `name`.
@@ -944,7 +960,7 @@ mod tests {
             dependabot.contains("- package-ecosystem: cargo\n    directory: /rust\n"),
             "{dependabot}"
         );
-        for (file, _) in repository_files(root) {
+        for (file, _) in repository_files(root).into_iter().chain(ui_files(root)) {
             let text = project.read(&file);
             assert!(!text.replace("${{", "").contains("{{"), "{file}\n{text}");
         }
