@@ -5,7 +5,7 @@ type: how-to
 related:
   - integrations/mcp-server
   - integrations/assistant
-  - shared/mcp-tools
+  - shared/ai-tools
   - testing/mcp
 prerequisites:
   - integrations
@@ -52,6 +52,6 @@ The panel refuses to boot an access that opens an action, a bulk action or a del
 ## See also
 
 - How-to | [Serve an MCP server](mcp-server.md)
-- Reference | [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing | [Test the MCP server](../testing/mcp.md)
 - How-to | [Choose the assistant's provider](providers.md)
