@@ -44,7 +44,7 @@ Each of the three follows the action's `handle` once it succeeds, inside the run
 
 Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values appear as `[redacted]` unless null. Many-to-many changes use related keys as strings.
 
-`Origin::current()` reads the request or job context and defaults to `Origin::Panel`. [MCP](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) calls carry `Mcp { client, token }` and `Api { client, token }`. The token field contains the credential ID. The [assistant](../integrations/assistant.md)'s carry `Assistant { conversation }`, with the ID of the conversation in which the user approved the write. Queued work inherits the actor, panel and origin. Read the tenant with `halogen::tenancy::key`.
+`Origin::current()` reads the request or job context and defaults to `Origin::Panel`. [MCP](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) calls carry `Mcp { client, token }` and `Api { client, token }`. `client` is the name of the personal access token or of the OAuth client, and `token` the credential's ID, never its secret. The [assistant](../integrations/assistant.md)'s carry `Assistant { conversation }`, with the ID of the conversation in which the user approved the write. Queued work inherits the actor, panel and origin. Read the tenant with `halogen::tenancy::key`.
 
 This listener takes an `Event<RecordUpdated>`. It checks for a stock change to zero on products, reads the integer primary key and removes the product from the home page if it's featured.
 

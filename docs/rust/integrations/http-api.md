@@ -157,7 +157,7 @@ A [nested resource](../resources/nested-resources.md) is at `{panel}/api/{parent
 
 A user gets 120 calls a minute across their tokens, of which 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a 429 with `Retry-After`.
 
-Write events name the token as the client. A policy's refusal dispatches `AuthorizationDenied` with the origin `Api`.
+A script's writes dispatch the panel's own [write events](../reference/events.md#write-events), and a policy's refusal dispatches `AuthorizationDenied`. Their origin is `Origin::Api`, whose `client` is the personal access token's name or the OAuth client's registered name, and whose `token` is the credential's ID. The [activity log](../resources/activity-log.md) shows such a write as “Olivia Martin via the API”.
 
 `Api::search` opens `GET /admin/api/search?search=` over the resources that the token and the user may read.
 
