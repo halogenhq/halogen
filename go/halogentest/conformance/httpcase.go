@@ -476,6 +476,7 @@ type expected struct {
 	Flash     jsontext.Value `json:"flash,omitzero"`
 	Errors    jsontext.Value `json:"errors,omitzero"`
 	JSON      jsontext.Value `json:"json,omitzero"`
+	Stream    jsontext.Value `json:"stream,omitzero"`
 	Rust      *accepted      `json:"rust,omitzero"`
 	Go        *accepted      `json:"go,omitzero"`
 }
@@ -561,6 +562,9 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			match(want, body, "json", &problems)
 			capture(want, body, captured)
 		}
+	}
+	if e.Stream != nil {
+		problems = append(problems, e.checkStream(response.Body, captured)...)
 	}
 	isPage := response.Header.Get("X-Inertia") == "true" || e.Component != nil
 	if !isPage || response.Status >= 300 && response.Status < 400 {
