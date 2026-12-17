@@ -87,7 +87,7 @@ func submit(method, body string) *web.Request {
 func validating(body string, only ...string) *web.Request {
 	request := submit(http.MethodPost, body)
 
-	return request.WithContext(context.WithValue(request.Context(), precognitionKey{}, precognition{only: only, named: true}))
+	return request.WithContext(validate.WithPrecognition(request.Context(), validate.Precognition{Only: only, Named: true}))
 }
 
 func columns(w written) []string {
@@ -518,7 +518,7 @@ func TestACurrentPasswordIsCheckedOnlyOnceTheInputIsValidAndNeverOnAPrecognitive
 	}
 }
 
-func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
+func TestAFieldCleansItsValueAsTheRequestsPanelSays(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["title"].Clean = func(ctx context.Context, value any) any {
 			if text, ok := value.(string); ok && !bind.FormDefaultsOf(ctx).WithoutTrim {
@@ -527,20 +527,27 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 			return value
 		}
 	})
-	request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
-	validate.Clean(request, resource.inputs, schema.OperationCreate, "")
-	input, err := request.Bind[map[string]any]()
-	if err != nil {
-		t.Fatal(err)
+	for title, defaults := range map[string]bind.FormDefaults{"Rust": {}, " Rust ": {WithoutTrim: true}} {
+		request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
+		written, err := resource.validate(request.WithContext(bind.WithFormDefaults(request.Context(), defaults)), schema.OperationCreate, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := written.scratch.Interface().(*story); got.Title != title || got.Note != " kept " {
+			t.Errorf("under %+v the create writes %+v", defaults, got)
+		}
 	}
-	if input["title"] != "Rust" || input["note"] != " kept " {
-		t.Errorf("the request holds %v", input)
-	}
-	request = submit(http.MethodPost, `{"title":" Rust "}`)
-	request = request.WithContext(bind.WithFormDefaults(request.Context(), bind.FormDefaults{WithoutTrim: true}))
-	validate.Clean(request, resource.inputs, schema.OperationCreate, "")
-	if input, err = request.Bind[map[string]any](); err != nil || input["title"] != " Rust " {
-		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
+}
+
+func TestAnEditsExpressionReadsTheRecordsValueOfAFieldThatTheSaveLeavesOut(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["published_at"].Conditions.RequiredWhen = expr(t, `{"op":"isTrue","field":"published"}`)
+	})
+
+	_, err := resource.validate(submit(http.MethodPatch, `{"title":"Rust 1.92","published_at":null}`), schema.OperationEdit, &story{ID: 5, Published: true})
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || invalid.Fields.Messages("published_at") == nil {
+		t.Errorf("a save that clears a published story's date answers %v, not an error on published_at", err)
 	}
 }
 

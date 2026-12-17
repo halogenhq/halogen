@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -49,8 +50,8 @@ func (s *stepValidated) header() (string, error) {
 
 // stepValidation runs the hook of the wizard's step whose fields request names, on input, which is valid. The hook reads
 // only the fields that the user may see, and sets only those that they may change.
-func stepValidation(ctx context.Context, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, request precognition, input map[string]any) error {
-	if !request.named || len(hooks) == 0 {
+func stepValidation(ctx context.Context, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, request validate.Precognition, input map[string]any) error {
+	if !request.Named || len(hooks) == 0 {
 		return errPrecognitionValid
 	}
 	access, err := bind.ResolveAccess(ctx, inputs)
@@ -60,7 +61,7 @@ func stepValidation(ctx context.Context, inputs []bind.Input, hooks []bind.StepH
 	reach := reach{inputs: inputs, access: access, operation: operation}
 	for _, hook := range hooks {
 		shown := slices.DeleteFunc(slices.Clone(hook.Fields), func(column string) bool { return !reach.isShown(column) })
-		if !sameFields(shown, request.only) {
+		if !sameFields(shown, request.Only) {
 			continue
 		}
 		values := map[string]jsontext.Value{}

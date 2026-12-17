@@ -706,8 +706,8 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	err = validate.Fill(r, "", pg.inputs, operation, input, stored)
-	if _, ok := precognitionOf(r); ok {
+	filled, err := validate.FillWritten(r, "", pg.inputs, operation, input, stored)
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return prepared(r, pg.inputs, pg.stepHooks, operation, err)
 	}
 	if err != nil {
@@ -725,7 +725,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := checkCurrentPasswords(r, pg.inputs, body); err != nil {
+	if err := checkCurrentPasswords(r, filled, body); err != nil {
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
