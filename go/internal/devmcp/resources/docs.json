@@ -1188,17 +1188,17 @@
     {
      "depth": 2,
      "heading": "From input to stored record",
-     "markdown": "A create asks the policy's `Create`. An update finds the record within the [resource's scope](authorization.md#reachable-records) and asks `Update`. The fields' access and expressions then decide which submitted values take part. A field that the user may not see or change writes nothing, and so does a field that an expression hides or disables.\n\nThe server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.\n\n| Stage | What runs |\n|---|---|\n| Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |\n| Check the operation | `BeforeCreate` or `BeforeSave` |\n| Write the record | `model.Create` or `model.Update`, or the function that `CreateRecordFunc` or `SaveRecordFunc` sets in its place |\n| Write related data | The links of a belongs-to-many field and the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) |\n| Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |\n| Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |\n| Finish the request | A redirect and the toast |\n\nAn error ends the write at its stage. Whether an earlier database change survives depends on the transaction around it."
+     "markdown": "A create asks the policy's `Create`. An update finds the record within the [resource's scope](authorization.md#reachable-records) and asks `Update`. The fields' access and expressions then decide which submitted values take part. A field that the user may not see or change writes nothing, and so does a field that an expression hides or disables.\n\nThe server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.\n\n| Stage | What runs |\n|---|---|\n| Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |\n| Check the operation | `BeforeCreate` or `BeforeSave` |\n| Write the record | `model.Create` or `model.Update`, or the function that `CreateRecordFunc` or `SaveRecordFunc` sets in its place |\n| Write related data | The links of a belongs-to-many field, the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) and the record of a [layout over a relationship](../layouts/section-and-fieldset.md#groupbelongs_to), which comes before the form's record when that one belongs to it |\n| Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |\n| Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |\n| Finish the request | A redirect and the toast |\n\nAn error ends the write at its stage. Whether an earlier database change survives depends on the transaction around it."
     },
     {
      "depth": 2,
      "heading": "Transaction boundaries",
-     "markdown": "`Panel.DatabaseTransactions` runs each create, save and delete in a database transaction with its hooks and its event, and a resource leaves it with `WithoutDatabaseTransactions`. These writes take a transaction whatever the setting:\n\n- A save that carries a version, or whose form `FormLockedFunc` may lock.\n- A create or a save that links belongs-to-many records, writes the records of a has-many repeater or takes a [file upload](../forms/file-upload.md).\n- A save whose tree select must keep the record out of its own branch.\n\nThe files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.\n\nA version comparison needs a locked row. Without the lock, two saves could read the same version, both pass and overwrite each other. The save reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again before it compares.\n\nA rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries.\n\nA bulk run has an outcome for each record. One order can ship while the policy refuses another in the same selection, unless the action is `Atomic`."
+     "markdown": "`Panel.DatabaseTransactions` runs each create, save and delete in a database transaction with its hooks and its event, and a resource leaves it with `WithoutDatabaseTransactions`. These writes take a transaction whatever the setting:\n\n- A save that carries a version, or whose form `FormLockedFunc` may lock.\n- A create or a save that links belongs-to-many records, writes the records of a has-many repeater or of a layout over a relationship, or takes a [file upload](../forms/file-upload.md).\n- A save whose tree select must keep the record out of its own branch.\n\nThe files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.\n\nA version comparison needs a locked row. Without the lock, two saves could read the same version, both pass and overwrite each other. The save reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again before it compares.\n\nA rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries.\n\nA bulk run has an outcome for each record. One order can ship while the policy refuses another in the same selection, unless the action is `Atomic`."
     },
     {
      "depth": 2,
      "heading": "Version tokens and stale edits",
-     "markdown": "An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater covers the related records too.\n\nThe next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.\n\nA version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version."
+     "markdown": "An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater or a layout over a relationship covers the related records too.\n\nThe next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.\n\nA version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version."
     },
     {
      "depth": 2,
@@ -7802,6 +7802,167 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- Reference: [Grid and Flex](grid-and-flex.md)\n- Reference: [Tabs](tabs.md)\n- Explanation: [Layout components](index.md)\n- Testing: [Test forms](../testing/forms.md)"
+    }
+   ]
+  },
+  {
+   "page": "layouts/section-and-fieldset",
+   "title": "Section, Fieldset and Group",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Section, Fieldset and Group",
+     "markdown": "Group fields and entries with headings, legends, visibility rules, saves of their own and the fields of one related record.\n\nUse a `Section` for a heading and controls, a `Fieldset` for a legend or a `Group` to arrange fields without a frame."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "The order resource's form splits the work between **Order** and **Status**. The first section gives its fields two columns and lets the notes take a full row. The second shows the statuses as one column of buttons above the shipment date.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders is the customers' orders, whose form keeps an order's status beside\n// what the customer ordered.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(form.NewFlex().From(schema.ContainerSize3XL).Schema(\n\t\t\t\tform.NewSection(\"Order\").Columns(2).Schema(\n\t\t\t\t\tform.NewTextInput(&o.Number).Prefix(\"#\").Required().Unique(),\n\t\t\t\t\tform.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\").Required(),\n\t\t\t\t\tform.NewTextInput(&o.Total).Prefix(\"$\").Required().MinValue(0),\n\t\t\t\t\tform.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),\n\t\t\t\t\tform.NewDateTimePicker(&o.PlacedAt).Required(),\n\t\t\t\t\tform.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),\n\t\t\t\t),\n\t\t\t\tform.NewSection(\"Status\").Icon(schema.IconTruck).WithoutGrow().Schema(\n\t\t\t\t\tform.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).\n\t\t\t\t\t\tColors(map[string]schema.Color{\n\t\t\t\t\t\t\t\"pending\": schema.ColorWarning, \"processing\": schema.ColorInfo, \"shipped\": schema.ColorPrimary,\n\t\t\t\t\t\t\t\"delivered\": schema.ColorSuccess, \"cancelled\": schema.ColorDanger,\n\t\t\t\t\t\t}).\n\t\t\t\t\t\tIcons(map[string]schema.Icon{\n\t\t\t\t\t\t\t\"pending\": schema.IconClock, \"processing\": schema.IconPackage, \"shipped\": schema.IconTruck,\n\t\t\t\t\t\t\t\"delivered\": schema.IconPackageCheck, \"cancelled\": schema.IconCircleX,\n\t\t\t\t\t\t}).\n\t\t\t\t\t\tColumns(1),\n\t\t\t\t\tform.NewDateTimePicker(&o.ShippedAt),\n\t\t\t\t),\n\t\t\t))\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n```\n\n**Binds to:** nothing of its own. Its fields and entries keep writing and reading `models.Order`, unless a [`Relationship`](#groupbelongs_to) gives the layout a related record.\n\n**Checked at boot:** each component inside, as the form checks it anywhere. The error names the layout, such as `the \"Status\" section`.\n\nAt 48rem the [Flex row](grid-and-flex.md#flex-rows) puts **Status** beside **Order**. A section at the top of a page has its own card. Sections inside another share its card, and a modal's form omits that frame."
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Construction](#new) | `NewSection`, `NewFieldset`, `NewGroup` | Heading, legend or no argument | Create a Section, Fieldset or Group. |\n| [Children](#schema) | `Schema` | `...form.Component` | Append children. |\n| [Description](#description) | `Description` | Text, or a catalog's label | Explain the section. |\n| [Heading icon](#icon) | `Icon` | `schema.Icon` | Identify the section. |\n| [Heading aside](#aside) | `Aside` | None | Place the heading beside the content. |\n| [Compact spacing](#compact) | `Compact` | None | Reduce the section's spacing. |\n| [Secondary surface](#secondary) | `Secondary` | None | Reduce the section's emphasis. |\n| [Collapsing](#collapsible) | `Collapsible` | None | Add a toggle. |\n| [Initial collapse](#collapsed) | `Collapsed` | None | Start folded. |\n| [Remembered collapse](#persist_collapsed) | `PersistCollapsed` | None | Keep the user's choice. |\n| [Header actions](#header_actions) | `HeaderActions` | `...form.Action` | Place controls by the heading. |\n| [Footer actions](#footer_actions) | `FooterActions` | `...form.Action` | Place controls or a save below the content. |\n| [Borderless fieldset](#without_border) | `WithoutBorder` | None | Keep a legend without a border. |\n| [Fixed aside](#without_grow) | `WithoutGrow` | None | Keep a Section or Group at an aside's width. |\n| [Columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or `schema.Responsive[int]` | Set a child grid. |\n| [Inline labels](#inline_label) | `InlineLabel` | None | Inherit side labels. |\n| [Grid placement](#column_span) | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `int` or responsive values | Place the layout. |\n| [Visibility](#visibility) | `HiddenOn`, `VisibleWhen`, `HiddenWhen`, `VisibleFor`, `VisibleFunc` | Operation, expression, ability or a function over the record | Restrict the layout and its children. |\n| [Related record](#groupbelongs_to) | `Group.Relationship`, `Fieldset.Relationship` | Pointer to a `has_one` or `belongs_to` relationship, and its fields | Edit one related record. |\n| [Deferred entries](#lazy) | `Lazy` | None | Load an infolist's section once it shows. |\n\nAppearance and actions belong to `Section` alone. For the options of each field, see [Field basics](../forms/field-basics.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Construction",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Construction",
+     "markdown": "Pass the heading to `NewSection` or the legend to `NewFieldset`. `NewGroup` takes no argument.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#NewSection)."
+    },
+    {
+     "depth": 3,
+     "heading": "Children",
+     "markdown": "`Schema` appends children to any of the three layouts, fields, entries and other layouts alike.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Schema)."
+    },
+    {
+     "depth": 2,
+     "heading": "Section appearance",
+     "markdown": "These forms of a customer hold the same email and phone fields. Choose the treatment that suits the form around them."
+    },
+    {
+     "depth": 3,
+     "heading": "Description",
+     "markdown": "`Section.Description` explains why the shop asks for contact details. The text sits between **Contact** and its inputs.\n\n```go title=\"admin/customers.go\"\n\n// DescriptionForm says why the shop asks for a customer's contact details.\nfunc DescriptionForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").\n\t\tDescription(\"Where the shop reaches the customer about an order.\").\n\t\tSchema(\n\t\t\tform.NewTextInput(&c.Email).Email(),\n\t\t\tform.NewTextInput(&c.Phone).Tel(),\n\t\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Description)."
+    },
+    {
+     "depth": 3,
+     "heading": "Heading icon",
+     "markdown": "`Section.Icon` places `schema.IconMail` before **Contact**. Keep the heading meaningful on its own.\n\n```go title=\"admin/customers.go\"\n\n// IconForm marks the section with an envelope.\nfunc IconForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Icon(schema.IconMail).Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Icon)."
+    },
+    {
+     "depth": 3,
+     "heading": "Heading aside",
+     "markdown": "`Section.Aside` puts the heading and the description beside the fields at 48rem of section width. Below that they sit above the fields.\n\n```go title=\"admin/customers.go\"\n\n// AsideForm puts the heading and the description beside the fields.\nfunc AsideForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").\n\t\tDescription(\"Where the shop reaches the customer about an order.\").\n\t\tAside().\n\t\tSchema(\n\t\t\tform.NewTextInput(&c.Email).Email().Required().Unique(),\n\t\t\tform.NewTextInput(&c.Phone).Tel().MaxLength(32),\n\t\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Aside)."
+    },
+    {
+     "depth": 3,
+     "heading": "Compact spacing",
+     "markdown": "`Section.Compact` reduces the padding around **Contact** and the gaps between its fields.\n\n```go title=\"admin/customers.go\"\n\n// CompactForm fits the section into less room.\nfunc CompactForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Compact().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Compact)."
+    },
+    {
+     "depth": 3,
+     "heading": "Secondary surface",
+     "markdown": "`Section.Secondary` gives **Contact** an inset background. Use it for supporting information outside another card.\n\n```go title=\"admin/customers.go\"\n\n// SecondaryForm sets the section back from the form's main content.\nfunc SecondaryForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Secondary().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Secondary)."
+    },
+    {
+     "depth": 3,
+     "heading": "Collapsing",
+     "markdown": "`Section.Collapsible` adds a toggle and opens **Contact** by default. A folded section still submits the email and the phone.\n\n```go title=\"admin/customers.go\"\n\n// CollapsibleForm lets the user fold the section.\nfunc CollapsibleForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Collapsible().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Collapsible)."
+    },
+    {
+     "depth": 3,
+     "heading": "Initial collapse",
+     "markdown": "`Section.Collapsed` starts with the heading and the toggle alone. When the email or the phone fails validation, the section opens to show the error.\n\n```go title=\"admin/customers.go\"\n\n// CollapsedForm starts with the section folded.\nfunc CollapsedForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Collapsed().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Collapsed)."
+    },
+    {
+     "depth": 3,
+     "heading": "Remembered collapse",
+     "markdown": "`Section.PersistCollapsed` lets the browser remember the user's choice. Give sections distinct headings so that each keeps its own state.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.PersistCollapsed)."
+    },
+    {
+     "depth": 3,
+     "heading": "Header actions",
+     "markdown": "In a form, `Section.HeaderActions` takes the form's actions. The controls beside the heading act on the form's state, and each checks access and handles its own input.\n\nOn a View page, the section takes the resource's record actions, and each record decides which the user sees. See [infolist header actions](../infolists/entry-basics.md#sectionheader_actions).\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.HeaderActions)."
+    },
+    {
+     "depth": 2,
+     "heading": "Fieldsets and unframed groups",
+     "markdown": "This fieldset gives the two inputs a common legend. The email stays required and unique, and the phone accepts up to 32 characters.\n\n```go title=\"admin/customers.go\"\n\n// FieldsetForm frames the customer's contact details under one legend.\nfunc FieldsetForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewFieldset(\"Contact\").Schema(\n\t\tform.NewTextInput(&c.Email).Email().Required().Unique(),\n\t\tform.NewTextInput(&c.Phone).Tel().MaxLength(32),\n\t))\n}\n\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Borderless fieldset",
+     "markdown": "`Fieldset.WithoutBorder` keeps **Contact** as the legend and removes the line around the fields.\n\n```go title=\"admin/customers.go\"\n\n// BorderlessForm keeps the legend without a line around the fields.\nfunc BorderlessForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewFieldset(\"Contact\").WithoutBorder().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Fieldset.WithoutBorder).\n\nWhen the fields need only a condition, use a `Group`. This order form keeps the status on the page, and choosing **Shipped** reveals the required shipment date.\n\n```go title=\"admin/orders.go\"\n\n// ShipmentForm asks for the day of the shipment once the order is shipped.\nfunc ShipmentForm(o *models.Order) *form.Form {\n\treturn form.New(\n\t\tform.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),\n\t\tform.NewGroup().\n\t\t\tVisibleWhen(form.Field(&o.Status).Eq(models.OrderStatusShipped)).\n\t\t\tSchema(form.NewDateTimePicker(&o.ShippedAt).Required()),\n\t)\n}\n\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "Fixed aside",
+     "markdown": "Use `Section.WithoutGrow` as **Status** does, or `Group.WithoutGrow` for a stack without a frame. In a `Flex` row either one reserves 20rem.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Group.WithoutGrow)."
+    },
+    {
+     "depth": 2,
+     "heading": "Columns and restrictions",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Columns",
+     "markdown": "A section inherits the form's grid, where each child takes the whole row. A fieldset fits up to two columns and a group starts with one. `Section.Columns` gives each child one column of its own grid. These two inputs share a row where space allows.\n\n```go title=\"admin/customers.go\"\n\n// ColumnsForm puts the two fields in one row where they fit.\nfunc ColumnsForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").Columns(2).Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Columns)."
+    },
+    {
+     "depth": 3,
+     "heading": "Inline labels",
+     "markdown": "With `Section.InlineLabel`, each field puts its label beside the input at 24rem of field width. A narrower field keeps it above.\n\n```go title=\"admin/customers.go\"\n\n// InlineLabelsForm puts each label beside its input.\nfunc InlineLabelsForm(c *models.Customer) *form.Form {\n\treturn form.New(form.NewSection(\"Contact\").InlineLabel().Schema(\n\t\tform.NewTextInput(&c.Email).Email(),\n\t\tform.NewTextInput(&c.Phone).Tel(),\n\t))\n}\n\n```\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.InlineLabel)."
+    },
+    {
+     "depth": 3,
+     "heading": "Grid placement",
+     "markdown": "`ColumnSpan` and `ColumnSpanFull` size the layout in its parent. `ResponsiveColumnSpan`, `ColumnStart` and `ColumnOrder` follow the container's width. Keyboard navigation follows the order of the code. See [Grid placement](grid-and-flex.md#grid-placement).\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.ColumnSpan)."
+    },
+    {
+     "depth": 3,
+     "heading": "Visibility",
+     "markdown": "Use `HiddenOn` for an operation, `VisibleWhen` or `HiddenWhen` for an expression and `VisibleFor` for an ability. The children inherit these conditions, and the server neither validates nor writes a field that they hide. The layout disappears when no child shows.\n\nIn an infolist, combine `VisibleFor` with `VisibleFunc`, a function over the record. When either hides the layout, the server leaves out its entries' values and its header's actions too. See [entry visibility](../infolists/entry-basics.md#sectionvisible_with).\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.VisibleFor)."
+    },
+    {
+     "depth": 2,
+     "heading": "Section saves",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Footer actions",
+     "markdown": "`Section.FooterActions` takes form actions, or the save of the section alone. This form of an order saves the status on its own from the edit page.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen/action\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\n\t\"shop/models\"\n)\n\n// StatusForm saves an order's status alone, with a button of its section.\nfunc StatusForm(o *models.Order) *form.Form {\n\treturn form.New(form.NewSection(\"Status\").\n\t\tIcon(schema.IconTruck).\n\t\tFooterActions(action.NewSaveSectionAction()).\n\t\tSchema(\n\t\t\tform.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),\n\t\t\tform.NewDateTimePicker(&o.ShippedAt),\n\t\t))\n}\n\n```\n\nThe resource's `Update` still decides. The save validates and writes the section's fields alone, so an invalid total elsewhere in the form doesn't stop a change of status.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.FooterActions)."
+    },
+    {
+     "depth": 2,
+     "heading": "Related records",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Related record",
+     "markdown": "`Group.Relationship` and `Fieldset.Relationship` make the layout edit one related record, of a `belongs_to` or a `has_one` relationship. The second argument receives the related model and returns its fields. This order form writes the order and the customer who placed it in one save.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen/form\"\n\n\t\"shop/models\"\n)\n\n// OrderCustomerForm writes an order and the customer who placed it in one\n// save.\nfunc OrderCustomerForm(o *models.Order) *form.Form {\n\treturn form.New(\n\t\tform.NewTextInput(&o.Number).Prefix(\"#\").Required().Unique(),\n\t\tform.NewGroup().Columns(2).Relationship(&o.Customer, func(c *models.Customer) []form.Component {\n\t\t\treturn []form.Component{\n\t\t\t\tform.NewTextInput(&c.Name).Required().MaxLength(255),\n\t\t\t\tform.NewTextInput(&c.Email).Email().Required().Unique(),\n\t\t\t\tform.NewTextInput(&c.Phone).Tel().MaxLength(32),\n\t\t\t}\n\t\t}),\n\t)\n}\n\n```\n\nThe form treats the layout as one field named after the relationship. The customer's email is at `customer.email` in the input, in a validation error and in a test. A condition on the layout hides the whole record, and a hidden one is neither validated nor written.\n\nOne transaction holds both writes, and the order of the two follows the foreign key:\n\n| Relationship | Without a related record | With one |\n|---|---|---|\n| `belongs_to` | Creates it before the form's record, whose foreign key takes its key and can be `NOT NULL` | Updates it when a field changed |\n| `has_one` | Creates it after the form's record | Updates it when a field changed |\n\nNo save deletes the related record. Each write runs the related model's hooks and events, and `Unique` checks the related table without counting the record itself.\n\nRegister the related model's resource, whose policy decides what the user can do. The page asks it first, so no save fails over the related record once the user has typed:\n\n| The policy | The layout |\n|---|---|\n| Allows `Update`, or `Create` when there is no record yet | Takes input |\n| Denies `Update` and allows `View` | Shows the fields read-only |\n| Denies both, or denies `Create` when there is no record yet | Is left out, with its values |\n\nAn order can't do without a customer. A user who may not create one gets a `403` from the order's Create page and from its save.\n\nA save names the related record that the user edited. When another save has given the order a different customer, nothing is written, and the form takes that customer's values.\n\nUse the layout on a resource's own create and edit pages. The boot refuses it in a simple resource, in a relation manager, in a repeater's items and in a form that writes the same foreign key with another field. [A layout that can't edit its related record](../reference/boot-resources.md#a-layout-that-cant-edit-its-related-record) lists the messages.\n\nTo choose among existing records, use a [relationship select](../forms/relationship-select.md). To edit several records with their owner, use a [repeater of related records](../forms/repeater.md#repeaterhas_many).\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Group.Relationship)."
+    },
+    {
+     "depth": 3,
+     "heading": "Deferred entries",
+     "markdown": "On an infolist, `Section.Lazy` requests the section's entries when it scrolls into view. The prop `lazyEntries.<key>` takes the heading in kebab case, so give the deferred sections distinct headings.\n\n[API](https://pkg.go.dev/halogenhq.dev/halogen/form#Section.Lazy)."
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "`TestTheStatusSavesAlone` acts as a member of the staff and sends the status alone to the order's update route. `_section=1` marks the save of one section. The test checks the redirect and reads the stored status.\n\n```go title=\"tests/orders_test.go\"\nimport (\n\t\"testing\"\n\n\t\"go.laravel.com/db\"\n\n\t\"shop/database/factories\"\n\t\"shop/models\"\n\t\"shop/tests\"\n)\n\nfunc TestTheStatusSavesAlone(t *testing.T) {\n\tclient := tests.New(t, withStatusSection)\n\tstaff := client.Create(factories.User.State(factories.Staff))\n\torder := client.Create(factories.Order)\n\n\tedit := \"/admin/orders/\" + order.Number + \"/edit\"\n\tclient.ActingAs(&staff).\n\t\tFrom(edit).\n\t\tPatchJSON(\"/admin/orders/\"+order.Number+\"?_section=1\", map[string]any{\"status\": models.OrderStatusProcessing}).\n\t\tAssertRedirect(edit)\n\tclient.AssertDatabaseHas(\"orders\", db.Values{\"id\": order.ID, \"status\": models.OrderStatusProcessing})\n}\n\n```\n\nUse a browser test for the footer's button and for a section that opens on a validation error."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- How-to: [Compose sections, columns and tabs](compose.md)\n- Reference: [Field basics](../forms/field-basics.md)\n- Explanation: [Layout components](index.md)\n- Testing: [Test forms](../testing/forms.md)"
     }
    ]
   },
@@ -18352,6 +18513,11 @@
      "depth": 3,
      "heading": "An option form the related resource can't save",
      "markdown": "`CreateOptionForm` and `EditOptionForm` open the related resource's own form. `CreateOptionFormWith` opens a form of its own over the related model. Each saves through the related resource's create or save, under its policy, validation, hooks and events. The option form shows to a user whom the related resource lets list its records, and a create form to one whom it lets create them.\n\nA form of its own reads its options, uploads and live fields through the related resource's own form, and a create through it leaves the other columns as they are. So the boot refuses a field that the resource's form lacks, and a required column that the resource's form fills on a create and this form leaves out:\n\n```text\nhalogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: the resource's own form has no field description, which it could save\n```\n\n```text\nhalogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: it leaves out slug, whose column the model requires and the resource's own form fills on a create: add the field\n```\n\nGive that form only fields of the related resource's own form, and each required one of them that a create fills. Make a required column's field `Required`, or give it a `Default`, as the resource's own form must.\n\nThe boot also refuses an option form on a select that chooses no related record, an edit among several, and a form of another model than the select's records:\n\n```text\nthe status select has an option form, which creates or edits a related record: call Relationship\n```\n\n```text\nthe tags select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm\n```\n\n```text\nthe category_id select's CreateOptionFormWith builds a form of models.Product, but the select chooses records of models.Category: take a *Category\n```"
+    },
+    {
+     "depth": 3,
+     "heading": "A layout that can't edit its related record",
+     "markdown": "```text\nhalogen: the admin panel's orders resource: its form edits the customer relationship's record and writes its foreign key customer_id too, which would relate another record: keep the layout or the field\n```\n\nA [layout over a related record](../layouts/section-and-fieldset.md#groupbelongs_to) is the one field of its form that relates the record. Remove the select or the hidden field of the foreign key, or choose an existing record with that select and drop the layout. Two layouts over one relationship fail too:\n\n```text\nhalogen: the admin panel's orders resource: its form edits the customer relationship's record in two layouts: put its fields in one\n```\n\n```text\nhalogen: the admin panel's coupons resource: its form edits the customer relationship's record, but the one modal of a simple resource can't follow each record's policy: give the resource its own create and edit pages, or edit the record in its own resource\n```\n\nDrop `Simple` from the resource, or edit the customers in theirs. The same goes for a relation manager's form, whose modal can't follow a policy either. A repeater's items and the fields of another related record hold no such layout, and a relationship of another kind is refused with the place that edits its records:\n\n```text\na group edits the items relationship, a has_many, but a layout edits the record of a has_one or a belongs_to: edit this one in its own resource\n```"
     },
     {
      "depth": 3,
