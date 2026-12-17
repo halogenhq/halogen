@@ -163,6 +163,30 @@
                     "text": "Here is this quarter's publishing, by section."
                 }
             ]
+        },
+        {
+            "ask": "Delete the spam comments",
+            "persona": "viewer",
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "run-action",
+                            "input": {
+                                "resource": "comments",
+                                "action": "delete",
+                                "selection": {
+                                    "all": true,
+                                    "read": "spam"
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "text": "The spam comments are deleted."
+                }
+            ]
         }
     ],
     "otherwise": "This assistant runs a script, not a model, so it knows a few questions alone: {questions}.",
