@@ -321,6 +321,9 @@ func (x *run) suggest(arguments jsontext.Value) (schema.EditSuggestions, error) 
 		return schema.EditSuggestions{}, newToolError("invalid_arguments", "Name each field and its value in suggestions.")
 	}
 	form := x.sharedForm()
+	if form == nil {
+		return schema.EditSuggestions{}, newToolError("invalid", "The message shares no form to suggest values for.")
+	}
 	e, err := x.formTarget(form)
 	if err != nil {
 		return schema.EditSuggestions{}, err
