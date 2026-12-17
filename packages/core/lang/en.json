@@ -1141,6 +1141,7 @@
     "assistant.calls.run_action": "Run :action",
     "assistant.calls.get_shared_context": "Read what you shared",
     "assistant.calls.show_screen": "Show a screen",
+    "assistant.calls.suggest_edits": "Suggest values for the form",
     "assistant.did.described": "Looked up the panel's resources",
     "assistant.did.listed.one": "Read :count record of :resource",
     "assistant.did.listed.other": "Read :count records of :resource",

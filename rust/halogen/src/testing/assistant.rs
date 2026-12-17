@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use super::TestPanel;
+use super::{PassesMultiFactorChallenges, TestPanel};
 use crate::ai::Tool;
 use crate::assistant::transcript::Transcript;
 use crate::assistant::{
@@ -453,8 +453,11 @@ impl<U: PanelUser> TestAssistant<'_, U> {
         self.request(self.app.request(method, url))
     }
 
+    // As a user whom the panel lets in, past a challenge of their second factor.
     fn request(&self, request: TestRequest) -> TestRequest {
-        request.header("accept", "application/json").acting_as(&self.user)
+        request
+            .header("accept", "application/json")
+            .acting_as_past_challenge(&self.user)
     }
 
     #[track_caller]

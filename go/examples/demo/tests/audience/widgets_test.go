@@ -1,9 +1,15 @@
 package audience
 
 import (
+	"context"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -44,6 +50,44 @@ func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 		if got := statuses.Datasets[0].Data[i]; got != float64(readers) {
 			t.Errorf("the chart counts %v %s readers, not %d", got, status, readers)
 		}
+	}
+}
+
+func TestTheStatusesAreCountedInOneQueryWithZeroForOneThatNoReaderHas(t *testing.T) {
+	var mu sync.Mutex
+	var read []string
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
+			sql := strings.ToLower(strings.NewReplacer(`"`, "", "`", "").Replace(query.SQL))
+			if strings.Contains(sql, "from subscribers") || strings.Contains(sql, "from (select subscribers.") {
+				mu.Lock()
+				defer mu.Unlock()
+				read = append(read, sql)
+			}
+		}
+	}))
+	ctx := client.Context()
+	moderator := tests.As(t, client, models.RoleModerator)
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).WhereEq("status", models.SubscriberStatusBounced).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	list := moderator.Get("/admin/forge/subscribers").AssertOK()
+	mu.Lock()
+	read = nil
+	mu.Unlock()
+
+	statuses := halogentest.ChartData[widgets.SubscribersByStatus](t, list)
+	if got := statuses.Datasets[0].Data; len(got) != 4 || got[3] != 0 {
+		t.Errorf("the statuses count %v, with no bounced reader left", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(read) != 1 || !strings.Contains(read[0], "group by status") {
+		t.Errorf("the statuses are read by %q, not one query grouped by status", read)
 	}
 }
 
