@@ -184,7 +184,7 @@ impl Hooks for Post {
             post.set(Post::slug, slug);
         }
         if post.get(Post::stage) == Some(&Stage::InReview) && post.get(Post::submitted_at).is_none_or(Option::is_none) {
-            post.set(Post::submitted_at, Some(Timestamp::now()));
+            post.set(Post::submitted_at, Some(laravel::now().timestamp()));
         }
         let publishes = post.get(Post::published) == Some(&true);
         let reviewed = post.get(Post::reviewer_id).is_some_and(Option::is_some);
@@ -206,7 +206,7 @@ impl Hooks for Post {
             self.slug = self.title.slug();
         }
         if changes.has(Post::stage) && self.stage == Stage::InReview {
-            self.submitted_at = Some(Timestamp::now());
+            self.submitted_at = Some(laravel::now().timestamp());
         }
         let publishes = changes.has(Post::published) && self.published;
         let reviews = changes.has(Post::reviewer_id);
