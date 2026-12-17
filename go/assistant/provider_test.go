@@ -88,7 +88,10 @@ func (c providerCase) answers() []httpclienttest.Answer {
 			if event.Event != "" {
 				fmt.Fprintf(&body, "event: %s\n", event.Event)
 			}
-			data := string(event.Data)
+			// A server-sent event's data is one line.
+			compact := event.Data.Clone()
+			_ = compact.Compact()
+			data := string(compact)
 			if event.Data.Kind() == '"' {
 				_ = json.Unmarshal(event.Data, &data)
 			}

@@ -38,9 +38,9 @@ func TestAConversationIsItsPlacesAlone(t *testing.T) {
 	answer := halogentest.NewAssistant(t, client, forgeAssistant, admin).Send("Remember the deadline.")
 	id := answer.Message.Metadata.ConversationID
 
-	client.ActingAs(admin).Get("/admin/anvil/assistant/conversations/" + id).AssertStatus(http.StatusNotFound)
-	client.ActingAs(admin).Get("/admin/anvil/assistant/conversations").AssertOK().AssertJSONMissing("data.0")
-	client.ActingAs(admin).Get(forgeAssistant + "/assistant/conversations/" + id).AssertOK()
+	tests.AsUser(client, admin).Get("/admin/anvil/assistant/conversations/" + id).AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, admin).Get("/admin/anvil/assistant/conversations").AssertOK().AssertJSONMissing("data.0")
+	tests.AsUser(client, admin).Get(forgeAssistant + "/assistant/conversations/" + id).AssertOK()
 }
 
 func TestAUserSendsTenMessagesAMinuteAtMost(t *testing.T) {

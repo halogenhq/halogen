@@ -308,7 +308,7 @@ func (w wire) stream(ctx context.Context, d decoder) iter.Seq2[StepEvent, error]
 
 			return
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		for event, err := range httpclient.Events(res.Body) {
 			if err != nil {
 				yield(nil, w.failure(err))
@@ -413,8 +413,8 @@ func streamError(message, fallback string) error {
 	return errors.New(message)
 }
 
-// unended is a stream that stops before the step ends.
-var unended = errors.New("the stream ended before the step did")
+// errUnended is a stream that stops before the step ends.
+var errUnended = errors.New("the stream ended before the step did")
 
 // withoutKey is a provider as a log or a format shows it: its wire, its base URL
 // and its model, never its key.
