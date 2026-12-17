@@ -46,9 +46,9 @@ Each option's value must decode as the column's type, or as its items' type on a
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Offers the choices in order. |
-| [Enum choices](#enum_options) | `enum_options` | Nothing | Offers each value of an enum. |
-| [Grouped choices](#option_groups) | `option_groups` | `(heading, options)` pairs | Offers the choices under headings. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Adds choices in order. |
+| [Enum choices](#enum_options) | `enum_options` | Nothing | Adds each value of an enum. |
+| [Grouped choices](#option_groups) | `option_groups` | `(heading, options)` pairs | Adds choices under headings. |
 | [Boolean choices](#boolean) | `boolean` | Nothing | Offers yes and no. |
 | [Dependent choices](#options_with) | `options_with` | Other fields, `Fn(values) -> Future` | Loads the choices for the parents' values. |
 | [Remote search](#search_results_with) | `search_results_with` | `Fn(String) -> Future` | Finds the choices on the server as the user types. |
@@ -84,11 +84,17 @@ A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fi
 
 ## Options and values
 
-A select takes its options from one source: `options` or `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`. Only `option_groups` adds to `options` or `enum_options`, after the options without a group. Setting a source twice panics as the panel boots, and so does a value that two options share. A save accepts only the values of the options.
+A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with`. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A value that two options share panics as the panel boots, and so does a source of another kind beside the first. A save accepts only the values of the options.
+
+A select without any options fails the boot, since no save could choose a value:
+
+```text
+CustomerResource: `country` has no options to choose from: give it some with `options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`
+```
 
 ### Declared choices [#options-1]
 
-`Select::options` takes `(value, label)` pairs and offers them in that order. A value serializes to a string or a number. This order form offers three statuses, each labelled with what happens next.
+`Select::options` takes `(value, label)` pairs and adds them in that order, after the options of an earlier call. A value serializes to a string or a number. This order form offers three statuses, each labelled with what happens next.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/3]{meta='preview="A Status select showing With the carrier for the shipped order."'}
 
@@ -96,7 +102,7 @@ A select takes its options from one source: `options` or `enum_options`, `option
 
 ### Enum choices [#enum_options]
 
-`enum_options` offers each value of a type that implements `HasOptions`, in the enum's order, labelled by its `HasLabel`. The form writes each value's serde name. Here it offers every order status.
+`enum_options` adds each value of a type that implements `HasOptions`, in the enum's order, labelled by its `HasLabel`. The form writes each value's serde name. Here it offers every order status.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/4]{meta='preview="A Status select showing Shipped, the label the order status enum gives order 10263."'}
 
@@ -104,7 +110,7 @@ A select takes its options from one source: `options` or `enum_options`, `option
 
 ### Grouped choices [#option_groups]
 
-`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them. The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
+`option_groups` takes `(heading, options)` pairs, each group's options as `options` takes them, and adds the groups after those of an earlier call. The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -112,7 +118,7 @@ A select takes its options from one source: `options` or `enum_options`, `option
 
 ### Boolean choices [#boolean]
 
-`boolean` offers **Yes** and **No** for `Product::featured`, the catalog's `values.true` and `values.false` in the request's locale, and writes a boolean. For other labels, write `options([(true, "Open"), (false, "Closed")])`.
+`boolean` offers **Yes** and **No** for `Product::featured`, the catalog's `values.true` and `values.false` in the request's locale, writes a boolean, and takes no other options. For other labels, write `options([(true, "Open"), (false, "Closed")])`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/6]{meta='preview="A Featured select showing Yes for the Aria Wireless Headphones."'}
 

@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::radio::choice;
-use super::select::{labelled, unmatched_option};
+use super::select::{labelled, options_problem};
 use crate::form::{Field, FormValue, List, SchemaError, field};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
@@ -72,23 +72,25 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
+        let mut spec = ToggleButtonsSpec {
+            field,
+            options: Vec::new(),
+            colors: BTreeMap::new(),
+            icons: BTreeMap::new(),
+            boolean: false,
+            multiple: V::LIST,
+            grouped: false,
+            columns: Responsive::default(),
+            grid_direction: None,
+            disabled: None,
+            tooltips: BTreeMap::new(),
+            size: None,
+            hidden_button_labels: false,
+            full_width: false,
+        };
+        spec.settle_details();
         Self {
-            spec: ToggleButtonsSpec {
-                field,
-                options: Vec::new(),
-                colors: BTreeMap::new(),
-                icons: BTreeMap::new(),
-                boolean: false,
-                multiple: V::LIST,
-                grouped: false,
-                columns: Responsive::default(),
-                grid_direction: None,
-                disabled: None,
-                tooltips: BTreeMap::new(),
-                size: None,
-                hidden_button_labels: false,
-                full_width: false,
-            },
+            spec,
             model: PhantomData,
         }
     }
@@ -139,21 +141,21 @@ pub enum Untipped {}
 pub enum Tipped {}
 
 impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
-    /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
-    /// A value serializes to a string, a number or a boolean of the column's type, or of its items'
-    /// type on a list column, as in `[(Status::Draft, "Draft")]`, `[(1, "Low"), (2, "High")]` or
-    /// `[(true, "Open"), (false, "Closed")]`.
+    /// Adds options as `(value, label)` pairs after the ones the buttons have, shown in this order,
+    /// and allows only their values. A value serializes to a string, a number or a boolean of the
+    /// column's type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]`,
+    /// `[(1, "Low"), (2, "High")]` or `[(true, "Open"), (false, "Closed")]`.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes, repeats another
-    /// or mixes a boolean with other values, so that the panel fails to boot.
+    /// When the buttons are [`boolean`](Self::boolean), or when a value isn't one the column takes,
+    /// repeats another or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
-            self.spec.options.is_empty() && !self.spec.boolean,
-            "the options of the `{name}` toggle buttons are already set"
+            !self.spec.is_yes_or_no(),
+            "the `{name}` toggle buttons choose Yes or No with `boolean`, which takes no other options"
         );
         for (value, label) in options {
             let (value, sent) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
@@ -190,7 +192,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// When the buttons have options already, so that the panel fails to boot.
     #[track_caller]
     pub fn boolean(mut self) -> Self
     where
@@ -362,7 +364,7 @@ impl ToggleButtonsSpec {
             ("an icon", self.icons.keys().collect()),
             ("a tooltip", self.tooltips.keys().collect()),
         ];
-        let problem = unmatched_option(&self.field, &values, details).or_else(|| {
+        let problem = options_problem(&self.field, &values, "`options` or `boolean`", details).or_else(|| {
             let bare = values
                 .iter()
                 .find(|value| !self.icons.contains_key(*value) || !self.tooltips.contains_key(*value))?;
@@ -374,8 +376,13 @@ impl ToggleButtonsSpec {
         self.field.set_option_problem(problem);
     }
 
+    // Whether `boolean` gave the buttons their two choices, rather than options of booleans.
+    fn is_yes_or_no(&self) -> bool {
+        self.boolean && self.options.is_empty()
+    }
+
     fn values(&self) -> Vec<String> {
-        if self.boolean && self.options.is_empty() {
+        if self.is_yes_or_no() {
             return vec![true.to_string(), false.to_string()];
         }
         self.options.iter().map(|option| option.value.clone()).collect()
@@ -525,6 +532,37 @@ mod tests {
     #[should_panic(expected = "the option `rust` of the `published` toggle buttons isn't a value of its column")]
     fn an_option_must_be_a_value_of_the_column() {
         let _ = ToggleButtons::<Post, _>::new(Post::PUBLISHED).options([("rust", "Rust")]);
+    }
+
+    #[test]
+    fn options_add_up() {
+        let buttons = ToggleButtons::<Post, _>::new(Post::TITLE)
+            .options([("draft", "Draft")])
+            .options([("live", "Live")]);
+        assert_eq!(
+            schema(buttons)["options"],
+            json!([{ "value": "draft", "label": "Draft" }, { "value": "live", "label": "Live" }])
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `published` toggle buttons choose Yes or No with `boolean`, which takes no other options"
+    )]
+    fn boolean_buttons_have_their_options() {
+        let _ = ToggleButtons::new(Post::PUBLISHED).boolean().options([(true, "Open")]);
+    }
+
+    #[test]
+    fn buttons_without_options_fail_the_boot() {
+        let form = Form::<Post>::new().components((ToggleButtons::<Post, _>::new(Post::TITLE),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::NoOptions {
+                field: ["title"],
+                sources: "`options` or `boolean`",
+            })
+        );
     }
 
     #[test]

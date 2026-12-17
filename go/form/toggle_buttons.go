@@ -51,15 +51,16 @@ func (t *ToggleButtons) Multiple() *ToggleButtons {
 	return t
 }
 
-// Options sets the options, in the order the buttons show them.
+// Options adds options after those that the buttons offer, in the order
+// the buttons show them.
 func (t *ToggleButtons) Options(options ...schema.SelectOption) *ToggleButtons {
 	t.options = append(t.options, options...)
 
 	return t
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (t *ToggleButtons) EnumOptions[E Labeled](values ...E) *ToggleButtons {
 	for _, value := range values {
 		t.options = append(t.options, Option(fmt.Sprint(value), value.Label()))

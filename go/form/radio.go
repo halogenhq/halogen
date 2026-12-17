@@ -35,15 +35,16 @@ func NewRadio[V any](field *V) *Radio {
 	return r
 }
 
-// Options sets the options, in the order the radio shows them.
+// Options adds options after those that the radio offers, in the order
+// the radio shows them.
 func (r *Radio) Options(options ...schema.SelectOption) *Radio {
 	r.options = append(r.options, options...)
 
 	return r
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (r *Radio) EnumOptions[E Labeled](values ...E) *Radio {
 	for _, value := range values {
 		r.options = append(r.options, Option(fmt.Sprint(value), value.Label()))

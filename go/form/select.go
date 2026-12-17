@@ -128,15 +128,16 @@ func NewSelect[V any](field *V) *Select {
 	return s
 }
 
-// Options sets the options, in the order the select shows them.
+// Options adds options after those that the select offers, in the order
+// the select shows them.
 func (s *Select) Options(options ...schema.SelectOption) *Select {
 	s.options = append(s.options, options...)
 
 	return s
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (s *Select) EnumOptions[E Labeled](values ...E) *Select {
 	for _, value := range values {
 		s.options = append(s.options, Option(fmt.Sprint(value), value.Label()))
@@ -145,8 +146,9 @@ func (s *Select) EnumOptions[E Labeled](values ...E) *Select {
 	return s
 }
 
-// OptionGroups sets the options in groups under their labels, as
-// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them.
+// OptionGroups adds options in groups under their labels, as
+// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them, after
+// the groups that the select has.
 func (s *Select) OptionGroups(groups ...schema.OptionGroup) *Select {
 	s.groups = append(s.groups, groups...)
 

@@ -43,6 +43,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             .spec
             .field
             .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
+        select.spec.settle_details();
         select
     }
 }
@@ -75,6 +76,7 @@ impl<M> Select<M, RelatedKeys> {
         select.spec.field.set_relationship(
             RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<Rel>>::Related>(),
         );
+        select.spec.settle_details();
         select
     }
 }

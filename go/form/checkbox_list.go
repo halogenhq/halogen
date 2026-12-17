@@ -61,15 +61,16 @@ func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *Che
 	return c
 }
 
-// Options sets the options, in the order the list shows them.
+// Options adds options after those that the list offers, in the order the
+// list shows them.
 func (c *CheckboxList) Options(options ...schema.SelectOption) *CheckboxList {
 	c.options = append(c.options, options...)
 
 	return c
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (c *CheckboxList) EnumOptions[E Labeled](values ...E) *CheckboxList {
 	for _, value := range values {
 		c.options = append(c.options, Option(fmt.Sprint(value), value.Label()))

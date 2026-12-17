@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, unmatched_option};
+use super::select::{as_text, labelled, options_problem, unmatched_option};
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
@@ -74,6 +74,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
         let mut list = Self::with_field(Field::new(name, V::NULLABLE));
         list.spec.field.set_relationship(options);
+        list.spec.settle_details();
         list
     }
 
@@ -81,41 +82,39 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         field.set_json_schema(V::json_schema);
         field.set_default(Value::Array(Vec::new()));
         field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
+        let mut spec = CheckboxListSpec {
+            field,
+            options: Vec::new(),
+            columns: Responsive::default(),
+            bulk_toggleable: false,
+            grid_direction: None,
+            searchable: false,
+            descriptions: BTreeMap::new(),
+            disabled: None,
+            min_items: None,
+            max_items: None,
+        };
+        spec.settle_details();
         Self {
-            spec: CheckboxListSpec {
-                field,
-                options: Vec::new(),
-                columns: Responsive::default(),
-                bulk_toggleable: false,
-                grid_direction: None,
-                searchable: false,
-                descriptions: BTreeMap::new(),
-                disabled: None,
-                min_items: None,
-                max_items: None,
-            },
+            spec,
             model: PhantomData,
         }
     }
 
-    /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
-    /// A value serializes to a string or a number of the type of the column's items, as in
-    /// `[("rust", "Rust")]` or `[(1, "Low"), (2, "High")]`.
+    /// Adds options as `(value, label)` pairs after the ones the list has, shown in this order, and
+    /// allows only their values. A value serializes to a string or a number of the type of the
+    /// column's items, as in `[("rust", "Rust")]` or `[(1, "Low"), (2, "High")]`.
     ///
     /// # Panics
     ///
-    /// When the options are already set, when the list is a relationship's, or when a value isn't
-    /// one the column takes or repeats another, so that the panel fails to boot.
+    /// When the list is a relationship's, or when a value isn't one the column takes or repeats
+    /// another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
             self.spec.field.relationship().is_none(),
             "the `{name}` checkbox list gets its options from its relationship"
-        );
-        assert!(
-            self.spec.options.is_empty(),
-            "the options of the `{name}` checkbox list are already set"
         );
         for (value, label) in options {
             let value = serde_json::to_value(value).ok().and_then(as_text).unwrap_or_else(|| {
@@ -136,13 +135,13 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         self
     }
 
-    /// Sets the options of a list of a type that implements [`HasOptions`](crate::HasOptions), such
+    /// Adds the options of a list of a type that implements [`HasOptions`](crate::HasOptions), such
     /// as `Json<Vec<Audience>>` for an enum `Audience`: each of its values, labelled by its
     /// [`HasLabel`](crate::HasLabel), in their order.
     ///
     /// # Panics
     ///
-    /// When the options are already set, so that the panel fails to boot.
+    /// As [`options`](Self::options) does.
     #[track_caller]
     pub fn enum_options(self) -> Self
     where
@@ -320,7 +319,10 @@ impl CheckboxListSpec {
     fn settle_details(&mut self) {
         let values: Vec<String> = self.options.iter().map(|option| option.value.clone()).collect();
         let details = [("a description", self.descriptions.keys().collect())];
-        let problem = unmatched_option(&self.field, &values, details);
+        let problem = match self.field.relationship() {
+            Some(_) => unmatched_option(&self.field, &values, details),
+            None => options_problem(&self.field, &values, "`options` or `enum_options`", details),
+        };
         self.field.set_option_problem(problem);
     }
 
@@ -417,6 +419,35 @@ mod tests {
     #[should_panic(expected = "the `tags` checkbox list has two options with the value `rust`")]
     fn options_are_unique() {
         let _ = CheckboxList::<Post, _>::new(Post::TAGS).options([("rust", "Rust"), ("rust", "Again")]);
+    }
+
+    #[test]
+    fn options_add_up() {
+        let list = CheckboxList::<Post, _>::new(Post::TAGS)
+            .options([("rust", "Rust")])
+            .options([("go", "Go")]);
+        assert_eq!(
+            schema(list)["options"],
+            json!([{ "value": "rust", "label": "Rust" }, { "value": "go", "label": "Go" }])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `tags` checkbox list has two options with the value `rust`")]
+    fn a_value_is_one_option_across_calls() {
+        let _ = tags().options([("rust", "Again")]);
+    }
+
+    #[test]
+    fn a_list_without_options_fails_the_boot() {
+        let form = Form::<Post>::new().components((CheckboxList::<Post, _>::new(Post::TAGS),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::NoOptions {
+                field: ["tags"],
+                sources: "`options` or `enum_options`",
+            })
+        );
     }
 
     #[test]

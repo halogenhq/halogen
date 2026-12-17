@@ -11,8 +11,8 @@ impl FormSpec {
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
     /// - Each field's `regex` pattern compiles.
-    /// - What a choice field gives its options, such as a description or an icon, is for one of them,
-    ///   and toggle buttons that hide their labels give each option an icon and a tooltip.
+    /// - A choice field has options, what it gives them, such as a description or an icon, is for one
+    ///   of them, and toggle buttons that hide their labels give each option an icon and a tooltip.
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
@@ -167,6 +167,13 @@ pub enum SchemaError {
         /// The option's value.
         value: String,
     },
+    /// The choice field has no options, so no value of it can be saved.
+    NoOptions {
+        /// The field.
+        field: [&'static str; 1],
+        /// The setters that give it options, as "`options` or `enum_options`".
+        sources: &'static str,
+    },
 }
 
 impl SchemaError {
@@ -182,7 +189,8 @@ impl SchemaError {
             | Self::UntranslatedColumn { field }
             | Self::UniqueTranslations { field }
             | Self::UnmatchedOption { field, .. }
-            | Self::HiddenButtonLabel { field, .. } => field,
+            | Self::HiddenButtonLabel { field, .. }
+            | Self::NoOptions { field, .. } => field,
         }
     }
 }
@@ -264,6 +272,13 @@ impl fmt::Display for SchemaError {
                  give it both with `icons` and `tooltips`",
                 field[0]
             ),
+            Self::NoOptions { field, sources } => {
+                write!(
+                    f,
+                    "`{}` has no options to choose from: give it some with {sources}",
+                    field[0]
+                )
+            }
         }
     }
 }

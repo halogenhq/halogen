@@ -131,6 +131,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 - Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
 - Halogen's own counted messages on the server, such as an import's notification, take their form by the locale's CLDR plural rules in both editions, where the server knew `one` and `other` alone.
+- **Breaking:** a select, a radio, a checkbox list and toggle buttons with no options fail the boot in both editions, as Go's did. Rust booted them with no value that a save could choose.
+- Rust: a select's `options`, `enum_options` and `option_groups`, and the `options` and `enum_options` of a radio, a checkbox list and toggle buttons, add to the field's options across calls, as in Go. A second call panicked. A source of another kind beside them still fails the boot.
 
 ### Fixed
 

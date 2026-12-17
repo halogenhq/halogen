@@ -44,8 +44,8 @@ error[E0277]: a list modifier can't take a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Offers the options in the order given. |
-| [Enum choices](#enum_options) | `enum_options` | None | Offers each value of the list's enum, labelled by `HasLabel`. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Adds options in the order given. |
+| [Enum choices](#enum_options) | `enum_options` | None | Adds each value of the list's enum, labelled by `HasLabel`. |
 | [Initial value](#default) | `default` | Values of the column's items | Starts the Create page with these boxes checked. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> I` | Works the checked values out for the user. |
 | [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Puts a line of text under the labels of those options. |
@@ -64,21 +64,27 @@ error[E0277]: a list modifier can't take a column of type `String`
 
 ## Options and values
 
-A checkbox list has one source of options. An option's label is what the user reads, and its value is the text that the column's items decode from.
+A checkbox list's options come from `options` and `enum_options`, which each add to the list, or from its [relationship](#checkboxlistbelongs_to_many). An option's label is what the user reads, and its value is the text that the column's items decode from.
+
+A list with no options has no value that a save could check, so the panel fails to boot:
+
+```text
+CustomerResource: `newsletters` has no options to choose from: give it some with `options` or `enum_options`
+```
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, shown in the order given. A value serializes to a string or a number that the column's items take. Two ordered pairs limit the newsletters to new arrivals and offers, in the shop's own words.
+`options` takes `(value, label)` pairs, shown in the order given, after the options of an earlier call. A value serializes to a string or a number that the column's items take. Two ordered pairs limit the newsletters to new arrivals and offers, in the shop's own words.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."'}
 
-The panel fails to boot on a second source of options, a repeated value and a value that the column's items can't hold, such as ``the option `weekly` of the `newsletters` checkbox list isn't a value of its column``.
+The panel fails to boot on a value that two options share, in one call or two, and on a value that the column's items can't hold, such as ``the option `weekly` of the `newsletters` checkbox list isn't a value of its column``.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.options)
 
 ### Enum choices [#enum_options]
 
-`enum_options` lists every `Newsletter` in declaration order, its values from `HasOptions` and their labels from `HasLabel`. The form writes each value's serde name, such as `back_in_stock`.
+`enum_options` adds every `Newsletter` in declaration order, its values from `HasOptions` and their labels from `HasLabel`. The form writes each value's serde name, such as `back_in_stock`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/4]{meta='preview="A Newsletters checkbox list of the enum’s three options, with New arrivals and Offers checked and Back in stock unchecked."'}
 

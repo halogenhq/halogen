@@ -44,8 +44,8 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Offers the options in the order given. |
-| [Enum choices](#enum_options) | `enum_options` | None | Offers each value of the column's enum, labelled by `HasLabel`. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Adds options in the order given. |
+| [Enum choices](#enum_options) | `enum_options` | None | Adds each value of the column's enum, labelled by `HasLabel`. |
 | [Boolean choices](#boolean) | `boolean` | None | Offers **Yes** and **No** on a `bool` column. |
 | [Initial value](#default) | `default` | A value of the column | Starts the Create page with that option chosen. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Works the chosen option out for the user. |
@@ -59,21 +59,27 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 ## Options and values
 
-A radio has one source of options. An option's label is what the user reads, and its value is what the column decodes. The server refuses a value outside the options.
+A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, and its value is what the column decodes. The server refuses a value outside the options.
+
+A radio with no options has no value that a save could choose, so the panel fails to boot:
+
+```text
+OrderResource: `shipping_method` has no options to choose from: give it some with `options`, `enum_options` or `boolean`
+```
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, shown in the order given. A value serializes to a string, a number or a boolean that the column takes. To offer delivery alone, list Standard and Express with their prices.
+`options` takes `(value, label)` pairs, shown in the order given, after the options of an earlier call. A value serializes to a string, a number or a boolean that the column takes. To offer delivery alone, list Standard and Express with their prices.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/3]{meta='preview="A Shipping method radio with two options, ‘Standard, free over $50’ and ‘Express, $12’, and Express chosen."'}
 
-The panel fails to boot on a second source of options, a repeated value, a value that the column can't take, and booleans mixed with other values.
+The panel fails to boot on a value that two options share, in one call or two, a value that the column can't take, booleans mixed with other values, and options beside `boolean`.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.options)
 
 ### Enum choices [#enum_options]
 
-`enum_options` lists every shipping method in the enum's declaration order, its values from `HasOptions` and their labels from `HasLabel`. The form writes each value's serde name, such as `express`, which stays the same when its label changes.
+`enum_options` adds every shipping method in the enum's declaration order, its values from `HasOptions` and their labels from `HasLabel`. The form writes each value's serde name, such as `express`, which stays the same when its label changes.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/4]{meta='preview="Standard, Express and Pickup radio options with Express selected."'}
 
@@ -81,7 +87,7 @@ The panel fails to boot on a second source of options, a repeated value, a value
 
 ### Boolean choices [#boolean]
 
-`boolean` offers **Yes** and **No** on a `bool` column, read from the catalog's `values.true` and `values.false` in the request's locale. For other labels, write `options([(true, "Open"), (false, "Closed")])`. This gift wrap choice shows both in a row.
+`boolean` offers **Yes** and **No** on a `bool` column, read from the catalog's `values.true` and `values.false` in the request's locale, and takes no other options. For other labels, write `options([(true, "Open"), (false, "Closed")])`. This gift wrap choice shows both in a row.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/radio.rs#forms/radio/5]{meta='preview="A Gift wrap radio with Yes and No in one row, and Yes chosen for order 10263."'}
 
