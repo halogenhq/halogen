@@ -184,7 +184,6 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       copies: full-copies
-      engines: '["postgres", "mysql", "mariadb", "sqlite"]'
       webkit: true
 
   # The application of laravel-rust's skeleton at Halogen's floor, with Halogen installed as
