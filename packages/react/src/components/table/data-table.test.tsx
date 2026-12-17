@@ -1507,13 +1507,14 @@ describe('editable cells', () => {
 describe('a reorderable table', () => {
     const reorderable = { reorderable: true, withoutPagination: true } as Partial<Resource['table']>;
 
-    it('moves its rows by their handles while the user reorders them, with what a row does on a click set aside', () => {
+    it('moves its rows by their handles while the user reorders them, with what a row does on a click set aside', async () => {
         const table = renderTable(undefined, reorderable);
         expect(within(table).queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
 
         expect(screen.getByRole('button', { name: t('table.reorder.disable') })).toBeTruthy();
-        expect(within(table).getByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+        // The rows that move load as reordering starts.
+        expect(await within(table).findByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
         expect(within(table).queryAllByRole('checkbox')).toEqual([]);
         expect(within(table).queryByRole('link')).toBeNull();
         expect(within(table).queryByRole('button', { name: 'Edit' })).toBeNull();
@@ -1523,7 +1524,7 @@ describe('a reorderable table', () => {
         expect(within(table).getAllByRole('checkbox').length).toBeGreaterThan(0);
     });
 
-    it('stops reordering once a search leaves records out, and offers it again once the list shows them all', () => {
+    it('stops reordering once a search leaves records out, and offers it again once the list shows them all', async () => {
         const props: Omit<ComponentProps<typeof DataTable>, 'query'> = {
             resource: resource(undefined, reorderable),
             records,
@@ -1531,7 +1532,7 @@ describe('a reorderable table', () => {
         };
         const { rerender } = render(<DataTable {...props} query={query} />);
         fireEvent.click(screen.getByRole('button', { name: t('table.reorder.enable') }));
-        expect(screen.getByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+        expect(await screen.findByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
 
         rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
