@@ -237,6 +237,7 @@ pub(super) async fn navigation<U: PanelUser>(
     if !panel.navigation.items.iter().any(NavigationItem::is_activity) {
         entries.extend(activity_entry(panel, user).await?);
     }
+    entries.extend(pinned_screens(panel, user).await?);
     Ok(group(&panel.navigation.groups, entries))
 }
 
@@ -277,6 +278,40 @@ pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: O
         return Ok(false);
     };
     Ok(ability.check(user).await?.allowed())
+}
+
+// The saved screens that their owner pinned, which the team sees too once shared, under Screens.
+async fn pinned_screens<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Vec<Entry>> {
+    let (Some(store), Some(assistant), Some(user)) = (&panel.ai.screens, &panel.ai.assistant, user) else {
+        return Ok(Vec::new());
+    };
+    if !assistant.admits(user).await? {
+        return Ok(Vec::new());
+    }
+    let (base, group) = (
+        crate::screens::base_url(panel),
+        Label::from(panel.trans("screens.title", &[])),
+    );
+    let screens = store.screens(user, &crate::screens::place(panel)).await?;
+    Ok(screens
+        .into_iter()
+        .filter(|screen| screen.pinned)
+        .map(|screen| {
+            let url = format!("{base}/screens/{}", screen.id);
+            Entry {
+                group: Some(group.clone()),
+                target: None,
+                parent: None,
+                item: schema::NavigationItem {
+                    label: screen.title,
+                    active_pattern: url.clone(),
+                    url,
+                    icon: Some(Icon::LayoutDashboard),
+                    ..schema::NavigationItem::default()
+                },
+            }
+        })
+        .collect())
 }
 
 async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {

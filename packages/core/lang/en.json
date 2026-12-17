@@ -1123,5 +1123,8 @@
     "assistant.proposal.decline_all": "Decline all",
     "assistant.proposal.change": ":old → :new",
     "screens.title": "Screens",
-    "screens.empty": "No saved screens yet"
+    "screens.empty": "No saved screens yet",
+    "screens.part.unavailable": "This part isn't available to you.",
+    "screens.updated": "Screen saved",
+    "screens.deleted": "Screen deleted"
 }

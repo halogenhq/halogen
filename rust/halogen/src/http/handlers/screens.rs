@@ -1,0 +1,148 @@
+// A screen is read again as each viewer opens it, through the reads of the assistant's tools, so a shared one never shows
+// what the viewer may not read. Each change is filtered by the owner's key, so another user's screen, shared or not, is a
+// `404`. Tenants keep theirs apart.
+
+use laravel::inertia::{self, Page, Props};
+use laravel::prelude::*;
+use laravel::validation::Sometimes;
+
+use crate::ai::Grant;
+use crate::ai::Scope;
+use crate::ai::tools::Toolbox;
+use crate::panel::AnyPanel;
+use crate::schema::{PageComponent, SavedScreen, Status};
+use crate::screens::{ScreenChanges, Screens, StoredScreen, UNAVAILABLE, base_url, place, resolve, view};
+use crate::tenancy::Segments;
+use crate::{Notification, Panel, PanelId, PanelUser};
+
+#[laravel::input]
+#[validate(authenticated)]
+pub(crate) struct UpdateScreen {
+    #[validate(required, max_length(255))]
+    title: Sometimes<String>,
+    shared: Sometimes<bool>,
+    pinned: Sometimes<bool>,
+}
+
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+) -> laravel::Result<Page> {
+    let store = admitted(&panel, &user).await?;
+    let base = base_url(&panel);
+    let screens: Vec<SavedScreen> = store
+        .screens(&user, &place(&panel))
+        .await?
+        .into_iter()
+        .map(|screen| saved(&panel, &base, screen))
+        .collect::<laravel::Result<_>>()?;
+    Ok(inertia::render(
+        PageComponent::ScreensIndex,
+        Props::new().with("screens", screens),
+    ))
+}
+
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments(id)): Params<Segments<String>>,
+) -> laravel::Result<Page> {
+    let store = admitted(&panel, &user).await?;
+    let stored = store
+        .screen(&user, &place(&panel), &id)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    let grant = Grant::new(Scope::ALL);
+    let toolbox = Toolbox {
+        panel: &panel,
+        user: &user,
+        grant: &grant,
+        actions: &[],
+    };
+    let (parts, faults) = resolve(&toolbox, &stored.screen).await?;
+    let base = base_url(&panel);
+    let url = format!("{base}/screens/{id}");
+    let mut view = view(
+        &stored.screen,
+        &parts,
+        &faults,
+        &panel.trans(UNAVAILABLE, &[]),
+        |index| format!("{url}/{index}"),
+    );
+    view.title.clone_from(&stored.title);
+    view.url = Some(url);
+    let saved = saved(&panel, &base, stored)?;
+    Ok(inertia::render(
+        PageComponent::ScreensShow,
+        Props::new().with("view", view).with("saved", saved),
+    ))
+}
+
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments(id)): Params<Segments<String>>,
+    Valid(input): Valid<UpdateScreen>,
+) -> laravel::Result<Redirect> {
+    let store = admitted(&panel, &user).await?;
+    let shared = input.shared.present().copied();
+    if shared == Some(true) && !assistant(&panel)?.can_share_screens(&user).await? {
+        return Err(laravel::abort(403));
+    }
+    let changes = ScreenChanges {
+        title: input.title.present().map(|title| title.trim().to_owned()),
+        screen: None,
+        shared,
+        pinned: input.pinned.present().copied(),
+    };
+    store.update(&user, &place(&panel), &id, changes).await?;
+    notify(&panel, "screens.updated")?;
+    Ok(Redirect::back())
+}
+
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments(id)): Params<Segments<String>>,
+) -> laravel::Result<Redirect> {
+    let store = admitted(&panel, &user).await?;
+    store.delete(&user, &place(&panel), &id).await?;
+    notify(&panel, "screens.deleted")?;
+    Ok(Redirect::to(format!("{}/screens", base_url(&panel))))
+}
+
+fn assistant<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&crate::assistant::Assistant<U>> {
+    panel.ai.assistant.as_ref().ok_or_else(|| laravel::abort(404))
+}
+
+// The panel's screens, for a user who may open its assistant.
+pub(crate) async fn admitted<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Screens<U>> {
+    let store = panel.ai.screens.clone().ok_or_else(|| laravel::abort(404))?;
+    if !assistant(panel)?.admits(user).await? {
+        return Err(laravel::abort(404));
+    }
+    Ok(store)
+}
+
+fn saved<U: PanelUser>(panel: &AnyPanel<U>, base: &str, screen: StoredScreen<U>) -> laravel::Result<SavedScreen> {
+    let owner = screen
+        .owner
+        .as_ref()
+        .map(|owner| crate::discussions::mentions::shown(panel, owner))
+        .transpose()?;
+    Ok(SavedScreen {
+        url: format!("{base}/screens/{}", screen.id),
+        id: screen.id,
+        title: screen.title,
+        updated_at: screen.updated_at.to_string(),
+        description: screen.screen.description,
+        is_own: screen.is_own,
+        owner,
+        pinned: screen.pinned,
+        shared: screen.shared,
+    })
+}
+
+fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
+    Notification::new(panel.trans(key, &[])).status(Status::Success).send()
+}

@@ -380,7 +380,18 @@ impl<U: PanelUser> Toolbox<'_, U> {
         Ok(resource)
     }
 
-    fn records<'r>(&'r self, resource: &'r dyn Resource<U>) -> UserRecords<'r, U> {
+    // The resource `slug`, of the records of the parent record `parent` for a nested one, past the gates that a tool's
+    // `operation` on it passes.
+    pub(crate) async fn reached(
+        &self,
+        slug: &str,
+        parent: Option<String>,
+        operation: Operation<'_>,
+    ) -> Result<Arc<dyn Resource<U>>, Refusal> {
+        self.resource(slug, parent.map(Key::Text), operation).await
+    }
+
+    pub(crate) fn records<'r>(&'r self, resource: &'r dyn Resource<U>) -> UserRecords<'r, U> {
         UserRecords::through(self.panel, self.user, resource, Interface::Ai)
     }
 

@@ -515,7 +515,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             assistant::routes(route);
                         }
                         if has_screens {
-                            screens::routes(route);
+                            screens::routes::<U, I>(route);
                         }
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
