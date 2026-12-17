@@ -28,8 +28,10 @@ type Model interface {
 	Update(ctx context.Context, record any, values db.Values) error
 	Delete(ctx context.Context, record any) error
 
-	Load(ctx context.Context, record any, relations ...string) error
-	LoadMissing(ctx context.Context, record any, relations ...string) error
+	// Load loads relations into records in one query each, in place of what
+	// they hold of them. LoadMissing loads those that records lack.
+	Load(ctx context.Context, records []any, relations ...string) error
+	LoadMissing(ctx context.Context, records []any, relations ...string) error
 	AttachTo(ctx context.Context, record any, relation string, key any) error
 	AttachMissingTo(ctx context.Context, record any, relation string, key any) error
 	// AttachWith links key with values in the join row's columns.
@@ -98,12 +100,27 @@ func (modelOf[M]) Delete(ctx context.Context, record any) error {
 	return model.Delete(ctx, As[M](record))
 }
 
-func (modelOf[M]) Load(ctx context.Context, record any, relations ...string) error {
-	return model.Load(ctx, As[M](record), relations...)
+func (modelOf[M]) Load(ctx context.Context, records []any, relations ...string) error {
+	return loadInto(ctx, records, relations, model.LoadMany[M])
 }
 
-func (modelOf[M]) LoadMissing(ctx context.Context, record any, relations ...string) error {
-	return model.LoadMissing(ctx, As[M](record), relations...)
+func (modelOf[M]) LoadMissing(ctx context.Context, records []any, relations ...string) error {
+	return loadInto(ctx, records, relations, model.LoadManyMissing[M])
+}
+
+func loadInto[M any](ctx context.Context, records []any, relations []string, load func(ctx context.Context, models []M, relations ...string) error) error {
+	models := make([]M, len(records))
+	for i, record := range records {
+		models[i] = *As[M](record)
+	}
+	if err := load(ctx, models, relations...); err != nil {
+		return err
+	}
+	for i, record := range records {
+		*As[M](record) = models[i]
+	}
+
+	return nil
 }
 
 func (modelOf[M]) AttachTo(ctx context.Context, record any, relation string, key any) error {

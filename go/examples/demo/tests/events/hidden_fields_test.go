@@ -382,15 +382,28 @@ func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 	}
 }
 
-// A relationship leads an AI client to the related record, so the venue stays out with the field that holds its key.
-func TestAnAIClientFollowsNoRelationshipThatThePanelHidesFromItsUser(t *testing.T) {
-	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
+func venues() *halogen.Resource[models.Venue, models.User] {
+	return panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
 		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name)) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
-	client := feed(t, venues, hiding("rooms").
+}
+
+func rooftopLoft(t *testing.T, client *laraveltest.Client) models.Venue {
+	t.Helper()
+	loft := models.Venue{Name: "The rooftop loft", City: "Hanoi", Address: "1 Tràng Tiền", CountryCode: "VN", Capacity: 40}
+	if err := model.Create(client.Context(), &loft); err != nil {
+		t.Fatal(err)
+	}
+
+	return loft
+}
+
+// A relationship leads an AI client to the related record, so the venue stays out with the field that holds its key.
+func TestAnAIClientFollowsNoRelationshipThatThePanelHidesFromItsUser(t *testing.T) {
+	client := feed(t, venues(), hiding("rooms").
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(form.NewTextInput(&m.Title), form.NewTextInput(&m.VenueID))
 		}).
@@ -398,10 +411,7 @@ func TestAnAIClientFollowsNoRelationshipThatThePanelHidesFromItsUser(t *testing.
 			return entries.New(entries.NewTextEntry(&m.Title), entries.NewTextEntry(&m.VenueID).VisibleFor(adminsAlone))
 		}))
 	meetup := lineUp(t, client)
-	loft := models.Venue{Name: "The rooftop loft", City: "Hanoi", Address: "1 Tràng Tiền", CountryCode: "VN", Capacity: 40}
-	if err := model.Create(client.Context(), &loft); err != nil {
-		t.Fatal(err)
-	}
+	loft := rooftopLoft(t, client)
 	if err := model.Update(client.Context(), meetup, db.Values{"venue_id": loft.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -493,6 +503,157 @@ func TestAProgramReadsNoMoreThanAVisibleFuncShows(t *testing.T) {
 			for _, program := range test.clients {
 				if fields := slices.Sorted(maps.Keys(free[program])); !slices.Equal(fields, test.refused) {
 					t.Errorf("the %s reads %v of a free meetup, not %v", program, fields, test.refused)
+				}
+			}
+		})
+	}
+}
+
+// The View page shows the capacity of a meetup at a venue in Hanoi, and the reserved seats of one with a programme, which
+// the form holds. A list's records load neither for their table.
+func TestAVisibleFuncReadsTheRelationshipsOfOneRecordAndOfAList(t *testing.T) {
+	meetups := hiding("evenings").
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(form.NewTextInput(&m.Title), form.NewHasManyRepeater(&m.AgendaItems).Schema(func(a *models.AgendaItem) []form.Component {
+				return []form.Component{form.NewTextInput(&a.Title).Required(), form.NewTimePicker(&a.StartsAt).Required()}
+			}))
+		}).
+		Infolist(func(m *models.Meetup) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&m.Title),
+				entries.NewRelationshipTextEntry(&m.Venue, "name"),
+				entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Venue != nil && m.Venue.City == "Hanoi" }),
+				entries.NewTextEntry(&m.ReservedSeats).VisibleFunc(func(m *models.Meetup) bool { return len(m.AgendaItems) > 0 }),
+			)
+		}).
+		API(func(*models.Meetup) *api.Access {
+			return api.NewReadAccess().Representation(func(m *models.Meetup) evening {
+				return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
+			})
+		}).
+		MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.Level) })
+	client := feed(t, venues(), meetups, admin.AgendaItems(meetups))
+	ctx := client.Context()
+	hanoi, _ := programme(t, ctx, "Rust Hanoi", "Opening talk")
+	online, _ := programme(t, ctx, "Rust online")
+	loft := rooftopLoft(t, client)
+	for meetup, values := range map[*models.Meetup]db.Values{
+		&hanoi:  {"venue_id": loft.ID, "capacity": 80, "reserved_seats": 8},
+		&online: {"capacity": 500, "reserved_seats": 20},
+	} {
+		if err := model.Update(ctx, meetup, values); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, models.RoleAdmin))
+	listed := script.Request(http.MethodGet, "/evenings?per_page=50", nil).AssertOK().JSON[struct {
+		Data []map[string]any `json:"data"`
+	}]().Data
+	for id, shown := range map[int64]bool{hanoi.ID: true, online.ID: false} {
+		ways := reads(t, client, models.RoleAdmin, "evenings", id)
+		ways["View page"] = tests.As(t, client, models.RoleAdmin).Get("/feed/evenings/" + itoa(id)).AssertOK().Prop[map[string]any]("record")
+		at := slices.IndexFunc(listed, func(read map[string]any) bool { return read["id"] == float64(id) })
+		if at < 0 {
+			t.Fatalf("the list lacks the meetup %d", id)
+		}
+		ways["script's list"] = listed[at]
+		for way, read := range ways {
+			_, capacity := read["capacity"]
+			_, seats := read["reserved_seats"]
+			if capacity != shown || seats != shown {
+				t.Errorf("the %s shows the capacity: %v, and the reserved seats: %v, of the meetup %d, not %v", way, capacity, seats, id, shown)
+			}
+		}
+	}
+}
+
+// The View page shows the reading time of a post that an editor wrote. A moderator may list no staff, and the desk's
+// panel lists the editors alone, so their posts' writers are missing where the rule reads them. A lens's query loads the
+// writer whom its expansion's rule for the fee reads, which no other read of the post does.
+func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T) {
+	type article struct {
+		ID          int64  `json:"id"`
+		Title       string `json:"title"`
+		ReadingTime *int32 `json:"reading_time"`
+		Fee         *int64 `json:"fee"`
+	}
+	byAnEditor := func(p *models.Post) bool { return p.User.Role == models.RoleEditor }
+	for name, test := range map[string]struct {
+		reader models.Role
+		desk   bool
+		shown  bool
+	}{
+		"an editor":                      {models.RoleEditor, false, true},
+		"a moderator":                    {models.RoleModerator, false, false},
+		"an editor who lists no writers": {models.RoleEditor, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			staff := panels.NewResource[models.User]().Slug("staff").WithoutCreatePage().WithoutEditPage().
+				Policy(Policy[models.User]{
+					ViewAny: policies.ViewAnyStaff, View: policies.ViewStaffMember, Create: policies.InviteStaff, Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+				}).
+				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
+			if test.desk {
+				staff.QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					return query.WhereEq("role", models.RoleEditor)
+				})
+			}
+			titles := func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title).Searchable()) }
+			client := feed(t, staff, panels.NewResource[models.Post]().WithoutCreatePage().WithoutEditPage().
+				Policy(Policy[models.Post]{
+					ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+				}).
+				Table(titles).
+				Lenses(panels.NewLens[models.Post]("by-editors").
+					Table(func(p *models.Post) *table.Table {
+						return titles(p).Expand(entries.New(entries.NewTextEntry(&p.Fee).VisibleFunc(byAnEditor)))
+					}).
+					QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+						return query.With("user")
+					})).
+				Infolist(func(p *models.Post) *entries.Infolist {
+					return entries.New(entries.NewRelationshipTextEntry(&p.User, "name"), entries.NewTextEntry(&p.ReadingTime).VisibleFunc(byAnEditor))
+				}).
+				API(func(*models.Post) *api.Access {
+					return api.NewReadAccess().Representation(func(p *models.Post) article { return article{p.ID, p.Title, p.ReadingTime, p.Fee} })
+				}))
+			ctx := client.Context()
+			want := map[int64][]string{}
+			for writer, shown := range map[models.Role]bool{models.RoleEditor: test.shown, models.RoleContributor: false} {
+				title := "Reading aloud, by the " + string(writer)
+				post := models.Post{
+					PublicationID: 1, UserID: tests.Staff(t, ctx, writer).ID, Title: title, Slug: models.Slug(title),
+					Stage: models.StageInReview, Content: new("<p>Begin small.</p>"), ReadingTime: new(int32(4)), Fee: new(int64(1500000)),
+				}
+				if err := model.Create(ctx, &post); err != nil {
+					t.Fatal(err)
+				}
+				want[post.ID] = []string{"id", "title"}
+				if shown {
+					want[post.ID] = []string{"id", "reading_time", "title"}
+				}
+			}
+
+			script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, test.reader))
+			for _, path := range []string{"/posts?search=Reading+aloud", "/posts?search=Reading+aloud&read=by-editors"} {
+				listed := script.Request(http.MethodGet, path, nil).AssertOK().JSON[struct {
+					Data []map[string]any `json:"data"`
+				}]().Data
+				if len(listed) != len(want) {
+					t.Fatalf("%s lists %v", path, listed)
+				}
+				for _, read := range listed {
+					id, _ := read["id"].(float64)
+					if fields := slices.Sorted(maps.Keys(read)); !slices.Equal(fields, want[int64(id)]) {
+						t.Errorf("%s shows %v of the post %v, not %v", path, fields, id, want[int64(id)])
+					}
+				}
+			}
+			for id, fields := range want {
+				read := script.Get("posts", id).AssertOK().JSON[map[string]any]()
+				if shown := slices.Sorted(maps.Keys(read)); !slices.Equal(shown, fields) {
+					t.Errorf("the post %d shows %v, not %v", id, shown, fields)
 				}
 			}
 		})

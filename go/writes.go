@@ -220,7 +220,7 @@ func (r *resource) update(req *web.Request, record any) error {
 		if err != nil {
 			return err
 		}
-		if err := r.loadLinks(req, current); err != nil {
+		if err := r.loadLinks(req, []any{current}); err != nil {
 			return err
 		}
 		// No other save changes or deletes the related records that the
@@ -528,7 +528,7 @@ func (r *resource) link(ctx context.Context, record any, written written, before
 		changed[linked.field] = before == nil || synced
 		relations[i] = linked.link.Relation
 	}
-	if err := r.model.Load(ctx, record, relations...); err != nil {
+	if err := r.model.Load(ctx, []any{record}, relations...); err != nil {
 		return nil, err
 	}
 	current, err := r.editAttributes(record)

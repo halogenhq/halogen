@@ -159,7 +159,11 @@ func (e *entry[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 }
 
 // VisibleFunc shows the entry only on the records of M for which visible
-// holds. An infolist's entry alone takes it.
+// holds. An infolist's entry alone takes it. On the View page, visible reads
+// the relationships that the infolist's entries show, which are nil or empty
+// where the user reaches no related record. A representation of the HTTP API
+// asks no visible where the user can't read one of them, or of an entry in a
+// lens's row expansion, and leaves the entry's name out.
 func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	e.visibleModel = reflect.TypeFor[M]()
 	e.visible = func(record any) bool { return visible(rows.As[M](record)) }
