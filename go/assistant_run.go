@@ -36,7 +36,7 @@ const (
 	maxCallsOfRun  = 20
 	maxCallsOfStep = 8
 	runTimeout     = 5 * time.Minute
-	// The conversation that a step sends.
+	// The messages of the conversation that a step sends.
 	sentMessages = 40
 	readsAtOnce  = 4
 	// How often the run writes its row while it works, which a follower reads.
@@ -60,6 +60,10 @@ type runSteps struct {
 	// user.
 	Shared []schema.SharedContext `json:"shared,omitzero"`
 	Events []runEvent             `json:"events"`
+	// Stepped and Called count the answer's steps and calls, which an approval goes on from, so that the run's limits
+	// hold across its approvals.
+	Stepped int `json:"stepped,omitzero"`
+	Called  int `json:"called,omitzero"`
 }
 
 // frozenProposal is a write that waits for the user, as the run asked it.
@@ -90,8 +94,6 @@ type run struct {
 	live         *liveRun
 	written      time.Time
 	cancel       context.CancelFunc
-	calls        int
-	stepped      int
 }
 
 // liveRuns are this process's runs, whose events a stream of the same
@@ -330,25 +332,36 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 	return p.streamAnswer(r, opened.ConversationID, opened.AnswerID, x.live)
 }
 
-// history is the conversation before the answer that runs, its last
-// messages, in the provider's form. The results of every run but the last
-// are emptied.
+// history is the conversation before the answer that runs, as a step sends
+// it: the turns of its last messages, from a user's, with a result for each
+// call that a stopped or failed run left without one, as a provider requires.
+// The results of every run but the last are emptied.
 func (p *panel) history(r *web.Request, conversation, running string) ([]assistant.Message, error) {
 	stored, err := p.ai.conversations.Messages(r, conversation)
 	if err != nil {
 		return nil, err
 	}
+
+	return sentHistory(stored, running)
+}
+
+func sentHistory(stored []assistant.StoredMessage, running string) ([]assistant.Message, error) {
+	stored = slices.DeleteFunc(stored, func(message assistant.StoredMessage) bool { return message.ID == running })
+	stored = stored[max(0, len(stored)-sentMessages):]
 	lastRun := ""
 	for _, message := range stored {
-		if message.Role == "assistant" && message.ID != running {
+		if message.Role == "assistant" {
 			lastRun = message.ID
 		}
 	}
 	var history []assistant.Message
-	for _, message := range stored {
-		if message.ID == running {
-			continue
+	add := func(message assistant.Message) {
+		if len(history) == 0 && message.Role != assistant.RoleUser {
+			return
 		}
+		history = append(answerOpenCalls(history, message.Role == assistant.RoleTool), message)
+	}
+	for _, message := range stored {
 		switch message.Role {
 		case "user":
 			var parts []schema.ConversationPart
@@ -361,19 +374,41 @@ func (p *panel) history(r *web.Request, conversation, running string) ([]assista
 					text.WriteString(part.Text.Text)
 				}
 			}
-			history = append(history, assistant.Message{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: text.String()}}})
+			add(assistant.Message{Role: assistant.RoleUser, Content: []assistant.ContentPart{assistant.TextPart{Text: text.String()}}})
 		case "assistant":
 			var steps runSteps
 			if len(message.Steps) > 0 && json.Unmarshal(message.Steps, &steps) != nil {
 				continue
 			}
 			for _, sent := range steps.Messages {
-				history = append(history, withoutResults(sent, message.ID == lastRun))
+				add(withoutResults(sent, message.ID == lastRun))
 			}
 		}
 	}
 
-	return history[max(0, len(history)-sentMessages):], nil
+	return answerOpenCalls(history, false), nil
+}
+
+// answerOpenCalls gives each call of the last message a result once the
+// message after it isn't its results, since a stopped or failed run leaves
+// its calls without any.
+func answerOpenCalls(history []assistant.Message, nextIsResults bool) []assistant.Message {
+	if nextIsResults || len(history) == 0 || history[len(history)-1].Role != assistant.RoleAssistant {
+		return history
+	}
+	var results []assistant.ContentPart
+	for _, part := range history[len(history)-1].Content {
+		if call, ok := part.(assistant.ToolCall); ok {
+			results = append(results, assistant.ToolResult{
+				ID: call.ID, Name: call.Name, Output: `{"error":"unfinished","message":"The answer ended before this call ran."}`, Failed: true,
+			})
+		}
+	}
+	if len(results) == 0 {
+		return history
+	}
+
+	return append(history, assistant.Message{Role: assistant.RoleTool, Content: results})
 }
 
 // withoutResults empties a message's tool results, unless kept, and leaves
@@ -502,7 +537,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 	// A run's spans name the provider, the model, the tools and the counts, and never a message's text.
 	ctx, span := tracing.Start(ctx, "halogen.assistant.run", "halogen.provider", providerName(x.provider))
 	defer func() {
-		span.SetAttributes(attribute.Int("halogen.steps", x.stepped), attribute.Int("halogen.calls", x.calls),
+		span.SetAttributes(attribute.Int("halogen.steps", x.steps.Stepped), attribute.Int("halogen.calls", x.steps.Called),
 			attribute.Int64("halogen.input_tokens", x.spent.InputTokens), attribute.Int64("halogen.output_tokens", x.spent.OutputTokens))
 		span.End()
 	}()
@@ -524,7 +559,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 		definitions[i] = assistant.ToolDefinition{Name: tool.Name, Description: tool.Description, Parameters: parameters}
 	}
 	definitions = append(definitions, x.ownTools()...)
-	for range x.panel.ai.assistant.MaxSteps {
+	for x.steps.Stepped < x.panel.ai.assistant.MaxSteps {
 		if err := x.panel.withinBudget(x.r); err != nil {
 			return x.failWith(ctx, x.panel.trans(x.r, "assistant.errors.budget", nil))
 		}
@@ -579,8 +614,8 @@ func (x *run) fail(ctx context.Context, err error) error {
 // step calls the model once, then the tools that it called. It reports
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
-	x.stepped++
-	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.stepped)
+	x.steps.Stepped++
+	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.steps.Stepped)
 	var response assistant.StepResponse
 	defer func() {
 		names := make([]string, len(response.ToolCalls))
@@ -623,7 +658,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	if response.Text != "" {
 		answered.Content = append(answered.Content, assistant.TextPart{Text: response.Text})
 	}
-	calls := response.ToolCalls[:min(len(response.ToolCalls), maxCallsOfStep, max(0, maxCallsOfRun-x.calls))]
+	calls := response.ToolCalls[:min(len(response.ToolCalls), maxCallsOfStep, max(0, maxCallsOfRun-x.steps.Called))]
 	for _, call := range calls {
 		answered.Content = append(answered.Content, call)
 	}
@@ -632,7 +667,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		x.emit(runEvent{Event: "step-end"})
 		return true, false, nil
 	}
-	x.calls += len(calls)
+	x.steps.Called += len(calls)
 	results, proposed := x.callTools(ctx, calls)
 	x.steps.Messages = append(x.steps.Messages, assistant.Message{Role: assistant.RoleTool, Content: results})
 	x.emit(runEvent{Event: "step-end"})
@@ -823,7 +858,7 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 		x.steps.Calls = map[string]jsontext.Value{}
 	}
 	x.steps.Calls[call.ID] = reply.value
-	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}
+	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value), Notification: reply.notification}
 	records, err := x.panel.calledRecords(x.r, reply.value)
 	if err != nil {
 		x.r.Report(err)

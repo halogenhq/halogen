@@ -242,7 +242,7 @@ An icon is a typed lucide icon name. The contract lists the 2,169 names of a luc
 The renderer draws them with its framework's lucide package (AGENTS.md, standard over custom). In the React renderer:
 - **An icon that a response names** renders through lucide-react's `<Icon>` with its nodes, as a host's `custom:` icon does, in the first render and with no request.
 - **An icon that only the browser names**, such as a host's component, renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each is a chunk of its own, named by its content hash and immutable (P41 T41.6). No built-in page loads the map.
-- **The renderer's own icons** are lucide-react static named imports, which the bundler puts in one chunk, `icons`, that the pages share (P74 T74.6).
+- **The renderer's own icons** are lucide-react static named imports. Those that a form draws go with the primitives that every page loads, and the bundler puts the rest in one chunk, `icons`, that the panel's pages share (P74 T74.6). A guest page loads none of the rest: the login gave back 8.3 kB of Brotli when `icons` stopped coming with it, and the other pages paid 0.4 kB each for the icons that moved.
 
 A page of The Forge fetched 47 to 50 icon files before its icons were complete, after the map that names them. A sprite of every icon would be a request of 99 kB or more for the few that a page shows. A generated map of the renderer's own would be build machinery for Halogen to keep.
 

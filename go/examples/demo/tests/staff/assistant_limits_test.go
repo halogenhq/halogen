@@ -124,3 +124,24 @@ func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
 		t.Fatal("the run kept waiting for its provider after the stop")
 	}
 }
+
+// An approval goes on from the answer's steps, so that approving doesn't give the model ten more.
+func TestAnApprovalKeepsTheStepsThatTheAnswerTook(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	replies := make([]halogentest.Reply, 0, 10)
+	for range 9 {
+		replies = append(replies, halogentest.CallReply("describe-resources", map[string]any{}))
+	}
+	replies = append(replies, halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}))
+	provider := halogentest.FakeAssistant(t, client).Script(replies...)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Look around, then delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	staff.Approve(asked).AssertToolCalled("delete-record").AssertStatus(schema.MessageStatusFailed)
+
+	if sent := provider.Sent(); len(sent) != 10 {
+		t.Errorf("the approved answer called the model %d times, past its ten steps", len(sent))
+	}
+}
