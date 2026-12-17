@@ -2,8 +2,8 @@ import type { SharedProps } from './contract.gen';
 import { isObject } from './json';
 import type { IconNode } from './registry';
 
-// The drawings that the responses carried, by lucide's name. A name has one drawing in a release, so each stays for the
-// pages after its own.
+// The drawings that the responses carried, by icon: a lucide icon's name or an icon set's `custom:` one. An icon has one
+// drawing in a release, so each stays for the pages after its own.
 const drawings = new Map<string, IconNode>();
 
 export function iconNode(name: string): IconNode | undefined {

@@ -3,4 +3,4 @@
     with:
       edition: go
       package: {{ module }}
-      plugin: {{ package }}.New{{ renderers }}
+      plugin: {{ package }}.New{{ renderers }}{{ mode }}
