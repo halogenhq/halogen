@@ -1,14 +1,19 @@
 //! The Stock alerts plugin: the admins, who keep the catalog, read at the end of the
 //! sidebar how many active products run low on stock, and download their list to reorder
-//! them.
+//! them. A product may have a reorder point of its own, which the plugin keeps in its own
+//! table.
 
+use std::collections::HashMap;
+
+use halogen::custom::CustomField;
+use halogen::form::{Change, Read, RelatedValue, Save};
 use halogen::{
     AnyPanel, AssetModule, CustomElements, HookComponent, HookPage, Panel, Plugin,
     RenderHook,
 };
 use laravel::auth::Authenticated;
 use laravel::config::Section;
-use laravel::db::Builder;
+use laravel::db::{self, Builder, col, values};
 use laravel::embed::Embedded;
 use laravel::http::{IntoResponse, Response, header};
 use serde::Serialize;
@@ -76,7 +81,7 @@ impl Plugin<User> for StockAlerts {
                     BUNDLE,
                     "stock-alerts.js",
                 )
-                .components([StockAlertsNotice::COMPONENT])
+                .components([StockAlertsNotice::COMPONENT, ReorderPoint::COMPONENT])
                 .stylesheets(["stock-alerts.css"])
                 .schema(1),
             )
@@ -154,12 +159,82 @@ async fn download(
         .into_response())
 }
 
-/// The active products with fewer than `threshold` units in stock.
+//#region plugins/build/reorder-low-on-stock
+/// The active products with fewer units in stock than their reorder point, or than
+/// `threshold` for those without one.
 fn low_on_stock(threshold: i32) -> Builder<Product> {
     Product::query()
         .filter(Product::status.eq(ProductStatus::Active))
-        .filter(Product::stock.lt(threshold))
+        .filter(db::raw!(
+            "stock < coalesce((select reorder_below from stock_alert_reorder_points \
+             where product_id = products.id), {threshold})"
+        ))
 }
+//#endregion plugins/build/reorder-low-on-stock
+
+//#region plugins/build/reorder-points
+/// The field of a product's reorder point, a number input of the plugin's module.
+pub struct ReorderPoint;
+
+impl CustomField for ReorderPoint {
+    const COMPONENT: &'static str = "StockAlertsReorderPoint";
+    type Props = ();
+    type Value = i32;
+}
+
+/// Each product's own reorder point, which the plugin keeps in the
+/// `stock_alert_reorder_points` table, so that the shop's products need no column for it.
+pub struct ReorderPoints;
+
+impl RelatedValue<Product> for ReorderPoints {
+    type Value = Option<i32>;
+
+    async fn load(
+        &self,
+        products: &[&Product],
+        _read: &Read,
+    ) -> laravel::Result<Vec<Option<i32>>> {
+        let ids: Vec<i64> = products.iter().map(|product| product.id).collect();
+        let points: HashMap<i64, i32> = db::table("stock_alert_reorder_points")
+            .select(["product_id", "reorder_below"])
+            .filter(col("product_id").is_in(&ids))
+            .get::<(i64, i32)>()
+            .await?
+            .into_iter()
+            .collect();
+        Ok(ids.iter().map(|id| points.get(id).copied()).collect())
+    }
+
+    async fn save(
+        &self,
+        product: &Product,
+        value: Option<i32>,
+        _save: &Save<'_>,
+    ) -> laravel::Result<Option<Change>> {
+        let points = db::table("stock_alert_reorder_points")
+            .filter(col("product_id").eq(product.id));
+        let old: Option<i32> = points.clone().value("reorder_below").await?;
+        if old == value {
+            return Ok(None);
+        }
+        match value {
+            Some(units) => {
+                db::table("stock_alert_reorder_points")
+                    .upsert(
+                        [values! { product_id: product.id, reorder_below: units }],
+                        ["product_id"],
+                        ["reorder_below"],
+                    )
+                    .await?;
+            }
+            None => {
+                points.delete().await?;
+            }
+        }
+        Change::new(old, value).map(Some)
+    }
+}
+//#endregion plugins/build/reorder-points
 
 /// A CSV field: quoted, with its quotes doubled, when it holds a comma, a quote or a line
 /// break.
