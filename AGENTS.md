@@ -100,7 +100,8 @@ Formats, lints and types are cheap here and cost a whole run in CI, so check wha
 
 One check, `ci`, is required, and a pull request merges by auto-merge once it passes (D72, D73).
 
-- **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages. A push to `main` runs every job.
+- **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages.
+- **A push to `main`** runs every job, one run at a time: the one in progress goes to its end, and the newest push runs next. Never cancel a run on `main`, since only a finished one tells whether `main` is sound.
 - **The `e2e` label** adds the browser suite and its trace, against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them.
 - **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each edition's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
 - **Each week**, `laravel.yml` runs both editions on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each edition's benchmark with its last passing report.
