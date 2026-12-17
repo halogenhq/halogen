@@ -1,5 +1,6 @@
 // The run claims each batch's token at its start, so that a batch that finishes before the run waits isn't lost.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use laravel::cache::{self, Lock};
@@ -35,6 +36,16 @@ const ROWS_ATTRIBUTE: &str = "rows";
 /// The label of an import's run that holds its [`unique_key`](QueuedImport::unique_key), by which an import or a retry
 /// finds the user's run into the same list that goes on, and a retry checks that the run is the user's.
 pub const LIST_ATTRIBUTE: &str = "list";
+
+/// Whether the workflow run whose labels are `attributes`, as `laravel::workflow::runs` and
+/// `laravel::workflow::find` give them, is a panel's import. Its retry is the import's **Try
+/// again**, which checks whose import it is and that its files are kept, and a plugin that lists the
+/// application's runs offers neither a retry nor a cancel of one.
+pub fn is_run(attributes: &BTreeMap<String, String>) -> bool {
+    [IMPORT_ATTRIBUTE, ROWS_ATTRIBUTE, LIST_ATTRIBUTE]
+        .iter()
+        .all(|label| attributes.contains_key(*label))
+}
 
 // How long a start or a retry holds its list, and waits for another one's.
 const TURN_SECONDS: i64 = 5;
@@ -422,6 +433,16 @@ mod tests {
             manager: None,
             connection: None,
         }
+    }
+
+    #[test]
+    fn a_run_is_an_imports_by_its_three_labels() {
+        let labels = |names: &[&str]| -> BTreeMap<String, String> {
+            names.iter().map(|name| (name.to_string(), "1".to_owned())).collect()
+        };
+        assert!(is_run(&labels(&["import", "rows", "list", "tenant"])));
+        assert!(!is_run(&labels(&["import", "rows"])));
+        assert!(!is_run(&labels(&["order"])));
     }
 
     #[test]
