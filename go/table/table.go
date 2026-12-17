@@ -19,7 +19,6 @@ import (
 	"go.laravel.com/broadcast"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
@@ -468,7 +467,7 @@ func (t *Table) EmptyStateIcon(icon schema.Icon) *Table {
 // run it. A is one of the resource's IndexHeaderActions, which the panel
 // checks as it boots.
 func (t *Table) EmptyStateAction[A any]() *Table {
-	t.emptyActions = append(t.emptyActions, action.TypeOf(new(A)))
+	t.emptyActions = append(t.emptyActions, bind.TypeOf(new(A)))
 
 	return t
 }

@@ -438,7 +438,7 @@ func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (module
 		return "", nil
 	}
 	var imports assets.ImportMap
-	for _, shared := range slices.Concat(HalogenModules, renderer.SharedModules) {
+	for _, shared := range renderer.modules() {
 		imports.Add(shared.Specifier, view.VendorAsset(ctx, renderer.vendorNamespace(), shared.Entry))
 	}
 	var urls []string

@@ -232,7 +232,7 @@ func (e *entry[C]) OpenURLInNewTab() C {
 //
 //	entries.NewTextEntry(&p.PublishedAt).SuffixAction[Publish]()
 func (e *entry[C]) SuffixAction[A any]() C {
-	e.suffixAction = action.TypeOf(new(A))
+	e.suffixAction = bind.TypeOf(new(A))
 
 	return e.self
 }

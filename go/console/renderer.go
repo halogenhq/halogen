@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/console"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bundle"
 )
 
 func panelRenderer(ctx context.Context, dir string) (halogen.Renderer, error) {
@@ -117,7 +118,10 @@ func viteConfig(base string, renderer halogen.Renderer, build moduleBuild) (stri
 		return "", err
 	}
 	var external []string
-	for _, module := range append(append([]halogen.SharedModule{}, halogen.HalogenModules...), renderer.Bundle().SharedModules...) {
+	for _, module := range bundle.Modules {
+		external = append(external, "'"+module.Specifier+"'")
+	}
+	for _, module := range renderer.Bundle().SharedModules {
 		external = append(external, "'"+module.Specifier+"'")
 	}
 

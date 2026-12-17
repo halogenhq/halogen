@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -17,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
@@ -271,16 +271,10 @@ func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages
 			if err != nil {
 				return web.Fail(err)
 			}
-			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(ActivityResourceSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
+			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(names.RegisteredSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
 		}
 	}
 	return pages.Render(page, keyed)
-}
-
-// ActivityResourceSlug returns a nested resource's registered slug from
-// the path of a write, independent of the parent's route key.
-func ActivityResourceSlug(slug string) string {
-	return slug[strings.LastIndexByte(slug, '/')+1:]
 }
 
 func (r *resource) hasActivityLog() bool { return !r.withoutActivityLog }

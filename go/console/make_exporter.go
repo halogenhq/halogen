@@ -14,39 +14,39 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeExporter is make:halogen-exporter, which writes the export of a
+// makeExporterCommand is make:halogen-exporter, which writes the export of a
 // model's resource: a CSV file of the records that its list selects, or
 // with --xlsx an Excel workbook, and with --generate a column for each of
 // the model's own columns.
-type MakeExporter struct {
+type makeExporterCommand struct {
 	dir      string
 	workbook bool
 	generate bool
 }
 
 // Name returns the command's name.
-func (*MakeExporter) Name() string { return "make:halogen-exporter" }
+func (*makeExporterCommand) Name() string { return "make:halogen-exporter" }
 
 // Description returns the command's summary.
-func (*MakeExporter) Description() string {
+func (*makeExporterCommand) Description() string {
 	return "Create the export of a model's resource, a CSV file or an Excel workbook of its list"
 }
 
 // Arguments declares MODEL, the model whose resource exports.
-func (*MakeExporter) Arguments() []laravel.Argument {
+func (*makeExporterCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "MODEL", Description: "The model whose resource exports, such as Post", Required: true}}
 }
 
 // Flags declares --dir, the panel's package directory, --xlsx and
 // --generate.
-func (m *MakeExporter) Flags(flags *flag.FlagSet) {
+func (m *makeExporterCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 	flags.BoolVar(&m.workbook, "xlsx", false, "Write an Excel workbook, which the queue writes, beside the CSV file")
 	flags.BoolVar(&m.generate, "generate", false, "Export each of the model's own columns beside the table's")
 }
 
 // Run writes the export.
-func (m *MakeExporter) Run(ctx context.Context, c *console.Console) error {
+func (m *makeExporterCommand) Run(ctx context.Context, c *console.Console) error {
 	model := c.Args[0]
 	if !token.IsExported(model) || !token.IsIdentifier(model) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", model)

@@ -14,26 +14,26 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeRelationManager is make:halogen-relation-manager, which writes the
+// makeRelationManagerCommand is make:halogen-relation-manager, which writes the
 // relation manager of a has_many or a belongs_to_many relation of a model
 // of the application's models package, under its resource's edit page: its
 // form and table over the related model's name or title, and the rows'
 // edit and delete, or for a belongs_to_many their attach and detach.
-type MakeRelationManager struct {
+type makeRelationManagerCommand struct {
 	dir string
 }
 
 // Name returns the command's name.
-func (*MakeRelationManager) Name() string { return "make:halogen-relation-manager" }
+func (*makeRelationManagerCommand) Name() string { return "make:halogen-relation-manager" }
 
 // Description returns the command's summary.
-func (*MakeRelationManager) Description() string {
+func (*makeRelationManagerCommand) Description() string {
 	return "Create a relation manager of a model's relation, under its resource's edit page"
 }
 
 // Arguments declares MODEL, the model that owns the relation, and
 // RELATION, its field.
-func (*MakeRelationManager) Arguments() []laravel.Argument {
+func (*makeRelationManagerCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{
 		{Name: "MODEL", Description: "The model that owns the relation, such as User", Required: true},
 		{Name: "RELATION", Description: "The relation's field, such as Posts", Required: true},
@@ -41,12 +41,12 @@ func (*MakeRelationManager) Arguments() []laravel.Argument {
 }
 
 // Flags declares --dir, the panel's package directory.
-func (m *MakeRelationManager) Flags(flags *flag.FlagSet) {
+func (m *makeRelationManagerCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
 // Run writes the relation manager.
-func (m *MakeRelationManager) Run(ctx context.Context, c *console.Console) error {
+func (m *makeRelationManagerCommand) Run(ctx context.Context, c *console.Console) error {
 	owner, relation := c.Args[0], c.Args[1]
 	for _, identifier := range []string{owner, relation} {
 		if !token.IsExported(identifier) || !token.IsIdentifier(identifier) {

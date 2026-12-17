@@ -13,13 +13,13 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeAction is make:halogen-action, which writes an action over a model of
+// makeActionCommand is make:halogen-action, which writes an action over a model of
 // the application's models package: a record action, or with --bulk an
 // action on the records selected in a table, which the policy's Update
 // authorizes, or with --page an action in a page's header, which the panel's
 // access authorizes, with --input the modal that asks for its input, and
 // the test that runs it.
-type MakeAction struct {
+type makeActionCommand struct {
 	dir   string
 	model string
 	page  string
@@ -28,21 +28,21 @@ type MakeAction struct {
 }
 
 // Name returns the command's name.
-func (*MakeAction) Name() string { return "make:halogen-action" }
+func (*makeActionCommand) Name() string { return "make:halogen-action" }
 
 // Description returns the command's summary.
-func (*MakeAction) Description() string {
+func (*makeActionCommand) Description() string {
 	return "Create an action of a resource's rows, of its table's selection or of a page's header"
 }
 
 // Arguments declares NAME, the action's type.
-func (*MakeAction) Arguments() []laravel.Argument {
+func (*makeActionCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The action's type, such as Publish", Required: true}}
 }
 
 // Flags declares --model, --bulk, --page, --input and --dir, the panel's
 // package directory.
-func (m *MakeAction) Flags(flags *flag.FlagSet) {
+func (m *makeActionCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.model, "model", "", "The model's type in the models package that the action runs on, such as Post")
 	flags.BoolVar(&m.bulk, "bulk", false, "Run the action on the records selected in the resource's table")
 	flags.StringVar(&m.page, "page", "", "Run the action from the header of the page of this name, such as Reports, on no record")
@@ -51,7 +51,7 @@ func (m *MakeAction) Flags(flags *flag.FlagSet) {
 }
 
 // Run writes the action and its test.
-func (m *MakeAction) Run(ctx context.Context, c *console.Console) error {
+func (m *makeActionCommand) Run(ctx context.Context, c *console.Console) error {
 	name := c.Args[0]
 	if m.page != "" && (m.model != "" || m.bulk) {
 		return console.Usagef("--page writes an action of a page's header, which runs on no record: leave out --model and --bulk")

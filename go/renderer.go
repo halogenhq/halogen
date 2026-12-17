@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"reflect"
-	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -54,8 +53,13 @@ type RendererBundle struct {
 	// the browser.
 	Assets fs.FS
 	// SharedModules are its framework's bare specifiers that a host's asset
-	// module imports, beside HalogenModules, and the bundle's entry that the
-	// import map resolves each one to.
+	// module imports, and the bundle's entry that the import map resolves each
+	// one to. Every bundle also provides Halogen's own, so that a host's asset
+	// module shares the panel's one core, one registry, one Inertia router and
+	// one TipTap core: @halogenhq/core at runtime/halogen-core.js,
+	// @halogenhq/core/registry at runtime/halogen-core-registry.js,
+	// @inertiajs/core at runtime/inertia-core.js and @tiptap/core at
+	// runtime/tiptap-core.js.
 	SharedModules []SharedModule
 	// Extension is the file extension of its components and pages, such as
 	// js.
@@ -65,7 +69,9 @@ type RendererBundle struct {
 	// manifest's entry src/pages/Resources/Index.js, which the root view
 	// preloads when the panel opens on it, and prefetches otherwise.
 	Pages string
-	// Stubs are its generator stubs, by the names of StubNames.
+	// Stubs are its generator stubs by their names, which every renderer has:
+	// component.field, component.column, component.entry, page.custom,
+	// extensions.vite.config and theme.css.
 	Stubs map[string]string
 }
 
@@ -76,27 +82,14 @@ type SharedModule struct {
 	Entry     string
 }
 
-// HalogenModules are Halogen's bare specifiers, which every renderer's
-// bundle provides, and the bundle's entry that the import map resolves each
-// one to, so that a host's asset module shares the panel's one core, one
-// registry, one Inertia router and one TipTap core. A renderer adds its
-// framework's own.
-var HalogenModules = []SharedModule{
-	{"@halogenhq/core", "runtime/halogen-core.js"},
-	{"@halogenhq/core/registry", "runtime/halogen-core-registry.js"},
-	{"@inertiajs/core", "runtime/inertia-core.js"},
-	{"@tiptap/core", "runtime/tiptap-core.js"},
-}
+// Halogen's own modules, then the renderer's.
+func (b RendererBundle) modules() []SharedModule {
+	var modules []SharedModule
+	for _, module := range bundle.Modules {
+		modules = append(modules, SharedModule(module))
+	}
 
-// StubNames are the names of the stubs that every renderer has, which the
-// generators write from.
-var StubNames = []string{
-	"component.field",
-	"component.column",
-	"component.entry",
-	"page.custom",
-	"extensions.vite.config",
-	"theme.css",
+	return append(modules, b.SharedModules...)
 }
 
 // Check returns what keeps the bundle from serving a panel, joined, or nil:
@@ -130,7 +123,7 @@ func (b RendererBundle) Check() error {
 			missing = append(missing, file)
 		}
 	}
-	for _, module := range slices.Concat(HalogenModules, b.SharedModules) {
+	for _, module := range b.modules() {
 		if !bundle.HasFile(b.Assets, module.Entry) {
 			missing = append(missing, module.Entry+", the entry of "+module.Specifier)
 		}

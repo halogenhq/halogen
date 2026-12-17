@@ -124,7 +124,7 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	if err != nil {
 		return nil, nil, err
 	}
-	bound.Type = TypeOf(action)
+	bound.Type = bind.TypeOf(action)
 	if definition.undoable {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no changes to undo", name)
 	}

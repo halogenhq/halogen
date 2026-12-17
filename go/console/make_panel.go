@@ -16,35 +16,35 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakePanel is make:halogen-panel, which writes another panel beside the
+// makePanelCommand is make:halogen-panel, which writes another panel beside the
 // admin panel, at /<id>, in a package of its own, with the test that it
 // boots, as halogen:install writes the admin panel.
-type MakePanel struct {
+type makePanelCommand struct {
 	renderer string
 	force    bool
 }
 
 // Name returns the command's name.
-func (*MakePanel) Name() string { return "make:halogen-panel" }
+func (*makePanelCommand) Name() string { return "make:halogen-panel" }
 
 // Description returns the command's summary.
-func (*MakePanel) Description() string { return "Create another panel" }
+func (*makePanelCommand) Description() string { return "Create another panel" }
 
 // Arguments declares the panel's name.
-func (*MakePanel) Arguments() []laravel.Argument {
+func (*makePanelCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The panel, such as Write, whose kebab case is its ID and path", Required: true}}
 }
 
 // Flags declares --renderer, the import path of the renderer's package, and
 // --force, and -F for short, which replaces the panel's file.
-func (m *MakePanel) Flags(flags *flag.FlagSet) {
+func (m *makePanelCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
 	flags.BoolVar(&m.force, "force", false, "Replace the existing panel file")
 	flags.BoolVar(&m.force, "F", false, "Replace the existing panel file")
 }
 
 // Run writes the panel's package and says how to list it.
-func (m *MakePanel) Run(ctx context.Context, c *console.Console) error {
+func (m *makePanelCommand) Run(ctx context.Context, c *console.Console) error {
 	name := str.Studly(c.Args[0])
 	pkg := strings.ReplaceAll(str.Snake(name), "_", "")
 	if !token.IsIdentifier(pkg) || token.IsKeyword(pkg) || pkg == "_" {

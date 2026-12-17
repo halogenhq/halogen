@@ -20,34 +20,34 @@ import (
 	"go.laravel.com/str"
 )
 
-// MakeImporter is make:halogen-importer, which writes the import of a
+// makeImporterCommand is make:halogen-importer, which writes the import of a
 // model's resource: a column for each of the model's columns that a field of
 // the resource's form writes, since an import writes each row through the
 // form.
-type MakeImporter struct {
+type makeImporterCommand struct {
 	dir string
 }
 
 // Name returns the command's name.
-func (*MakeImporter) Name() string { return "make:halogen-importer" }
+func (*makeImporterCommand) Name() string { return "make:halogen-importer" }
 
 // Description returns the command's summary.
-func (*MakeImporter) Description() string {
+func (*makeImporterCommand) Description() string {
 	return "Create the import of a model's resource, rows of a CSV file written through its form"
 }
 
 // Arguments declares MODEL, the model whose resource imports.
-func (*MakeImporter) Arguments() []laravel.Argument {
+func (*makeImporterCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "MODEL", Description: "The model whose resource imports, such as Post", Required: true}}
 }
 
 // Flags declares --dir, the panel's package directory.
-func (m *MakeImporter) Flags(flags *flag.FlagSet) {
+func (m *makeImporterCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
 // Run writes the import.
-func (m *MakeImporter) Run(ctx context.Context, c *console.Console) error {
+func (m *makeImporterCommand) Run(ctx context.Context, c *console.Console) error {
 	model := c.Args[0]
 	if !token.IsExported(model) || !token.IsIdentifier(model) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", model)
