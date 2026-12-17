@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key, truncated};
+use super::{Answer, Key, Refusal, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::resource::exposed::{ListRequest, MAX_PER_PAGE};
@@ -39,22 +39,22 @@ pub(super) struct Arguments {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Output {
     resource: String,
-    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    #[schemars(with = "Vec<Map<String, Value>>")]
     records: Vec<Value>,
     count: Option<u64>,
     count_is_capped: bool,
     next: Option<String>,
-    #[schemars(with = "Option<Vec<rmcp::model::JsonObject>>")]
+    #[schemars(with = "Option<Vec<Map<String, Value>>>")]
     groups: Option<Value>,
-    #[schemars(with = "Option<rmcp::model::JsonObject>")]
+    #[schemars(with = "Option<Map<String, Value>>")]
     summaries: Option<Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
-    let resource = call
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
+    let resource = toolbox
         .resource(&arguments.resource, arguments.parent, Operation::List)
         .await?;
-    let page = call
+    let page = toolbox
         .exposed(&*resource)
         .list(ListRequest {
             read: arguments.read,

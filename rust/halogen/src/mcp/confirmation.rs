@@ -1,6 +1,8 @@
 // A client that takes no form gets a URL elicitation to the panel's confirmation modal, and one that takes neither is
 // refused (D49).
 
+use std::pin::Pin;
+
 use laravel::cache;
 use laravel::time::ToSpan;
 use rmcp::model::{
@@ -10,11 +12,13 @@ use rmcp::model::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::context::Elicitation;
+use super::context::{Elicitation, Round};
+use super::server::Caller;
 use crate::PanelUser;
 use crate::ai::Tool;
-use crate::ai::tools::{Call, Failure, ToolError};
+use crate::ai::tools::{Approval, Proposal, Refusal, ToolError};
 use crate::hash::sha256_hex;
+use crate::panel::AnyPanel;
 
 const LIFETIME_SECONDS: i64 = 300;
 
@@ -41,128 +45,136 @@ enum Mode {
     Url,
 }
 
-pub(crate) struct Ask {
-    pub(crate) message: String,
-    pub(crate) deep_link: Option<String>,
+/// The user's yes to one call of a client, which the client brings back with its state.
+pub(super) struct Confirmation<'a, U> {
+    pub(super) panel: &'a AnyPanel<U>,
+    pub(super) caller: &'a Caller<U>,
+    pub(super) round: &'a Round,
+    pub(super) tool: Tool,
 }
 
-pub(crate) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) -> Result<bool, Failure> {
-    let Some(sealed) = call.round.request_state.as_deref() else {
-        return Ok(false);
-    };
-    let state = laravel::crypt::decrypt::<State>(sealed)
-        .ok()
-        .filter(|state| state.binds(call, tool))
-        .ok_or_else(invalid)?;
-    let Some(answer) = call.round.input_responses.get(REQUEST) else {
-        return Ok(false);
-    };
-    let answer: ElicitResult = serde_json::from_value(answer.clone()).map_err(|_| {
-        ToolError::new(
-            "invalid",
-            "The answer to the confirmation isn't an elicitation's result.",
-        )
-    })?;
-    let confirmed = answer.content.as_ref().and_then(|content| content.get(FIELD)) == Some(&Value::Bool(true));
-    match (answer.action, state.elicitation) {
-        (ElicitationAction::Accept, Mode::Url) => Err(ToolError::new(
-            "confirm_in_panel",
-            "The user confirms and runs this in the admin panel, which the link opened: it doesn't run from here.",
-        )
-        .into()),
-        (ElicitationAction::Accept, Mode::Form) if confirmed => {
-            let key = format!("halogen.mcp.confirmation:{}", state.id);
-            if cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
-                Ok(true)
-            } else {
-                Err(invalid())
-            }
-        }
-        _ => Err(ToolError::new("cancelled", "Cancelled by the user: nothing ran.").into()),
+impl<U: PanelUser> Approval for Confirmation<'_, U> {
+    fn is_given(&self) -> Pin<Box<dyn Future<Output = Result<bool, Refusal>> + Send + '_>> {
+        Box::pin(self.is_accepted())
     }
 }
 
-pub(crate) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Failure {
-    if !call.round.takes_input_requests() {
-        return refused(
-            "This call needs the user's confirmation, which a client asks for from MCP 2026-07-28 on: ask the user to \
-             run it in the admin panel, or to update the client.",
-        );
-    }
-    let (mode, params) = match (call.round.elicitation(), ask.deep_link) {
-        (Elicitation::Form, _) => {
-            let field = call.panel.trans("mcp.confirmation.field", &[]);
-            let schema = ElicitationSchema::builder()
-                .required_bool_with(FIELD, |schema| schema.title(field))
-                .build_unchecked();
-            (
-                Mode::Form,
-                ElicitRequestParams::FormElicitationParams {
-                    meta: None,
-                    message: ask.message,
-                    requested_schema: schema,
-                },
+impl<U: PanelUser> Confirmation<'_, U> {
+    async fn is_accepted(&self) -> Result<bool, Refusal> {
+        let Some(sealed) = self.round.request_state.as_deref() else {
+            return Ok(false);
+        };
+        let state = laravel::crypt::decrypt::<State>(sealed)
+            .ok()
+            .filter(|state| state.binds(self))
+            .ok_or_else(invalid)?;
+        let Some(answer) = self.round.input_responses.get(REQUEST) else {
+            return Ok(false);
+        };
+        let answer: ElicitResult = serde_json::from_value(answer.clone()).map_err(|_| {
+            ToolError::new(
+                "invalid",
+                "The answer to the confirmation isn't an elicitation's result.",
             )
+        })?;
+        let confirmed = answer.content.as_ref().and_then(|content| content.get(FIELD)) == Some(&Value::Bool(true));
+        match (answer.action, state.elicitation) {
+            (ElicitationAction::Accept, Mode::Url) => Err(ToolError::new(
+                "confirm_in_panel",
+                "The user confirms and runs this in the admin panel, which the link opened: it doesn't run from here.",
+            )
+            .into()),
+            (ElicitationAction::Accept, Mode::Form) if confirmed => {
+                let key = format!("halogen.mcp.confirmation:{}", state.id);
+                if cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
+                    Ok(true)
+                } else {
+                    Err(invalid())
+                }
+            }
+            _ => Err(ToolError::new("cancelled", "Cancelled by the user: nothing ran.").into()),
         }
-        (Elicitation::Url, Some(url)) => (
-            Mode::Url,
-            ElicitRequestParams::UrlElicitationParams {
-                meta: None,
-                message: call
-                    .panel
-                    .trans("mcp.confirmation.in_panel", &[("message", &ask.message)]),
-                url,
-                elicitation_id: String::new(),
-            },
-        ),
-        (Elicitation::Url, None) => {
-            return refused(
-                "This call needs the user's confirmation, which the admin panel has no page to ask for and this client \
-                 takes no form for: ask the user to run it in the panel.",
-            );
+    }
+
+    pub(super) fn ask(&self, proposal: Proposal) -> Result<InputRequiredResult, Refusal> {
+        if !self.round.takes_input_requests() {
+            return Err(refused(
+                "This call needs the user's confirmation, which a client asks for from MCP 2026-07-28 on: ask the user to \
+                 run it in the admin panel, or to update the client.",
+            ));
         }
-        (Elicitation::None, _) => {
-            return refused(
-                "This call needs the user's confirmation, and this client declares no elicitation to ask for it: ask \
-                 the user to run it in the admin panel.",
-            );
-        }
-    };
-    let state = State {
-        id: laravel::str::ulid().to_string(),
-        panel: call.panel.path.to_string(),
-        tenant: crate::tenancy::current_key(),
-        user: serde_json::to_value(call.caller.ai.user.auth_id()).unwrap_or(Value::Null),
-        credential: call.caller.ai.credential_key(),
-        tool: tool.name().to_owned(),
-        digest: digest(&call.round.arguments),
-        elicitation: mode,
-        expires: now() + LIFETIME_SECONDS,
-    };
-    let sealed = match laravel::crypt::encrypt(&state) {
-        Ok(sealed) => sealed,
-        Err(error) => return Failure::Internal(error),
-    };
-    let requests = InputRequests::from([(
-        REQUEST.to_owned(),
-        InputRequest::Elicitation(ElicitRequest::new(params)),
-    )]);
-    Failure::InputRequired(Box::new(InputRequiredResult::new(Some(requests), Some(sealed))))
+        let (mode, params) = match (self.round.elicitation(), proposal.deep_link) {
+            (Elicitation::Form, _) => {
+                let field = self.panel.trans("mcp.confirmation.field", &[]);
+                let schema = ElicitationSchema::builder()
+                    .required_bool_with(FIELD, |schema| schema.title(field))
+                    .build_unchecked();
+                (
+                    Mode::Form,
+                    ElicitRequestParams::FormElicitationParams {
+                        meta: None,
+                        message: proposal.message,
+                        requested_schema: schema,
+                    },
+                )
+            }
+            (Elicitation::Url, Some(url)) => (
+                Mode::Url,
+                ElicitRequestParams::UrlElicitationParams {
+                    meta: None,
+                    message: self
+                        .panel
+                        .trans("mcp.confirmation.in_panel", &[("message", &proposal.message)]),
+                    url,
+                    elicitation_id: String::new(),
+                },
+            ),
+            (Elicitation::Url, None) => {
+                return Err(refused(
+                    "This call needs the user's confirmation, which the admin panel has no page to ask for and this client \
+                     takes no form for: ask the user to run it in the panel.",
+                ));
+            }
+            (Elicitation::None, _) => {
+                return Err(refused(
+                    "This call needs the user's confirmation, and this client declares no elicitation to ask for it: ask \
+                     the user to run it in the admin panel.",
+                ));
+            }
+        };
+        let state = State {
+            id: laravel::str::ulid().to_string(),
+            panel: self.panel.path.to_string(),
+            tenant: crate::tenancy::current_key(),
+            user: serde_json::to_value(self.caller.ai.user.auth_id()).unwrap_or(Value::Null),
+            credential: self.caller.ai.credential_key(),
+            tool: self.tool.name().to_owned(),
+            digest: digest(&self.round.arguments),
+            elicitation: mode,
+            expires: now() + LIFETIME_SECONDS,
+        };
+        let sealed = laravel::crypt::encrypt(&state).map_err(Refusal::Internal)?;
+        let requests = InputRequests::from([(
+            REQUEST.to_owned(),
+            InputRequest::Elicitation(ElicitRequest::new(params)),
+        )]);
+        Ok(InputRequiredResult::new(Some(requests), Some(sealed)))
+    }
 }
 
 impl State {
-    fn binds<U: PanelUser>(&self, call: &Call<'_, U>, tool: Tool) -> bool {
+    fn binds<U: PanelUser>(&self, call: &Confirmation<'_, U>) -> bool {
         self.panel == call.panel.path
             && self.tenant == crate::tenancy::current_key()
             && Some(&self.user) == serde_json::to_value(call.caller.ai.user.auth_id()).ok().as_ref()
             && self.credential == call.caller.ai.credential_key()
-            && self.tool == tool.name()
+            && self.tool == call.tool.name()
             && self.digest == digest(&call.round.arguments)
             && self.expires >= now()
     }
 }
 
-fn invalid() -> Failure {
+fn invalid() -> Refusal {
     ToolError::new(
         "invalid_confirmation",
         "The confirmation is invalid, has expired, was used before or belongs to another call: call the tool again \
@@ -171,7 +183,7 @@ fn invalid() -> Failure {
     .into()
 }
 
-fn refused(message: &'static str) -> Failure {
+fn refused(message: &'static str) -> Refusal {
     ToolError::new("confirmation_unavailable", message).into()
 }
 

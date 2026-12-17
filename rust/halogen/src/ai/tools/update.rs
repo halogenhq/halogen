@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key, ToolError, truncated};
+use super::{Answer, Key, Refusal, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::resource::exposed::Updated;
@@ -22,7 +22,7 @@ pub(super) struct Arguments {
     values: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments {
         resource: slug,
         parent,
@@ -30,8 +30,8 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
         version,
         values,
     } = arguments;
-    let resource = call.resource(&slug, parent, Operation::Update).await?;
-    match call
+    let resource = toolbox.resource(&slug, parent, Operation::Update).await?;
+    match toolbox
         .exposed(&*resource)
         .update(&key.into_text(), version, values)
         .await?

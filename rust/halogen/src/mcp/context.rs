@@ -1,50 +1,46 @@
-use rmcp::ErrorData;
-use rmcp::handler::server::common::FromContextPart;
-use rmcp::handler::server::tool::ToolCallContext;
-use rmcp::model::{ClientCapabilities, InputResponses, JsonObject, ProtocolVersion};
+use rmcp::RoleServer;
+use rmcp::model::{CallToolRequestParams, ClientCapabilities, InputResponses, JsonObject, ProtocolVersion};
+use rmcp::service::RequestContext;
 
 use crate::ai::Tool;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Elicitation {
+pub(super) enum Elicitation {
     Form,
     Url,
     None,
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Round {
-    pub(crate) input_responses: InputResponses,
-    pub(crate) request_state: Option<String>,
-    pub(crate) arguments: JsonObject,
+pub(super) struct Round {
+    pub(super) input_responses: InputResponses,
+    pub(super) request_state: Option<String>,
+    pub(super) arguments: JsonObject,
     capabilities: Option<ClientCapabilities>,
     protocol: Option<ProtocolVersion>,
 }
 
-impl<S> FromContextPart<ToolCallContext<'_, S>> for Round {
-    fn from_context_part(context: &mut ToolCallContext<'_, S>) -> Result<Self, ErrorData> {
-        // Confirmation binds the exact input before Parameters applies defaults.
-        let arguments = match Tool::named(context.name()) {
-            Some(Tool::DeleteRecord | Tool::RunAction) => context.arguments.clone().unwrap_or_default(),
-            _ => JsonObject::new(),
-        };
-        Ok(Self {
-            input_responses: context.input_responses.take().unwrap_or_default(),
-            request_state: context.request_state.take(),
-            arguments,
-            capabilities: context.request_context.client_capabilities(),
-            protocol: context.request_context.protocol_version(),
-        })
-    }
-}
-
 impl Round {
-    pub(crate) fn takes_input_requests(&self) -> bool {
+    pub(super) fn new(tool: Tool, request: &mut CallToolRequestParams, context: &RequestContext<RoleServer>) -> Self {
+        Self {
+            input_responses: request.input_responses.take().unwrap_or_default(),
+            request_state: request.request_state.take(),
+            // A confirmation binds the exact input, before its defaults apply.
+            arguments: match tool {
+                Tool::DeleteRecord | Tool::RunAction => request.arguments.clone().unwrap_or_default(),
+                _ => JsonObject::new(),
+            },
+            capabilities: context.client_capabilities(),
+            protocol: context.protocol_version(),
+        }
+    }
+
+    pub(super) fn takes_input_requests(&self) -> bool {
         self.protocol.as_ref().is_some_and(|version| !version.has_initialize())
     }
 
     // MCP reads elicitation without a mode as forms alone.
-    pub(crate) fn elicitation(&self) -> Elicitation {
+    pub(super) fn elicitation(&self) -> Elicitation {
         let Some(elicitation) = self.capabilities.as_ref().and_then(|caps| caps.elicitation.as_ref()) else {
             return Elicitation::None;
         };
@@ -54,7 +50,7 @@ impl Round {
         }
     }
 
-    pub(crate) fn has_tasks(&self) -> bool {
+    pub(super) fn has_tasks(&self) -> bool {
         self.capabilities
             .as_ref()
             .is_some_and(ClientCapabilities::supports_tasks)
