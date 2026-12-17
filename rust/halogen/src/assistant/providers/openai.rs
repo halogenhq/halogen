@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 
-use laravel::http::client::{self, ServerSentEvent};
+use laravel::http::client;
 use serde_json::{Map, Value, json};
 
 use super::{Reader, arguments, json, said, tokens};
@@ -169,8 +169,8 @@ struct Responses {
 }
 
 impl Reader for Responses {
-    fn read(&mut self, event: &ServerSentEvent) -> Result<Vec<StepEvent>, String> {
-        let event = json(event)?;
+    fn read(&mut self, data: &str) -> Result<Vec<StepEvent>, String> {
+        let event = json(data)?;
         let text = |value: Option<&Value>| value.and_then(Value::as_str).unwrap_or_default().to_owned();
         let mut events = Vec::new();
         match event.get("type").and_then(Value::as_str).unwrap_or_default() {
@@ -198,7 +198,12 @@ impl Reader for Responses {
                         let call = ToolCall {
                             id: item.get("call_id").and_then(Value::as_str).map_or(id, str::to_owned),
                             name: item.get("name").and_then(Value::as_str).map_or(name, str::to_owned),
-                            arguments: arguments(item.get("arguments").and_then(Value::as_str).unwrap_or(&streamed))?,
+                            arguments: arguments(
+                                item.get("arguments")
+                                    .and_then(Value::as_str)
+                                    .filter(|done| !done.is_empty())
+                                    .unwrap_or(&streamed),
+                            ),
                         };
                         self.response.tool_calls.push(call.clone());
                         events.push(StepEvent::ToolCall(call));

@@ -8,7 +8,9 @@ mod openai_compatible;
 #[cfg(test)]
 mod tests;
 
-use laravel::http::client::{self, Backoff, PendingRequest, ServerSentEvent};
+use std::collections::VecDeque;
+
+use laravel::http::client::{self, Backoff, PendingRequest};
 use laravel::stream::{StreamExt, try_stream};
 use laravel::time::ToSpan;
 use serde_json::Value;
@@ -21,11 +23,12 @@ use super::provider::{ProviderError, StepEvent, StepStream};
 // `conformance/assistant/providers/limits.json` holds both editions to these.
 const ATTEMPTS: u32 = 3;
 const IDLE_MINUTES: i64 = 5;
+const EVENT_BYTES: usize = 1 << 20;
 
 /// What a wire makes of each event of its stream.
 trait Reader: Send + 'static {
-    /// The step's events that `event` gives, or the provider's own words when it reports a failure.
-    fn read(&mut self, event: &ServerSentEvent) -> Result<Vec<StepEvent>, String>;
+    /// The step's events that an event's `data` gives, or the provider's own words when it reports a failure.
+    fn read(&mut self, data: &str) -> Result<Vec<StepEvent>, String>;
 
     /// Whether the stream reached its end.
     fn is_done(&self) -> bool;
@@ -46,24 +49,96 @@ async fn stream_step(
         .stream()
         .await
         .map_err(|error| refused(wire, key.as_deref(), &error))?;
-    let mut events = response.events();
+    let mut chunks = response.chunks();
+    let mut events = Events::default();
+    let failed =
+        move |what: String| ProviderError::new(None, redacted(&format!("{wire}'s stream {what}"), key.as_deref()));
     Ok(Box::pin(try_stream! {
+        let mut arrived = VecDeque::new();
         while !reader.is_done() {
-            let Some(event) = events.next().await else {
-                Err::<(), _>(ProviderError::new(None, format!("{wire}'s stream ended before the step did")))?;
-                break;
+            let Some(data) = arrived.pop_front() else {
+                let Some(chunk) = chunks.next().await else {
+                    Err::<(), _>(failed("ended before the step did".to_owned()))?;
+                    break;
+                };
+                let chunk = chunk.map_err(|error| failed(format!("broke: {error}")))?;
+                arrived.extend(events.feed(&chunk).map_err(|said| failed(format!("failed: {said}")))?);
+                continue;
             };
-            let event = event.map_err(|error| {
-                ProviderError::new(None, redacted(&format!("{wire}'s stream broke: {error}"), key.as_deref()))
-            })?;
-            let read = reader.read(&event).map_err(|said| {
-                ProviderError::new(None, redacted(&format!("{wire}'s stream failed: {said}"), key.as_deref()))
-            })?;
-            for event in read {
+            for event in reader.read(&data).map_err(|said| failed(format!("failed: {said}")))? {
                 yield event;
             }
         }
     }))
+}
+
+// The data of each server-sent event, as the framework's `events()` reads it, but with an event held to
+// `EVENT_BYTES`, its line breaks included, so that a stream that never ends one can't grow without bound.
+#[derive(Default)]
+struct Events {
+    line: Vec<u8>,
+    data: String,
+    after_return: bool,
+    size: usize,
+    started: bool,
+}
+
+impl Events {
+    fn feed(&mut self, chunk: &[u8]) -> Result<Vec<String>, String> {
+        let mut events = Vec::new();
+        for &byte in chunk {
+            match byte {
+                b'\n' if self.after_return => {
+                    self.after_return = false;
+                    // The `\n` of a `\r\n` belongs to the line that the `\r` ended, if any.
+                    if self.size > 0 {
+                        self.size += 1;
+                    }
+                }
+                b'\n' | b'\r' => {
+                    self.after_return = byte == b'\r';
+                    let line = std::mem::take(&mut self.line);
+                    if line.is_empty() {
+                        self.size = 0;
+                        if !self.data.is_empty() {
+                            let mut data = std::mem::take(&mut self.data);
+                            data.pop();
+                            events.push(data);
+                        }
+                    } else {
+                        self.size += 1;
+                        self.field(&line);
+                    }
+                }
+                _ => {
+                    self.after_return = false;
+                    self.size += 1;
+                    self.line.push(byte);
+                }
+            }
+            if self.size > EVENT_BYTES {
+                return Err(format!("sent an event of more than {EVENT_BYTES} bytes"));
+            }
+        }
+        Ok(events)
+    }
+
+    // A comment, an `event:`, an `id:` or a `retry:` line says nothing that a wire reads.
+    fn field(&mut self, line: &[u8]) {
+        let line = String::from_utf8_lossy(line);
+        let line = if std::mem::replace(&mut self.started, true) {
+            &line
+        } else {
+            line.trim_start_matches('\u{feff}')
+        };
+        let value = match line.split_once(':') {
+            Some(("data", value)) => value.strip_prefix(' ').unwrap_or(value),
+            None if line == "data" => "",
+            _ => return,
+        };
+        self.data.push_str(value);
+        self.data.push('\n');
+    }
 }
 
 fn is_transient(error: &client::Error) -> bool {
@@ -114,16 +189,15 @@ fn tokens(value: Option<&Value>) -> Option<u64> {
 }
 
 /// The JSON of an event's data, which a wire's stream always writes.
-fn json(event: &ServerSentEvent) -> Result<Value, String> {
-    event
-        .json()
-        .map_err(|_| format!("an event isn't JSON: {}", event.data()))
+fn json(data: &str) -> Result<Value, String> {
+    serde_json::from_str(data).map_err(|_| format!("an event isn't JSON: {data}"))
 }
 
-/// The arguments of a tool call, from the text that a stream wrote them in.
-fn arguments(text: &str) -> Result<Value, String> {
+/// The arguments of a tool call, from the text that a stream wrote them in: its JSON, or the text itself
+/// when it isn't JSON, which the run answers as a mistake that the model can correct.
+fn arguments(text: &str) -> Value {
     if text.trim().is_empty() {
-        return Ok(Value::Object(serde_json::Map::new()));
+        return Value::Object(serde_json::Map::new());
     }
-    serde_json::from_str(text).map_err(|_| format!("a tool call's arguments aren't JSON: {text}"))
+    serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_owned()))
 }

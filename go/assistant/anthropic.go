@@ -206,11 +206,7 @@ func (s *anthropicStream) decode(event httpclient.Event) ([]StepEvent, bool, err
 		}
 		switch block.kind {
 		case "tool_use":
-			arguments, err := parsedArguments(block.input.String())
-			if err != nil {
-				return nil, false, err
-			}
-			call := ToolCall{ID: block.id, Name: block.name, Arguments: arguments}
+			call := ToolCall{ID: block.id, Name: block.name, Arguments: parsedArguments(block.input.String())}
 			s.calls = append(s.calls, call)
 
 			return []StepEvent{call}, false, nil

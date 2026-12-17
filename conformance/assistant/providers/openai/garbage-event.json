@@ -1,0 +1,148 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An event whose data isn't JSON, such as a proxy's page, fails the step after the events before it.",
+    "provider": {
+        "api_key": "sk-proj-conformance-3a4b5c"
+    },
+    "request": {
+        "model": "gpt-6.2-sol",
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "headers": {
+            "authorization": "Bearer sk-proj-conformance-3a4b5c"
+        },
+        "body": {
+            "model": "gpt-6.2-sol",
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 1024,
+            "input": [
+                {
+                    "role": "developer",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                        }
+                    ]
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    },
+                    "strict": false
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "event": "response.created",
+                    "data": {
+                        "type": "response.created",
+                        "sequence_number": 0,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "in_progress",
+                            "output": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.added",
+                    "data": {
+                        "type": "response.output_item.added",
+                        "output_index": 0,
+                        "item": {
+                            "type": "message",
+                            "id": "msg_01",
+                            "status": "in_progress",
+                            "role": "assistant",
+                            "content": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": {
+                        "type": "response.output_text.delta",
+                        "item_id": "msg_01",
+                        "output_index": 0,
+                        "content_index": 0,
+                        "delta": "Four"
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": "<html><body><h1>502 Bad Gateway</h1></body></html>"
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "Four"
+        }
+    ],
+    "error": {}
+}

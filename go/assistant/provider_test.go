@@ -39,8 +39,9 @@ type providerCase struct {
 		Headers map[string]string `json:"headers"`
 		Body    jsontext.Value    `json:"body"`
 		Events  []struct {
-			Event string         `json:"event"`
-			Data  jsontext.Value `json:"data"`
+			Event   string         `json:"event"`
+			Data    jsontext.Value `json:"data"`
+			Padding int            `json:"padding"`
 		} `json:"events"`
 	} `json:"answers"`
 	Events []jsontext.Value `json:"events"`
@@ -95,7 +96,7 @@ func (c providerCase) answers() []httpclienttest.Answer {
 			if event.Data.Kind() == '"' {
 				_ = json.Unmarshal(event.Data, &data)
 			}
-			fmt.Fprintf(&body, "data: %s\n\n", data)
+			fmt.Fprintf(&body, "data: %s%s\n\n", data, strings.Repeat(" ", event.Padding))
 		}
 		response := httpclienttest.Text(body.String()).WithStatus(answer.Status).WithHeader("Content-Type", "text/event-stream")
 		if answer.Body != nil {
