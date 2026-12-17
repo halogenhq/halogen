@@ -11,8 +11,8 @@ The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `
 halogen-health = { git = "https://github.com/halogenhq/halogen-health" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "64d887f04b23edccc72978e1589dd59931498768" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "26d13de015d5b9e169ea3ecd71f29c6674f7a2b7" }
 ```
 
 Say who sees the results, which name your services and may quote their errors, and who runs the checks:
