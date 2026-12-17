@@ -19,6 +19,8 @@ pub use media::MediaResource;
 pub use meetups::MeetupResource;
 pub use posts::{PostResource, Shelf};
 pub use staff::{StaffInput, StaffResource, time_zone_label, time_zones_matching};
-pub use subscribers::{SubscriberExportOptions, SubscriberImportOptions, SubscriberInput, SubscriberResource};
+pub use subscribers::{
+    SubscriberExportOptions, SubscriberImportOptions, SubscriberInput, SubscriberResource, confirmation_email,
+};
 pub use tags::TagResource;
 pub use venues::VenueResource;

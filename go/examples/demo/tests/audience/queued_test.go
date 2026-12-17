@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -338,5 +339,60 @@ func TestOfTwoSendsOfAnIssueAtOnceOneMailsTheReaders(t *testing.T) {
 	sent.AssertQueuedTimes[admin.IssueEmail](readers)
 	if first.Status != models.IssueStatusSent || first.SentAt == nil {
 		t.Errorf("the sent issue is %s, sent at %v", first.Status, first.SentAt)
+	}
+}
+
+// The readers who never confirmed their address get the link again from the
+// list's header, on the mail queue, as one job on no record. A second
+// reminder while the first goes on is refused rather than mailing them
+// twice, and the next one starts once the first has ended.
+func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	pending, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", forge.ID).
+		WhereEq("status", models.SubscriberStatusPending).
+		Count(ctx)
+	if err != nil || pending < 2 {
+		t.Fatalf("the seed has %d pending readers: %v", pending, err)
+	}
+	queue := queuetest.New(client)
+	notifications := notificationtest.New(client)
+	sent := mailtest.New(client)
+	linh := tests.As(t, client, models.RoleAdmin).From(subscribersList)
+	remind := func() *webtest.Response {
+		return halogentest.CallResourceAction(linh, subscribersList, "remind-pending-readers", nil).AssertRedirect(subscribersList)
+	}
+
+	remind().
+		AssertFlash("toasts.0.title", "Remind pending readers is running in the background.").
+		AssertFlash("toasts.0.status", "info")
+	remind().
+		AssertFlash("toasts.0.title", "Remind pending readers is running already.").
+		AssertFlash("toasts.0.status", "warning")
+	halogentest.AssertActionQueued(t, queue, "subscribers", "remind-pending-readers")
+	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "mail" {
+		t.Fatalf("the reminders queued %d batches", len(batches))
+	}
+	sent.AssertQueuedTimes[mail.Message](0)
+
+	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	for _, job := range batch.Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+	sent.AssertQueuedTimes[mail.Message](pending)
+	sent.AssertQueued(func(message mail.Message, _ mail.QueuedEmail) bool {
+		return message.Subject == "Confirm your subscription to The Forge"
+	})
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+		return n.Title == fmt.Sprintf("%d pending readers were reminded.", pending) && n.Status == schema.StatusSuccess
+	})
+
+	remind().AssertFlash("toasts.0.title", "Remind pending readers is running in the background.")
+	if batches := queue.Batches(); len(batches) != 2 {
+		t.Errorf("the next reminder queued %d batches in all", len(batches))
 	}
 }

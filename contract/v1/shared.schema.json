@@ -693,7 +693,7 @@
                     "type": "integer"
                 },
                 "records": {
-                    "description": "How many records or rows it runs on.",
+                    "description": "How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
