@@ -1,10 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { evaluate, fieldState, resolveFields, type FieldState } from './expr';
+import { evaluate, fieldState, inLocale, resolveFields, type FieldState } from './expr';
 import type { FormValues } from './form-values';
 import type { Expr } from './contract.gen';
 
-type Case = { name: string; expr: Expr; values: FormValues; expected: boolean };
+type Case = {
+    name: string;
+    expr: Expr;
+    values: FormValues;
+    translatable?: string[];
+    locale?: string;
+    expected: boolean;
+};
 
 type StateCase = {
     name: string;
@@ -20,8 +27,8 @@ const { cases } = JSON.parse(vector('expr-cases.json')) as { cases: Case[] };
 const { cases: stateCases } = JSON.parse(vector('field-state-cases.json')) as { cases: StateCase[] };
 
 describe('evaluate', () => {
-    it.each(cases)('$name', ({ expr, values, expected }) => {
-        expect(evaluate(expr, values)).toBe(expected);
+    it.each(cases)('$name', ({ expr, values, translatable = [], locale = '', expected }) => {
+        expect(evaluate(expr, inLocale(values, translatable, locale))).toBe(expected);
     });
 
     it('reads an undefined value as null', () => {

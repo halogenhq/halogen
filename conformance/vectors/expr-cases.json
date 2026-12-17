@@ -1,5 +1,5 @@
 {
-    "description": "Evaluate `expr` against the form's live `values` and compare the result with `expected`. A missing field reads as null.",
+    "description": "Evaluate `expr` against the form's live `values` and compare the result with `expected`. A missing field reads as null. A case with `translatable` names the fields whose value is a map of content locales, each of which an expression reads in `locale`, the form's first content locale, as null when the map holds none or the value isn't a map.",
     "cases": [
         { "name": "isTrue holds for true", "expr": { "op": "isTrue", "field": "published" }, "values": { "published": true }, "expected": true },
         { "name": "isTrue fails for false", "expr": { "op": "isTrue", "field": "published" }, "values": { "published": false }, "expected": false },
@@ -166,6 +166,16 @@
         { "name": "not negates a failing condition", "expr": { "op": "not", "expr": { "op": "isTrue", "field": "published" } }, "values": {}, "expected": true },
         { "name": "conditions nest", "expr": { "op": "and", "exprs": [{ "op": "isTrue", "field": "published" }, { "op": "or", "exprs": [{ "op": "eq", "field": "status", "value": "draft" }, { "op": "not", "expr": { "op": "filled", "field": "slug" } }] }] }, "values": { "published": true, "status": "review", "slug": " " }, "expected": true },
         { "name": "nested conditions fail as a whole", "expr": { "op": "and", "exprs": [{ "op": "isTrue", "field": "published" }, { "op": "or", "exprs": [{ "op": "eq", "field": "status", "value": "draft" }, { "op": "not", "expr": { "op": "filled", "field": "slug" } }] }] }, "values": { "published": true, "status": "review", "slug": "a" }, "expected": false },
+
+        { "name": "a translatable field reads its first locale's value", "expr": { "op": "eq", "field": "title", "value": "Hello" }, "values": { "title": { "en": "Hello", "vi": "Xin chào" } }, "translatable": ["title"], "locale": "en", "expected": true },
+        { "name": "a translatable field never reads another locale's value", "expr": { "op": "eq", "field": "title", "value": "Xin chào" }, "values": { "title": { "en": "Hello", "vi": "Xin chào" } }, "translatable": ["title"], "locale": "en", "expected": false },
+        { "name": "a translatable field reads whichever locale is first", "expr": { "op": "eq", "field": "title", "value": "Xin chào" }, "values": { "title": { "en": "Hello", "vi": "Xin chào" } }, "translatable": ["title"], "locale": "vi", "expected": true },
+        { "name": "a translatable field is blank without its first locale's value", "expr": { "op": "filled", "field": "title" }, "values": { "title": { "vi": "Xin chào" } }, "translatable": ["title"], "locale": "en", "expected": false },
+        { "name": "a translatable field is filled with its first locale's value", "expr": { "op": "filled", "field": "title" }, "values": { "title": { "en": "Hello" } }, "translatable": ["title"], "locale": "en", "expected": true },
+        { "name": "a translatable field whose value isn't a map reads as null", "expr": { "op": "eq", "field": "title", "value": null }, "values": { "title": "Hello" }, "translatable": ["title"], "locale": "en", "expected": true },
+        { "name": "a translatable field reads null for a null map", "expr": { "op": "filled", "field": "title" }, "values": { "title": null }, "translatable": ["title"], "locale": "en", "expected": false },
+        { "name": "a field beside a translatable one reads its own value", "expr": { "op": "and", "exprs": [{ "op": "startsWith", "field": "title", "value": "Hel" }, { "op": "eq", "field": "status", "value": "draft" }] }, "values": { "title": { "en": "Hello" }, "status": "draft" }, "translatable": ["title"], "locale": "en", "expected": true },
+        { "name": "a translatable field compares with another in the same locale", "expr": { "op": "gt", "field": "price", "than": { "field": "floor" } }, "values": { "price": { "en": 12, "vi": 3 }, "floor": { "en": 10, "vi": 5 } }, "translatable": ["price", "floor"], "locale": "en", "expected": true },
 
         { "name": "generated case 1", "expr": { "op": "not", "expr": { "op": "and", "exprs": [{ "op": "gt", "field": "published", "than": { "value": "-0.5" } }, { "op": "gte", "field": "status", "than": { "value": "2026-12-02" } }] } }, "values": { "priority": -0.5, "tags": "" }, "expected": true },
         { "name": "generated case 2", "expr": { "op": "not", "expr": { "op": "not", "expr": { "op": "contains", "field": "priority", "value": "2" } } }, "values": { "published": {}, "status": [2, "x"] }, "expected": false },

@@ -11,6 +11,21 @@ export type Conditions = Pick<
 // `required` only says whether `requiredWhen` holds.
 export type FieldState = { hidden: boolean; required: boolean; disabled: boolean };
 
+// An expression reads a translatable field in the form's first content locale, whichever the form shows, as the server
+// does.
+export function inLocale(values: FormValues, translatable: readonly string[], locale: string): FormValues {
+    const read = { ...values };
+    for (const name of translatable) {
+        if (!Object.hasOwn(read, name)) continue;
+        const translations = read[name];
+        read[name] =
+            isObject(translations) && Object.hasOwn(translations, locale)
+                ? (translations[locale] as FormValues[string])
+                : null;
+    }
+    return read;
+}
+
 // Agrees with every backend's evaluator on each case of `conformance/vectors/expr-cases.json`.
 export function evaluate(expr: Expr, values: FormValues): boolean {
     switch (expr.op) {
