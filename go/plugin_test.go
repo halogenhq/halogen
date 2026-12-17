@@ -97,30 +97,17 @@ func nightly(_ context.Context, s *schedule.Schedule) {
 
 // newApp returns an application with the panel, on SQLite in memory or on
 // the database that DATABASE_URL names, with the queue's and the workflows'
-// tables. Its jobs run as they're dispatched, as the workflows' steps do,
-// unless options say otherwise.
+// tables, and the schedule monitor's but on MySQL and MariaDB: every
+// application of the tests has the same tables, since a test database is
+// migrated once. Its jobs run as they're dispatched, as the workflows' steps
+// do, unless options say otherwise.
 func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
-
-	return appWith(t, operations.New[user](), options...)
-}
-
-// newScheduledApp returns the application of newApp with a Schedule page.
-// laravel-schedule-monitor-go's migration names a foreign key longer than the
-// 64 characters that MySQL and MariaDB allow, so it doesn't install there
-// (spatie/laravel-schedule-monitor-go#2).
-func newScheduledApp(t testing.TB) *laraveltest.Client {
-	t.Helper()
-	if url := os.Getenv("DATABASE_URL"); strings.HasPrefix(url, "mysql:") || strings.HasPrefix(url, "mariadb:") {
-		t.Skip("laravel-schedule-monitor-go's migration doesn't run on MySQL and MariaDB")
+	plugin := operations.New[user]().
+		Queues(operations.Queue{Connection: "database", Name: "mail"}, operations.Queue{Connection: "redis", Name: "mail"})
+	if !onMySQL() {
+		plugin.ScheduleMonitor()
 	}
-
-	return appWith(t, operations.New[user]().ScheduleMonitor())
-}
-
-func appWith(t testing.TB, plugin *operations.Plugin[user], options ...laraveltest.Option) *laraveltest.Client {
-	t.Helper()
-	plugin.Queues(operations.Queue{Connection: "database", Name: "mail"}, operations.Queue{Connection: "redis", Name: "mail"})
 	env := laraveltest.Env(map[string]string{
 		"DATABASE_URL":   cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),
 		"WORKFLOW_STORE": "database",
@@ -137,6 +124,25 @@ func appWith(t testing.TB, plugin *operations.Plugin[user], options ...laravelte
 			{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
 		},
 	}, append([]laraveltest.Option{env, laraveltest.RefreshDatabase}, options...)...)
+}
+
+// newScheduledApp returns the application of newApp with a Schedule page.
+func newScheduledApp(t testing.TB) *laraveltest.Client {
+	t.Helper()
+	if onMySQL() {
+		t.Skip("laravel-schedule-monitor-go's migration doesn't run on MySQL and MariaDB")
+	}
+
+	return newApp(t)
+}
+
+// laravel-schedule-monitor-go's migration names a foreign key longer than the
+// 64 characters that MySQL and MariaDB allow, so it doesn't install there
+// (spatie/laravel-schedule-monitor-go#2).
+func onMySQL() bool {
+	url := os.Getenv("DATABASE_URL")
+
+	return strings.HasPrefix(url, "mysql:") || strings.HasPrefix(url, "mariadb:")
 }
 
 // newQueuedApp returns the application of newApp whose jobs wait on the
