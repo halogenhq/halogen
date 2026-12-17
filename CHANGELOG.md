@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. What a lens's table hides from a user leaves every answer about the record, as what the resource's own table hides does. `TestPanel::lens` sends a test's requests to one.
 - `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under. In Rust, that is the optional field `lens` of `halogen::schema::Resource`: end a literal of the struct with `..Default::default()`.
 - `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
-- Go: `Group.Relationship` and `Fieldset.Relationship` make a layout edit one related record, of a belongs-to or a has-one, in the form's own save. The related resource's policy decides whether the user changes its fields, reads them or doesn't see them.
+- A group or a fieldset edits one related record, of a belongs-to or a has-one, in the form's own save: `Group::belongs_to` and `Fieldset::has_one` in Rust, `Group.Relationship` and `Fieldset.Relationship` in Go. The related resource's policy decides whether the user changes its fields, reads them or doesn't see them. A test names such a field with `FieldPath::related` and sets the record with `FormData::set_related`.
 - `Fieldset` and `Group` in the contract take `relationship`, with the related record's name, key and label. `@halogenhq/core` shows such a layout as one field, `RelatedRecord`, and its `FormStore` takes `related`. In Rust, that is the optional field `relationship` of `halogen::schema::Fieldset` and `Group`: end a literal of either with `..Default::default()`.
 - `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
 - The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
 - In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
 - The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.

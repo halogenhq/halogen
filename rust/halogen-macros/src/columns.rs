@@ -331,8 +331,8 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             return;
         }
         // A has-many repeater's first argument is a relation, whose records it writes rather than a
-        // column, which `#[halogen::resource]` reads on its own.
-        if is_has_many(call) {
+        // column, which `#[halogen::resource]` reads on its own, as is a related record's layout's.
+        if writes_related(call) {
             return;
         }
         // A `#[belongs_to_many]` field's first argument is a relation, which links records through
@@ -405,9 +405,9 @@ impl<'ast> Visit<'ast> for Finder<'_> {
         visit::visit_expr_call(self, call);
     }
 
-    // The item form of a has-many repeater binds the related model's columns.
+    // The item form of a has-many repeater, or of a related record's layout, binds the related model's columns.
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        if !chain_root(call).is_some_and(is_has_many) {
+        if !chain_root(call).is_some_and(writes_related) {
             visit::visit_expr_method_call(self, call);
         }
     }
@@ -420,6 +420,32 @@ pub(crate) fn is_has_many(call: &ExprCall) -> bool {
         &*call.func,
         Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "has_many")
     )
+}
+
+// Such as `Group::belongs_to(Order::customer)` and `Fieldset::has_one(User::profile)`, whatever the layout is imported
+// as.
+pub(crate) fn related_layout(call: &ExprCall) -> Option<RelatedKind> {
+    let Expr::Path(function) = &*call.func else {
+        return None;
+    };
+    let [.., _, constructor] = function.path.segments.iter().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    match constructor.ident.to_string().as_str() {
+        "belongs_to" => Some(RelatedKind::BelongsTo),
+        "has_one" => Some(RelatedKind::HasOne),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RelatedKind {
+    BelongsTo,
+    HasOne,
+}
+
+pub(crate) fn writes_related(call: &ExprCall) -> bool {
+    is_has_many(call) || related_layout(call).is_some()
 }
 
 pub(crate) fn list_items(list: &Expr) -> Vec<&Expr> {

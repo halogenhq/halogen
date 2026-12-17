@@ -5,7 +5,7 @@ use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule};
 use serde_json::{Map, Value};
 
-use super::repeater::{ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
+use super::repeater::{ItemForm, ItemKind, Items, ItemsAre, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, Responsive, RuleKind, Width, field};
 use crate::i18n::Label;
@@ -180,7 +180,11 @@ impl<M, E: Blocks> Builder<M, E> {
             block.name
         );
         let form = FormSpec::from(build(Form::new().columns(1)));
-        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
+        check_item_form(
+            &form,
+            &format!("`{name}` builder's `{}` blocks", block.name),
+            ItemsAre::Values,
+        );
         self.spec.blocks.push(BlockForm {
             name: block.name,
             label: block.custom_label.unwrap_or_else(|| block.label.into()),

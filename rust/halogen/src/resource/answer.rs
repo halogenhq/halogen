@@ -184,11 +184,12 @@ impl Revisions {
     }
 }
 
-/// The form that a page shows: as the user may see it, or the locked form of one record, as it is.
+/// The form that a page shows: as the user may see it, or that of one record, as it is, which the record locks or
+/// whose related records a policy withholds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) enum PageForm {
     Seen(FieldAccess),
-    Locked(schema::Form),
+    OfRecord(schema::Form),
 }
 
 /// What one request shows of a page's schema. The schema is built from the resource's declaration and this alone, with
@@ -266,7 +267,7 @@ impl PageAnswer {
         let mut schema = declaration.schema_for(&self.resource);
         schema.form = match &self.form {
             Some(PageForm::Seen(access)) => declaration.form_schema_for(access),
-            Some(PageForm::Locked(form)) => form.clone(),
+            Some(PageForm::OfRecord(form)) => form.clone(),
             None => schema::Form::default(),
         };
         let table = &mut schema.table;

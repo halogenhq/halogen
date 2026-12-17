@@ -9,9 +9,9 @@ use serde_json::{Map, Value, json};
 
 use super::contract::{Wire, assert_contract};
 use super::{FormData, IntoInput, PassesMultiFactorChallenges};
-use crate::ModelColumn;
-use crate::form::{Block, BlockList, FormValue, ItemList};
+use crate::form::{Block, BlockList, FormValue, ItemList, relation_name};
 use crate::schema::FormStatePatch;
+use crate::{HasRelation, ModelColumn};
 
 /// A change of a live field of a resource's form, which sends the form's state to the field's
 /// `after_state_updated` as the browser does, and answers with what it changed:
@@ -149,6 +149,36 @@ impl<M> TestFormState<M> {
         let _ = block;
         let value = <C::Value as FormValue>::encode(value.into_input());
         self.set_in(list.name(), index, Some("data"), column.name(), value)
+    }
+
+    /// Changes the field of `column` in the layout that edits the record of `relation` to `value`, as
+    /// the user does: `set_related(Order::customer, Customer::country, "Japan")` changes
+    /// `customer.country`.
+    ///
+    /// # Panics
+    ///
+    /// When the state holds something other than a record under the relation.
+    #[track_caller]
+    pub fn set_related<R, Q, N, C>(
+        mut self,
+        _relation: R,
+        column: C,
+        value: impl IntoInput<<C::Value as FormValue>::Input>,
+    ) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R, Related = N>,
+        C: ModelColumn<N>,
+        C::Value: FormValue,
+    {
+        let (relation, name) = (relation_name::<R>(), column.name());
+        let record = self.state.entry(relation).or_insert_with(|| json!({}));
+        let Value::Object(fields) = record else {
+            panic!("the state's `{relation}` isn't a record");
+        };
+        fields.insert(name.to_owned(), <C::Value as FormValue>::encode(value.into_input()));
+        self.field = Some(format!("{relation}.{name}"));
+        self
     }
 
     #[track_caller]

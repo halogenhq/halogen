@@ -217,6 +217,8 @@ fn author(_: &Post) {}
 
 fn agenda(_: &Meetup) {}
 
+fn talk(_: &Meetup) {}
+
 /// The JSON of a post's author and a meetup's talks, which a View page of the corpus never loads.
 fn no_author(_: &Post) -> Value {
     Value::Null
@@ -1430,6 +1432,35 @@ fn form_actions() -> Vec<Built> {
             ))
             .to_schema(),
     )]
+}
+
+fn related_records() -> Vec<Built> {
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    TextInput::new(Post::title),
+                    Group::belongs_to(author).schema(|author: Form<Staff>| {
+                        author.columns(2).components((
+                            TextInput::new(Staff::name).required(),
+                            TextInput::new(Staff::email).email(),
+                            TextInput::new(Staff::phone).tel(),
+                        ))
+                    }),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Meetup>::new()
+                .components((
+                    TextInput::new(Meetup::title).required(),
+                    halogen::form::Fieldset::has_one(talk)
+                        .label("Opening talk")
+                        .schema(|talk: Form<Talk>| talk.components((TextInput::new(Talk::speaker).required(),))),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn layouts() -> Vec<Built> {
@@ -3044,6 +3075,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("list-items", list_items),
         ("list-modes", list_modes),
         ("form-layouts", layouts),
+        ("related-records", related_records),
         ("layout-options", layout_options),
         ("section-actions", section_actions),
         ("form-actions", form_actions),

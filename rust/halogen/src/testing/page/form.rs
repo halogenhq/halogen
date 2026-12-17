@@ -215,7 +215,7 @@ impl<'a> FormState<'a> {
         let disabled = fields
             .iter()
             .filter(|field| is_disabled_on(field, operation))
-            .filter_map(|field| field["name"].as_str())
+            .filter_map(|field| field_name(field))
             .collect();
         let mut form = Self {
             operation,
@@ -236,7 +236,7 @@ impl<'a> FormState<'a> {
             .fields
             .iter()
             .filter(|field| field["readOnly"] == true)
-            .filter_map(|field| field["name"].as_str())
+            .filter_map(|field| field_name(field))
             .collect();
         let mut excluded = HashSet::new();
         let mut changed = HashSet::new();
@@ -256,7 +256,7 @@ impl<'a> FormState<'a> {
                     let (hidden, disabled) = expressions(field, &self.submitted);
                     hidden || disabled
                 })
-                .filter_map(|field| field["name"].as_str())
+                .filter_map(|field| field_name(field))
                 .collect();
             if next == excluded {
                 return;
@@ -271,7 +271,7 @@ impl<'a> FormState<'a> {
         let (name, path) = split_path(path);
         let mut shown = Vec::new();
         shown_components(self.components, Some(self.operation), &mut shown);
-        let Some(component) = shown.into_iter().find(|component| component["name"] == name) else {
+        let Some(component) = shown.into_iter().find(|component| field_name(component) == Some(name)) else {
             return true;
         };
         expressions(component, &self.submitted).0
@@ -293,11 +293,13 @@ impl<'a> FormState<'a> {
         let Some((block, children, path)) = item_form(list, path) else {
             return false;
         };
-        let values = list["name"].as_str().and_then(|name| self.values.get(name));
-        let mut items = values
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
+        let held = match field_name(list).and_then(|name| self.values.get(name)) {
+            Some(Value::Array(items)) => items.as_slice(),
+            Some(record) if related_name(list).is_some() => std::slice::from_ref(record),
+            _ => &[],
+        };
+        let mut items = held
+            .iter()
             .filter_map(|item| match block {
                 Some(block) => item["data"].as_object().filter(|_| item["type"] == block),
                 None => item.as_object(),
@@ -336,10 +338,21 @@ fn includes(operations: &Value, operation: Operation) -> bool {
         .is_some_and(|operations| operations.iter().any(|item| item == operation.as_str()))
 }
 
+// The relation whose record a layout edits, whose fields are that record's.
+fn related_name(component: &Value) -> Option<&str> {
+    component["relationship"]["name"]
+        .as_str()
+        .filter(|_| component["name"].is_null())
+}
+
+fn field_name(component: &Value) -> Option<&str> {
+    component["name"].as_str().or_else(|| related_name(component))
+}
+
 pub(super) fn nested(component: &Value) -> Option<&Value> {
     component
         .get("children")
-        .filter(|_| component["component"] != "Repeater")
+        .filter(|_| component["component"] != "Repeater" && related_name(component).is_none())
 }
 
 pub(super) fn shown_components<'a>(components: &'a Value, operation: Option<Operation>, shown: &mut Vec<&'a Value>) {
@@ -358,7 +371,7 @@ fn shown_fields(components: &Value, operation: Option<Operation>) -> Vec<&Value>
     let mut shown = Vec::new();
     shown_components(components, operation, &mut shown);
     shown.retain(|component| {
-        component["name"].is_string()
+        field_name(component).is_some()
             && nested(component).is_none()
             && !component["component"]
                 .as_str()
@@ -371,7 +384,7 @@ fn initial_values(fields: &[&Value], record: Option<&Map<String, Value>>) -> Map
     fields
         .iter()
         .filter_map(|field| {
-            let name = field["name"].as_str()?;
+            let name = field_name(field)?;
             let value = match record {
                 Some(record) => initial_value(field, record.get(name)),
                 None => start_value(field),
@@ -435,6 +448,14 @@ fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
         |initial: &dyn Fn(&Value) -> Value| -> Value { json.as_array().into_iter().flatten().map(initial).collect() };
     let choice = || if json == "" { Value::Null } else { json.clone() };
     let multiple = field["multiple"] == true;
+    if related_name(field).is_some() {
+        let blank = || initial_values(&shown_fields(&field["children"], None), None);
+        return Some(if json.is_object() {
+            initial_item(&json, &field["children"])
+        } else {
+            Value::Object(blank())
+        });
+    }
     Some(match field["component"].as_str() {
         Some("TextInput") if field["type"] == "number" => match &json {
             Value::Number(_) => json.clone(),
@@ -533,7 +554,7 @@ pub(super) fn find_field<'a>(components: &'a Value, path: &str) -> Option<&'a Va
 
 fn named_field<'a>(components: &'a Value, name: &str) -> Option<&'a Value> {
     components.as_array()?.iter().find_map(|component| {
-        if component["name"] == name {
+        if field_name(component) == Some(name) {
             Some(component)
         } else {
             named_field(nested(component)?, name)
@@ -550,6 +571,7 @@ fn split_path(path: &str) -> (&str, Option<&str>) {
 
 fn item_form<'a, 'p>(list: &'a Value, path: &'p str) -> Option<(Option<&'p str>, &'a Value, &'p str)> {
     match list["component"].as_str() {
+        _ if related_name(list).is_some() => Some((None, &list["children"], path)),
         Some("Repeater") => Some((None, &list["children"], path)),
         Some("Builder") => {
             let (block, path) = path.split_once('.')?;
@@ -565,10 +587,13 @@ fn block_named<'a>(builder: &'a Value, name: &str) -> Option<&'a Value> {
 
 pub(super) fn field_paths(components: &Value, prefix: &str, paths: &mut Vec<String>) {
     for component in components.as_array().into_iter().flatten() {
-        if let Some(name) = component["name"].as_str() {
+        if let Some(name) = field_name(component) {
             let path = format!("{prefix}{name}");
             paths.push(path.clone());
             match component["component"].as_str() {
+                _ if related_name(component).is_some() => {
+                    field_paths(&component["children"], &format!("{path}."), paths);
+                }
                 Some("Repeater") => field_paths(&component["children"], &format!("{path}."), paths),
                 Some("Builder") => {
                     for block in component["blocks"].as_array().into_iter().flatten() {

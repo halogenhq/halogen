@@ -654,7 +654,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     async fn withheld(&self) -> laravel::Result<Withheld> {
-        Withheld::of(self.resource, self.user).await
+        Withheld::of(self.panel, self.resource, self.user).await
     }
 
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
@@ -726,8 +726,17 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
+        // The policies of the related records that the form's layouts edit narrow the form on this record.
+        let access = match record.locked_form {
+            Some((_, access)) => access,
+            None => FieldAccess::clone(&*self.resource.schema().form_access(self.user).await?),
+        };
         let mut attributes = match self.exposure().represent(owner).transpose()? {
-            Some(represented) => self.withheld().await?.left_out_of(represented),
+            Some(represented) => {
+                let mut represented = self.withheld().await?.left_out_of(represented);
+                access.hide_in(&mut represented);
+                represented
+            }
             None => {
                 let mut drawn = match record.record {
                     Value::Object(attributes) => attributes,
@@ -735,7 +744,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 };
                 // The View page shows the form then, whose hidden fields its handler takes out too.
                 if record.infolist.is_none() {
-                    let access = self.resource.schema().form_access(self.user).await?;
                     access.hide_in(&mut drawn);
                 }
                 self.uncomputed(owner, drawn).await?

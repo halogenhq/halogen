@@ -23,6 +23,7 @@ pub(crate) mod order;
 mod pages;
 pub(crate) mod query;
 pub(crate) mod records;
+pub(crate) mod related;
 pub(crate) mod relations;
 mod search;
 pub(crate) mod viewer;

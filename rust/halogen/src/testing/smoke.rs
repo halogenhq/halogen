@@ -500,6 +500,13 @@ fn create_input(page: &AssertableHalogenPage) -> Map<String, Value> {
 fn fill_passwords_and_leave_out_files(components: &Value, input: &mut Map<String, Value>) {
     for component in components.as_array().into_iter().flatten() {
         let name = component["name"].as_str().unwrap_or_default();
+        // The values of a related record's layout are the record's, under its relation.
+        if let Some(relation) = component["relationship"]["name"].as_str().filter(|_| name.is_empty()) {
+            if let Some(values) = input.get_mut(relation).and_then(Value::as_object_mut) {
+                fill_passwords_and_leave_out_files(&component["children"], values);
+            }
+            continue;
+        }
         match component["component"].as_str() {
             Some("TextInput") if component["type"] == "password" => {
                 input.insert(name.to_owned(), Value::String(PASSWORD.to_owned()));
@@ -554,11 +561,13 @@ mod tests {
             { "component": "Section", "children": [photo, pin] },
             { "component": "Repeater", "name": "speakers", "children": [photo, { "component": "TextInput", "name": "name" }] },
             { "component": "Builder", "name": "sections", "blocks": [{ "name": "sponsor", "children": [photo, pin] }] },
+            { "component": "Group", "relationship": { "name": "venue", "key": "id", "label": "Venue" }, "children": [photo, pin] },
         ]);
         let mut input = match json!({
             "photo": "a.png",
             "speakers": [{ "name": "Ann", "photo": "ann.png" }],
             "sections": [{ "type": "sponsor", "data": { "photo": "b.png" } }, { "type": "gone", "data": { "photo": "c.png" } }],
+            "venue": { "photo": "d.png" },
         }) {
             Value::Object(input) => input,
             _ => unreachable!(),
@@ -570,6 +579,7 @@ mod tests {
                 "pin": PASSWORD,
                 "speakers": [{ "name": "Ann" }],
                 "sections": [{ "type": "sponsor", "data": { "pin": PASSWORD } }, { "type": "gone", "data": { "photo": "c.png" } }],
+                "venue": { "pin": PASSWORD },
             })
         );
     }

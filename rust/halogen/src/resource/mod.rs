@@ -844,8 +844,10 @@ pub struct FormRecord {
     /// Whether the policy lets the user `view` the record, which the previews of its private files
     /// require.
     pub can_view: bool,
-    /// The edit page's form with every field read-only, and what the user may do with its fields,
-    /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
+    /// The page's form where the record has one of its own, and what the user may do with its fields:
+    /// with every field read-only when the resource's `form_locked` or the form's `disabled_when`
+    /// locks the edit page's, or with the layouts of its related records as their policies let the
+    /// user see them.
     pub locked_form: Option<(schema::Form, FieldAccess)>,
     /// What the user may see of the View page's infolist on the record: the entries that their
     /// `visible_for` or `visible_with` hide, and the states of the entries' suffix actions.
@@ -969,13 +971,20 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
     .flatten()
 }
 
+/// The name of the field that a form's component draws from `props`: its own, or the relation's whose
+/// record a layout edits, whose fields are that record's.
+pub(crate) fn field_name(props: &Map<String, Value>) -> Option<&str> {
+    let related = || props.get("relationship")?.get("name")?.as_str();
+    props.get("name").and_then(Value::as_str).or_else(related)
+}
+
 // A repeater's children fill its items rather than the record.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
     let is_entry = component == "TextEntry";
     let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
-    if let Some(Value::String(name)) = props.get("name") {
+    if let Some(name) = field_name(props) {
         if !is_entry && !is_password {
-            names.push(name.clone());
+            names.push(name.to_owned());
         }
         return;
     }

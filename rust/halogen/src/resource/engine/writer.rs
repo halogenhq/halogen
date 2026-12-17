@@ -61,12 +61,18 @@ pub trait Writer: Send + Sync {
     /// own setting, decides.
     fn database_transactions(&self, declared: Option<bool>) -> BoxFuture<'_, bool>;
 
-    /// The policy of the related records of the has-many repeater at `path`.
+    /// The policy of the related records of the has-many repeater, or the layout, at `path`.
     fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>>;
 }
 
-/// What the user may do to the related records of a has-many repeater.
+/// What the user may do to the related records of a has-many repeater, or of a layout.
 pub trait ChildAccess: Send + Sync {
+    /// Whether the policy lets the user create a related record.
+    fn can_create(&mut self) -> BoxFuture<'_, bool>;
+
+    /// Whether the policy lets the user `ability` `record`.
+    fn allows<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, bool>;
+
     /// Fails with a `403` unless the policy lets the user create a related record.
     fn authorize_create(&mut self) -> BoxFuture<'_, ()>;
 
@@ -152,6 +158,14 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
 }
 
 impl<U: PanelUser> ChildAccess for ChildPolicy<'_, U> {
+    fn can_create(&mut self) -> BoxFuture<'_, bool> {
+        Box::pin(ChildPolicy::can_create(self))
+    }
+
+    fn allows<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(self.access(record, ability).await?.allowed()) })
+    }
+
     fn authorize_create(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(ChildPolicy::authorize_create(self))
     }
