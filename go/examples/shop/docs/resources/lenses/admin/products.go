@@ -4,6 +4,8 @@ package admin
 
 //#region resources/lenses/1
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -46,7 +48,7 @@ func lowStock() *halogen.Lens[models.Product, models.User] {
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
 			).DefaultSort(&p.Stock, table.SortDirectionAsc)
 		}).
-		QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
 			return query.WhereEq("status", models.ProductStatusActive).Where("stock", "<", 10)
 		})
 }

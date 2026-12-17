@@ -28,7 +28,7 @@ type column[C any] struct {
 	name     string
 	model    reflect.Type
 	computed reflect.Type
-	state    func(record any) any
+	state    func(ctx context.Context, record any) any
 	load     func(ctx context.Context, records []any) ([]any, error)
 	sortBy   []any
 	searchBy []any

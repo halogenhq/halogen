@@ -304,7 +304,7 @@ func (b *toolbox) readTitle(r *web.Request, e exposed, key string) (string, erro
 		return "", err
 	}
 
-	return e.title(record)
+	return e.title(r, record)
 }
 
 // The records that a question names, up to so many.

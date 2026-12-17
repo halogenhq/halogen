@@ -131,7 +131,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	default:
 		toast = NewNotification(str.UpperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
-		title, err := pg.resource.recordTitle(record)
+		title, err := pg.resource.recordTitle(r, record)
 		if err != nil {
 			return web.Fail(err)
 		}

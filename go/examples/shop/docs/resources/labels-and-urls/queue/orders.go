@@ -5,6 +5,8 @@ package admin
 
 //#region resources/labels-and-urls/7
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -41,7 +43,7 @@ func PackingQueue(orders *halogen.Resource[models.Order, models.User]) *halogen.
 		PluralModelLabel("orders to pack").
 		NavigationLabel("Packing queue").
 		WithoutCreatePage().
-		QueryFunc(func(query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 			return query.WhereEq("status", models.OrderStatusProcessing)
 		})
 }

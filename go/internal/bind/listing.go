@@ -321,7 +321,7 @@ func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQu
 // aggregates, which a field that omits its zero value leaves out of the
 // record's JSON for a relationship with no records, and its computed
 // columns, null for a value that doesn't encode.
-func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) error {
+func (t *Table) Row(ctx context.Context, writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
 		value, err := column.read(writer, record)
 		if err != nil {
@@ -337,7 +337,7 @@ func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) 
 		row[aggregate.Field.Column] = value
 	}
 	for _, computed := range t.Computed {
-		row[computed.Name] = encodedState(computed.State(record))
+		row[computed.Name] = encodedState(computed.State(ctx, record))
 	}
 	cells := map[string]*schema.CellState{}
 	for _, cell := range t.Cells {
