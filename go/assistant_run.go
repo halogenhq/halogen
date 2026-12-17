@@ -450,7 +450,6 @@ func (x *run) writing() (assistant.Written, error) {
 
 // end writes the answer's last row, with its status.
 func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
-	defer x.finish()
 	metadata := x.built.message.Metadata
 	metadata.Status = status
 	x.emit(runEvent{Event: "end", Metadata: &metadata})
@@ -472,6 +471,8 @@ func (x *run) end(ctx context.Context, status schema.MessageStatus) error {
 // write waits for the user, or the user stops it. A run that resumes takes
 // the user's answers to its proposals first.
 func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
+	// The streams that follow the run end with it, whatever ends it.
+	defer x.finish()
 	ctx, cancel := context.WithTimeout(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAssistant, Conversation: x.conversation}), runTimeout)
 	defer cancel()
 	// A run's spans name the provider, the model, the tools and the counts, and never a message's text.
@@ -525,7 +526,6 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 // stopped ends a run that the user stopped, whose row says so already.
 func (x *run) stopped(context.Context) error {
 	x.emit(runEvent{Event: "stop", Reason: x.panel.trans(x.r, "assistant.stopped_by_user", nil)})
-	x.finish()
 
 	return nil
 }

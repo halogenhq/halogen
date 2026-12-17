@@ -79,3 +79,17 @@ func TestASpentBudgetRefusesTheNextMessageUntilTomorrow(t *testing.T) {
 		t.Errorf("a message past the day's budget answered %d, not 429", over.HTTPStatus)
 	}
 }
+
+func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("suggest-edits", map[string]any{"suggestions": []any{map[string]any{"field": "title", "value": "Better"}}}),
+		halogentest.TextReply("There's no form."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Improve the title").
+		AssertToolError("suggest-edits", "The message shares no form").
+		AssertText("There's no form.").
+		AssertStatus(schema.MessageStatusCompleted)
+}
