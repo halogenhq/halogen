@@ -169,9 +169,9 @@ Each method takes and returns the builder it names, and a placement you write re
 | `global_search_result_details` | `Vec<(Label, String)>` |
 | `global_search_result_url` | Optional destination |
 | `global_search_result_actions` | URL actions |
-| `mcp`, `api` | Client access declarations |
+| `ai`, `api` | Client access declarations |
 
-The global search's hooks build a query or read the record already loaded, so they aren't `async`. Client access takes `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's hooks, which register the action.
+The global search's hooks build a query or read the record already loaded, so they aren't `async`. Client access takes `halogen::ai::AiAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's hooks, which register the action.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 

@@ -221,7 +221,7 @@ func (r *resource) development(ctx context.Context) development.Resource {
 		tab := entry.manager.tab(ctx)
 		summary.RelationManagers = append(summary.RelationManagers, development.RelationManager{Name: entry.manager.name(), Label: tab.Label})
 	}
-	summary.MCPAccess = developedAccess(r.exposures[bind.InterfaceMCP])
+	summary.AIAccess = developedAccess(r.exposures[bind.InterfaceAI])
 	summary.APIAccess = developedAccess(r.exposures[bind.InterfaceAPI])
 
 	return summary

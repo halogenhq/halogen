@@ -29,9 +29,9 @@ A panel with `WithoutUI` can serve MCP, the API or both without browser pages, l
 
 ## Independent access declarations
 
-Suppose the assistant should ship one order at a time while the warehouse script ships a selection. The orders' `MCP` function can return `mcp.NewReadAccess().Action[MarkAsShipped]()`. Their `API` function can return `api.NewReadAccess().BulkAction[MarkSelectedAsShipped]()`.
+Suppose the assistant should ship one order at a time while the warehouse script ships a selection. The orders' `AI` function can return `ai.NewReadAccess().Action[MarkAsShipped]()`. Their `API` function can return `api.NewReadAccess().BulkAction[MarkSelectedAsShipped]()`.
 
-That gives the assistant the record action and the script the bulk action. Each action must already belong to the resource, which the panel checks at boot. A separate declaration lets you close a resource to assistants with `mcp.NewAccess()` while the script keeps working.
+That gives the assistant the record action and the script the bulk action. Each action must already belong to the resource, which the panel checks at boot. A separate declaration lets you close a resource to assistants with `ai.NewAccess()` while the script keeps working.
 
 ## Effective permissions
 

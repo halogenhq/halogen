@@ -267,7 +267,7 @@ func (r *resource) conflict(ctx context.Context, record any, version schema.Reco
 	}
 	access.Hide(theirs)
 
-	return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
 // A form that a relation manager's modal shows follows no record's policy.

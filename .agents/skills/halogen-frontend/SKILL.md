@@ -276,7 +276,7 @@ A backend's package carries real files of the frontend, so that a checkout serve
 |---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/internal/lang/en.json` |
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |

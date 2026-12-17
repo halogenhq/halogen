@@ -64,7 +64,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// CSRF token: the resource server authenticates each request, and answers a client without a
     /// credential with MCP's `401` challenge rather than the login page. The protected resource's
     /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`. Each resource opens
-    /// what its [`McpAccess`](crate::mcp::McpAccess) declares, its reads by default.
+    /// what its [`AiAccess`](crate::ai::AiAccess) declares, its reads by default.
     pub fn mcp(mut self, mcp: Mcp) -> Self {
         self.checks.sets("mcp");
         self.ai.mcp = Some(mcp);

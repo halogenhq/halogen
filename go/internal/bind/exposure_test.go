@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-
-	"halogenhq.dev/halogen/ai"
 )
 
 type sendIssue[U any] struct{}
@@ -14,7 +12,7 @@ func TestReadsOpenEveryReadAndNothingElse(t *testing.T) {
 	reads := Exposure{Reads: true}
 	for kind := OperationDescribe; kind <= OperationBulkAction; kind++ {
 		operation := Operation{Kind: kind, Action: "publish"}
-		if reads.Allows(operation) != (operation.Scope() == ai.ScopeRead) {
+		if reads.Allows(operation) != (kind <= OperationSearch) {
 			t.Errorf("reads answer operation %d with %t", kind, reads.Allows(operation))
 		}
 		if (Exposure{}).Allows(operation) {
@@ -38,17 +36,6 @@ func TestAnActionOpensByItsNameAndWhereItRuns(t *testing.T) {
 	} {
 		if exposure.Allows(operation) != opens {
 			t.Errorf("%+v is open: %t", operation, !opens)
-		}
-	}
-}
-
-func TestEachOperationNeedsItsScope(t *testing.T) {
-	want := []ai.Scope{
-		ai.ScopeRead, ai.ScopeRead, ai.ScopeRead, ai.ScopeRead, ai.ScopeWrite, ai.ScopeWrite, ai.ScopeDelete, ai.ScopeActions, ai.ScopeActions,
-	}
-	for kind, scope := range want {
-		if got := (Operation{Kind: OperationKind(kind)}).Scope(); got != scope {
-			t.Errorf("operation %d needs %s, not %s", kind, got, scope)
 		}
 	}
 }

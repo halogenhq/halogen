@@ -17,10 +17,10 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -120,11 +120,11 @@ func TestAStoreResourcesAccessOpensOnlyWhatItRuns(t *testing.T) {
 		WithoutCreatePage().WithoutEditPage().WithoutViewPage().RecordActions().EditHeaderActions().
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) }).
 		API(func(*clipping) *api.Access { return api.NewReadAccess().Delete().BulkAction[action.DeleteBulkAction]() }).
-		MCP(func(*clipping) *mcp.Access { return mcp.NewReadAccess().Action[renote]() })))
+		AI(func(*clipping) *ai.Access { return ai.NewReadAccess().Action[renote]() })))
 	for _, want := range []string{
 		"its API access opens the delete bulk action, which the resource doesn't run: show it in its ToolbarActions",
 		"its API access opens deleting a record, which the resource doesn't run",
-		"its MCP access opens the renote action, which the resource doesn't run",
+		"its AI access opens the renote action, which the resource doesn't run",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

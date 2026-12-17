@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::ai::AiAccess;
 use halogen::api::ApiAccess;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -12,7 +13,6 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::mcp::McpAccess;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
@@ -885,8 +885,8 @@ impl halogen::ResourceHooks for PostResource {
     /// An editor asks an AI client to triage the review desk: it reads the posts, assigns the editor
     /// where the model's hooks allow it, and publishes the ready ones. Writers' fees never reach an AI
     /// client, even an admin's.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
             .description("The magazine's articles, from a writer's draft through review to publication.")
             .update()
             .action::<Publish>()

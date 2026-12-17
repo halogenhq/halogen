@@ -573,6 +573,9 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
             PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
             PageComponent::ActivityIndex => read_props::<ActivityIndexProps>(props),
+            page => Err(format!(
+                "expected a page whose props this version of halogen knows, not {page}"
+            )),
         };
         if let Err(message) = read {
             self.fail(message);

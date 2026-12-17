@@ -14,6 +14,8 @@ package export
 import (
 	"errors"
 	"fmt"
+	"io"
+	"iter"
 	"reflect"
 	"time"
 
@@ -34,11 +36,32 @@ const Timeout = 5 * time.Minute
 
 // Format is a kind of file that an export writes. CSV is the one that
 // Halogen ships.
-type Format = bind.ExportFormat
+type Format interface {
+	// ID is the format's ID on the wire, in kebab case, such as csv.
+	ID() string
+	// Label is the format's name in the dialog, or "" for csv and xlsx,
+	// which the renderer names.
+	Label() string
+	// Extension is the file's extension, without its dot.
+	Extension() string
+	// ContentType is the file's media type.
+	ContentType() string
+	// IsStreamed reports whether the file streams to the browser while the
+	// request reads the records, rather than being written by a queue.
+	IsStreamed() bool
+	// Write writes the file of the columns whose headers are headers, each
+	// kept from running as a formula when protected says so, and of rows.
+	Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2[[]Cell, error]) error
+}
 
-// Cell is a cell of a row that a Format writes: its text, as the table
-// shows it, and whether it is the text of a number.
-type Cell = bind.ExportCell
+// Cell is a cell of a row that a Format writes.
+type Cell = struct {
+	// Text is the cell's text, as the table shows it.
+	Text string
+	// IsNumber is whether Text is the text of a number, which a workbook
+	// keeps as one.
+	IsNumber bool
+}
 
 // Exporter is a resource's export: the columns that it adds to its table's,
 // or changes, and the files that it writes.
@@ -130,7 +153,6 @@ func (e *Exporter) Options[I any](build func(in *I) []form.Component) *Exporter 
 // resource's model.
 func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
 	bound := bind.Exporter{
-		Formats:    e.formats,
 		MaxRows:    e.maxRows,
 		Timeout:    e.timeout,
 		Queued:     e.queued,
@@ -150,6 +172,7 @@ func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
 			problems = append(problems, fmt.Errorf("the export offers the %s kind of file twice: list each once", format.ID()))
 		}
 		ids[format.ID()] = true
+		bound.Formats = append(bound.Formats, format)
 	}
 	if e.options != nil {
 		var err error

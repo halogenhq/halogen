@@ -3,7 +3,7 @@ use quote::quote;
 
 use super::Declaration;
 
-const INTERFACES: [(&str, &str); 2] = [("mcp", "McpAccess"), ("api", "ApiAccess")];
+const INTERFACES: [(&str, &str); 2] = [("ai", "AiAccess"), ("api", "ApiAccess")];
 
 pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
@@ -18,7 +18,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
         });
     }
     code.extend(quote! {
-        for (hook, exposure) in [("mcp", &mcp), ("api", &api)] {
+        for (hook, exposure) in [("ai", &ai), ("api", &api)] {
             for name in exposure.actions() {
                 let runs = [&record_actions, &index_actions, &create_actions, &edit_actions, &view_actions]
                     .into_iter()
@@ -32,7 +32,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
                     ));
                 }
             }
-            let deletes = ::halogen::ai::AiAccess::allows(exposure, &::halogen::ai::Operation::Delete);
+            let deletes = exposure.allows(&::halogen::ai::Operation::Delete);
             let delete = <::halogen::action::DeleteAction as ::halogen::action::ActionName>::NAME;
             if deletes && ![&record_actions, &edit_actions, &view_actions].into_iter().any(|actions| actions.find(delete).is_ok()) {
                 problems.push(::std::format!(

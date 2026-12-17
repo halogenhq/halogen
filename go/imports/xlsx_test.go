@@ -133,7 +133,7 @@ func TestAWorkbookIsReadPastItsHeaderOffsetWithinTheImportsBytes(t *testing.T) {
 		set(t, file, sheet, "A2", "Email")
 		set(t, file, sheet, "A3", "mai@example.com")
 	})
-	got, err := read(data, 1, uncapped, MaxBytes)
+	got, err := read(data, 1, uncapped, maxBytes)
 	if want := [][]string{{"Email"}, {"mai@example.com"}}; err != nil || !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("rows = %q, %v, want %q", got, err, want)
 	}

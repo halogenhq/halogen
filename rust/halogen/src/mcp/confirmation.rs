@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::context::Elicitation;
-use super::tools::{Call, Failure, Tool, ToolError};
+use super::tools::{Call, Failure, ToolError};
 use crate::PanelUser;
+use crate::ai::Tool;
 use crate::hash::sha256_hex;
 
 const LIFETIME_SECONDS: i64 = 300;

@@ -10,7 +10,7 @@ Paths start at `rust/examples/shop/` unless they say otherwise. The package is `
 
 | Where | Resource | What a sample can show |
 |---|---|---|
-| Sales | `OrderResource` | Search by number or customer. Status tabs, groups by status or by day placed, a date filter and the segment builder. A red status on an open order placed more than two days ago. Shipping one order or a selection, an export of the list, the View infolist and the items' relation manager. A form with the delivery time, the shipping method and the gift wrap. MCP access without the notes, with shipping and delete. |
+| Sales | `OrderResource` | Search by number or customer. Status tabs, groups by status or by day placed, a date filter and the segment builder. A red status on an open order placed more than two days ago. Shipping one order or a selection, an export of the list, the View infolist and the items' relation manager. A form with the delivery time, the shipping method and the gift wrap. AI access without the notes, with shipping and delete. |
 | Under an order | `OrderItemResource` | `ItemsRelationManager`, which edits an order's lines. It has no sidebar entry. |
 | Sales | `CustomerResource` | Contact details, a discount, newsletters, tags and addresses. A filter for those who never ordered, a View page with the customer's orders, and an import that matches a customer by email. |
 | Catalog | `ProductResource` | A sectioned form with price, sale, stock, photos, a manual, specifications and structured data. A list that edits the stock, the status and the featured flag in the row, shows photos and colours, groups by category and filters by status, category or low stock. A View page whose cost only admins see. |
@@ -20,7 +20,7 @@ Paths start at `rust/examples/shop/` unless they say otherwise. The package is `
 The whole team enters the panel (`AdminPolicy::view_panel`), reads the catalog, works with customers and orders and edits an order's items. Only an admin changes the catalog, sees a product's cost, or deletes an order or a customer. `User::factory()` creates an admin, and `.staff()` one of the staff.
 
 - **Accounts:** password resets, email changes verified at the new address, and second factors from an authenticator app with recovery codes, email codes or passkeys. `ProfilePage` edits the name and the email, and holds `AiAccess`.
-- **AI clients:** `AccessToken`, the `OauthClient` store and the MCP server at `/admin/mcp`. A resource that declares no `mcp` hook has the default read access.
+- **AI clients:** `AccessToken`, the `OauthClient` store and the MCP server at `/admin/mcp`. A resource that declares no `ai` hook has the default read access.
 - **The bell:** `DatabaseNotification`.
 - **`StockAlerts`:** shows admins a low-stock count at the sidebar's end, with a CSV at `/admin/stock-alerts/low-stock` that answers staff 403. A product runs low below `STOCK_ALERTS_THRESHOLD`, 10 by default.
 

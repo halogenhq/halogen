@@ -102,7 +102,7 @@ func (s *mcpServer) describeResources(r *web.Request, asked describeArguments, _
 		if asked.Resource != nil && *asked.Resource != slug {
 			continue
 		}
-		decided, err := can(r, s.caller, res, through(bind.InterfaceMCP, bind.OperationDescribe, ""), nil)
+		decided, err := can(r, s.caller, res, through(bind.InterfaceAI, bind.OperationDescribe, ""), nil)
 		if err == nil && asked.Resource != nil {
 			err = decidedOn(decided, slug)
 		}
@@ -112,7 +112,7 @@ func (s *mcpServer) describeResources(r *web.Request, asked describeArguments, _
 		if decided.kind != allowed {
 			continue
 		}
-		described, err := s.describe(r, exposed{panel: s.panel, resource: res, at: bind.InterfaceMCP})
+		described, err := s.describe(r, exposed{panel: s.panel, resource: res, at: bind.InterfaceAI})
 		if err != nil {
 			return mcpwire.Result{}, err
 		}

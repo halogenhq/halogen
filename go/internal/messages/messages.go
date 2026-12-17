@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/lang"
 	"halogenhq.dev/halogen/internal/localize"
-	"halogenhq.dev/halogen/lang"
 )
 
 var pluralCategories = []string{"zero", "one", "two", "few", "many", "other"}

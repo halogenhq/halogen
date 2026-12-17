@@ -29,9 +29,9 @@ its MCP server accepts no credential: keep personal access tokens with `.access_
 
 ## Choose what each resource opens
 
-A resource opens its reads to MCP unless it says otherwise, so review all four before you hand out a credential. `McpAccess::none()` keeps a resource out of discovery and refuses every tool on it.
+A resource opens its reads to AI clients unless its `fn ai` says otherwise, so review all four before you hand out a credential. `AiAccess::none()` keeps a resource out of discovery and refuses every tool on it.
 
-Declare `fn mcp() -> McpAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
+Declare `fn ai() -> AiAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/mcp-server/3]{meta='title="src/admin/resources/orders.rs"'}
 

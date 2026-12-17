@@ -313,7 +313,7 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 		return related.failed(r, err)
 	}
 	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
-	if _, ok := errors.AsType[*ConflictError](err); ok {
+	if _, ok := errors.AsType[*conflictError](err); ok {
 		return web.Abort(http.StatusConflict)
 	}
 	if err != nil {

@@ -4082,6 +4082,10 @@ export interface ActivityOrigin {
      */
     client?: string;
     /**
+     * The ID of the conversation in which the user approved the write, for the assistant.
+     */
+    conversation?: string;
+    /**
      * What the client is.
      */
     kind: ActivityOriginKind;
