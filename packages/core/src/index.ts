@@ -3,6 +3,7 @@ export type * from './contract.gen';
 // What a host's code and a plugin's components read.
 export type {
     CustomFieldProps,
+    FieldOptions,
     CustomEntryProps,
     CustomColumnProps,
     CustomFilterProps,
@@ -57,6 +58,7 @@ export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
+export { fieldOptions } from './custom';
 export { isObject, keepSame, sameItems, sameJson } from './json';
 export {
     isBuiltin,

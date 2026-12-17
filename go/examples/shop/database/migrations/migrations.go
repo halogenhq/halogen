@@ -62,6 +62,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_020000_create_halogen_oauth_tables", Run: createOAuthTables},
 	{Name: "2026_12_10_020001_create_halogen_access_tokens_table", Run: createAccessTokensTable},
 	{Name: "2026_12_17_090000_add_summary_to_products_table", Run: addSummaryToProductsTable},
+	stockAlertReorderPoints,
 	{Name: "2026_12_17_150000_create_halogen_conversations_tables", Run: createConversationsTables},
 	{Name: "2026_12_17_150001_create_halogen_screens_table", Run: createScreensTable},
 }

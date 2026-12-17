@@ -68,8 +68,6 @@ pub struct Mcp {
     pub(crate) token_prefix: String,
     pub(crate) max_token_lifetime: ZonedDateTimeArithmetic,
     allowed_origins: Vec<String>,
-    pub(crate) has_oauth: bool,
-    pub(crate) has_dynamic_client_registration: bool,
     pub(crate) rate_limit: Limit,
     pub(crate) write_rate_limit: Limit,
     pub(crate) actions: Vec<&'static str>,
@@ -81,8 +79,6 @@ impl Default for Mcp {
             token_prefix: DEFAULT_TOKEN_PREFIX.to_owned(),
             max_token_lifetime: 90.days().into(),
             allowed_origins: Vec::new(),
-            has_oauth: false,
-            has_dynamic_client_registration: false,
             rate_limit: DEFAULT_RATE_LIMIT,
             write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
             actions: Vec::new(),
@@ -121,24 +117,6 @@ impl Mcp {
         I::Item: Into<String>,
     {
         self.allowed_origins = origins.into_iter().map(|origin| normalized(&origin.into())).collect();
-        self
-    }
-
-    /// Turns on the panel's OAuth 2.1 authorization server, with which MCP hosts such as Claude and
-    /// ChatGPT connect as a user after the user allows them on the panel's consent page. Its tables
-    /// are the host's, which `#[derive(halogen::OauthStore)]` declares and
-    /// [`Panel::oauth`](crate::Panel::oauth) names. Without it, a client connects with a
-    /// personal access token alone.
-    pub fn oauth(mut self) -> Self {
-        self.has_oauth = true;
-        self
-    }
-
-    /// Lets clients without a Client ID Metadata Document register themselves (RFC 7591) at
-    /// `{panel}/oauth/register`, as a fallback for those that predate the documents. Off unless set,
-    /// since a registration is a client that nobody vouches for.
-    pub fn dynamic_client_registration(mut self) -> Self {
-        self.has_dynamic_client_registration = true;
         self
     }
 

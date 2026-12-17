@@ -68,7 +68,9 @@ Each module defines the promised tag, and each name matches the server's declara
 
 ## Receive the properties for your kind
 
-A field receives its schema and value, `controlId`, `describedBy`, `error` and `disabled`. A column receives `column`, `value` and `record`, and an entry `component` and `value`. A filter receives `filter`, `value` and `labelId`, and a layout `component` and `slotNames`. A widget receives `widget` and `data`, and a page `pageTitle`, `maxContentWidth` and `props`.
+A field receives its schema and value, `options`, `controlId`, `describedBy`, `error` and `disabled`. A column receives `column`, `value` and `record`, and an entry `component` and `value`. A filter receives `filter`, `value` and `labelId`, and a layout `component` and `slotNames`. A widget receives `widget` and `data`, and a page `pageTitle`, `maxContentWidth` and `props`.
+
+A field that [offers options](../rust/extending/custom-components.md#offer-options-to-search), such as a plugin's tags, finds them through `options` as a select does: `options.search(text)` resolves to a page of the options whose labels match, and `options.labels(values)` to those of the values that the field holds outside that page. Both reject for a field that offers none.
 
 Core's type for each kind, such as `HalogenFieldElement<P>` or `HalogenFilterElement<P>`, types the properties an element receives. The [element contract](element-contract.md#properties) lists every property each kind receives.
 

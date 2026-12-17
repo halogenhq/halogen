@@ -19,9 +19,12 @@ import (
 func endpoints(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	e := &Endpoints{
-		Server:   New(ai.NewOAuthServer("halogen_oauth").DynamicClientRegistration()),
-		Issuer:   func(context.Context) string { return issuer },
-		Resource: func(context.Context) string { return mcpURL },
+		Server: New(ai.NewOAuthServer("halogen_oauth").DynamicClientRegistration()),
+		Issuer: func(context.Context) string { return issuer },
+		MCP:    func(context.Context) string { return mcpURL },
+		ConsentOf: func(_ context.Context, resource string) (string, bool) {
+			return mcpURL, resource == mcpURL
+		},
 	}
 
 	return laraveltest.New(t, laravel.Options{Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {

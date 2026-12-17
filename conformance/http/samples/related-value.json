@@ -1,0 +1,257 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Stock alerts plugin keeps each product's reorder point in a table of its own, which the product form's field writes and the View page, the list and an AI client read. An admin creates a product with one and edits it; a save from the version that another save overtook writes nothing and merges. An archived product's point is locked, so a save leaves it as it was. The staff, who don't see the field, read no point on the View page. An AI client reads the point with the record's version and saves a new one from it, and its save from the same version again is stale.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/products/create" },
+            "response": { "status": 200, "component": "Halogen/Resources/Create", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8,
+                    "reorder_below": 25
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "reorder_below": 25, "version": { "$capture": "created" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/products/bamboo-cutting-board",
+                "json": { "reorder_below": 0, "version": "{created}" }
+            },
+            "response": { "status": 422, "json": { "message": "$any", "errors": { "reorder_below": "$any" } } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/products/bamboo-cutting-board",
+                "inertia": true,
+                "from": "/admin/products/bamboo-cutting-board/edit",
+                "json": { "reorder_below": 40, "version": "{created}" }
+            },
+            "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/products/bamboo-cutting-board",
+                "inertia": true,
+                "from": "/admin/products/bamboo-cutting-board/edit",
+                "json": { "reorder_below": 30, "version": "{created}" }
+            },
+            "response": { "status": 303, "redirect": "/admin/products/bamboo-cutting-board/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "conflict": { "version": "$any", "theirs": { "reorder_below": 40, "$etc": true } }, "$etc": true },
+                "props": { "record": { "reorder_below": 40, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/halo-smart-speaker/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "status": "archived", "reorder_below": null, "version": { "$capture": "archived" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/products/halo-smart-speaker",
+                "inertia": true,
+                "from": "/admin/products/halo-smart-speaker/edit",
+                "json": { "reorder_below": 5, "version": "{archived}" }
+            },
+            "response": { "status": 303, "redirect": "/admin/products/halo-smart-speaker/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/halo-smart-speaker/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "reorder_below": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "reorder_below": 40, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board", "persona": "staff" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "reorder_below": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/access-tokens",
+                "json": {
+                    "name": "Reorder assistant",
+                    "scopes": ["read", "write"],
+                    "resources": ["products"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "agent" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "get-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "get-record",
+                        "arguments": { "resource": "products", "key": "bamboo-cutting-board" },
+                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "attributes": { "reorder_below": 40, "$etc": true },
+                            "version": { "$capture": "read" },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "update-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "update-record",
+                        "arguments": {
+                            "resource": "products",
+                            "key": "bamboo-cutting-board",
+                            "version": "{read}",
+                            "values": { "reorder_below": 50 }
+                        },
+                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "result": { "structuredContent": { "resource": "products", "key": "bamboo-cutting-board", "$etc": true }, "$etc": true }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "update-record"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "update-record",
+                        "arguments": {
+                            "resource": "products",
+                            "key": "bamboo-cutting-board",
+                            "version": "{read}",
+                            "values": { "reorder_below": 60 }
+                        },
+                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "result": { "isError": true, "structuredContent": { "error": "stale", "$etc": true }, "$etc": true }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/products/bamboo-cutting-board/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "reorder_below": 50, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

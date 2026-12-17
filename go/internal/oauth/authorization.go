@@ -62,10 +62,11 @@ func (p Parameters) RedirectURI(client *Client) (string, error) {
 }
 
 // Authorization checks the request for client (RFC 6749, section 4.1.1, with
-// OAuth 2.1's PKCE and RFC 8707's resource). The client is told of its error
-// at redirectURI.
-func (p Parameters) Authorization(client *Client, redirectURI, resource string) (*Authorization, *Error) {
-	challenge := p["code_challenge"]
+// OAuth 2.1's PKCE and RFC 8707's resource), whose resource must be one of
+// resources, with or without a slash at its end. The client is told of its
+// error at redirectURI.
+func (p Parameters) Authorization(client *Client, redirectURI string, resources []string) (*Authorization, *Error) {
+	challenge, resource := p["code_challenge"], strings.TrimRight(p["resource"], "/")
 	switch {
 	case p["response_type"] != "code":
 		return nil, &Error{"unsupported_response_type", "the server issues authorization codes alone"}
@@ -77,8 +78,8 @@ func (p Parameters) Authorization(client *Client, redirectURI, resource string) 
 		return nil, InvalidRequest("the `code_challenge` is malformed")
 	case p["resource"] == "":
 		return nil, InvalidTarget("the request has no `resource`")
-	case !IsResource(p["resource"], resource):
-		return nil, InvalidTarget("the `resource` isn't this panel's MCP server")
+	case !slices.Contains(resources, resource):
+		return nil, InvalidTarget("the `resource` is neither this panel's MCP server nor its API at a URL that you reach")
 	}
 	grant := ai.NewGrant(ai.ScopeRead)
 	if scope := p["scope"]; scope != "" {
@@ -93,12 +94,6 @@ func (p Parameters) Authorization(client *Client, redirectURI, resource string) 
 		Client: client.ID, ClientID: client.ClientID, RedirectURI: redirectURI, CodeChallenge: challenge,
 		Grant: grant, Resource: resource, State: p["state"],
 	}, nil
-}
-
-// IsResource reports whether asked names resource, with or without a slash
-// at its end.
-func IsResource(asked, resource string) bool {
-	return strings.TrimRight(asked, "/") == resource
 }
 
 // Answer returns the URL that sends the user back to the client with the

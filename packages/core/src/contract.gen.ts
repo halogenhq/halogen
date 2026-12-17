@@ -4780,10 +4780,11 @@ export type ResourcesRelatedProps = SharedProps & {
     [k: string]: unknown;
 };
 /**
- * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
- * client act as them: it names the client and where it sends the user back, lists the scopes it
- * asks for, which the user may untick, and the resources and the tenants that the user may narrow
- * them to, before Allow or Deny.
+ * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets a client
+ * act as them at one of the panel's servers, its MCP server or its HTTP API: it names the client,
+ * the server and where the client sends the user back, lists the scopes it asks for, which the
+ * user may untick, and the resources and the tenants that the user may narrow them to, before
+ * Allow or Deny.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "OauthAuthorizeProps".
@@ -4794,8 +4795,8 @@ export type OauthAuthorizeProps = SharedProps & {
      */
     client: OauthClientInfo;
     /**
-     * Whether the user let the client in before, so that the page asks only for what the client
-     * adds: a step-up.
+     * Whether the user let the client in before, at this server or another, so that the page asks
+     * only for what the client adds: a step-up.
      */
     isStepUp: boolean;
     /**
@@ -4813,6 +4814,7 @@ export type OauthAuthorizeProps = SharedProps & {
     resources: ConsentResource[];
     /**
      * The scopes that the client asks for, in their order from the least to the most privileged.
+     * One that the client holds at any of the panel's servers shows as granted.
      */
     scopes: ConsentScope[];
     /**
@@ -4820,6 +4822,10 @@ export type OauthAuthorizeProps = SharedProps & {
      * none for every resource.
      */
     selectedResources: string[];
+    /**
+     * The server that the client asks to act at.
+     */
+    server: OauthServer;
     /**
      * The keys of the tenants that the user limited the client to before, which the page starts
      * with, or none for a client that works wherever the user does.
@@ -5136,7 +5142,8 @@ export interface AiAccessState {
 }
 /**
  * An AI client that the user connected through OAuth, or that their organization's identity
- * provider granted access.
+ * provider granted access, with what it may do at each of the panel's servers. Revoke takes it
+ * from all of them.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "AiClientItem".
@@ -5147,10 +5154,6 @@ export interface AiClientItem {
      */
     connectedAt: string;
     /**
-     * What the client may do.
-     */
-    grant: AiGrantSummary;
-    /**
      * The host that the client's metadata names, such as `claude.ai`.
      */
     host?: string;
@@ -5158,11 +5161,6 @@ export interface AiClientItem {
      * The client's ID, which Revoke names.
      */
     id: string;
-    /**
-     * The identity provider that granted the access, for a connection that the organization
-     * manages, or none for the user's own consent.
-     */
-    issuer?: string;
     /**
      * When it last called the panel.
      */
@@ -5175,6 +5173,33 @@ export interface AiClientItem {
      * The client's name, from its metadata.
      */
     name: string;
+    /**
+     * What the client may do at each server that it was let in, the MCP server before the API.
+     *
+     * @minItems 1
+     */
+    servers: [AiClientServer, ...AiClientServer[]];
+}
+/**
+ * What an AI client may do at one of the panel's servers: its MCP server or its HTTP API.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiClientServer".
+ */
+export interface AiClientServer {
+    /**
+     * What the client may do there.
+     */
+    grant: AiGrantSummary;
+    /**
+     * The identity provider that granted the access, for a connection that the organization
+     * manages, or none for the user's own consent.
+     */
+    issuer?: string;
+    /**
+     * The server's name, such as `MCP server` or `HTTP API`.
+     */
+    label: string;
 }
 /**
  * What New token offers the user: the scopes and resources that they reach, and the lifetimes that
@@ -5863,6 +5888,22 @@ export interface OauthClientInfo {
      * The client's name, such as `Claude`.
      */
     name: string;
+}
+/**
+ * A server of the panel that a client asks to act at.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "OauthServer".
+ */
+export interface OauthServer {
+    /**
+     * Its name, such as `HTTP API` or `MCP server of The Forge`.
+     */
+    label: string;
+    /**
+     * Its URL, which the token is bound to (RFC 8707).
+     */
+    url: string;
 }
 /**
  * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.

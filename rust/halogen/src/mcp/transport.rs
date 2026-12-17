@@ -11,10 +11,12 @@ use crate::ai::{AiCaller, Credential};
 use crate::events::Origin;
 use crate::panel::AnyPanel;
 
+// `resource` is the URL that the request called, whose metadata a step-up names.
 pub(crate) async fn serve<U: PanelUser>(
     panel: Arc<AnyPanel<U>>,
     caller: AiCaller<U>,
     request: Request,
+    resource: String,
 ) -> laravel::Result<Response> {
     let origin = origin(&panel, &caller).await?;
     origin.enter();
@@ -37,7 +39,7 @@ pub(crate) async fn serve<U: PanelUser>(
     };
     let response = service.handle(request.into_http()).await.into_response();
     Ok(match server.step_up() {
-        Some(scope) => insufficient_scope(&panel, &scope),
+        Some(scope) => insufficient_scope(&resource, &scope),
         None => response,
     })
 }

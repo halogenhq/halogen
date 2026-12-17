@@ -90,7 +90,7 @@ type AssertionRequest struct {
 	ClientID string
 	// Issuer is the panel's authorization server, the assertion's audience.
 	Issuer string
-	// Resource is the panel's MCP server.
+	// Resource is the panel's MCP server at the panel's own URL.
 	Resource string
 }
 

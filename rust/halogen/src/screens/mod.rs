@@ -2,13 +2,13 @@
 //! panel's resources fills for each viewer, which a user may save, share and pin.
 //! [`Panel::screens`](crate::Panel::screens) keeps the saved ones.
 
+mod bounds;
 mod resolve;
 pub(crate) mod show;
 mod store;
 mod view;
 
 pub(crate) use self::resolve::{Faults, Figure, Resolved, resolve, resolve_part};
-pub use self::resolve::{MAX_FIGURES, MAX_PARTS};
 pub use self::store::{NewScreen, ScreenChanges, ScreenStore, StoredScreen};
 pub(crate) use self::store::{Screens, of};
 pub(crate) use self::view::{UNAVAILABLE, view};

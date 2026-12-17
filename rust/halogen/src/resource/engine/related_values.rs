@@ -58,6 +58,11 @@ pub(crate) trait RelatedValue: Send + Sync {
     /// changed.
     fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>>;
 
+    /// What the value can't work with, which the boot reports. None by default.
+    fn problems(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Whether the save writes the value before the record's own row, as `write_before` does.
     fn precedes(&self) -> bool {
         false

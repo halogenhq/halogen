@@ -228,7 +228,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .expect("the profile shows the AI access");
     let claude = access.clients.first().expect("the profile lists Claude");
     assert_eq!(claude.name, "Claude");
-    assert_eq!(claude.issuer.as_deref(), Some(ISSUER));
+    assert_eq!(claude.servers[0].issuer.as_deref(), Some(ISSUER));
     app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
         .acting_as_past_challenge(&minh)
         .from("http://localhost/admin/forge/profile")

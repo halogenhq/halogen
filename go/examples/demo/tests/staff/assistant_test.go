@@ -165,6 +165,43 @@ func TestASharedSelectionReachesTheModelOnlyAsTheUserReadsIt(t *testing.T) {
 	provider.AssertNotPrompted(theirs.Title)
 }
 
+func TestASharedFormsFeeNeverReachesTheProvider(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("A draft about Zig."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).
+		ShareForm("posts", "", map[string]any{"title": "A draft about Zig", "fee": 777_777}).
+		Send("What is this draft?").
+		AssertToolCalled("get-shared-context")
+
+	provider.AssertSent(func(step assistant.StepRequest) bool { return halogentest.StepContains(step, "A draft about Zig") })
+	provider.AssertNotPrompted("777777")
+}
+
+func TestASharedFormOfAResourceClosedToAINeverReachesTheProvider(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallsReply(
+			halogentest.Call{Tool: "get-shared-context", Input: map[string]any{}},
+			halogentest.Call{Tool: "suggest-edits", Input: map[string]any{"suggestions": []any{map[string]any{"field": "email", "value": "loud.reader@example.org"}}}},
+		),
+		halogentest.TextReply("I can't read that form."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, admin).
+		ShareForm("subscribers", "", map[string]any{"email": "quiet.reader@example.org"}).
+		Send("Check this reader").
+		AssertToolError("suggest-edits", "").
+		AssertText("I can't read that form.")
+
+	provider.AssertNotPrompted("quiet.reader@example.org")
+}
+
 // The reads of a step run apart while its screen and its proposal are made, which must share nothing with them.
 func TestAStepsReadsScreenAndProposalAnswerEachInItsOrder(t *testing.T) {
 	client := tests.New(t)
@@ -197,5 +234,28 @@ func TestAStepsReadsScreenAndProposalAnswerEachInItsOrder(t *testing.T) {
 	}
 	if !slices.Equal(states, want) {
 		t.Errorf("the step's calls ended %q, not %q", states, want)
+	}
+}
+
+func TestAnApprovedUndoableActionOffersItsUndoInItsStep(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.Staff(t, client.Context(), models.RoleModerator)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.TextReply("Approved."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
+	asked := staff.Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	done := staff.Approve(asked).AssertToolCalled("run-action").AssertText("Approved.")
+
+	for _, part := range done.Message.Parts {
+		if part.Tool == nil || part.Tool.ToolName != "run-action" || part.Tool.Output == nil {
+			continue
+		}
+		toast := part.Tool.Output.Summary.Notification
+		if toast == nil || len(toast.Actions) != 1 || toast.Actions[0].Name != "undo" || toast.Actions[0].RunURL == nil {
+			t.Errorf("the approved approval offers no Undo: %+v", toast)
+		}
 	}
 }

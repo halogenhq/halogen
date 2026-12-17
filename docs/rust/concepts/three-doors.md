@@ -21,7 +21,7 @@ The pages serve people. The AI tools serve models, in two places: the assistant 
 |---|---|---|---|---|
 | Caller | A user in the browser | A model, for the user beside it | An AI client, for its user | A script, for its user |
 | Example path | `/admin/orders` | `/admin/assistant/conversations` | `POST /admin/mcp` | `/admin/api/orders` |
-| Credential | The browser's session | The browser's session | A personal access token or an OAuth token | A personal access token |
+| Credential | The browser's session | The browser's session | A personal access token or an OAuth token | A personal access token or an OAuth token |
 | Declaration | Registered pages | `fn ai` | `fn ai` | `fn api` |
 | Open by default | The registered pages | Reads | Reads | Nothing |
 | Answer | Pages, field errors and toasts | A conversation, with proposals | Structured tool results and errors | JSON, entity tags and problem details |

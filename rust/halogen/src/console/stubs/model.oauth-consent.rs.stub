@@ -4,12 +4,14 @@ use laravel::model::model;
 use laravel::str::{{ ids }};
 use laravel::time::Timestamp;
 
-/// What a user, or their organization's identity provider, lets an OAuth client do as them.
+/// What a user, or their organization's identity provider, lets an OAuth client do as them at one of the panel's
+/// servers.
 #[model(table = "halogen_oauth_consents")]
 pub struct OauthConsent {
     pub id: Ulid,
     pub user_id: {{ user_key }},
     pub oauth_client_id: Ulid,
+    pub resource: String,
     pub scopes: Json<Grant>,
     pub issuer: Option<String>,
     pub created_at: Timestamp,

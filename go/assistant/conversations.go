@@ -177,17 +177,24 @@ func (c *Conversations) Messages(ctx context.Context, id string) ([]StoredMessag
 	}
 	messages := make([]StoredMessage, len(rows))
 	for i, row := range rows {
-		status := row.Status
-		if status == "running" && date.Now(ctx).Sub(row.UpdatedAt) > heartbeat {
-			status = "interrupted"
-		}
-		messages[i] = StoredMessage{
-			ID: row.ID, Position: row.Position, Role: row.Role, Status: status, Parts: row.Parts.Value, Steps: row.Steps.Value,
-			InputTokens: row.InputTokens, OutputTokens: row.OutputTokens, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		}
+		messages[i] = row.stored(ctx)
 	}
 
 	return messages, nil
+}
+
+// stored is the message that row keeps, whose run reads as interrupted once
+// nothing wrote it for long.
+func (row messageRow) stored(ctx context.Context) StoredMessage {
+	status := row.Status
+	if status == "running" && date.Now(ctx).Sub(row.UpdatedAt) > heartbeat {
+		status = "interrupted"
+	}
+
+	return StoredMessage{
+		ID: row.ID, Position: row.Position, Role: row.Role, Status: status, Parts: row.Parts.Value, Steps: row.Steps.Value,
+		InputTokens: row.InputTokens, OutputTokens: row.OutputTokens, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
 }
 
 // Rename sets the title of user's conversation id in place, and reports
@@ -220,12 +227,19 @@ func (c *Conversations) Delete(ctx context.Context, user, place, id string) (boo
 	return deleted > 0, err
 }
 
-// Prune deletes the conversations whose last message is older than before,
-// with their messages, and returns how many.
-func (c *Conversations) Prune(ctx context.Context, before time.Time) (int64, error) {
+// Prune deletes the conversations of the panel at path whose last message is
+// older than before, with their messages, and returns how many. With
+// tenants, the conversations of each of the panel's tenants go too.
+func (c *Conversations) Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error) {
 	var pruned int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		old := db.Table(c.conversations).Where("last_message_at", "<", before)
+		old := db.Table(c.conversations).Where("last_message_at", "<", before).WhereGroup(func(q *db.Query) *db.Query {
+			q = q.WhereEq("panel", path)
+			if tenants {
+				q = q.OrWhere("panel", "like", path+"/%")
+			}
+			return q
+		})
 		ids, err := old.Pluck[string](ctx, "id")
 		if err != nil || len(ids) == 0 {
 			return err
@@ -282,8 +296,10 @@ func (c *Conversations) Open(ctx context.Context, user, place, title string, par
 
 // Continue adds the user's message of parts and the answer that runs to the
 // conversation id, and reports false when a run of it goes on. A run whose
-// row nothing wrote for long gives way, and reads as interrupted.
-func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value) (Opened, bool, error) {
+// row nothing wrote for long gives way, and reads as interrupted. An answer
+// whose proposals wait completes with what decline writes of it, in the same
+// transaction, so that no proposal stays to approve.
+func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value, decline func(StoredMessage) (Written, error)) (Opened, bool, error) {
 	opened := Opened{ConversationID: id, MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
 	admitted, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", id).WhereNull("running_message_id").
@@ -293,6 +309,21 @@ func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.
 		}
 		if taken == 0 {
 			if taken, err = c.takeOver(ctx, id, opened); err != nil || taken == 0 {
+				return false, err
+			}
+		}
+		waiting, err := db.Table(c.messages).WhereEq("conversation_id", id).WhereEq("status", "awaitingApproval").Get[messageRow](ctx)
+		if err != nil {
+			return false, err
+		}
+		for _, row := range waiting {
+			written, err := decline(row.stored(ctx))
+			if err != nil {
+				return false, err
+			}
+			values := written.values(ctx)
+			values["status"] = "completed"
+			if _, err := db.Table(c.messages).WhereEq("id", row.ID).WhereEq("status", "awaitingApproval").Update(ctx, values); err != nil {
 				return false, err
 			}
 		}
@@ -347,17 +378,12 @@ func (c *Conversations) insertMessages(ctx context.Context, opened Opened, posit
 // Message returns the message id of the conversation conversation, which the
 // caller found as its owner's.
 func (c *Conversations) Message(ctx context.Context, conversation, id string) (StoredMessage, bool, error) {
-	messages, err := c.Messages(ctx, conversation)
-	if err != nil {
+	rows, err := db.Table(c.messages).WhereEq("conversation_id", conversation).WhereEq("id", id).Limit(1).Get[messageRow](ctx)
+	if err != nil || len(rows) == 0 {
 		return StoredMessage{}, false, err
 	}
-	for _, message := range messages {
-		if message.ID == id {
-			return message, true, nil
-		}
-	}
 
-	return StoredMessage{}, false, nil
+	return rows[0].stored(ctx), true, nil
 }
 
 // Written is what a run keeps of its answer.

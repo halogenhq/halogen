@@ -32,15 +32,18 @@ type ConversationStore interface {
 	// Delete removes the user's conversation id in the place with its
 	// messages, and reports whether they had it.
 	Delete(ctx context.Context, user, place, id string) (bool, error)
-	// Prune deletes the conversations whose last message is older than
-	// before, with their messages, and returns how many.
-	Prune(ctx context.Context, before time.Time) (int64, error)
+	// Prune deletes the conversations of the panel at path whose last
+	// message is older than before, with their messages, and returns how
+	// many. With tenants, each tenant's place of the panel goes too.
+	Prune(ctx context.Context, path string, tenants bool, before time.Time) (int64, error)
 	// Open starts the user's conversation in the place, titled title, with
 	// the user's message of parts and the answer that runs.
 	Open(ctx context.Context, user, place, title string, parts jsontext.Value) (assistant.Opened, error)
 	// Continue adds the user's message of parts and the answer that runs to
-	// the conversation id, and reports false when a run of it goes on.
-	Continue(ctx context.Context, id string, parts jsontext.Value) (assistant.Opened, bool, error)
+	// the conversation id, and reports false when a run of it goes on. An
+	// answer whose proposals wait completes, with what decline writes of it,
+	// in the same transaction.
+	Continue(ctx context.Context, id string, parts jsontext.Value, decline func(assistant.StoredMessage) (assistant.Written, error)) (assistant.Opened, bool, error)
 	// Message returns the message id of a conversation that Find found.
 	Message(ctx context.Context, conversation, id string) (assistant.StoredMessage, bool, error)
 	// Write keeps what the answer id has written while it runs, and reports

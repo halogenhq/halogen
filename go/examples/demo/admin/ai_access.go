@@ -10,6 +10,7 @@ import "halogenhq.dev/halogen/ai"
 var AccessTokens = ai.NewAccessTokens("halogen_access_tokens")
 
 // OAuth keeps the clients that the staff connected to the newsroom's MCP
-// server, such as Claude and ChatGPT, with what they allowed each on the
-// consent page. A client that predates metadata documents registers itself.
+// server and its API, such as Claude and ChatGPT, with what they allowed each
+// on the consent page for each of the two. A client that predates metadata
+// documents registers itself.
 var OAuth = ai.NewOAuthServer("halogen_oauth").DynamicClientRegistration()

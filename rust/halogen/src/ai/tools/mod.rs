@@ -25,6 +25,7 @@ use serde_json::{Map, Value, json};
 use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
 use crate::activity_log::timeline::Narrowing;
 use crate::events::FieldChange;
+use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
 use crate::schema::{ActivityChange, ProposalRecord};
@@ -309,15 +310,41 @@ impl<U: PanelUser> Toolbox<'_, U> {
         arguments: Map<String, Value>,
         approval: &dyn Approval,
     ) -> Result<Reply, Refusal> {
+        // Each tool's future is on the heap, since an unoptimized build keeps room in this poll for every one, and an
+        // assistant's run polls it deep in its own.
         Ok(match tool {
-            Tool::DescribeResources => describe::call(self, read(arguments)?).await?.into(),
-            Tool::ListRecords => list::call(self, read(arguments)?).await?.into(),
-            Tool::GetRecord => get::call(self, read(arguments)?).await?.into(),
-            Tool::SearchRecords => search::call(self, read(arguments)?).await?.into(),
-            Tool::CreateRecord => create::call(self, read(arguments)?, approval).await?,
-            Tool::UpdateRecord => update::call(self, read(arguments)?, approval).await?,
-            Tool::DeleteRecord => delete::call(self, read(arguments)?, approval).await?,
-            Tool::RunAction => run_action::call(self, read(arguments)?, approval).await?,
+            Tool::DescribeResources => {
+                let arguments = read(arguments)?;
+                pinned(|| describe::call(self, arguments)).await?.into()
+            }
+            Tool::ListRecords => {
+                let arguments = read(arguments)?;
+                pinned(|| list::call(self, arguments)).await?.into()
+            }
+            Tool::GetRecord => {
+                let arguments = read(arguments)?;
+                pinned(|| get::call(self, arguments)).await?.into()
+            }
+            Tool::SearchRecords => {
+                let arguments = read(arguments)?;
+                pinned(|| search::call(self, arguments)).await?.into()
+            }
+            Tool::CreateRecord => {
+                let arguments = read(arguments)?;
+                pinned(|| create::call(self, arguments, approval)).await?
+            }
+            Tool::UpdateRecord => {
+                let arguments = read(arguments)?;
+                pinned(|| update::call(self, arguments, approval)).await?
+            }
+            Tool::DeleteRecord => {
+                let arguments = read(arguments)?;
+                pinned(|| delete::call(self, arguments, approval)).await?
+            }
+            Tool::RunAction => {
+                let arguments = read(arguments)?;
+                pinned(|| run_action::call(self, arguments, approval)).await?
+            }
         })
     }
 

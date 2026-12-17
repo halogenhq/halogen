@@ -1,10 +1,13 @@
 package form
 
 import (
+	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,8 +19,11 @@ import (
 type CustomField struct {
 	field[*CustomField]
 
-	component string
-	hostProps any
+	component       string
+	hostProps       any
+	related         bind.RelatedValue
+	search          RelatedSearcher
+	relatedProblems func() []string
 }
 
 // NewCustomField returns a field of the column of field, a pointer to a
@@ -53,6 +59,15 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
+	if c.relatedProblems != nil {
+		var problems []error
+		for _, problem := range c.relatedProblems() {
+			problems = append(problems, fmt.Errorf("the %s field: %s", resolved.field.Column, problem))
+		}
+		if err := errors.Join(problems...); err != nil {
+			return schema.Component{}, nil, err
+		}
+	}
 	props := c.hostProps
 	if props == nil {
 		props = map[string]any{}
@@ -62,6 +77,15 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 		return schema.Component{}, nil, fmt.Errorf("the %s field's props: %w", resolved.field.Column, err)
 	}
 	input := resolved.input
+	input.RelatedValue = c.related
+	if c.search != nil {
+		input.Options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+			return c.search.Search(ctx, query.Search)
+		}
+		input.OptionLabels = func(ctx context.Context, _ rows.Rows, values []string) ([]schema.SelectOption, error) {
+			return c.search.Labels(ctx, values)
+		}
+	}
 	if wire, dehydrate := unwrapped(resolved.field.Type); wire != nil {
 		input.Wire, input.Dehydrate = wire, dehydrate
 	}

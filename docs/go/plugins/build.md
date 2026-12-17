@@ -1,6 +1,6 @@
 ---
 title: Build a plugin
-description: Build stock alerts for Shop with a sidebar notice that each panel places, an authorized CSV download, deployment settings and a conformance test.
+description: Build stock alerts for Shop with a sidebar notice that each panel places, an authorized CSV download, each product's reorder point and tests.
 type: how-to
 related:
   - plugins/reference
@@ -13,7 +13,7 @@ prerequisites:
 filament: Plugins
 ---
 
-Stock alerts is one plugin with two parts. Admins read in the sidebar how many products run low on stock, and they download that list to reorder from. Each panel decides in code where the notice shows, and the deployment decides the threshold. The plugin builds on the [extension points](../extending/index.md) and on Shop's product policy.
+Stock alerts is one plugin with three parts. Admins read in the sidebar how many products run low on stock, and they download that list to reorder from. Each product can have a reorder point, which the plugin keeps in a table of its own. Each panel decides in code where the notice shows, and the deployment decides the threshold. The plugin builds on the [extension points](../extending/index.md) and on Shop's product policy.
 
 ## Generate the plugin
 
@@ -45,6 +45,8 @@ Replace the generated declaration with the store's feature:
 On each visit, the hook's `PropsFunc` computes the count and the download's URL for the users whom `policies.CreateProduct` lets create products. The function also receives the [`halogen.HookPage`](../extending/render-hooks.md#read-the-pages-record), which names the page's resource and record. The notice counts the whole catalog on every page, so it ignores the page.
 
 The route sits in `AuthenticatedRoutes`, behind the panel's login and access rule. It checks the same ability with `auth.Authorize` before it answers with the CSV: hiding the notice protects no endpoint. The route's name, `stock-alerts.low-stock`, joins the panel's prefix, so `urls.Route` knows it as `halogen.admin.stock-alerts.low-stock`. The query reads Shop's whole catalog under its catalog policy. A plugin for a catalog with tenants scopes it to the tenant.
+
+The notice and the download share `lowOnStock`, the query of the active products that run low. A product runs low below its own reorder point, or below the deployment's threshold when it has none, as [Count the products below their point](#count-the-products-below-their-point) shows. The asset module lists `StockAlertsReorderPoint` beside the notice, the component of the reorder point's field.
 
 ## Let each panel place the notice
 
@@ -131,6 +133,50 @@ To draw a renderer's own controls, use [custom components](../../shared/custom-c
 
 List `plugins.New()` on the panel with `Plugins`, or the value with its setters. Shop's `Install` reads `STOCK_ALERTS_THRESHOLD`, 10 units by default, and keeps it with the registrar's `Services`. A plugin in a module of its own adds its migrations and listeners from the same `Install`, as the [reference](reference.md#installation) shows. An application then installs it with `go get` and one line on the panel. [Install and configure a plugin](install.md) covers the application's side.
 
+## Keep a product's reorder point
+
+A product that sells fast needs reordering above ten units, and a slow one below it. Give each product a reorder point of its own, and keep it in a table of the plugin's, so that Shop's `products` table needs no column for it. A field on the product form edits the point as a [related value](../extending/custom-components.md#keep-a-related-value-in-your-own-tables), and the notice and the CSV read it.
+
+### Create the plugin's table
+
+::include[../../../go/examples/shop/database/migrations/stock_alert_reorder_points.go#plugins/build/reorder-points-table]{meta='title="database/migrations/stock_alert_reorder_points.go"'}
+
+A product has at most one row, keyed by its ID, and deleting the product deletes its row. Shop lists the migration with its own in `database/migrations/migrations.go`. A plugin in a module of its own adds it from `Install` with `Migrations`.
+
+### Load and save the point
+
+::include[../../../go/examples/shop/admin/plugins/reorder_points.go#plugins/build/reorder-points]{meta='title="admin/plugins/reorder_points.go"'}
+
+`ReorderPoints` implements `form.RelatedValue[models.Product, *int]`, where nil leaves the product to the deployment's threshold. `Load` reads the points of a page's products with one query and returns them in the products' order. `Save` writes the point, or deletes the row for nil. It returns a `form.Change` for the activity log, or nil when the point stays the same.
+
+The product carries the point in a field that no column holds. Shop's `models.Product` declares ``ReorderBelow *int `json:"reorder_below" db:"-"` ``: `db:"-"` keeps it out of the table's columns, and its json name is the point's key in the form's state, the input and the record's attributes. The form's field and the View page's entry both take `&p.ReorderBelow`.
+
+The component is a custom element of the plugin's module. Register `StockAlertsReorderPoint` in `stock-alerts.js` beside the notice, and list it with the asset module's `Components`, as `Register` does. The element draws a number input of whole units and writes `null` when it's empty. The panel draws the field's label, helper text and error around it.
+
+### Count the products below their point
+
+::include[../../../go/examples/shop/admin/plugins/stock_alerts.go#plugins/build/reorder-low-on-stock]{meta='title="admin/plugins/stock_alerts.go"'}
+
+A product runs low below its own point, or below the threshold when it has none. The notice's count and the CSV both come from this query, and the notice's `threshold` prop stays the deployment's.
+
+### Add the field to the product form
+
+::include[../../../go/examples/shop/admin/products.go#plugins/build/reorder-point-field]{meta='title="admin/products.go"'}
+
+`form.NewRelatedCustomField[models.Product]` takes the probe's `ReorderBelow` field, the component's name and the related value. The setters decide as they do on a column's field. `Rules(rule.Min(1))` refuses a point below one unit, `VisibleFor(policies.CreateProduct)` shows the field to admins, and `DisabledWhen` locks it on an archived product.
+
+The list and the View page show the point too. `table.NewRelatedTextColumn[models.Product, *int]("reorder_below", plugins.ReorderPoints{})` fills a page's cells with one `Load` once the rows show, since the column is [lazy](../tables/relationship-columns.md#lazy). `entries.NewRelatedTextEntry(&p.ReorderBelow)` shows the point that the View page loads through the field. Shop gives both `VisibleFor(policies.CreateProduct)`, since the column loads the points itself, apart from the field.
+
+### What the server does with the point
+
+The field's rules, its visibility, `EditableFor`, `HiddenOn` and its conditions decide what reaches `Save`, as they do for a column's field. A save leaves an archived product's point as it was.
+
+- A user who doesn't see the field reads no point on any page, through the [HTTP API](../integrations/http-api.md) or through the [MCP server](../integrations/mcp-server.md).
+- `Save` runs after the product's row, inside the save's transaction. That holds on create and edit, in a relation manager's modals and through the HTTP API and MCP. An error rolls the whole save back, and a `*web.InputError` shows as the field's errors.
+- The Edit page's [version](../resources/stale-saves.md) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
+- The [activity log](../resources/activity-log.md) records the `form.Change` that `Save` returns.
+- The boot refuses an [import](../resources/imports.md) column of the field and a field that a column of `Product` holds, and returns what a `Problems` method reports.
+
 ## Test the plugin
 
 The conformance check, the download test and the notice test each check something different:
@@ -142,6 +188,8 @@ The conformance check, the download test and the notice test each check somethin
 - **The notice test** checks the computed props.
 
 Conformance runs neither `Install` nor `Boot`: the application's start does. [Test server extensions and stores](../testing/extensions.md) covers the other checks of a plugin.
+
+Both Shops answer [`related-value.json`](https://github.com/halogenhq/halogen/blob/main/conformance/http/samples/related-value.json) for the reorder point. An admin creates a product with a point, is refused a point of zero, and edits it. A save from an overtaken version merges, and an archived product keeps its point. Staff read no point on the View page. An MCP client reads the point with the product's version and saves another, and its second save from that version is stale.
 
 ## Build React components into the plugin
 
@@ -157,5 +205,6 @@ The notice can then ship as a React component and as a custom element under one 
 
 - How-to: [Package and publish a plugin](publish.md)
 - Reference: [Plugin registration and lifecycle](reference.md)
+- How-to: [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables)
 - Reference: [Register and serve asset modules](../extending/asset-modules.md)
 - Testing: [Test server extensions and stores](../testing/extensions.md)

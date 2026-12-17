@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::enterprise::{ID_JAG_PROFILE, JWT_BEARER};
-use crate::ai::{Mcp, Scope};
+use crate::ai::Scope;
 
 fn scopes() -> Vec<&'static str> {
     Scope::ALL.into_iter().map(Scope::as_str).collect()
@@ -19,7 +19,7 @@ pub(crate) fn protected_resource_metadata(resource: &str, issuer: Option<&str>, 
     })
 }
 
-pub(crate) fn authorization_server_metadata(issuer: &str, mcp: &Mcp, enterprise: bool) -> Value {
+pub(crate) fn authorization_server_metadata(issuer: &str, has_registration: bool, enterprise: bool) -> Value {
     let mut grant_types = vec!["authorization_code", "refresh_token"];
     if enterprise {
         grant_types.push(JWT_BEARER);
@@ -39,7 +39,7 @@ pub(crate) fn authorization_server_metadata(issuer: &str, mcp: &Mcp, enterprise:
         "client_id_metadata_document_supported": true,
         "authorization_response_iss_parameter_supported": true,
     });
-    if mcp.has_dynamic_client_registration {
+    if has_registration {
         metadata["registration_endpoint"] = json!(format!("{issuer}/oauth/register"));
     }
     if enterprise {
@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn the_server_s_metadata_names_its_endpoints_under_the_issuer() {
-        let metadata = authorization_server_metadata(ISSUER, &Mcp::new().oauth(), false);
+        let metadata = authorization_server_metadata(ISSUER, false, false);
         assert_eq!(metadata["issuer"], ISSUER);
         assert_eq!(metadata["token_endpoint"], "https://forge.test/admin/oauth/token");
         assert_eq!(metadata["code_challenge_methods_supported"], json!(["S256"]));
@@ -85,8 +85,7 @@ mod tests {
 
     #[test]
     fn registration_and_the_identity_provider_s_grant_are_listed_when_on() {
-        let mcp = Mcp::new().oauth().dynamic_client_registration();
-        let metadata = authorization_server_metadata(ISSUER, &mcp, true);
+        let metadata = authorization_server_metadata(ISSUER, true, true);
         assert_eq!(
             metadata["registration_endpoint"],
             "https://forge.test/admin/oauth/register"

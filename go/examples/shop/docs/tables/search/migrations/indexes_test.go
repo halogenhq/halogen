@@ -25,7 +25,7 @@ func TestTheIndexedSearchesFindTheirRecords(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-				panel := halogen.NewPanel("admin", policies.ViewPanel).
+				panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
 					Renderer(react.New()).
 					DatabaseNotifications(admin.Notifications).
 					Resources(products, admin.Customers().Table(search.EmailsTable), admin.Orders(), admin.OrderItems(), admin.Categories(), admin.Tags())

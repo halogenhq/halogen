@@ -32,7 +32,12 @@ pub(crate) struct OptionsQuery {
     pub(crate) record: Option<String>,
     // One parent's value, or a list of several parents', in order.
     pub(crate) parent: Value,
+    // The values that a field holds outside the page that it searched, whose labels it asks for.
+    pub(crate) values: Vec<String>,
 }
+
+// The most values whose labels one request asks for.
+const VALUES_LIMIT: usize = 50;
 
 impl OptionsQuery {
     pub(crate) fn of(request: &Request) -> Self {
@@ -41,6 +46,9 @@ impl OptionsQuery {
             let value = value.trim();
             match &*key {
                 "parent[]" => parents.push(Value::from(value)),
+                "values[]" if !value.is_empty() && query.values.len() < VALUES_LIMIT => {
+                    query.values.push(value.to_owned())
+                }
                 _ if value.is_empty() => {}
                 "search" => query.search = Some(value.to_owned()),
                 // A page that isn't a number is the first.

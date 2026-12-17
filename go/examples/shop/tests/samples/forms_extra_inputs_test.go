@@ -23,7 +23,7 @@ import (
 
 func TestAnExtraInputReachesTheHooksAndNoColumn(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(extra.Orders(), extra.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))

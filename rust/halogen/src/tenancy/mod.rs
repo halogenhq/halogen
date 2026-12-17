@@ -579,6 +579,7 @@ impl<U> Tenancy<U> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Membership {
     pub(crate) id: String,
     pub(crate) key: String,
