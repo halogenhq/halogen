@@ -29,6 +29,7 @@ import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
+import { SuggestionsBanner, useFormOffer } from '@/components/form/suggestions';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
@@ -155,6 +156,7 @@ function DraftedForm({
     const conflicts = useFormSelector(store, (form) => form.conflicts);
     const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
     useUnsavedChanges(isDirty);
+    useFormOffer(store, resource, record);
     const presence = useFieldFocus(panel.broadcasting, channel, fields);
     const change = useLiveRecord(store, resource.slug, presence);
     const [reviewing, setReviewing] = useState(false);
@@ -278,6 +280,7 @@ function DraftedForm({
                     conflicts={recordConflicts.length}
                     onReview={() => setReviewing(true)}
                 />
+                <SuggestionsBanner store={store} />
                 {offline && (
                     <Banner
                         tone="danger"

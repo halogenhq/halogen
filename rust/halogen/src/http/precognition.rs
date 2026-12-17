@@ -66,6 +66,11 @@ pub(crate) struct Precognition {
 }
 
 impl Precognition {
+    // A check of the fields `only` alone, as the request of a form's live validation asks.
+    pub(crate) fn of_fields(only: Vec<String>) -> Self {
+        Self { only: Some(only) }
+    }
+
     pub(crate) fn current() -> Option<Self> {
         laravel::context::Context::current()?;
         laravel::context::get_hidden(KEY)

@@ -548,12 +548,20 @@ export interface ScreenOutput {
     screen: ScreenView;
 }
 /**
- * The values that the assistant suggests for the form that the user shared.
+ * The values that the assistant suggests for the form that the user shared, which a form of the same record takes while it shows.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "EditSuggestions".
  */
 export interface EditSuggestions {
+    /**
+     * The record's route key. Absent for a form that creates one.
+     */
+    key?: RecordKey;
+    /**
+     * The form's resource's slug.
+     */
+    resource: string;
     /**
      * A value for each field.
      */
@@ -567,7 +575,7 @@ export interface EditSuggestions {
  */
 export interface EditSuggestion {
     /**
-     * The field's name.
+     * The field's name, or the path of an item's field, as `chapters.2.title`.
      */
     field: string;
     /**
@@ -13982,7 +13990,7 @@ export type ScreenChartType = 'line' | 'bar' | 'area' | 'pie';
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "ScreenInterval".
  */
-export type ScreenInterval = 'day' | 'week' | 'month' | 'quarter' | 'year';
+export type ScreenInterval = 'day' | 'week' | 'month' | 'year';
 /**
  * A part of a screen, told apart by its `type`.
  *
@@ -14063,12 +14071,16 @@ export interface SavedScreen {
     url: string;
 }
 /**
- * The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out.
+ * The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in `source` or a saved screen in `copy`, never both.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "SavedScreenWrite".
  */
 export interface SavedScreenWrite {
+    /**
+     * A saved screen that the viewer may open, whose queries a new one keeps, private to the viewer. Only `POST` takes it.
+     */
+    copy?: string;
     /**
      * Whether the sidebar lists it.
      */
@@ -14078,7 +14090,7 @@ export interface SavedScreenWrite {
      */
     shared?: boolean;
     /**
-     * The screen to keep. A new one needs it, and a change replaces its own with it.
+     * The call whose screen to keep. A change replaces its own with it.
      */
     source?: ScreenSource;
     /**

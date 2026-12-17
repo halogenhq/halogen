@@ -5,9 +5,14 @@ import type { ApprovalsWrite } from '@halogenhq/core';
 import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ProposalCard } from '@/components/assistant/proposal-card';
+import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
+
+// A screen's parts bring the table's, the chart's and the record's code, which only a screen loads.
+const ScreenOutput = lazyExport(() => import('@/components/screens/screen-output'), 'ScreenOutput');
 
 type Props = {
     message: ConversationMessage;
@@ -60,8 +65,20 @@ function Part({
                 <Answer text={part.text} />
             );
         case 'dynamic-tool':
-            return part.state === 'approval-requested' ? null : (
-                <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
+            if (part.state === 'approval-requested') return null;
+            return (
+                <>
+                    <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
+                    {part.output && 'screen' in part.output && conversation && (
+                        <Suspense>
+                            <ScreenOutput
+                                view={part.output.screen}
+                                conversation={conversation}
+                                toolCall={part.toolCallId}
+                            />
+                        </Suspense>
+                    )}
+                </>
             );
         default:
             return null;
@@ -122,11 +139,6 @@ function Step({
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
                 {part.errorText && <p>{part.errorText}</p>}
-                {output && 'screen' in output && output.screen.url && (
-                    <a className="text-primary-text link-underline" href={output.screen.url}>
-                        {t('assistant.screen.open')}
-                    </a>
-                )}
                 {output && 'suggestions' in output && (
                     <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
                 )}

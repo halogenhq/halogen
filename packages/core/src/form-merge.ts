@@ -1,7 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isRelatedRecord, type FormField } from './components';
 import { initialValue, isAnotherRecord, type FormValues } from './form-values';
-import { sameJson } from './json';
+import { isObject, sameJson } from './json';
 
 // A field that both this form and a save that overtook it changed: its value here, and theirs.
 export type FieldConflict = {
@@ -129,4 +129,20 @@ export function keepLater({
         if (name in latest && !sameJson(latest[name], mine[name])) kept[name] = latest[name];
     }
     return kept;
+}
+
+// The value at `path` in `values`: a field's, or an item's field's under its list and index, as `chapters.2.title`.
+export function valueAt(values: FormValues, path: string): unknown {
+    return path
+        .split('.')
+        .reduce<unknown>(
+            (at, step) => (Array.isArray(at) ? at[Number(step)] : isObject(at) ? at[step] : undefined),
+            values,
+        );
+}
+
+// The suggestions that Accept all writes, by path: those of the fields that the user left as they were when each came
+// (`over`). A field that the user edited since keeps the edit, as a save that overtook the form keeps it.
+export function takenSuggestions({ over, latest }: { over: Record<string, unknown>; latest: FormValues }): string[] {
+    return Object.keys(over).filter((path) => sameJson(valueAt(latest, path), over[path]));
 }

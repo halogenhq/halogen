@@ -7,6 +7,7 @@ export const chunks = {
     // Recharts brings its weight to it.
     chart: () => import('@/components/widgets/chart'),
     tableWidget: () => import('@/components/widgets/table'),
+    screenTable: () => import('@/components/screens/screen-table'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
     relationManager: () => import('@/components/relation-managers/relation-manager-table'),
@@ -37,6 +38,11 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
     'Halogen/Resources/Index': ({ resource, recordModal, headerWidgets, footerWidgets }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
+    },
+    'Halogen/Screens/Show': ({ view }) => {
+        const types = new Set(view.parts.map((part) => part.type));
+        if (types.has('chart')) void chunks.chart();
+        if (types.has('table')) void chunks.screenTable();
     },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
     'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets }) => {
