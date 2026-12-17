@@ -15,7 +15,7 @@ func (p *panel) callTitle(ctx context.Context, tool string, arguments jsontext.V
 	var asked struct {
 		Resource string `json:"resource"`
 		Action   string `json:"action"`
-		Search   string `json:"search"`
+		Query    string `json:"query"`
 	}
 	_ = json.Unmarshal(arguments, &asked)
 	key := "assistant.calls." + strings.ReplaceAll(tool, "-", "_")
@@ -23,7 +23,7 @@ func (p *panel) callTitle(ctx context.Context, tool string, arguments jsontext.V
 	case describeResources:
 		return p.trans(ctx, key, nil)
 	case searchRecords:
-		return p.trans(ctx, key, map[string]string{"query": asked.Search})
+		return p.trans(ctx, key, map[string]string{"query": asked.Query})
 	case runAction:
 		return p.trans(ctx, key, map[string]string{"action": p.calledAction(ctx, asked.Resource, asked.Action)})
 	case listRecords, getRecord, createRecord, updateRecord, deleteRecord:
@@ -64,7 +64,7 @@ func (p *panel) callSummary(ctx context.Context, tool string, arguments, answer 
 	var asked struct {
 		Resource string `json:"resource"`
 		Action   string `json:"action"`
-		Search   string `json:"search"`
+		Query    string `json:"query"`
 	}
 	_ = json.Unmarshal(arguments, &asked)
 	var answered struct {
@@ -86,7 +86,7 @@ func (p *panel) callSummary(ctx context.Context, tool string, arguments, answer 
 	case listRecords:
 		return replaced(p.transChoice(ctx, "assistant.did.listed", len(answered.Records)), map[string]string{"resource": p.pluralLabel(ctx, asked.Resource)})
 	case searchRecords:
-		return replaced(p.transChoice(ctx, "assistant.did.found", len(answered.Results)), map[string]string{"query": asked.Search})
+		return replaced(p.transChoice(ctx, "assistant.did.found", len(answered.Results)), map[string]string{"query": asked.Query})
 	case getRecord:
 		return p.trans(ctx, "assistant.did.got", title)
 	case createRecord:
