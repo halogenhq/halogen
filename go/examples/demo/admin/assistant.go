@@ -79,7 +79,7 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 					yield(nil, err)
 					return
 				}
-				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", taken, i), Name: call.Tool, Arguments: arguments})
+				calls = append(calls, assistant.ToolCall{ID: callID(request.Messages, i), Name: call.Tool, Arguments: arguments})
 			}
 		case asked >= 0:
 			text = ""
@@ -138,6 +138,26 @@ func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Valu
 	}
 
 	return asked, taken, outputs, failure
+}
+
+// callID names the i-th call of a step as Rust's script does: by the user's
+// messages so far, then by the calls made since the last one.
+func callID(messages []assistant.Message, i int) string {
+	asked, made := 0, 0
+	for _, message := range messages {
+		switch message.Role {
+		case assistant.RoleUser:
+			asked, made = asked+1, 0
+		case assistant.RoleAssistant:
+			for _, part := range message.Content {
+				if _, ok := part.(assistant.ToolCall); ok {
+					made++
+				}
+			}
+		}
+	}
+
+	return fmt.Sprintf("call-%d-%d", asked, made+i)
 }
 
 func (s *Scripted) otherwise() string {
