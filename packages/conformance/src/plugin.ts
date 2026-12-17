@@ -4,6 +4,7 @@ import {
     HALOGEN_CHANGE,
     HALOGEN_LAYOUT,
     layoutSlot,
+    type FieldOptions,
     type HalogenColumnElement,
     type HalogenEntryElement,
     type HalogenFieldElement,
@@ -33,8 +34,8 @@ type Base = {
 };
 
 // The suite hosts the field under a `<label>` of `label` for its `controlId`, with the helper text and the error that
-// `describedBy` names. `input` is typed into the control that the label names, and the element must then dispatch
-// `halogen-change` with `detail`.
+// `describedBy` names, and with `options` that find none unless `props` gives its own. `input` is typed into the
+// control that the label names, and the element must then dispatch `halogen-change` with `detail`.
 export type FieldCase = Base & {
     kind: 'field';
     label: string;
@@ -82,6 +83,7 @@ type Hosted = { element: HTMLElement; changes: unknown[]; layouts: unknown[] };
 
 const CONTROL_ID = 'plugin-field';
 const LABEL_ID = 'plugin-filter-label';
+const NO_OPTIONS: FieldOptions = { search: () => Promise.resolve([]), labels: () => Promise.resolve([]) };
 
 // Hosts the element as the element contract says a renderer does, with its props set before it connects.
 async function host(testCase: PluginElementCase, container: HTMLElement, hosted: Partial<Hosted>) {
@@ -99,6 +101,7 @@ async function host(testCase: PluginElementCase, container: HTMLElement, hosted:
         const described = [];
         container.append(label);
         props.controlId = CONTROL_ID;
+        props.options ??= NO_OPTIONS;
         if (testCase.helperText) described.push(descriptionId(CONTROL_ID));
         if (testCase.props.error) described.push(errorId(CONTROL_ID));
         props.describedBy = described.join(' ') || undefined;

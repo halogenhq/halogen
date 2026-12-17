@@ -1,4 +1,10 @@
-import { layoutSlot, type RenderHook, type RenderHookComponent, type Resource } from '@halogenhq/core';
+import {
+    layoutSlot,
+    type HalogenFieldElement,
+    type RenderHook,
+    type RenderHookComponent,
+    type Resource,
+} from '@halogenhq/core';
 import { registerHalogenElement } from '@halogenhq/core/registry';
 import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
@@ -358,6 +364,20 @@ export function runElements({ mount }: ElementsOptions): void {
                 state: { headline: 'Rust in practice' },
             });
             await scene.audit();
+        });
+
+        it("as a field's control: given its options, which ask the field's options route as a select does", async () => {
+            await scene.show(field);
+            const [control] = await find({ role: 'textbox', name: 'Headline' });
+            const options = control.closest<HalogenFieldElement>(tags.field)?.options;
+            expect(options, 'the options arrive as a property').toBeDefined();
+            await options!.search('rust');
+            await options!.labels(['7']);
+            const route = expect.stringMatching(/\/fields\/headline\/options$/);
+            expect(requests.map((request) => [request.method, path(request.url), request.params])).toEqual([
+                ['get', route, { search: 'rust' }],
+                ['get', route, { values: ['7'] }],
+            ]);
         });
 
         it("as a table's cell: given the record's value", async () => {
