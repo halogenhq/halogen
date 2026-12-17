@@ -16,11 +16,15 @@ use laravel::time::ToSpan;
 
 use crate::PanelUser;
 use crate::resource::TableQuery;
-use crate::schema::{self, ProposalRecord, SharedContext, SharedContextLabel, ToolOutput, ToolSummary};
+use crate::schema::{
+    self, EditSuggestions, ProposalRecord, SharedContext, SharedContextLabel, SharedForm, ToolOutput, ToolSummary,
+};
 use crate::table::{level_param, sort_param};
 
 /// The assistant's own tool that reads what the user's message shares.
 pub(crate) const SHARED_CONTEXT: &str = "get-shared-context";
+/// The assistant's own tool that suggests values for the form that the user's message shares.
+pub(crate) const SUGGEST_EDITS: &str = "suggest-edits";
 /// How long a proposal waits for the user.
 pub(crate) const PROPOSAL_LIFETIME_MINUTES: i64 = 60;
 /// The records that a shared selection of keys reads at most.
@@ -56,6 +60,10 @@ impl Approval for Answered {
     }
 
     fn asks_every_write(&self) -> bool {
+        true
+    }
+
+    fn offers_undo(&self) -> bool {
         true
     }
 }
@@ -97,6 +105,33 @@ impl<U: PanelUser> Calls<'_, U> {
                 parameters: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
             });
         }
+        if self.form().is_some() {
+            definitions.push(ToolDefinition::Function {
+                name: SUGGEST_EDITS.to_owned(),
+                description: "Suggests values for fields of the form that the user shared, which they accept into the \
+                              form or dismiss: nothing is saved until they save the form. Name each field once, by \
+                              its name, or an item's field by its path, such as `chapters.2.title`. Each value is \
+                              checked as the form's input."
+                    .to_owned(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "suggestions": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": { "field": { "type": "string" }, "value": {} },
+                                "required": ["field", "value"],
+                                "additionalProperties": false,
+                            },
+                        },
+                    },
+                    "required": ["suggestions"],
+                    "additionalProperties": false,
+                }),
+            });
+        }
         Ok(definitions)
     }
 
@@ -122,6 +157,7 @@ impl<U: PanelUser> Calls<'_, U> {
         };
         let key = match call.name.as_str() {
             SHARED_CONTEXT => return Some(self.panel.trans("assistant.calls.get_shared_context", &[])),
+            SUGGEST_EDITS => return Some(self.panel.trans("assistant.calls.suggest_edits", &[])),
             name => Tool::named(name)?,
         };
         Some(match key {
@@ -156,7 +192,27 @@ impl<U: PanelUser> Calls<'_, U> {
         };
         if call.name == SHARED_CONTEXT && !self.shared.is_empty() {
             return match self.shared_context().await {
-                Ok(value) => self.ran(call, value, self.panel.trans("assistant.did.shared", &[]), Vec::new()),
+                Ok(value) => self.ran(
+                    call,
+                    value,
+                    self.panel.trans("assistant.did.shared", &[]),
+                    Vec::new(),
+                    None,
+                ),
+                Err(refusal) => self.refusal(call, refusal),
+            };
+        }
+        if call.name == SUGGEST_EDITS
+            && let Some(form) = self.form()
+        {
+            return match self.suggest(form, arguments).await {
+                Ok(suggestions) => {
+                    let value = serde_json::to_value(&suggestions).unwrap_or_default();
+                    Called::Ran {
+                        result: self.result(call, value.to_string(), false),
+                        output: ToolOutput::Suggestions(suggestions),
+                    }
+                }
                 Err(refusal) => self.refusal(call, refusal),
             };
         }
@@ -170,25 +226,75 @@ impl<U: PanelUser> Calls<'_, U> {
             Ok(Reply::Answer(answer) | Reply::Queued { answer, .. }) => {
                 let records = self.records(&answer).await;
                 let summary = self.summary(tool, &arguments, &answer, records.len());
-                self.ran(call, answer.value, summary, records)
+                self.ran(call, answer.value, summary, records, None)
+            }
+            Ok(Reply::Ran { answer, toast }) => {
+                let records = self.records(&answer).await;
+                let summary = self.summary(tool, &arguments, &answer, records.len());
+                self.ran(call, answer.value, summary, records, Some(toast))
             }
             Ok(Reply::Proposal(proposal)) => self.proposed(call, tool, arguments, proposal),
             Err(refusal) => self.refusal(call, refusal),
         }
     }
 
-    fn ran(&self, call: &ToolCall, value: Value, summary: String, records: Vec<ProposalRecord>) -> Called {
+    // The form that the message shares, whose fields `suggest-edits` fills.
+    fn form(&self) -> Option<&SharedForm> {
+        self.shared.iter().find_map(|shared| match shared {
+            SharedContext::Form(form) => Some(form),
+            _ => None,
+        })
+    }
+
+    async fn suggest(&self, form: &SharedForm, arguments: Map<String, Value>) -> Result<EditSuggestions, Refusal> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Suggested {
+            suggestions: Vec<Suggestion>,
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Suggestion {
+            field: String,
+            value: Value,
+        }
+        let Suggested { suggestions } = serde_json::from_value(Value::Object(arguments))
+            .map_err(|error| ToolError::new("invalid", format!("failed to deserialize parameters: {error}")))?;
+        let mut fields: Vec<&str> = suggestions.iter().map(|suggestion| suggestion.field.as_str()).collect();
+        fields.sort_unstable();
+        if fields.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(ToolError::new("invalid", "Suggest each field once.").into());
+        }
+        let suggested = suggestions
+            .into_iter()
+            .map(|suggestion| (suggestion.field, suggestion.value))
+            .collect();
+        self.toolbox().suggest(form, suggested).await
+    }
+
+    fn result(&self, call: &ToolCall, output: String, failed: bool) -> ToolResult {
+        ToolResult {
+            id: call.id.clone(),
+            name: call.name.clone(),
+            output,
+            failed,
+            denied: false,
+        }
+    }
+
+    fn ran(
+        &self,
+        call: &ToolCall,
+        value: Value,
+        summary: String,
+        records: Vec<ProposalRecord>,
+        toast: Option<schema::Notification>,
+    ) -> Called {
         Called::Ran {
-            result: ToolResult {
-                id: call.id.clone(),
-                name: call.name.clone(),
-                output: value.to_string(),
-                failed: false,
-                denied: false,
-            },
+            result: self.result(call, value.to_string(), false),
             output: ToolOutput::Summary(ToolSummary {
                 summary,
-                notification: None,
+                notification: toast.map(Box::new),
                 records,
             }),
         }
@@ -465,7 +571,7 @@ impl<U: PanelUser> Calls<'_, U> {
     // A read for the shared context: its answer, or its error, as the model reads either.
     async fn read(&self, tool: Tool, arguments: Map<String, Value>) -> Value {
         match self.toolbox().call(tool, arguments, &Answered(false)).await {
-            Ok(Reply::Answer(answer) | Reply::Queued { answer, .. }) => answer.value,
+            Ok(Reply::Answer(answer) | Reply::Queued { answer, .. } | Reply::Ran { answer, .. }) => answer.value,
             Ok(Reply::Proposal(_)) => ToolError::new("unsupported", "Nothing to read.").into_value(),
             Err(Refusal::Tool(error)) => error.into_value(),
             Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
