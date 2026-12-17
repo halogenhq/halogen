@@ -145,6 +145,7 @@ type Assistant struct {
 	client       *laraveltest.Client
 	root         string
 	conversation string
+	shared       []schema.SharedContext
 }
 
 // NewAssistant opens the assistant of the panel or tenant at path, such as
@@ -162,16 +163,29 @@ func NewAssistant[U auth.Authenticatable](t testing.TB, client *laraveltest.Clie
 	return &Assistant{t: t, client: acting, root: strings.TrimSuffix(path, "/") + "/assistant/conversations"}
 }
 
-// Send sends text, in a new conversation for the first message, and reads
-// the answer's stream to its end.
+// Share shares context with the next message, as its chips do:
+//
+//	staff.Share(schema.SharedContext{Record: &schema.SharedRecord{Resource: "posts", Key: schema.IntKey(12)}}).Send("Sum this up")
+func (a *Assistant) Share(context ...schema.SharedContext) *Assistant {
+	a.shared = append(a.shared, context...)
+
+	return a
+}
+
+// Send sends text with what Share shared, in a new conversation for the
+// first message, and reads the answer's stream to its end.
 func (a *Assistant) Send(text string) *AssistantAnswer {
 	a.t.Helper()
 	path := a.root
 	if a.conversation != "" {
 		path += "/" + a.conversation + "/messages"
 	}
+	body := map[string]any{"text": text}
+	if len(a.shared) > 0 {
+		body["context"], a.shared = a.shared, nil
+	}
 
-	return a.read(a.client.PostJSON(path, map[string]any{"text": text}))
+	return a.read(a.client.PostJSON(path, body))
 }
 
 // Approve approves every proposal that answer waits on, and reads the
