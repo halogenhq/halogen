@@ -2,8 +2,9 @@ use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, IntoExpr, Row, Values, col};
+use laravel::db::{self, Builder, Condition, Connection, Decode, Expr, FromRow, IntoExpr, Row, Values, col};
 use laravel::model::{Column, Model};
+use laravel::pagination::{CursorPaginator, SimplePaginator};
 use laravel::routing::RouteModel;
 use laravel::stream::{BoxStream, StreamExt};
 use laravel::time::Timestamp;
@@ -13,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use super::columns::{ColumnFact, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
-use super::order::RelatedTrash;
+use super::order::{ROW_KEY, RelatedTrash};
 use super::query::ModelQuery;
 use super::records::Records;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
@@ -75,6 +76,20 @@ trait RecordFacts: Send + Sync {
 
     fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>>;
 
+    fn simple_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        page: u64,
+    ) -> BoxFuture<'static, (Vec<Value>, SimplePaginator<()>)>;
+
+    fn cursor_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        cursor: String,
+    ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)>;
+
     fn get_route_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>>;
 
     fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value>;
@@ -98,6 +113,15 @@ trait RecordFacts: Send + Sync {
         before: &'a ErasedRecord<'a>,
         precision: u8,
     ) -> BoxFuture<'a, ()>;
+}
+
+// A row of `Sort::cursor_keys`, whose other columns are the cursor's.
+struct KeyedRow<K>(K);
+
+impl<K: Decode> FromRow for KeyedRow<K> {
+    fn from_row(row: &Row) -> laravel::Result<Self> {
+        row.try_get(ROW_KEY).map(Self)
+    }
 }
 
 struct Of<M>(fn() -> Builder<M>);
@@ -152,6 +176,36 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> Reco
     fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
         let keys = keys.cursor::<<M as Model>::Key>();
         Box::pin(keys.map(|key| Ok(serde_json::to_value(key?)?)))
+    }
+
+    fn simple_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        page: u64,
+    ) -> BoxFuture<'static, (Vec<Value>, SimplePaginator<()>)> {
+        let page = keys.simple_paginate::<<M as Model>::Key>(per_page).page(page);
+        Box::pin(async move {
+            let mut keys = Vec::new();
+            let page = page.await?.map(|key| keys.push(serde_json::to_value(key)));
+            Ok((keys.into_iter().collect::<Result<_, _>>()?, page))
+        })
+    }
+
+    fn cursor_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        cursor: String,
+    ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)> {
+        let page = keys
+            .cursor_paginate::<KeyedRow<<M as Model>::Key>>(per_page)
+            .cursor(cursor);
+        Box::pin(async move {
+            let mut keys = Vec::new();
+            let page = page.await?.map(|KeyedRow(key)| keys.push(serde_json::to_value(key)));
+            Ok((keys.into_iter().collect::<Result<_, _>>()?, page))
+        })
     }
 
     fn get_route_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
@@ -439,6 +493,26 @@ impl ModelFacts {
     // As `get_keys`, one after the other.
     pub(crate) fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
         self.record.stream_keys(keys)
+    }
+
+    // As `get_keys`, of a page of them, or of the first without one.
+    pub(crate) fn simple_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        page: Option<u64>,
+    ) -> BoxFuture<'static, (Vec<Value>, SimplePaginator<()>)> {
+        self.record.simple_key_page(keys, per_page, page.unwrap_or(1))
+    }
+
+    // As `get_keys`, of the page of `Sort::cursor_keys` after `cursor`, or of the first without one.
+    pub(crate) fn cursor_key_page(
+        &self,
+        keys: &Builder,
+        per_page: u64,
+        cursor: Option<String>,
+    ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)> {
+        self.record.cursor_key_page(keys, per_page, cursor.unwrap_or_default())
     }
 
     // `record` as the wire holds it.

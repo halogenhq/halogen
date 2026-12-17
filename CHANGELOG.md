@@ -94,6 +94,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 - Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Go: an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 
 ### Fixed
 

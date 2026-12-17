@@ -46,7 +46,7 @@ Pass this function to the customers resource's `Table` method. It makes the name
 
 At most 10,000 matches give an exact count. One more match lets the panel display **10000+**. The database can stop counting there. Finding those matches can still be expensive if few rows pass the filters.
 
-The Forge's capped subscriber count took 5.3 ms on PostgreSQL and 5.2 ms on SQLite at a million rows. The exact posts count reads all matching posts, and took 33.2 ms and 44.9 ms. Page turns can reuse a count while the query stays the same.
+The Forge's capped subscriber count took 8.8 ms on PostgreSQL and 3.7 ms on SQLite at a million rows. The exact posts count reads all matching posts, and took 27.4 ms and 43.6 ms. Page turns can reuse a count while the query stays the same.
 
 When a numbered page falls in the second half of a list ordered by columns, Halogen can read from the end in reverse order. The last page of posts uses a backward index scan on PostgreSQL. That avoids walking the preceding 99,999 pages.
 
@@ -58,7 +58,7 @@ A contains search can scan the table. PostgreSQL [trigram search](../tables/sear
 
 Search accepts up to 1,000 characters. Beyond 50 terms Halogen searches the input as a whole. Neither limit bounds the number of rows the database must examine. Check the plan with the user's sort and filters in place.
 
-The subscriber count combines three trigram indexes with `BitmapOr`. The `BitmapAnd` narrows the matches to the publication and filter. The page needs 50 matches alone. Its query took 10.5 ms in the same request, against 50.8 ms for the count.
+The subscriber count combines three trigram indexes with `BitmapOr`. The `BitmapAnd` narrows the matches to the publication and filter. The page needs 50 matches alone. Its query took 9.7 ms in the same request, against 46.9 ms for the count.
 
 ```text
 Aggregate
@@ -95,7 +95,7 @@ On SQLite, an FTS5 subquery gives the `rank` values once and the search joins th
 
 ## Exports
 
-An export can stream up to `MaxRows` of its `Exporter`, 50,000 rows by default. It reads the keys of its records in one query, in the list's order, then the records 500 at a time. The server writes the file as it reads, without holding all its rows in memory. The functions of a column that the user leaves out never run. Streaming 10,000 posts took 87 queries and 281 ms on PostgreSQL.
+An export can stream up to `MaxRows` of its `Exporter`, 50,000 rows by default. It reads the keys of its records in one query, in the list's order, then the records 500 at a time. The server writes the file as it reads, without holding all its rows in memory. The functions of a column that the user leaves out never run. Streaming 10,000 posts took 87 queries and 207 ms on PostgreSQL.
 
 Larger exports, formats such as XLSX and exporters marked `Queued` use a batch of jobs. A planning job freezes the matching keys in ranges of 10,000. Each range job writes its part a page at a time, and the last job streams the parts into the file, so no job holds a part or the file in memory. A database notification links to the assembled file. At a million posts, the queued case took 8,325 queries. The benchmark runs its 100 range jobs one after the other, where your [workers](../deployment/workers.md) run as many at once as they are.
 
@@ -117,8 +117,8 @@ Each case reports median and 99th-percentile latency, CPU time, queries, policy 
 
 | Setting | CI run |
 |---|---|
-| Report | [49967451465](https://github.com/halogenhq/halogen/actions/runs/49967451465) |
-| Commit | `b151185f6` |
+| Report | [49971212574](https://github.com/halogenhq/halogen/actions/runs/49971212574), and [49978235293](https://github.com/halogenhq/halogen/actions/runs/49978235293) for SQLite |
+| Commit | `bbb7734c5`, and `837006aba` for SQLite |
 | Machine | A GitHub-hosted `ubuntu-latest` runner for each engine, with 4 CPUs and 16 GB |
 | PostgreSQL | 19.0 with 4 GB `effective_cache_size`, 128 MB `shared_buffers`, 4 MB `work_mem` |
 | SQLite | 3.54.1 |
@@ -131,29 +131,29 @@ Each cell gives p50 followed by p99.
 
 | Case | PostgreSQL | SQLite |
 |---|--:|--:|
-| Subscribers: list | 5.4 ms / 9.3 ms | 3.8 ms / 6.3 ms |
-| Subscribers: search | 50.8 ms / 62.1 ms | 98.3 ms / 101 ms |
-| Subscribers: sort by name | 5.3 ms / 9.0 ms | 3.8 ms / 6.1 ms |
-| Subscribers: filter | 12.4 ms / 16.7 ms | 14.3 ms / 16.9 ms |
-| Subscribers: deep page | 345 ms / 369 ms | 91.4 ms / 93.7 ms |
-| Subscribers: store | 2.3 ms / 6.5 ms | 1.2 ms / 2.3 ms |
-| Subscribers: bulk delete | 73.6 ms / 88.0 ms | 23.3 ms / 28.4 ms |
-| Posts: list | 37.6 ms / 48.1 ms | 48.5 ms / 52.6 ms |
-| Posts: list of 50 | 40.2 ms / 54.1 ms | 49.6 ms / 53.8 ms |
-| Posts: list again | 36.6 ms / 50.9 ms | 46.3 ms / 49.7 ms |
-| Posts: summaries | 162 ms / 187 ms | 254 ms / 258 ms |
-| Posts: search | 366 ms / 554 ms | 258 ms / 271 ms |
-| Posts: search an author | 1.46 s / 1.51 s | 371 ms / 385 ms |
-| Posts: search for pho | 13.6 ms / 18.7 ms | 4.4 ms / 7.1 ms |
-| Posts: last page | 38.7 ms / 52.6 ms | 44.5 ms / 49.3 ms |
-| Posts: sort by title | 37.6 ms / 44.3 ms | 332 ms / 342 ms |
-| Posts: sort by author | 276 ms / 304 ms | 409 ms / 418 ms |
-| Posts: filter | 61.4 ms / 78.3 ms | 29.3 ms / 32.6 ms |
-| Posts: bell reload | 1.1 ms / 2.8 ms | 0.4 ms / 0.9 ms |
-| Posts: edit | 4.9 ms / 9.8 ms | 2.6 ms / 5.1 ms |
-| Posts: queued export | 35.6 s / 35.6 s | 26.9 s / 26.9 s |
-| Comments: list | 4.8 ms / 9.2 ms | 2.6 ms / 4.7 ms |
-| Dashboard | 148 ms / 169 ms | 615 ms / 647 ms |
+| Subscribers: list | 4.3 ms / 7.7 ms | 3.2 ms / 5.1 ms |
+| Subscribers: search | 41.5 ms / 49.9 ms | 86.4 ms / 102 ms |
+| Subscribers: sort by name | 4.2 ms / 7.3 ms | 3.2 ms / 5.3 ms |
+| Subscribers: filter | 10.5 ms / 14.6 ms | 19.3 ms / 23.6 ms |
+| Subscribers: deep page | 303 ms / 322 ms | 83.7 ms / 93.1 ms |
+| Subscribers: store | 1.8 ms / 18.7 ms | 1.2 ms / 2.7 ms |
+| Subscribers: bulk delete | 64.0 ms / 284 ms | 31.5 ms / 38.4 ms |
+| Posts: list | 30.1 ms / 37.4 ms | 44.7 ms / 50.7 ms |
+| Posts: list of 50 | 32.6 ms / 39.9 ms | 47.2 ms / 64.4 ms |
+| Posts: list again | 29.2 ms / 35.3 ms | 44.1 ms / 49.2 ms |
+| Posts: summaries | 143 ms / 170 ms | 242 ms / 287 ms |
+| Posts: search | 271 ms / 406 ms | 243 ms / 265 ms |
+| Posts: search an author | 440 ms / 480 ms | 306 ms / 355 ms |
+| Posts: search for pho | 10.5 ms / 14.8 ms | 3.1 ms / 5.1 ms |
+| Posts: last page | 31.3 ms / 38.2 ms | 46.8 ms / 50.3 ms |
+| Posts: sort by title | 31.1 ms / 38.6 ms | 325 ms / 360 ms |
+| Posts: sort by author | 126 ms / 147 ms | 123 ms / 145 ms |
+| Posts: filter | 47.1 ms / 55.9 ms | 28.1 ms / 32.0 ms |
+| Posts: bell reload | 0.8 ms / 2.1 ms | 0.3 ms / 0.7 ms |
+| Posts: edit | 3.5 ms / 7.1 ms | 2.0 ms / 4.0 ms |
+| Posts: queued export | 32.8 s / 32.8 s | 24.3 s / 24.3 s |
+| Comments: list | 3.6 ms / 7.3 ms | 2.1 ms / 3.9 ms |
+| Dashboard | 129 ms / 144 ms | 571 ms / 614 ms |
 
 The queued export ran one time, so its p50 and p99 are the same.
 
@@ -163,29 +163,29 @@ These are the corresponding p50 and p99 values for the smaller dataset.
 
 | Case | PostgreSQL | SQLite |
 |---|--:|--:|
-| Subscribers: list | 4.4 ms / 7.8 ms | 3.1 ms / 5.5 ms |
-| Subscribers: search | 5.6 ms / 9.2 ms | 4.4 ms / 6.3 ms |
-| Subscribers: sort by name | 4.3 ms / 7.7 ms | 3.0 ms / 4.9 ms |
-| Subscribers: filter | 3.2 ms / 6.7 ms | 2.3 ms / 4.2 ms |
-| Subscribers: deep page | 4.0 ms / 7.4 ms | 2.4 ms / 4.5 ms |
-| Subscribers: store | 2.4 ms / 5.8 ms | 1.1 ms / 2.3 ms |
-| Subscribers: bulk delete | 74.7 ms / 86.5 ms | 22.8 ms / 27.4 ms |
-| Posts: list | 8.1 ms / 13.0 ms | 4.7 ms / 7.5 ms |
-| Posts: list of 50 | 10.1 ms / 14.9 ms | 6.0 ms / 9.0 ms |
-| Posts: list again | 6.6 ms / 10.9 ms | 3.5 ms / 5.9 ms |
-| Posts: summaries | 2.6 ms / 5.0 ms | 2.7 ms / 3.9 ms |
-| Posts: search | 11.6 ms / 16.3 ms | 6.5 ms / 9.5 ms |
-| Posts: search an author | 16.2 ms / 21.7 ms | 8.8 ms / 11.5 ms |
-| Posts: search for pho | 7.2 ms / 11.7 ms | 4.0 ms / 6.8 ms |
-| Posts: last page | 8.1 ms / 12.9 ms | 4.7 ms / 7.5 ms |
-| Posts: sort by title | 7.8 ms / 12.4 ms | 7.6 ms / 10.7 ms |
-| Posts: sort by author | 11.2 ms / 16.3 ms | 8.4 ms / 11.4 ms |
-| Posts: filter | 7.8 ms / 13.2 ms | 4.5 ms / 7.4 ms |
-| Posts: bell reload | 1.1 ms / 2.6 ms | 0.4 ms / 0.9 ms |
-| Posts: edit | 4.8 ms / 9.0 ms | 2.6 ms / 5.1 ms |
-| Posts: export | 281 ms / 305 ms | 226 ms / 230 ms |
-| Comments: list | 4.7 ms / 9.1 ms | 2.6 ms / 4.7 ms |
-| Dashboard | 5.6 ms / 10.0 ms | 3.4 ms / 5.3 ms |
+| Subscribers: list | 3.3 ms / 6.3 ms | 2.4 ms / 4.4 ms |
+| Subscribers: search | 4.1 ms / 6.9 ms | 3.5 ms / 5.3 ms |
+| Subscribers: sort by name | 3.4 ms / 6.4 ms | 2.4 ms / 4.5 ms |
+| Subscribers: filter | 2.5 ms / 5.3 ms | 1.8 ms / 3.6 ms |
+| Subscribers: deep page | 4.1 ms / 6.7 ms | 1.9 ms / 3.7 ms |
+| Subscribers: store | 1.8 ms / 9.7 ms | 1.2 ms / 2.5 ms |
+| Subscribers: bulk delete | 69.7 ms / 305 ms | 33.7 ms / 73.6 ms |
+| Posts: list | 6.3 ms / 10.1 ms | 3.4 ms / 5.8 ms |
+| Posts: list of 50 | 8.0 ms / 12.2 ms | 4.5 ms / 7.2 ms |
+| Posts: list again | 5.0 ms / 8.8 ms | 2.8 ms / 4.9 ms |
+| Posts: summaries | 2.4 ms / 4.9 ms | 2.6 ms / 4.6 ms |
+| Posts: search | 9.3 ms / 13.3 ms | 4.9 ms / 7.4 ms |
+| Posts: search an author | 12.2 ms / 16.7 ms | 7.3 ms / 10.0 ms |
+| Posts: search for pho | 5.6 ms / 9.1 ms | 2.9 ms / 5.0 ms |
+| Posts: last page | 6.4 ms / 10.4 ms | 3.5 ms / 5.6 ms |
+| Posts: sort by title | 6.1 ms / 10.0 ms | 6.7 ms / 9.6 ms |
+| Posts: sort by author | 8.0 ms / 11.8 ms | 4.5 ms / 6.9 ms |
+| Posts: filter | 6.0 ms / 9.8 ms | 3.2 ms / 5.5 ms |
+| Posts: bell reload | 0.8 ms / 2.2 ms | 0.3 ms / 0.7 ms |
+| Posts: edit | 3.5 ms / 6.8 ms | 2.1 ms / 4.1 ms |
+| Posts: export | 207 ms / 313 ms | 189 ms / 201 ms |
+| Comments: list | 3.5 ms / 7.1 ms | 2.2 ms / 4.7 ms |
+| Dashboard | 4.1 ms / 7.5 ms | 3.0 ms / 6.0 ms |
 
 ### Work per request
 
@@ -199,24 +199,24 @@ These measurements use PostgreSQL at a million rows except for the streamed expo
 | Subscribers: filter | 4 | 2.2 kB | 869 KiB |
 | Subscribers: deep page | 3 | 2.9 kB | 868 KiB |
 | Subscribers: store, a redirect | 5 | 20 B | 191 KiB |
-| Subscribers: bulk delete, a redirect | 202 | 20 B | 1,655 KiB |
-| Posts: list | 14 | 11.2 kB | 1,620 KiB |
-| Posts: list of 50 | 13 | 14.1 kB | 2,732 KiB |
-| Posts: list again | 14 | 3.7 kB | 1,022 KiB |
-| Posts: summaries | 3 | 0.3 kB | 150 KiB |
-| Posts: search | 16 | 11.2 kB | 1,681 KiB |
-| Posts: search an author | 18 | 11.5 kB | 1,707 KiB |
-| Posts: search for pho | 13 | 10.1 kB | 1,335 KiB |
-| Posts: last page | 13 | 11.5 kB | 1,615 KiB |
-| Posts: sort by title | 13 | 11.2 kB | 1,623 KiB |
-| Posts: sort by author | 14 | 11.4 kB | 1,617 KiB |
-| Posts: filter | 13 | 11.3 kB | 1,625 KiB |
+| Subscribers: bulk delete, a redirect | 202 | 20 B | 1,672 KiB |
+| Posts: list | 14 | 11.2 kB | 1,684 KiB |
+| Posts: list of 50 | 13 | 14.1 kB | 2,747 KiB |
+| Posts: list again | 14 | 3.7 kB | 1,023 KiB |
+| Posts: summaries | 3 | 0.2 kB | 150 KiB |
+| Posts: search | 16 | 11.2 kB | 1,687 KiB |
+| Posts: search an author | 18 | 11.5 kB | 1,708 KiB |
+| Posts: search for pho | 13 | 10.1 kB | 1,417 KiB |
+| Posts: last page | 13 | 11.5 kB | 1,691 KiB |
+| Posts: sort by title | 13 | 11.2 kB | 1,677 KiB |
+| Posts: sort by author | 14 | 11.4 kB | 1,622 KiB |
+| Posts: filter | 13 | 11.3 kB | 1,635 KiB |
 | Posts: bell reload | 3 | 0.2 kB | 143 KiB |
-| Posts: edit | 8 | 10.2 kB | 1,064 KiB |
-| Posts: export, 10,000 rows streamed | 87 | 230.8 kB | 50,834 KiB |
+| Posts: edit | 8 | 10.2 kB | 1,068 KiB |
+| Posts: export, 10,000 rows streamed | 87 | 230.9 kB | 50,812 KiB |
 | Posts: queued export, with the list it returns to | 8,325 | 14.7 kB | 4.9 GiB |
 | Comments: list | 9 | 5.9 kB | 969 KiB |
-| Dashboard | 8 | 3.9 kB | 447 KiB |
+| Dashboard | 8 | 3.9 kB | 448 KiB |
 
 ### Initial JavaScript per page
 
@@ -234,13 +234,13 @@ The bundle of `3296bcfe4`. Each row counts the files that one page and its layou
 
 ### What the numbers show
 
-- **Partial reloads.** At a million posts the bell's p99 was 2.8 ms on PostgreSQL and 0.9 ms on SQLite. The whole list took 37.6 ms and 48.5 ms at the median.
-- **Exact counts.** Counting every post is most of that list. It took 33.2 ms on PostgreSQL and 44.9 ms on SQLite in the requests whose plans the reports keep. A count limit, or a pagination without a total, spares it.
-- **Deep offsets.** Page 10,000 of the subscribers took 345 ms on PostgreSQL and 91.4 ms on SQLite, against 5.4 ms and 3.8 ms for the first page. The database reads and drops half a million rows before it. Cursor pagination starts where the last page ended.
-- **Sorts without an index.** No index holds an order by another table's column. The sort by author read and sorted a million joined rows, at 276 ms on PostgreSQL and 409 ms on SQLite. SQLite also sorted the titles in a temporary B-tree, at 332 ms.
-- **Ranked searches.** A search for an author finds that author's posts beside those whose text has the name, and each match is sorted. It took 1.46 s on PostgreSQL, where a word of the text took 366 ms.
-- **Pages of one record.** Opening a post to edit took 4.8 ms on PostgreSQL at 10,000 posts and 4.9 ms at a million.
-- **Exports.** The export of a million posts took 35.6 s on PostgreSQL and 26.9 s on SQLite with one worker. It allocated 4.9 GiB in all, which is the sum of what the run asked for, rather than what the worker held at once.
+- **Partial reloads.** At a million posts the bell's p99 was 2.1 ms on PostgreSQL and 0.7 ms on SQLite. The whole list took 30.1 ms and 44.7 ms at the median.
+- **Exact counts.** Counting every post is most of that list. It took 27.4 ms on PostgreSQL and 43.6 ms on SQLite in the requests whose plans the reports keep. A count limit, or a pagination without a total, spares it.
+- **Deep offsets.** Page 10,000 of the subscribers took 303 ms on PostgreSQL and 83.7 ms on SQLite, against 4.3 ms and 3.2 ms for the first page. The database reads and drops half a million rows before it. Cursor pagination starts where the last page ended.
+- **Sorts by another table.** No index holds an order by another table's column, so the sort by author sorts a million posts. It sorts their keys alone, which an index of the posts by publication, author and key covers, then reads the page's posts: 126 ms on PostgreSQL and 123 ms on SQLite. SQLite also sorted the titles in a temporary B-tree, at 325 ms.
+- **Ranked searches.** A search for an author finds that author's posts beside those whose text has the name, and each match is sorted. It took 440 ms on PostgreSQL, where a word of the text took 271 ms.
+- **Pages of one record.** Opening a post to edit took 3.5 ms on PostgreSQL, at 10,000 posts and at a million alike.
+- **Exports.** The export of a million posts took 32.8 s on PostgreSQL and 24.3 s on SQLite with one worker. It allocated 4.9 GiB in all, which is the sum of what the run asked for, rather than what the worker held at once.
 
 ### Running the benchmark
 
