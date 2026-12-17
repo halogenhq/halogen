@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json/jsontext"
@@ -27,7 +26,9 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/rate"
 	"go.laravel.com/schedule"
+	"go.laravel.com/storage"
 	"go.laravel.com/str"
+	"go.laravel.com/task"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -38,7 +39,6 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/validate"
-	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -111,6 +111,40 @@ func (e *queuedExport) work() string {
 
 func (e *queuedExport) file() string {
 	return e.Origin.directory() + "/" + e.ID + "." + e.Extension
+}
+
+func (e *queuedExport) part(index int) string {
+	return fmt.Sprintf("%s/%06d.part", e.work(), index)
+}
+
+func (e *queuedExport) rows(ctx context.Context, disk *storage.Disk) iter.Seq2[[]bind.ExportCell, error] {
+	return func(yield func([]bind.ExportCell, error) bool) {
+		for i := range e.Ranges {
+			for cells, err := range e.partRows(ctx, disk, i) {
+				if !yield(cells, err) || err != nil {
+					return
+				}
+			}
+		}
+	}
+}
+
+func (e *queuedExport) partRows(ctx context.Context, disk *storage.Disk, index int) iter.Seq2[[]bind.ExportCell, error] {
+	return func(yield func([]bind.ExportCell, error) bool) {
+		file, err := disk.ReadStream(ctx, e.part(index))
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		part := jsontext.NewDecoder(bufio.NewReaderSize(file, 64<<10))
+		for {
+			cells, err := bind.ReadCells(part, len(e.Columns))
+			if errors.Is(err, io.EOF) || !yield(cells, err) || err != nil {
+				return
+			}
+		}
+	}
 }
 
 // The policy is checked before anything else is read.
@@ -322,8 +356,6 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 			return
 		}
 		list := table.list
-		names := sheet.Names()
-		zone := i18n.Timezone(ctx)
 		aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
 		filtered := r.aggregateQueries(ctx, aggregates)
 		matching := bind.WithAggregates(listing.Matching(), r.export.Aggregates, filtered)
@@ -334,6 +366,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				matching = matching.With(relation)
 			}
 		}
+		reader := sheet.Reader(list, aggregates, i18n.Timezone(ctx))
 		for chunk := range slices.Chunk(keys, exportChunk) {
 			records, err := matching.WhereIn(r.keyColumn, chunk).Get(ctx)
 			if err != nil {
@@ -344,23 +377,19 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				yield(nil, err)
 				return
 			}
-			writer := wire.NewNumberWriter()
-			byKey := make(map[string]int, len(records))
-			rows := make([]schema.ResourceRecord, len(records))
-			for i, record := range records {
-				key, err := writer.Attribute(record, r.keyColumn)
+			rows := make(map[string][]bind.ExportCell, len(records))
+			for _, record := range records {
+				key, err := reader.Key(record, r.keyColumn)
 				if err == nil {
-					rows[i], err = exportRow(writer, list, r.export.Columns, record, names)
+					rows[key], err = reader.Cells(record)
 				}
 				if err != nil {
 					yield(nil, err)
 					return
 				}
-				byKey[keyOf(key)] = i
 			}
 			for _, key := range chunk {
-				i, ok := byKey[fmt.Sprint(key)]
-				if ok && !yield(sheet.Cells(records[i], rows[i], zone), nil) {
+				if cells, ok := rows[fmt.Sprint(key)]; ok && !yield(cells, nil) {
 					return
 				}
 			}
@@ -368,33 +397,14 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 	}
 }
 
-func exportRow(writer *wire.Writer, list *bind.Table, columns []bind.ExportColumn, record any, names []string) (schema.ResourceRecord, error) {
-	row, err := writer.Attributes(record, names)
-	if err != nil {
-		return nil, err
-	}
-	if err := list.Row(writer, record, row); err != nil {
-		return nil, err
-	}
-	for _, column := range columns {
-		if column.Relation == "" || !slices.Contains(names, column.Name) {
-			continue
-		}
-		if row[column.Name], err = writer.Related(record, column.Relation, column.Column); err != nil {
-			return nil, err
-		}
-	}
-
-	return row, nil
-}
-
 func keyOf(value jsontext.Value) string {
-	var text string
-	if json.Unmarshal(value, &text) == nil {
-		return text
+	if kind := value.Kind(); kind != '"' && kind != 'n' {
+		return string(value)
 	}
+	var text string
+	_ = json.Unmarshal(value, &text)
 
-	return string(value)
+	return text
 }
 
 func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
@@ -692,20 +702,47 @@ func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queue
 	for i, key := range keys {
 		plain[i] = keyOf(key)
 	}
-	var part bytes.Buffer
-	for cells, err := range r.exportRows(ctx, sheet, export.Request, plain) {
+
+	return writeStored(ctx, disk, export.part(index), func(w io.Writer) error {
+		return writePart(w, r.exportRows(ctx, sheet, export.Request, plain))
+	})
+}
+
+func writePart(w io.Writer, rows iter.Seq2[[]bind.ExportCell, error]) error {
+	part := jsontext.NewEncoder(w)
+	for cells, err := range rows {
 		if err != nil {
 			return err
 		}
-		encoded, err := json.Marshal(cells)
-		if err != nil {
+		if err := bind.WriteCells(part, cells); err != nil {
 			return err
 		}
-		part.Write(encoded)
-		part.WriteByte('\n')
 	}
 
-	return disk.Put(ctx, fmt.Sprintf("%s/%06d.part", export.work(), index), part.Bytes())
+	return nil
+}
+
+// writeStored stores the file that write writes at path on disk, as it's written.
+func writeStored(ctx context.Context, disk *storage.Disk, path string, write func(w io.Writer) error) error {
+	reader, writer := io.Pipe()
+
+	return task.Run(ctx,
+		func(context.Context) error {
+			// A write that panics stores nothing.
+			err := io.ErrUnexpectedEOF
+			defer func() { _ = writer.CloseWithError(err) }()
+			buffered := bufio.NewWriterSize(writer, 64<<10)
+			if err = write(buffered); err == nil {
+				err = buffered.Flush()
+			}
+			return err
+		},
+		func(ctx context.Context) error {
+			err := disk.WriteStream(ctx, path, reader)
+			_ = reader.CloseWithError(err)
+			return err
+		},
+	)
 }
 
 // A 403 once the user lost a column, since the file would mix two sets of columns under one header.
@@ -745,33 +782,11 @@ func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExp
 	case done:
 		return disk.DeleteDirectory(ctx, export.work())
 	}
-	rows := func(yield func([]bind.ExportCell, error) bool) {
-		for i := range export.Ranges {
-			part, err := disk.Get(ctx, fmt.Sprintf("%s/%06d.part", export.work(), i))
-			if err != nil {
-				yield(nil, err)
-				return
-			}
-			lines := bufio.NewScanner(bytes.NewReader(part))
-			lines.Buffer(nil, 64<<20)
-			for lines.Scan() {
-				var cells []bind.ExportCell
-				if err := json.Unmarshal(lines.Bytes(), &cells); err != nil {
-					yield(nil, err)
-					return
-				}
-				if !yield(cells, nil) {
-					return
-				}
-			}
-		}
-	}
 	headers, protected := sheet.Headers()
-	var file bytes.Buffer
-	if err := format.Write(&file, headers, protected, rows); err != nil {
-		return err
-	}
-	if err := disk.Put(ctx, export.file(), file.Bytes()); err != nil {
+	err = writeStored(ctx, disk, export.file(), func(w io.Writer) error {
+		return format.Write(w, headers, protected, export.rows(ctx, disk))
+	})
+	if err != nil {
 		return err
 	}
 	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams("exports", "exports", "file", export.ID+"."+export.Extension)...)
