@@ -108,9 +108,11 @@ func (r *Repeater) OrderColumn[R any, V Position](field func(record *R) *V) *Rep
 }
 
 // Position is the type of a column that keeps the order of a repeater's
-// related records.
+// related records: an integer, or a pointer to one for a nullable column,
+// which a save fills.
 type Position interface {
-	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64
+	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
+		*int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64
 }
 
 // AfterCreate runs hook once a save created a related record from an item of

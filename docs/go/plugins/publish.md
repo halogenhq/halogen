@@ -271,9 +271,9 @@ The generated workflows run on pull requests and pushes to `main`. `go.yml` and 
 
 The matrix runs SQLite in memory and a service container for PostgreSQL 19. With migrations it adds MySQL 9.7 and MariaDB 12.3, and each job selects its own image and `DATABASE_URL`. The workflows pin actions by commit and Dependabot proposes updates.
 
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that is compatible and not retracted. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. While Halogen has no release, that is the required version alone, so a change on its `main` branch shows once you raise the requirement.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that is compatible and not retracted, with the Laravel for Go that the release requires and the newest patch of that minor. For each pair it builds an application with the plugin once. Then, on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3 in turn, it runs the plugin's migrations and the conformance check on each renderer, and opens the panel's home. While Halogen has no release, that is the required version alone, so a change on its `main` branch shows once you raise the requirement.
 
-The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
+Once the plugin is listed, the directory runs the same check each night on its latest release, and again each week on what passed. The listing's page shows each result with a link to its run, so a failure in your own CI shows before it reaches your listing.
 
 ### Check a plugin that needs the application's types
 
@@ -347,13 +347,28 @@ The doctor compares them with the version of the plugin's module in the binary, 
 
 ## List it in the plugin directory
 
-Open a pull request on `halogenhq/plugins` with a TOML listing named for your plugin ID and its image, as [the directory's guide](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#list-a-plugin) describes. The listing names each edition's package, links the repository and public docs, gives the pricing and discloses network calls, external services and telemetry. The image is 16:9 and at least 1600 by 900 pixels.
+The [plugin directory](https://halogenhq.dev/plugins) lists plugins, themes, icon sets and kits, free and paid, and opens to authors with Halogen 0.5.0. A listing is a pull request on `halogenhq/plugins` that adds a folder named for your plugin ID, and one for you if the directory doesn't have it, as [the directory's guide](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#list-a-plugin) describes.
 
-Versions and licenses come from pkg.go.dev and the Go module proxy. Open the pull request from the GitHub account that owns the module's repository. For an organization's repository, its `CODEOWNERS` on the default branch names your account for `*` or for `/go/`.
+```text
+listings/maintenance-banner/
+├── listing.toml
+├── cover-light.webp, cover-dark.webp
+└── screenshots/
+    └── banner-light.webp, banner-dark.webp
+authors/acme/
+├── author.toml
+└── avatar.webp
+```
 
-The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that the module proxy fetched the module from. It checks the module's latest release with the `plugin` and `renderers` of the call whose `package` is your module's path. Without that workflow the check fails, so keep the generated one.
+`listing.toml` gives the type, `plugin`, one to three categories, each edition's package, the repository and public docs and the price. It holds the alt text of the cover and of each screenshot, and discloses network calls, external services and telemetry. A paid listing gives its amount, currency and period and the page that sells it, and Halogen takes no part in the sale. `author.toml` holds your name, a short bio and up to four links, and only your account, or a public member of your organization, changes it.
 
-The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
+Each image comes in a light and a dark variant, as WebP: the cover at exactly 1600 by 1000 pixels, a desktop screenshot at 2880 by 1800 and a phone screenshot at 1170 by 2532. The cover shows the plugin's own screen, cropped to what it adds, with no logo or text that the card repeats. The directory's `tools/cover` draws one from a crop of your screen in its template.
+
+Versions, licenses, stars and importers come from pkg.go.dev, the Go module proxy and GitHub. Open the pull request from the GitHub account that owns the module's repository. For an organization's repository, its `CODEOWNERS` on the default branch names your account for `*` or for `/go/`.
+
+The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that the module proxy fetched the module from. It checks the module's latest release with the `plugin` and `renderers` of the call whose `package` is your module's path. Without that workflow the check fails, so keep the generated one. A paid module that isn't public skips the check, and its page says that it wasn't checked.
+
+The listing's page shows the README in the module's zip, the changelog at the release's commit, the result of each Halogen release on each engine, and the numbers with the day they were read. The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Review the code, routes and dependencies yourself before installing a plugin.
 
 ## Port a Filament plugin
 

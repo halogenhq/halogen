@@ -123,6 +123,10 @@ impl ClusterInfo {
         (self.navigation_label)()
     }
 
+    pub(crate) fn navigation_group(&self) -> Option<Label> {
+        (self.navigation_group)()
+    }
+
     pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
             title: (self.breadcrumb)().text(),
@@ -199,7 +203,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
         Some(Navigation {
             label: self.info.navigation_label(),
             icon: self.info.navigation_icon,
-            group: (self.info.navigation_group)(),
+            group: self.info.navigation_group(),
             sort: self.info.navigation_sort,
             parent: None,
             active_icon: None,

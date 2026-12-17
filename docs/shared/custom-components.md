@@ -82,7 +82,7 @@ export default function StockLevel({ column, value }: CustomColumnProps<StockLev
 }
 ```
 
-The panel draws a column's tooltip and its description around the component, so the component draws only the value. An entry takes `CustomEntryProps<P, V>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
+The panel draws a column's tooltip and its description around the component, so the component draws only the value. A column whose `lazy` is `true`, such as one of a [related value](../rust/extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value), gets its values after the rows: each cell shows the panel's placeholder until the page's `lazyStates` holds the row's value, then the component with that value, `null` included. An entry takes `CustomEntryProps<P, V>` and reads `component.props` and `value`, and the panel draws its label. A widget takes `CustomWidgetProps<P>`, with its data in `data`, and a render hook's component `RenderHookProps<P>`, with its data in `props`.
 
 ## Draw a filter
 

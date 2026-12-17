@@ -537,17 +537,18 @@ var pageScenes = map[string]pageScene{
 
 // A stats overview, which holds a sample's lone stat, or a chart.
 var widgetScenes = map[string]func() any{
-	"widgets/stats/2":   func() any { return stats.Warehouses().Schema(context.Background()) },
-	"widgets/stats/4":   overview(stats.Carrier),
-	"widgets/stats/9":   overview(stats.ShippingThisMonth),
-	"widgets/stats/10":  overview(stats.Customers),
-	"widgets/stats/11":  overview(stats.Returns),
-	"widgets/stats/13":  overview(stats.RisingReturns),
-	"widgets/stats/14":  overview(stats.Pending),
-	"widgets/charts/2":  func() any { return charts.OrdersPerDay().Schema(context.Background()) },
-	"widgets/charts/4":  func() any { return charts.PricesAndSales().Schema(context.Background()) },
-	"widgets/charts/5":  func() any { return charts.OrdersAndReturns().Schema(context.Background()) },
-	"widgets/charts/11": func() any { return charts.NothingSold().Schema(context.Background()) },
+	"widgets/stats/2":                func() any { return stats.Warehouses().Schema(context.Background()) },
+	"widgets/stats/4":                overview(stats.Carrier),
+	"widgets/stats/9":                overview(stats.ShippingThisMonth),
+	"widgets/stats/formatted-values": func() any { return stats.Catalog().Schema(context.Background()) },
+	"widgets/stats/10":               overview(stats.Customers),
+	"widgets/stats/11":               overview(stats.Returns),
+	"widgets/stats/13":               overview(stats.RisingReturns),
+	"widgets/stats/14":               overview(stats.Pending),
+	"widgets/charts/2":               func() any { return charts.OrdersPerDay().Schema(context.Background()) },
+	"widgets/charts/4":               func() any { return charts.PricesAndSales().Schema(context.Background()) },
+	"widgets/charts/5":               func() any { return charts.OrdersAndReturns().Schema(context.Background()) },
+	"widgets/charts/11":              func() any { return charts.NothingSold().Schema(context.Background()) },
 }
 
 // The Rust scene draws a lone stat in an overview.

@@ -79,10 +79,13 @@ func (e exposed) filterSchema(ctx context.Context, bound bind.Filter, shown sche
 	return nil, nil
 }
 
-// One of the filter's options, or without any a value of the column or a related record's key.
+// One of the filter's options, or without any a value of the column, a related record's key, or the text that a
+// filter of a query takes.
 func (e exposed) selectFilterSchema(bound bind.Filter, shown schema.SelectFilter) map[string]any {
 	value := map[string]any{"type": []any{"string", "integer"}}
-	if field, ok := bind.ColumnField(e.resource.modelType(), bound.Column); ok && bound.Related == nil {
+	if bound.Column == "" && bound.Related == nil {
+		value = map[string]any{"type": "string"}
+	} else if field, ok := bind.ColumnField(e.resource.modelType(), bound.Column); ok && bound.Related == nil {
 		t := field.Type
 		for t.Kind() == reflect.Pointer {
 			t = t.Elem()

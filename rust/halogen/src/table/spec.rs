@@ -69,8 +69,8 @@ pub trait ColumnSpec: Send + Sync + 'static {
         None
     }
 
-    /// The values of a [`loaded`](TextColumn::loaded) column for `records`, in their order, which
-    /// one call reads for them all; none for any other column.
+    /// The values of a column that one call reads for all of `records`, in their order, as a
+    /// [`loaded`](TextColumn::loaded) column and a related value's do; none for any other column.
     fn load(&self, _records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
         None
     }
@@ -110,6 +110,27 @@ pub trait FilterSpec: Send + Sync + 'static {
     /// The related records that a relationship filter offers, and how it labels them. None by
     /// default.
     fn record_options(&self) -> Option<&RecordOptions> {
+        None
+    }
+
+    /// What keeps the filter from working, for `owner`'s boot check. None by default.
+    fn problems(&self, owner: &str) -> Vec<String> {
+        let _ = owner;
+        Vec::new()
+    }
+
+    /// The options that the filter finds on the server for `search`, as the user types. None for a
+    /// filter whose options the page holds, which is the default.
+    fn search_results(&self, search: String) -> Option<BoxFuture<'static, Vec<schema::SelectOption>>> {
+        let _ = search;
+        None
+    }
+
+    /// The options of `values`, with their labels, among those that a filter finds on the server,
+    /// leaving out the values that it doesn't offer. None for a filter whose options the page holds,
+    /// which is the default.
+    fn option_labels(&self, values: Vec<String>) -> Option<BoxFuture<'static, Vec<schema::SelectOption>>> {
+        let _ = values;
         None
     }
 

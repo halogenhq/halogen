@@ -130,6 +130,28 @@ describe('StatsOverviewWidget', () => {
         expect(shown('Year')).toBe('2026');
     });
 
+    it('writes a size, a length of time and the values of a description as their formats say', () => {
+        render(
+            <StatsOverviewWidget
+                data={{
+                    stats: [
+                        {
+                            label: 'Backups',
+                            value: 1_250_000_000,
+                            valueFormat: { type: 'bytes' },
+                            description: 'Took :took, :count archives',
+                            descriptionValues: { took: { value: 125, format: { type: 'duration' } } },
+                        },
+                    ],
+                }}
+            />,
+        );
+        const size = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 });
+        const took = new Intl.DurationFormat(undefined, { style: 'short' }).format({ minutes: 2, seconds: 5 });
+        expect(screen.getByText('Backups').nextSibling?.textContent).toBe(size.format(1.25));
+        expect(screen.getByText(`Took ${took}, :count archives`)).toBeTruthy();
+    });
+
     it('compares a figure with its previous period, and links to the records it counts', () => {
         render(
             <StatsOverviewWidget
