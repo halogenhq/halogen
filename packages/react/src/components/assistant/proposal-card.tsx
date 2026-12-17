@@ -55,7 +55,7 @@ export function ProposalCard({
                         {proposal.input && proposal.input.length > 0 && (
                             <dl className="flex flex-col gap-1">
                                 {proposal.input.map((input) => (
-                                    <Input key={input.field} input={input} />
+                                    <InputValue key={input.field} input={input} />
                                 ))}
                             </dl>
                         )}
@@ -126,7 +126,7 @@ function Change({ change }: { change: ActivityChange }) {
     );
 }
 
-function Input({ input }: { input: ProposalInput }) {
+function InputValue({ input }: { input: ProposalInput }) {
     const text = useText();
     return (
         <div className="flex gap-3">
