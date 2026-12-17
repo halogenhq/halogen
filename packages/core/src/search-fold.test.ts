@@ -22,7 +22,7 @@ describe('startsWords', () => {
     });
 
     it('leaves out letters that only follow each other apart', () => {
-        expect(startsWords('Create comment', 'react')).toBe(false);
+        expect(startsWords('Create comment', 'eat')).toBe(false);
         expect(startsWords('Posts', 'osts')).toBe(false);
         expect(startsWords('Create post', 'posts')).toBe(false);
     });
