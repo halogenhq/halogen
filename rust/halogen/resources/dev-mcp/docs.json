@@ -14836,7 +14836,7 @@
     {
      "depth": 2,
      "heading": "Exchange and refresh tokens",
-     "markdown": "Clients take the authorization code flow with PKCE `S256`. A code lasts five minutes and works once. The authorization's response holds the issuer and echoes `state`, and the server refuses the implicit and password grants.\n\nThe `resource` parameter binds the opaque access token to the MCP server. An access token lasts an hour, and a refresh token 30 days, rotating on each use: a reused one revokes the user's tokens of that client. The panel has no `offline_access` scope.\n\nThe MCP server's [rate limits](mcp-server.md) count a client's calls by the client, so a refresh starts no budget of its own."
+     "markdown": "Clients take the authorization code flow with PKCE `S256`. A code lasts five minutes and works once. The authorization's response holds the issuer and echoes `state`, and the server refuses the implicit and password grants.\n\nThe `resource` parameter binds the opaque access token to the MCP server. An access token lasts an hour, and a refresh token 30 days, rotating on each use: a reused one revokes the user's tokens of that client. The panel has no `offline_access` scope.\n\nThe MCP server's [rate limits](mcp-server.md) count a client's calls by the user who connected it, so each of its users has a budget, and a refresh starts no other."
     },
     {
      "depth": 2,
@@ -14943,7 +14943,7 @@
     {
      "depth": 2,
      "heading": "Limit the rate",
-     "markdown": "A credential makes 120 tool calls a minute, of which 30 may write or run an action. A user's credentials share the same limits. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.\n\n```rs title=\"src/admin/mod.rs\"\nuse halogen::ai::Mcp;\nuse laravel::rate_limit::Limit;\n\npub fn mcp() -> Mcp {\n    Mcp::new().write_rate_limit(Limit::per_minute(20))\n}\n```\n\n`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets `retryAfter` in seconds.\n\nThe `halogen.mcp` span names each call's tool and resource, and neither its arguments nor its rows. The activity log names the user and the client."
+     "markdown": "A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Each user of a shared OAuth client has limits of their own. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.\n\n```rs title=\"src/admin/mod.rs\"\nuse halogen::ai::Mcp;\nuse laravel::rate_limit::Limit;\n\npub fn mcp() -> Mcp {\n    Mcp::new().write_rate_limit(Limit::per_minute(20))\n}\n```\n\n`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets `retryAfter` in seconds.\n\nThe `halogen.mcp` span names each call's tool and resource, and neither its arguments nor its rows. The activity log names the user and the client."
     },
     {
      "depth": 2,
@@ -15019,7 +15019,7 @@
     {
      "depth": 2,
      "heading": "Limits and origin",
-     "markdown": "A token gets 120 calls a minute, and a user as many across their tokens. Of those, 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a 429 with `Retry-After`.\n\nWrite events name the token as the client. A policy's refusal dispatches `AuthorizationDenied` with the origin `Api`.\n\n`Api::search` opens `GET /admin/api/search?search=` over the resources that the token and the user may read."
+     "markdown": "A user gets 120 calls a minute across their tokens, of which 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a 429 with `Retry-After`.\n\nWrite events name the token as the client. A policy's refusal dispatches `AuthorizationDenied` with the origin `Api`.\n\n`Api::search` opens `GET /admin/api/search?search=` over the resources that the token and the user may read."
     },
     {
      "depth": 2,
