@@ -32,8 +32,7 @@ type RepeatableEntry struct {
 	entry[*RepeatableEntry]
 
 	itemType  reflect.Type
-	children  func(what string, columns schema.Responsive[int]) (bind.Infolist, error)
-	decode    func(value jsontext.Value) (any, error)
+	schemas   []itemSchema
 	columns   schema.Responsive[int]
 	grid      *schema.Responsive[int]
 	table     []*TableColumn
@@ -66,31 +65,42 @@ func NewRelationshipRepeatableEntry[R any](relation *[]R) *RepeatableEntry {
 	return e
 }
 
+// An item's components, which build declares over a probe of a *item.
+type itemSchema struct {
+	item  reflect.Type
+	build func(item any) []form.Component
+}
+
 func newRepeatableEntry() *RepeatableEntry {
 	return &RepeatableEntry{columns: grid.Columns(1), contained: true, maxItems: MaxItemsForProcessing}
 }
 
-// Schema sets what each item shows, entries and layouts of them, which
-// build declares over a probe of the item, I.
+// Schema adds what each item shows, entries and layouts of them, which
+// build declares over a probe of the item, I, after what the entry shows
+// already.
 func (e *RepeatableEntry) Schema[I any](build func(item *I) []form.Component) *RepeatableEntry {
 	if e.itemType == nil {
 		e.itemType = reflect.TypeFor[I]()
 	}
-	e.children = func(what string, columns schema.Responsive[int]) (bind.Infolist, error) {
-		if e.itemType != reflect.TypeFor[I]() {
-			return bind.Infolist{}, fmt.Errorf("%s's items are %s, but its Schema reads a *%s: write it over *%s", what, e.itemType, reflect.TypeFor[I](), e.itemType)
-		}
-		probe, item := bind.NewProbe[I]()
-
-		return form.BindInfolist(probe, what, columns, build(item))
-	}
-	e.decode = func(value jsontext.Value) (any, error) {
-		item := new(I)
-
-		return item, json.Unmarshal(value, item)
-	}
+	e.schemas = append(e.schemas, itemSchema{item: reflect.TypeFor[I](), build: func(item any) []form.Component { return build(item.(*I)) }})
 
 	return e
+}
+
+// The components of every Schema, bound over one probe of the item.
+func (e *RepeatableEntry) children(what string) (bind.Infolist, error) {
+	for _, declared := range e.schemas {
+		if declared.item != e.itemType {
+			return bind.Infolist{}, fmt.Errorf("%s's items are %s, but its Schema reads a *%s: write it over *%s", what, e.itemType, declared.item, e.itemType)
+		}
+	}
+	item := reflect.New(e.itemType).Interface()
+	var components []form.Component
+	for _, declared := range e.schemas {
+		components = append(components, declared.build(item)...)
+	}
+
+	return form.BindInfolist(bind.ProbeOf(item), what, e.columns, components)
 }
 
 // Columns lays each item's entries out in columns.
@@ -108,9 +118,10 @@ func (e *RepeatableEntry) Grid(columns int) *RepeatableEntry {
 }
 
 // Table shows the items as the rows of a table, whose columns head the
-// cells of the Schema's entries, one for each in order.
+// cells of the Schema's entries, one for each in order, in place of the
+// columns of an earlier Table.
 func (e *RepeatableEntry) Table(columns ...*TableColumn) *RepeatableEntry {
-	e.table = append(e.table, columns...)
+	e.table = columns
 
 	return e
 }
@@ -153,7 +164,7 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	if !e.contained {
 		repeatable.Contained = new(false)
 	}
-	if e.children == nil {
+	if len(e.schemas) == 0 {
 		problems = append(problems, fmt.Errorf("%s shows nothing of its items: declare them with Schema", what))
 		return e.finish(probe, b, schema.BuiltinComponent{RepeatableEntry: repeatable}, joinErrors(problems))
 	}
@@ -164,7 +175,7 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 			problems = append(problems, fmt.Errorf("%s's items are %s, but its Schema reads a *%s: write it over *%s", what, list.Elem(), e.itemType, list.Elem()))
 		}
 	}
-	items, childErr := e.children(what, e.columns)
+	items, childErr := e.children(what)
 	if childErr != nil {
 		problems = append(problems, childErr)
 	}
@@ -188,7 +199,7 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	for _, column := range e.table {
 		repeatable.Table = append(repeatable.Table, column.column)
 	}
-	name, decode, maxItems, relation := b.entry.Name, e.decode, e.maxItems, b.relation
+	name, itemType, maxItems, relation := b.entry.Name, e.itemType, e.maxItems, b.relation
 	b.entry.Repeated = func(record any, attributes schema.ResourceRecord) ([]any, error) {
 		var list []any
 		if relation != nil {
@@ -205,8 +216,8 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 			}
 		}
 		for _, value := range values {
-			item, err := decode(value)
-			if err != nil {
+			item := reflect.New(itemType).Interface()
+			if err := json.Unmarshal(value, item); err != nil {
 				return nil, err
 			}
 			list = append(list, item)

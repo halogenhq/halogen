@@ -446,6 +446,38 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 }
 
+func TestASecondSchemaAddsToTheItemsAndASecondTableReplacesTheColumns(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }).
+			Table(entries.NewTableColumn("Comment")).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.AuthorID)} }).
+			Table(entries.NewTableColumn("Body"), entries.NewTableColumn("Author")))
+	})
+
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry struct {
+		Children []struct {
+			Name string `json:"name"`
+		} `json:"children"`
+		Table []struct {
+			Label string `json:"label"`
+		} `json:"table"`
+	}
+	if err := json.Unmarshal(encoded, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if len(entry.Children) != 2 || entry.Children[0].Name != "body" || entry.Children[1].Name != "author_id" {
+		t.Errorf("the items show %+v, want body then author_id", entry.Children)
+	}
+	if len(entry.Table) != 2 || entry.Table[0].Label != "Body" || entry.Table[1].Label != "Author" {
+		t.Errorf("the table's columns are %+v, want Body and Author", entry.Table)
+	}
+}
+
 func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
 	never := func() auth.Ability[user] {
 		return func(context.Context, *user) error { return auth.Deny("Moderators alone.") }

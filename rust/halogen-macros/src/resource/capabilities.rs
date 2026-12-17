@@ -4,7 +4,7 @@ use quote::quote;
 use super::Declaration;
 use super::export::{Exchange, ExportCode, export_code};
 use super::global_search::{GlobalSearchCode, global_search};
-use super::queued::{Queued, notify, queued};
+use super::notify::notify;
 use super::reordering::{Reordering, reordering};
 use crate::import::{ImportCode, import_code};
 
@@ -25,14 +25,9 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         ..
     } = *declaration;
     let is_resource = manager.is_none();
-    // A queue restores a job by its type, so a resource or a manager generic over the user queues no
-    // run: its queued actions answer `404`.
-    let queues = user_parameter.is_none();
-    let notify = queues.then(notify);
-    let (queued_items, queue_method) = match queues.then(|| queued(resource, user)) {
-        Some(Queued { items, methods }) => (Some(items), Some(methods)),
-        None => (None, None),
-    };
+    // A queue restores a job by its type, so a resource or a manager generic over the user exports and
+    // imports nothing on the queue.
+    let notify = user_parameter.is_none().then(notify);
     let ExportCode {
         items: export_items,
         methods: export_method,
@@ -64,7 +59,6 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #notify
 
             #export_items
-            #queued_items
 
             #import_items
 
@@ -77,7 +71,6 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #activity_methods
             #discussion_methods
             #export_method
-            #queue_method
 
             #import_methods
             #global_search_methods

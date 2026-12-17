@@ -269,10 +269,10 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return *m.StreamURL
 			}).
-			OpenURLInNewTab(),
+			OpenURLInNewTab().
+			ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.StartsAt).
 			DateTime().
-			DateStyle(schema.DateStyleFull).
 			Sortable().
 			ColorFunc(func(m *models.Meetup) schema.Color {
 				if m.CancelledAt == nil {
@@ -292,7 +292,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return *m.CancellationReason
 			}),
-		table.NewTextColumn(&m.EndsAt).Label("Ends").Time().Toggleable(),
+		table.NewTextColumn(&m.EndsAt).Label("Ends").Time().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Capacity).
 			Numeric(0).
 			Placeholder("Unlimited").
@@ -303,8 +303,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 				}
 				return fmt.Sprintf("%d for sponsors", m.ReservedSeats)
 			}),
-		table.NewTextColumn(&m.Price).Money("VND").Placeholder("Free"),
-		table.NewTextColumn(&m.Languages).List().LimitList(2),
+		table.NewTextColumn(&m.Price).Money("VND").Placeholder("Free").ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Languages).List().LimitList(2).ToggleableHiddenByDefault(),
 		// Organizers spot the meetups that still lack a programme.
 		table.NewExistsIconColumn(&m.AgendaItems).Label("Agenda"),
 		table.NewIconColumn(&m.Audiences).
@@ -315,8 +315,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 				table.ValueIcon(models.AudienceTeams, schema.IconUsers),
 			).
 			Size(schema.IconSizeSM).
-			Toggleable(),
-		table.NewTextColumn(&m.Topics).Bulleted().LimitList(2).ExpandableLimitedList().Toggleable(),
+			ToggleableHiddenByDefault(),
+		table.NewTextColumn(&m.Topics).Bulleted().LimitList(2).ExpandableLimitedList().ToggleableHiddenByDefault(),
 		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
 	).Filters(
 		// On by default: organisers plan ahead.

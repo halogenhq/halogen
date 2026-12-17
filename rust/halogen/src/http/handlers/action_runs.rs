@@ -63,10 +63,12 @@ async fn run<U: PanelUser, I: PanelId>(
     }
     match ran {
         Ok(mut result) if result.is_pending_queue() => {
-            let (input, label) = result.take_pending_queue().unwrap_or_default();
-            let queued = QueuedRun::record(user, (&slug, &action, &label), key, version, input);
-            resource.actions().queue_run(user, queued).await?;
-            super::bulk_action_runs::queued_response(panel, &label, request.header("referer"))
+            let pending = result.take_pending_queue().unwrap_or_default();
+            let label = pending.label;
+            let queued =
+                QueuedRun::record(user, (&slug, &action, &label), key, version, pending.input).options(pending.options);
+            let queued = resource.actions().queue_run(user, queued).await;
+            super::bulk_action_runs::queued_response(panel, &label, request.header("referer"), queued)
         }
         Ok(mut result) => match result.take_pending_download() {
             Some(input) => {

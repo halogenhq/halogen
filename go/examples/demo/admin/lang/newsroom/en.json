@@ -17,5 +17,7 @@
     "search.meetup": "Meetup",
     "posts.subheading": "Every post of the title, from pitch to publication.",
     "posts.archived": "Archived posts",
-    "posts.archived_subheading": "Posts published more than 90 days ago, for corrections and search updates."
+    "posts.archived_subheading": "Posts published more than 90 days ago, for corrections and search updates.",
+    "settings.rebuild_search_index": "Rebuild the search index",
+    "subscribers.remind_pending_readers": "Remind pending readers"
 }

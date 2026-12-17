@@ -51,9 +51,12 @@ type Select struct {
 	field[*Select]
 	textKeys
 
-	options            []schema.SelectOption
-	optionKeys         messages.Labels
-	groups             []schema.OptionGroup
+	options    []schema.SelectOption
+	optionKeys messages.Labels
+	groups     []schema.OptionGroup
+	// fixed is whether Options, EnumOptions or OptionGroups gave the
+	// options, which a query may leave empty.
+	fixed              bool
 	disabledOptions    []string
 	disabledFunc       func(value string) bool
 	boolean            bool
@@ -136,27 +139,32 @@ func NewSelect[V any](field *V) *Select {
 	return s
 }
 
-// Options sets the options, in the order the select shows them.
+// Options adds options after those that the select offers, in the order
+// the select shows them.
 func (s *Select) Options(options ...schema.SelectOption) *Select {
 	s.options = append(s.options, options...)
+	s.fixed = true
 
 	return s
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (s *Select) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Select {
 	for _, value := range values {
 		s.options = append(s.options, enumOption(value, &s.optionKeys))
 	}
+	s.fixed = true
 
 	return s
 }
 
-// OptionGroups sets the options in groups under their labels, as
-// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them.
+// OptionGroups adds options in groups under their labels, as
+// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them, after
+// the groups that the select has.
 func (s *Select) OptionGroups(groups ...schema.OptionGroup) *Select {
 	s.groups = append(s.groups, groups...)
+	s.fixed = true
 
 	return s
 }
@@ -723,7 +731,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	sources := 0
-	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil, s.morph != nil} {
+	for _, set := range []bool{s.fixed, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil, s.morph != nil} {
 		if set {
 			sources++
 		}
@@ -797,7 +805,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	case s.boolean:
 		own = append(own, sentBoolean)
 	}
-	if len(fixed) > 0 {
+	if s.fixed {
 		var allowed []string
 		for _, option := range fixed {
 			if !slices.Contains(disabled, option.Value) {

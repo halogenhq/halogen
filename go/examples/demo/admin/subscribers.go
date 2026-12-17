@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -241,6 +242,9 @@ func Subscribers() *Resource[models.Subscriber] {
 					}
 				})
 		}).
+		// The team reminds the readers who never confirmed their address,
+		// beside the sign-up sheets' import.
+		IndexHeaderActions(action.NewResourceAction(RemindPendingReaders{}), action.NewImportAction()).
 		// A sponsor's report holds the readers who opted into its edition,
 		// which the team selects, emails and exports, and a partner's closed list
 		// is unsubscribed whole.
@@ -255,18 +259,67 @@ func masked(email string) string {
 	return name[:first] + "•••@" + domain
 }
 
-func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
-	if subscriber.Status != models.SubscriberStatusPending || !form.Extra[SubscriberInput](ctx).SendConfirmation {
-		return nil
-	}
+// mailConfirmation queues the email with the link that confirms a pending reader's address, as the website sends it.
+func mailConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
 	link, err := urls.SignedRoute(ctx, "subscriptions.confirm", subscriber.ID)
 	if err != nil {
 		return err
 	}
-	if err := mail.To(mail.Addr(subscriber.Email)).Queue(ctx, mail.Message{
+
+	return mail.To(mail.Addr(subscriber.Email)).Queue(ctx, mail.Message{
 		Subject: "Confirm your subscription to The Forge",
 		Text:    fmt.Sprintf("Hi %s,\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n%s\n\nIf you didn't sign up for it, ignore this email and you won't get the newsletter.", subscriber.FirstName, link),
-	}); err != nil {
+	})
+}
+
+// RemindPendingReaders mails the link that confirms their address again to
+// every reader of the title who hasn't opened the first. A list of a big
+// title takes longer than a request, so it runs on the mail queue's worker,
+// and one reminder at a time, so that no reader gets the link twice.
+type RemindPendingReaders struct{}
+
+// Definition queues the reminder on the mail queue, one at a time.
+func (RemindPendingReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label(newsroomCatalog.Label("subscribers.remind_pending_readers")).
+		Icon(schema.IconMailCheck).
+		RequiresConfirmation().
+		ModalDescription("Each reader who hasn't confirmed their address gets the link again.").
+		Queue("mail").
+		WithoutOverlapping()
+}
+
+// Authorize admits the staff who add readers.
+func (RemindPendingReaders) Authorize(ctx context.Context, user *models.User) error {
+	return policies.ManageSubscribers()(ctx, user)
+}
+
+// Handle mails each pending reader of the title and says how many it reminded.
+func (RemindPendingReaders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
+	publication, _ := tenancy.Key[int64](ctx)
+	pending, err := model.Query[models.Subscriber]().
+		WhereEq("publication_id", publication).
+		WhereEq("status", models.SubscriberStatusPending).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range pending {
+		if err := mailConfirmation(ctx, &pending[i]); err != nil {
+			return nil, err
+		}
+	}
+	if len(pending) == 1 {
+		return action.Success("One pending reader was reminded."), nil
+	}
+
+	return action.Success(fmt.Sprintf("%d pending readers were reminded.", len(pending))), nil
+}
+
+func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
+	if subscriber.Status != models.SubscriberStatusPending || !form.Extra[SubscriberInput](ctx).SendConfirmation {
+		return nil
+	}
+	if err := mailConfirmation(ctx, subscriber); err != nil {
 		return err
 	}
 

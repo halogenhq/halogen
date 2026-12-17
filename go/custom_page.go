@@ -360,6 +360,8 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 				problems = append(problems, fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name))
 			case seen[name]:
 				problems = append(problems, fmt.Errorf("its header actions hold the %s action twice: show it once", name))
+			case queuedProblem(action) != "":
+				problems = append(problems, fmt.Errorf("its header actions hold the %s action, %s", name, queuedProblem(action)))
 			}
 			seen[name] = true
 		}
@@ -481,6 +483,28 @@ func (c *customPage) runAction(p *panel, r *web.Request) *web.Response {
 	}
 
 	return runHeaderAction(p, r, c.bound, c.slug)
+}
+
+// headerAction finds the action name of the header of the page at path, with the check that the page makes of its
+// user and the place that the action runs at, as the page's own route finds them, for a queued run's job.
+func (p *panel) headerAction(path, name string) (*bind.Action, func(context.Context) error, runPlace, bool) {
+	for _, d := range p.dashboards {
+		if action, ok := findAction(d.boundActions, name); ok && action.Kind == bind.ActionPage && strings.TrimPrefix(d.path(), "/") == path {
+			return action, d.authorize, d.actionPlace(action, name), true
+		}
+	}
+	for _, pg := range p.pages {
+		if action, ok := findAction(pg.boundHeader, name); ok && pg.path() == path {
+			return action, pg.allows, onPage(path, action, name), true
+		}
+	}
+	for _, c := range p.customPages {
+		if action, ok := findAction(c.bound, name); ok && c.slug == path {
+			return action, c.authorize, onPage(path, action, name), true
+		}
+	}
+
+	return nil, nil, runPlace{}, false
 }
 
 func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {

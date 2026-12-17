@@ -760,7 +760,9 @@ mod tests {
         let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
-            Select::new(Post::VIEWS).default_with(views),
+            Select::new(Post::VIEWS)
+                .options([(1, "One"), (5, "Five"), (100, "A hundred")])
+                .default_with(views),
         ));
         assert_eq!(
             form.spec.check(&["views"]),

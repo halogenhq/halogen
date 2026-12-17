@@ -283,8 +283,10 @@ func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*
 		return nil, fmt.Errorf("the panel's %s action %s can't read its badge for each request with CountBadgeFunc: only a resource's or a page's own action on no record does, so give it a CountBadge", kind, bound.Schema.Name)
 	case definition.atomic && kind != "bulk":
 		return nil, fmt.Errorf("the panel's %s action %s doesn't run on a selection: only a bulk action runs atomically", kind, bound.Schema.Name)
-	case kind == "header" && (definition.undoable || definition.requiresVersion || definition.queued):
-		return nil, fmt.Errorf("the panel's header action %s runs on no record, so it has no changes to undo, no version to require and no records to queue", bound.Schema.Name)
+	case kind == "header" && (definition.undoable || definition.requiresVersion):
+		return nil, fmt.Errorf("the panel's header action %s runs on no record, so it has no changes to undo and no version to require", bound.Schema.Name)
+	case kind == "header" && definition.queued:
+		return nil, fmt.Errorf("the panel's header action %s runs during the request: only a resource's or a page's own action runs on the queue", bound.Schema.Name)
 	}
 	if kind == "header" && bound.WithoutTransactions {
 		return nil, fmt.Errorf("the panel's header action %s runs in no transaction already: remove its WithoutDatabaseTransactions", bound.Schema.Name)

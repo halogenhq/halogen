@@ -529,6 +529,20 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         &self.actions
     }
 
+    fn queued_actions(&self) -> Vec<String> {
+        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    }
+
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: &'a str,
+        input: Map<String, Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, ActionResult> {
+        Box::pin(self.actions.run(user, self.slug(), action, input, transactions))
+    }
+
     fn upload_rules<'a>(
         &'a self,
         user: &'a P::User,
