@@ -143,13 +143,14 @@ func LabelsOf(name string) Labels {
 	return Labels{Slug: Plural(Kebab(name)), Model: model, Plural: plural, Navigation: Title(plural)}
 }
 
-// The first segments of a panel's own paths, those that only the Rust edition's panel has yet included.
+// The first segments of a panel's own paths, those that only the Rust edition's panel has yet included, and the
+// assistant's two, whose routes come in a patch, which can't take a slug that a resource may have.
 var reserved = []string{
 	"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest", "api",
 	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
 	"global-search", "activity", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
-	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready",
+	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready", "assistant", "screens",
 }
 
 // IsReserved reports whether segment, in any case, is the first segment of
