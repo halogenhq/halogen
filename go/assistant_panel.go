@@ -33,6 +33,9 @@ func (p *panel) assistantProblems() []error {
 	if users := p.users.Type(); settings.User != nil && settings.User != users {
 		problem("its assistant's VisibleFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.User, users)
 	}
+	if users := p.users.Type(); settings.ProviderUser != nil && settings.ProviderUser != users {
+		problem("its assistant's ProviderFunc takes %s, and the panel's users are %s: take the panel's user", settings.ProviderUser, users)
+	}
 
 	return problems
 }

@@ -19,4 +19,10 @@ type Assistant struct {
 	Suggestions []i18n.Label
 	// KeyBindings are the shortcuts that open it.
 	KeyBindings []string
+	// Provider gives the provider of a request's user, an
+	// assistant.TextProvider, which the panel's own types can't name here.
+	// None leaves it to the environment, and ProviderUser is the type of the
+	// users whom it takes.
+	Provider     func(ctx context.Context) (any, error)
+	ProviderUser reflect.Type
 }
