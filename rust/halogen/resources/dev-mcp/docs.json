@@ -1561,32 +1561,32 @@
     {
      "depth": 1,
      "heading": "Group resources in a cluster",
-     "markdown": "Place related resources, pages and dashboards under one navigation item, URL prefix, breadcrumb and sub-navigation.\n\nPut Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. Schema pages, custom pages and dashboards join the same cluster."
+     "markdown": "Place related resources, pages and dashboards under one navigation item, URL prefix, breadcrumb and sub-navigation.\n\nPut Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does."
     },
     {
      "depth": 2,
      "heading": "Declare the cluster",
-     "markdown": "Derive `halogen::Cluster` on a unit struct. Its `#[cluster(..)]` attribute gives `CatalogCluster` the store icon and sort position 2.\n\n```rs title=\"src/admin/clusters/catalog.rs\"\nuse halogen::Icon;\n\n/// The catalog: the products, their categories, and what runs low.\n#[derive(halogen::Cluster)]\n#[cluster(navigation_icon = Icon::Store, navigation_sort = 2)]\npub struct CatalogCluster;\n```\n\nThe derive drops the `Cluster` suffix, so the slug is `catalog` and the title **Catalog**. `laravel make:halogen-cluster Catalog` writes the declaration and prints how each kind of member joins it.\n\n| Argument | Value | Default |\n|---|---|---|\n| `slug` | Kebab-case segment | Derived slug |\n| `title` | Words or a catalog key | Derived title |\n| `navigation_label` | Words or a catalog key | Title |\n| `navigation_icon` | `Icon` | None |\n| `navigation_group` | The group's label, as `Department::Sales` | None |\n| `navigation_sort` | `i32` | After sorted items |\n| `breadcrumb` | Words or a catalog key | Title |\n\nA literal slug uses lowercase ASCII letters and digits, with single hyphens between words. Rust rejects any other literal. A [catalog key](languages.md#label-your-own-fields-from-a-catalog), such as `title = Shop::Catalog`, resolves in the request's locale on every page.\n\nThe derive implements the `Cluster` trait. Its `title`, `navigation_label` and `breadcrumb` return a `Label`, its `navigation_group` an `Option<Label>`, and `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT` are constants. A page's own navigation item has the same names and types."
+     "markdown": "Derive `halogen::Cluster` on a unit struct. Its `#[cluster(..)]` attribute gives `CatalogCluster` the store icon and sort position 2.\n\n```rs title=\"src/admin/clusters/catalog.rs\"\nuse halogen::Icon;\n\n/// The catalog: the products, their categories, and what runs low.\n#[derive(halogen::Cluster)]\n#[cluster(navigation_icon = Icon::Store, navigation_sort = 2)]\npub struct CatalogCluster;\n```\n\nThe derive drops the `Cluster` suffix, so the slug is `catalog` and the title **Catalog**. `laravel make:halogen-cluster Catalog` writes the declaration and prints how each kind of member joins it.\n\n| Argument | Value | Default |\n|---|---|---|\n| `slug` | Kebab-case segment | Derived slug |\n| `title` | Words or a catalog key | Derived title |\n| `navigation_label` | Words or a catalog key | Title |\n| `navigation_icon` | `Icon` | None |\n| `navigation_group` | The group's label, as `Department::Sales` | None |\n| `navigation_sort` | `i32` | After sorted items |\n| `breadcrumb` | Words or a catalog key | Title |\n\nA literal slug uses lowercase ASCII letters and digits, with single hyphens between words, and Rust rejects any other literal. A [catalog key](languages.md#label-your-own-fields-from-a-catalog), such as `title = Shop::Catalog`, resolves in the request's locale on every page.\n\nThe derive implements the `Cluster` trait. Its `title`, `navigation_label` and `breadcrumb` return a `Label`, its `navigation_group` an `Option<Label>`, and `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT` are constants. A page's own navigation item has the same names and types. The cluster's `navigation_group` places its item in the sidebar. Its members take no group of their own."
     },
     {
      "depth": 2,
      "heading": "Assign the members",
-     "markdown": "Import `CatalogCluster` from `crate::admin::clusters`. Both resource declarations set `cluster = CatalogCluster` and bind their form and table to the model's name. Products sorts first. Categories is a simple resource and sorts second.\n\n```rs title=\"src/admin/resources/products.rs\"\nuse halogen::form::{Form, TextInput};\nuse halogen::table::{Table, TextColumn};\nuse halogen::{Icon, Panel};\nuse halogen_react::React;\n\nuse crate::admin::clusters::CatalogCluster;\nuse crate::models::{Category, CategoryPolicy, Product, ProductPolicy, User};\nuse crate::policies::AdminPolicy;\n\n#[halogen::resource(\n    model = Product,\n    policy = ProductPolicy,\n    cluster = CatalogCluster,\n    navigation_icon = Icon::Package,\n    navigation_sort = 1,\n    record_title_attribute = Product::name\n)]\nimpl halogen::ResourceHooks for ProductResource {\n    fn form(form: Form<Product>) -> Form<Product> {\n        form.components((TextInput::new(Product::name).required(),))\n    }\n\n    fn table(table: Table<Product>) -> Table<Product> {\n        table.columns((TextColumn::new(Product::name),))\n    }\n    // …\n}\n\n#[halogen::resource(\n    model = Category,\n    policy = CategoryPolicy,\n    simple,\n    cluster = CatalogCluster,\n    navigation_icon = Icon::FolderTree,\n    navigation_sort = 2,\n    record_title_attribute = Category::name\n)]\nimpl halogen::ResourceHooks for CategoryResource {\n    fn form(form: Form<Category>) -> Form<Category> {\n        form.components((TextInput::new(Category::name).required(),))\n    }\n\n    fn table(table: Table<Category>) -> Table<Category> {\n        table.columns((TextColumn::new(Category::name),))\n    }\n}\n\nfn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .renderer::<React>()\n        .resource::<ProductResource>()\n        .resource::<CategoryResource>()\n}\n```\n\nRegister both resources on your panel beside its renderer. The panel adds the cluster with its first member. A [schema page](../pages/schema-pages.md) joins with the same `cluster` argument on `#[halogen::page]`.\n\n`/admin/catalog` redirects to the first member the user may open, or answers `403` when they may open none. Products lives at `/admin/catalog/products`, and its typed URLs carry the prefix. **Catalog** stays active on every member page and starts its breadcrumbs."
+     "markdown": "Import `CatalogCluster` from `crate::admin::clusters`. Both resource declarations set `cluster = CatalogCluster` and bind their form and table to the model's name. Products sorts first. Categories is a simple resource and sorts second.\n\n```rs title=\"src/admin/resources/products.rs\"\nuse halogen::form::{Form, TextInput};\nuse halogen::table::{Table, TextColumn};\nuse halogen::{Icon, Panel};\nuse halogen_react::React;\n\nuse crate::admin::clusters::CatalogCluster;\nuse crate::models::{Category, CategoryPolicy, Product, ProductPolicy, User};\nuse crate::policies::AdminPolicy;\n\n#[halogen::resource(\n    model = Product,\n    policy = ProductPolicy,\n    cluster = CatalogCluster,\n    navigation_icon = Icon::Package,\n    navigation_sort = 1,\n    record_title_attribute = Product::name\n)]\nimpl halogen::ResourceHooks for ProductResource {\n    fn form(form: Form<Product>) -> Form<Product> {\n        form.components((TextInput::new(Product::name).required(),))\n    }\n\n    fn table(table: Table<Product>) -> Table<Product> {\n        table.columns((TextColumn::new(Product::name),))\n    }\n    // …\n}\n\n#[halogen::resource(\n    model = Category,\n    policy = CategoryPolicy,\n    simple,\n    cluster = CatalogCluster,\n    navigation_icon = Icon::FolderTree,\n    navigation_sort = 2,\n    record_title_attribute = Category::name\n)]\nimpl halogen::ResourceHooks for CategoryResource {\n    fn form(form: Form<Category>) -> Form<Category> {\n        form.components((TextInput::new(Category::name).required(),))\n    }\n\n    fn table(table: Table<Category>) -> Table<Category> {\n        table.columns((TextColumn::new(Category::name),))\n    }\n}\n\nfn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .renderer::<React>()\n        .resource::<ProductResource>()\n        .resource::<CategoryResource>()\n}\n```\n\nRegister both resources on your panel beside its renderer. The panel adds the cluster with its first member. A schema page joins with the same `cluster` argument on `#[halogen::page]`.\n\n`/admin/catalog` redirects to the first member the user may open, or answers `403` when they may open none. Products lives at `/admin/catalog/products`, and its typed URLs carry the prefix. **Catalog** stays active on every member page and starts its breadcrumbs."
     },
     {
      "depth": 2,
      "heading": "Add a custom page or a dashboard",
-     "markdown": "A custom page joins through its `PanelPage`: set `CLUSTER` to `Some(ClusterInfo::of::<CatalogCluster>())` beside its user, slug and title. Its `CustomPage` names the `StockCount` component, takes unit props and query, and checks `ProductPolicy::view_any` in `authorize`.\n\n```rs title=\"src/admin/pages/stock_count.rs\"\nuse std::future::Future;\n\nuse halogen::PanelPage;\nuse halogen::cluster::ClusterInfo;\nuse halogen::custom::CustomPage;\nuse halogen::i18n::Label;\nuse laravel::auth::{Ability, Access};\n\nuse crate::admin::clusters::CatalogCluster;\nuse crate::models::{ProductPolicy, User};\n\n/// The count that the team walks the shelves with.\npub struct StockCountPage;\n\nimpl PanelPage for StockCountPage {\n    type User = User;\n    const SLUG: &'static str = \"stock-count\";\n    const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<CatalogCluster>());\n\n    fn title() -> Label {\n        \"Stock count\".into()\n    }\n}\n\nimpl CustomPage for StockCountPage {\n    type Props = ();\n    type Query = ();\n\n    const COMPONENT: &'static str = \"StockCount\";\n\n    fn authorize(\n        user: &User,\n    ) -> impl Future<Output = laravel::Result<Access>> + Send {\n        Ability::check(ProductPolicy::view_any, Some(user), ())\n    }\n\n    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {\n        Ok(())\n    }\n}\n```\n\nRegister `custom_page::<StockCountPage>()` on the panel. `StockCountPage::url()` gives `/admin/catalog/stock-count`, and the page's header actions and handlers take the same prefix. The renderer draws the `breadcrumbs` and `subNavigation` props around the [custom page's](../pages/custom-pages.md) component.\n\nA [dashboard](../widgets/dashboards.md) sets `CLUSTER` on its `PanelPage` too, with a nonempty `SLUG`. The home dashboard stays at the panel's root."
+     "markdown": "A custom page joins through its `PanelPage`: set `CLUSTER` to `Some(ClusterInfo::of::<CatalogCluster>())` beside its user, slug and title. Its `CustomPage` names the `StockCount` component, takes unit props and query, and checks `ProductPolicy::view_any` in `authorize`.\n\n```rs title=\"src/admin/pages/stock_count.rs\"\nuse std::future::Future;\n\nuse halogen::PanelPage;\nuse halogen::cluster::ClusterInfo;\nuse halogen::custom::CustomPage;\nuse halogen::i18n::Label;\nuse laravel::auth::{Ability, Access};\n\nuse crate::admin::clusters::CatalogCluster;\nuse crate::models::{ProductPolicy, User};\n\n/// The count that the team walks the shelves with.\npub struct StockCountPage;\n\nimpl PanelPage for StockCountPage {\n    type User = User;\n    const SLUG: &'static str = \"stock-count\";\n    const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<CatalogCluster>());\n\n    fn title() -> Label {\n        \"Stock count\".into()\n    }\n}\n\nimpl CustomPage for StockCountPage {\n    type Props = ();\n    type Query = ();\n\n    const COMPONENT: &'static str = \"StockCount\";\n\n    fn authorize(\n        user: &User,\n    ) -> impl Future<Output = laravel::Result<Access>> + Send {\n        Ability::check(ProductPolicy::view_any, Some(user), ())\n    }\n\n    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {\n        Ok(())\n    }\n}\n```\n\nRegister `custom_page::<StockCountPage>()` on the panel. `StockCountPage::url()` gives `/admin/catalog/stock-count`, and the page's header actions and handlers take the same prefix. The renderer draws the `breadcrumbs` and `subNavigation` props around the custom page's component.\n\nA dashboard sets `CLUSTER` on its `PanelPage` too, with a nonempty `SLUG`, and opens at `/admin/catalog/<slug>` with the cluster's breadcrumbs and sub-navigation around its widgets. The home dashboard, whose slug is empty, stays at the panel's root, and the boot refuses one that names a cluster."
     },
     {
      "depth": 2,
      "heading": "File a registration in a cluster",
-     "markdown": "To place a [plugin's](../plugins/reference.md) page, call `page.cluster(ClusterInfo::of::<CatalogCluster>())` inside `page_with` or `custom_page_with`. The registration takes the cluster's prefix and sub-navigation in that panel.\n\nFor a resource, return the chosen cluster from [`ResourceConfiguration::cluster`](../resources/labels-and-urls.md#register-a-configured-resource). The plugin's `Placement` stores an `Option<ClusterInfo>` and returns it unchanged.\n\n```rs title=\"src/placement.rs\"\nuse halogen::ResourceConfiguration;\nuse halogen::cluster::ClusterInfo;\n\n/// Where the application files the plugin's resource: the cluster that it gives the\n/// plugin.\n#[derive(Default)]\npub struct Placement {\n    cluster: Option<ClusterInfo>,\n}\n\nimpl ResourceConfiguration for Placement {\n    fn cluster(&self) -> Option<ClusterInfo> {\n        self.cluster\n    }\n}\n```\n\nHave the plugin's builder take `cluster::<C: Cluster>()` and store `ClusterInfo::of::<C>()`. Pass the placement to `Resource::with_configuration` when you call `configured_resource`. A cluster that the registration gives overrides the resource's own declaration.\n\nA test reaches the routes of a member placed at registration with `app.halogen().in_cluster::<CatalogCluster>()`."
+     "markdown": "A [plugin's](../plugins/reference.md) page joins your cluster through its registration: `page.cluster(ClusterInfo::of::<CatalogCluster>())` inside `page_with` or `custom_page_with` gives it the cluster's prefix and sub-navigation in that panel.\n\nA resource joins through its configuration, whose [`ResourceConfiguration::cluster`](../resources/labels-and-urls.md#register-a-configured-resource) returns the cluster. This one stores an `Option<ClusterInfo>` and returns it unchanged.\n\n```rs title=\"src/placement.rs\"\nuse halogen::ResourceConfiguration;\nuse halogen::cluster::ClusterInfo;\n\n/// Where the application files the plugin's resource: the cluster that it gives the\n/// plugin.\n#[derive(Default)]\npub struct Placement {\n    cluster: Option<ClusterInfo>,\n}\n\nimpl ResourceConfiguration for Placement {\n    fn cluster(&self) -> Option<ClusterInfo> {\n        self.cluster\n    }\n}\n```\n\nThe plugin's builder takes `cluster::<C: Cluster>()` and stores `ClusterInfo::of::<C>()`, and the plugin passes the configuration to `Resource::with_configuration` when it calls `configured_resource`. A cluster that the registration gives overrides the resource's own declaration.\n\nA plugin that lets you choose a cluster or a sidebar group keeps a [`halogen::Placement`](../plugins/reference.md#placement), the configuration that Halogen ships for this, and hands it to each resource and to `page.placement(&placement)`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the resources and pages take no group. [Register a configured resource](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.\n\nA test reaches the routes of a member placed at registration with `app.halogen().in_cluster::<CatalogCluster>()`."
     },
     {
      "depth": 2,
      "heading": "Order the sub-navigation",
-     "markdown": "Members sort by `navigation_sort`, then by registration order, resources before pages. A user sees the resources whose `view_any` allows them and the pages whose policy does. A schema page leaves the sub-navigation with `navigation = false`, and a custom page or a dashboard with `SHOULD_REGISTER_NAVIGATION = false` on its `PanelPage`. Its routes stay open.\n\nTo put the links above the content of cluster pages and record pages alike, set `sub_navigation_position` on the panel.\n\n```rs title=\"src/admin/mod.rs\"\nuse halogen::{Panel, SubNavigationPosition};\nuse halogen_react::React;\n\nuse crate::models::User;\nuse crate::policies::AdminPolicy;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .renderer::<React>()\n        .sub_navigation_position(SubNavigationPosition::Top)\n}\n```\n\n`Start` is the default, and `End` puts the links after the content. Below the large viewport breakpoint, every position shows them as a row above the content."
+     "markdown": "Members sort by `navigation_sort`, then by registration order, resources before pages. A user sees the resources whose `view_any` allows them and the pages and dashboards whose policy does. A schema page leaves the sub-navigation with `navigation = false`, and a custom page or a dashboard with `SHOULD_REGISTER_NAVIGATION = false` on its `PanelPage`. Its routes stay open.\n\nTo put the links above the content of cluster pages and [record pages](../resources/record-pages.md) alike, set `sub_navigation_position` on the panel.\n\n```rs title=\"src/admin/mod.rs\"\nuse halogen::{Panel, SubNavigationPosition};\nuse halogen_react::React;\n\nuse crate::models::User;\nuse crate::policies::AdminPolicy;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .renderer::<React>()\n        .sub_navigation_position(SubNavigationPosition::Top)\n}\n```\n\n`Start` is the default, `End` puts the links after the content and `Top` above it. Below the large viewport breakpoint, every position shows them as a row above the content."
     },
     {
      "depth": 2,
@@ -1596,12 +1596,12 @@
     {
      "depth": 2,
      "heading": "Keep the boundary valid",
-     "markdown": "Nested resources stay under their parent records, and record pages in their record's sub-navigation. A cluster's navigation has one level, with one icon per member, so the macros reject `navigation_parent_item` and `navigation_active_icon` beside `cluster`.\n\nThe [boot checks](../reference/boot-configuration.md#navigation-and-clusters) refuse these configurations:\n\n- Two clusters share a slug, a label or breadcrumb is empty, or a route collides with a member's path.\n- The home dashboard or a nested resource joins a cluster.\n- A member takes a navigation group. Give the group to the cluster instead.\n- A sidebar item targets a member directly.\n- A cluster's item has no registered member.\n\nAccess to Products never grants access to Categories."
+     "markdown": "Nested resources stay under their parent records, and record pages in their record's sub-navigation. A cluster's sub-navigation is one flat list, with each member's own icon and no groups, so the macros reject `navigation_parent_item` and `navigation_active_icon` beside `cluster`.\n\nThe [boot checks](../reference/boot-configuration.md#navigation-and-clusters) refuse these configurations:\n\n- Two clusters share a slug, a label or breadcrumb is empty, or a cluster's slug is another route's.\n- The home dashboard or a nested resource joins a cluster. The nested resource's parent joins instead.\n- A member takes a navigation group, whether it declares one or its registration gives it one. Give the group to the cluster instead.\n- A member takes a parent item or an active icon, such as a resource that a configuration files in a cluster.\n- A sidebar item names a member, or an item outside the cluster nests under one. Name the cluster with `NavigationItem::cluster::<CatalogCluster>()`.\n- A cluster's item has no registered member.\n\n```text\nthe resource `catalog/products` joins the cluster `CatalogCluster` and the navigation group `Sales`: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead\n```\n\nAccess to Products never grants access to Categories."
     },
     {
      "depth": 2,
      "heading": "See also",
-     "markdown": "- **How-to** [Organize the navigation](navigation.md)\n- **How-to** [Add pages under a record](../resources/record-pages.md)\n- **How-to** [Register a configured resource](../resources/labels-and-urls.md#register-a-configured-resource)\n- **How-to** [Keep lists, records and widgets live](../realtime/live-data.md)\n- **Testing** [Test pages and widgets](../testing/pages-and-widgets.md)"
+     "markdown": "- **How-to** [Organize the navigation](navigation.md)\n- **How-to** [Add pages under a record](../resources/record-pages.md)\n- **Reference** [Navigation and cluster boot errors](../reference/boot-configuration.md#navigation-and-clusters)\n- **How-to** [Keep lists, records and widgets live](../realtime/live-data.md)\n- **Testing** [Test pages and widgets](../testing/pages-and-widgets.md)"
     }
    ]
   },
@@ -18567,7 +18567,7 @@
     {
      "depth": 1,
      "heading": "Panel and integration boot errors",
-     "markdown": "Find exact diagnostics, their causes and configuration fixes for this declaration area.\n\nFind the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run."
+     "markdown": "Match a renderer, asset, navigation, feature, language, plugin or panel boot error to the setting that fixes it.\n\nFind the message that your panel reports, then correct the setting that it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types and boot checks](../concepts/type-safety.md) explains when each check runs.\n\nThe panel's provider fails the application's boot with every problem that its checks find, one per line under the panel's path, and `halogen::testing::assert_panel_boots` panics with the same report:\n\n```text\nthe panel at `/admin` can't boot:\n- no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports\n```\n\nThe messages below are the report's lines."
     },
     {
      "depth": 2,
@@ -18577,17 +18577,17 @@
     {
      "depth": 3,
      "heading": "No renderer",
-     "markdown": "```text\nno renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports\n```\n\nRegister the renderer with `.renderer::<halogen_react::React>()` after adding its crate."
+     "markdown": "```text\nno renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports\n```\n\nAdd the renderer's crate and register its type, as Shop's `.renderer::<halogen_react::React>()` does."
     },
     {
      "depth": 3,
      "heading": "A renderer ID that cannot name its assets",
-     "markdown": "```text\nthe renderer React's ID `react/ui` isn't a plain name, such as `fixture`, which its vendor namespace needs\n```\n\nSet `Renderer::ID` to a plain vendor name such as `react`; slashes cannot identify the asset namespace."
+     "markdown": "```text\nthe renderer React's ID `react/ui` isn't a plain name, such as `fixture`, which its vendor namespace needs\n```\n\n`Renderer::ID` also names the vendor namespace that serves the renderer's files. Use a plain name such as `react`, without slashes."
     },
     {
      "depth": 3,
      "heading": "A renderer of another schema version",
-     "markdown": "```text\nthe renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1\n```\n\nThe bundle's `version.json` names the schema version of the `@halogenhq/core` that built it. Update server and renderer together so both read the same schema version."
+     "markdown": "```text\nthe renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1\n```\n\nThe bundle's `version.json` names the schema version of the `@halogenhq/core` that built it. Update the renderer's crate with Halogen's, so both read the same schema version."
     },
     {
      "depth": 3,
@@ -18597,17 +18597,17 @@
     {
      "depth": 3,
      "heading": "A renderer's bundle lacks a file",
-     "markdown": "```text\nthe renderer `react` (React)'s bundle has no `app.css`: build it, and embed the directory that holds it\n```\n\nBuild the renderer and embed its complete output, including styles, script, fonts, manifest, `version.json` and shared entries."
+     "markdown": "```text\nthe renderer `react` (React)'s bundle has no `app.css`: build it, and embed the directory that holds it\n```\n\nThe bundle needs its script, styles, fonts, Vite manifest, `version.json` and the entry of each shared module. Build the renderer and embed its whole output."
     },
     {
      "depth": 3,
      "heading": "A renderer that can't render on the server",
-     "markdown": "```text\nthe renderer `react` (React)'s bundle has no `ssr.js`, which `ssr()` renders the pages with: update the renderer, or drop `ssr()`\n```\n\nUpdate to a release of the renderer that has the file. Without `ssr()` the panel paints its shell and [the browser draws the page](../deployment/server-rendering.md)."
+     "markdown": "```text\nthe renderer `react` (React)'s bundle has no `ssr.js`, which `ssr()` renders the pages with: update the renderer, or drop `ssr()`\n```\n\nUpdate to a release of the renderer that ships `ssr.js`. Without `ssr()`, the panel sends its shell and [the browser draws the page](../deployment/server-rendering.md)."
     },
     {
      "depth": 3,
      "heading": "An asset module for another renderer",
-     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new(React, url)`, or as custom elements\n```\n\nRebuild the module for the selected renderer, or target `CustomElements` for renderer-independent components. The type's name stands in parentheses only when the module names its renderer by its value."
+     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new(React, url)`, or as custom elements\n```\n\nRebuild the module for the panel's renderer, or target `CustomElements` for components that work on any renderer. The type's name stands in parentheses only when the module names its renderer by its value."
     },
     {
      "depth": 3,
@@ -18617,22 +18617,22 @@
     {
      "depth": 3,
      "heading": "An asset module of another schema version",
-     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen\n```\n\nInstall matching core packages and rebuild the module against the server's wire version."
+     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen\n```\n\nInstall the `@halogenhq/core` of the Halogen release that the application requires and rebuild the module."
     },
     {
      "depth": 3,
      "heading": "A component no asset module lists",
-     "markdown": "```text\nProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new(R, url).components([\"StockGauge\"])`\n```\n\nAdd the component to its module's `.components([..])`; list custom page components in `.pages([..])`."
+     "markdown": "```text\nProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new(R, url).components([\"StockGauge\"])`\n```\n\nAdd the name to its module's `.components([..])`. A custom page's component goes in `.pages([..])`."
     },
     {
      "depth": 3,
      "heading": "An asset module, stylesheet or theme missing from the public directory",
-     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` isn't in the public directory, at `/srv/shop/public/build/halogen-extensions/extensions.js`: build it before the server starts\n```\n\n```text\nthe theme `/build/halogen/theme.css` isn't in the public directory, at `/srv/shop/public/build/halogen/theme.css`: compile it before the server starts\n```\n\nBuild the module or compile the stylesheet before starting the application. Keep local URLs inside the public directory."
+     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` isn't in the public directory, at `/srv/shop/public/build/halogen-extensions/extensions.js`: build it before the server starts\n```\n\n```text\nthe theme `/build/halogen/theme.css` isn't in the public directory, at `/srv/shop/public/build/halogen/theme.css`: compile it before the server starts\n```\n\nBuild the module or compile the theme before the application starts, and deploy the whole build directory. A local URL stays inside the public directory."
     },
     {
      "depth": 3,
      "heading": "An asset module whose Vite manifest lacks it",
-     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it\n```\n\nThe `manifest.json` beside the module belongs to another build, such as the application's own, which shares its directory. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way, saying so."
+     "markdown": "```text\nthe asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it\n```\n\nThe `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way and says so."
     },
     {
      "depth": 3,
@@ -18642,32 +18642,32 @@
     {
      "depth": 2,
      "heading": "Navigation and clusters",
-     "markdown": "A navigation item that the panel adds with `navigation_item` is named by its resource's or page's type, as `ProductResource`, or by its label. A resource or a page that declares its own parent with `navigation_parent_item` is named by its slug, as `categories`."
+     "markdown": "A message names an item that the panel adds with `navigation_item` by its resource's or page's type, as `ProductResource`, or by its label. A resource or a page that declares its own place in the navigation goes by its slug, as `categories` or `catalog/stock-count`."
     },
     {
      "depth": 3,
      "heading": "Shell options that leave no place for navigation",
-     "markdown": "```text\nit has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar\n```\n\n```text\nit has `top_navigation` and `without_navigation`: drop one of them\n```\n\n```text\nit has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of the sidebar and the topbar\n```\n\nKeep the topbar when selecting top navigation, and retain either the sidebar or the topbar for the user menu."
+     "markdown": "```text\nit has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar\n```\n\n```text\nit has `top_navigation` and `without_navigation`: drop one of them\n```\n\n```text\nit has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of the sidebar and the topbar\n```\n\nKeep the topbar with `top_navigation`, and keep the sidebar or the topbar for the user menu."
     },
     {
      "depth": 3,
      "heading": "A navigation item without a URL",
-     "markdown": "```text\na navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`\n```\n\nGive the item `.url(\"/reports\")` or a typed resource or page destination."
+     "markdown": "```text\na navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`\n```\n\nGive the item `.url(\"/reports\")`, or a resource or page that it leads to."
     },
     {
      "depth": 3,
      "heading": "A navigation item names an unregistered resource",
-     "markdown": "```text\na navigation item names `ProductResource`, which the panel doesn't register: add it with `resource` or `page`\n```\n\nRegister the destination type on this panel before linking to it."
+     "markdown": "```text\na navigation item names `ProductResource`, which the panel doesn't register: add it with `resource` or `page`\n```\n\nRegister the destination on this panel before the item names it."
     },
     {
      "depth": 3,
      "heading": "Two navigation items name one resource",
-     "markdown": "```text\ntwo navigation items name `ProductResource`: keep one\n```\n\nRemove the duplicate item so the resource has one navigation entry."
+     "markdown": "```text\ntwo navigation items name `ProductResource`: keep one\n```\n\nRemove the duplicate item so the resource has one place in the navigation."
     },
     {
      "depth": 3,
      "heading": "A navigation item names a cluster's member",
-     "markdown": "```text\na navigation item names `ProductResource`, which joins the cluster `CatalogCluster` and shows in its sub-navigation: name the cluster with `NavigationItem::cluster::<CatalogCluster>()`\n```\n\nA member of a cluster shows in the cluster's sub-navigation rather than the sidebar. Place the cluster's item, or remove the item."
+     "markdown": "```text\na navigation item names `ProductResource`, which joins the cluster `CatalogCluster` and shows in its sub-navigation: name the cluster with `NavigationItem::cluster::<CatalogCluster>()`\n```\n\nA member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for. Place the cluster's item, or remove the item."
     },
     {
      "depth": 3,
@@ -18682,12 +18682,12 @@
     {
      "depth": 3,
      "heading": "Two Activity items",
-     "markdown": "```text\ntwo navigation items lead to the Activity page: keep one\n```\n\nKeep one `NavigationItem::activity()`, with the group and sort the page belongs at."
+     "markdown": "```text\ntwo navigation items lead to the Activity page: keep one\n```\n\nKeep one `NavigationItem::activity()`, with the group and sort that the page belongs at."
     },
     {
      "depth": 3,
      "heading": "An item is its own parent",
-     "markdown": "```text\nthe navigation item `ProductResource` is its own parent\n```\n\nChoose another parent, or remove `parent_item` or `navigation_parent_item`; an item can't contain itself."
+     "markdown": "```text\nthe navigation item `ProductResource` is its own parent\n```\n\nGive `parent_item` or `navigation_parent_item` another parent, or remove it."
     },
     {
      "depth": 3,
@@ -18697,32 +18697,42 @@
     {
      "depth": 3,
      "heading": "An item and its parent have different groups",
-     "markdown": "```text\nthe navigation item `categories` is in another group than its parent `ProductResource`: put it in its parent's group\n```\n\nAssign the child to its parent's navigation group, on the resource or on the panel's item."
+     "markdown": "```text\nthe navigation item `categories` is in another group than its parent `ProductResource`: put it in its parent's group\n```\n\nPut the child in its parent's group, on the resource or on the panel's item."
     },
     {
      "depth": 3,
      "heading": "Navigation nested more than one level",
-     "markdown": "```text\nthe parent of the navigation item `ProductResource`, `CategoryResource`, is itself under another item: the navigation nests one level\n```\n\nAttach children to top-level items alone; the navigation nests one level."
+     "markdown": "```text\nthe parent of the navigation item `ProductResource`, `CategoryResource`, is itself under another item: the navigation nests one level\n```\n\nNest children under top-level items alone, since the navigation nests one level."
     },
     {
      "depth": 3,
      "heading": "A cluster's member under a parent",
-     "markdown": "```text\nthe navigation item `catalog/stock-count` joins the cluster `CatalogCluster`, whose sub-navigation doesn't nest: leave out its parent `OrderResource`\n```\n\nRemove the page's `NAVIGATION_PARENT_ITEM`, or take it out of the cluster."
+     "markdown": "```text\nthe navigation item `catalog/stock-count` joins the cluster `CatalogCluster`, whose sub-navigation doesn't nest: leave out its parent `OrderResource`\n```\n\nA cluster's sub-navigation lists its members side by side. The macros reject `navigation_parent_item` beside `cluster`, so the boot reports a member whose cluster comes from its configuration or its registration, or a `PanelPage` written by hand. Remove the parent, or take the member out of the cluster."
     },
     {
      "depth": 3,
      "heading": "A parent in a cluster",
-     "markdown": "```text\nthe parent of the navigation item `categories`, `ProductResource`, joins the cluster `CatalogCluster` and shows in its sub-navigation: nest the item under another\n```\n\nChoose a parent that shows in the sidebar, or let the child join the cluster too."
+     "markdown": "```text\nthe parent of the navigation item `categories`, `ProductResource`, joins the cluster `CatalogCluster` and shows in its sub-navigation: nest the item under another\n```\n\nThe parent shows in the cluster's sub-navigation rather than the sidebar, so the child has no item to nest under. Choose a parent that shows in the sidebar, or let the child join the cluster too, without its parent."
+    },
+    {
+     "depth": 3,
+     "heading": "A cluster's member in a navigation group",
+     "markdown": "```text\nthe resource `catalog/products` joins the cluster `CatalogCluster` and the navigation group `Sales`: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead\n```\n\nA page or a dashboard reports the same, as ``the page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel``, whether it declares the group or its registration gives it one. Move the group to the cluster's `navigation_group`, or remove the member's. A page's registration drops a declared group with `without_navigation_group()`. A [`halogen::Placement`](../plugins/reference.md#placement) gives no group in a cluster, so a plugin that files its resources and pages with one never reports this."
+    },
+    {
+     "depth": 3,
+     "heading": "A cluster's member with an active icon",
+     "markdown": "```text\nthe navigation item `catalog/categories` joins the cluster `CatalogCluster`, whose sub-navigation keeps its items' icons: leave out its active icon\n```\n\nA member's link in the sub-navigation keeps its icon while its pages are open. The macros reject `navigation_active_icon` beside `cluster`, so the boot reports a member whose cluster comes from its configuration or its registration, or a `PanelPage` written by hand. Remove the active icon, or take the member out of the cluster."
     },
     {
      "depth": 3,
      "heading": "A cluster has an empty label",
-     "markdown": "```text\nthe cluster `CatalogCluster` has an empty label: give it a title\n```\n\nSupply a nonempty navigation label and breadcrumb for the cluster."
+     "markdown": "```text\nthe cluster `CatalogCluster` has an empty label: give it a title\n```\n\nGive the cluster a title, which names its item and breadcrumb unless `navigation_label` or `breadcrumb` sets its own."
     },
     {
      "depth": 3,
      "heading": "Two clusters share a slug",
-     "markdown": "```text\nthe clusters `CatalogCluster` and `SalesCluster` share the slug `catalog`: give one another\n```\n\nDeclare a distinct slug for each cluster."
+     "markdown": "```text\nthe clusters `CatalogCluster` and `SalesCluster` share the slug `catalog`: give one another\n```\n\nGive each cluster its own `slug`."
     },
     {
      "depth": 3,
@@ -18732,7 +18742,7 @@
     {
      "depth": 3,
      "heading": "A clustered resource lacks its prefix",
-     "markdown": "```text\nthe resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`\n```\n\nInclude the cluster's prefix in a hand-written resource slug. The resource macro supplies it."
+     "markdown": "```text\nthe resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`\n```\n\n`#[halogen::resource]` gives a clustered resource the prefix. A resource whose slug is written by hand includes the cluster's, as `catalog/products`."
     },
     {
      "depth": 3,
@@ -18747,52 +18757,52 @@
     {
      "depth": 3,
      "heading": "An import or a queued export without database notifications",
-     "markdown": "```text\nthe `customers` resource's import tells its user how it went in a database notification: add `database_notifications` to the panel\n```\n\n```text\nthe `orders` resource's export is queued, or writes an XLSX file, whose link a database notification sends: add `database_notifications` to the panel\n```\n\nInstall and register database notifications before enabling imports, queued exports or XLSX delivery."
+     "markdown": "```text\nthe `customers` resource's import tells its user how it went in a database notification: add `database_notifications` to the panel\n```\n\n```text\nthe `orders` resource's export is queued, or writes an XLSX file, whose link a database notification sends: add `database_notifications` to the panel\n```\n\nGive the panel `database_notifications::<S>()` with its store before it offers an import, a queued export or a workbook."
     },
     {
      "depth": 3,
      "heading": "Multi-factor authentication without a profile",
-     "markdown": "```text\nit has multi-factor authentication but no profile, where users turn it on and off: add one with `.profile::<EditProfile>()`\n```\n\nRegister a profile page where users can manage their second factors."
+     "markdown": "```text\nit has multi-factor authentication but no profile, where users turn it on and off: add one with `.profile::<EditProfile>()`\n```\n\nGive the panel a profile page, where users turn their second factors on and off."
     },
     {
      "depth": 3,
      "heading": "Social login without providers",
-     "markdown": "```text\nits social login has no providers: pass at least one, such as `Provider::github()`\n```\n\nPass at least one configured provider to `social_login`."
+     "markdown": "```text\nits social login has no providers: pass at least one, such as `Provider::github()`\n```\n\nPass `social_login` at least one provider."
     },
     {
      "depth": 3,
      "heading": "A social login provider listed twice",
-     "markdown": "```text\nits social login offers the provider `github` twice: list each provider once\n```\n\nList each social provider once so its identifier names one sign-in button."
+     "markdown": "```text\nits social login offers the provider `github` twice: list each provider once\n```\n\nList each provider once, so that its name identifies one sign-in button."
     },
     {
      "depth": 3,
      "heading": "Duplicate second-factor provider IDs",
-     "markdown": "```text\nits multi-factor authentication has two providers with the ID `app`, which the challenge can't tell apart: give each its own\n```\n\nGive each second-factor provider a unique ID and register it once."
+     "markdown": "```text\nits multi-factor authentication has two providers with the ID `app`, which the challenge can't tell apart: give each its own\n```\n\nGive each second-factor provider its own ID, and add it once."
     },
     {
      "depth": 3,
      "heading": "Social login without a login page",
-     "markdown": "```text\nit has a social login and no login page, where its buttons show: drop `without_login()`\n```\n\nRetain a login page so social sign-in buttons have a page to occupy."
+     "markdown": "```text\nit has a social login and no login page, where its buttons show: drop `without_login()`\n```\n\nKeep the panel's login page, where the sign-in buttons show."
     },
     {
      "depth": 3,
      "heading": "Database notifications that poll too often",
-     "markdown": "```text\nthe database notifications can't poll more often than every millisecond\n```\n\nSelect a database-notification polling interval of at least one millisecond."
+     "markdown": "```text\nthe database notifications can't poll more often than every millisecond\n```\n\nGive the polling interval a millisecond or more."
     },
     {
      "depth": 3,
      "heading": "An Activity page without an activity log",
-     "markdown": "```text\nthe Activity page lists the panel's activity log: call `activity_log::<S>()` first\n```\n\nRegister the activity store before its page."
+     "markdown": "```text\nthe Activity page lists the panel's activity log: call `activity_log::<S>()` first\n```\n\nRegister the activity log's store before its page."
     },
     {
      "depth": 3,
      "heading": "The global search",
-     "markdown": "```text\nthe global search can't wait more than 5 seconds for the typing to stop\n```\n\n```text\nthe global search needs a key binding that opens the palette\n```\n\nKeep global-search debounce within five seconds and provide a palette-opening key binding."
+     "markdown": "```text\nthe global search can't wait more than 5 seconds for the typing to stop\n```\n\n```text\nthe global search needs a key binding that opens the palette\n```\n\nKeep the global search's debounce within five seconds, and give it at least one key binding that opens the palette."
     },
     {
      "depth": 3,
      "heading": "A retention without its store",
-     "markdown": "```text\nthe retention prunes the panel's activity log: call `activity_log::<S>()` first\n```\n\nRegister the activity or draft store before configuring its retention."
+     "markdown": "```text\nthe retention prunes the panel's activity log: call `activity_log::<S>()` first\n```\n\nRegister the activity log's or the drafts' store before its retention."
     },
     {
      "depth": 3,
@@ -18802,17 +18812,17 @@
     {
      "depth": 3,
      "heading": "Discussion emails without discussions",
-     "markdown": "```text\nthe discussions' mail sends their notifications: call `discussions::<S>()` first\n```\n\nRegister discussions before configuring discussion mail."
+     "markdown": "```text\nthe discussions' mail sends their notifications: call `discussions::<S>()` first\n```\n\nRegister discussions before their mail."
     },
     {
      "depth": 3,
      "heading": "A user menu item without a URL",
-     "markdown": "```text\na user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`\n```\n\nSupply a URL for the user-menu link."
+     "markdown": "```text\na user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`\n```\n\nGive the user menu's link a URL."
     },
     {
      "depth": 3,
      "heading": "Duplicate user menu actions",
-     "markdown": "```text\nthe user menu has the action `refresh-account` twice\n```\n\nPlace each user-menu action once."
+     "markdown": "```text\nthe user menu has the action `refresh-account` twice\n```\n\nPlace each user menu action once."
     },
     {
      "depth": 2,
@@ -18822,17 +18832,17 @@
     {
      "depth": 3,
      "heading": "A files disk that isn't configured",
-     "markdown": "```text\nthe panel's files disk is `uploads`, which the `filesystems` configuration doesn't have: add the disk, or name another\n```\n\nConfigure the selected filesystem disk or point `files_disk` at an existing private disk."
+     "markdown": "```text\nthe panel's files disk is `uploads`, which the `filesystems` configuration doesn't have: add the disk, or name another\n```\n\nAdd the disk to the `filesystems` configuration, or point `files_disk` at a private disk that exists."
     },
     {
      "depth": 3,
      "heading": "A public files disk",
-     "markdown": "```text\nthe panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`\n```\n\nSelect private working storage. Use `allow_public_files_disk()` only when public download access is intended."
+     "markdown": "```text\nthe panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`\n```\n\n[Keep the files disk private](../deployment/files.md#keep-the-files-disk-private). Use `allow_public_files_disk()` only when public downloads are what you want."
     },
     {
      "depth": 3,
      "heading": "A plugin's config section isn't set",
-     "markdown": "```text\nthe `reviews` plugin: its config section `ReviewsConfig` isn't set: derive `laravel::config::Section` for it, and discover it from the plugin crate's service provider\n```\n\nDerive the framework configuration section and discover it through the plugin service provider."
+     "markdown": "```text\nthe `reviews` plugin: its config section `ReviewsConfig` isn't set: derive `laravel::config::Section` for it, and discover it from the plugin crate's service provider\n```\n\nDerive the framework's configuration section for the plugin's config, and discover it from the plugin's service provider."
     },
     {
      "depth": 2,
@@ -18842,32 +18852,32 @@
     {
      "depth": 3,
      "heading": "A locale without messages",
-     "markdown": "```text\nthe panel's locale `vi` has no messages: add them with `Panel::translations(\"vi\", ..)`\n```\n\nRegister the locale's messages before selecting that locale."
+     "markdown": "```text\nthe panel's locale `vi` has no messages: add them with `Panel::translations(\"vi\", ..)`\n```\n\nLoad the locale's messages with `translations` before choosing it."
     },
     {
      "depth": 3,
      "heading": "Translations of keys Halogen doesn't have",
-     "markdown": "```text\nthe `vi` translations name messages that Halogen doesn't have: `resources.craeted`\n```\n\nCorrect unknown message keys against the shared catalog and supply a JSON object of string messages."
+     "markdown": "```text\nthe `vi` translations name messages that Halogen doesn't have: `resources.craeted`\n```\n\nCorrect the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), and pass a JSON object of string messages."
     },
     {
      "depth": 3,
      "heading": "An app catalog that misses a locale or a key",
-     "markdown": "```text\nthe `ShopText` catalog has no `vi` messages, a locale of the panel: add them to its `#[catalog(..)]`\n```\n\n```text\nthe `ShopText` catalog's `vi` messages lack `low_stock`\n```\n\n```text\nthe `ShopText` catalog's `vi` messages name keys that it doesn't declare: `low_stok`\n```\n\nSupply every declared application key in each panel locale and remove misspelled undeclared keys."
+     "markdown": "```text\nthe `ShopText` catalog has no `vi` messages, a locale of the panel: add them to its `#[catalog(..)]`\n```\n\n```text\nthe `ShopText` catalog's `vi` messages lack `low_stock`\n```\n\n```text\nthe `ShopText` catalog's `vi` messages name keys that it doesn't declare: `low_stok`\n```\n\nGive the catalog the messages of every locale of the panel, with every key that it declares, and remove the misspelled keys."
     },
     {
      "depth": 3,
      "heading": "A time zone the database lacks",
-     "markdown": "```text\nthe panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: failed to find time zone `Asia/Saigon City` in time zone database\n```\n\nChoose a valid IANA zone such as `Asia/Ho_Chi_Minh`."
+     "markdown": "```text\nthe panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: failed to find time zone `Asia/Saigon City` in time zone database\n```\n\nChoose a zone of the IANA database, such as `Asia/Ho_Chi_Minh`."
     },
     {
      "depth": 3,
      "heading": "An invalid formatting locale",
-     "markdown": "```text\nthe panel's formatting locale: \"vi_VN\" isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"\n```\n\nUse a BCP 47 tag such as `vi-VN`; a formatting-only locale needs no message catalog."
+     "markdown": "```text\nthe panel's formatting locale: \"vi_VN\" isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"\n```\n\nPass a BCP 47 tag such as `vi-VN`. A formatting locale needs no message catalog."
     },
     {
      "depth": 3,
      "heading": "An invalid currency code",
-     "markdown": "```text\nthe currency of the `price` field is an ISO 4217 code, such as \"EUR\", not \"euro\"\n```\n\nPass a three-letter ISO 4217 code such as `EUR` to the money builder."
+     "markdown": "```text\nthe currency of the `price` field is an ISO 4217 code, such as \"EUR\", not \"euro\"\n```\n\nPass the money builder a three-letter ISO 4217 code, such as `EUR`."
     },
     {
      "depth": 2,
@@ -18877,12 +18887,12 @@
     {
      "depth": 3,
      "heading": "A plugin of another schema version",
-     "markdown": "```text\nthe `reviews` plugin (Reviews) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1\n```\n\nSelect a plugin release whose `SCHEMA` matches the server's schema version."
+     "markdown": "```text\nthe `reviews` plugin (Reviews) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1\n```\n\nRequire a release of the plugin whose `SCHEMA` is this Halogen's schema version."
     },
     {
      "depth": 3,
      "heading": "Two plugins share an ID",
-     "markdown": "```text\nthe plugins Reviews and ProductReviews share the ID `reviews`: give each its own\n```\n\nRegister each plugin once and assign distinct `Plugin::ID` values."
+     "markdown": "```text\nthe plugins Reviews and ProductReviews share the ID `reviews`: give each its own\n```\n\nRegister each plugin once, and give each plugin type its own `Plugin::ID`."
     },
     {
      "depth": 3,
@@ -18892,17 +18902,17 @@
     {
      "depth": 3,
      "heading": "A plugin module without a schema declaration",
-     "markdown": "```text\nthe `reviews` plugin's asset module `/build/reviews.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`\n```\n\nDeclare the asset module's compiled schema version with `.schema(halogen::schema::VERSION)`."
+     "markdown": "```text\nthe `reviews` plugin's asset module `/build/reviews.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`\n```\n\nDeclare the schema version that the module's bundle was built for, as `.schema(halogen::schema::VERSION)`."
     },
     {
      "depth": 3,
      "heading": "A plugin module with a different schema declaration",
-     "markdown": "```text\nthe `reviews` plugin says its bundle was built for schema version 1, but its asset module `/build/reviews.js` lists version 2: rebuild the bundle with the `@halogenhq/core` of this Halogen, and set the plugin's `SCHEMA` and the module's `schema` to its version\n```\n\nRebuild with matching core packages and align plugin and asset-module schema declarations."
+     "markdown": "```text\nthe `reviews` plugin says its bundle was built for schema version 1, but its asset module `/build/reviews.js` lists version 2: rebuild the bundle with the `@halogenhq/core` of this Halogen, and set the plugin's `SCHEMA` and the module's `schema` to its version\n```\n\nRebuild the bundle with the matching core packages, then set the plugin's `SCHEMA` and each module's `schema` to the version it was built for."
     },
     {
      "depth": 3,
      "heading": "A component the plugin's modules don't list",
-     "markdown": "```text\nthe `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new(React, url).components([\"RatingStars\"])` or `AssetModule::new(CustomElements, url).components([\"RatingStars\"])`\n```\n\nList the plugin's rendered component in a module for the panel renderer or custom elements."
+     "markdown": "```text\nthe `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new(React, url).components([\"RatingStars\"])` or `AssetModule::new(CustomElements, url).components([\"RatingStars\"])`\n```\n\nList the component in the plugin's module for the panel's renderer or in its custom-element module."
     },
     {
      "depth": 2,
@@ -18912,27 +18922,27 @@
     {
      "depth": 3,
      "heading": "An invalid panel domain",
-     "markdown": "```text\nits domain `https://shop.example.com` isn't a host, such as `write.example.com`\n```\n\nPass a host without scheme or path to `domain`, such as `shop.example.com`."
+     "markdown": "```text\nits domain `https://shop.example.com` isn't a host, such as `write.example.com`\n```\n\nPass `domain` a host without a scheme or a path, such as `shop.example.com`."
     },
     {
      "depth": 3,
      "heading": "Duplicate panel IDs",
-     "markdown": "```text\ntwo panels of the users `User` have the ID `admin`: give each its own with `.id::<W>()`\n```\n\nGive each panel of the same user model its own panel ID type."
+     "markdown": "```text\ntwo panels of the users `User` have the ID `admin`: give each its own with `.id::<W>()`\n```\n\nGive each panel of one user model its own panel ID type."
     },
     {
      "depth": 3,
      "heading": "Duplicate paths and domains",
-     "markdown": "```text\nthe panels `admin` and `wholesale` are both at `/admin`: give each its own path or domain\n```\n\nChoose a distinct path or domain for each mounted panel."
+     "markdown": "```text\nthe panels `admin` and `wholesale` are both at `/admin`: give each its own path or domain\n```\n\nGive the second panel its own path, or mount it on its own domain."
     },
     {
      "depth": 3,
      "heading": "An ID set after its pages",
-     "markdown": "```text\n`.id::<Wholesale>()` comes right after `Panel::new`, but its pages came before it, bound to the panel `admin`: call `.id` first\n```\n\nSet the panel ID immediately after `Panel::new`, before registering any pages."
+     "markdown": "```text\n`.id::<Wholesale>()` comes right after `Panel::new`, but its pages came before it, bound to the panel `admin`: call `.id` first\n```\n\nSet the panel's ID right after `Panel::new`, before any page."
     },
     {
      "depth": 2,
      "heading": "See also",
-     "markdown": "- Reference: [Diagnose a failed boot](boot-errors.md)\n- Testing: [Smoke-test every resource](../testing/smoke-tests.md)\n- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)"
+     "markdown": "- Reference: [Diagnose a failed boot](boot-errors.md)\n- How-to: [Group resources in a cluster](../panels/clusters.md)\n- Testing: [Smoke-test every resource](../testing/smoke-tests.md)\n- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)"
     }
    ]
   },
@@ -19699,7 +19709,7 @@
     {
      "depth": 1,
      "heading": "Upgrade to 0.5 from 0.4",
-     "markdown": "Move a Halogen 0.4 panel and its Laravel to 0.5, declare what AI clients reach in fn ai, and keep OAuth consents per server.\n\nAllow about 10 minutes to move Shop from Halogen 0.4 to 0.5, most of it for the OAuth server's migration. A panel without an MCP server or OAuth has little to change. Budget more time if many resources declare what AI clients reach, if the panel keeps an activity log and its pages hold secrets, if a listener and an after hook of one resource depend on each other, if a plugin reads the panel's resources, or if you wrote a renderer.\n\nHalogen 0.5 runs on [Laravel for Rust 0.5](../../shared/support-policy.md#laravel-versions), so both move in one change. Follow the [upgrade procedure](index.md), and set `laravel-rust`, `halogen` and `halogen-react` to `\"0.5\"`, with any `@halogenhq/core` and `@halogenhq/react` dependencies. Keep your database driver feature. The schema version stays at 1.\n\nTwo changes compile and behave differently, so check them by hand: [the activity log records a page's saves](#page-saves-in-the-activity-log), and [an after hook runs before the write's event](#hook-before-event). The compiler finds the other changes to your Rust code, and TypeScript those to your components. The panel refuses to boot over the [renamed messages](#confirmation-messages) and the [reserved slugs](#reserved-slugs)."
+     "markdown": "Move a Halogen 0.4 panel and its Laravel to 0.5, declare what AI clients reach in fn ai, and keep OAuth consents per server.\n\nAllow about 10 minutes to move Shop from Halogen 0.4 to 0.5, most of it for the OAuth server's migration. A panel without an MCP server or OAuth has little to change. Budget more time if many resources declare what AI clients reach, if the panel keeps an activity log and its pages hold secrets, if a listener and an after hook of one resource depend on each other, if a plugin reads the panel's resources, or if you wrote a renderer.\n\nHalogen 0.5 runs on [Laravel for Rust 0.5](../../shared/support-policy.md#laravel-versions), so both move in one change. Follow the [upgrade procedure](index.md), and set `laravel-rust`, `halogen` and `halogen-react` to `\"0.5\"`, with any `@halogenhq/core` and `@halogenhq/react` dependencies. Keep your database driver feature. The schema version stays at 1.\n\nTwo changes compile and behave differently, so check them by hand: [the activity log records a page's saves](#page-saves-in-the-activity-log), and [an after hook runs before the write's event](#hook-before-event). The compiler finds the other changes to your Rust code, and TypeScript those to your components. The panel refuses to boot over the [renamed messages](#confirmation-messages), the [reserved slugs](#reserved-slugs) and [a cluster's page in a navigation group](#cluster-members)."
     },
     {
      "depth": 2,
@@ -19714,7 +19724,7 @@
     {
      "depth": 2,
      "heading": "Low impact",
-     "markdown": "- [Let an after hook run before the event](#hook-before-event)\n- [Read a resource through its identity](#resource-identity)\n- [Import `Tool` from `halogen::ai`](#tool)\n- [Rename the messages of a confirmation](#confirmation-messages)\n- [Read the conversation of the assistant's origin](#assistant-origin)\n- [Match the pages that you don't name](#page-components)\n- [Move a resource off `assistant` and `screens`](#reserved-slugs)\n- [Read a task with `task`](#read-a-task)\n- [Keep what you read of the panel](#any-panel)\n- [Show the server of an OAuth client](#oauth-servers)\n- [Give an input's plain members a JSON Schema](#input-member-schemas)\n- [Update core calls](#core-calls)"
+     "markdown": "- [Let an after hook run before the event](#hook-before-event)\n- [Read a resource through its identity](#resource-identity)\n- [Import `Tool` from `halogen::ai`](#tool)\n- [Rename the messages of a confirmation](#confirmation-messages)\n- [Read the conversation of the assistant's origin](#assistant-origin)\n- [Match the pages that you don't name](#page-components)\n- [Move a resource off `assistant` and `screens`](#reserved-slugs)\n- [Take the group off a cluster's page](#cluster-members)\n- [Read a task with `task`](#read-a-task)\n- [Keep what you read of the panel](#any-panel)\n- [Show the server of an OAuth client](#oauth-servers)\n- [Give an input's plain members a JSON Schema](#input-member-schemas)\n- [Update core calls](#core-calls)"
     },
     {
      "depth": 2,
@@ -19770,6 +19780,11 @@
      "depth": 2,
      "heading": "Move a resource off assistant and screens",
      "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a resource or a page has the slug `assistant` or `screens`.\n\n**How you'll notice** The panel fails to boot. `halogen::tenancy::is_reserved_slug` also refuses both as a tenant's slug.\n\n```text\nScreenResource's slug `screens` is one of the panel's own paths, whose routes would shadow it: give it another\n```\n\n**What to do** Choose another slug, and redirect the old URL if people bookmarked it. See [reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths)."
+    },
+    {
+     "depth": 2,
+     "heading": "Take the group off a cluster's page",
+     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** a schema page, a custom page or a dashboard joins a cluster and has a navigation group: its `#[halogen::page]` or `PanelPage` declares both, or its registration's `page_with` or `custom_page_with` files it in a cluster while it declares a group.\n\n**How you'll notice** The panel fails to boot:\n\n```text\nthe page `StockCountPage` joins the cluster `CatalogCluster` and the navigation group `Sales` in this panel: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead\n```\n\n**What to do** A cluster's members show in its sub-navigation, which has no groups. 0.4 refused a resource's group there and dropped a page's without a word. Remove the page's group, or drop it in the registration that files the page in a cluster with `without_navigation_group()`. Give the cluster its own `navigation_group` where its item belongs in a group.\n\nSee [keep the boundary valid](../panels/clusters.md#keep-the-boundary-valid)."
     },
     {
      "depth": 2,
