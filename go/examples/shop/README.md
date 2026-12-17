@@ -53,7 +53,7 @@ Both roles can read the catalog, manage customers and handle orders. The policie
 
 ### Stock alerts
 
-The plugin in `admin/plugins` shows the admins, at the end of the sidebar, how many active products run low on stock, and downloads their list as CSV, fewest units first, at `/admin/stock-alerts/low-stock`. The rest of the team sees no notice and gets a `403` from the download. A product runs low below 10 units unless `STOCK_ALERTS_THRESHOLD` sets another number, and the application refuses to start with `0`. The notice is a custom element, embedded from `admin/plugins/stock_alerts/dist`.
+The plugin in `admin/plugins` shows the admins, at the end of the sidebar, how many active products run low on stock, and downloads their list as CSV, fewest units first, at `/admin/stock-alerts/low-stock`. The rest of the team sees no notice and gets a `403` from the download. A product runs low below its own reorder point, or else below 10 units unless `STOCK_ALERTS_THRESHOLD` sets another number, and the application refuses to start with `0`. An admin sets the point in the product's form and reads it in the list and on the View page. The plugin keeps it in its own `stock_alert_reorder_points` table, so `products` has no column for it. The notice and the point's input are custom elements, embedded from `admin/plugins/stock_alerts/dist`.
 
 ### Store
 
@@ -74,6 +74,7 @@ The guide's Go source sits between `//#region <id>` and `//#endregion <id>` mark
 - `tests/scenes` builds the previewed examples and compares each with its part of the scene under `conformance/previews`, which both editions use.
 - `tests/samples` runs the examples' tests that no page shows, one file for each page, in one package.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role and checks the responses against the shared cases.
+- `tests/samplecases` does the same with `conformance/http/samples`, the cases of the guide's examples that need a database, such as the reorder point's.
 - The list tests in `admin` check permissions, saved views, group counts, totals, cell validation, category positions and both of the menu's reorder hooks.
 - The settings test follows the Store cluster to its page and checks both roles.
 - The second factors' test turns on email codes from the profile and logs in with one.

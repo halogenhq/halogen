@@ -13,7 +13,7 @@ Paths start at `rust/examples/shop/` unless they say otherwise. The package is `
 | Sales | `OrderResource` | Search by number or customer. Status tabs, groups by status or by day placed, a date filter and the segment builder. A red status on an open order placed more than two days ago. Shipping one order or a selection, an export of the list, the View infolist and the items' relation manager. A form with the delivery time, the shipping method and the gift wrap. AI access without the notes, with shipping and delete. |
 | Under an order | `OrderItemResource` | `ItemsRelationManager`, which edits an order's lines. It has no sidebar entry. |
 | Sales | `CustomerResource` | Contact details, a discount, newsletters, tags and addresses. A filter for those who never ordered, a View page with the customer's orders, and an import that matches a customer by email. |
-| Catalog | `ProductResource` | A sectioned form with price, sale, stock, photos, a manual, specifications and structured data. A list that edits the stock, the status and the featured flag in the row, shows photos and colours, groups by category and filters by status, category or low stock. A View page whose cost only admins see. |
+| Catalog | `ProductResource` | A sectioned form with price, sale, stock, the Stock alerts plugin's reorder point, photos, a manual, specifications and structured data. A list that edits the stock, the status and the featured flag in the row, shows photos and colours, groups by category and filters by status, category or low stock. A View page whose cost and reorder point only admins see. |
 | Catalog | `CategoryResource` | A simple resource: a colour and a parent from a tree, edited in the list's modal |
 | Catalog | `TagResource` | A simple resource: a name and a slug |
 
@@ -22,7 +22,7 @@ The whole team enters the panel (`AdminPolicy::view_panel`), reads the catalog, 
 - **Accounts:** password resets, email changes verified at the new address, and second factors from an authenticator app with recovery codes, email codes or passkeys. `ProfilePage` edits the name and the email, and holds `AiAccess`.
 - **AI clients:** `AccessToken`, the `OauthClient` store and the MCP server at `/admin/mcp`. A resource that declares no `ai` hook has the default read access.
 - **The bell:** `DatabaseNotification`.
-- **`StockAlerts`:** shows admins a low-stock count at the sidebar's end, with a CSV at `/admin/stock-alerts/low-stock` that answers staff 403. A product runs low below `STOCK_ALERTS_THRESHOLD`, 10 by default.
+- **`StockAlerts`:** shows admins a low-stock count at the sidebar's end, with a CSV at `/admin/stock-alerts/low-stock` that answers staff 403. A product runs low below its own reorder point, or below `STOCK_ALERTS_THRESHOLD`, 10 by default, when it has none. The plugin keeps the points in its `stock_alert_reorder_points` table, which the product form's field writes through the related value `ReorderPoints`.
 
 The panel has no HTTP API and no tenant. The tenancy pages declare panels of their own.
 
@@ -43,7 +43,7 @@ A trailing `?` means `Option<T>`, and names that share a type stand before it. E
 | `Category` | `parent_id: i64?`, `name, slug: String`, `color, image: String?`, `page: Json<Vec<PageBlock>>?`, `position: i32` | Belongs to an optional `parent`, has many `products` |
 | `Tag` | `name, slug: String` | Shares `products` through `product_tag` |
 
-`Order` and `Product` name their route key in the first column. A customer's tags are JSON strings, and a product's are records.
+`Order` and `Product` name their route key in the first column. A customer's tags are JSON strings, and a product's are records. A product's reorder point is no column: the Stock alerts plugin keeps it in `stock_alert_reorder_points`, and Go's `Product` carries it in `ReorderBelow`, tagged `db:"-"`.
 
 ### Team, settings and tenancy
 
@@ -142,6 +142,7 @@ The seed is fixed rows in `database/seeders/`, `team`, `catalog` and `sales` in 
 |---|---|
 | `panel_boots` | The panel's boot checks |
 | `smoke` | Every case in `conformance/http/smoke`, each a test of its own, as the first seeded user with the case's role |
+| `samples` | Every case in `conformance/http/samples`, the docs' samples that need a database, such as the reorder point's, which Go Shop's `tests/samplecases` answers too |
 | `mark_as_shipped`, `customer_view`, `product_view`, `schema_snapshots`, `stock_alerts_plugin` | Shipping, the View pages, the order schema that each role receives, and the plugin. Pages include them by region. |
 | `plugin_crate` | A plugin crate's test on `halogen::testing::plugin_app` |
 | `compile_fail` | The samples that the compiler rejects |
@@ -156,7 +157,7 @@ Real code stays in place, variants are in `docs/<section>/<page>/<dir>/`, and [t
 Where the two differ, `go/examples/shop/README.md` has the whole list:
 
 - Go Shop registers a Store cluster with a settings page, saved views on its lists, and category ordering by drag.
-- It leaves out passkeys, the verified email change, client tokens, the OAuth server and the MCP server.
+- It leaves out the verified email change on the profile.
 - Its `Customer` has no region, its tags list counts no products, and its product form creates no tag.
 
 ## Extend Shop for a page
