@@ -185,8 +185,8 @@ pub struct SourcePage<R> {
 /// The page of `page`'s rows that `asked` read, as `table`, the one that the user sees of the table
 /// `resource`, draws it: each row holds its key and what the table's columns show of it, their
 /// computed values and cells among them, with HTML sanitized and each image's URL in place of its
-/// path. `page_name` is the query string's name of the page, and `can` what the user may do to each row,
-/// by key.
+/// path. `page_name` is the query string's name of the page, `can` what the user may do to each row,
+/// by key, and `title` the row's own title, which a store's resource may give it.
 pub(crate) async fn records_of<R: Row>(
     table: &UserTable,
     resource: &schema::Resource,
@@ -194,6 +194,7 @@ pub(crate) async fn records_of<R: Row>(
     asked: &SourceQuery,
     page_name: &str,
     can: &BTreeMap<String, Abilities>,
+    title: Option<fn(&R) -> String>,
 ) -> laravel::Result<Value> {
     let shown = index_attributes(resource);
     let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
@@ -201,6 +202,9 @@ pub(crate) async fn records_of<R: Row>(
     for row in &page.rows {
         let mut values = attributes_of(row, &shown, Map::new())?;
         values.extend(table.computed_states(&ErasedRecord::new(&resource.slug, row), LazyStates::Inline));
+        if let Some(title) = title {
+            values.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(row)));
+        }
         rows.push(values);
     }
     let mut records = match page.total {

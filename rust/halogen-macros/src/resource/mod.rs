@@ -49,6 +49,7 @@ mod version;
 pub(crate) mod view_policy;
 mod writes;
 
+pub(crate) use self::actions::simple_header;
 use self::capabilities::capabilities;
 use self::changes::change_items;
 use self::column_types::column_types;
@@ -69,6 +70,7 @@ use self::lenses::Lenses;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
 use self::navigation::Navigation;
+pub(crate) use self::page_methods::two_headings;
 use self::page_methods::{page_heading, record_titles};
 use self::projection::Projection;
 use self::records::{RecordWrites, delete_record_write, record_writes};

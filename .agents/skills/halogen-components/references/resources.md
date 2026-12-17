@@ -34,7 +34,7 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query` then takes the configuration last.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.
 - **`input`** is a struct for what the form sends beside its model's columns.
-- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each.
+- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each. Its hooks are `StoreHooks`, which the macro hands over as the function pointers of `WrittenHooks`, only those that the `impl` writes. A new hook of a model's resource goes to a store's too, in Rust and in Go's `StoreResource`, unless it reads a model's table: P65 T65.39 lists those that do.
 
 A new argument gets its field, its exclusions with a message that says what to write instead, and a case in `rust/halogen-macros/tests/ui/`.
 

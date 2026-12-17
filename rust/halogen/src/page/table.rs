@@ -139,7 +139,7 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
             let asked = SourceQuery::new(&table, <S::Row as Row>::KEY, &query);
             let page = self.source.records(&asked, user).await?;
             let page_name = format!("{TABLE}[page]");
-            let records = records_of(&table, &resource, &page, &asked, &page_name, &BTreeMap::new()).await?;
+            let records = records_of(&table, &resource, &page, &asked, &page_name, &BTreeMap::new(), None).await?;
             let icon_nodes = table.record_icon_nodes(&records, &BTreeMap::new());
             let mut data = json!({
                 "resource": resource,
