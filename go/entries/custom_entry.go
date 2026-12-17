@@ -2,10 +2,12 @@ package entries
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -32,7 +34,9 @@ func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 }
 
 // Props sets the host's own props, which the component receives as they
-// encode to JSON.
+// encode to JSON, each time the panel builds a request's schema: an
+// i18n.Label in them encodes as its message in the request's locale, with
+// its :name placeholders for the component to fill.
 func (e *CustomEntry) Props(props any) *CustomEntry {
 	e.hostProps = props
 
@@ -45,11 +49,7 @@ func (e *CustomEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schem
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
-	props := e.hostProps
-	if props == nil {
-		props = map[string]any{}
-	}
-	encodedProps, propsErr := json.Marshal(props)
+	encodedProps, requestProps, propsErr := messages.Props(e.hostProps)
 	if propsErr != nil {
 		return schema.Component{}, nil, fmt.Errorf("the %s entry's props: %w", b.entry.Name, propsErr)
 	}
@@ -63,5 +63,29 @@ func (e *CustomEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schem
 	}
 	probe.AddEntry(b.entry)
 
-	return component, e.props(), nil
+	return component, withHostProps(e.props(), requestProps), nil
+}
+
+// withHostProps returns the props that labels gives an entry for a request,
+// with its host's own as host encodes them.
+func withHostProps(labels func(ctx context.Context) (map[string]any, error), host func(ctx context.Context) (jsontext.Value, error)) func(ctx context.Context) (map[string]any, error) {
+	if host == nil {
+		return labels
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		props := map[string]any{}
+		if labels != nil {
+			var err error
+			if props, err = labels(ctx); err != nil {
+				return nil, err
+			}
+		}
+		encoded, err := host(ctx)
+		if err != nil {
+			return nil, err
+		}
+		props["props"] = encoded
+		return props, nil
+	}
 }

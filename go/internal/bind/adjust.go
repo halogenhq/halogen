@@ -174,6 +174,9 @@ type TableAdjustment struct {
 	// Constraints, when set, return the labels that a catalog gives the
 	// constraints of a query builder, by their name.
 	Constraints map[string]func(ctx context.Context) string
+	// HostProps, when set, returns a custom column's or filter's own props
+	// for the request on ctx, whose catalog's labels read in its locale.
+	HostProps func(ctx context.Context) (jsontext.Value, error)
 	// Form are what the components of the filter's form change.
 	Form []Adjustment
 }
@@ -191,6 +194,7 @@ type AdjustedPart struct {
 	Texts       map[string]string             `json:"texts,omitempty"`
 	Summaries   map[schema.SummaryKind]string `json:"summaries,omitempty"`
 	Constraints map[string]string             `json:"constraints,omitempty"`
+	HostProps   jsontext.Value                `json:"hostProps,omitzero"`
 	Form        *Adjusted                     `json:"form,omitzero"`
 }
 
@@ -202,6 +206,13 @@ func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedT
 		part := AdjustedPart{Part: adjustment.Part, Index: adjustment.Index, Texts: wordsOf(ctx, adjustment.Texts), Constraints: wordsOf(ctx, adjustment.Constraints)}
 		if adjustment.Label != nil {
 			part.Label = new(adjustment.Label(ctx))
+		}
+		if adjustment.HostProps != nil {
+			props, err := adjustment.HostProps(ctx)
+			if err != nil {
+				return nil, err
+			}
+			part.HostProps = props
 		}
 		for _, summary := range adjustment.Summaries {
 			if part.Summaries == nil {
@@ -299,8 +310,12 @@ func (p AdjustedPart) column(column *schema.Column) error {
 		texts["label"] = *p.Label
 	}
 	var err error
-	if column.Props, err = textProps(column.Props, texts); err != nil || len(p.Summaries) == 0 {
+	if column.Props, err = textProps(column.Props, texts); err != nil {
 		return err
+	}
+	column.Props = withHostProps(column.Props, p.HostProps)
+	if len(p.Summaries) == 0 {
+		return nil
 	}
 	column.Props, err = entryProps(column.Props, "summarizers", func(summarizer *schema.Summarizer) {
 		if label, ok := p.Summaries[summarizer.Kind]; ok {
@@ -319,6 +334,7 @@ func (p AdjustedPart) filter(filter *schema.Filter) error {
 	if filter.Props, err = textProps(filter.Props, p.Texts); err != nil {
 		return err
 	}
+	filter.Props = withHostProps(filter.Props, p.HostProps)
 	if len(p.Constraints) > 0 {
 		if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
 			if label, ok := p.Constraints[constraint.Name]; ok {
@@ -375,6 +391,21 @@ func textProps(props map[string]jsontext.Value, texts map[string]string) (map[st
 	}
 
 	return props, nil
+}
+
+// withHostProps returns props with a custom component's own, host, as a
+// request encoded them, or as they are without.
+func withHostProps(props map[string]jsontext.Value, host jsontext.Value) map[string]jsontext.Value {
+	if host == nil {
+		return props
+	}
+	props = maps.Clone(props)
+	if props == nil {
+		props = map[string]jsontext.Value{}
+	}
+	props["props"] = host
+
+	return props
 }
 
 func entryProps[T any](props map[string]jsontext.Value, prop string, change func(entry *T)) (map[string]jsontext.Value, error) {

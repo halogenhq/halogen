@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -35,8 +36,8 @@ func NewCustomLayout(component string, components ...Component) *CustomLayout {
 	return l
 }
 
-// Props sets the host's own props, which the component receives as they
-// encode to JSON.
+// Props sets the host's own props, which the component receives as
+// [CustomField.Props] says.
 func (l *CustomLayout) Props(props any) *CustomLayout {
 	l.hostProps = props
 
@@ -46,11 +47,7 @@ func (l *CustomLayout) Props(props any) *CustomLayout {
 func (l *CustomLayout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := l.visibility(probe, outer, "a custom layout")
 	children, inputs, childErr := bindChildren(probe, shown, "a custom layout", l.components)
-	props := l.hostProps
-	if props == nil {
-		props = map[string]any{}
-	}
-	encodedProps, propsErr := json.Marshal(props)
+	encodedProps, requestProps, propsErr := messages.Props(l.hostProps)
 	if propsErr != nil {
 		propsErr = fmt.Errorf("the %s layout's props: %w", l.component, propsErr)
 	}
@@ -67,6 +64,9 @@ func (l *CustomLayout) bindWithin(probe *bind.Probe, outer visibility) (schema.C
 	})
 	if encodeErr == nil {
 		encodeErr = json.Unmarshal(encoded, &component)
+	}
+	if props := hostProps(requestProps); props != nil && encodeErr == nil {
+		outer.adjusting.mark(&component, bind.Adjustment{Props: props})
 	}
 
 	return component, inputs, errors.Join(err, childErr, propsErr, encodeErr)

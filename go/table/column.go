@@ -2,6 +2,7 @@ package table
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -556,6 +557,8 @@ type bound struct {
 	source  source
 	builtin schema.BuiltinColumn
 	custom  *schema.CustomColumn
+	// A custom column's own props for a request, when a catalog's label in them reads in its locale.
+	hostProps func(ctx context.Context) (jsontext.Value, error)
 	// An image stays off the card's meta.
 	image   bool
 	storage *files.Storage

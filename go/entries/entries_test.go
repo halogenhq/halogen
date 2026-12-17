@@ -624,3 +624,32 @@ func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
 	})
 	wantProblem(t, err, "checks its images' files, which it reads from no disk")
 }
+
+func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("tags", "heading", "count").
+		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
+		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewCustomEntry(&p.Title, "TagsList").Label(catalog.Label("heading")).
+				Props(map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count")}),
+		)
+	})
+	for locale, want := range map[string]string{"en": "Tags", "vi": "Thẻ"} {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), shown.Adjustments, schema.Form{Columns: shown.Schema.Columns, Components: shown.Schema.Components})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var label string
+		var props map[string]string
+		if err := json.Unmarshal(adjusted.Components[0].Props["label"], &label); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(adjusted.Components[0].Props["props"], &props); err != nil {
+			t.Fatal(err)
+		}
+		if label != want || props["heading"] != want || props["count"] != ":count "+strings.ToLower(want) {
+			t.Errorf("the entry in %s is labelled %q with the props %v", locale, label, props)
+		}
+	}
+}

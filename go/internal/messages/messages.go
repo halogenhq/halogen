@@ -4,6 +4,7 @@ package messages
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -196,4 +197,31 @@ func WordsOf[T i18n.Words](words T) (string, *i18n.Label) {
 	}
 
 	return any(words).(string), nil
+}
+
+// Props encodes a host component's props, nil as an empty object, as they
+// read at boot: each i18n.Label in them as its message in en, with its
+// :name placeholders for the component to fill. When they hold a label, it
+// also returns the function that encodes them in the locale of a request.
+func Props(props any) (jsontext.Value, func(ctx context.Context) (jsontext.Value, error), error) {
+	if props == nil {
+		props = map[string]any{}
+	}
+	labelled := false
+	encoded, err := encodeProps(context.Background(), props, &labelled)
+	if err != nil || !labelled {
+		return encoded, nil, err
+	}
+
+	return encoded, func(ctx context.Context) (jsontext.Value, error) { return encodeProps(ctx, props, nil) }, nil
+}
+
+// Sorted, since the request's props are part of what its schema's key hashes.
+func encodeProps(ctx context.Context, props any, labelled *bool) (jsontext.Value, error) {
+	return json.Marshal(props, json.Deterministic(true), json.WithMarshalers(json.MarshalToFunc(func(encoder *jsontext.Encoder, label i18n.Label) error {
+		if labelled != nil {
+			*labelled = true
+		}
+		return encoder.WriteToken(jsontext.String(label.Message(ctx)))
+	})))
 }

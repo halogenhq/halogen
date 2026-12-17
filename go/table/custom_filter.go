@@ -55,11 +55,21 @@ func NewCustomFilter[I any](name, component string) *CustomFilter[I] {
 }
 
 // Props sets the host's own props, which the component receives as they
-// encode to JSON.
+// encode to JSON, each time the panel builds a request's schema: an
+// i18n.Label in them encodes as its message in the request's locale, with
+// its :name placeholders for the component to fill.
 func (f *CustomFilter[I]) Props(props any) *CustomFilter[I] {
 	f.hostProps = props
 
 	return f
+}
+
+// Bind reports props that don't encode.
+func (f *CustomFilter[I]) adjustment() bind.TableAdjustment {
+	adjustment := f.filter.adjustment()
+	_, adjustment.HostProps, _ = messages.Props(f.hostProps)
+
+	return adjustment
 }
 
 // Label sets the filter's label in place of the one its name gives: words,
@@ -126,11 +136,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 	if f.scope == nil {
 		problems = append(problems, fmt.Errorf("the %s filter has no query: give it one with QueryFunc", f.name))
 	}
-	props := f.hostProps
-	if props == nil {
-		props = map[string]any{}
-	}
-	encoded, err := json.Marshal(props)
+	encoded, _, err := messages.Props(f.hostProps)
 	if err != nil {
 		problems = append(problems, fmt.Errorf("the %s filter's props: %w", f.name, err))
 	}

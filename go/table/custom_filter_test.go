@@ -2,12 +2,15 @@ package table_test
 
 import (
 	"context"
+	"encoding/json/v2"
+	"reflect"
 	"testing"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -95,5 +98,50 @@ func TestACustomFilterIgnoresANumberThatJSONCantHold(t *testing.T) {
 		if err != nil || (len(constraints) == 1) != scoped {
 			t.Errorf("the filter keeps %+v for %s (%v)", constraints, km, err)
 		}
+	}
+}
+
+func TestACustomColumnsAndFiltersPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("tags", "heading", "count").
+		Messages("en", []byte(`{"heading": "Tags", "count": ":count tags"}`)).
+		Messages("vi", []byte(`{"heading": "Thẻ", "count": ":count thẻ"}`))
+	props := map[string]any{"heading": catalog.Label("heading"), "count": catalog.Label("count"), "max": 5}
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewCustomColumn(&s.Title, "TagsCell").Props(props),
+			table.NewCustomColumn(&s.Status, "PlainCell").Props(map[string]int{"max": 5}),
+		).Filters(table.NewCustomFilter[near]("near", "TagsFilter").Props(props).
+			QueryFunc(func(query *model.Builder[story], _ *staff, _ *near) *model.Builder[story] { return query }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(data []byte) map[string]any {
+		var props map[string]any
+		if err := json.Unmarshal(data, &props); err != nil {
+			t.Fatal(err)
+		}
+		return props
+	}
+	for locale, want := range map[string]map[string]any{
+		"en": {"heading": "Tags", "count": ":count tags", "max": 5.0},
+		"vi": {"heading": "Thẻ", "count": ":count thẻ", "max": 5.0},
+	} {
+		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(adjusted.Columns[0].Props["props"]); !reflect.DeepEqual(got, want) {
+			t.Errorf("the column's props in %s are %v, not %v", locale, got, want)
+		}
+		if got := read(adjusted.Filters[0].Props["props"]); !reflect.DeepEqual(got, want) {
+			t.Errorf("the filter's props in %s are %v, not %v", locale, got, want)
+		}
+		if got := read(adjusted.Columns[1].Props["props"]); !reflect.DeepEqual(got, map[string]any{"max": 5.0}) {
+			t.Errorf("props without a label are %v in %s", got, locale)
+		}
+	}
+	if got := read(bound.Schema.Columns[0].Props["props"]); got["heading"] != "Tags" {
+		t.Errorf("a request in vi changed the column's props as they were bound: %v", got)
 	}
 }
