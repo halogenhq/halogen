@@ -43,6 +43,12 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         async { Ok(()) }
     }
 
+    /// What the value can't work with, which the panel's boot reports with the resource and the field, such
+    /// as a model whose key isn't an integer, which a plugin's table can't hold. None by default.
+    fn problems(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Whether the field offers options, which [`search`](Self::search) finds as the user types and
     /// [`labels`](Self::labels) names, through the field's options route, behind the field's visibility and
     /// the user's ability to write it. None by default.

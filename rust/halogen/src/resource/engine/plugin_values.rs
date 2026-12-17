@@ -54,6 +54,10 @@ where
         self.name
     }
 
+    fn problems(&self) -> Vec<String> {
+        self.value.problems()
+    }
+
     fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
         Box::pin(async move {
             let record = record.downcast_ref::<M>()?;
