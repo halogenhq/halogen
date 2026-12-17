@@ -2,6 +2,8 @@ import {
     chartColor,
     colorClass,
     formatNumber,
+    formatValue,
+    replaceValues,
     type Stat,
     type StatComparison,
     type StatsOverview,
@@ -16,7 +18,7 @@ import { EmptyState } from '@/components/patterns/empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
-import { useFormattingLocale } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 // An overview without figures shows its empty state.
@@ -35,11 +37,18 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 // comparison and the description, so that a row of tiles lines up.
 function StatCard({ stat }: { stat: Stat }) {
     const locale = useFormattingLocale();
-    // A number formats, and so does the text of an exact decimal under a number format, as a sum of a decimal column
-    // arrives, so that JS never rounds it; any other text, such as "21%", shows as it is.
-    const formatted =
-        typeof stat.value === 'number' || stat.numeric ? formatNumber(stat.value, { locale, ...stat.numeric }) : null;
+    const timeZone = useTimeZone();
+    // A moment, a size or a length of time writes as its format says. A number formats, and so does the text of an
+    // exact decimal under a number format, as a sum of a decimal column arrives, so that JS never rounds it; any other
+    // text, such as "21%", shows as it is.
+    const formatted = stat.valueFormat
+        ? formatValue(stat.value, stat.valueFormat, { locale, timeZone })
+        : typeof stat.value === 'number' || stat.numeric
+          ? formatNumber(stat.value, { locale, ...stat.numeric })
+          : null;
     const value = formatted ?? stat.value;
+    const description =
+        stat.description && replaceValues(stat.description, stat.descriptionValues, { locale, timeZone });
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
         <CardContent className="flex flex-col gap-1">
@@ -57,7 +66,7 @@ function StatCard({ stat }: { stat: Stat }) {
                 </dd>
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
             </dl>
-            {stat.description && (
+            {description && (
                 <p
                     className={cn(
                         'flex items-center gap-1 text-sm',
@@ -65,7 +74,7 @@ function StatCard({ stat }: { stat: Stat }) {
                     )}
                 >
                     {stat.descriptionIcon && <Icon name={stat.descriptionIcon} aria-hidden className="size-4" />}
-                    {stat.description}
+                    {description}
                 </p>
             )}
         </CardContent>
