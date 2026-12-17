@@ -1,8 +1,9 @@
 // A screen that the assistant composes, kept for the team. Linh Tran, the admin, asks how publishing went this quarter,
 // whose answer draws figures, a chart by section and a table at the conversation's width; she saves it, shares it with
 // the newsroom and pins it. Bao Le, a contributor who reads the panel in Vietnamese, opens it from his sidebar and sees
-// his own posts alone, since each part resolves for its viewer; on a phone its parts stack. The screen's title is the
-// script's, so a rerun on the same seed finds a screen of each run.
+// his own posts alone, since each part resolves for its viewer, then keeps a copy of his own, which he renames while
+// the shared one stays hers. On a phone its parts stack. The screen's title is the script's, so a rerun on the same
+// seed finds a screen of each run.
 import type { Locator } from '@playwright/test';
 
 import { words } from './backend';
@@ -63,6 +64,32 @@ test.describe.serial('a screen for the team', () => {
         const own = await titlesOf(page.getByRole('table', { name: 'Posts', exact: true }));
         expect(shown.length).toBeGreaterThan(0);
         expect(own.slice(0, shown.length), 'the screen counts what he may read').toEqual(shown);
+    });
+
+    test('a contributor keeps a copy of the shared screen, his own to rename', async ({ page, run }) => {
+        await signIn(page, 'contributor');
+        await page.goto('/admin/forge');
+        await navigation(page, vi['layout.navigation']).getByRole('link', { name: TITLE, exact: true }).first().click();
+        const shared = page.url();
+        await page.getByRole('button', { name: vi['screens.copy'], exact: true }).click();
+        await page.waitForURL((url) => url.href !== shared && /\/admin\/forge\/screens\/[^/]+$/.test(url.pathname));
+        await expect(page.getByRole('heading', { level: 1, name: TITLE, exact: true })).toBeVisible();
+
+        const mine = `My quarter ${run}`;
+        await page.getByRole('button', { name: vi['actions.more'], exact: true }).click();
+        await page.getByRole('menuitem', { name: vi['screens.rename'], exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: vi['screens.rename'], exact: true });
+        await dialog.getByLabel(vi['screens.title_label'], { exact: true }).fill(mine);
+        await dialog.getByRole('button', { name: vi['screens.rename'], exact: true }).click();
+        await expect(page.getByRole('heading', { level: 1, name: mine, exact: true })).toBeVisible();
+
+        await page.goto('/admin/forge/screens');
+        await expect(page.getByRole('link', { name: mine, exact: true }), 'the copy is his').toBeVisible();
+        const others = page.getByRole('region', { name: vi['screens.shared_with_you'], exact: true });
+        await expect(
+            others.getByRole('link', { name: TITLE, exact: true }),
+            "the shared one stays the admin's",
+        ).not.toHaveCount(0);
     });
 
     test("a screen's parts stack on a phone", async ({ browser }) => {
