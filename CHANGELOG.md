@@ -134,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The command palette matches the panel's pages and actions by the starts of their words, folded as the global search folds them, and lists what a search finds before what it creates. Letters scattered across a label matched before, so "react" put Create comment ahead of the posts about React. `startsWords` in `@halogenhq/core` holds the rule.
 - A list draws its rows of summaries only while a column that summarizes shows. With that column hidden, the rows held their headings alone, which also widened the first column.
 - In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
