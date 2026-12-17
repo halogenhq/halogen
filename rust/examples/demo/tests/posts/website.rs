@@ -1,7 +1,10 @@
 //! A post on the website, outside the panels: a public post under its title's slug and its own, from its
-//! publication time through its last day, and a 404 for any other post and address.
+//! publication time through its last day, with the publisher's JSON-LD from the publication's settings,
+//! and a 404 for any other post and address.
 
+use app::admin::pages::Settings;
 use app::models::{Post, Role, User, Visibility};
+use halogen_settings::Group;
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -86,5 +89,35 @@ async fn the_website_shows_a_public_post_under_its_titles_slug_and_its_own(app: 
     app.get(format!("/forge/posts/{}", public.slug))
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_public_post_carries_the_publishers_json_ld_which_no_value_breaks_out_of(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = create!(User::factory().has(User::publications, &forge) { role: Role::Author }).await?;
+    create!(Post::factory().published() { publication: &forge, user: &author, title: "Async Rust in production" })
+        .await?;
+    let page = app.get("/read/forge/async-rust-in-production").await.assert_ok().text();
+    assert!(
+        !page.contains("application/ld+json"),
+        "no JSON-LD before the settings have one: {page}"
+    );
+
+    Settings {
+        structured_data: Some(
+            r#"{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge</script><script>alert(1)</script>"}"#
+                .to_owned(),
+        ),
+        ..Settings::default()
+    }
+    .save()
+    .await?;
+    let page = app.get("/read/forge/async-rust-in-production").await.assert_ok().text();
+    let script = r#"<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge</script><script>alert(1)</script>"}</script>"#;
+    assert!(page.contains(script), "the website shows {page}");
+    assert!(!page.contains("<script>alert(1)"), "{page}");
     Ok(())
 }

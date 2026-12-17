@@ -5,6 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{{ title }} · {{ publication }}</title>
         {% if excerpt %}<meta name="description" content="{{ excerpt }}">{% endif %}
+        {% if structured_data %}<script type="application/ld+json">{{ structured_data }}</script>{% endif %}
     </head>
     <body>
         <article>
