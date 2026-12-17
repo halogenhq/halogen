@@ -9,7 +9,7 @@ use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
 use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, Form, FormSpec, FormValue, List};
-use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
+use crate::model_column::{ChoosesOne, HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
 use crate::{ModelResource, Resource};
@@ -162,8 +162,14 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
 
     /// Lets the user edit the chosen record of the related model in a modal, through the form of its
     /// resource in the panel, under that resource's policy's `update`, and relabels it. Only a
-    /// resource's form opens it, as with [`create_option_form`](Self::create_option_form).
-    pub fn edit_option_form(mut self) -> Self {
+    /// resource's form opens it, as with [`create_option_form`](Self::create_option_form). A select
+    /// of several records, as [`belongs_to_many`](Select::belongs_to_many) gives, has no one record
+    /// to edit, so it doesn't compile there.
+    pub fn edit_option_form(mut self) -> Self
+    where
+        R: HasKey,
+        V: ChoosesOne<R::Key>,
+    {
         self.spec.options_mut().set_edit_option_form();
         self
     }
