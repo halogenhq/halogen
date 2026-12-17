@@ -80,7 +80,7 @@ type sourceTable struct {
 	key     string
 	list    bind.Table
 	problem error
-	title   func(row any) string
+	title   func(ctx context.Context, row any) string
 }
 
 func newSourceTable[R any, U auth.Authenticatable](source TableSource[R, U], key string, list bind.Table) *sourceTable {
@@ -226,7 +226,7 @@ func (t *sourceTable) read(r *web.Request, seen *userTable, query schema.TableQu
 	if total != nil {
 		paginator = pagination.New(blank[:min(len(blank), asked.PerPage)], *total, page).WithQueryString()
 	}
-	records, err := rowWriter{list: list, columns: columns, title: t.addTitle}.write(paginator, rows)
+	records, err := rowWriter{list: list, columns: columns, title: t.addTitle}.write(r, paginator, rows)
 	if err != nil {
 		return recordList{}, err
 	}
@@ -235,11 +235,11 @@ func (t *sourceTable) read(r *web.Request, seen *userTable, query schema.TableQu
 	return recordList{Records: records, Rows: rows[:len(data)], FilterIndicators: map[string][]schema.FilterIndicator{}, CellIcons: list.CellIcons(data)}, nil
 }
 
-func (t *sourceTable) addTitle(row schema.ResourceRecord, record any) error {
+func (t *sourceTable) addTitle(ctx context.Context, row schema.ResourceRecord, record any) error {
 	if t.title == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(t.title(record))
+	encoded, err := json.Marshal(t.title(ctx, record))
 	row[schema.RecordTitle] = encoded
 
 	return err

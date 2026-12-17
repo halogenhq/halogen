@@ -310,7 +310,7 @@ func eager() *halogen.Panel[models.User] {
 	posts := panels.NewResource[models.Post]().
 		Slug("eager-posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.With("user")
 		}).
 		Policy(Policy[models.Post]{
