@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"iter"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -249,3 +250,12 @@ func (s *chatStream) finish() ([]StepEvent, error) {
 func (s *chatStream) ended() ([]StepEvent, error) {
 	return nil, unended
 }
+
+// String shows the provider without its key.
+func (o *OpenAICompatible) String() string { return withoutKey("OpenAICompatible", o.baseURL, o.model) }
+
+// GoString shows the provider without its key, for %#v.
+func (o *OpenAICompatible) GoString() string { return o.String() }
+
+// LogValue logs the provider without its key.
+func (o *OpenAICompatible) LogValue() slog.Value { return slog.StringValue(o.String()) }
