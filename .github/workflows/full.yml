@@ -362,8 +362,9 @@ jobs:
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
 
-  # The oldest toolchain that the published crates' `rust-version` promises.
-  msrv:
+  # The published crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each
+  # verifies against the others of this commit.
+  crates:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -383,6 +384,8 @@ jobs:
       - run: >-
           cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
           -p halogen-schema -p halogen-macros -p halogen -p halogen-react
+      - if: ${{ !cancelled() }}
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
   # The repositories that each edition's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen: what `halogenhq/plugin-template` holds together for the name Example. Beside its own directory,
