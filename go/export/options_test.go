@@ -58,7 +58,7 @@ func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 			t.Fatal(err)
 		}
 		with := exporter.With(options)
-		cells, err := with.Sheet(nil, []string{"", ""}, nil).Reader(&bind.Table{}, nil, nil).Cells(&article{Title: "Hello", Body: "a body"})
+		cells, err := with.Sheet(nil, []string{"", ""}, nil).Reader(t.Context(), &bind.Table{}, nil, nil).Cells(&article{Title: "Hello", Body: "a body"})
 		if err != nil {
 			t.Fatal(err)
 		}

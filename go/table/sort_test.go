@@ -1,6 +1,7 @@
 package table_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -55,7 +56,7 @@ func TestAColumnThatIsntTextRefusesTheTextsSearchAndSort(t *testing.T) {
 	for name, build := range map[string]*table.Table{
 		"a number matched exactly":   table.New(table.NewTextColumn(&s.Words).WithoutSearchFolding()),
 		"a number sorted by binary":  table.New(table.NewTextColumn(&s.Words).SortCollation(table.CollationBinary)),
-		"a computed sort of numbers": table.New(table.NewComputedTextColumn("fee", func(s *story) any { return s.Fee }).SortableBy(&s.Words).SortCollation(table.CollationBinary)),
+		"a computed sort of numbers": table.New(table.NewComputedTextColumn("fee", func(_ context.Context, s *story) any { return s.Fee }).SortableBy(&s.Words).SortCollation(table.CollationBinary)),
 	} {
 		_, err := build.BindTable(probe, "")
 		if err == nil || !strings.Contains(err.Error(), "text alone: leave it off") {
@@ -69,7 +70,7 @@ func TestACursorRefusesASortByAColumnThatHoldsNull(t *testing.T) {
 	_, err := table.New(
 		table.NewTextColumn(&s.Title).Sortable(),
 		table.NewTextColumn(&s.PublishedAt).Sortable(),
-		table.NewComputedTextColumn("pay", func(s *story) any { return s.Fee }).SortableBy(&s.Fee),
+		table.NewComputedTextColumn("pay", func(_ context.Context, s *story) any { return s.Fee }).SortableBy(&s.Fee),
 	).CursorPaginate().BindTable(probe, "")
 	if err == nil {
 		t.Fatal("a cursor sorts by a column that holds NULL")

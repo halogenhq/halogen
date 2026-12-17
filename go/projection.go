@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/v2"
 	"maps"
 
@@ -46,14 +47,14 @@ type rowWriter struct {
 	columns []string
 	whole   bool
 	// title adds the record's title to its row.
-	title func(row schema.ResourceRecord, record any) error
+	title func(ctx context.Context, row schema.ResourceRecord, record any) error
 	// joined holds the join-row columns of each record of a relation
 	// manager's page, in the order of the records.
 	joined []schema.ResourceRecord
 }
 
 // write fills paginator's rows, in the order of records, pointers to the model's structs.
-func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Records, error) {
+func (w rowWriter) write(ctx context.Context, paginator json.Marshaler, records []any) (schema.Records, error) {
 	page, rows, err := bind.PageRecords(paginator)
 	if err != nil {
 		return schema.Records{}, err
@@ -64,7 +65,7 @@ func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Record
 		if w.joined != nil {
 			joined = w.joined[i]
 		}
-		if rows[i], err = w.row(writer, records[i], joined); err != nil {
+		if rows[i], err = w.row(ctx, writer, records[i], joined); err != nil {
 			return schema.Records{}, err
 		}
 	}
@@ -73,7 +74,7 @@ func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Record
 }
 
 // A join row's columns go in before the list renders the row, as its own do.
-func (w rowWriter) row(writer *wire.Writer, record any, joined schema.ResourceRecord) (schema.ResourceRecord, error) {
+func (w rowWriter) row(ctx context.Context, writer *wire.Writer, record any, joined schema.ResourceRecord) (schema.ResourceRecord, error) {
 	var row schema.ResourceRecord
 	var err error
 	if w.whole {
@@ -85,9 +86,9 @@ func (w rowWriter) row(writer *wire.Writer, record any, joined schema.ResourceRe
 		return nil, err
 	}
 	maps.Copy(row, joined)
-	if err := w.list.Row(writer, record, row); err != nil {
+	if err := w.list.Row(ctx, writer, record, row); err != nil {
 		return nil, err
 	}
 
-	return row, w.title(row, record)
+	return row, w.title(ctx, row, record)
 }
