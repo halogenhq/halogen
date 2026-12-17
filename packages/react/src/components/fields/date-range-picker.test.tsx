@@ -118,7 +118,9 @@ describe('DateRangePickerField', () => {
         for (const end of look(true, false))
             expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
         for (const end of look(false, true)) {
-            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+            expect(end).toEqual(
+                expect.arrayContaining(['border-dashed', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
+            );
         }
     });
 

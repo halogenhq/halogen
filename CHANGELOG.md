@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A field that the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge. A disabled field's value was muted on a hairline, which read as an empty placeholder.
 - Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes checks its dependencies with cargo-machete and with cargo-deny over its own `deny.toml` (advisories, licenses, sources, and no database driver outside its tests), in place of `rustsec/audit-check`, and runs Cargo on its committed `Cargo.lock`. Its `package` and `semver` jobs and the directory's Rust check wait while its manifest patches crates.io, and its release refuses a patched manifest. On a Halogen between two releases, the generator writes the renderer of its tests and a `[patch.crates-io]` from the commit that the application's lock holds. A Go module's `lint` job runs `go mod tidy -diff`.
 - Rust: `halogen::testing::plugin_app` takes a panel of any user type, so a plugin crate's tests declare users of their own, which implement the plugin's user trait under `tests/`. The Redirects plugin's tests move to its `tests/` on such users.
