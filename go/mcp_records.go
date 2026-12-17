@@ -673,7 +673,7 @@ func (s *mcpServer) updateRecord(r *web.Request, asked updateArguments, _ mcpwir
 		return mcpwire.Result{}, err
 	}
 	err = e.update(request, record, version)
-	if _, conflict := errors.AsType[*ConflictError](err); conflict {
+	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
 	}
 	if err != nil {

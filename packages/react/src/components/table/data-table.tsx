@@ -22,11 +22,11 @@ import {
     listsTableOrder,
     opensDefaultView,
     RECORD_PROPS,
+    type HeldSelection,
     type ListParams,
 } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
-import type { RowSelectionState } from '@tanstack/react-table';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -51,10 +51,10 @@ import { useTableLayout } from '@/components/table/use-table-layout';
 import { useRenderHook } from '@/components/render-hook';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsBelow } from '@/hooks/use-breakpoint';
-import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useKept } from '@/hooks/use-kept';
 import { useListQuery } from '@/hooks/use-list-query';
+import { useSelection } from '@/hooks/use-selection';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -90,9 +90,7 @@ type ChoosingTable = {
     visit: (params: ListParams) => void;
     loading: boolean;
     multiple: boolean;
-    // Those of the page's rows.
-    selected: RowSelectionState;
-    onSelect: (changed: Record<string, boolean>) => void;
+    held: HeldSelection;
 };
 
 type Props = {
@@ -300,7 +298,12 @@ export function ListTable({
         showsActions,
         sortBy,
     });
-    const selection = useBulkSelection(table, query, embedded?.choosing);
+    const selection = useSelection({
+        query,
+        rows: rows.filter((row) => rules.isSelectable(row.original)).map((row) => row.id),
+        versions: recordVersions,
+        held: embedded?.choosing?.held,
+    });
     const list = useRef<HTMLDivElement>(null);
     const { rows: rowsContext, stateOf } = useRowsContext({
         list,
@@ -313,7 +316,6 @@ export function ListTable({
         panelPath: panel.path,
         embedded,
         runner: listRunner,
-        table,
         selection,
         shownRows,
         linkColumns,
@@ -372,7 +374,6 @@ export function ListTable({
     const rowsBody = cards ? (
         <ListCards
             resource={resource}
-            table={table}
             stateOf={stateOf}
             runs={runs}
             isEmpty={rows.length === 0}
@@ -416,13 +417,11 @@ export function ListTable({
                 infinite={infinite}
                 scrolledOn={infinite && records.data.length > records.per_page}
                 narrow={narrow}
-                table={table}
                 selection={selection}
                 records={records}
                 query={query}
                 runner={listRunner}
                 toolbarStates={toolbarStates}
-                recordVersions={recordVersions}
                 bulkActions={bulkActions}
                 onDeselected={() => elements.tableElement.current?.caption?.focus()}
                 reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}

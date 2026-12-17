@@ -109,7 +109,7 @@ The Go Forge's `public/build` links this one. CI alone commits it, with the othe
 |---|---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs` | `go/react/stubs` |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/internal/lang/en.json` |
 | `lucide-static`'s `icon-nodes.json` | `rust/halogen/resources/icon-nodes.json` | `go/internal/icons/icon-nodes.json` |
 | `docs`, as Markdown | `rust/halogen/resources/dev-mcp/docs.json` | `go/internal/devmcp/resources/docs.json` |
 | `rust/examples/demo/resources/lang/halogen` | None | `go/examples/demo/resources/lang/halogen` |

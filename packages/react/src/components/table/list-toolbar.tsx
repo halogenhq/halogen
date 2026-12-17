@@ -4,15 +4,20 @@ import {
     type Column,
     type RecordActionState,
     type Records,
-    type RecordVersions,
     type Resource,
     type SavedViews,
     type SortLevel,
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { LIST_PROPS, LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
-import { Subscribe } from '@tanstack/react-table';
+import {
+    LIST_PROPS,
+    LIST_SEARCH,
+    RECORD_PROPS,
+    searchDebounce,
+    searchPlaceholder,
+    type Selection,
+} from '@halogenhq/core/table';
 import { SearchIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
@@ -26,7 +31,7 @@ import type { EmbeddedTable } from '@/components/table/data-table';
 import { ReorderToggle } from '@/components/table/data-table-reorder';
 import { ViewPopover } from '@/components/table/view-popover';
 import { Input } from '@/components/ui/input';
-import { isNoneSelected, type BulkSelection, type SelectionTable } from '@/hooks/use-bulk-selection';
+import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -49,14 +54,12 @@ type Props = {
     scrolledOn: boolean;
     // A phone's window, where the filters and View open as bottom sheets.
     narrow: boolean;
-    // The selection bar's: the list's table, its selection and what the bulk actions read of the page.
-    table: SelectionTable;
-    selection: BulkSelection;
+    // The selection bar's: the list's selection and what the bulk actions read of the page.
+    selection: Selection;
     records: Records;
     query: TableQuery;
     runner: ActionRunner;
     toolbarStates: Record<string, RecordActionState>;
-    recordVersions: RecordVersions;
     bulkActions: BulkActionNames;
     onDeselected: () => void;
     reorder?: ComponentProps<typeof ReorderToggle>;
@@ -88,13 +91,11 @@ export function ListToolbar({
     infinite,
     scrolledOn,
     narrow,
-    table,
     selection,
     records,
     query,
     runner,
     toolbarStates,
-    recordVersions,
     bulkActions,
     onDeselected,
     reorder,
@@ -172,9 +173,9 @@ export function ListToolbar({
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. */}
-            <Subscribe source={table.atoms.rowSelection} selector={isNoneSelected}>
-                {(isEmpty) => {
-                    const selecting = !!bulkBar && (selection.allMatching || !isEmpty);
+            <WithSnapshot source={selection} select={({ keys, allMatching }) => allMatching || keys.size > 0}>
+                {(selected) => {
+                    const selecting = !!bulkBar && selected;
                     return (
                         <div className="flex min-h-control min-w-0 items-center gap-2">
                             {!selecting && <RenderHook hook="tableToolbarStart" />}
@@ -199,25 +200,18 @@ export function ListToolbar({
                                 <Suspense
                                     fallback={selecting && <div aria-hidden="true" className="selection-bar flex-1" />}
                                 >
-                                    <Subscribe source={table.atoms.rowSelection}>
-                                        {(selected) => (
-                                            <DataTableBulkBar
-                                                selected={Object.keys(selected)}
-                                                isPageSelected={table.getIsAllPageRowsSelected()}
-                                                selection={selection}
-                                                resource={resource}
-                                                records={records}
-                                                query={query}
-                                                url={embedded?.url}
-                                                runner={embedded?.runner ?? runner}
-                                                states={toolbarStates}
-                                                versions={recordVersions}
-                                                allowed={bulkActions}
-                                                tableProp={embedded?.prop}
-                                                onDeselected={onDeselected}
-                                            />
-                                        )}
-                                    </Subscribe>
+                                    <DataTableBulkBar
+                                        selection={selection}
+                                        resource={resource}
+                                        records={records}
+                                        query={query}
+                                        url={embedded?.url}
+                                        runner={embedded?.runner ?? runner}
+                                        states={toolbarStates}
+                                        allowed={bulkActions}
+                                        tableProp={embedded?.prop}
+                                        onDeselected={onDeselected}
+                                    />
                                 </Suspense>
                             )}
                             {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
@@ -284,7 +278,7 @@ export function ListToolbar({
                         </div>
                     );
                 }}
-            </Subscribe>
+            </WithSnapshot>
 
             {columnSearches.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">

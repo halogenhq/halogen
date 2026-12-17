@@ -39,9 +39,6 @@ type Importer struct {
 	// import's header offset and without its blank rows, or refuses it
 	// with an *ImportRefusal.
 	Read func(data []byte) ([][]string, error)
-	// Line writes cells as a line of a CSV file, each that protected says
-	// so kept from running as a formula.
-	Line func(cells []string, protected []bool) string
 }
 
 // With returns the import that reads options, the input that its dialog

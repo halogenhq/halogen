@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 - `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
+- `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 
 ### Changed
 
@@ -51,7 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** no resource and no page takes the slug `assistant` or `screens`.
 - **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
 - **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
-- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, the lines of a CSV file in `export`, the limits of `imports` but `MaxRows`, the doctor's inspection, package `lang`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `DiscussionKey`, `RecordDiscussion`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** Go's activity log is a store of entries, `halogen.ActivityLogStore`, in the shape of Rust's: `Record`, `Timeline`, `List`, `Actors`, `Prune` and `HasTable`. The panel draws the timeline and the Activity page itself, so a log kept outside the database no longer does. `halogen.Activity` is an entry to write and `halogen.StoredActivity` one read back, in place of `activitylog.Entry`.
 - A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
 - In Rust, a list that redirects to its default view doesn't ask for its schema first.
@@ -63,6 +64,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The dialog that asks which value to keep after two saves of one form reads "Someone else saved changes first", since a page's form asks it too.
 - In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 - **Breaking:** `@halogenhq/core` exports no `NOTIFICATION`, `FIELD_FOCUS` or `fieldFocus`. `createRealtime` and `createRecordPresence` of `@halogenhq/core/realtime` read what they named.
+- **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 
 ### Fixed
 
@@ -91,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
 - In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
+- In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 
 ## [0.4.1] - 2026-12-17
 

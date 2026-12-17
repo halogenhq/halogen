@@ -3,6 +3,9 @@
 // that the resource's form function receives, such as
 // form.NewTextInput(&p.Name), which the panel resolves to the column when it
 // registers.
+//
+// A name that starts with Bind is how Halogen's own packages read a builder.
+// It takes or returns types that no application can name.
 package form
 
 import (

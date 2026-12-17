@@ -40,9 +40,9 @@ func read(data []byte, headerOffset int, limits caps, maxBytes int64) ([][]strin
 }
 
 func unpackedLimit(maxBytes int64) int64 {
-	if maxBytes > math.MaxInt64/MaxUnpackedRatio {
+	if maxBytes > math.MaxInt64/maxUnpackedRatio {
 		return math.MaxInt64
 	}
 
-	return maxBytes * MaxUnpackedRatio
+	return maxBytes * maxUnpackedRatio
 }

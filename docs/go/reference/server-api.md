@@ -38,7 +38,7 @@ Each path below is relative to the module. Application code imports these public
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `Message` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
-| `doctor` | The report returned by a panel checkup |
+| `doctor` | The report that [`Panel.Checkup`](../deployment/doctor.md) returns and `halogen:doctor --json` prints |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |

@@ -117,14 +117,14 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 	}
 	if creator, ok := source.(StoreCreator[R, U]); ok {
 		store.create = func(ctx context.Context, data any, values *bind.FormValues) (any, error) {
-			record, err := creator.Create(ctx, form.FormDataOf(rows.As[R](data), values), auth.User[U](ctx))
+			record, err := creator.Create(ctx, form.BindFormData(rows.As[R](data), values), auth.User[U](ctx))
 
 			return rows.Held(record), err
 		}
 	}
 	if updater, ok := source.(StoreUpdater[R, U]); ok {
 		store.update = func(ctx context.Context, key, version string, data any, values *bind.FormValues) (any, bool, error) {
-			saved, err := updater.Update(ctx, key, version, form.FormDataOf(rows.As[R](data), values), auth.User[U](ctx))
+			saved, err := updater.Update(ctx, key, version, form.BindFormData(rows.As[R](data), values), auth.User[U](ctx))
 
 			return rows.Held(saved.Record), saved.Stale, err
 		}
@@ -405,7 +405,7 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 	}
 	access.Hide(theirs)
 
-	return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
 func (r *resource) deleteStored(ctx context.Context, record any) error {

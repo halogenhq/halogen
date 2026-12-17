@@ -9,8 +9,10 @@ import {
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
+import { createSelection } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -388,17 +390,21 @@ describe('DataTableBulkBar', () => {
         lens?: string;
     }) {
         const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
+        const [selection] = useState(() => {
+            const versions = { '1': 3, '2': '2026-12-06 09:00:00' };
+            const selection = createSelection({ query: narrowed, rows: selected, versions });
+            if (allMatching) selection.selectAll();
+            else selection.togglePage(true);
+            return selection;
+        });
         return (
             <DataTableBulkBar
-                selected={selected}
-                isPageSelected={false}
-                selection={{ allMatching, selectAll: () => {}, except: [], clear: () => {} }}
+                selection={selection}
                 resource={{ ...resource, table, lens }}
                 records={allMatching ? { ...records, total: 40 } : records}
                 query={narrowed}
                 runner={runner}
                 states={{ 'sync-partner-feed': {} }}
-                versions={{ '1': 3, '2': '2026-12-06 09:00:00' }}
                 allowed={allowed}
                 onDeselected={() => {}}
             />

@@ -456,7 +456,7 @@ Load the locale's catalog with `Translations("vi", vi)` before choosing it with 
 halogen: the admin panel: the vi translations name messages that Halogen doesn't have: "resources.craeted"
 ```
 
-Correct the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/go/lang/en.json), and pass a JSON object of string messages.
+Correct the keys against [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/packages/core/lang/en.json), and pass a JSON object of string messages.
 
 ### An app catalog that misses a locale or a key
 

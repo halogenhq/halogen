@@ -275,7 +275,7 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 			switch {
 			case err == nil:
 				restored++
-			case errors.As(err, new(*ConflictError)):
+			case errors.As(err, new(*conflictError)):
 				kept++
 			case web.StatusOf(err) >= 400 && web.StatusOf(err) < 500:
 				refused++
