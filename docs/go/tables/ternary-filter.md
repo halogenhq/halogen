@@ -1,6 +1,6 @@
 ---
 title: TernaryFilter
-description: Filter boolean values, nullable columns or query conditions with yes, no and unrestricted choices.
+description: Filter a bool field, a nullable field or a query function's condition with yes, no and unrestricted choices.
 type: reference
 related:
   - tables/filter-basics
@@ -12,17 +12,17 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` narrows records with yes, no or unrestricted answers.
+`TernaryFilter` offers three choices: the records for which a condition holds, those for which it doesn't, and every record.
 
 ## Usage
 
-Ask whether an order has a shipment time, and label the answers for that workflow. `table.NewTernaryFilter` takes a pointer to a field of the model that the resource's table function receives:
+The orders' table tells the shipped orders from those still waiting. `table.NewTernaryFilter` takes a pointer to a field of the probe that the table function receives, and each choice gets a label that describes the orders it keeps.
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/admin/orders.go#tables/ternary-filter/1]{meta='title="admin/orders.go"'}
 
-**Binds to:** a `bool` or `*bool` field, which the filter compares as a boolean, and any other pointer field, whose column the filter compares as present or null.
+**Binds to:** a `bool` or `*bool` field, which the filter compares with `true` or `false`, or any other pointer field, whose yes keeps the records with a value and no those with `NULL`.
 
-**Checked at boot:** the field's type. A text or number column that isn't nullable has no yes or no.
+**Checked at boot:** the field's type. A text or number field that isn't a pointer has neither a boolean value nor a null state.
 
 <details>
 <summary>Boot error</summary>
@@ -35,41 +35,43 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 </details>
 
+The query string carries the choice: `filter[shipped_at]=1` or `true` for yes, and `0` or `false` for no. Any other value leaves the filter blank. `Label`, `Name` and `AlwaysVisible` work as on every filter, which [Filter basics](filter-basics.md) covers.
+
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Names the choice that keeps everything, "All" by default. |
-| [Yes label](#true_label) | `TrueLabel` | `string` or an `i18n.Label` | Names the yes choice, "Yes" by default. |
-| [No label](#false_label) | `FalseLabel` | `string` or an `i18n.Label` | Names the no choice, "No" by default. |
-| [Default value](#default) | `Default` | `bool` | Opens the list on the yes or the no records. |
-| [Query condition](#ternaryfilterquery) | `table.NewQueryTernaryFilter` | a name | Leaves the answer to a function of the list's query. |
+| [Empty value text](#placeholder) | `Placeholder` | Words or a catalog's label | Names the choice that keeps every record, **All** by default. |
+| [Yes label](#true_label) | `TrueLabel` | Words or a catalog's label | Names the yes choice, **Yes** by default. |
+| [No label](#false_label) | `FalseLabel` | Words or a catalog's label | Names the no choice, **No** by default. |
+| [Default value](#default) | `Default` | `bool` | Opens the list on one answer. |
+| [Query condition](#ternaryfilterquery) | `table.NewQueryTernaryFilter`, then `QueryFunc` | A name, then `func(ctx context.Context, query *model.Builder[M], user *U, value bool) *model.Builder[M]` | Decides each answer in a function. |
 
-`Label` names the filter, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), as the choices do. The setters that every filter shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
+A label is a `string` or an `i18n.Label` of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
 
 ## Choices
 
 ### Empty value text [#placeholder]
 
-`Placeholder` names the unrestricted answer. The translated default is **All**.
+`Placeholder` renames the choice that keeps every record. In the usage sample, **All** becomes **Shipped or not**, which keeps the orders with a shipment time and those without one.
 
 [`TernaryFilter.Placeholder` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TernaryFilter.Placeholder)
 
 ### Yes label [#true_label]
 
-`TrueLabel` describes the yes branch in the domain's terms. The default label is **Yes**.
+`TrueLabel` renames **Yes**. Here **Shipped** keeps the orders whose `ShippedAt` holds a time.
 
 [`TernaryFilter.TrueLabel` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TernaryFilter.TrueLabel)
 
 ### No label [#false_label]
 
-`FalseLabel` describes the no branch, such as **Awaiting shipment**. The default label is **No**.
+`FalseLabel` renames **No**. Here **Not shipped yet** keeps the orders whose `shipped_at` is null.
 
 [`TernaryFilter.FalseLabel` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TernaryFilter.FalseLabel)
 
 ### Default value [#default]
 
-`Default(true)` or `Default(false)` applies that branch while the URL sets none of the table's filters, as when the list first opens. A `bool` or `*bool` column compares the stored value; any other nullable column compares presence.
+`Default(true)` selects yes, and `Default(false)` selects no, while the query string sets none of the table's filters, as when the list first opens. Once the URL sets a filter, the URL decides. This filter of the products' table opens the list on the products that the home page features.
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/admin/products.go#tables/ternary-filter/3]{meta='title="admin/products.go"'}
 
@@ -77,11 +79,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Query condition [#ternaryfilterquery]
 
-`table.NewQueryTernaryFilter` names a filter, its key in `?filter[name]=`, whose answer `QueryFunc` gives. The function receives the request's context, the list's scoped query, the user and the choice, `true` for yes and `false` for no, and returns the narrowed query. The unrestricted choice and a value that is neither leave the query as it is, without calling the function.
+No column says whether a customer has ordered. `table.NewQueryTernaryFilter("has_orders")` names a filter of no column, whose key is `filter[has_orders]`, and `QueryFunc` gives its condition. The function receives the request's context, the customer resource's scoped query, the user and the choice, and returns the narrowed query.
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/admin/customers.go#tables/ternary-filter/4]{meta='title="admin/customers.go"'}
 
-The panel checks the pairing when it registers. A query filter without `QueryFunc` has no answer, a column filter with one has two, and a function over another model or user than the resource's never runs:
+The choice is `true` for yes and `false` for no. While the filter is blank, or the URL holds a value that is neither, the list keeps its query and doesn't call the function.
+
+The panel checks the pairing when it registers. A query filter without `QueryFunc` has no condition, a filter of a column with `QueryFunc` would have two, and a function over another model or user than the resource's could never run:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table's has_orders filter applies a query that it has none of: give it one with QueryFunc
@@ -89,17 +93,21 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table's has_orders filter's function narrows a *model.Builder[Order] for the user type *User, but the resource lists Customer for *User: write it over *model.Builder[Customer] and *User
 ```
 
+An empty name fails the boot too, since the name is the filter's key in the URL.
+
 [`NewQueryTernaryFilter` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#NewQueryTernaryFilter)
 
 ## Testing
 
-Visit the list with the filter's value in the query string, `?filter[has_orders]=false`, and assert the records it shows and hides with [`halogentest.ReadList`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadList), whose assertions name the records by route key. Test both branches and the unrestricted case, and a nullable boolean's null rows, which neither yes nor no keeps:
+Visit the list with the choice in its query string, `?filter[has_orders]=false`, and read it with [`halogentest.ReadList`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadList), whose assertions name the records by route key. The staff request should list the customer without orders and leave out the buyer.
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/tests/customers_test.go#tables/ternary-filter/6]{meta='title="tests/customers_test.go"'}
 
+Test both answers and the unrestricted list. For a `*bool` field, add a record whose value is `NULL`, which neither answer keeps. [Test tables](../testing/tables.md) covers the helpers.
+
 ## See also
 
+- How-to: [Lay out filters](filter-layout.md)
 - Reference: [QueryFilter](query-filter.md)
-- Reference: [Query strings and saved-view state](../../shared/query.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
+- Explanation: [Tables, queries and filters](index.md)
+- Testing: [Test tables](../testing/tables.md)
