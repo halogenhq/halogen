@@ -73,13 +73,15 @@ The sample above offers `RevenuePerWeek`. The panel fails to boot when it offers
 |---|---|
 | 12 parts | The screen is refused at `parts` |
 | 6 figures in a stats part | Refused at `parts[i].stats` |
+| 366 buckets of a chart's `last`, 366 days of a figure's `days` | Refused at `parts[i].last` or `parts[i].stats[j].days` |
+| The contract's lengths: 120 characters of a title, a heading or a figure's label, 500 of a description, 1,000 of a search, 5,000 of a text | Refused at the text's path |
 | A filter that the list doesn't declare | Refused at `parts[i].filters.{name}` |
 | A column that the viewer doesn't see, or that `fn ai` keeps out | Refused where it is named, as `parts[i].column`, `date`, `by` or `columns[j]` |
 | A column of the wrong type for its aggregate, its `date` or its `by` | Refused where it is named |
 | A `per_page` that the table doesn't offer | Clamped to a page size that it offers |
 | 50 groups | The 49 of the most value show, and the rest count under **Other** |
 
-A screen with a fault is refused whole when the assistant shows it, with every fault and its path, so that the model corrects the parts and shows it again. A chart's `interval` is a `day`, a `week`, a `month` or a `year`.
+The server checks a screen against the contract's schema each time it resolves one, for the assistant and for a saved screen. A screen with a fault is refused whole when the assistant shows it, with every fault and its path, so that the model corrects the parts and shows it again, and a saved screen past its bounds shows the notice in place of each part. A chart's `interval` is a `day`, a `week`, a `month` or a `year`.
 
 ## See also
 
