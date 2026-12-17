@@ -545,8 +545,8 @@ fn writes_the_conversations_models_and_their_migration_once() {
     assert!(message.contains("    pub steps: Encrypted<serde_json::Value>,\n"));
     assert_eq!(
         project.read(MODELS),
-        "mod conversation;\nmod conversation_message;\nmod user;\n\npub use conversation::Conversation;\npub use \
-         conversation_message::ConversationMessage;\npub use user::User;\n"
+        "mod conversation;\nmod conversation_message;\nmod screen;\nmod user;\n\npub use conversation::Conversation;\npub \
+         use conversation_message::ConversationMessage;\npub use screen::Screen;\npub use user::User;\n"
     );
     let [migration] = &migrations(&project)[..] else {
         panic!("expected one migration");
@@ -558,7 +558,11 @@ fn writes_the_conversations_models_and_their_migration_once() {
     let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
     assert!(migration.contains("table.foreign_id(\"user_id\").constrained().cascade_on_delete();"));
     assert!(migration.contains("table.unique([\"conversation_id\", \"position\"]);"));
+    assert!(migration.contains(".create(\"halogen_screens\", |table| {"));
+    let screen = project.read("src/models/screen.rs");
+    assert!(screen.contains("#[derive(halogen::ScreenStore)]\npub struct Screen {"));
     assert!(has_snippet(&notes, ".conversations::<Conversation>()"), "{notes:?}");
+    assert!(has_snippet(&notes, ".screens::<Screen>()"), "{notes:?}");
 
     let installed = migrations(&project);
     install(
