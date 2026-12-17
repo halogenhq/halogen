@@ -66,8 +66,9 @@ type Filter struct {
 	// the filter-options endpoint answers with as the user types.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
 	// OptionLabels, when set, finds the labels of the chosen options, which
-	// the list preloads.
-	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// the list preloads, among the records of base, the related model's query
+	// that the user on ctx reaches.
+	OptionLabels func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 }
 
 // Tab is a table's tab, which ?tab= chooses, and which keeps the list to

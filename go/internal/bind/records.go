@@ -25,8 +25,10 @@ type Records struct {
 	// Options finds the records whose searched columns contain the query's
 	// search, in the title's order.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
-	// Labels finds the records of the keys values.
-	Labels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// Labels finds the records of base that the keys values name and the
+	// options keep, in the order of values. Base is the related model's query
+	// that the options keep to, as Holds takes it.
+	Labels func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	// KeysOf returns the keys of the records in stored, a JSON list of them
 	// as a loaded relationship writes it, as text, in the keys' order.
 	KeysOf func(stored jsontext.Value) ([]string, error)
@@ -181,15 +183,19 @@ func NewRecords(choices Choices) (Records, error) {
 			})
 			return of(found[:min(len(found), most)]), err
 		},
-		Labels: func(ctx context.Context, values []string) ([]schema.SelectOption, error) {
+		Labels: func(ctx context.Context, from rows.Rows, values []string) ([]schema.SelectOption, error) {
 			if len(values) == 0 {
 				return nil, nil
 			}
-			found, err := choices.Model.Query().WhereIn(keyColumn, values).Get(ctx)
+			found, err := base(ctx, from).WhereIn(keyColumn, values).Get(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return of(found), nil
+			options := of(found)
+			slices.SortStableFunc(options, func(a, b schema.SelectOption) int {
+				return cmp.Compare(slices.Index(values, a.Value), slices.Index(values, b.Value))
+			})
+			return options, nil
 		},
 		Offered: func(ctx context.Context, query OptionsQuery) rows.Rows {
 			offered := query.Base

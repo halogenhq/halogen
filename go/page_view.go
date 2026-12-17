@@ -595,21 +595,13 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 		if view.Resource.Form, err = form.form(pg.resource.declaration().schema.Form); err != nil {
 			return view, err
 		}
-		view.OptionLabels, err = pg.resource.guestOptionLabels(r, record, func(model reflect.Type) (bool, error) {
-			related, ok := pg.panel.resourceOf(model)
-			if !ok {
-				return false, nil
-			}
-			return isAllowed(related.authorizeViewAny(r))
-		})
 	} else {
 		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
 			return view, err
 		}
 		view.Resource.Breadcrumbs = slices.Concat(pg.crumbs(r), view.Resource.Breadcrumbs)
-		view.OptionLabels, err = pg.optionLabels(r, record)
 	}
-	if err != nil {
+	if view.OptionLabels, err = pg.optionLabels(r, record); err != nil {
 		return view, err
 	}
 	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
