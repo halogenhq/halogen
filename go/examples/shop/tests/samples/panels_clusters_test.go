@@ -23,7 +23,7 @@ import (
 )
 
 func catalogPanel() *halogen.Panel[models.User] {
-	return shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+	return shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		Resources(admin.Products(), admin.Categories(), shop.Tags()).
 		Plugins((&plugins.LowStock{}).Cluster(admin.CatalogCluster))
 }
@@ -50,7 +50,7 @@ func TestTheStockCountJoinsTheCatalog(t *testing.T) {
 
 func TestTheSubNavigationAndCountsPanelsBoot(t *testing.T) {
 	halogentest.AssertPanelBoots(t, subnav.Panel())
-	halogentest.AssertPanelBoots(t, counts.Panel().Resources(admin.Categories(), shop.Tags()))
+	halogentest.AssertPanelBoots(t, shop.ForProducts(counts.Panel()).Resources(admin.Categories(), shop.Tags()))
 }
 
 func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {
@@ -58,11 +58,11 @@ func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testin
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
-		{shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+		{shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 			Dashboards(shop.ShopDashboard().Cluster(admin.CatalogCluster)), "a home dashboard cannot join a cluster"},
-		{shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+		{shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 			Resources(admin.Products(), shop.Categories().Cluster(halogen.NewCluster("Catalog")), shop.Tags()), "share the slug"},
-		{shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+		{shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 			Resources(shop.Products().Cluster(halogen.NewCluster("Catalog").Slug("Catalog")), shop.Categories(), shop.Tags()),
 			`halogen: the admin panel's cluster "Catalog" has the slug "Catalog", which isn't in kebab case: set one with Slug, such as "catalog"`},
 	} {

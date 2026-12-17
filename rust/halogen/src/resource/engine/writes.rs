@@ -13,7 +13,7 @@ use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
 use super::related::{Withheld, check_unique, names_another};
-use super::related_values::{PrecedingWrite, RelatedValue, RelatedWrite, TakenValues};
+use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
 use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -358,6 +358,18 @@ pub(crate) async fn store_record(
     declared: &FormSpec,
     write: Write,
 ) -> laravel::Result<SavedRecord> {
+    store_copy(engine, writer, declared, write, None).await
+}
+
+/// Creates a record from `write`, as [`store_record`] does, as the copy of `source` that a replicate makes, which takes
+/// the related values of `source` that copy themselves.
+pub(crate) async fn store_copy(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    declared: &FormSpec,
+    write: Write,
+    source: Option<&ErasedRecord<'_>>,
+) -> laravel::Result<SavedRecord> {
     let mut write = write;
     let action = write.kind.traced("store");
     let trace = Trace::new(engine.slug(), action);
@@ -371,8 +383,9 @@ pub(crate) async fn store_record(
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit.transactions(declared, &write.kind).create(enabled);
     let mut files = StoredFiles::default();
+    let related_files = RelatedFiles::of(engine.slug());
     let created = transaction(edit.model, transactions, async || {
-        let validated = validate(engine, writer, declared, Operation::Create, None, write);
+        let validated = validate(engine, writer, declared, Operation::Create, None, write, &related_files);
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
         files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
@@ -399,8 +412,12 @@ pub(crate) async fn store_record(
             record: &record,
             created: true,
             checked: None,
+            files: &related_files,
         };
         changes.extend(related_values.write(write).await?);
+        if let Some(source) = source {
+            replicate(write, source).await?;
+        }
         if let Some(hook) = save.after_create(&record) {
             hook.await?;
         }
@@ -417,6 +434,7 @@ pub(crate) async fn store_record(
         saved(engine, &record, true).await
     })
     .await;
+    related_files.settle_with(&mut files);
     files.settle(&created).await;
     created
 }
@@ -459,6 +477,7 @@ pub(crate) async fn update_record(
         .transactions(edit.form, &write.kind)
         .update(enabled, version.is_some());
     let mut files = StoredFiles::default();
+    let related_files = RelatedFiles::of(engine.slug());
     let updated = transaction(edit.model, transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
@@ -494,6 +513,7 @@ pub(crate) async fn update_record(
             Operation::Edit,
             Some((&record, &stored)),
             write,
+            &related_files,
         );
         let mut form = trace.validate(validated).await?;
         if names_another(&edit, &form, &item_keys, &stored) {
@@ -527,6 +547,7 @@ pub(crate) async fn update_record(
             record: &record,
             created: false,
             checked: checked.as_ref(),
+            files: &related_files,
         };
         let related = related_values.write(write).await?;
         // A save that changes links alone wrote no column, and the next save from the same version has to find that it's
@@ -553,6 +574,7 @@ pub(crate) async fn update_record(
         Ok(Update::Saved(saved(engine, &record, false).await?))
     })
     .await;
+    related_files.settle_with(&mut files);
     files.settle(&updated).await;
     updated
 }
@@ -613,6 +635,7 @@ fn validate<'a>(
     operation: Operation,
     record: Option<(&'a ErasedRecord<'a>, &'a Value)>,
     write: Write,
+    files: &'a RelatedFiles,
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
         let edit = engine.edit_form();
@@ -655,7 +678,7 @@ fn validate<'a>(
             .validate(form, operation, write, stored.as_ref(), rules, &required, &mut unique)
             .await?;
         for value in edit.related_values() {
-            value.check(form, writer, &input, stored.as_ref()).await?;
+            value.check(form, writer, &input, stored.as_ref(), files).await?;
         }
         writer
             .check_relationships(&input, form, stored.as_ref(), except.as_deref())

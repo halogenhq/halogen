@@ -8,10 +8,15 @@ import (
 	"reflect"
 	"slices"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -34,6 +39,8 @@ type relatedWrite struct {
 	// sent is what the request sent for the field.
 	sent    any
 	written written
+	// session made the uploads that a plugin's value may take.
+	session string
 }
 
 // relatedValueOf returns the related value of input, nil for a field of a column or an extra input.
@@ -316,8 +323,8 @@ func (v pluginValue) load(ctx context.Context, _ *resource, records []any) error
 	return nil
 }
 
-func (v pluginValue) write(ctx context.Context, _ *resource, w relatedWrite) (*FieldChange, error) {
-	change, err := v.input.RelatedValue.Save(ctx, w.record, w.sent, v.input.Field.Column, w.before == nil)
+func (v pluginValue) write(ctx context.Context, r *resource, w relatedWrite) (*FieldChange, error) {
+	change, err := v.input.RelatedValue.Save(ctx, w.record, w.sent, r.relatedSave(ctx, v.input, w.session, w.before == nil))
 	if err != nil || change == nil {
 		return nil, err
 	}
@@ -331,4 +338,73 @@ func (v pluginValue) write(ctx context.Context, _ *resource, w relatedWrite) (*F
 	}
 
 	return &FieldChange{Field: v.input.Field.Column, Old: old, New: current}, nil
+}
+
+// replicateRelated gives replica, the record that a replicate created of source, the plugins' values of source that copy
+// themselves, in the replica's save.
+func (r *resource) replicateRelated(ctx context.Context, source, replica any) error {
+	replicated := map[string]bool{}
+	for _, input := range r.inputs {
+		if input.RelatedValue == nil || replicated[input.Field.Column] {
+			continue
+		}
+		replicated[input.Field.Column] = true
+		// A replica's save has no session, so its value takes no upload.
+		if err := input.RelatedValue.Replicate(ctx, source, replica, r.relatedSave(ctx, input, "", true)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// relatedSave is the save on ctx as the plugin's value of input writes in it, which created its record when created, and
+// which takes the uploads that session made for the field.
+func (r *resource) relatedSave(ctx context.Context, input bind.Input, session string, created bool) bind.RelatedSave {
+	return bind.RelatedSave{
+		Field:      input.Field.Column,
+		Created:    created,
+		OnRollback: func(undo func(context.Context)) { afterTransaction(ctx, db.TransactionRolledBack, undo) },
+		Upload: func(ctx context.Context, token string) (files.Token, error) {
+			return r.takeUpload(ctx, input, session, token)
+		},
+	}
+}
+
+// takeUpload returns the upload that token names, which session made for input, a plugin's value's field of r's form,
+// as a file field's save takes one. The upload goes once the transaction of the save on ctx commits, and stays when it
+// rolls back, for the user to save again.
+func (r *resource) takeUpload(ctx context.Context, input bind.Input, session, token string) (files.Token, error) {
+	rules, _ := input.UploadRules()
+	column := input.Field.Column
+	found, problem, err := upload.Waiting(ctx, session, files.ResourceTarget(r.labels.Slug), column, token, rules, input.AttributeIn(ctx))
+	if err != nil {
+		return files.Token{}, err
+	}
+	if problem != "" {
+		var invalid validation.Errors
+		invalid.Add(column, problem)
+		return files.Token{}, &web.InputError{Fields: invalid}
+	}
+	afterTransaction(ctx, db.TransactionCommitted, func(ctx context.Context) {
+		upload.DeleteAll(ctx, []upload.File{{Storage: files.Storage{Disk: found.Disk}, Path: found.Path}})
+	})
+
+	return found, nil
+}
+
+// afterTransaction runs run once the transaction of the save on ctx has ended with outcome, when ctx's unit of work
+// finishes, as the files that a save stored end. Outside a transaction it never runs. The framework reports a panic in
+// it, as the save has ended.
+func afterTransaction(ctx context.Context, outcome db.TransactionOutcome, run func(context.Context)) {
+	transaction, ok := db.ObserveTransaction(ctx)
+	if !ok {
+		return
+	}
+	laravel.OnFinish(ctx, func(ctx context.Context) error {
+		if ended, done := transaction.Outcome(); done && ended == outcome {
+			run(ctx)
+		}
+		return nil
+	})
 }

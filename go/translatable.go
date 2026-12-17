@@ -284,6 +284,8 @@ func writeTranslations(ctx context.Context, driver TranslationDriver, inputs []b
 		if err != nil {
 			return err
 		}
+		// Unmarshal merges into a map that the field holds, which would keep a forgotten locale.
+		value.SetZero()
 		if err := json.Unmarshal(encoded, value.Addr().Interface()); err != nil {
 			return fmt.Errorf("halogen: the %s field's translations: %w", input.Field.Column, err)
 		}

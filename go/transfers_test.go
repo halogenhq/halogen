@@ -142,6 +142,61 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 	}
 }
 
+// A talk's topics are a plugin's, in rows of its own.
+type talk struct {
+	ID     int64    `json:"id"`
+	Title  string   `json:"title"`
+	Topics []string `json:"topics" db:"-"`
+}
+
+type talkTopics struct{}
+
+func (talkTopics) Load(_ context.Context, records []*talk) ([][]string, error) {
+	return make([][]string, len(records)), nil
+}
+
+func (talkTopics) Save(context.Context, *talk, []string, *form.Save) (*form.Change, error) {
+	return nil, nil
+}
+
+// importedTopics reads a cell's topics.
+type importedTopics struct{ talkTopics }
+
+func (importedTopics) Import(_ context.Context, cell string) ([]string, error) {
+	return strings.Split(cell, ", "), nil
+}
+
+func TestAnImportColumnOfARelatedValueNeedsAValueThatReadsItsCell(t *testing.T) {
+	withTopics := func(topics form.RelatedValue[talk, []string]) (*resource, []error) {
+		probe, p := bind.NewProbe[talk]()
+		bound, err := form.New(
+			form.NewTextInput(&p.Title),
+			form.NewRelatedCustomField[talk](&p.Topics, "TopicsInput", topics).Label("Subjects"),
+		).BindForm(probe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		talks := For[storyUser]().NewResource[talk]().Import(func(p *talk) *imports.Importer {
+			return imports.New(imports.NewColumn(&p.Title), imports.NewColumn(&p.Topics))
+		})
+		return talks.engine, talks.engine.bootTransfers(probe, bound)
+	}
+
+	_, problems := withTopics(talkTopics{})
+	want := "its import writes topics, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import"
+	if err := errors.Join(problems...); err == nil || err.Error() != want {
+		t.Errorf("an import of topics that no cell gives boots with %v", err)
+	}
+
+	talks, problems := withTopics(importedTopics{})
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	if got := talks.imports.Columns[1].Label.Message(context.Background()); got != "Subjects" {
+		t.Errorf("the topics' column is %q, not its field's label", got)
+	}
+}
+
 // A failed row is read later, so what it tells doesn't change with APP_DEBUG.
 func TestAFailedRowTellsTheUserWhatItsErrorsAuthorWroteForThem(t *testing.T) {
 	soldOut := fmt.Errorf("reserving stock for order 42: %w", web.Errorf(http.StatusConflict, "Sold out"))
