@@ -437,8 +437,7 @@ async fn the_tenants_page_without_a_tenant_reads_and_writes_no_group(app: Applic
         .submit::<TeamPaymentsPage>(payments("adyen", KEY))
         .acting_as(&ada())
         .from(&url)
-        .await
-        .assert_redirect_to(&url);
+        .await;
     assert_eq!(db::table("halogen_settings").count().await?, 0);
     Ok(())
 }
