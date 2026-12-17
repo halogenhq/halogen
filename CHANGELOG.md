@@ -8,3 +8,4 @@ All notable changes to `halogen-health` are documented in this file. The format 
 
 - A Health page with a card for each of the application's checks, the runs before the last one and an action that runs the checks.
 - The number of checks that need attention, in the sidebar and on the home dashboard.
+- Running the checks works on a panel with `database_transactions` too: they run once the action's transaction commits.

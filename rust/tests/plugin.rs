@@ -2,11 +2,13 @@
 //! shows the checks' results and the runs before them, runs the checks, and keeps both from a user
 //! who can't see them. The tests run on SQLite, or on the database that `DATABASE_URL` names.
 
+use std::sync::Arc;
+
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
 use halogen::{Admin, Dashboard, Panel, PanelPage, Status, any_user};
-use halogen_health::spatie_health::checks::{DebugModeCheck, UsedDiskSpaceCheck};
+use halogen_health::spatie_health::checks::{DatabaseCheck, DebugModeCheck, LaravelDatabase, UsedDiskSpaceCheck};
 use halogen_health::spatie_health::{Check, CheckResult, Context, RegisteredCheck, Result};
 use halogen_health::{Health, HealthChecks, HealthPage, HealthPolicy, HealthSummary, HealthUser, RunHealthChecks};
 use halogen_react::React;
@@ -35,6 +37,11 @@ fn health() -> Health {
             RegisteredCheck::new(Finds(|| CheckResult::make().ok("").short_summary("3 ms")))
                 .name("database")
                 .label("Database"),
+            // A query of its own, from the thread that runs the checks.
+            DatabaseCheck::new(Arc::new(LaravelDatabase))
+                .registered()
+                .name("connection")
+                .label("Connection"),
             RegisteredCheck::new(Finds(|| {
                 CheckResult::make()
                     .warning("The disk is almost full (82% used).")
@@ -63,11 +70,23 @@ impl Dashboard for Home {
     }
 }
 
-fn create() -> Application {
-    let panel = Panel::new(any_user::<FixtureUser>)
+fn panel() -> Panel<FixtureUser> {
+    Panel::new(any_user::<FixtureUser>)
         .renderer::<React>()
         .dashboard::<Home>()
-        .plugin_with(health());
+        .plugin_with(health())
+}
+
+fn create() -> Application {
+    application(panel())
+}
+
+/// The application whose panel runs each action in a transaction, which the checks can't join.
+fn create_with_transactions() -> Application {
+    application(panel().database_transactions())
+}
+
+fn application(panel: Panel<FixtureUser>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
@@ -110,6 +129,15 @@ async fn the_page_is_empty_before_the_first_run(app: Application) {
 
 #[laravel::test(app = create)]
 async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Application) {
+    runs_the_checks(app).await;
+}
+
+#[laravel::test(app = create_with_transactions)]
+async fn the_checks_run_on_a_panel_with_transactions(app: Application) {
+    runs_the_checks(app).await;
+}
+
+async fn runs_the_checks(app: Application) {
     let ada = ada();
     app.halogen()
         .call_page_action::<HealthPage<FixtureUser>, RunHealthChecks>(())
@@ -132,7 +160,14 @@ async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Applicati
         .iter()
         .map(|stat| (stat.label.as_str(), stat.value.clone()))
         .collect();
-    assert_eq!(cards, [("Database", "3 ms".into()), ("Disk space", "82%".into())]);
+    assert_eq!(
+        cards,
+        [
+            ("Database", "3 ms".into()),
+            ("Connection", "ok".into()),
+            ("Disk space", "82%".into())
+        ]
+    );
     page.equals("table.records.total", 1)
         .equals("table.records.data.0.problems", "Disk space");
 

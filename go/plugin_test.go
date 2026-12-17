@@ -3,6 +3,7 @@ package health_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -73,9 +74,15 @@ func panel(plugin *health.Plugin[user]) *halogen.Panel[user] {
 func newApp(t testing.TB) *laraveltest.Client {
 	t.Helper()
 
+	return newAppOf(t, panel(health.New[user](checks)))
+}
+
+func newAppOf(t testing.TB, panel *halogen.Panel[user]) *laraveltest.Client {
+	t.Helper()
+
 	return laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{panel(health.New[user](checks)).Dashboards(halogen.For[user]().NewDashboard[struct{}](""))},
+		Packages: []laravel.Package{panel.Dashboards(halogen.For[user]().NewDashboard[struct{}](""))},
 	},
 		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
 		laraveltest.RefreshDatabase,
@@ -98,7 +105,32 @@ func TestThePageIsEmptyBeforeTheFirstRun(t *testing.T) {
 }
 
 func TestRunningTheChecksShowsTheirResultsAndKeepsTheRun(t *testing.T) {
-	client := newApp(t)
+	runsTheChecks(t, newApp(t))
+}
+
+// A check whose query fails, which on PostgreSQL would fail every query after
+// it in the panel's transaction.
+func TestTheChecksRunOnAPanelWithTransactions(t *testing.T) {
+	failing := func(config *spatie.Config) {
+		checks(config)
+		lost := spatie.Register("lost", spatie.CheckFunc(func(ctx context.Context) (spatie.Result, error) {
+			if _, err := db.Table("a_table_that_is_gone").Count(ctx); err == nil {
+				return spatie.Result{}, errors.New("the table is there")
+			}
+
+			return spatie.Result{Status: spatie.OK, ShortSummary: "gone"}, nil
+		}))
+		lost.Label = "Lost table"
+		config.Checks = append([]spatie.Registration{lost}, config.Checks...)
+	}
+	client := newAppOf(t, panel(health.New[user](failing)).DatabaseTransactions())
+	ran := halogentest.CallResourceAction(client.ActingAs(&admin).From("/admin/health").Client, "/admin/health", "run-health-checks", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusWarning, "1 check needs attention.")
+	client.ActingAs(&admin).Get("/admin/health").AssertOK().AssertProp("table.records.total", 1)
+}
+
+func runsTheChecks(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
 	ran := halogentest.CallResourceAction(client.ActingAs(&admin).From("/admin/health").Client, "/admin/health", "run-health-checks", nil)
 	halogentest.AssertNotified(t, ran, schema.StatusWarning, "1 check needs attention.")
 

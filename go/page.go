@@ -3,9 +3,11 @@ package health
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 
 	spatie "github.com/spatie/laravel-health-go"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -52,14 +54,30 @@ func (RunHealthChecks[U]) Authorize(ctx context.Context, user *U) error {
 	return Run[U]()(ctx, user)
 }
 
-// Handle runs the checks, unless they're paused.
+// Handle runs the checks, unless they're paused. A panel with
+// DatabaseTransactions runs the action in one, where a failed query would
+// fail every check after it and lose the results, so they run once it
+// commits. Without one they run at once.
 func (RunHealthChecks[U]) Handle(ctx context.Context, _ *U, _ struct{}) (*action.Result, error) {
-	snapshot, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{})
+	err := db.AfterCommit(ctx, func(ctx context.Context) error {
+		snapshot, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{})
+		if err != nil {
+			// After the commit an error reaches the log alone.
+			slog.ErrorContext(ctx, "health: the checks didn't finish", "error", err)
+
+			return halogen.NewNotification("The checks didn't finish.").
+				Body("The log has the error.").
+				Status(schema.StatusDanger).
+				Send(ctx)
+		}
+
+		return toast(snapshot).Send(ctx)
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	return action.Notify(toast(snapshot)), nil
+	return action.None(), nil
 }
 
 func toast(snapshot *spatie.Snapshot) *halogen.Notification {
