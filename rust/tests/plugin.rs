@@ -4,25 +4,23 @@
 //! database that `DATABASE_URL` names.
 
 use halogen::action::DeleteAction;
+use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, Panel, Plugin, Status, any_user};
 use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
-    BatchResource, CancelBatch, CancelRun, FailedJobResource, Operations, OperationsPolicy, OperationsUser,
-    QueueSizesWidget, RetryRun, WorkflowRunResource,
+    BatchResource, Batches, CancelBatch, CancelRun, FailedJobResource, FailedJobs, Operations, QueueSizesWidget,
+    RetryRun, WorkflowRunResource, WorkflowRuns,
 };
 use halogen_react::React;
 use laravel::Application;
-use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
 use laravel::foundation::Providers;
-use laravel::hash::PasswordHash;
 use laravel::queue::Queueable;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::workflow::{Run, RunId, workflow};
-use serde::Serialize;
 use serde_json::json;
 use spatie_package_tools::Package;
 
@@ -62,7 +60,7 @@ fn create() -> Application {
     application(
         Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
             Operations::default()
-                .queues([("database", "mail")])
+                .queues([("database", "mail"), ("redis", "mail")])
                 .schedule_monitor(monitor()),
         ),
     )
@@ -85,6 +83,11 @@ fn ada() -> FixtureUser {
 /// Who sees it alone.
 fn bao() -> FixtureUser {
     FixtureUser::new(2, "Bao")
+}
+
+/// Who is let into the panel, and not to its queued work.
+fn eve() -> FixtureUser {
+    FixtureUser::new(3, "Eve")
 }
 
 async fn fail_a_job(id: &str, queue: &str, minutes_ago: i64) -> laravel::Result<()> {
@@ -126,7 +129,6 @@ fn the_plugin_conforms() {
 
 #[laravel::test(app = create)]
 async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app: Application) -> laravel::Result<()> {
-    app.resolve::<ScheduleMonitor>().await.migrate().await?;
     fail_a_job("job-1", "default", 5).await?;
     let page = app
         .get("/admin/queues")
@@ -148,7 +150,7 @@ async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app
 }
 
 #[laravel::test(app = create)]
-async fn the_queues_page_has_a_card_for_each_queue_that_keeps_jobs(app: Application) {
+async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app: Application) {
     let page = app
         .get("/admin/queues")
         .acting_as(&bao())
@@ -157,8 +159,8 @@ async fn the_queues_page_has_a_card_for_each_queue_that_keeps_jobs(app: Applicat
         .assert_halogen();
     let cards = page.widget_data::<QueueSizesWidget<FixtureUser>>().await;
     let labels: Vec<_> = cards.stats.iter().map(|stat| stat.label.as_str()).collect();
-    assert!(labels.contains(&"default on database"), "{labels:?}");
-    assert!(labels.contains(&"mail on database"), "{labels:?}");
+    assert_eq!(labels, ["default on database", "mail on database", "mail on redis"]);
+    assert_eq!(cards.stats[2].value, "No answer");
 }
 
 #[laravel::test(app = create)]
@@ -297,10 +299,6 @@ async fn a_run_that_goes_on_is_cancelled_unless_it_is_a_panels_import(app: Appli
             .from("/admin/workflow-runs")
     };
     cancel(import).await;
-    let status = async |run: RunId| -> laravel::Result<_> {
-        let found = laravel::workflow::find(run).await?;
-        Ok(found.map(|run| run.status()))
-    };
     assert_eq!(status(import).await?, Some(laravel::workflow::Status::Waiting));
     cancel(run)
         .follow_redirects()
@@ -311,51 +309,116 @@ async fn a_run_that_goes_on_is_cancelled_unless_it_is_a_panels_import(app: Appli
     Ok(())
 }
 
-/// Someone on the staff, whom the application lets into the panel and not to its queued work.
-#[derive(Clone, Serialize)]
-struct Writer {
-    id: i64,
+#[laravel::test(app = create)]
+async fn a_user_who_cant_see_the_work_gets_none_of_it(app: Application) -> laravel::Result<()> {
+    for page in ["queues", "failed-jobs", "batches", "workflow-runs", "schedule"] {
+        app.get(format!("/admin/{page}"))
+            .acting_as(&eve())
+            .await
+            .assert_forbidden();
+    }
+    Ok(())
 }
 
-impl Authenticatable for Writer {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
+#[laravel::test(app = create)]
+async fn only_a_user_who_manages_the_work_retries_or_cancels_a_run(app: Application) -> laravel::Result<()> {
+    let failed: RunId = Charge {
+        payment: 1,
+        declined: true,
     }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
+    .start()
+    .await?;
+    let waiting: RunId = Charge {
+        payment: 2,
+        declined: false,
     }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
+    .start()
+    .await?;
+    let panel = app.halogen::<FixtureUser>();
+    panel
+        .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(failed, ())
+        .acting_as(&bao())
+        .await
+        .assert_forbidden();
+    panel
+        .call_action::<WorkflowRunResource<FixtureUser>, CancelRun>(waiting, ())
+        .acting_as(&bao())
+        .await
+        .assert_forbidden();
+    assert_eq!(status(failed).await?, Some(laravel::workflow::Status::Failed));
+    assert_eq!(status(waiting).await?, Some(laravel::workflow::Status::Waiting));
+    Ok(())
 }
 
-impl OperationsUser for Writer {
-    fn can_view_operations(&self) -> bool {
-        false
+#[laravel::test(app = create)]
+async fn a_failed_import_is_resumed_by_its_owner_and_not_retried_here(app: Application) -> laravel::Result<()> {
+    let import: RunId = Charge {
+        payment: 1,
+        declined: true,
     }
-
-    fn can_manage_operations(&self) -> bool {
-        false
-    }
+    .start()
+    .attribute("import", "subscribers")
+    .attribute("rows", "12")
+    .attribute("list", "subscribers:1")
+    .await?;
+    app.halogen::<FixtureUser>()
+        .call_action::<WorkflowRunResource<FixtureUser>, RetryRun>(import, ())
+        .acting_as(&ada())
+        .await
+        .assert_forbidden();
+    assert_eq!(status(import).await?, Some(laravel::workflow::Status::Failed));
+    Ok(())
 }
 
-#[test]
-fn a_user_who_cant_see_the_work_sees_and_changes_none_of_it() {
-    let writer = Writer { id: 3 };
-    assert!(!OperationsPolicy::view_any(&writer).allowed());
-    assert!(!OperationsPolicy::view(&writer, &()).allowed());
-    assert!(!OperationsPolicy::delete(&writer, &()).allowed());
-    assert!(!OperationsPolicy::manage(&writer).allowed());
+async fn status(run: RunId) -> laravel::Result<Option<laravel::workflow::Status>> {
+    Ok(laravel::workflow::find(run).await?.map(|run| run.status()))
+}
+
+#[laravel::test(app = create)]
+async fn a_full_last_page_of_runs_offers_no_next_one(app: Application) -> laravel::Result<()> {
+    for payment in 0..25 {
+        Charge {
+            payment,
+            declined: false,
+        }
+        .start()
+        .await?;
+    }
+    app.get("/admin/workflow-runs")
+        .acting_as(&bao())
+        .await
+        .assert_halogen()
+        .equals("records.to", 25)
+        .equals("records.next_page_url", json!(null));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn whatever_is_gone_is_told_from_what_is_out_of_reach(app: Application) -> laravel::Result<()> {
+    fail_a_job("job-1", "default", 5).await?;
+    let run: RunId = Charge {
+        payment: 1,
+        declined: false,
+    }
+    .start()
+    .await?;
+    let (jobs, batches, runs) = (FailedJobs, Batches, WorkflowRuns);
+    assert!(RecordStore::<FixtureUser>::exists(&jobs, "job-1").await?);
+    app.halogen::<FixtureUser>()
+        .call_action::<FailedJobResource<FixtureUser>, DeleteAction>("job-1", ())
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert!(!RecordStore::<FixtureUser>::exists(&jobs, "job-1").await?);
+    assert!(!RecordStore::<FixtureUser>::exists(&batches, "0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53").await?);
+    assert!(RecordStore::<FixtureUser>::exists(&runs, &run.to_string()).await?);
+    assert!(!RecordStore::<FixtureUser>::exists(&runs, "not-a-run").await?);
+    Ok(())
 }
 
 #[laravel::test(app = create)]
 async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel::Result<()> {
     let monitor = app.resolve::<ScheduleMonitor>().await;
-    monitor.migrate().await?;
     let health = async |expected: &str| {
         app.get("/admin/schedule")
             .acting_as(&bao())
@@ -366,6 +429,14 @@ async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel
             .equals("table.records.data.0.health", json!(expected));
     };
     health("not_synced").await;
+    app.get("/admin/schedule")
+        .acting_as(&bao())
+        .await
+        .assert_halogen()
+        .reload_only(&["navigationBadges"])
+        .await
+        .equals("navigationBadges./admin/schedule.label", "1")
+        .equals("navigationBadges./admin/schedule.color", "warning");
     monitor.sync(false).await?;
     health("healthy").await;
     Ok(())
@@ -407,8 +478,6 @@ fn create_beside_another_package() -> Application {
 async fn the_schedule_monitor_registers_beside_another_spatie_package(app: Application) -> laravel::Result<()> {
     assert_eq!(app.config().get::<OtherConfig>(), Some(&OtherConfig("other")));
     assert!(app.config().get::<Config>().is_some());
-    let monitor = app.resolve::<ScheduleMonitor>().await;
-    monitor.migrate().await?;
     app.command("schedule-monitor:sync")
         .await
         .assert_successful()

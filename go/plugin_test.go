@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,9 +100,25 @@ func nightly(_ context.Context, s *schedule.Schedule) {
 // unless options say otherwise.
 func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
-	plugin := operations.New[user]().
-		Queues(operations.Queue{Connection: "database", Name: "mail"}).
-		ScheduleMonitor()
+
+	return appWith(t, operations.New[user](), options...)
+}
+
+// newScheduledApp returns the application of newApp with a Schedule page.
+// laravel-schedule-monitor-go's migration names a foreign key longer than the
+// 64 characters that MySQL and MariaDB allow, so it doesn't install there.
+func newScheduledApp(t testing.TB) *laraveltest.Client {
+	t.Helper()
+	if url := os.Getenv("DATABASE_URL"); strings.HasPrefix(url, "mysql:") || strings.HasPrefix(url, "mariadb:") {
+		t.Skip("laravel-schedule-monitor-go's migration doesn't run on MySQL and MariaDB")
+	}
+
+	return appWith(t, operations.New[user]().ScheduleMonitor())
+}
+
+func appWith(t testing.TB, plugin *operations.Plugin[user], options ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+	plugin.Queues(operations.Queue{Connection: "database", Name: "mail"}, operations.Queue{Connection: "redis", Name: "mail"})
 	env := laraveltest.Env(map[string]string{
 		"DATABASE_URL":   cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),
 		"WORKFLOW_STORE": "database",
@@ -131,11 +149,20 @@ func newQueuedApp(t testing.TB) *laraveltest.Client {
 // fails for good, and returns its ID.
 func failJob(t *testing.T, client *laraveltest.Client, name string) string {
 	t.Helper()
-	ctx := client.Context()
-	id, err := queue.OnConnection("database").OnQueue(name).Dispatch(ctx, sendReset{Token: "s3cret"})
+	id, err := queue.OnConnection("database").OnQueue(name).Dispatch(client.Context(), sendReset{Token: "s3cret"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	work(t, client, name)
+
+	return string(id)
+}
+
+// work runs the next job of the database connection's queue name, which
+// fails for good.
+func work(t *testing.T, client *laraveltest.Client, name string) {
+	t.Helper()
+	ctx := client.Context()
 	worker, err := queue.From(ctx).Worker("database")
 	if err != nil {
 		t.Fatal(err)
@@ -147,8 +174,6 @@ func failJob(t *testing.T, client *laraveltest.Client, name string) string {
 	if processed, err := worker.Process(ctx, reserved); err != nil || processed.Outcome != queue.Failed {
 		t.Fatalf("the job ended %v: %v", processed.Outcome, err)
 	}
-
-	return string(id)
 }
 
 func count(t *testing.T, ctx context.Context, table string) int {
@@ -169,6 +194,10 @@ func TestThePluginConforms(t *testing.T) {
 		Queues(operations.Queue{Connection: "redis", Name: "mail"}).
 		ScheduleMonitor()), "operations", schemas)
 	halogentest.AssertPluginConforms(t, panel(operations.New[user]().Cluster(halogen.NewCluster("Support"))), "operations", schemas)
+	checked := halogen.NewPanel("admin", func() auth.Ability[operations.CheckUser] {
+		return func(context.Context, *operations.CheckUser) error { return nil }
+	}).Renderer(react.New()).Plugins(operations.New[operations.CheckUser]())
+	halogentest.AssertPluginConforms(t, checked, "operations", schemas)
 }
 
 func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
@@ -177,24 +206,26 @@ func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
 
 	page := client.ActingAs(&manager).Get("/admin/queues").AssertOK()
 	page.AssertProp("panel.navigation.0.label", "Operations")
-	for i, label := range []string{"Queues", "Failed Jobs", "Batches", "Workflows", "Schedule"} {
+	for i, label := range []string{"Queues", "Failed Jobs", "Batches", "Workflows"} {
 		page.AssertProp("panel.navigation.0.items."+strconv.Itoa(i)+".label", label)
 	}
 	page.ReloadOnly("navigationBadges").AssertOK().
-		AssertProp("navigationBadges", map[string]any{"/admin/failed-jobs": map[string]any{"label": "1", "color": "danger"}})
+		AssertProp("navigationBadges./admin/failed-jobs", map[string]any{"label": "1", "color": "danger"})
 }
 
-func TestTheQueuesPageHasACardForEachQueueThatKeepsJobs(t *testing.T) {
-	page := newApp(t).ActingAs(&viewer).Get("/admin/queues").AssertOK()
+func TestTheQueuesPageHasACardForTheDefaultQueueAndEachNamedOne(t *testing.T) {
+	page := newQueuedApp(t).ActingAs(&viewer).Get("/admin/queues").AssertOK()
 
 	var labels []string
-	for _, card := range halogentest.StatsOverviewData[operations.QueueSizes[user]](t, page).Stats {
+	cards := halogentest.StatsOverviewData[operations.QueueSizes[user]](t, page).Stats
+	for _, card := range cards {
 		labels = append(labels, card.Label)
 	}
-	for _, label := range []string{"default on database", "mail on database"} {
-		if !slices.Contains(labels, label) {
-			t.Errorf("the cards %v lack %q", labels, label)
-		}
+	if want := []string{"default on database", "mail on database", "mail on redis"}; !slices.Equal(labels, want) {
+		t.Fatalf("the cards are %v, not %v", labels, want)
+	}
+	if got := fmt.Sprint(cards[2].Value); got != "No answer" {
+		t.Errorf("the card of an unreadable queue says %s", got)
 	}
 }
 
@@ -335,7 +366,9 @@ func TestARunThatGoesOnIsCancelledUnlessItIsAPanelsImport(t *testing.T) {
 }
 
 func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
-	client := newApp(t)
+	client := newScheduledApp(t)
+	client.ActingAs(&viewer).Get("/admin/schedule").AssertOK().AssertProp("panel.navigation.0.items.4.label", "Schedule")
+	client.ActingAs(&writer).Get("/admin/schedule").AssertForbidden()
 	health := func() string {
 		t.Helper()
 		page := client.ActingAs(&viewer).Get("/admin/schedule").AssertOK()
@@ -352,6 +385,9 @@ func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
 	if got := health(); got != "not_synced" {
 		t.Errorf("before the sync, the newsletter is %s", got)
 	}
+	client.ActingAs(&viewer).Get("/admin/schedule").AssertOK().
+		ReloadOnly("navigationBadges").AssertOK().
+		AssertProp("navigationBadges./admin/schedule.color", "warning")
 	if err := monitor.From(client.Context()).Sync(client.Context(), false); err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +398,115 @@ func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
 
 func TestAUserWhoCantSeeTheWorkGetsNoneOfIt(t *testing.T) {
 	client := newApp(t)
-	for _, page := range []string{"queues", "failed-jobs", "batches", "workflow-runs", "schedule"} {
+	for _, page := range []string{"queues", "failed-jobs", "batches", "workflow-runs"} {
 		client.ActingAs(&writer).Get("/admin/" + page).AssertForbidden()
 	}
+}
+
+func TestOnlyAUserWhoManagesTheWorkRetriesAFailedJob(t *testing.T) {
+	client := newQueuedApp(t)
+	job := "/admin/failed-jobs/" + failJob(t, client, "default")
+
+	halogentest.CallAction(client.ActingAs(&viewer).Client, job, "retry-job", nil).AssertForbidden()
+	if left := count(t, client.Context(), "failed_jobs"); left != 1 {
+		t.Fatalf("%d failed jobs are left after a viewer's retry", left)
+	}
+	ran := halogentest.CallAction(client.ActingAs(&manager).From("/admin/failed-jobs").Client, job, "retry-job", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The job is queued again.")
+	if left := count(t, client.Context(), "failed_jobs"); left != 0 {
+		t.Errorf("%d failed jobs are left", left)
+	}
+}
+
+func TestABatchsFailedJobsAreQueuedAgain(t *testing.T) {
+	client := newQueuedApp(t)
+	id, err := queue.NewBatch(sendReset{Token: "s3cret"}).Name("Password resets").OnConnection("database").OnQueue("default").Dispatch(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	work(t, client, "default")
+	batch := "/admin/batches/" + string(id)
+
+	client.ActingAs(&viewer).Get(batch).AssertOK().AssertProp("record.state", "failing")
+	halogentest.CallAction(client.ActingAs(&viewer).Client, batch, "retry-batch", nil).AssertForbidden()
+	ran := halogentest.CallAction(client.ActingAs(&manager).From("/admin/batches").Client, batch, "retry-batch", nil)
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "The batch's failed jobs are queued again.")
+	if left := count(t, client.Context(), "failed_jobs"); left != 0 {
+		t.Errorf("%d failed jobs are left", left)
+	}
+}
+
+func TestOnlyAUserWhoManagesTheWorkRetriesOrCancelsARun(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	failed, err := workflow.Start(ctx, charge{Payment: 1, Declined: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting, err := workflow.Start(ctx, charge{Payment: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.CallAction(client.ActingAs(&viewer).Client, "/admin/workflow-runs/"+string(failed), "retry-run", nil).AssertForbidden()
+	halogentest.CallAction(client.ActingAs(&viewer).Client, "/admin/workflow-runs/"+string(waiting), "cancel-run", nil).AssertForbidden()
+	for id, want := range map[workflow.RunID]workflow.Status{failed: workflow.Failed, waiting: workflow.Waiting} {
+		if found, _, err := workflow.Find(ctx, id); err != nil || found.Status != want {
+			t.Errorf("the run %s is %s: %v", id, found.Status, err)
+		}
+	}
+}
+
+func TestAFailedImportIsResumedByItsOwnerAndNotRetriedHere(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	imported, err := workflow.Attribute("import", "subscribers").Attribute("rows", "12").Attribute("list", "subscribers:1").Start(ctx, charge{Payment: 1, Declined: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&viewer).Get("/admin/workflow-runs/"+string(imported)).AssertOK().AssertProp("record.is_import", true)
+	halogentest.CallAction(client.ActingAs(&manager).Client, "/admin/workflow-runs/"+string(imported), "retry-run", nil).AssertForbidden()
+	if found, _, err := workflow.Find(ctx, imported); err != nil || found.Status != workflow.Failed {
+		t.Errorf("the import's run is %s: %v", found.Status, err)
+	}
+}
+
+func TestAFullLastPageOfRunsOffersNoNextOne(t *testing.T) {
+	client := newApp(t)
+	for payment := range 25 {
+		if _, err := workflow.Start(client.Context(), charge{Payment: payment}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.ActingAs(&viewer).Get("/admin/workflow-runs").AssertOK().
+		AssertProp("records.to", 25).
+		AssertProp("records.next_page_url", nil)
+}
+
+func TestWhateverIsGoneIsToldFromWhatIsOutOfReach(t *testing.T) {
+	client := newQueuedApp(t)
+	ctx := client.Context()
+	id := failJob(t, client, "default")
+	run, err := workflow.Start(ctx, charge{Payment: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exists := func(store interface {
+		Exists(ctx context.Context, key string) (bool, error)
+	}, key string, want bool,
+	) {
+		t.Helper()
+		if got, err := store.Exists(ctx, key); err != nil || got != want {
+			t.Errorf("%T holds %s: %t, %v", store, key, got, err)
+		}
+	}
+	exists(operations.FailedJobs[user]{}, id, true)
+	halogentest.CallAction(client.ActingAs(&manager).From("/admin/failed-jobs").Client, "/admin/failed-jobs/"+id, "delete", nil).AssertOK()
+	exists(operations.FailedJobs[user]{}, id, false)
+	exists(operations.Batches[user]{}, "0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53", false)
+	exists(operations.WorkflowRuns[user]{}, string(run), true)
+	exists(operations.WorkflowRuns[user]{}, "not-a-run", false)
 }
