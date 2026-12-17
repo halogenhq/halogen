@@ -41,7 +41,7 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 
 	moderator := tests.As(t, client, models.RoleModerator)
 	moderator.Get("/admin/forge/website/settings").AssertForbidden()
-	if sidebarHas(moderator.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Website") {
+	if sidebarHas(moderator.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Trang web") {
 		t.Error("the sidebar shows the settings to a moderator, who may not open them")
 	}
 
