@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
-import { memo, type CSSProperties, type ReactNode } from 'react';
+import { memo, useState, type CSSProperties, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -18,8 +18,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
@@ -57,11 +59,32 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
 export const Widgets = memo(function Widgets({
     widgets,
     columns = pageColumns,
+    collapsesOnPhone = false,
 }: {
     widgets: Widget[];
     columns?: ResponsiveCount;
+    // A list's header widgets wait behind a button on a phone, so that its records start on the first screen.
+    collapsesOnPhone?: boolean;
 }) {
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const phone = useIsBelow('sm');
+    const [shown, setShown] = useState(false);
     if (widgets.length === 0) return null;
+    if (collapsesOnPhone && phone && !shown) {
+        const headings = widgets.flatMap((widget) => widget.heading ?? []);
+        return (
+            <Button
+                variant="outline"
+                className={cn('h-control self-start', controlSurface)}
+                onClick={() => setShown(true)}
+            >
+                {headings.length > 0
+                    ? t('widgets.show', { headings: new Intl.ListFormat(locale).format(headings) })
+                    : t('widgets.show_unnamed')}
+            </Button>
+        );
+    }
     const tracks = gridColumns(columns);
     // A widget that a row would hold alone takes the row, rather than leave half of it empty.
     const spans = fillingSpans(tracks, widgets, 1);

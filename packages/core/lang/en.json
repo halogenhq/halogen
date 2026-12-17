@@ -1027,6 +1027,8 @@
     "widgets.stats.compared.one": ":change vs the previous day",
     "widgets.stats.compared.other": ":change vs the previous :count days",
     "widgets.filters.label": "Filters",
+    "widgets.show": "Show :headings",
+    "widgets.show_unnamed": "Show the summary",
     "widgets.filters.apply": "Apply",
     "widgets.filters.reset": "Reset",
     "mcp.confirmation.field": "Confirm",

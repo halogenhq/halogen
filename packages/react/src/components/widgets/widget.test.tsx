@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
@@ -101,6 +101,19 @@ describe('Widgets', () => {
             '',
         ]);
         expect(cells[2].style.getPropertyValue('--grid-column')).toBe('1 / -1');
+    });
+
+    it("keeps a list's header widgets behind a button on a phone, named by their headings", () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        const charts = ['Published per week', 'Readers'].map((heading) => ({
+            name: heading,
+            component: 'ChartWidget',
+            heading,
+        }));
+        const { container } = render(<Widgets widgets={charts} collapsesOnPhone />);
+        expect(container.querySelector('[data-halogen-widget]')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Show Published per week and Readers' }));
+        expect(container.querySelectorAll('[data-halogen-widget]')).toHaveLength(2);
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {
