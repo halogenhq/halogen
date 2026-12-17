@@ -817,6 +817,7 @@
     "table.empty_state.heading": "Không có :label nào",
     "table.no_results.heading": "Không có :label nào khớp",
     "table.no_results.description": "Hãy thử tìm kiếm khác hoặc bộ lọc khác.",
+    "table.no_results.clear": "Xóa tìm kiếm và bộ lọc",
     "table.loading": "Đang tải :label…",
     "table.sort.label": "Sắp xếp theo",
     "table.sort.default": "Thứ tự mặc định",
@@ -1000,6 +1001,8 @@
     "widgets.chart.expand": "Hiện :heading",
     "widgets.stats.compared.other": ":change so với :count ngày trước đó",
     "widgets.filters.label": "Bộ lọc",
+    "widgets.show": "Hiện :headings",
+    "widgets.show_unnamed": "Hiện phần tóm tắt",
     "widgets.filters.apply": "Áp dụng",
     "widgets.filters.reset": "Đặt lại",
 
