@@ -47,7 +47,10 @@
                     "params": {
                         "name": "describe-resources",
                         "arguments": { "resource": "meetups" },
-                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
                     }
                 }
             },
