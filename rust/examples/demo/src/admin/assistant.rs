@@ -51,6 +51,17 @@ pub fn suggestions() -> Vec<String> {
     SCRIPT.questions.iter().map(|question| question.ask.clone()).collect()
 }
 
+/// The screen that the script shows under `title`, as `show-screen` takes it.
+pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
+    SCRIPT
+        .questions
+        .iter()
+        .flat_map(|question| &question.steps)
+        .flat_map(|step| &step.calls)
+        .find(|call| call.tool == "show-screen" && call.input["title"] == title)
+        .and_then(|call| serde_json::from_value(call.input.clone()).ok())
+}
+
 /// The provider that `AI_PROVIDER` names, or else the script.
 pub async fn provider() -> laravel::Result<BoxTextProvider> {
     let named = laravel::config()

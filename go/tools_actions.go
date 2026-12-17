@@ -206,7 +206,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, unknownAction(slug, asked.Action, run.target)
 	}
-	confirmed := !confirmsRun(action)
+	confirmed := !confirmsRun(action) && !b.asksEveryWrite
 	if !confirmed {
 		if confirmed, err = approved(r); err != nil {
 			return toolReply{}, err
@@ -264,7 +264,7 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
 	}
-	confirmed := !confirmsRun(opened.action)
+	confirmed := !confirmsRun(opened.action) && !b.asksEveryWrite
 	if !confirmed {
 		var err error
 		if confirmed, err = approved(r); err != nil {

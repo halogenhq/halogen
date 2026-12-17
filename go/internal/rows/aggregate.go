@@ -1,6 +1,7 @@
 package rows
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -472,6 +474,16 @@ type groupRow struct {
 // the rows without a value, of a value that named lacks, and of the values
 // past those. boolean reads the database's 1 and 0 as true and false.
 func Groups(ctx context.Context, a Aggregate, source Source, by string, named []Named, boolean bool) (Grouped, error) {
+	read, err := grouped(ctx, a, source, by)
+	if err != nil {
+		return Grouped{}, err
+	}
+
+	return arranged(a, read, named, boolean), nil
+}
+
+// The aggregate of source's rows per value of their column by, as one GROUP BY.
+func grouped(ctx context.Context, a Aggregate, source Source, by string) ([]groupRow, error) {
 	columns := []string{by}
 	if a.Column != "" && a.Column != by {
 		columns = append(columns, a.Column)
@@ -481,15 +493,90 @@ func Groups(ctx context.Context, a Aggregate, source Source, by string, named []
 	if a.Column != "" {
 		value = d.Quote(a.Column)
 	}
-	read, err := db.TableSub(source.Select(columns...), "halogen_rows").
+
+	return db.TableSub(source.Select(columns...), "halogen_rows").
 		SelectRaw(d.Quote(by) + " as grouped, " + a.SQL(value) + " as aggregate, count(" + value + ") as counted").
 		GroupBy(by).
 		Get[groupRow](ctx)
+}
+
+// KeyGroup is the aggregate of the rows that relate one record, by the key that their foreign key holds, as the
+// database gives it, nil for the rows that relate none.
+type KeyGroup struct {
+	Key   *string
+	value numeric.Decimal
+	count int64
+}
+
+// KeyGroups returns the aggregate of source's rows per value of their foreign key by, as one GROUP BY, in no order.
+func KeyGroups(ctx context.Context, a Aggregate, source Source, by string) ([]KeyGroup, error) {
+	read, err := grouped(ctx, a, source, by)
 	if err != nil {
-		return Grouped{}, err
+		return nil, err
+	}
+	groups := make([]KeyGroup, 0, len(read))
+	for _, row := range read {
+		group := KeyGroup{Key: row.Key, value: numeric.FromInt(0), count: row.Count}
+		if row.Value != nil {
+			group.value = *row.Value
+		}
+		groups = append(groups, group)
 	}
 
-	return arranged(a, read, named, boolean), nil
+	return groups, nil
+}
+
+// Value is the aggregate of the group's rows.
+func (g KeyGroup) Value(a Aggregate) float64 {
+	return combine(a, []bucket{{value: g.value, count: g.count}})
+}
+
+// Ranked returns the groups of a key, the most value first and then the least key, MaxGroups - 1 of them at most, and
+// the rest: the groups past them and the rows that relate none.
+func Ranked(a Aggregate, groups []KeyGroup) (top, rest []KeyGroup) {
+	for _, group := range groups {
+		if group.Key == nil {
+			rest = append(rest, group)
+		} else {
+			top = append(top, group)
+		}
+	}
+	slices.SortStableFunc(top, func(x, y KeyGroup) int {
+		if order := cmp.Compare(y.Value(a), x.Value(a)); order != 0 {
+			return order
+		}
+		return compareKeys(*x.Key, *y.Key)
+	})
+	if len(top) > MaxGroups-1 {
+		rest = append(rest, top[MaxGroups-1:]...)
+		top = top[:MaxGroups-1]
+	}
+
+	return top, rest
+}
+
+// Whole numbers compare as numbers, and any other keys as text.
+func compareKeys(x, y string) int {
+	a, errA := strconv.ParseInt(x, 10, 64)
+	b, errB := strconv.ParseInt(y, 10, 64)
+	if errA == nil && errB == nil {
+		return cmp.Compare(a, b)
+	}
+
+	return strings.Compare(x, y)
+}
+
+// Other returns the aggregate of groups together, as "Other" shows it, nil when it is 0.
+func Other(a Aggregate, groups []KeyGroup) *float64 {
+	parts := make([]bucket, 0, len(groups))
+	for _, group := range groups {
+		parts = append(parts, bucket{value: group.value, count: group.count})
+	}
+	if other := combine(a, parts); other != 0 {
+		return &other
+	}
+
+	return nil
 }
 
 func arranged(a Aggregate, read []groupRow, named []Named, boolean bool) Grouped {

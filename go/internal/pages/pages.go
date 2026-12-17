@@ -77,6 +77,15 @@ type ActivityIndex struct {
 // Component returns the page's Inertia component.
 func (ActivityIndex) Component() string { return string(schema.PageComponentActivityIndex) }
 
+// ScreensIndex is the props of the page that lists the saved screens,
+// Halogen/Screens/Index.
+type ScreensIndex struct {
+	Screens []schema.SavedScreen `json:"screens"`
+}
+
+// Component returns the page's Inertia component.
+func (ScreensIndex) Component() string { return string(schema.PageComponentScreensIndex) }
+
 // ScreensShow is the props of a screen's page, Halogen/Screens/Show: a saved
 // one, or one of a conversation that nobody saved.
 type ScreensShow struct {

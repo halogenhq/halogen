@@ -18,6 +18,10 @@ import (
 // assistant.
 var Conversations = assistant.NewConversations("halogen_conversations")
 
+// Screens keeps the screens that the staff save from the assistant's
+// answers, which editors share with the newsroom.
+var Screens = assistant.NewScreens("halogen_screens")
+
 // The questions that the public demo's assistant answers without a model, a
 // copy of conformance/assistant/script.json, which both Forges answer alike.
 //
@@ -75,7 +79,7 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 					yield(nil, err)
 					return
 				}
-				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", taken, i), Name: call.Tool, Arguments: arguments})
+				calls = append(calls, assistant.ToolCall{ID: callID(request.Messages, i), Name: call.Tool, Arguments: arguments})
 			}
 		case asked >= 0:
 			text = ""
@@ -134,6 +138,45 @@ func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Valu
 	}
 
 	return asked, taken, outputs, failure
+}
+
+// Screen is the screen that the script shows under title, as show-screen
+// takes it.
+func Screen(title string) (jsontext.Value, bool) {
+	for _, question := range NewScripted().script.Questions {
+		for _, step := range question.Steps {
+			for _, call := range step.Calls {
+				var shown struct {
+					Title string `json:"title"`
+				}
+				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
+					return call.Input, true
+				}
+			}
+		}
+	}
+
+	return nil, false
+}
+
+// callID names the i-th call of a step as Rust's script does: by the user's
+// messages so far, then by the calls made since the last one.
+func callID(messages []assistant.Message, i int) string {
+	asked, made := 0, 0
+	for _, message := range messages {
+		switch message.Role {
+		case assistant.RoleUser:
+			asked, made = asked+1, 0
+		case assistant.RoleAssistant:
+			for _, part := range message.Content {
+				if _, ok := part.(assistant.ToolCall); ok {
+					made++
+				}
+			}
+		}
+	}
+
+	return fmt.Sprintf("call-%d-%d", asked, made+i)
 }
 
 func (s *Scripted) otherwise() string {

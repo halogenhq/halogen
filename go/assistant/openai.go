@@ -236,7 +236,7 @@ func (s *responsesStream) decode(event httpclient.Event) ([]StepEvent, bool, err
 }
 
 func (s *responsesStream) ended() ([]StepEvent, error) {
-	return nil, unended
+	return nil, errUnended
 }
 
 func openAIReason(reason string) FinishReason {

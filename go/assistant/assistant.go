@@ -49,6 +49,24 @@ func (a *Assistant) VisibleFor[U any](ability func() auth.Ability[U]) *Assistant
 	return a
 }
 
+// Widgets offers the host's widgets to the assistant, which a screen shows
+// with the values of their filters, as Widgets(widgets.New(PostsPerWeek{})).
+func (a *Assistant) Widgets(widgets ...bind.WidgetItem) *Assistant {
+	a.settings.Widgets = append(a.settings.Widgets, widgets...)
+
+	return a
+}
+
+// ShareScreensFor lets the users whom the ability that ability returns
+// allows share a saved screen with the panel's other users, who see it as
+// they may and pin it to their sidebar, as
+// ShareScreensFor(policies.ShareScreens). Nobody shares unless set.
+func (a *Assistant) ShareScreensFor[U any](ability func() auth.Ability[U]) *Assistant {
+	a.settings.ShareScreens, a.settings.ShareScreensUser = users.CheckOf(ability), reflect.TypeFor[U]()
+
+	return a
+}
+
 // Description sets the line under the heading of an empty conversation.
 func (a *Assistant) Description[W i18n.Words](words W) *Assistant {
 	label := i18n.LabelOf(words)

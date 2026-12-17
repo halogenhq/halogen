@@ -319,9 +319,12 @@ async fn a_run_s_spans_hold_no_text(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The spans that open, by name with their attributes as text.
+/// A span's name with its attributes as text.
+type Span = (String, BTreeMap<String, String>);
+
+/// The spans that open.
 #[derive(Clone, Default)]
-struct Spans(Arc<Mutex<Vec<(String, BTreeMap<String, String>)>>>);
+struct Spans(Arc<Mutex<Vec<Span>>>);
 
 impl<S: Subscriber> Layer<S> for Spans {
     fn on_new_span(&self, attributes: &Attributes<'_>, _: &Id, _: Context<'_, S>) {

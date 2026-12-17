@@ -83,7 +83,7 @@ func (r *resource) narrowQuery(ctx context.Context, query rows.Rows) rows.Rows {
 }
 
 // Two widgets of one name would share the prop that holds their data.
-func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]bind.Widget, []error) {
+func bindWidgets[I bind.WidgetItem](items []I, target bind.WidgetTarget, place string) ([]bind.Widget, []error) {
 	var bound []bind.Widget
 	var problems []error
 	for _, item := range items {
