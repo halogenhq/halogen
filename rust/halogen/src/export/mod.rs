@@ -36,7 +36,7 @@ use laravel::stream::{BoxStream, TryStreamExt, try_stream};
 use laravel::time::ZonedDateTimeArithmetic;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 pub use bulk::ExportBulkAction;
 use column::Column;
@@ -49,6 +49,9 @@ pub(crate) use queued::{
 };
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
+use crate::action::Input;
+use crate::dialog_options::OptionsForm;
+use crate::form::{FormComponent, IntoComponents};
 use crate::model_column::RelationKey;
 use crate::resource::engine::records::Records;
 use crate::resource::engine::viewer::Viewer;
@@ -84,6 +87,9 @@ pub struct ExportRequest {
     /// the export leaves out too when `keys` is none.
     #[serde(default)]
     pub except: Vec<String>,
+    /// The valid values of the fields that [`ExportAction::options`] asks for.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub options: Map<String, Value>,
 }
 
 /// The export of a resource's list, which its `fn export` configures.
@@ -127,6 +133,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
                 formats: vec![Arc::new(Csv)],
                 file_disk: None,
                 is_selected: true,
+                options: None,
             },
             model: PhantomData,
         }
@@ -219,6 +226,27 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self
     }
 
+    /// Asks the user for options in the export's dialog, under the columns and the kind of file:
+    /// `components` are the fields of the input `I`, as an action's modal takes them.
+    /// [`ExportColumn::state_with_options`] and [`ExportColumn::format_with_options`] read what the
+    /// user chose.
+    ///
+    /// ```ignore
+    /// action
+    ///     .columns((ExportColumn::new(Subscriber::email)
+    ///         .state_with_options(|reader: &Subscriber, options: &ReportOptions| reader.address(options.masked)),))
+    ///     .options::<ReportOptions>((Toggle::new(ReportOptions::masked).label("Mask the addresses"),))
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When a field uploads files, or the fields can't be an action's modal's.
+    #[track_caller]
+    pub fn options<I: Input + Sync>(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
+        self.spec.options = Some(OptionsForm::new("export", components));
+        self
+    }
+
     /// Keeps the files of the queued exports on the disk named `disk` rather than on the panel's
     /// `files_disk`. The panel fails to boot when the disk isn't configured, or is public without
     /// `Panel::allow_public_files_disk`.
@@ -244,11 +272,22 @@ pub struct ExportSpec {
     formats: Vec<Arc<dyn ExportFormat>>,
     file_disk: Option<String>,
     is_selected: bool,
+    options: Option<OptionsForm>,
 }
 
 impl<M> From<ExportAction<M>> for ExportSpec {
+    /// # Panics
+    ///
+    /// When a column reads other options than the action collects.
+    #[track_caller]
     fn from(action: ExportAction<M>) -> Self {
-        action.spec
+        let ExportAction { spec, .. } = action;
+        for column in &spec.columns {
+            if let Some(problem) = column.options_problem(spec.options.as_ref()) {
+                panic!("the export column `{}` {problem}", column.name);
+            }
+        }
+        spec
     }
 }
 
@@ -291,9 +330,15 @@ impl ExportSpec {
         self.is_queued || self.formats.iter().any(|format| !format.is_streamed())
     }
 
-    // Every column that the export may write from `table`, the table that the user sees.
-    pub(crate) fn sheet(&self, table: &TableSpec) -> Sheet {
-        Sheet::new(table, &self.columns, self.is_selected)
+    pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
+        self.options.as_ref()
+    }
+
+    // Every column that the export may write from `table`, the table that the user sees, with the options that they
+    // chose, if any.
+    pub(crate) fn sheet(&self, table: &TableSpec, options: &Map<String, Value>) -> laravel::Result<Sheet> {
+        let options = self.options.as_ref().map(|form| form.decode(options)).transpose()?;
+        Ok(Sheet::new(table, &self.columns, self.is_selected, options.as_ref()))
     }
 
     pub(crate) fn format(&self, id: &str) -> Option<&dyn ExportFormat> {
@@ -306,13 +351,14 @@ impl ExportSpec {
     /// The export as the dialog of a user who sees `table` offers it.
     pub fn to_schema(&self, table: &TableSpec) -> schema::Exporter {
         schema::Exporter {
-            columns: self.sheet(table).to_schema(),
+            columns: Sheet::new(table, &self.columns, self.is_selected, None).to_schema(),
             formats: self.formats.iter().map(|format| format.id().to_owned()).collect(),
             format_labels: self
                 .formats
                 .iter()
                 .filter_map(|format| Some((format.id().to_owned(), format.label()?.text())))
                 .collect(),
+            options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
 
@@ -333,7 +379,7 @@ impl ExportSpec {
             let message = viewer.trans("exports.format.unknown", &[]).await?;
             return Err(InvalidInput::new().with("format", message).into());
         };
-        match self.sheet(table).select(request.columns.as_deref()) {
+        match self.sheet(table, &request.options)?.select(request.columns.as_deref()) {
             Ok(sheet) => Ok((sheet, Arc::clone(format))),
             Err(refused) => {
                 let message = match &refused {
@@ -496,7 +542,7 @@ mod tests {
 
     fn prepare(action: &ExportSpec, table: &TableSpec, rows: u64) -> Export {
         action.prepare(
-            (action.sheet(table), Arc::new(Csv)),
+            (action.sheet(table, &Map::new()).unwrap(), Arc::new(Csv)),
             rows,
             ExportRequest::default(),
             Box::pin(stream::iter([Ok(Records::new(vec![Post]))])),
@@ -540,7 +586,7 @@ mod tests {
         let xlsx = ExportSpec::from(ExportAction::<Post>::new().formats((Csv, Xlsx)));
         assert!(xlsx.can_queue());
         let workbook = xlsx.prepare(
-            (xlsx.sheet(&table), Arc::new(Xlsx)),
+            (xlsx.sheet(&table, &Map::new()).unwrap(), Arc::new(Xlsx)),
             0,
             ExportRequest::default(),
             Box::pin(stream::iter([])),
@@ -588,7 +634,12 @@ mod tests {
         let format = FakeExportFormat::new("json-lines", "jsonl");
         let action = ExportSpec::from(ExportAction::<Post>::new().formats((Csv, format.clone())));
         let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
-        let chosen = || (action.sheet(&table), Arc::clone(&action.formats[1]));
+        let chosen = || {
+            (
+                action.sheet(&table, &Map::new()).unwrap(),
+                Arc::clone(&action.formats[1]),
+            )
+        };
         let export = |chosen| {
             action.prepare(
                 chosen,

@@ -31,6 +31,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -89,6 +90,36 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 			t.Fatal(err)
 		}
 		t.Errorf("the import left %s behind", path)
+	}
+}
+
+// The organizer asks the new readers of a meetup's sheet to confirm, as the
+// website does. One on the list already gets no email, and neither does
+// anyone unless the organizer asks for it.
+func TestTheNewReadersOfASheetAreAskedToConfirmWhenTheOrganizerWantsIt(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	emails := mailtest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+	list := "/admin/forge/subscribers"
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	known, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte("Email,First name\r\nbob.vo@example.com,Bob\r\n"), nil).
+		AssertRedirect(list)
+	emails.AssertQueuedTimes[mail.Message](0)
+
+	sheet := "Email,First name\r\n" + known.Email + "," + known.FirstName + "\r\nchi.ngo@example.com,Chi\r\n"
+	halogentest.ImportWith(t, moderator.From(list), list, "meetup.csv", []byte(sheet), nil, admin.SubscriberImportOptions{SendConfirmation: true}).
+		AssertRedirect(list)
+	if sent := emails.Queued[mail.Message](); len(sent) != 1 || !sent[0].HasTo("chi.ngo@example.com") {
+		t.Errorf("the import asks %+v to confirm, not Chi alone", sent)
 	}
 }
 

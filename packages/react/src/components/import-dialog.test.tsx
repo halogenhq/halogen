@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
+import type { Component } from '@halogenhq/core';
+import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImportDialog } from '@/components/import-dialog';
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 const importer = {
     maxRows: 10000,
@@ -19,6 +24,7 @@ describe('ImportDialog', () => {
             <ImportDialog
                 importer={importer}
                 url="/admin/posts/imports"
+                resourceUrl="/admin/posts"
                 slug="posts"
                 label="posts"
                 open
@@ -45,6 +51,7 @@ describe('ImportDialog', () => {
             <ImportDialog
                 importer={importer}
                 url="/admin/posts/imports"
+                resourceUrl="/admin/posts"
                 slug="posts"
                 label="posts"
                 open
@@ -65,5 +72,31 @@ describe('ImportDialog', () => {
         fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
         await waitFor(() => expect(screen.queryByText('Columns that the file holds')).toBeNull());
         expect(screen.getByText('posts.csv')).toBeTruthy();
+    });
+
+    it('sends its options as JSON beside the file, and waits for their fields', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const options = [{ component: 'Toggle', name: 'send_confirmation', label: 'Send the email', required: false }];
+        render(
+            <ImportDialog
+                importer={{ ...importer, options: options as Component[] }}
+                url="/admin/posts/imports"
+                resourceUrl="/admin/posts"
+                slug="posts"
+                label="posts"
+                open
+                onOpenChange={() => {}}
+            />,
+        );
+        fireEvent.click(await screen.findByRole('switch', { name: 'Send the email' }));
+        const file = new File(['title\nHello\n'], 'posts.csv', { type: 'text/csv' });
+        fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+        await waitFor(() => expect(screen.getByText('posts.csv')).toBeTruthy());
+        fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/imports',
+            expect.objectContaining({ file, options: '{"send_confirmation":true}' }),
+            expect.anything(),
+        );
     });
 });

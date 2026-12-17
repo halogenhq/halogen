@@ -417,6 +417,7 @@ mod tests {
             rows,
             chunk_size: 100,
             disk: None,
+            options: serde_json::Map::new(),
             workplace: Workplace::default(),
             manager: None,
             connection: None,

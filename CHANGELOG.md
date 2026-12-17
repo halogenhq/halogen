@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
 - Go: `table.NewLoadedTextColumn` shows a lazy column whose values one call reads for a page's records, as Rust's `TextColumn::loaded` does.
 - `#[halogen::resource(store = ..)]` takes a resource generic over the application's user, as one over a model is, so a plugin crate can ship a resource over a record store.
+- An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
+- `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors. In Rust, `halogen::export::ExportRequest` has an `options` field: end a literal of it with `..Default::default()`.
+- `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
 
 ### Changed
 
@@ -26,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
+- In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
 
 ## [0.4.0] - 2026-12-17
 

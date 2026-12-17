@@ -29,6 +29,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
@@ -39,6 +40,8 @@ var importLimit = rate.PerMinute(5)
 type importBody struct {
 	File    *web.Upload        `json:"file"`
 	Mapping map[string]*string `json:"mapping"`
+	// As JSON, since a form's body sends each value as text.
+	Options string `json:"options"`
 }
 
 type queuedImport struct {
@@ -51,6 +54,37 @@ type queuedImport struct {
 	Chunks    int            `json:"chunks"`
 	ChunkSize int            `json:"chunkSize"`
 	Disk      string         `json:"disk,omitzero"`
+	// The valid options, as chosenOptions returns them.
+	Options jsontext.Value `json:"options,omitzero"`
+
+	// The import as the options change it, once a chunk has read them.
+	with *bind.Importer
+}
+
+func (r *resource) importerOf(run *queuedImport) (*bind.Importer, error) {
+	if run.with != nil {
+		return run.with, nil
+	}
+	var err error
+	run.with, err = importWith(r.imports, run.Options)
+
+	return run.with, err
+}
+
+// importOptions returns the options of an import's request, whose body is a form, as chosenOptions does.
+func importOptions(ctx context.Context, options *bind.DialogOptions, sent string) (jsontext.Value, error) {
+	body := map[string]jsontext.Value{}
+	if sent != "" {
+		if body[dialogoptions.Member] = jsontext.Value(sent); !body[dialogoptions.Member].IsValid() || body[dialogoptions.Member].Kind() != '{' {
+			return nil, web.Errorf(http.StatusBadRequest, "The import's options aren't a JSON object.")
+		}
+	}
+	posted, err := jsonRequest(ctx, http.MethodPost, body)
+	if err != nil {
+		return nil, err
+	}
+
+	return chosenOptions(posted, options)
 }
 
 type importLine struct {
@@ -99,10 +133,17 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeImport(req); err != nil {
 		return web.Fail(err)
 	}
+	if asked := p.optionsAsked(req, r.imports.Options); asked != nil {
+		return asked
+	}
 	if _, err := rate.Attempt(req, "halogen.imports:"+files.Owner(auth.ID(req)), importLimit); err != nil {
 		return web.Fail(err)
 	}
 	body, err := req.Bind[importBody]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, err := importOptions(req.Context(), r.imports.Options, body.Options)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -124,6 +165,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 		Rows:      len(rows) - 1,
 		ChunkSize: r.imports.ChunkSize,
 		Disk:      r.importFiles(p).Disk,
+		Options:   options,
 	}
 	disk := run.storage().Use(req)
 	for chunk := range slices.Chunk(rows[1:], r.imports.ChunkSize) {
@@ -162,7 +204,7 @@ func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error 
 }
 
 // halogentest.ImportRow runs it in a test.
-func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
+func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string, options any) (bool, string, error) {
 	importer, ok := user.(auth.Authenticatable)
 	if !ok {
 		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, p.users.Type(), user)
@@ -181,10 +223,10 @@ func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, use
 		chosen[column] = &header
 	}
 
-	return moves.importOne(ctx, p, at, headers, cells, chosen)
+	return moves.importOne(ctx, p, at, headers, cells, chosen, options)
 }
 
-func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
+func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string, options any) (bool, string, error) {
 	if r.imports == nil {
 		return false, "", web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -195,8 +237,20 @@ func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, 
 	if len(missing) > 0 {
 		return false, "", unmapped(ctx, p, missing)
 	}
+	var sent string
+	if options != nil {
+		encoded, err := json.Marshal(options)
+		if err != nil {
+			return false, "", err
+		}
+		sent = string(encoded)
+	}
+	chosen, err := importOptions(ctx, r.imports.Options, sent)
+	if err != nil {
+		return false, "", err
+	}
 
-	return r.importRow(ctx, p, &queuedImport{Origin: at, Header: headers, Positions: positions}, nil, cells)
+	return r.importRow(ctx, p, &queuedImport{Origin: at, Header: headers, Positions: positions, Options: chosen}, nil, cells)
 }
 
 func refuseFile(message string) error {
@@ -302,8 +356,12 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 }
 
 func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
+	importer, err := r.importerOf(run)
+	if err != nil {
+		return false, "", err
+	}
 	input := map[string]jsontext.Value{}
-	for _, column := range r.imports.Columns {
+	for _, column := range importer.Columns {
 		at, ok := run.Positions[column.Name]
 		if !ok || at >= len(cells) {
 			continue
@@ -326,7 +384,7 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	}
 	resolve := r.imports.Resolve
 	if resolve == "" || len(input[resolve]) == 0 || input[resolve].Kind() == 'n' {
-		return r.writeImported(ctx, p, input, nil, row)
+		return r.writeImported(ctx, p, importer, input, nil, row)
 	}
 	value, err := r.writtenValue(ctx, resolve, input[resolve])
 	if err != nil {
@@ -349,7 +407,7 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		if len(found) > 0 {
 			record = found[0]
 		}
-		written, reason, err = r.writeImported(ctx, p, input, record, row)
+		written, reason, err = r.writeImported(ctx, p, importer, input, record, row)
 		return err
 	})
 	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
@@ -361,13 +419,28 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 
 const importRowLock = time.Minute
 
+func jsonRequest(ctx context.Context, method string, input map[string]jsontext.Value) (*web.Request, error) {
+	body, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, method, "/", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+
+	return builtRequest(request), nil
+}
+
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
-func (r *resource) writeImported(ctx context.Context, p *panel, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
-	if record == nil && r.imports.UpdateOnly {
+func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
+	if record == nil && importer.UpdateOnly {
 		return false, p.trans(ctx, "imports.row.no_record", nil), nil
 	}
 	if record == nil {
-		for column, value := range r.imports.Fill {
+		for column, value := range importer.Fill {
 			encoded, err := json.Marshal(value)
 			if err != nil {
 				return false, "", err
@@ -375,21 +448,14 @@ func (r *resource) writeImported(ctx context.Context, p *panel, input map[string
 			input[column] = encoded
 		}
 	}
-	body, err := json.Marshal(input)
-	if err != nil {
-		return false, "", err
-	}
 	method := http.MethodPost
 	if record != nil {
 		method = http.MethodPatch
 	}
-	request, err := http.NewRequestWithContext(ctx, method, "/", bytes.NewReader(body))
+	posted, err := jsonRequest(ctx, method, input)
 	if err != nil {
 		return false, "", err
 	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
-	posted := builtRequest(request)
 	write := func(ctx context.Context) error {
 		ctx = context.WithValue(ctx, importedKey{}, slices.Collect(maps.Keys(input)))
 		if record != nil {

@@ -127,10 +127,10 @@ func (d declaration) revision() (string, error) {
 		RecordActions: neutralActions(d.recordActions), ToolbarActions: neutralActions(d.toolbarActions),
 	}
 	if d.export != nil {
-		neutral.ExportLabels = make([]string, len(d.export.Columns))
+		neutral.ExportLabels, neutral.ExportOptions = make([]string, len(d.export.Columns)), new(actionAnswer)
 	}
 	if d.imports != nil {
-		neutral.ImportLabels = make([]string, len(d.imports.Columns))
+		neutral.ImportLabels, neutral.ImportOptions = make([]string, len(d.imports.Columns)), new(actionAnswer)
 	}
 	declared, err := d.build(&neutral)
 	if err != nil {
@@ -194,6 +194,8 @@ type schemaAnswer struct {
 	Added          shownAdditions      `json:"added"`
 	ExportLabels   []string            `json:"exportLabels,omitempty"`
 	ImportLabels   []string            `json:"importLabels,omitempty"`
+	ExportOptions  *actionAnswer       `json:"exportOptions,omitempty"`
+	ImportOptions  *actionAnswer       `json:"importOptions,omitempty"`
 	Form           formAnswer          `json:"form"`
 
 	declaration declaration
@@ -261,16 +263,46 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
 		return nil, err
 	}
-	if d.export != nil {
-		answer.ExportLabels = d.export.Labels(ctx)
-	}
-	if d.imports != nil {
-		answer.ImportLabels = d.imports.Labels(ctx)
+	if err := answer.transfers(ctx, d); err != nil {
+		return nil, err
 	}
 	answer.Form, err = answerForm(ctx, view.resource)
 
 	return answer, err
 })
+
+func (a *schemaAnswer) transfers(ctx context.Context, d declaration) (err error) {
+	if d.export != nil {
+		a.ExportLabels = d.export.Labels(ctx)
+		if a.ExportOptions, err = answerOptions(ctx, d.export.Options); err != nil {
+			return err
+		}
+	}
+	if d.imports != nil {
+		a.ImportLabels = d.imports.Labels(ctx)
+		a.ImportOptions, err = answerOptions(ctx, d.imports.Options)
+	}
+
+	return err
+}
+
+func answerOptions(ctx context.Context, options *bind.DialogOptions) (*actionAnswer, error) {
+	if options == nil {
+		return nil, nil
+	}
+	answer, err := answerAction(ctx, options.Action)
+
+	return &answer, err
+}
+
+func shownOptions(options *bind.DialogOptions, answer *actionAnswer) ([]schema.Component, error) {
+	if options == nil || answer == nil {
+		return nil, nil
+	}
+	shown, err := answer.action(options.Action)
+
+	return shown.Schema, err
+}
 
 func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	declared := *d.schema
@@ -309,9 +341,15 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	}
 	if d.export != nil {
 		declared.Table.Exporter = new(d.export.Schema(d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)))
+		if declared.Table.Exporter.Options, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
+			return schema.Resource{}, err
+		}
 	}
 	if d.imports != nil {
 		declared.Table.Importer = new(d.imports.Schema(answer.ImportLabels))
+		if declared.Table.Importer.Options, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
+			return schema.Resource{}, err
+		}
 	}
 	declared.Form, err = answer.Form.form(declared.Form)
 

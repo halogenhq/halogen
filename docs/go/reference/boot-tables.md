@@ -394,6 +394,14 @@ halogen: the admin panel's customers resource: its import: the import resolves r
 
 Import the column that `ResolveRecord` names. Shop's customer import resolves by email, which `imports.NewColumn(&c.Email)` imports. See [Test exports and imports](../testing/exports-and-imports.md).
 
+### Options that the dialog doesn't ask for
+
+```text
+halogen: the admin panel's customers resource: its import: the import's fill of discount reads admin.CustomerImportOptions, which the dialog doesn't ask for: add its fields with Options
+```
+
+Call `Options` on the importer with the struct that its functions read. A column of an [export](../resources/exports.md#collect-export-options) that reads options needs them on the exporter in the same way.
+
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)

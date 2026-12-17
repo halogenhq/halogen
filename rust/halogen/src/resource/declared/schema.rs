@@ -4,6 +4,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
+use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
@@ -31,6 +32,13 @@ impl<U: PanelUser> ResourceParts<U> {
                 ..self.table_schema(&self.table)
             },
             ..self.settings()
+        }
+    }
+
+    async fn transfer_access(&self, action: BuiltinActionName, user: Option<&U>) -> laravel::Result<FieldAccess> {
+        match user {
+            Some(user) => modal_access(self.options_form(action), user).await,
+            None => Ok(FieldAccess::default()),
         }
     }
 
@@ -101,6 +109,8 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             Ok(TableAnswer {
                 access: table.seen().clone(),
                 reorderable,
+                export_options: self.parts.transfer_access(BuiltinActionName::Export, user).await?,
+                import_options: self.parts.transfer_access(BuiltinActionName::Import, user).await?,
                 ..TableAnswer::default()
             })
         })
@@ -133,6 +143,13 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         let seen = self.parts.table.for_access(&answer.access);
         let mut table = self.parts.table_schema(&seen);
         table.reorderable &= answer.reorderable;
+        let options = |action, access| modal_with(self.parts.options_form(action), access);
+        if let Some(exporter) = &mut table.exporter {
+            exporter.options = options(BuiltinActionName::Export, &answer.export_options);
+        }
+        if let Some(importer) = &mut table.importer {
+            importer.options = options(BuiltinActionName::Import, &answer.import_options);
+        }
         for filter in &self.parts.facts.relation_filters {
             seen.fill_relationship_options(&mut table, filter, Vec::new());
         }

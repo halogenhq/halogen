@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -36,7 +37,12 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		t.Fatalf("the seed's readers of The Forge: %v", err)
 	}
 	ann := readers[0]
-	choice := halogentest.ExportChoice{Columns: []string{"email", "name"}, Keys: []string{strconv.FormatInt(ann.ID, 10)}}
+	// A sponsor reads who gets the edition, and not how to write to them.
+	choice := halogentest.ExportChoice{
+		Columns: []string{"email", "name"},
+		Keys:    []string{strconv.FormatInt(ann.ID, 10)},
+		Options: admin.SubscriberExportOptions{MaskAddresses: true},
+	}
 	fake := queuetest.New(client)
 
 	// An editor helps the community team with the readers, whose list they
@@ -90,7 +96,8 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := [][]string{{"Email", "Name"}, {ann.Email, ann.FirstName}}; !reflect.DeepEqual(rows, want) {
+	_, domain, _ := strings.Cut(ann.Email, "@")
+	if want := [][]string{{"Email", "Name"}, {ann.Email[:1] + "•••@" + domain, ann.FirstName}}; !reflect.DeepEqual(rows, want) {
 		t.Errorf("the workbook holds %q, want %q", rows, want)
 	}
 
@@ -248,6 +255,9 @@ func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {
 	rows := halogentest.ExportRows(t, admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}, Format: "csv", Query: "search=example.net"})
 	if len(rows) < 2 || !reflect.DeepEqual(rows[0], []string{"Email"}) {
 		t.Errorf("the file starts %q", rows[:min(len(rows), 2)])
+	}
+	if len(rows) > 1 && strings.Contains(rows[1][0], "•") {
+		t.Errorf("the mailing service reads the address %q", rows[1][0])
 	}
 	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email", "secret"}, Format: "csv"}).
 		AssertUnprocessable().

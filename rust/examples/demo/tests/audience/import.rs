@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use app::admin::resources::SubscriberResource;
+use app::admin::resources::{SubscriberImportOptions, SubscriberResource};
 use app::models::{ActivityEntry, Publication, Role, Subscriber, SubscriberStatus, User};
 use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
@@ -18,6 +18,7 @@ use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Resource, Status};
 use laravel::db::{self, Json};
+use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::storage::Disk;
 use laravel::stream::TryStreamExt;
@@ -88,6 +89,40 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
             && notification.body.as_deref() == Some("2 rows imported. 1 row failed.")
             && notification.status == Status::Warning
     });
+    Ok(())
+}
+
+/// The organizer asks the new readers of a meetup's sheet to confirm, as the website does. One on the list already gets
+/// no email, and neither does anyone unless the organizer asks for it.
+#[laravel::test]
+async fn the_new_readers_of_a_sheet_are_asked_to_confirm_when_the_organizer_wants_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let mail = mail::fake();
+    let import = async |sheet: &str, mapping| {
+        app.halogen()
+            .tenant(&forge)
+            .import::<SubscriberResource>(sheet, mapping)
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_redirect();
+    };
+
+    import("Email,First name\r\nbob@example.com,Bob\r\n", ImportMapping::new()).await;
+    mail.assert_nothing_sent();
+
+    let confirmed = SubscriberImportOptions {
+        send_confirmation: true,
+    };
+    let sheet = "Email,First name\r\nann@example.com,Ann\r\nchi@example.com,Chi\r\n";
+    import(sheet, ImportMapping::new().options(confirmed)).await;
+    mail.assert_queued_times::<Message>(1);
+    mail.assert_queued_where::<Message>(|queued| queued.has_to("chi@example.com"));
     Ok(())
 }
 

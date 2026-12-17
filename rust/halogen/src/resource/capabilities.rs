@@ -25,6 +25,7 @@ use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ResourceDeclaration;
+use crate::dialog_options::OptionsForm;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
@@ -1085,6 +1086,9 @@ pub trait ResourceExports<U>: Send + Sync + Sealed {
     /// still lets `user` in, with the columns they see.
     fn export_chunk<'a>(&'a self, user: &'a U, export: &'a QueuedExport, chunk: u64) -> BoxFuture<'a, ()>;
 
+    /// The form of the options that the export's dialog asks for, if any.
+    fn options_form(&self) -> Option<&OptionsForm>;
+
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;
 
@@ -1116,6 +1120,20 @@ pub trait ResourceImports<U>: Send + Sync + Sealed {
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        imported: Option<ImportedRow<'a>>,
+    ) -> BoxFuture<'a, bool> {
+        self.import_row_filling(user, input, Map::new(), related, imported)
+    }
+
+    /// Writes one row of an import as [`import_row`](Self::import_row) does, with `fills` beside the
+    /// import's `fill_on_create` values when it creates a record: what the options that the user chose
+    /// in the import's dialog write.
+    fn import_row_filling<'a>(
+        &'a self,
+        user: &'a U,
+        input: Map<String, Value>,
+        fills: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         imported: Option<ImportedRow<'a>>,
     ) -> BoxFuture<'a, bool>;

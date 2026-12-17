@@ -63,6 +63,25 @@ type Exporter struct {
 	Relations []string
 	// Aggregates are the calculations requested by the export.
 	Aggregates []Aggregate
+	// Options are those that the dialog asks for, or nil.
+	Options *DialogOptions
+}
+
+// With returns the export whose columns read options, the input that its
+// dialog asked for.
+func (e *Exporter) With(options any) *Exporter {
+	with := *e
+	with.Columns = slices.Clone(e.Columns)
+	for i, column := range with.Columns {
+		if state := column.StateOptions; state != nil {
+			with.Columns[i].State = func(record any) any { return state(record, options) }
+		}
+		if format := column.FormatOptions; format != nil {
+			with.Columns[i].Format = func(value any) string { return format(value, options) }
+		}
+	}
+
+	return &with
 }
 
 // ExportColumn is a column that an export adds to its table's, or changes.
@@ -73,10 +92,14 @@ type ExportColumn struct {
 	Unprotected bool
 	State       func(record any) any
 	Format      func(value any) string
-	Prefix      string
-	Suffix      string
-	Limit       int
-	Separator   *string
+	// StateOptions and FormatOptions are State and Format with the options
+	// that the user chose, which With gives them.
+	StateOptions  func(record, options any) any
+	FormatOptions func(value, options any) string
+	Prefix        string
+	Suffix        string
+	Limit         int
+	Separator     *string
 	// Relation and Column are, of a column that writes a relationship's
 	// records, the relationship and the column of its records.
 	Relation, Column string

@@ -29,6 +29,12 @@ export function errorDescription(t: Translator, { status, message }: PageError):
     return (status === 403 || status === 410) && message ? message : describeError(t, status).description;
 }
 
+// The errors of the fields that a request sends under `name`, by the fields' own names, as an export's options'.
+export function errorsUnder(errors: Record<string, string>, name: string): Record<string, string> {
+    const under = Object.entries(errors).filter(([path]) => path.startsWith(`${name}.`));
+    return Object.fromEntries(under.map(([path, message]) => [path.slice(name.length + 1), message]));
+}
+
 // The server answers these before the panel's page sees the request, so the page stays, with what the user entered.
 const refusedBeforePanel = [405, 413, 423, 503];
 
