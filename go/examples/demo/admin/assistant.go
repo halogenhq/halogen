@@ -82,7 +82,8 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 					yield(nil, err)
 					return
 				}
-				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call-%d-%d", read.users, read.made+i), Name: call.Tool, Arguments: arguments})
+				// Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
+				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments})
 			}
 		}
 		reason := assistant.FinishReasonStop
@@ -106,12 +107,12 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 }
 
 // asked is what the conversation's messages tell the script: the question of the last user message, the steps that
-// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, the
-// user messages and the calls since the question.
+// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, and how
+// many user messages there are.
 type asked struct {
-	asked, taken, users, made int
-	outputs                   []jsontext.Value
-	failure                   string
+	asked, taken, users int
+	outputs             []jsontext.Value
+	failure             string
 }
 
 func (s *Scripted) read(messages []assistant.Message) asked {
@@ -139,11 +140,6 @@ func (s *Scripted) read(messages []assistant.Message) asked {
 		switch message.Role {
 		case assistant.RoleAssistant:
 			read.taken++
-			for _, part := range message.Content {
-				if _, ok := part.(assistant.ToolCall); ok {
-					read.made++
-				}
-			}
 		case assistant.RoleTool:
 			for _, part := range message.Content {
 				if result, ok := part.(assistant.ToolResult); ok {

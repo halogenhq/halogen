@@ -30,6 +30,8 @@ pub(crate) const SUGGEST_EDITS: &str = "suggest-edits";
 pub(crate) const PROPOSAL_LIFETIME_MINUTES: i64 = 60;
 /// The records that a shared selection of keys reads at most.
 const SHARED_KEYS: usize = 20;
+/// The characters of arguments that aren't an object that the model reads again.
+const SENT_ARGUMENTS: usize = 1_000;
 
 /// The tools of one user's run.
 pub(crate) struct Calls<'a, U> {
@@ -198,7 +200,16 @@ impl<U: PanelUser> Calls<'_, U> {
     /// proposed.
     pub(crate) async fn call(&self, call: &ToolCall, given: bool) -> Called {
         let Some(arguments) = call.arguments.as_object().cloned() else {
-            return self.refused(call, ToolError::new("invalid", "The arguments must be a JSON object."));
+            // What the model sent goes back to it alone, since the step keeps `{}` in the call's place.
+            let sent = match &call.arguments {
+                Value::String(text) => text.clone(),
+                other => other.to_string(),
+            };
+            let error = ToolError::new("invalid", "The arguments must be a JSON object.").with(
+                "arguments",
+                json!(sent.chars().take(SENT_ARGUMENTS).collect::<String>()),
+            );
+            return self.refused(call, error);
         };
         if call.name == SHARED_CONTEXT && !self.shared.is_empty() {
             let value = self.shared_context().await;

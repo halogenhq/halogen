@@ -53,6 +53,8 @@ struct Answer {
 struct Event {
     event: Option<String>,
     data: Value,
+    #[serde(default)]
+    padding: usize,
 }
 
 #[derive(Deserialize)]
@@ -142,10 +144,11 @@ fn answer(answer: &Answer) -> FakeResponse {
         let body: String = events
             .iter()
             .map(|event| {
-                let data = event
+                let mut data = event
                     .data
                     .as_str()
                     .map_or_else(|| event.data.to_string(), str::to_owned);
+                data.push_str(&" ".repeat(event.padding));
                 match &event.event {
                     Some(name) => format!("event: {name}\ndata: {data}\n\n"),
                     None => format!("data: {data}\n\n"),
@@ -263,6 +266,7 @@ async fn run(wire: &str) {
 struct Limits {
     attempts: u32,
     idle_seconds: i64,
+    event_bytes: usize,
 }
 
 #[test]
@@ -272,6 +276,30 @@ fn every_wire_holds_to_the_shared_limits() {
     let limits: Limits = serde_json::from_str(&text).expect("the limits are JSON");
     assert_eq!(super::ATTEMPTS, limits.attempts);
     assert_eq!(super::IDLE_MINUTES * 60, limits.idle_seconds);
+    assert_eq!(super::EVENT_BYTES, limits.event_bytes);
+}
+
+#[test]
+fn an_event_is_its_data_lines_whatever_the_chunks_and_line_breaks() {
+    let mut events = super::Events::default();
+    let mut read = Vec::new();
+    for chunk in [
+        "\u{feff}: ping\r\n\r\nevent: delta\r",
+        "\ndata: {\"a\":",
+        "1}\ndata: 2\r\rid: 7\n",
+        "data\n\n",
+    ] {
+        read.extend(events.feed(chunk.as_bytes()).expect("no event is too large"));
+    }
+    assert_eq!(read, ["{\"a\":1}\n2", ""]);
+}
+
+#[test]
+fn an_event_past_the_limit_fails_before_it_ends() {
+    let mut events = super::Events::default();
+    let line = format!("data: {}", "x".repeat(super::EVENT_BYTES));
+    assert!(events.feed(b"data: {}\n\n").is_ok());
+    assert!(events.feed(line.as_bytes()).is_err());
 }
 
 #[test]

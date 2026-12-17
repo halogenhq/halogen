@@ -8,8 +8,7 @@ use std::time::{Duration, Instant};
 
 use laravel::stream::StreamExt;
 use laravel::task;
-use laravel::time::ToSpan;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::Instrument;
 
@@ -17,7 +16,7 @@ use super::calls::{Called, Calls};
 use super::conversation::{MessageState, metadata};
 use super::provider::{
     BoxTextProvider, ContentPart, Message, ProviderError, Role, StepEvent, StepRequest, StepResponse, TextProvider,
-    ToolCall, ToolResult,
+    ToolCall, ToolResult, Usage,
 };
 use super::steps::{Frozen, Steps};
 use super::store::{Conversations, MessageRow};
@@ -119,6 +118,8 @@ struct Working<U> {
     steps: Steps,
     saved_at: Instant,
     started: Instant,
+    // The tokens of the step that streams, as its provider last counted them.
+    going: Usage,
 }
 
 impl<U: PanelUser> Run<U> {
@@ -138,6 +139,7 @@ impl<U: PanelUser> Run<U> {
                 steps,
                 saved_at: Instant::now(),
                 started: Instant::now(),
+                going: Usage::default(),
             };
             working.replay(&parts);
             let end = match working.work(answers).await {
@@ -276,7 +278,7 @@ impl<U: PanelUser> Working<U> {
             );
             return Ok(Some(End::Failed(text)));
         }
-        if self.started.elapsed() >= RUN_TIME {
+        if self.time_left().is_zero() {
             return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[]))));
         }
         if let Some(budget) = self.run.budget
@@ -287,7 +289,7 @@ impl<U: PanelUser> Working<U> {
         self.steps.steps += 1;
         let tools = self.calls().definitions().await?;
         let mut messages = self.run.history.clone();
-        messages.extend(self.steps.messages.iter().cloned());
+        messages.extend(self.steps.sent());
         let request = StepRequest {
             instructions: Some(instructions.to_owned()),
             messages,
@@ -301,41 +303,48 @@ impl<U: PanelUser> Working<U> {
             tools = request.tools.len(),
             calls = tracing::field::Empty,
         );
-        let response = match self.stream(&request).instrument(span.clone()).await? {
+        let streamed = self.stream(&request).instrument(span.clone()).await?;
+        // A step that ends before its response spent what the provider counted of it so far, so that stopping each
+        // answer doesn't spare the budget.
+        if !matches!(streamed, Streamed::Answered(_)) {
+            let going = std::mem::take(&mut self.going);
+            self.spend(going).await?;
+        }
+        let response = match streamed {
             Streamed::Answered(response) => response,
             Streamed::Halted => return Ok(Some(self.halted().await?)),
+            Streamed::TimedOut => return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[])))),
             Streamed::Failed(error) => {
                 report_provider(error);
                 return Ok(Some(End::Failed(panel.trans("assistant.errors.unavailable", &[]))));
             }
         };
         span.record("calls", response.tool_calls.len());
-        let usage = response.usage;
-        let read = usage.input_tokens
-            + usage.cache_read_input_tokens.unwrap_or_default()
-            + usage.cache_write_input_tokens.unwrap_or_default();
-        self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, read);
-        self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
-        self.run.store.spend(&self.run.user, read + usage.output_tokens).await?;
+        self.spend(response.usage).await?;
+        let calls = self.name_calls(&response.tool_calls);
         let mut content = Vec::new();
         if !response.text.is_empty() {
             content.push(ContentPart::Text {
                 text: response.text.clone(),
             });
         }
-        content.extend(response.tool_calls.iter().cloned().map(ContentPart::ToolCall));
+        // Arguments that aren't an object go back as `{}`, which every wire takes, and the call's result says what
+        // they were.
+        content.extend(calls.iter().map(|call| {
+            ContentPart::ToolCall(ToolCall {
+                arguments: Value::Object(call.arguments.as_object().cloned().unwrap_or_default()),
+                ..call.clone()
+            })
+        }));
         self.steps.messages.push(Message {
             role: Role::Assistant,
             content,
             replay_blocks: response.replay_blocks.clone(),
         });
-        for call in &response.tool_calls {
-            self.show_call(call);
-        }
-        if response.tool_calls.is_empty() {
+        if calls.is_empty() {
             return Ok(Some(End::Completed));
         }
-        let Some((results, waits)) = self.make_calls(&response.tool_calls).await? else {
+        let Some((results, waits)) = self.make_calls(&calls).await? else {
             return Ok(Some(self.halted().await?));
         };
         if waits {
@@ -355,13 +364,16 @@ impl<U: PanelUser> Working<U> {
         Ok(None)
     }
 
-    // One call of the model, its text going out as it arrives. The step starts once the provider answers.
+    // One call of the model, its text going out as it arrives. The step starts once the provider answers. The run's
+    // time holds within the step, which a provider that keeps writing would otherwise outlast.
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
+        self.going = Usage::default();
         let beat = self.beat();
-        let answer = beating(HEARTBEAT, || beat.touch(), self.run.provider.stream_step(request)).await?;
-        let mut events = match answer {
-            Ok(events) => events,
-            Err(error) => return Ok(Streamed::Failed(error)),
+        let answering = task::timeout(self.time_left(), self.run.provider.stream_step(request));
+        let mut events = match beating(HEARTBEAT, || beat.touch(), answering).await? {
+            Ok(Ok(events)) => events,
+            Ok(Err(error)) => return Ok(Streamed::Failed(error)),
+            Err(_) => return Ok(Streamed::TimedOut),
         };
         let started = self.transcript.step_start();
         self.emit(started);
@@ -369,9 +381,13 @@ impl<U: PanelUser> Working<U> {
             return Ok(Streamed::Halted);
         }
         loop {
+            let left = self.time_left();
+            if left.is_zero() {
+                return Ok(Streamed::TimedOut);
+            }
             let event = task::select! {
                 event = events.next() => event,
-                () = task::sleep(1.seconds()) => {
+                () = task::sleep(left.min(HEARTBEAT)) => {
                     if !self.save(false).await? {
                         return Ok(Streamed::Halted);
                     }
@@ -389,8 +405,9 @@ impl<U: PanelUser> Working<U> {
                     let chunks = self.transcript.text(&delta);
                     self.emit(chunks);
                 }
-                Some(Ok(StepEvent::ToolCall(call))) => self.show_call(&call),
-                Some(Ok(StepEvent::Usage(_))) => {}
+                Some(Ok(StepEvent::Usage(usage))) => self.going = usage,
+                // A call shows once the step ends, with the calls that run.
+                Some(Ok(StepEvent::ToolCall(_))) => {}
                 Some(Ok(StepEvent::Finish(response))) => return Ok(Streamed::Answered(response)),
             }
             if !self.save(false).await? {
@@ -399,11 +416,42 @@ impl<U: PanelUser> Working<U> {
         }
     }
 
-    // The call's part, once.
-    fn show_call(&mut self, call: &ToolCall) {
-        if self.transcript.tools().any(|part| part.tool_call_id == call.id) {
-            return;
+    // Counts a step's tokens on the answer's row and on the user's day. Its `input_tokens` holds every token that it
+    // read, those of a prompt cache included.
+    async fn spend(&mut self, usage: Usage) -> laravel::Result<()> {
+        self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, usage.input_tokens);
+        self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
+        let tokens = usage.input_tokens.saturating_add(usage.output_tokens);
+        if tokens == 0 {
+            return Ok(());
         }
+        self.run.store.spend(&self.run.user, tokens).await
+    }
+
+    fn time_left(&self) -> Duration {
+        RUN_TIME.saturating_sub(self.started.elapsed())
+    }
+
+    // The step's calls under the panel's own names, `call-{position}-{n}`: the answer's place in the conversation and
+    // the call's among the answer's calls. A provider's ID may be empty or repeat, so it goes back to the provider alone.
+    fn name_calls(&mut self, calls: &[ToolCall]) -> Vec<ToolCall> {
+        let position = self.run.row.position;
+        let named = self.steps.messages.iter().flat_map(Message::tool_calls).count();
+        calls
+            .iter()
+            .enumerate()
+            .map(|(index, call)| {
+                let id = format!("call-{position}-{}", named + index);
+                if id != call.id {
+                    self.steps.provider_ids.insert(id.clone(), call.id.clone());
+                }
+                ToolCall { id, ..call.clone() }
+            })
+            .collect()
+    }
+
+    // The call's part.
+    fn show_call(&mut self, call: &ToolCall) {
         let title = self.calls().title(call);
         let chunks = self.transcript.call(ToolMessagePart {
             tool_name: call.name.clone(),
@@ -415,24 +463,20 @@ impl<U: PanelUser> Working<U> {
         self.emit(chunks);
     }
 
-    // Makes a step's calls, four at a time, within the limits. Says whether a proposal waits, or nothing once the row
-    // stopped running.
+    // Makes a step's calls, four at a time, within the limits: the user sees those that run, and the model reads of the
+    // rest that it called too many. Says whether a proposal waits, or nothing once the row stopped running.
     async fn make_calls(&mut self, calls: &[ToolCall]) -> laravel::Result<Option<(Vec<ToolResult>, bool)>> {
-        let mut allowed = Vec::new();
-        let mut called = Vec::new();
-        for (index, call) in calls.iter().enumerate() {
-            if index >= STEP_CALLS || self.steps.calls >= RUN_CALLS {
-                called.push((call.clone(), over_limit(call, index >= STEP_CALLS)));
-            } else {
-                self.steps.calls += 1;
-                allowed.push(call.clone());
-            }
+        let room = RUN_CALLS.saturating_sub(self.steps.calls) as usize;
+        let (allowed, over) = calls.split_at(calls.len().min(STEP_CALLS).min(room));
+        self.steps.calls += allowed.len() as u32;
+        for call in allowed {
+            self.show_call(call);
         }
         let beat = self.beat();
-        let made: Vec<(ToolCall, Called)> = {
+        let called: Vec<(ToolCall, Called)> = {
             let tools = self.calls();
             let tools = &tools;
-            let made = laravel::stream::iter(allowed)
+            let made = laravel::stream::iter(allowed.to_vec())
                 .map(move |call| async move {
                     let made = pinned(|| tools.call(&call, false)).await;
                     (call, made)
@@ -441,8 +485,6 @@ impl<U: PanelUser> Working<U> {
                 .collect();
             beating(HEARTBEAT, || beat.touch(), made).await?
         };
-        called.extend(made);
-        called.sort_by_key(|(call, _)| calls.iter().position(|each| each.id == call.id));
         let mut results = Vec::new();
         let mut waits = false;
         for (call, outcome) in called {
@@ -474,6 +516,12 @@ impl<U: PanelUser> Working<U> {
                 return Ok(None);
             }
         }
+        let made = allowed.len();
+        results.extend(
+            over.iter()
+                .enumerate()
+                .map(|(index, call)| over_limit(call, made + index >= STEP_CALLS)),
+        );
         Ok(Some((results, waits)))
     }
 
@@ -668,26 +716,25 @@ impl<U: PanelUser> Working<U> {
 enum Streamed {
     Answered(StepResponse),
     Halted,
+    TimedOut,
     Failed(laravel::Error),
 }
 
 // A call past a limit, which the model reads as a reason to call fewer.
-fn over_limit(call: &ToolCall, of_step: bool) -> Called {
+fn over_limit(call: &ToolCall, of_step: bool) -> ToolResult {
     let message = if of_step {
         format!("A step makes {STEP_CALLS} calls at most: call this one again in the next step.")
     } else {
         format!("An answer makes {RUN_CALLS} calls at most: answer with what you read.")
     };
-    let error = crate::ai::tools::ToolError::new("too_many_calls", message.clone());
-    Called::Failed {
-        result: ToolResult {
-            id: call.id.clone(),
-            name: call.name.clone(),
-            output: error.into_value().to_string(),
-            failed: true,
-            denied: false,
-        },
-        error: message,
+    ToolResult {
+        id: call.id.clone(),
+        name: call.name.clone(),
+        output: crate::ai::tools::ToolError::new("too_many_calls", message)
+            .into_value()
+            .to_string(),
+        failed: true,
+        denied: false,
     }
 }
 

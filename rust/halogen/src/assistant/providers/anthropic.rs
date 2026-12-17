@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 
-use laravel::http::client::{self, ServerSentEvent};
+use laravel::http::client;
 use serde_json::{Map, Value, json};
 
 use super::{Reader, arguments, json, tokens};
@@ -206,8 +206,8 @@ impl Messages {
 }
 
 impl Reader for Messages {
-    fn read(&mut self, event: &ServerSentEvent) -> Result<Vec<StepEvent>, String> {
-        let event = json(event)?;
+    fn read(&mut self, data: &str) -> Result<Vec<StepEvent>, String> {
+        let event = json(data)?;
         let index = event.get("index").and_then(Value::as_u64).unwrap_or_default();
         let text = |value: Option<&Value>| value.and_then(Value::as_str).unwrap_or_default().to_owned();
         let mut events = Vec::new();
@@ -264,7 +264,7 @@ impl Reader for Messages {
                     let call = ToolCall {
                         id,
                         name,
-                        arguments: arguments(&input)?,
+                        arguments: arguments(&input),
                     };
                     self.response.tool_calls.push(call.clone());
                     events.push(StepEvent::ToolCall(call));

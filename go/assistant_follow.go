@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -138,8 +140,8 @@ func (p *panel) destroyRun(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-// showCall answers what the provider received of a tool call, while the row
-// keeps it.
+// showCall answers what the provider received of a tool call, its input and
+// what the model read, while the row keeps them.
 func (p *panel) showCall(r *web.Request) *web.Response {
 	conversation, err := p.ownConversation(r)
 	if err != nil {
@@ -149,13 +151,32 @@ func (p *panel) showCall(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	called := r.PathValue("call")
 	for _, message := range messages {
 		var steps runSteps
 		if len(message.Steps) == 0 || json.Unmarshal(message.Steps, &steps) != nil {
 			continue
 		}
-		if call, ok := steps.Calls[r.PathValue("call")]; ok {
-			return web.JSON(call)
+		var record *schema.ToolCallRecord
+		for _, sent := range steps.Messages {
+			for _, part := range sent.Content {
+				switch part := part.(type) {
+				case assistant.ToolCall:
+					if part.ID == called {
+						record = &schema.ToolCallRecord{ToolName: part.Name, Input: map[string]jsontext.Value{}}
+						_ = json.Unmarshal(part.Arguments, &record.Input)
+					}
+				case assistant.ToolResult:
+					if part.ID == called && record != nil {
+						record.Result = jsontext.Value(part.Output)
+						if !record.Result.IsValid() {
+							record.Result, _ = json.Marshal(part.Output)
+						}
+
+						return web.JSON(record)
+					}
+				}
+			}
 		}
 	}
 

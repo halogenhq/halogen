@@ -1,10 +1,11 @@
 use std::time::Duration;
 
-use app::models::Role;
+use app::models::{Post, Role};
 use halogen::ai::Tool;
+use halogen::assistant::ContentPart;
 use halogen::schema::{ConversationPart, MessageStatus};
-use halogen::testing::Reply;
 use halogen::testing::prelude::*;
+use halogen::testing::{AssistantAnswer, Reply};
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -153,6 +154,37 @@ async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Applicat
     Ok(())
 }
 
+// The tokens that a provider counted before the user stopped its step count against their day, so that stopping each
+// answer spares nothing.
+#[laravel::test]
+async fn a_stopped_answer_still_counts_against_the_budget(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::text("Ask away."),
+        Reply::text("Let me write it all out").usage(900_000, 100_000).held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant
+        .send("Are you there?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    let (stopped_answer, stopped) = tokio::join!(assistant.send("Write it all"), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assistant.stop().await
+    });
+    stopped.assert_no_content();
+    stopped_answer.assert_status(MessageStatus::Stopped);
+
+    assistant
+        .request_to(Method::POST, "")
+        .json(json!({ "text": "And more" }))
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
 #[laravel::test]
 async fn two_messages_at_once_give_one_run_and_a_conflict(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -213,7 +245,7 @@ async fn an_answer_makes_twenty_calls_and_refuses_the_rest(app: Application) -> 
                 .collect::<Vec<_>>(),
         )
     };
-    let _provider = app
+    let provider = app
         .fake_assistant()
         .script([step(), step(), step(), Reply::text("That's all I may read.")]);
     let answer = app
@@ -222,16 +254,27 @@ async fn an_answer_makes_twenty_calls_and_refuses_the_rest(app: Application) -> 
         .assistant(&editor)
         .send("Read every post, again and again")
         .await;
+    answer.assert_status(MessageStatus::Completed);
+    assert_eq!(ran(&answer), 20);
+    assert_eq!(shown_calls(&answer), 20, "the user sees the calls that ran alone");
+    provider.assert_sent(|step| step.contains("20 calls at most"));
+    Ok(())
+}
+
+fn ran(answer: &AssistantAnswer) -> usize {
     answer
-        .assert_status(MessageStatus::Completed)
-        .assert_tool_error(Tool::ListRecords, "20 calls at most");
-    let ran = answer
         .chunks()
         .iter()
         .filter(|chunk| matches!(chunk, halogen::schema::MessageChunk::ToolOutputAvailable(_)))
-        .count();
-    assert_eq!(ran, 20);
-    Ok(())
+        .count()
+}
+
+fn shown_calls(answer: &AssistantAnswer) -> usize {
+    answer
+        .parts()
+        .iter()
+        .filter(|part| matches!(part, ConversationPart::Tool(_)))
+        .count()
 }
 
 #[laravel::test]
@@ -241,7 +284,7 @@ async fn a_step_makes_eight_calls_and_refuses_the_ninth(app: Application) -> lar
     let calls: Vec<(&str, serde_json::Value)> = (0..9)
         .map(|_| ("list-records", json!({ "resource": "posts" })))
         .collect();
-    let _provider = app
+    let provider = app
         .fake_assistant()
         .script([Reply::calls(calls), Reply::text("Enough.")]);
     let answer = app
@@ -250,14 +293,98 @@ async fn a_step_makes_eight_calls_and_refuses_the_ninth(app: Application) -> lar
         .assistant(&editor)
         .send("Look everywhere")
         .await;
+    answer.assert_status(MessageStatus::Completed);
+    assert_eq!(ran(&answer), 8);
+    assert_eq!(shown_calls(&answer), 8, "the user sees the calls that ran alone");
+    provider.assert_sent(|step| step.contains("8 calls at most"));
+    Ok(())
+}
+
+// The fake provider numbers each step's calls from 0 again, and leaves no ID for those of a compatible endpoint that
+// sends none: the panel names each call itself, and gives the provider its own IDs back.
+#[laravel::test]
+async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Pinning in practice").await?;
+    let version = crate::version(&app, &editor, &post).await;
+    let provider = app.fake_assistant().script([
+        Reply::calls([
+            ("list-records", json!({ "resource": "posts" })),
+            ("get-record", json!({ "resource": "posts", "key": post.id })),
+        ]),
+        Reply::call(
+            "update-record",
+            json!({ "resource": "posts", "key": post.id, "version": version, "values": { "title": "Pinning, in practice" } }),
+        ),
+        Reply::call("drop-tables", json!({})),
+        Reply::call("list-records", json!("posts")),
+        Reply::text("Done."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let asked = assistant.send("Retitle the pinning draft").await;
+    asked
+        .assert_status(MessageStatus::AwaitingApproval)
+        .assert_proposed(Tool::UpdateRecord, &["Pinning in practice"]);
+    let answer = assistant.approve(&asked).await;
     answer
         .assert_status(MessageStatus::Completed)
-        .assert_tool_error(Tool::ListRecords, "8 calls at most");
-    let ran = answer
-        .chunks()
+        .assert_tool_called(Tool::UpdateRecord)
+        .assert_tool_error(Tool::ListRecords, "must be a JSON object")
+        .assert_text("Done.");
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Pinning, in practice",
+        "the approved call ran"
+    );
+
+    let named: Vec<String> = answer
+        .parts()
         .iter()
-        .filter(|chunk| matches!(chunk, halogen::schema::MessageChunk::ToolOutputAvailable(_)))
-        .count();
-    assert_eq!(ran, 8);
+        .filter_map(|part| match part {
+            ConversationPart::Tool(tool) => Some(tool.tool_call_id.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(named, ["call-1-0", "call-1-1", "call-1-2", "call-1-3", "call-1-4"]);
+    let conversation = assistant.conversation().expect("the conversation");
+    for call in &named {
+        assistant
+            .request_to(Method::GET, &format!("/{conversation}/calls/{call}"))
+            .await
+            .assert_ok();
+    }
+    assistant
+        .request_to(Method::GET, &format!("/{conversation}/calls/call_0"))
+        .await
+        .assert_status(404);
+
+    let last = provider.sent().pop().expect("the last step");
+    let called: Vec<(String, serde_json::Value)> = last
+        .messages
+        .iter()
+        .flat_map(|message| &message.content)
+        .filter_map(|part| match part {
+            ContentPart::ToolCall(call) => Some((call.id.clone(), call.arguments.clone())),
+            _ => None,
+        })
+        .collect();
+    let ids: Vec<&str> = called.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["call_0", "call_1", "call_0", "call_0", "call_0"]);
+    assert_eq!(
+        called[4].1,
+        json!({}),
+        "arguments that aren't an object go back as {{}}"
+    );
+    let refused = last
+        .messages
+        .iter()
+        .flat_map(|message| &message.content)
+        .find_map(|part| match part {
+            ContentPart::ToolResult(result) if result.name == "drop-tables" => Some(result.output.clone()),
+            _ => None,
+        })
+        .expect("the unknown tool's result");
+    assert!(refused.contains("not_found"), "{refused}");
     Ok(())
 }

@@ -73,7 +73,6 @@ struct Script {
     replies: Mutex<VecDeque<Reply>>,
     sent: Mutex<Vec<StepRequest>>,
     strays: AtomicUsize,
-    calls: AtomicUsize,
     released: Notify,
 }
 
@@ -247,11 +246,13 @@ impl TextProvider for Scripted {
         if let Some(failure) = reply.failure {
             return Err(laravel::Error::msg(failure));
         }
+        // Each step numbers its calls from 0 again, as some endpoints do, so that a test never leans on the provider's IDs.
         let calls: Vec<ToolCall> = reply
             .calls
             .into_iter()
-            .map(|(name, arguments)| ToolCall {
-                id: format!("call-{}", script.calls.fetch_add(1, Ordering::SeqCst)),
+            .enumerate()
+            .map(|(index, (name, arguments))| ToolCall {
+                id: format!("call_{index}"),
                 name,
                 arguments,
             })
@@ -269,9 +270,14 @@ impl TextProvider for Scripted {
         };
         let held = reply.held;
         let text = reply.text;
+        let usage = reply.usage;
         Ok(Box::pin(laravel::stream::stream! {
             if !text.is_empty() {
                 yield laravel::Result::Ok(StepEvent::TextDelta { delta: text });
+            }
+            // The tokens count before the step ends, as a provider counts them while it writes.
+            if usage != Usage::default() {
+                yield laravel::Result::Ok(StepEvent::Usage(usage));
             }
             if held {
                 script.released.notified().await;

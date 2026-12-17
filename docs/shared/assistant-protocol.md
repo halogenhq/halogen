@@ -59,7 +59,7 @@ A stream answers `200` with `content-type: text/event-stream` and the header `x-
 | `abort` | The user's stop of the run |
 | `finish` | The end of the message, with its final `messageMetadata` |
 
-What the model reads of a call stays on the server. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`. [The assistant's tools](ai-tools.md#the-assistants-tools) gives what `show-screen`, `suggest-edits` and `get-shared-context` take and give.
+A call's `toolCallId` is the panel's own, `call-{p}-{n}`: `p` is the answer's position in the conversation, and `n` the call's place among the answer's calls, from 0. It is unique in the conversation whatever ID the provider gave, and `{call}` in the routes above is that ID. What the model reads of a call stays on the server. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`. [The assistant's tools](ai-tools.md#the-assistants-tools) gives what `show-screen`, `suggest-edits` and `get-shared-context` take and give.
 
 ## Stored message
 
@@ -78,7 +78,7 @@ A stored message is the AI SDK's `UIMessage`, as `GET {conversation}` gives it: 
 | Messages a minute, per user and panel | 10 unless the host sets another | `429` with when to send again |
 | Tokens a day, per user and panel | 1,000,000 unless the host sets another | `429` until the next day of the panel's time zone |
 | Steps of one answer | 10 unless the host sets another, 50 at most | The answer ends with what it wrote |
-| Tool calls | 8 a step and 20 an answer | A `tool-output-error` that tells the model to call again in the next step, or to answer with what it read |
+| Tool calls | 8 a step and 20 an answer | The calls past them have no part. The model reads `too_many_calls`, which tells it to call again in the next step, or to answer with what it read |
 | A run's time | 5 minutes | The answer ends with an `error` chunk |
 | A proposal's life | 60 minutes | An approval after it runs nothing, and the call reads "The proposal lapsed" |
 | A conversation's life | 90 days after its last message unless the host sets another | `halogen:prune` deletes it |

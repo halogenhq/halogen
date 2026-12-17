@@ -1,8 +1,7 @@
-use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 
-use laravel::http::client::{self, ServerSentEvent};
+use laravel::http::client;
 use serde_json::{Map, Value, json};
 
 use super::{Reader, arguments, json, said, tokens};
@@ -148,36 +147,82 @@ fn tool(tool: &ToolDefinition) -> Value {
 // A stream of Chat Completions' chunks, which ends with `data: [DONE]`.
 #[derive(Default)]
 struct Completions {
-    // By index: the call's ID, the tool's name and the arguments so far.
-    calls: BTreeMap<u64, (String, String, String)>,
+    // The step's calls in the order they started, until its finish reason sends them.
+    calls: Vec<Streamed>,
     reason: Option<String>,
     is_refusal: bool,
     response: StepResponse,
     is_done: bool,
 }
 
+#[derive(Default)]
+struct Streamed {
+    index: Option<u64>,
+    id: String,
+    name: String,
+    arguments: String,
+}
+
 impl Completions {
     // A step's calls are whole once its finish reason, or its end, arrives.
-    fn calls(&mut self) -> Result<Vec<StepEvent>, String> {
+    fn calls(&mut self) -> Vec<StepEvent> {
         let mut events = Vec::new();
-        for (id, name, streamed) in std::mem::take(&mut self.calls).into_values() {
+        for streamed in std::mem::take(&mut self.calls) {
             let call = ToolCall {
-                id,
-                name,
-                arguments: arguments(&streamed)?,
+                id: streamed.id,
+                name: streamed.name,
+                arguments: arguments(&streamed.arguments),
             };
             self.response.tool_calls.push(call.clone());
             events.push(StepEvent::ToolCall(call));
         }
-        Ok(events)
+        events
+    }
+
+    // OpenAI gives each delta the `index` of its call, which some endpoints leave out, sending each call whole. A
+    // delta goes on with the call of its index, or the last call without one, unless it carries another call's ID,
+    // or names a tool without an index or that call's ID.
+    fn delta(&mut self, delta: &Value) {
+        fn text(value: Option<&Value>) -> &str {
+            value.and_then(Value::as_str).unwrap_or_default()
+        }
+        let (id, name) = (text(delta.get("id")), text(delta.pointer("/function/name")));
+        let index = delta.get("index").and_then(Value::as_u64);
+        let open = match index {
+            Some(index) => self.calls.iter().rposition(|call| call.index == Some(index)),
+            None => self.calls.len().checked_sub(1),
+        };
+        let goes_on = |call: &Streamed| {
+            let is_another = !id.is_empty() && !call.id.is_empty() && id != call.id;
+            let starts = index.is_none() && !name.is_empty() && (id.is_empty() || id != call.id);
+            !is_another && !starts
+        };
+        let at = match open.filter(|at| goes_on(&self.calls[*at])) {
+            Some(at) => at,
+            None => {
+                self.calls.push(Streamed {
+                    index,
+                    ..Streamed::default()
+                });
+                self.calls.len() - 1
+            }
+        };
+        let call = &mut self.calls[at];
+        if call.id.is_empty() {
+            id.clone_into(&mut call.id);
+        }
+        if !name.is_empty() {
+            name.clone_into(&mut call.name);
+        }
+        call.arguments.push_str(text(delta.pointer("/function/arguments")));
     }
 }
 
 impl Reader for Completions {
-    fn read(&mut self, event: &ServerSentEvent) -> Result<Vec<StepEvent>, String> {
+    fn read(&mut self, data: &str) -> Result<Vec<StepEvent>, String> {
         let mut events = Vec::new();
-        if event.data().trim() == "[DONE]" {
-            events.extend(self.calls()?);
+        if data.trim() == "[DONE]" {
+            events.extend(self.calls());
             self.response.finish_reason = if !self.response.tool_calls.is_empty() {
                 FinishReason::ToolCalls
             } else if self.is_refusal {
@@ -194,7 +239,7 @@ impl Reader for Completions {
             events.push(StepEvent::Finish(std::mem::take(&mut self.response)));
             return Ok(events);
         }
-        let chunk = json(event)?;
+        let chunk = json(data)?;
         if chunk.get("error").is_some() {
             return Err(said(&chunk).unwrap_or_default());
         }
@@ -210,21 +255,11 @@ impl Reader for Completions {
                 }
             }
             for call in delta.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
-                let (id, name, streamed) = self
-                    .calls
-                    .entry(call["index"].as_u64().unwrap_or_default())
-                    .or_default();
-                if let Some(started) = call.get("id").and_then(Value::as_str) {
-                    *id = started.to_owned();
-                }
-                if let Some(called) = call.pointer("/function/name").and_then(Value::as_str) {
-                    *name = called.to_owned();
-                }
-                streamed.push_str(&text(call.pointer("/function/arguments")));
+                self.delta(call);
             }
             if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
                 self.reason = Some(reason.to_owned());
-                events.extend(self.calls()?);
+                events.extend(self.calls());
             }
         }
         if let Some(usage) = chunk.get("usage").filter(|usage| usage.is_object()) {
