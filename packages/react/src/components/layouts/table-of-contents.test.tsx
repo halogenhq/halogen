@@ -19,3 +19,13 @@ it('marks itself as the section links that the sticky offset adds, at their heig
         expect(link.className).not.toContain('focus-visible:outline-2');
     }
 });
+
+it("hides where the form's sections sit side by side, from the size of their row", () => {
+    render(<TableOfContents headings={['Content', 'Publishing']} hiddenFrom="3xl" />);
+    const nav = screen.getByRole('navigation', { name: 'Contents' });
+    expect(nav.className.split(' ')).toContain('@3xl/form:hidden');
+    cleanup();
+
+    render(<TableOfContents headings={['Content', 'Publishing']} />);
+    expect(screen.getByRole('navigation', { name: 'Contents' }).className).not.toContain('hidden');
+});

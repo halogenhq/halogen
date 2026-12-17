@@ -1,5 +1,5 @@
-import { slug } from '@halogenhq/core';
-import { useEffect, useState } from 'react';
+import { slug, type ContainerSize } from '@halogenhq/core';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -7,17 +7,46 @@ export function sectionId(heading: string) {
     return `section-${slug(heading)}`;
 }
 
+// Whole class names, so that Tailwind finds them: the form's container is as wide as the row of its sections.
+const hidden: Record<ContainerSize | 'default', string> = {
+    default: 'hidden',
+    xs: '@xs/form:hidden',
+    sm: '@sm/form:hidden',
+    md: '@md/form:hidden',
+    lg: '@lg/form:hidden',
+    xl: '@xl/form:hidden',
+    '2xl': '@2xl/form:hidden',
+    '3xl': '@3xl/form:hidden',
+    '4xl': '@4xl/form:hidden',
+    '5xl': '@5xl/form:hidden',
+    '6xl': '@6xl/form:hidden',
+    '7xl': '@7xl/form:hidden',
+};
+
 // `--section-links-height` high, which the page's sticky offset adds while the table of contents shows, so that the
-// next sticky layer sticks under it and the focus scrolls clear of it.
-export function TableOfContents({ headings }: { headings: string[] }) {
+// next sticky layer sticks under it and the focus scrolls clear of it. It hides from `hiddenFrom`, where the form's
+// sections sit side by side, and then leaves the offset alone.
+export function TableOfContents({
+    headings,
+    hiddenFrom,
+}: {
+    headings: string[];
+    hiddenFrom?: ContainerSize | 'default';
+}) {
     const t = useTranslator();
     const current = useSectionInView(headings.map(sectionId));
+    const nav = useRef<HTMLElement>(null);
+    const shown = useShown(nav);
     if (headings.length === 0) return null;
     return (
         <nav
+            ref={nav}
             aria-label={t('forms.table_of_contents')}
-            data-section-links=""
-            className="sticky top-topbar z-sticky -mx-1 flex h-(--section-links-height) items-center overflow-x-auto bg-background px-1 text-sm"
+            data-section-links={shown ? '' : undefined}
+            className={cn(
+                'sticky top-topbar z-sticky -mx-1 flex h-(--section-links-height) items-center overflow-x-auto bg-background px-1 text-sm',
+                hiddenFrom && hidden[hiddenFrom],
+            )}
         >
             <ul className="flex gap-x-4">
                 {headings.map((heading) => (
@@ -64,4 +93,19 @@ function useSectionInView(ids: string[]) {
         return () => observer.disconnect();
     }, [key]);
     return current;
+}
+
+// Whether the element displays, as its container's width decides, which only the browser knows.
+function useShown(element: RefObject<HTMLElement | null>) {
+    const [shown, setShown] = useState(true);
+    useEffect(() => {
+        const box = element.current?.parentElement;
+        if (!box) return;
+        const observer = new ResizeObserver(() => {
+            if (element.current) setShown(getComputedStyle(element.current).display !== 'none');
+        });
+        observer.observe(box);
+        return () => observer.disconnect();
+    }, [element]);
+    return shown;
 }
