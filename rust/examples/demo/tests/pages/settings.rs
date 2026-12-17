@@ -131,12 +131,14 @@ async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Appl
     let late = save("The Kiln", &opened).follow_redirects().await.assert_halogen();
     late.flash("conflict.theirs.site_name", "The Anvil")
         .missing_flash("toasts");
-    assert_eq!(site_name().await?, "The Anvil");
+    // The page reads the group's row. The group's `load` would answer this test's second read from its first,
+    // which the request's memo keeps for as long as the test runs.
+    open().await.assert_halogen().equals("record.site_name", "The Anvil");
 
     // The merged save carries the version that the conflict brought.
     let current = &late.page().flash["conflict"]["version"];
     save("The Kiln", current).await.assert_redirect_to(&url);
-    assert_eq!(site_name().await?, "The Kiln");
+    open().await.assert_halogen().equals("record.site_name", "The Kiln");
     Ok(())
 }
 

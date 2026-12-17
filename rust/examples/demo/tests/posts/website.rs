@@ -100,10 +100,11 @@ async fn a_public_post_carries_the_publishers_json_ld_which_no_value_breaks_out_
     let author = create!(User::factory().has(User::publications, &forge) { role: Role::Author }).await?;
     create!(Post::factory().published() { publication: &forge, user: &author, title: "Async Rust in production" })
         .await?;
+    Settings::default().save().await?;
     let page = app.get("/read/forge/async-rust-in-production").await.assert_ok().text();
     assert!(
         !page.contains("application/ld+json"),
-        "no JSON-LD before the settings have one: {page}"
+        "no JSON-LD while the settings have none: {page}"
     );
 
     Settings {
@@ -116,7 +117,7 @@ async fn a_public_post_carries_the_publishers_json_ld_which_no_value_breaks_out_
     .save()
     .await?;
     let page = app.get("/read/forge/async-rust-in-production").await.assert_ok().text();
-    let script = r#"<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge</script><script>alert(1)</script>"}</script>"#;
+    let script = r#"<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e"}</script>"#;
     assert!(page.contains(script), "the website shows {page}");
     assert!(!page.contains("<script>alert(1)"), "{page}");
     Ok(())

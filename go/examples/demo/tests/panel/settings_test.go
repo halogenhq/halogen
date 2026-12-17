@@ -69,7 +69,6 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 
 func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	const page = "/admin/forge/website/settings"
 	input := func(siteName string, version any) map[string]any {
 		return map[string]any{
@@ -77,8 +76,11 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 			"comments_enabled_by_default": true, "structured_data": nil, "version": version,
 		}
 	}
-	saved := func() string { return publication(t, ctx).SiteName }
 	editor := tests.As(t, client, models.RoleEditor)
+	// The page reads the group's row. The group's Load would answer this
+	// test's second read from its first, which the context's memo keeps for
+	// as long as the test runs.
+	saved := func() string { return editor.Get(page).AssertOK().Prop[string]("record.site_name") }
 	opened := editor.Get(page).AssertOK().Prop[string]("record.version")
 
 	// Both saves share a session, and the first one's toast waits in it until its page shows.

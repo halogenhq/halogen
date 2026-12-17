@@ -86,10 +86,13 @@ func TestAPublicPostCarriesThePublishersJSONLDWhichNoValueBreaksOutOf(t *testing
 	if err := model.Create(ctx, &post); err != nil {
 		t.Fatal(err)
 	}
+	publication := admin.Settings{}.Defaults()
+	if err := settings.Save(ctx, &publication); err != nil {
+		t.Fatal(err)
+	}
 	guest := client.NewBrowser()
 	guest.Get("/read/forge/async-rust-in-production").AssertOK().AssertDontSee("application/ld+json")
 
-	publication := admin.Settings{}.Defaults()
 	publication.StructuredData = new(`{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
 		`"name":"The Forge</script><script>alert(1)</script>"}`)
 	if err := settings.Save(ctx, &publication); err != nil {
@@ -97,6 +100,6 @@ func TestAPublicPostCarriesThePublishersJSONLDWhichNoValueBreaksOutOf(t *testing
 	}
 	guest.Get("/read/forge/async-rust-in-production").AssertOK().
 		AssertSee(`<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
-			`"name":"The Forge</script><script>alert(1)</script>"}</script>`).
+			`"name":"The Forge\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e"}</script>`).
 		AssertDontSee("<script>alert(1)")
 }
