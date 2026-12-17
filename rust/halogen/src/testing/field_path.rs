@@ -145,6 +145,7 @@ impl<M> IntoFieldPath<M> for FieldPath<M> {
 /// ```ignore
 /// EntryName::relationship(Post::user, User::name); // user__name
 /// EntryName::computed("word_count"); // as `TextEntry::computed("word_count", ..)` names it
+/// EntryName::related_value("photos"); // photos
 /// ```
 pub struct EntryName<M> {
     name: Cow<'static, str>,
@@ -177,6 +178,13 @@ impl<M> EntryName<M> {
         Self::new(name)
     }
 
+    /// The entry of the related value that the form's field `name` keeps, which
+    /// `TextEntry::related` or `CustomEntry::related` declared under the field's name:
+    /// `related_value("photos")` is `photos`.
+    pub fn related_value(name: &'static str) -> Self {
+        Self::new(name)
+    }
+
     pub(super) fn as_str(&self) -> &str {
         &self.name
     }
@@ -199,8 +207,8 @@ impl<M> fmt::Debug for EntryName<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an entry of `{M}`'s infolist",
     label = "expected a column of `{M}`, a key of its input or an `EntryName<{M}>`",
-    note = "a relationship's entry is `EntryName::relationship(Post::user, User::name)`, and a computed one \
-            `EntryName::computed(\"word_count\")`"
+    note = "a relationship's entry is `EntryName::relationship(Post::user, User::name)`, a computed one \
+            `EntryName::computed(\"word_count\")`, and a related value's `EntryName::related_value(\"photos\")`"
 )]
 pub trait IntoEntryName<M> {
     /// The entry's name.
@@ -343,8 +351,9 @@ mod tests {
     }
 
     #[test]
-    fn a_computed_entry_is_its_declared_name() {
+    fn a_computed_entry_and_a_related_values_are_their_declared_names() {
         assert_eq!(EntryName::<Post>::computed("word_count").as_str(), "word_count");
+        assert_eq!(EntryName::<Post>::related_value("photos").as_str(), "photos");
     }
 
     #[test]

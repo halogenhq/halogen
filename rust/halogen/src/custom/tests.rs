@@ -146,6 +146,32 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
 }
 
 #[test]
+fn a_custom_entry_of_a_related_value_is_named_after_its_field() {
+    struct LabelList;
+
+    impl CustomEntry for LabelList {
+        const COMPONENT: &'static str = "LabelList";
+        type Props = ();
+        type Value = Vec<String>;
+    }
+
+    let entry = LabelList::related::<Labels, Post>("labels", ()).label("Labels");
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(entry);
+    let entry = entry.into_spec();
+    assert_eq!(
+        serde_json::to_value(entry.to_schema()).unwrap(),
+        json!({
+            "component": "LabelList",
+            "custom": "entry",
+            "name": "labels",
+            "label": "Labels",
+            "props": null,
+        })
+    );
+    assert_eq!(entry.entries()[0].entry.base().name(), "labels");
+}
+
+#[test]
 fn a_custom_field_is_live_as_a_built_in_is() {
     async fn keep(_: &mut crate::form::FormState<Post>, _: &()) -> laravel::Result<()> {
         Ok(())

@@ -221,6 +221,33 @@ pub trait CustomEntry: 'static {
             model: PhantomData,
         }
     }
+
+    /// The entry of the related value `R` that the form's field `name` keeps in rows of its own, as
+    /// [`CustomField::related`] declares it, with `props` for its component, such as a media
+    /// collection's thumbnails: `<MediaThumbnails as CustomEntry>::related::<Photos, _>("photos",
+    /// props)`. The View page loads the value through the field, for a user who sees the field, as
+    /// [`TextEntry::related`](crate::entries::TextEntry::related) does, and the component gets the
+    /// JSON of [`RelatedValue::Value`](crate::form::RelatedValue::Value), its `Value` or an `Option`
+    /// of it.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn related<R, M>(name: &'static str, props: Self::Props) -> HostEntry<M>
+    where
+        R: RelatedValue<M>,
+        R::Value: HoldsValue<Self::Value>,
+    {
+        HostEntry {
+            spec: HostEntrySpec {
+                entry: EntryBase::new(name),
+                component: component_name(Self::COMPONENT),
+                props: HostProps::new(props),
+            },
+            model: PhantomData,
+        }
+    }
 }
 
 /// A table filter whose control is a component of the host's asset module, such as a map on which

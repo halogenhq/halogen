@@ -1,16 +1,18 @@
 //! A plugin's field whose value names rows that belong to the record, as a media
-//! collection names its files: an edit's check reads the record that the edit changes, and
-//! a test names the field by its path to upload for it.
+//! collection names its files: an edit's check reads the record that the edit changes, a
+//! test names the field by its path to upload for it, and the View page shows the value in
+//! a custom entry.
 
 use app::models::{Customer, CustomerPolicy, Order, User};
 use app::policies::AdminPolicy;
-use halogen::custom::CustomField;
+use halogen::custom::{CustomEntry, CustomField};
+use halogen::entries::Infolist;
 use halogen::form::{
     Change, Check, FileRules, Form, Read, RelatedValue, Save, TextInput,
 };
 use halogen::table::{Table, TextColumn};
-use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
+use halogen::testing::{EntryName, FieldPath};
 use halogen::{AssetModule, CustomElements, Panel};
 use halogen_react::React;
 use laravel::http::client::Attachment;
@@ -28,7 +30,17 @@ impl CustomField for OrderPicker {
     type Value = i64;
 }
 
-/// The order that a customer pins, which a plugin's table would hold: one of their own.
+/// The View page's card of the order that a customer pins.
+struct PinnedOrderCard;
+
+impl CustomEntry for PinnedOrderCard {
+    const COMPONENT: &'static str = "PinnedOrderCard";
+    type Props = ();
+    type Value = i64;
+}
+
+/// The order that a customer pins, which a plugin's table would hold: one of their own,
+/// their first until they pin another.
 struct PinnedOrder;
 
 impl RelatedValue<Customer> for PinnedOrder {
@@ -39,7 +51,16 @@ impl RelatedValue<Customer> for PinnedOrder {
         customers: &[&Customer],
         _read: &Read,
     ) -> laravel::Result<Vec<Option<i64>>> {
-        Ok(vec![None; customers.len()])
+        let mut pinned = Vec::with_capacity(customers.len());
+        for customer in customers {
+            let first = Order::query()
+                .filter(Order::customer_id.eq(customer.id))
+                .order_by(Order::id.asc())
+                .first()
+                .await?;
+            pinned.push(first.map(|order| order.id));
+        }
+        Ok(pinned)
     }
 
     async fn check(
@@ -148,6 +169,13 @@ impl halogen::ResourceHooks for CustomerResource {
     fn table(table: Table<Customer>) -> Table<Customer> {
         table.columns((TextColumn::new(Customer::name),))
     }
+
+    fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((PinnedOrderCard::related::<PinnedOrder, _>(
+            "pinned_order",
+            (),
+        ),))
+    }
 }
 
 fn customers() -> Application {
@@ -157,7 +185,7 @@ fn customers() -> Application {
             .resource::<CustomerResource>()
             .asset_module(
                 AssetModule::new(CustomElements, "/build/fixtures/elements.js")
-                    .components(["OrderPicker", "ReceiptsInput"]),
+                    .components(["OrderPicker", "ReceiptsInput", "PinnedOrderCard"]),
             ),
     )
 }
@@ -244,5 +272,23 @@ async fn a_related_values_field_takes_its_uploads_by_its_path(
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
+    Ok(())
+}
+
+#[laravel::test(app = customers)]
+async fn a_custom_entry_shows_what_a_related_values_field_loads(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    let order = Order::factory().create().await?;
+
+    app.halogen()
+        .show::<CustomerResource>(order.customer_id)
+        .acting_as(&staff)
+        .await
+        .assert_halogen()
+        .resource::<CustomerResource>()
+        .assert_infolist_entry_exists(EntryName::related_value("pinned_order"))
+        .assert_infolist_entry_state(EntryName::related_value("pinned_order"), order.id);
     Ok(())
 }
