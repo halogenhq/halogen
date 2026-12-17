@@ -45,7 +45,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
 
     const writing = { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: toastErrors };
     const change = (changes: { shared?: boolean; pinned?: boolean }) =>
-        saved && router.patch(saved.url, changes, { ...writing, preserveScroll: true });
+        saved && router.patch(saved.url, changes, { ...writing, preserveScroll: true, preserveState: true });
 
     return (
         <div className="flex items-center gap-2">
@@ -163,6 +163,7 @@ function RenameDialog({ title: current, url, onClose }: { title: string; url: st
             { title },
             {
                 preserveScroll: true,
+                preserveState: true,
                 onStart: () => setProcessing(true),
                 onSuccess: () => setOpen(false),
                 onError: toastErrors,
