@@ -120,9 +120,9 @@ const groups = [
             '/react/src/layouts/app-layout\\.tsx$',
         ),
     },
-    // What a resource's pages share: their header actions, the cells of a column or an entry, and a table's rows. A
-    // modal, a confirmation and a discussion, which a page opens on intent, stay out of every group, in chunks of
-    // their own.
+    // What a resource's pages share: their header actions, the cells of a column or an entry, a table's rows and the
+    // form's width, which the relation managers under it take. A modal, a confirmation and a discussion, which a page
+    // opens on intent, stay out of every group, in chunks of their own.
     {
         name: 'records',
         test: modules(
@@ -131,6 +131,7 @@ const groups = [
             '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
             '/react/src/components/ui/table\\.tsx$',
             '/react/src/hooks/use-row-navigation\\.ts$',
+            '/react/src/lib/form-width\\.ts$',
         ),
     },
     // UI SDK's list box, behind the select and each combobox.
