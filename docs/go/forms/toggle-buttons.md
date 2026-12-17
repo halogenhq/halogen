@@ -1,6 +1,6 @@
 ---
 title: ToggleButtons
-description: Offer single or multiple choices as buttons with selected colors, icons and tooltips.
+description: Offer one or several choices as buttons, with colors for the chosen ones, icons, tooltips and a joined or grid layout.
 type: reference
 related:
   - forms/form-state
@@ -12,139 +12,139 @@ prerequisites:
 filament: ToggleButtons
 ---
 
-Use `form.NewToggleButtons` to let a user change a status in one click or choose several newsletters.
+`form.NewToggleButtons` shows each choice of a field as a button, and marks the chosen ones.
 
 ## Usage
 
-Shop joins the product states into a single control. Color and icon identify the current state.
+The products resource ends its form with the product's status as joined buttons, which start on Draft. `EnumOptions` takes the statuses, and two maps give each its color and icon.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/1]{meta='title="admin/products.go"'}
 
-**Binds to** scalar fields, slices and JSON lists, including nullable columns.
+**Binds to:** a column of one value, a slice or a JSON list, nullable or not.
 
-**Checked at boot:** one source of options, and a column that holds what the buttons choose. `Multiple` on the product status stops the boot with `the status toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]`.
+**Checked at boot:** one source of options, and a column that holds what the buttons choose. `Multiple` on the product's status stops the boot with `the status toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...schema.SelectOption`, or `...E` | Supply ordered choices. |
-| [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Boolean) | None | Offer Yes and No. |
-| [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Default) | A value of the column's type | Start a create with a fixed value. |
-| [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DefaultFunc) | `func(context.Context) (V, error)` | Choose a value for the request. |
-| [Multiple selection](#multiple) | [`Multiple`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Multiple) | None | Choose several values. |
-| [Selected colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Colors) | `map[string]schema.Color` | Color selected buttons. |
-| [Option icons](#icons) | [`Icons`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Icons) | `map[string]schema.Icon` | Identify choices by icon. |
-| [Button descriptions](#tooltips) | [`Tooltips`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Tooltips) | `map[string]string` | Explain choices on hover and focus. |
-| [Icon-only buttons](#hidden_button_labels) | [`HiddenButtonLabels`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.HiddenButtonLabels) | None | Show icons alone. |
-| [Unavailable choices](#disabled_options_with) | [`DisabledOptionsFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DisabledOptionsFunc) | `func(string) bool` | Disable a choice and refuse it. |
-| [Joined buttons](#grouped) | [`Grouped`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Grouped) | None | Join adjacent buttons. |
-| [Option columns](#columns) | [`Columns`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Columns), [`ResponsiveColumns`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.ResponsiveColumns) | `int`, or `schema.Responsive[int]` | Fit choices into columns. |
-| [Column filling order](#grid_direction) | [`GridDirection`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.GridDirection) | `schema.GridDirection` | Set the reading order. |
-| [Button size](#size) | [`Size`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Size) | `schema.ActionSize` | Choose a button size. |
-| [Full-width choices](#full_width) | [`FullWidth`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.FullWidth) | None | Fill the field's width. |
+| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...schema.SelectOption`, or `...E` | Sets the choices, in order. |
+| [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Boolean) | Nothing | Offers Yes and No. |
+| [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Default) | A value of the column | Starts a create on a choice. |
+| [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DefaultFunc) | `func(ctx context.Context) (V, error)` | Starts a create on the request's choice. |
+| [Multiple selection](#multiple) | [`Multiple`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Multiple) | Nothing | States that the user chooses several. |
+| [Selected colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Colors) | `map[string]schema.Color` | Colors the chosen buttons. |
+| [Option icons](#icons) | [`Icons`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Icons) | `map[string]schema.Icon` | Marks each choice with an icon. |
+| [Button descriptions](#tooltips) | [`Tooltips`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Tooltips) | `map[string]string` | Explains a choice on hover and focus. |
+| [Icon-only buttons](#hidden_button_labels) | [`HiddenButtonLabels`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.HiddenButtonLabels) | Nothing | Shows the icons alone. |
+| [Unavailable choices](#disabled_options_with) | [`DisabledOptionsFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DisabledOptionsFunc) | `func(value string) bool` | Shows some choices and refuses them. |
+| [Joined buttons](#grouped) | [`Grouped`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Grouped) | Nothing | Joins the buttons into one control. |
+| [Option columns](#columns) | [`Columns`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Columns), [`ResponsiveColumns`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.ResponsiveColumns) | `int`, or `schema.Responsive[int]` | Lays the choices out in columns. |
+| [Column filling order](#grid_direction) | [`GridDirection`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.GridDirection) | `schema.GridDirection` | Fills the columns across or down. |
+| [Button size](#size) | [`Size`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Size) | `schema.ActionSize` | Sizes the buttons. |
+| [Full-width choices](#full_width) | [`FullWidth`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.FullWidth) | Nothing | Stretches the buttons across the field. |
 
-[Field basics](field-basics.md) covers labels, access and placement, and [Validation rules](validation-rules.md) the messages of a refused choice.
+[Field basics](field-basics.md) covers the label, access and placement that every field shares, and [Validation rules](validation-rules.md) the message of a refused choice.
 
 ## Options and values
 
-Choose values that match the column or the items of its list. Each button sends its value when selected.
+Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
 
 ### Declared choices [#options-1]
 
-`Options` takes `form.Option` pairs, and `EnumOptions` values that implement `form.Labeled`. The boot refuses duplicate values and values that the column can't hold.
+`Options` takes `form.Option(value, label)` pairs, and `EnumOptions` values of a type that implements `form.Labeled`, labelled by their `Label` method, here one button per order status, in order. A repeated value and a value that the column can't hold each stop the boot.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/3]{meta='title="admin/products.go"'}
 
 ### Boolean choices [#boolean]
 
-`Boolean` offers the request's translated Yes and No for a `bool` column, with no options list.
+`Boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. It takes no options, and the boot refuses it beside `Options` or on a column of another type.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/4]{meta='title="admin/products.go"'}
 
 ### Initial value [#default]
 
-Shop selects `models.ProductStatusDraft` on Create, and the same value fills a writable field that a create leaves out. Edit uses the record's status.
+`Default` starts the Create page on a choice, `models.ProductStatusDraft` in the product's form, and a create writes it when the request leaves the field out. On a list column it takes a list. The Edit page shows the record's value.
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` reads the user from the context and returns an allowed value of the column's type. A field with both `Default` and `DefaultFunc` stops the boot.
+`DefaultFunc` returns the value for the request on `ctx`, such as one that the user's settings give, which a create also writes when the request leaves the field out. The boot checks that its type is one that the column takes, and refuses a field with both `Default` and `DefaultFunc`.
 
 ### Multiple selection [#multiple]
 
-`Multiple` binds to a list such as `*db.JSON[[]models.Newsletter]`. A customer can subscribe to both offers and stock alerts.
+On a list column, such as `*db.JSON[[]models.Newsletter]`, the buttons choose several values, here each subscription with its icon. `Multiple` states it where the form is read, and the boot refuses it on a column of one value.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/5]{meta='title="admin/products.go"'}
 
 ## Look
 
-Each map is keyed by the option's stored value, and a key that matches no option stops the boot.
+`Colors`, `Icons` and `Tooltips` are maps keyed by the options' values. A key that no option holds stops the boot.
 
 ### Selected colors [#colors]
 
-`Colors` gives the product's statuses their semantic colors. A choice without an override uses the primary color.
+`Colors` colors each chosen button by its status: gray for Draft, success for Active and warning for Archived. A choice without a color of its own is primary.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/6]{meta='title="admin/products.go"'}
 
 ### Option icons [#icons]
 
-`Icons` pairs a pencil with Draft and an archive box with Archived. Keep the labels when an icon alone could be read two ways.
+`Icons` gives each status its icon: a pencil, a circle with a check and an archive box.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/7]{meta='title="admin/products.go"'}
 
 ### Button descriptions [#tooltips]
 
-`Tooltips` gives each button a short description, which a user reads without changing the selection.
+`Tooltips` explains each button on hover and on keyboard focus, without changing the choice. Write text that tells the choices apart without their color.
 
 ### Icon-only buttons [#hidden_button_labels]
 
-`HiddenButtonLabels` needs an icon and a tooltip for every option, and assistive technology still reads the labels. An incomplete map stops the boot with `the option "offers" of the newsletters toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips`.
+`HiddenButtonLabels` shows each button's icon alone, which its tooltip explains, and a screen reader still reads its label. Here `models.NewsletterDescriptions` gives the tooltips. An option without an icon or a tooltip stops the boot with `the option "offers" of the newsletters toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips`.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/8]{meta='title="admin/products.go"'}
 
 ### Unavailable choices [#disabled_options_with]
 
-Shop leaves Delivered to the carrier. Disabled choices stay visible and fail validation when a request submits them.
+The carrier's tracking marks an order delivered, so **Delivered** stays in sight and no one on the team can press it. The function receives each option's value as text, and the server refuses a request that sends a disabled value.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/9]{meta='title="admin/products.go"'}
 
 ## Layout
 
-A joined group suits short choices that exclude each other, and a grid a longer list.
+The buttons sit in a row that wraps, unless these options join them or lay them out in a grid.
 
 ### Joined buttons [#grouped]
 
-`Grouped` makes one segmented control of the three catalog states.
+`Grouped` joins the product's statuses into one segmented control. It suits a few short choices.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/10]{meta='title="admin/products.go"'}
 
 ### Option columns [#columns]
 
-`Columns` allows at least 14rem per column. `ResponsiveColumns` sets explicit [container thresholds](../layouts/grid-and-flex.md#container-sizes).
+The order's statuses sit in up to two columns. `Columns` shows as many of them as the container fits at 14rem each, and `ResponsiveColumns` sets the count for each [container size](../layouts/grid-and-flex.md#container-sizes).
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/11]{meta='title="admin/products.go"'}
 
 ### Column filling order [#grid_direction]
 
-`schema.GridDirectionRow` fills a row before moving down. `schema.GridDirectionColumn` fills a column before moving across.
+The columns fill across, row by row, unless `schema.GridDirectionColumn` fills each column down first.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/12]{meta='title="admin/products.go"'}
 
 ### Button size [#size]
 
-`Size` takes `schema.ActionSizeXS`, `schema.ActionSizeSM`, `schema.ActionSizeMD`, the default, or `schema.ActionSizeLG`. Large buttons suit a touch screen.
+The buttons are `schema.ActionSizeMD`, as a form's other controls are, and `schema.ActionSizeXS`, `schema.ActionSizeSM` or `schema.ActionSizeLG` change them. This product field has large buttons across the whole field, which suit a touch screen.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/13]{meta='title="admin/products.go"'}
 
 ### Full-width choices [#full_width]
 
-`FullWidth` lets the buttons share the width of the form column.
+`FullWidth` stretches the product's statuses across the field, at their own size.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/14]{meta='title="admin/products.go"'}
 
 ## Testing
 
-Move an order into processing and check the record after the redirect. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+This [test](../testing/forms.md) submits the status `processing` as a member of staff, checks the redirect to the Edit page, and reads the order again to see its status.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/tests/orders_test.go#forms/toggle-buttons/15]{meta='title="tests/orders_test.go"'}
 

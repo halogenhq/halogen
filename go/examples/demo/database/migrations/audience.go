@@ -69,15 +69,3 @@ func createIssuesTable(ctx context.Context) error {
 		table.Index("publication_id", "sent_at")
 	})
 }
-
-func createSettingsTable(ctx context.Context) error {
-	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("site_name")
-		table.String("tagline").Nullable()
-		table.String("contact_email")
-		table.Boolean("comments_enabled_by_default").Default(true)
-		table.Text("structured_data").Nullable()
-		table.Timestamps()
-	})
-}

@@ -7,8 +7,10 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // PanelInfo is what a plugin's Boot and the panel's OnBoot read of the
@@ -129,6 +131,42 @@ func PluginOf[P any](ctx context.Context) (P, error) {
 	var none P
 
 	return none, fmt.Errorf("halogen: no panel of the application has a plugin of type %s", reflect.TypeFor[P]())
+}
+
+// UserNameOf returns the name that the panel of ctx's request, or of the
+// request that dispatched ctx's job, shows for user, as its user menu does:
+// what its UserNameFunc gives, or else the user's name attribute, their login
+// or their key. A plugin names the user who did something with it, such as
+// who started a backup:
+//
+//	by, err := halogen.UserNameOf(ctx, user)
+//
+// Outside a panel's request and its jobs, it is the name that the first of
+// the application's panels of users U shows. It fails when the request's
+// panel, or without one every panel, has users of another type.
+func UserNameOf[U auth.Authenticatable](ctx context.Context, user *U) (string, error) {
+	serving, err := servingPanel(ctx)
+	if err != nil {
+		return "", err
+	}
+	if serving == nil {
+		for _, other := range registry.From(ctx).All() {
+			if registered, ok := other.(*panel); ok && registered.users.Type() == reflect.TypeFor[U]() {
+				serving = registered
+
+				break
+			}
+		}
+	}
+	if serving == nil || serving.users.Type() != reflect.TypeFor[U]() {
+		return "", fmt.Errorf("halogen: no panel of users %s serves the request", reflect.TypeFor[U]())
+	}
+	shown, err := serving.panelUser(users.Held(user))
+	if err != nil {
+		return "", err
+	}
+
+	return shown.Name, nil
 }
 
 func (p *panel) installPlugins(app *laravel.Registrar) error {

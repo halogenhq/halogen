@@ -1,6 +1,6 @@
 ---
 title: ToggleButtons
-description: ToggleButtons presents single or multiple choices as buttons with selected states.
+description: Offer one or several choices as buttons, with colors for the chosen ones, icons, tooltips and a joined or grid layout.
 type: reference
 related:
   - forms/form-state
@@ -12,62 +12,47 @@ prerequisites:
 filament: ToggleButtons
 ---
 
-`ToggleButtons` shows each choice as a button, and marks the chosen ones.
+`ToggleButtons` shows each choice of a field as a button, and marks the chosen ones.
 
 ## Usage
 
-`ProductResource` joins the status buttons below the category tree, and starts on Draft. Import `HasOptions`, `HasColor` and `HasIcon` for the mappings of `ProductStatus`.
+`ProductResource` ends its form with the product's status as joined buttons, which start on Draft. `HasOptions`, `HasColor` and `HasIcon` bring the `options`, `colors` and `icons` of `ProductStatus` into scope.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."'}
 
-**Binds to:** a scalar or a list column, nullable or not.
+**Binds to:** a column of one value or a list column, nullable or not.
 
-**Compiles only on:** a list column for `multiple`, and a `bool` column for `boolean`. `hidden_button_labels` exists once `tooltips` has been called:
-
-<details>
-<summary>Compiler rejection</summary>
-
-```text
-error[E0599]: no method named `hidden_button_labels` found for struct `halogen::form::ToggleButtons<Order, OrderStatus>` in the current scope
- --> src/admin/resources/orders.rs:7:75
-  |
-7 |         ToggleButtons::new(Order::status).options(OrderStatus::options()).hidden_button_labels(),
-  |         ---------------------------------                                 ^^^^^^^^^^^^^^^^^^^^ private field, not a method
-  |         |
-  |         method `hidden_button_labels` is available on `halogen::form::ToggleButtons<Order, OrderStatus>`
-```
-
-</details>
+**Compiles only on:** a list column for `multiple`, and a `bool` column for `boolean`. `hidden_button_labels` is a method of the `ToggleButtons<M, V, Tipped>` that `tooltips` returns, so it compiles only after `tooltips`, and before it fails with `E0599`, no method named `hidden_button_labels`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Sets the choices in order. |
-| [Boolean choices](#boolean) | `boolean` | Nothing | Offers yes and no. |
-| [Initial value](#default) | `default` | A value of the column | Starts with a choice. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts with the user's choice. |
-| [Multiple selection](#multiple) | `multiple` | Nothing | Allows several choices. |
-| [Selected colors](#colors) | `colors` | `(value, Color)` pairs | Colours the chosen buttons. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Sets the choices, in order. |
+| [Boolean choices](#boolean) | `boolean` | Nothing | Offers Yes and No. |
+| [Initial value](#default) | `default` | A value of the column | Starts a create on a choice. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts a create on the user's choice. |
+| [Multiple selection](#multiple) | `multiple` | Nothing | States that the user chooses several. |
+| [Selected colors](#colors) | `colors` | `(value, Color)` pairs | Colors the chosen buttons. |
 | [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Marks each choice with an icon. |
-| [Button descriptions](#tooltips) | `tooltips` | `(value, text)` pairs | Explains choices on focus or hover. |
+| [Button descriptions](#tooltips) | `tooltips` | `(value, text)` pairs | Explains a choice on hover and focus. |
 | [Icon-only buttons](#hidden_button_labels) | `hidden_button_labels` | Nothing | Shows the icons alone. |
-| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Refuses some choices. |
+| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows some choices and refuses them. |
 | [Joined buttons](#grouped) | `grouped` | Nothing | Joins the buttons into one control. |
-| [Option columns](#columns) | `columns` | A number or `Responsive` | Lays the choices out in columns. |
-| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fills across or down. |
+| [Option columns](#columns) | `columns` | A number or a `Responsive` | Lays the choices out in columns. |
+| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fills the columns across or down. |
 | [Button size](#size) | `size` | `ActionSize` | Sizes the buttons. |
 | [Full-width choices](#full_width) | `full_width` | Nothing | Stretches the buttons across the field. |
 
-[Field basics](field-basics.md) covers the field's placement, and [Validation rules](validation-rules.md) the errors of a choice.
+[Field basics](field-basics.md) covers the label, access and placement that every field shares, and [Validation rules](validation-rules.md) the message of a refused choice.
 
 ## Options and values
 
-Toggle buttons have one source of options, and each value fits the column's type, or its items' type on a list. A repeated value, and booleans mixed with other values, stop the boot.
+Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
 
 ### Declared choices [#options-1]
 
-The order form passes `OrderStatus::options()` for one button per status, in order.
+`options` takes `(value, label)` pairs, such as an enum's `options()`, here one button per order status, in order. A value serializes to a string, a number or a boolean. A value that the column can't take, a repeated value, booleans mixed with other values and a second call of `options` each stop the boot.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
@@ -75,7 +60,7 @@ The order form passes `OrderStatus::options()` for one button per status, in ord
 
 ### Boolean choices [#boolean]
 
-On gift wrap, `boolean` offers **Yes** and **No** from the catalog's `values.true` and `values.false`.
+`boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. For other labels, pass `options([(true, "Open"), (false, "Closed")])`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
 
@@ -83,19 +68,19 @@ On gift wrap, `boolean` offers **Yes** and **No** from the catalog's `values.tru
 
 ### Initial value [#default]
 
-`default` chooses Draft in the product example, and a create that leaves the field out writes it. The Edit page reads the record.
+`default` starts the Create page on a choice, Draft in the product's form, and a create writes it when the input leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take stops the boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-`default_with` takes the signed-in user and returns a value of the column. A value that the column can't take is a server error when the page opens.
+`default_with` takes the signed-in user and returns a value of the column, which a create also writes when the input leaves the field out. A value that the column can't take is a server error when the page opens.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default_with)
 
 ### Multiple selection [#multiple]
 
-On `Customer::newsletters`, the user chooses several subscriptions, each with its own icon. `multiple` states that the column is a list.
+On a list column, such as `Customer::newsletters`, the buttons choose several values, here each subscription with its icon. `multiple` states it where the form is read, and compiles on a list column alone.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/5]{meta='preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."'}
 
@@ -103,7 +88,7 @@ On `Customer::newsletters`, the user chooses several subscriptions, each with it
 
 ## Look
 
-`colors`, `icons` and `tooltips` name options by value, before or after the options themselves. A value that no option holds stops the boot:
+`colors`, `icons` and `tooltips` name options by value, before or after `options`. A value that no option holds stops the boot:
 
 ```text
 ProductResource: `status` gives an icon to `retired`, which none of its options holds: add the option, or drop the value
@@ -111,7 +96,7 @@ ProductResource: `status` gives an icon to `retired`, which none of its options 
 
 ### Selected colors [#colors]
 
-`ProductStatus::colors` colours the chosen button. A choice without a colour of its own uses `Color::Primary`.
+`ProductStatus::colors` colors each chosen button by its status. A choice without a color of its own is `Color::Primary`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
 
@@ -119,7 +104,7 @@ ProductResource: `status` gives an icon to `retired`, which none of its options 
 
 ### Option icons [#icons]
 
-`ProductStatus::icons` gives each status of the same enum its icon.
+`ProductStatus::icons` gives each status its icon: a pencil, a circle with a check and an archive box.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/7]{meta='preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."'}
 
@@ -127,7 +112,7 @@ ProductResource: `status` gives an icon to `retired`, which none of its options 
 
 ### Button descriptions [#tooltips]
 
-`tooltips` explains each button on hover and on keyboard focus. Write text that tells the choices apart without their colour.
+`tooltips` explains each button on hover and on keyboard focus, without changing the choice. Write text that tells the choices apart without their color.
 
 [`tooltips` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.tooltips)
 
@@ -145,7 +130,7 @@ CustomerResource: `newsletters` hides its buttons' labels, and its option `back_
 
 ### Unavailable choices [#disabled_options_with]
 
-**Delivered** stays in sight, kept for the carrier. The predicate receives the status's value, and a request that sends the disabled choice fails too.
+The carrier's tracking marks an order delivered, so **Delivered** stays in sight and no one on the team can press it. The predicate receives each option's value as text, and the server refuses a request that sends a disabled value.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/9]{meta='preview="Five Status buttons with Shipped selected and Delivered disabled."'}
 
@@ -153,11 +138,11 @@ CustomerResource: `newsletters` hides its buttons' labels, and its option `back_
 
 ## Layout
 
-These options arrange the buttons within the field.
+The buttons sit in a row that wraps, unless these options join them or lay them out in a grid.
 
 ### Joined buttons [#grouped]
 
-`grouped` joins the product's statuses into one segmented control.
+`grouped` joins the product's statuses into one segmented control. It suits a few short choices.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/10]{meta='preview="Joined Draft, Active and Archived status buttons with Active selected."'}
 
@@ -165,7 +150,7 @@ These options arrange the buttons within the field.
 
 ### Option columns [#columns]
 
-The order's statuses sit in up to two columns. A number keeps at least 14rem per column, and `Responsive` sets the container's widths.
+The order's statuses sit in up to two columns. A number shows as many of them as the container fits at 14rem each, and a `Responsive`, such as `Responsive::new(1).from(ContainerSize::Md, 4)`, sets the count for each [container size](../layouts/grid-and-flex.md#container-sizes).
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
 
@@ -173,7 +158,7 @@ The order's statuses sit in up to two columns. A number keeps at least 14rem per
 
 ### Column filling order [#grid_direction]
 
-`GridDirection::Column` fills down before across, and `GridDirection::Row` fills each row first.
+The columns fill across, row by row, unless `GridDirection::Column` fills each column down first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/12]{meta='preview="Five Status buttons filling down two columns, with Shipped selected."'}
 
@@ -181,7 +166,7 @@ The order's statuses sit in up to two columns. A number keeps at least 14rem per
 
 ### Button size [#size]
 
-The buttons are `ActionSize::Medium`, and `ExtraSmall`, `Small` or `Large` change them. This product field has large buttons across the whole row.
+The buttons are `ActionSize::Medium`, as a form's other controls are, and `ExtraSmall`, `Small` or `Large` change them. This product field has large buttons across the whole field, which suit a touch screen.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/13]{meta='preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."'}
 
@@ -189,7 +174,7 @@ The buttons are `ActionSize::Medium`, and `ExtraSmall`, `Small` or `Large` chang
 
 ### Full-width choices [#full_width]
 
-`full_width` alone stretches the product's statuses at their own size.
+`full_width` stretches the product's statuses across the field, at their own size.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/14]{meta='preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."'}
 
@@ -197,7 +182,7 @@ The buttons are `ActionSize::Medium`, and `ExtraSmall`, `Small` or `Large` chang
 
 ## Testing
 
-This [test](../testing/forms.md) submits `OrderStatus::Processing` as the staff. It checks the redirect, and reloads the order to see its status changed.
+This [test](../testing/forms.md) submits `OrderStatus::Processing` as a member of staff, checks the redirect to the Edit page, and reads the order again to see its status.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/toggle_buttons.rs#forms/toggle-buttons/15]{meta='title="tests/orders.rs"'}
 

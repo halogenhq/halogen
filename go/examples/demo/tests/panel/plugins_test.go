@@ -158,6 +158,18 @@ func TestThePluginsCodeReadsThePluginThatThePanelAdded(t *testing.T) {
 	}
 }
 
+func TestAPluginNamesAUserAsThePanelsUserMenuDoes(t *testing.T) {
+	client := tests.New(t)
+	editor := &models.User{Name: "Edith", Role: models.RoleEditor}
+	name, err := halogen.UserNameOf(client.Context(), editor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "Edith (Editor)" {
+		t.Errorf("the plugin names the editor %q", name)
+	}
+}
+
 func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
 	client := tests.New(t)
 	author := tests.As(t, client, models.RoleAuthor)

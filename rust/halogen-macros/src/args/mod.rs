@@ -4,7 +4,7 @@ mod store;
 use darling::FromMeta;
 use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
-use proc_macro2::TokenStream;
+use proc_macro2::{Punct, Spacing, TokenStream, TokenTree};
 use syn::{Expr, ExprLit, Lit, LitInt, Path, Type};
 
 pub(crate) use self::resource::{Args, GlobalColumn, title_column};
@@ -17,7 +17,7 @@ pub(crate) enum Declared {
 
 impl Declared {
     pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
-        let items = NestedMeta::parse_meta_list(tokens)?;
+        let items = meta_list(tokens)?;
         let names_store = items
             .iter()
             .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
@@ -113,7 +113,65 @@ pub(crate) fn read<T: FromMeta>(items: &[NestedMeta]) -> syn::Result<T> {
 }
 
 pub(crate) fn parse<T: FromMeta>(tokens: TokenStream) -> syn::Result<T> {
-    read(&NestedMeta::parse_meta_list(tokens)?)
+    read(&meta_list(tokens)?)
+}
+
+/// The attribute's items, as darling reads them, with a value that holds a comma between angle
+/// brackets, as `store = TenantStore<Settings, Shop>`, kept whole as a turbofish, since darling
+/// ends a value at its first comma.
+pub(crate) fn meta_list(tokens: TokenStream) -> syn::Result<Vec<NestedMeta>> {
+    let mut grouped = TokenStream::new();
+    let (mut item, mut depth, mut nested_comma) = (Vec::new(), 0usize, false);
+    let mut previous: Option<Punct> = None;
+    for tree in tokens {
+        if let TokenTree::Punct(punct) = &tree {
+            let joined = previous
+                .as_ref()
+                .is_some_and(|before| before.spacing() == Spacing::Joint && matches!(before.as_char(), '-' | '='));
+            match punct.as_char() {
+                '<' => depth += 1,
+                '>' if !joined => depth = depth.saturating_sub(1),
+                ',' if depth > 0 => nested_comma = true,
+                ',' => {
+                    grouped.extend(whole(std::mem::take(&mut item), nested_comma));
+                    grouped.extend([tree]);
+                    nested_comma = false;
+                    previous = None;
+                    continue;
+                }
+                _ => {}
+            }
+            previous = Some(punct.clone());
+        } else {
+            previous = None;
+        }
+        item.push(tree);
+    }
+    grouped.extend(whole(item, nested_comma));
+    NestedMeta::parse_meta_list(grouped)
+}
+
+// `key = Path<A, B>`, written `Path::<A, B>` when the arguments hold a comma: an expression, which syn
+// reads whole, where `Path<A, B>` is a comparison that a comma ends. A type takes the turbofish too.
+fn whole(item: Vec<TokenTree>, nested_comma: bool) -> Vec<TokenTree> {
+    if !nested_comma {
+        return item;
+    }
+    let mut written: Vec<TokenTree> = Vec::with_capacity(item.len() + 2);
+    let (mut in_value, mut done) = (false, false);
+    for tree in item {
+        if let TokenTree::Punct(punct) = &tree {
+            let after_colons = matches!(written.last(), Some(TokenTree::Punct(before)) if before.as_char() == ':');
+            if in_value && !done && punct.as_char() == '<' && !after_colons {
+                written
+                    .extend([Punct::new(':', Spacing::Joint), Punct::new(':', Spacing::Alone)].map(TokenTree::Punct));
+                done = true;
+            }
+            in_value |= punct.as_char() == '=' && punct.spacing() == Spacing::Alone;
+        }
+        written.push(tree);
+    }
+    written
 }
 
 // An expression, so that a misspelt icon doesn't compile.

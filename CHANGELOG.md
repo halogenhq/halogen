@@ -86,6 +86,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
 - A stat's value, and a value of its description, can be a moment, a size or a length of time, which the browser writes in the reader's locale and a moment in their time zone: `Formatted` with `Stat::description_value` in Rust, and `widgets.Since`, `Date`, `DateTime`, `Time`, `Bytes` and `Duration` with `DescriptionValue` in Go. The Forge's venues say how long ago their last meetup was.
 - `Stat` in the contract takes `valueFormat` and `descriptionValues` (`ValueFormat`, `FormattedValue`), and `@halogenhq/core/formatted-value` exports `formatValue` and `replaceValues`.
+- What a plugin reads of the panel: the name that the request's panel shows for a user, as its user menu does (`halogen::user_name` in Rust, `halogen.UserNameOf` in Go), and whether a workflow run is a panel's import, whose retry is the import's own (`halogen::import::is_run` in Rust, `imports.IsRun` in Go).
+- `Placement`, where a plugin files its resources and pages in the application's panel, its cluster or a sidebar group: `halogen::Placement`, a resource's configuration, with `PageOptions::placement` in Rust, and `halogen.Placement` with a `Placement` setter on resources, store resources and pages in Go. `sidebar_group` and `SidebarGroup` place a link beside them. The Redirects plugin files itself with it.
+- A counted message of an application's or a plugin's catalog: `Catalog::message_count` in Rust and `Catalog.MessageCount` in Go pick its form, as `key.one` or `key.few`, by the locale's CLDR plural rules, with ICU4X's `icu_plurals` in Rust and `golang.org/x/text/feature/plural` in Go, as the renderer's `Intl.PluralRules` does, and replace `:count`. The boot takes a declared key's plural forms and asks for its `other` form.
+- A label of a catalog's counted message, or of one with values, which reads in the locale of each request that shows it: `Label::count` and `Label::with` in Rust, and `LabelCount` and `LabelWith` of a catalog in Go.
+- Go: `Panel.CatalogTranslations(catalog, locale, json)` gives a catalog that the panel registers, such as a plugin's, the messages of a locale that the application keeps, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`, in that panel alone. Its labels, counted messages and `Message` calls read them first, in the panel's requests and their jobs, and the boot counts them for the panel's locales and refuses a key that the catalog doesn't declare. `i18n.AnyCatalog` takes `Name`, and its `Problems` the translations. Rust waits for laravel/rust-framework#1293 (P66 T66.12).
 
 ### Changed
 
@@ -135,6 +140,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 - Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
 - Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
+- Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
+- Halogen's own counted messages on the server, such as an import's notification, take their form by the locale's CLDR plural rules in both editions, where the server knew `one` and `other` alone.
 
 ### Fixed
 
@@ -182,6 +189,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
 - Rust: a repeatable entry's `table` and `schema`, and a choice field's `descriptions`, `icons`, `colors` and `tooltips` and its options, take either order, as in Go. A table with another number of columns than the schema's components, a detail for no option, and toggle buttons that hide a label with no icon or tooltip fail the boot with the others. `table` before `schema` panicked, and so did a detail before its options.
 - Rust: a store resource's form and a filter's form take the form's check at boot, and a custom block's form as it loads, as a resource's form does. An expression cycle or an invalid `regex` there went unreported.
+- Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
+- Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 
 ## [0.4.1] - 2026-12-17
 
