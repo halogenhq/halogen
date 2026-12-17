@@ -40,11 +40,13 @@ mod widgets;
 
 use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
-use halogen::testing::FixtureUser;
 use halogen::{Cluster, Panel, PanelId, Plugin};
+use laravel::auth::Authenticatable;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
+use laravel::hash::PasswordHash;
+use serde::{Deserialize, Serialize};
 pub use spatie_backup;
 
 pub use self::archives::{Archive, Archives};
@@ -151,18 +153,38 @@ impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
     }
 }
 
-/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's tests: the first
-/// manages the backups, the second sees them, and the others don't.
-impl BackupUser for FixtureUser {
+/// The user whom the plugin directory's check signs in, who may do everything.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CheckUser {
+    pub id: i64,
+}
+
+impl Authenticatable for CheckUser {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl BackupUser for CheckUser {
     fn can_view_backups(&self) -> bool {
-        self.id <= 2
+        true
     }
 
     fn can_manage_backups(&self) -> bool {
-        self.id == 1
+        true
     }
 
     fn can_download_backups(&self) -> bool {
-        self.id == 1
+        true
     }
 }

@@ -10,24 +10,29 @@ use std::time::Duration;
 use halogen::action::DeleteAction;
 use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
+use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, Panel, Plugin, Status, any_user};
 use halogen_backup::spatie_backup::Config;
 use halogen_backup::spatie_backup::events::BackupHasFailed;
-use halogen_backup::{BackUpNow, Backup, BackupResource, DestinationCards, DownloadArchive, LastRun, MakeBackup};
+use halogen_backup::{
+    BackUpNow, Backup, BackupResource, BackupUser, CheckUser, DestinationCards, DownloadArchive, LastRun, MakeBackup,
+};
 use halogen_react::React;
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::axum::body::Body;
 use laravel::config::filesystems::LocalDisk;
 use laravel::foundation::Providers;
+use laravel::hash::PasswordHash;
 use laravel::http::{Next, Request, Response, header, middleware};
 use laravel::stream::StreamExt;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{cache, event, queue};
+use serde::Serialize;
 use spatie_package_tools::Package;
 
-type Backups = BackupResource<FixtureUser>;
+type Backups = BackupResource<Member>;
 
 const OLD: &str = "2020-01-01-00-00-00.zip";
 const NEW: &str = "2020-01-02-00-00-00.zip";
@@ -48,16 +53,12 @@ fn archive(root: &Path, name: &str, size: u64) {
 }
 
 fn create() -> Application {
-    application(
-        Panel::new(any_user::<FixtureUser>)
-            .renderer::<React>()
-            .plugin::<Backup>(),
-    )
+    application(Panel::new(any_user::<Member>).renderer::<React>().plugin::<Backup>())
 }
 
 // The newest archive is a tebibyte, which no download buffers in time, and a second destination's disk is a file,
 // which can't be listed.
-fn application(panel: Panel<FixtureUser>) -> Application {
+fn application(panel: Panel<Member>) -> Application {
     let root = root();
     archive(&root, OLD, 1024);
     archive(&root, NEW, 1 << 40);
@@ -107,19 +108,66 @@ async fn first_chunk_of_a_download(request: Request, next: Next) -> laravel::Res
     )))
 }
 
+/// A member of the shop's staff: the first makes the backups, deletes and downloads the archives, the second sees
+/// them, and the others don't.
+#[derive(Clone, Debug, Serialize)]
+struct Member {
+    id: i64,
+    name: String,
+}
+
+impl Member {
+    fn new(id: i64, name: &str) -> Self {
+        Self {
+            id,
+            name: name.to_owned(),
+        }
+    }
+}
+
+impl Authenticatable for Member {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl BackupUser for Member {
+    fn can_view_backups(&self) -> bool {
+        self.id <= 2
+    }
+
+    fn can_manage_backups(&self) -> bool {
+        self.id == 1
+    }
+
+    fn can_download_backups(&self) -> bool {
+        self.id == 1
+    }
+}
+
 /// Who makes the backups, deletes and downloads the archives.
-fn ada() -> FixtureUser {
-    FixtureUser::new(1, "Ada")
+fn ada() -> Member {
+    Member::new(1, "Ada")
 }
 
 /// Who sees them alone.
-fn bao() -> FixtureUser {
-    FixtureUser::new(2, "Bao")
+fn bao() -> Member {
+    Member::new(2, "Bao")
 }
 
 /// Who is let into the panel, and not to its backups.
-fn eve() -> FixtureUser {
-    FixtureUser::new(3, "Eve")
+fn eve() -> Member {
+    Member::new(3, "Eve")
 }
 
 fn key(name: &str) -> String {
@@ -136,7 +184,7 @@ async fn assert_last_run(app: &Application, texts: &[&str]) {
         .await
         .assert_ok()
         .assert_halogen();
-    let run = page.widget_data::<LastRun<FixtureUser>>().await;
+    let run = page.widget_data::<LastRun<Member>>().await;
     let shown = format!(
         "{} {}",
         run.stats[0].value,
@@ -159,9 +207,10 @@ impl Cluster for Support {
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(Backup::default());
-    assert_plugin_conforms::<FixtureUser, React>(Backup::default().navigation_group("Administration").queue("backups"));
-    assert_plugin_conforms::<FixtureUser, React>(Backup::default().cluster::<Support>());
+    assert_plugin_conforms::<Member, React>(Backup::default());
+    assert_plugin_conforms::<Member, React>(Backup::default().navigation_group("Administration").queue("backups"));
+    assert_plugin_conforms::<Member, React>(Backup::default().cluster::<Support>());
+    assert_plugin_conforms::<CheckUser, React>(Backup::default());
 }
 
 #[laravel::test(app = create)]
@@ -174,7 +223,7 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
         .assert_halogen();
     page.equals("records.data.0.name", NEW)
         .equals("records.data.1.name", OLD);
-    let cards = page.widget_data::<DestinationCards<FixtureUser>>().await;
+    let cards = page.widget_data::<DestinationCards<Member>>().await;
     assert_eq!(cards.stats[0].label, "shop on backups");
     assert_eq!(cards.stats[0].value, "Unhealthy");
     let too_old = cards.stats[0].description.as_deref().unwrap_or_default();
@@ -187,7 +236,7 @@ async fn the_list_has_the_archives_newest_first_and_each_card_says_what_is_wrong
 #[laravel::test(app = create)]
 async fn a_user_who_cant_see_the_backups_gets_none_of_them(app: Application) {
     app.get("/admin/backups").acting_as(&eve()).await.assert_forbidden();
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     panel
         .call_resource_action::<Backups, BackUpNow>(())
         .acting_as(&eve())
@@ -203,7 +252,7 @@ async fn a_user_who_cant_see_the_backups_gets_none_of_them(app: Application) {
 
 #[laravel::test(app = create)]
 async fn a_download_streams_the_archive_behind_its_ability_and_the_password(app: Application) {
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     panel
         .call_action::<Backups, DownloadArchive>(key(NEW), ())
         .acting_as(&bao())
@@ -239,7 +288,7 @@ async fn a_download_streams_the_archive_behind_its_ability_and_the_password(app:
 
 #[laravel::test(app = create)]
 async fn the_newest_archive_of_a_destination_stays(app: Application) -> laravel::Result<()> {
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     let denied = [(NEW, ada()), (OLD, bao())];
     for (name, user) in denied {
         panel
@@ -257,8 +306,8 @@ async fn the_newest_archive_of_a_destination_stays(app: Application) -> laravel:
     assert!(!disk.exists(&format!("shop/{OLD}")).await?);
     assert!(disk.exists(&format!("shop/{NEW}")).await?);
     let store = halogen_backup::Archives;
-    assert!(!RecordStore::<FixtureUser>::exists(&store, &key(OLD)).await?);
-    assert!(RecordStore::<FixtureUser>::exists(&store, &key(NEW)).await?);
+    assert!(!RecordStore::<Member>::exists(&store, &key(OLD)).await?);
+    assert!(RecordStore::<Member>::exists(&store, &key(NEW)).await?);
     Ok(())
 }
 
@@ -267,7 +316,7 @@ async fn an_archive_that_became_the_newest_since_the_list_was_read_stays(app: Ap
     app.get("/admin/backups").acting_as(&ada()).await.assert_ok();
     let disk = laravel::storage::disk("backups")?;
     disk.delete(&format!("shop/{NEW}")).await?;
-    app.halogen::<FixtureUser>()
+    app.halogen::<Member>()
         .call_action::<Backups, DeleteAction>(key(OLD), ())
         .acting_as(&ada())
         .from("/admin/backups")
@@ -281,7 +330,7 @@ async fn an_archive_that_became_the_newest_since_the_list_was_read_stays(app: Ap
 
 #[laravel::test(app = create)]
 async fn back_up_now_is_queued_once_and_followed_to_its_end(app: Application) -> laravel::Result<()> {
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     let queue = queue::fake();
     panel
         .call_resource_action::<Backups, BackUpNow>(())
@@ -310,7 +359,7 @@ async fn back_up_now_is_queued_once_and_followed_to_its_end(app: Application) ->
 
 #[laravel::test(app = create)]
 async fn a_user_starts_five_backups_an_hour_at_most(app: Application) {
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     let _queue = queue::fake();
     for _ in 0..5 {
         panel
@@ -366,7 +415,7 @@ async fn the_sidebar_counts_the_destinations_that_backup_monitor_found_unhealthy
 #[laravel::test(app = create)]
 async fn a_toast_says_when_a_backup_is_on_its_way_already(app: Application) {
     let _queue = queue::fake();
-    let panel = app.halogen::<FixtureUser>();
+    let panel = app.halogen::<Member>();
     panel
         .call_resource_action::<Backups, BackUpNow>(())
         .acting_as(&ada())
@@ -389,7 +438,7 @@ struct OtherConfig(&'static str);
 #[derive(Default)]
 struct OtherPackage;
 
-impl Plugin<FixtureUser> for OtherPackage {
+impl Plugin<Member> for OtherPackage {
     const ID: &'static str = "other";
     const SCHEMA: u32 = 1;
     type Config = ();
@@ -398,7 +447,7 @@ impl Plugin<FixtureUser> for OtherPackage {
         providers.add(Package::new("other").config_defaults(OtherConfig("other")));
     }
 
-    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+    fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {
         panel
     }
 }
@@ -406,7 +455,7 @@ impl Plugin<FixtureUser> for OtherPackage {
 /// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
 fn create_beside_another_package() -> Application {
     application(
-        Panel::new(any_user::<FixtureUser>)
+        Panel::new(any_user::<Member>)
             .renderer::<React>()
             .plugin::<OtherPackage>()
             .plugin::<Backup>(),
