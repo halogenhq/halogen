@@ -18,17 +18,22 @@ include = ["/src", "/README.md", "/LICENSE"]
 database-sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
-halogen = { version = "0.4.1", default-features = false }
+halogen = { version = "0.5.0-dev.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 spatie-laravel-health = "0.1.7"
 
 [dev-dependencies]
-halogen = { version = "0.4.1", default-features = false, features = ["contract-checks"] }
-halogen-react = "0.4.1"
+halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.5.0-dev.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 spatie-laravel-package-tools = "0.1.9"
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
+
+# Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on.
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }

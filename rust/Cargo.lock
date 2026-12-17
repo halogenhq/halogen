@@ -1677,9 +1677,8 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5aaf3cb441da76a35f59973970a0c0746e8527e7d17b44fc591b6a5373a45ec0"
+version = "0.5.0-dev.0"
+source = "git+https://github.com/halogenhq/halogen?rev=1a2534d7a4bc190840743a7bdea8b062adaef911#1a2534d7a4bc190840743a7bdea8b062adaef911"
 dependencies = [
  "aide",
  "ammonia",
@@ -1736,9 +1735,8 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f52741958be873dacdc35148410c2a52c972c14b2df970ae842d663cf3e6af4"
+version = "0.5.0-dev.0"
+source = "git+https://github.com/halogenhq/halogen?rev=1a2534d7a4bc190840743a7bdea8b062adaef911#1a2534d7a4bc190840743a7bdea8b062adaef911"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1750,9 +1748,8 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ffbf6e7e9ad03f83550415f9f572b717352b46c4495e0a06220b0a6e635e3830"
+version = "0.5.0-dev.0"
+source = "git+https://github.com/halogenhq/halogen?rev=1a2534d7a4bc190840743a7bdea8b062adaef911#1a2534d7a4bc190840743a7bdea8b062adaef911"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1760,9 +1757,8 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1cb0ef49b9b0fcf6a533857f8f0677751859e1be6dc3fb24671a61b44c141a42"
+version = "0.5.0-dev.0"
+source = "git+https://github.com/halogenhq/halogen?rev=1a2534d7a4bc190840743a7bdea8b062adaef911#1a2534d7a4bc190840743a7bdea8b062adaef911"
 dependencies = [
  "pluralizer",
  "serde",
@@ -4119,7 +4115,6 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "rand",
- "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",
@@ -4133,19 +4128,6 @@ dependencies = [
  "unicode-general-category",
  "unicode-normalization",
  "uuid",
-]
-
-[[package]]
-name = "rmcp-macros"
-version = "3.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2db4246be2b9c4c8bfd529716053cdd6de80d682c3b0a9bd5624d74022d05d7b"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]
