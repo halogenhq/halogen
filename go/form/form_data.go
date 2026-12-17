@@ -39,14 +39,14 @@ type FormData[M any] struct {
 //	data := form.NewFormData(&stores.Image{})
 //	data.Set(&data.Record().Name, "hanoi-2026.png")
 func NewFormData[M any](record *M) *FormData[M] {
-	return FormDataOf(record, &bind.FormValues{Field: func(column string) (bind.Input, bool) {
+	return BindFormData(record, &bind.FormValues{Field: func(column string) (bind.Input, bool) {
 		return bind.Input{Field: bind.Field{Column: column}}, true
 	}})
 }
 
-// FormDataOf returns the values of record that values hold, which the panel
+// BindFormData returns the values of record that values hold, which the panel
 // reads back once a hook has changed them.
-func FormDataOf[M any](record *M, values *bind.FormValues) *FormData[M] {
+func BindFormData[M any](record *M, values *bind.FormValues) *FormData[M] {
 	if values.Probe == nil {
 		values.Probe = bind.ProbeOf(record)
 		if values.Extra != nil {

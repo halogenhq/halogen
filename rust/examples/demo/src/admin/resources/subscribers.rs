@@ -1,9 +1,9 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::ai::AiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{Csv, ExportAction, ExportBulkAction, ExportColumn, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::mcp::McpAccess;
 use halogen::table::{
     DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
     SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
@@ -329,8 +329,8 @@ impl halogen::ResourceHooks for SubscriberResource {
     }
 
     /// Readers' personal data stays out of AI clients, whoever connects them.
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::none()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::none()
     }
 }
 

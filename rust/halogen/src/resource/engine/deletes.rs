@@ -117,6 +117,9 @@ pub async fn delete(
         (changes(model, writes, Some(&record), None)?, model.key_of(&record)?)
     };
     Trace::new(slug, "delete").write(hooks.delete()).await?;
+    if let Some(hook) = hooks.after_delete() {
+        hook.await?;
+    }
     let (panel, actor, origin) = written_by?;
     dispatch_write(RecordDeleted {
         panel,
@@ -126,11 +129,7 @@ pub async fn delete(
         origin,
         changes,
     })
-    .await?;
-    if let Some(hook) = hooks.after_delete() {
-        hook.await?;
-    }
-    Ok(())
+    .await
 }
 
 /// Takes `record` out of the trash, and dispatches [`RecordUpdated`].

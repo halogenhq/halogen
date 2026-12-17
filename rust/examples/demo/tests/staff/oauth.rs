@@ -9,9 +9,8 @@ use std::time::Duration;
 
 use app::models::{OauthClient, OauthToken, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
-use halogen::ai::{Grant, Oauth, Scope};
+use halogen::ai::{Grant, Oauth, Scope, Tool};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
-use halogen::mcp::Tool;
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};

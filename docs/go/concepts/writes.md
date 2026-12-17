@@ -41,7 +41,7 @@ An error ends the write at its stage. Whether an earlier database change survive
 
 The files of a save follow its transaction. Once it commits, Halogen deletes the uploads that the save took and the files that the record dropped. Once it rolls back, Halogen deletes the copies that it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
 
-A version comparison needs a locked row. Without the lock, two saves could read the same version, both pass and overwrite each other. The save reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again before it compares.
+A save in a transaction reads the record again with `LockForUpdate`, authorizes it again and checks the form's lock again, since another write may have come first. A version is compared with that row. Without the lock, two saves could read the same version, both pass and overwrite each other.
 
 A rollback covers the database work on its connection. It can't recall an email or reverse a call to a remote API. Put such an effect in a listener that runs after the commit, or in a job that decides how it retries. An action whose user waits for a service's answer [leaves the transaction](../actions/write-an-action.md#call-a-service).
 
@@ -51,7 +51,7 @@ A bulk run has an outcome for each record. One order can ship while the policy r
 
 An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater or a layout over a relationship covers the related records too.
 
-The next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
+The next save compares that version with the stored record's. On a mismatch it writes nothing, and the panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
 
 A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version.
 

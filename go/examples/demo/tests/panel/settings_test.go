@@ -80,6 +80,7 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 	client.Travel(time.Minute)
 	editor.WithoutRedirects().PatchJSON(page, settings("The Anvil", opened)).AssertRedirect(page)
 	late := editor.From(page).PatchJSON(page, settings("The Kiln", opened)).AssertOK()
+	halogentest.AssertNotNotified(t, late)
 	conflict := late.Flash[schema.Conflict]("conflict")
 	if theirs := string(conflict.Theirs["site_name"]); theirs != `"The Anvil"` || saved() != "The Anvil" {
 		t.Fatalf("the late save brought %s and left %s", theirs, saved())
@@ -180,7 +181,7 @@ func sendTestEmail(t *testing.T, browser *webtest.Client, from string) *webtest.
 		"state": map[string]any{"site_name": "The Forge", "contact_email": from},
 	})
 	if response.Status == http.StatusOK {
-		if err := halogentest.Validate(halogentest.DefinitionFormActionResult, []byte(response.Body)); err != nil {
+		if err := halogentest.Validate("schema.schema.json#/$defs/FormActionResult", []byte(response.Body)); err != nil {
 			t.Fatalf("the action's result: %v", err)
 		}
 	}

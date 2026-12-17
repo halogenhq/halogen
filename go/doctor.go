@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/inspection"
 )
 
 // Each request inspects every resource's table and counts its rows.
@@ -308,7 +309,7 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 		return nil, r.policyFunctions(), nil
 	}
 	t := r.model.Type()
-	var inspection doctor.Inspection
+	var inspection inspection.Resource
 	for _, field := range db.Fields(t) {
 		inspection.ModelColumns = append(inspection.ModelColumns, field.Column)
 		switch typ := t.FieldByIndex(field.Index).Type; {

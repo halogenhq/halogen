@@ -241,7 +241,7 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 		return nil
 	}
 
-	return &schema.ActivityOrigin{Kind: origin.Kind, Client: optional.Of(origin.Client)}
+	return &schema.ActivityOrigin{Kind: origin.Kind, Client: optional.Of(origin.Client), Conversation: optional.Of(origin.Conversation)}
 }
 
 func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection) (schema.ActivityEntry, error) {

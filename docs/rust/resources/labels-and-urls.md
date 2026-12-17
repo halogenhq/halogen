@@ -137,7 +137,7 @@ These first segments are taken.
 |---|---|
 | Account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
 | Panel endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
-| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients` |
+| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`, `assistant`, `screens` |
 
 The account pages take their configured paths, `login`, `register`, `forgot-password` and `reset-password` by default. The activity log and billing take theirs once enabled, and a home dashboard takes `actions` and `fields`. [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md) checks a tenant's slug against these, and against `new` and `manifest.webmanifest` too.
 

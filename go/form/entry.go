@@ -1,7 +1,6 @@
 package form
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
@@ -13,19 +12,12 @@ import (
 // form, an infolist and their layouts: it binds the entry in its place, and
 // marks the props that the entry takes for each request.
 type Entry struct {
-	binder EntryBinder
+	binder bind.EntryBinder
 }
 
-// EntryBinder is an entry, which binds itself where place says and records
-// itself on the probe with AddEntry. props, when set, returns the props that
-// it takes for each request, such as its label in the request's locale.
-type EntryBinder interface {
-	BindEntry(probe *bind.Probe, place bind.EntryPlace) (component schema.Component, props func(ctx context.Context) (map[string]any, error), err error)
-}
-
-// EntryOf returns the Entry that entry embeds.
-func EntryOf(entry EntryBinder) Entry {
-	return Entry{binder: entry}
+// BindEntry returns the Entry that the entry whose binder is binder embeds.
+func BindEntry(binder bind.EntryBinder) Entry {
+	return Entry{binder: binder}
 }
 
 // A form's expressions run over its state, which an entry doesn't write, so only its layouts' pages hide it.

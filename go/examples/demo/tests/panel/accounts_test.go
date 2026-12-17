@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 
 	"demo/admin"
 	"demo/models"
@@ -178,7 +179,7 @@ func TestAccountsImpersonationChecksBothPoliciesAndRestoresTheAdmin(t *testing.T
 	client := tests.New(t)
 	events := eventtest.New(client)
 	browser := client.Client.NewBrowser().WithoutRedirects()
-	asAdmin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(browser, "admin")
+	asAdmin := conformance.ActAsFirst[models.User](t, client.Context(), "role")(browser, "admin")
 	const staff = "/admin/forge/staff"
 	asAdmin.PostJSON(staff+"/1/actions/impersonate", map[string]any{}).AssertForbidden()
 	tests.As(t, client, models.RoleEditor).PostJSON(staff+"/3/actions/impersonate", map[string]any{}).AssertForbidden()

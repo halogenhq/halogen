@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/internal/redaction"
 )
 
@@ -59,11 +60,11 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	if response.Status != http.StatusOK {
 		t.Fatalf("the %s list answers %d as %s", slug, response.Status, role)
 	}
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		t.Fatalf("the %s list: %v", slug, err)
 	}
-	for _, problem := range checkPage(p, false) {
+	for _, problem := range contract.CheckPage(p, false) {
 		t.Errorf("the %s list: %s", slug, problem)
 	}
 	declared, err := declaredSchema(p.Props["resource"], hook.DefaultFuncColumns())

@@ -405,8 +405,8 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         self.table().live_events()
     }
 
-    fn mcp_access(&self) -> &Exposure {
-        &self.parts.mcp
+    fn ai_access(&self) -> &Exposure {
+        &self.parts.ai
     }
 
     fn api_access(&self) -> &Exposure {

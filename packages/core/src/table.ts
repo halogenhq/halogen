@@ -43,5 +43,12 @@ export {
 } from './table-query';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { summarizers, summaryTexts } from './table-summary';
-export { type TableSelection, rangeKeys, exceptAfter, selectionCount, isOfferedOnPage } from './table-selection';
+export {
+    type HeldSelection,
+    type Selection,
+    type SelectionOptions,
+    createSelection,
+    selectionCount,
+    isOfferedOnPage,
+} from './table-selection';
 export { MAX_SORT_LEVELS, levelParam, sortParam, sortLevels, defaultLevels, sortChoices } from './table-sort';

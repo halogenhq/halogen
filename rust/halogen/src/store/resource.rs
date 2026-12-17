@@ -162,8 +162,8 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub cluster: Option<ClusterInfo>,
     /// The pages that the resource has besides its list.
     pub pages: StorePages,
-    /// What the resource opens to the panel's MCP server, which its `fn mcp` declares.
-    pub mcp: Exposure,
+    /// What the resource opens to AI, which its `fn ai` declares.
+    pub ai: Exposure,
     /// What the resource opens to the panel's HTTP API, which its `fn api` declares.
     pub api: Exposure,
 }
@@ -403,7 +403,7 @@ impl<R: StoreResource> StoreParts<R> {
         let name = self.declaration.name;
         let record_lists = self.action_lists();
         let mut problems = Vec::new();
-        for (hook, exposure) in [("mcp", &self.declaration.mcp), ("api", &self.declaration.api)] {
+        for (hook, exposure) in [("ai", &self.declaration.ai), ("api", &self.declaration.api)] {
             for &action in exposure.actions() {
                 let runs = record_lists
                     .iter()
@@ -1262,8 +1262,8 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         &[]
     }
 
-    fn mcp_access(&self) -> &Exposure {
-        &self.parts().declaration.mcp
+    fn ai_access(&self) -> &Exposure {
+        &self.parts().declaration.ai
     }
 
     fn api_access(&self) -> &Exposure {
@@ -1616,6 +1616,9 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             };
             // The store holds the record and its files, whatever fails after.
             files.settle(&Ok(())).await;
+            if let Some(hook) = hooks.after_create {
+                hook(&record, user).await?;
+            }
             let (panel, actor, origin) = written_by(user)?;
             dispatch_write(RecordCreated {
                 panel,
@@ -1626,9 +1629,6 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 changes: changes(None, Some(&record))?,
             })
             .await?;
-            if let Some(hook) = hooks.after_create {
-                hook(&record, user).await?;
-            }
             parts.saved(user, Operation::Create, &record).await
         })
     }
@@ -1714,6 +1714,9 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                     return Err(error);
                 }
             };
+            if let Some(hook) = hooks.after_save {
+                hook(&saved, user).await?;
+            }
             let changes = changes(Some(&record), Some(&saved))?;
             if !changes.is_empty() {
                 let (panel, actor, origin) = written_by(user)?;
@@ -1726,9 +1729,6 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                     changes,
                 })
                 .await?;
-            }
-            if let Some(hook) = hooks.after_save {
-                hook(&saved, user).await?;
             }
             Ok(Update::Saved(parts.saved(user, Operation::Edit, &saved).await?))
         })
@@ -2235,6 +2235,9 @@ pub async fn delete_record<R: StoreResource>(
             trace.write(store.delete(&record_key(&record)?, user)).await?;
         }
     }
+    if let Some((hook, record)) = deleted {
+        hook(&record, user).await?;
+    }
     let (panel, actor, origin) = written_by(user)?;
     dispatch_write(RecordDeleted {
         panel,
@@ -2244,11 +2247,7 @@ pub async fn delete_record<R: StoreResource>(
         origin,
         changes,
     })
-    .await?;
-    if let Some((hook, record)) = deleted {
-        hook(&record, user).await?;
-    }
-    Ok(())
+    .await
 }
 
 /// The URL of `page` of the store-backed resource `R`, whose records' keys are text, in the panel `P`.

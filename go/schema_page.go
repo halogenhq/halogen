@@ -574,7 +574,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		labels, err := pg.optionLabels(r, p, record)
+		labels, err := formLabels(r, pg.inputs, record)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -706,8 +706,8 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	err = validate.Fill(r, "", pg.inputs, operation, input, stored)
-	if _, ok := precognitionOf(r); ok {
+	filled, err := validate.FillWritten(r, "", pg.inputs, operation, input, stored)
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return prepared(r, pg.inputs, pg.stepHooks, operation, err)
 	}
 	if err != nil {
@@ -725,7 +725,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := checkCurrentPasswords(r, pg.inputs, body); err != nil {
+	if err := checkCurrentPasswords(r, filled, body); err != nil {
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
@@ -758,7 +758,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	} else {
 		err = submit(r)
 	}
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
 	}
@@ -813,7 +813,7 @@ func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, e
 		return nil, err
 	}
 
-	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
+	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
 }
 
 // What a save changes of stored, which is nil on a page without a mount. A record page's save has no event of its own.

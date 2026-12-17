@@ -8,7 +8,6 @@ import (
 
 	"go.laravel.com/rate"
 
-	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/internal/names"
 )
@@ -47,13 +46,13 @@ func (r ActionRef) Find(actions []*Action) (*Action, bool) {
 	return nil, false
 }
 
-// Interface is a way for a program to reach the records: the MCP server or
-// the HTTP API.
+// Interface is a way for a program to reach the records: AI, as a client of
+// the MCP server, or the HTTP API.
 type Interface int
 
 // The interfaces.
 const (
-	InterfaceMCP Interface = iota
+	InterfaceAI Interface = iota
 	InterfaceAPI
 	// Interfaces is how many there are.
 	Interfaces
@@ -65,7 +64,7 @@ func (i Interface) String() string {
 		return "API"
 	}
 
-	return "MCP"
+	return "AI"
 }
 
 // Exposure is what a resource opens to an interface, whatever the credential's
@@ -168,20 +167,6 @@ const (
 type Operation struct {
 	Kind   OperationKind
 	Action string
-}
-
-// Scope returns the scope that the operation needs.
-func (o Operation) Scope() ai.Scope {
-	switch o.Kind {
-	case OperationCreate, OperationUpdate:
-		return ai.ScopeWrite
-	case OperationDelete:
-		return ai.ScopeDelete
-	case OperationAction, OperationBulkAction:
-		return ai.ScopeActions
-	default:
-		return ai.ScopeRead
-	}
 }
 
 // Allows reports whether the resource opens operation to the interface.

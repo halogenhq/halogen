@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -66,7 +67,7 @@ func ActionModal(t testing.TB, browser *webtest.Client, resource, name string, k
 	t.Helper()
 	response := getActionModal(browser, resource, key, url.Values{"action": {name}}).AssertOK()
 	var modal schema.ActionModal
-	readDefinition(t, response, DefinitionActionModal, &modal)
+	readDefinition(t, response, contract.DefinitionActionModal, &modal)
 
 	return modal
 }

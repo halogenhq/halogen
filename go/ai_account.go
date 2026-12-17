@@ -147,7 +147,7 @@ func (p *panel) aiOffer(ctx context.Context, withAPI bool) (tokenOffer, error) {
 // What the resource opens to the MCP server, and to the HTTP API with withAPI, that the panel serves.
 func (p *panel) openExposures(resource *resource, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
-	if exposure := resource.exposures[bind.InterfaceMCP]; p.ai.mcp != nil && exposure.IsOpen() {
+	if exposure := resource.exposures[bind.InterfaceAI]; p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
 	if exposure := resource.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {

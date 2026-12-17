@@ -21,17 +21,17 @@ import (
 // In seconds, in a panel that the browser isn't connected to.
 const discussionPolling = 10
 
-// DiscussionKey names the record of a discussion: by Route, the route key
+// discussionKey names the record of a discussion: by Route, the route key
 // that its pages' URLs hold, or by Primary, its primary key as text, which
 // the messages' table keys it by.
-type DiscussionKey struct {
+type discussionKey struct {
 	Route   string
 	Primary string
 }
 
-// RecordDiscussion is what a user may do in the discussion of a record that
+// discussedRecord is what a user may do in the discussion of a record that
 // they may read.
-type RecordDiscussion struct {
+type discussedRecord struct {
 	// Key is the record's primary key, as text.
 	Key string
 	// RouteKey is the record's route key.
@@ -61,7 +61,7 @@ func (r *resource) hasDiscussions() bool {
 	return r.discussions
 }
 
-func (r *resource) discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
+func (r *resource) discussion(ctx context.Context, key discussionKey) (*discussedRecord, error) {
 	column, value := r.routeKey, key.Route
 	if key.Primary != "" {
 		column, value = r.keyColumn, key.Primary
@@ -78,7 +78,7 @@ func (r *resource) discussion(ctx context.Context, key DiscussionKey) (*RecordDi
 }
 
 // A page that has read the record passes what the policy said of it as may.
-func (r *resource) discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*RecordDiscussion, error) {
+func (r *resource) discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*discussedRecord, error) {
 	canView, err := isAllowed(may(schema.RecordAbilityView))
 	if err != nil {
 		return nil, err
@@ -118,7 +118,7 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 		title = routeKey
 	}
 
-	return &RecordDiscussion{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate}, nil
+	return &discussedRecord{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate}, nil
 }
 
 // The prune runs for no user, so no scope narrows the keys.
@@ -167,7 +167,7 @@ func (p *panel) discusses(resource *resource) bool {
 	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
 }
 
-func (p *panel) recordDiscussion(ctx context.Context, resource *resource, key DiscussionKey) (*discussionContext, error) {
+func (p *panel) recordDiscussion(ctx context.Context, resource *resource, key discussionKey) (*discussionContext, error) {
 	if !p.discusses(resource) {
 		return nil, nil
 	}
@@ -179,7 +179,7 @@ func (p *panel) recordDiscussion(ctx context.Context, resource *resource, key Di
 	return p.recordContext(ctx, resource, record)
 }
 
-func (p *panel) recordContext(ctx context.Context, resource *resource, record *RecordDiscussion) (*discussionContext, error) {
+func (p *panel) recordContext(ctx context.Context, resource *resource, record *discussedRecord) (*discussionContext, error) {
 	verb := "edit"
 	if record.CanView {
 		verb = "show"
@@ -255,7 +255,7 @@ func discussionTenant(ctx context.Context) string {
 func (p *panel) storedDiscussion(ctx context.Context, contextType, key string) (*discussionContext, error) {
 	for _, resource := range p.resources {
 		if !resource.isNested() && resource.Labels().Slug == contextType {
-			return p.recordDiscussion(ctx, resource, DiscussionKey{Primary: key})
+			return p.recordDiscussion(ctx, resource, discussionKey{Primary: key})
 		}
 	}
 	for _, page := range p.pages {

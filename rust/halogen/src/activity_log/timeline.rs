@@ -332,13 +332,17 @@ pub(crate) fn entry<U: PanelUser>(
 
 // A client shows by its name, never its token.
 fn origin(origin: Origin) -> Option<ActivityOrigin> {
-    let (kind, client) = match origin {
-        Origin::Mcp { client, .. } => (ActivityOriginKind::Mcp, Some(client)),
-        Origin::Api { client, .. } => (ActivityOriginKind::Api, Some(client)),
-        Origin::Assistant => (ActivityOriginKind::Assistant, None),
+    let (kind, client, conversation) = match origin {
+        Origin::Mcp { client, .. } => (ActivityOriginKind::Mcp, Some(client), None),
+        Origin::Api { client, .. } => (ActivityOriginKind::Api, Some(client), None),
+        Origin::Assistant { conversation } => (ActivityOriginKind::Assistant, None, Some(conversation)),
         Origin::Panel => return None,
     };
-    Some(ActivityOrigin { kind, client })
+    Some(ActivityOrigin {
+        kind,
+        client,
+        conversation,
+    })
 }
 
 pub(crate) fn actor_name<U: PanelUser>(panel: &AnyPanel<U>, entry: &schema::ActivityEntry) -> Option<String> {

@@ -111,7 +111,7 @@ type selectSource struct {
 	related      reflect.Type
 	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
-	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	labels       func(ctx context.Context, base rows.Rows, values []string) ([]schema.SelectOption, error)
 	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	records      *bind.Records
 }
@@ -426,7 +426,7 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 // The panel checks R against the relationship's model and U against its user
 // type when it boots.
 func (s *Select) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *Select {
-	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.NarrowedFor(narrow)}
+	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.ChoicesNarrowedFor(narrow)}
 
 	return s
 }
@@ -694,7 +694,11 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		source.options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
 			return s.searchResults(ctx, query.Search)
 		}
-		source.labels = s.resultLabels
+		if s.resultLabels != nil {
+			source.labels = func(ctx context.Context, _ rows.Rows, values []string) ([]schema.SelectOption, error) {
+				return s.resultLabels(ctx, values)
+			}
+		}
 	} else if s.morph != nil {
 		optionsFrom = &schema.OptionsFrom{Fields: []string{s.morph.Kind.Column}}
 		source.options = func(context.Context, bind.OptionsQuery) ([]schema.SelectOption, error) { return nil, nil }

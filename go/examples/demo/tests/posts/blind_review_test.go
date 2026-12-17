@@ -78,8 +78,8 @@ func blind() *halogen.Panel[models.User] {
 		API(func(p *models.Post) *api.Access {
 			return api.NewReadAccess().BulkAction[stamp]().BulkAction[mailStamp]().WithoutFields(&p.UserID)
 		}).
-		MCP(func(p *models.Post) *mcp.Access {
-			return mcp.NewReadAccess().BulkAction[stamp]().WithoutFields(&p.UserID)
+		AI(func(p *models.Post) *ai.Access {
+			return ai.NewReadAccess().BulkAction[stamp]().WithoutFields(&p.UserID)
 		})
 
 	staff := panels.NewResource[models.User]().WithoutTenantScope().WithoutCreatePage().

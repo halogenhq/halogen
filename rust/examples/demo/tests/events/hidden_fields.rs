@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 
 use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, User, Venue};
 use halogen::action::Actions;
+use halogen::ai::{AiAccess, Tool};
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{Form, Group, Repeater, Section, TextInput};
-use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel, PanelColumn};
@@ -62,8 +62,8 @@ impl halogen::ResourceHooks for LineUpResource {
         ApiAccess::read()
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 
@@ -209,8 +209,8 @@ impl halogen::ResourceHooks for BookingResource {
         ApiAccess::read()
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().without_fields([Meetup::reserved_seats])
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().without_fields([Meetup::reserved_seats])
     }
 }
 
@@ -240,8 +240,8 @@ impl halogen::ResourceHooks for TeaserResource {
         ApiAccess::read().without_fields([Meetup::reserved_seats])
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 
@@ -276,8 +276,8 @@ impl halogen::ResourceHooks for GatheringResource {
         ApiAccess::read().representation::<Gathering>()
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read()
     }
 }
 
@@ -343,8 +343,8 @@ impl halogen::ResourceHooks for OpenHouseResource {
         ApiAccess::read().representation::<Evening>()
     }
 
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read().without_fields([Meetup::stream_key])
+    fn ai() -> AiAccess<Self> {
+        AiAccess::read().without_fields([Meetup::stream_key])
     }
 }
 
@@ -636,7 +636,7 @@ async fn a_program_reads_no_field_that_the_form_hides_from_its_user(app: Applica
             .await;
         over_mcp.assert_ok();
 
-        // The MCP access keeps a field out, so its records are read again, from the model.
+        // The AI access keeps a field out, so its records are read again, from the model.
         for (client, record) in [
             ("a script", &over_http.json()),
             ("an agent", &over_mcp.structured()["attributes"]),

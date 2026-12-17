@@ -313,7 +313,7 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 		return related.failed(r, err)
 	}
 	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
-	if _, ok := errors.AsType[*ConflictError](err); ok {
+	if _, ok := errors.AsType[*conflictError](err); ok {
 		return web.Abort(http.StatusConflict)
 	}
 	if err != nil {
@@ -343,8 +343,8 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 
 func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
 	for _, input := range r.inputs {
-		if input.Field.Column == field && input.OptionLabels != nil {
-			return input.OptionLabels(ctx, keys)
+		if input.Field.Column == field {
+			return optionsOf(ctx, input, keys)
 		}
 	}
 

@@ -136,7 +136,7 @@ func (a *Access) Input[M, I any](fill func(input I, data *form.FormData[M])) *Ac
 		}
 		record := new(M)
 		values := &bind.FormValues{Field: field}
-		fill(input, form.FormDataOf(record, values))
+		fill(input, form.BindFormData(record, values))
 		if values.Err != nil {
 			return nil, values.Err
 		}

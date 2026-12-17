@@ -15,7 +15,7 @@ import (
 var entries = []string{"CodeEntry", "ColorEntry", "IconEntry", "ImageEntry", "KeyValueEntry", "RepeatableEntry", "TextEntry"}
 
 func TestEveryEntryOfTheCorpusReadsAndWritesAsItsBuiltin(t *testing.T) {
-	files := jsonFiles(t, filepath.Join(conformance, "corpus", "v1"))
+	files := jsonFiles(t, filepath.Join(suites, "corpus", "v1"))
 	seen := map[string]bool{}
 	var failures []string
 	for _, file := range slices.Sorted(maps.Keys(files)) {

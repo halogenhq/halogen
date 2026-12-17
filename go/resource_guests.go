@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"reflect"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -32,13 +31,7 @@ func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.Resou
 		return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
 	})
 	page.OptionLabels = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
-		return pg.resource.guestOptionLabels(r, record, func(model reflect.Type) (bool, error) {
-			related, ok := pg.panel.resourceOf(model)
-			if !ok {
-				return false, nil
-			}
-			return isAllowed(related.authorizeViewAny(r))
-		})
+		return pg.optionLabels(r, record)
 	})
 
 	return nil

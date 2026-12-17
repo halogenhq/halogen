@@ -323,7 +323,7 @@ func TestAProgramReadsNoFieldThatTheFormHidesFromItsUser(t *testing.T) {
 						}))
 				}).
 				API(func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(without(m)...) }).
-				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(without(m)...) }))
+				AI(func(m *models.Meetup) *ai.Access { return ai.NewReadAccess().WithoutFields(without(m)...) }))
 			meetup := lineUp(t, client)
 			for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
 				for program, read := range reads(t, client, role, "bookings", meetup.ID) {
@@ -367,7 +367,7 @@ func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 					)
 				}).
 				API(func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(test.without(m)...) }).
-				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(test.without(m)...) }))
+				AI(func(m *models.Meetup) *ai.Access { return ai.NewReadAccess().WithoutFields(test.without(m)...) }))
 			meetup := lineUp(t, client)
 			for _, role := range []models.Role{models.RoleAdmin, models.RoleEditor} {
 				for program, read := range reads(t, client, role, "tickets", meetup.ID) {
@@ -479,7 +479,7 @@ func TestAProgramReadsNoMoreThanAVisibleFuncShows(t *testing.T) {
 					)
 				}).
 				API(test.access).
-				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) }))
+				AI(func(m *models.Meetup) *ai.Access { return ai.NewReadAccess().WithoutFields(&m.ReservedSeats) }))
 			meetup := lineUp(t, client)
 			priced := reads(t, client, models.RoleAdmin, "evenings", meetup.ID)
 			for _, program := range test.clients {
@@ -533,7 +533,7 @@ func TestAVisibleFuncReadsTheRelationshipsOfOneRecordAndOfAList(t *testing.T) {
 				return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
 			})
 		}).
-		MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.Level) })
+		AI(func(m *models.Meetup) *ai.Access { return ai.NewReadAccess().WithoutFields(&m.Level) })
 	client := feed(t, venues(), meetups, admin.AgendaItems(meetups))
 	ctx := client.Context()
 	hanoi, _ := programme(t, ctx, "Rust Hanoi", "Opening talk")
@@ -742,21 +742,21 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 	}
 	for name, access := range map[string]struct {
 		api func(m *models.Meetup) *api.Access
-		mcp func(m *models.Meetup) *mcp.Access
+		ai  func(m *models.Meetup) *ai.Access
 	}{
 		"the whole resource": {
 			func(*models.Meetup) *api.Access { return api.NewReadAccess() },
-			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
+			func(*models.Meetup) *ai.Access { return ai.NewReadAccess() },
 		},
 		"a resource without a field": {
 			func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
-			func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+			func(m *models.Meetup) *ai.Access { return ai.NewReadAccess().WithoutFields(&m.ReservedSeats) },
 		},
 		"a representation": {
 			func(*models.Meetup) *api.Access {
 				return api.NewReadAccess().Representation(func(m *models.Meetup) hosted { return hosted{m.ID, m.Title, m.Venue} })
 			},
-			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
+			func(*models.Meetup) *ai.Access { return ai.NewReadAccess() },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -773,7 +773,7 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 						}
 					}))
 				}).
-				API(access.api).MCP(access.mcp))
+				API(access.api).AI(access.ai))
 			venue := hall(t, client, "The Barn")
 			meetup := lineUp(t, client)
 			if err := model.Update(client.Context(), meetup, db.Values{"venue_id": venue.ID}); err != nil {

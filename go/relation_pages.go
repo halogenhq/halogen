@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -457,7 +458,7 @@ func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := precognitionOf(r); ok {
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return validateOnly(r, func(r *web.Request) error {
 			_, err := writes.store(r)
 			return err
@@ -540,11 +541,11 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if _, ok := precognitionOf(r); ok {
+	if _, ok := validate.PrecognitionOf(r); ok {
 		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
 	}
 	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.update(r, record) })
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
 	}

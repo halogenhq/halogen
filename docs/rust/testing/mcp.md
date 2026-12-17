@@ -39,7 +39,7 @@ Read the advertised schema and hints with `tools().await.definition(Tool::ListRe
 
 ## Confirm a call
 
-Open deletes with `McpAccess::read().delete()` on the orders resource, and call as an admin with the read and delete scopes. The tool's key is the record's route key, the order number, which the list tool returns.
+Open deletes with `AiAccess::read().delete()` on the orders resource, and call as an admin with the read and delete scopes. The tool's key is the record's route key, the order number, which the list tool returns.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/mcp.rs#testing/mcp/2]{meta='title="tests/mcp.rs"'}
 

@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P56]
 ---
 
-Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing which operations each resource [opens to MCP](mcp-server.md).
+Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing what each resource [opens to AI](mcp-server.md#choose-what-each-resource-opens). One `fn ai` rules the assistant and the MCP server.
 
 ## Configure your provider
 
@@ -42,7 +42,7 @@ Each row of `halogen_conversations` holds a ULID, its owner, a title, the messag
 
 The button in the top bar and **Ask the assistant** in the command palette open the chat. Expand a tool call to read its arguments and its result. The assistant takes at most ten steps for a message.
 
-Tools run as the signed-in user, under the resource's MCP access and its policy. Every write asks for approval first, and names its record and its operation. Declining or cancelling leaves the record as it was.
+Tools run as the signed-in user, under the resource's `fn ai` and its policy. Every write asks for approval first, and names its record and its operation. Declining or cancelling leaves the record as it was.
 
 ## Choose what reaches the provider
 
@@ -56,7 +56,7 @@ Configure the `Assistant` that the panel's `assistant` takes. This one allows ea
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/3]{meta='title="src/admin/mod.rs"'}
 
-Past either limit, the stream ends with a message that says so. Each tool call also counts against the MCP server's limits, and records `Assistant` as its origin. Limit expensive queries on their own.
+Past either limit, the stream ends with a message that says so. Each tool call also counts against the MCP server's limits, and its write's origin is `Assistant`, with the conversation's ID. Limit expensive queries on their own.
 
 ## Show application views
 

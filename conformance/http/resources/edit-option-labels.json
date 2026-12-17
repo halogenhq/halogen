@@ -1,0 +1,32 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The edit page names the records that its relationship selects hold, those that the user may list in their resource. The editor reads the section, the author and the reviewer of a contributor's post. The contributor lists no section and no tag, and no colleague but themselves, so their own name alone comes with the page.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 6, "title": "WebAssembly components in practice", "$etc": true },
+                    "optionLabels": {
+                        "category_id": "Tutorials",
+                        "user_id": "Bao Le",
+                        "reviewer_id": "Minh Nguyen (editor@example.com)",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/6/edit", "persona": "contributor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 6, "$etc": true }, "optionLabels": { "user_id": "Bao Le" }, "$etc": true }
+            }
+        }
+    ]
+}

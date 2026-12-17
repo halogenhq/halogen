@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::context::Elicitation;
-use super::tools::{Call, Failure, Tool, ToolError};
 use crate::PanelUser;
+use crate::ai::Tool;
+use crate::ai::tools::{Call, Failure, ToolError};
 use crate::hash::sha256_hex;
 
 const LIFETIME_SECONDS: i64 = 300;
@@ -40,12 +41,12 @@ enum Mode {
     Url,
 }
 
-pub(super) struct Ask {
-    pub(super) message: String,
-    pub(super) deep_link: Option<String>,
+pub(crate) struct Ask {
+    pub(crate) message: String,
+    pub(crate) deep_link: Option<String>,
 }
 
-pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) -> Result<bool, Failure> {
+pub(crate) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) -> Result<bool, Failure> {
     let Some(sealed) = call.round.request_state.as_deref() else {
         return Ok(false);
     };
@@ -81,7 +82,7 @@ pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) ->
     }
 }
 
-pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Failure {
+pub(crate) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Failure {
     if !call.round.takes_input_requests() {
         return refused(
             "This call needs the user's confirmation, which a client asks for from MCP 2026-07-28 on: ask the user to \

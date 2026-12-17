@@ -230,7 +230,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		},
 		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
-			patch, err := form.RunState(ctx, probe, operation, values, func(state *form.State) error {
+			patch, err := form.BindState(ctx, probe, operation, values, func(state *form.State) error {
 				var err error
 				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx))
 				return err

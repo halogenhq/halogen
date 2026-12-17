@@ -25,8 +25,9 @@ Halogen decodes those values using the model column types. It applies validation
 | Check the operation | `before_create` or `before_save` |
 | Write the record | Model setters or your `create_record` or `save_record` replacement |
 | Write related data | Many-to-many synchronization, has-many writes and the record of a [layout over a relation](../layouts/section-and-fieldset.md#groupbelongs_to), which comes before the form's record when that one belongs to it |
+| Run your own follow-up | `after_create` or `after_save`, over the saved record |
 | Dispatch the change | `RecordCreated` or, for a change, `RecordUpdated` |
-| Finish the request | `after_create` or `after_save`, then a redirect and feedback |
+| Finish the request | A redirect and feedback |
 
 An error stops the remaining stages. Whether an earlier database change survives depends on the transaction around the write.
 
