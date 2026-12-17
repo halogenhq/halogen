@@ -1,7 +1,8 @@
-//! A writer and an editor co-edit a post: a save that another save overtook writes nothing, and the
-//! edit page receives the post's current values to merge. `lock_version` counts the saves, and two
-//! saves at once end in one save and one conflict on every engine.
+//! A writer and an editor co-edit a post: a save that another save or a publish overtook writes
+//! nothing, and the edit page receives the post's current values to merge. `lock_version` counts the
+//! saves and the publishes, and two saves at once end in one save and one conflict on every engine.
 
+use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Tag, User};
 use halogen::Status;
@@ -202,6 +203,40 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
         .map(|tag| tag.name)
         .collect();
     assert_eq!(tags, ["React"], "the editor's tags stay");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edit_opened_before_a_publish_saves_nothing_over_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory() { user: &editor, title: "Draft" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
+    let opened = version_on_edit(&app, &editor, &post).await;
+
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as_past_challenge(&editor)
+        .from("/admin/forge/posts")
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.lock_version,
+        1,
+        "a publish counts in the version"
+    );
+
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Overwritten").version(opened))
+        .acting_as_past_challenge(&editor)
+        .from(&edit)
+        .await;
+    let reloaded = Post::find_or_fail(post.id).await?;
+    assert_eq!((reloaded.title.as_str(), reloaded.published), ("Draft", true));
     Ok(())
 }
 

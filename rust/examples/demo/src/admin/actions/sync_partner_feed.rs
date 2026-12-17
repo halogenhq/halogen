@@ -75,9 +75,11 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
                     .await?;
                 match found {
                     Some(mut post) => {
+                        let lock_version = post.lock_version + 1;
                         post.update()
                             .title(article.title.clone())
                             .excerpt(article.excerpt.clone())
+                            .lock_version(lock_version)
                             .await?;
                         updated += 1;
                     }
