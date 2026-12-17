@@ -50,6 +50,18 @@ halogen: the admin panel: its MCP server accepts no credential: keep personal ac
 
 The grant holds `read:orders` and `read:products`. A bare `read` covers every resource, and there is no wildcard.
 
+## Limit a token to some tenants
+
+In a [panel with tenants](../tenancy/index.md), a token works in every tenant of its user, and in those that they join later. The account page lets the user pick some of them instead, and in code `grant.OnlyTenants(&northShop)` does.
+
+| URL | Answer to a token limited to North Shop |
+|---|---|
+| North Shop's MCP server or API | As to any other token of the user |
+| Another tenant's | `404`, as for a tenant that the user doesn't belong to |
+| The MCP server outside the tenants, `/admin/mcp` | `403`, whose message says that the credential is limited |
+
+The grant names a tenant by its model and its key, so a tenant that takes another's slug gets none of its tokens. A user who leaves a tenant takes their tokens' access to it along. The limit is part of the grant that the token's `scopes` column holds.
+
 ## How a grant meets the policies
 
 A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token. A call needs the resource to open the operation to AI clients, the grant to cover it and the user's policy to allow it, and the resource's and the tenant's scopes bound the records that it reaches.
@@ -64,7 +76,7 @@ Place `form.NewAIAccess()` after the inputs of the [profile page](../users-and-a
 
 The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
 
-To create a token, the user enters a name and chooses its scopes, resources and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
+To create a token, the user enters a name and chooses its scopes, resources, tenants and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open, and the tenants that the user belongs to. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
 Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The dialog shows the secret once, beside the MCP server's URL in a panel that serves one, and the user copies it before closing the dialog. The response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
 

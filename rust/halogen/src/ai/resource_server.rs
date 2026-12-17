@@ -10,6 +10,8 @@
 //!   step up to, from [`insufficient_scope`].
 //! - **Audience (RFC 8707):** an OAuth access token works only for the panel's MCP URL, which it was
 //!   issued for, and the panel's session cookie never does: there is no token passthrough.
+//! - **Tenants:** a credential that its user limited to some tenants works under their URLs alone.
+//!   Another tenant is a `404`, as one that the user doesn't belong to.
 //! - **Origin:** a request whose `Origin` is neither the panel's nor one of
 //!   [`Mcp::allowed_origins`] gets `403`, as MCP's transport asks against DNS rebinding.
 //!
@@ -24,6 +26,7 @@ use crate::PanelUser;
 use crate::events::{ACTOR, PANEL};
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
+use crate::tenancy::Identified;
 
 /// Who calls the panel's MCP server: a user of the panel, through a credential whose grant narrows
 /// what the user may do.
@@ -167,6 +170,39 @@ pub(crate) async fn caller<U: PanelUser>(
         }));
     }
     Ok(None)
+}
+
+// Puts a call under the tenant that its URL names, which must be one of its user's and one that its credential works in.
+// Either refusal is the same `404`, so that a credential doesn't tell which tenants exist.
+pub(crate) async fn enter_tenant<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    caller: &AiCaller<U>,
+    request: &mut Request,
+) -> laravel::Result<()> {
+    let mut tenant = None;
+    if let Some(members) = panel.tenancy.members() {
+        panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
+        let has_tenant = request
+            .current_route()
+            .is_some_and(|route| route.param("tenant").is_some());
+        if has_tenant {
+            members
+                .identify(request, &caller.user, panel.tenancy.attribute())
+                .await?;
+            tenant = Identified::current().map(|tenant| tenant.id());
+        }
+    }
+    if caller.grant.works_in(tenant.as_deref()) {
+        return Ok(());
+    }
+    if tenant.is_none() {
+        return Err(laravel::abort_with(
+            403,
+            "The credential is limited to some tenants: call the server under the URL of one of them.",
+        ));
+    }
+    Identified::leave();
+    Err(laravel::abort(404))
 }
 
 pub(crate) fn challenge<U: PanelUser>(panel: &AnyPanel<U>, error: Option<&str>) -> Response {

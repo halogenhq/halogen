@@ -12,8 +12,8 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | blocked: OAuth access tokens for the API (the authorization server issues them for the MCP server's URL alone) and credentials limited to some tenants (P55 T55.8) aren't built |
-| T59.2 | **Opt-in exposure and representation (S-PR-03, S-IX-03, S-IX-04).** See the notes below. | `rust/halogen/src/api/access.rs` (new), `rust/halogen/src/resource.rs`, `rust/halogen-macros/src/resource.rs` | blocked: a resource with no form or table (S-IX-04) isn't built, since `#[halogen::resource]` requires both and the input reaches the model through the form's fields |
+| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | in progress: OAuth access tokens for the API aren't built, since the authorization server issues them for the MCP server's URL alone |
+| T59.2 | **Opt-in exposure and representation (S-PR-03, S-IX-03, S-IX-04).** See the notes below. | `rust/halogen/src/api/access.rs` (new), `rust/halogen/src/resource.rs`, `rust/halogen-macros/src/resource.rs` | blocked: a resource with no form or table (S-IX-04) isn't built, since `#[halogen::resource]` requires both and the input reaches the model through the form's fields. What the macro requires moves with P76, so this waits for it |
 | T59.3 | **Reads (S-PR-17, S-PR-33, S-RD-07, S-RD-09, S-RD-14, S-RD-15).** See the notes below. | `rust/halogen/src/api/handlers/{index,show}.rs` (new) | done |
 | T59.4 | **Writes and actions (S-IX-05, S-PR-37, S-AC-18, S-AC-23).** See the notes below. | `rust/halogen/src/api/handlers/{store,update,destroy,action_runs,relationships,runs}.rs` (new), `rust/halogen/src/api/problem.rs` (new) | done |
 | T59.5 | **The OpenAPI 3.1 document (S-SC-07, S-IX-02).** See the notes below. | `rust/halogen/src/api/openapi.rs` (new), `rust/halogen/src/console/openapi.rs` (new), `rust/halogen/Cargo.toml` | done |
@@ -24,7 +24,7 @@
 **T59.1 notes**
 - **Opt in per panel.** `Panel::api(Api::new())` serves `{panel}/api/..` under the panel's own middleware stack (AGENTS.md: never `web()`), without the session, CSRF or Inertia, and authenticates a bearer credential through P54's resource server: a personal access token or an OAuth access token, with P54 T54.1's scopes narrowing what the user may do. A request without one is a `401` with `WWW-Authenticate`, never a redirect to the login page.
 - **API-only and agent-only panels.** `Panel::without_ui()` boots a panel with no pages, login, assets, root view or Inertia middleware: only its API, its MCP server (P55) or both. Boot fails for a panel without a UI that serves neither, and for a page, a widget or a navigation item registered on one.
-- **Tenancy.** In a tenant panel (P16) the API is served under the tenant, `{panel}/{tenant}/api/..`, with the panel's membership check, and a credential limited to some tenants (P55 T55.8) is refused under another.
+- **Tenancy.** In a tenant panel (P16) the API is served under the tenant, `{panel}/{tenant}/api/..`, with the panel's membership check, and a credential limited to some tenants (P55 T55.8) is refused under another with the same `404`. The limit is in the credential's `Grant`, so a process or a store that knows no limit fails on the row rather than take it for a whole one.
 - **Limits.** `Api::rate_limit(..)` per user, across their tokens (D49, 2026-12-17), through the framework's limiter, with a smaller write limit, as P55 T55.6; denials dispatch T46.4's `AuthorizationDenied` with the origin `Api`, and P53's log reads "via the API".
 
 **T59.2 notes**
