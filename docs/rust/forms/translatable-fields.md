@@ -1,18 +1,19 @@
 ---
 title: Translate a field's values
-description: Keep a text field's value in each content locale of the panel, validate every locale on save and keep the locales the panel doesn't list.
+description: Keep a text field's value in each content locale, show it in lists and on the View page, and list what has no translation.
 type: how-to
 related:
   - forms/text-input
   - forms/validation
-  - forms/expressions
+  - tables/text-column
+  - infolists/text-entry
   - panels/languages
 prerequisites:
   - forms/form-state
 filament: Translatable
 ---
 
-Keep a product's summary in English and Vietnamese in one JSON column. A translatable field holds a value for each of the panel's content locales, and a **Content language** switcher above the form shows one locale at a time. The content locale is apart from the panel's language: an editor may write Vietnamese in an English panel.
+Keep a product's summary in English and Vietnamese in one JSON column. A translatable field holds a value for each of the panel's content locales, and a **Content language** switcher shows one locale at a time: above the form, above the list and above the View page's entries. The content locale is apart from the panel's language: an editor may write Vietnamese in an English panel.
 
 ## Store the values in a JSON column
 
@@ -26,7 +27,7 @@ A translatable field writes a JSON object from locale to value, such as `{"en": 
 
 ::include[../../../rust/examples/shop/src/admin/mod.rs#forms/translatable-fields/panel]{meta='title="src/admin/mod.rs"'}
 
-The first locale matters twice. An expression reads its value, and `required` asks for it. A form starts in the locale that its address names with `?locale=vi`, then in the reader's own locale when the panel lists it, then in its language's, as `vi` for `vi-VN`, and else in the first.
+The first locale matters twice. An expression reads its value, and `required` asks for it. A page starts in the locale that its address names with `?locale=vi`, then in the reader's own locale when the panel lists it, then in its language's, as `vi` for `vi-VN`, and else in the first.
 
 ## Mark a field translatable
 
@@ -63,9 +64,44 @@ An expression over a translatable field reads the panel's first locale's value, 
 
 ::include[../../../rust/examples/shop/docs/forms/src/translatable_fields.rs#forms/translatable-fields/expression]{meta='title="src/admin/resources/products.rs"'}
 
+## Show a translatable column in a list
+
+`TextColumn::translatable` shows the column's value in the list's content locale. It takes a `Json<Value>` or `Option<Json<Value>>` column, and the compiler refuses any other.
+
+::include[../../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/column]{meta='title="src/admin/resources/products.rs"'}
+
+The table's schema carries `locales`, and the list shows the **Content language** switcher above its toolbar. A switch reloads the rows from the server, which keeps the locale in the list's query as `?locale=vi`. The browser remembers it for each user with the rest of the list's query, and a [saved view](../tables/saved-views.md) keeps it.
+
+Each row carries the locale's text, which the panel's translation driver reads with its fallback. When the shown locale has no value and the driver fell back to another, the row says so under `$locales`, as `{"summary": "en"}`, and the cell shows that locale beside the value. A product without any value shows the column's placeholder.
+
+| Option | What it reads in the shown locale |
+|---|---|
+| `sortable()` | The locale's text, in the database's alphabetical order. The products without one come last in both directions, unless `sort_nulls` says otherwise. |
+| `searchable()` | The shown locale's text and the driver's fallback locale's, ignoring case and accents unless `without_search_folding()`. A `%` or an `_` of the search matches only itself. |
+
+The database reads the locale's text through its own JSON function, as each engine's manual words it: `summary ->> 'vi'` on PostgreSQL, `json_extract(summary, '$."vi"')` on SQLite, and `json_unquote(json_extract(..))` on MySQL and MariaDB. MySQL and MariaDB return that text in `utf8mb4_bin`, so the sort names `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci` for alphabetical order. No index covers a locale's text, and a full-text search matches a translatable column as `Contains` does, beside its index.
+
+A table that another page embeds, as a relation manager's, shows the page's content locale.
+
+## Find the records without a translation
+
+`UntranslatedFilter` offers the panel's content locales, and keeps the records whose column has no value in the one picked: the locale is missing from the map, holds `null`, or holds blank text. It is named after its column, as `filter[summary]=vi`, and labelled after it unless `label` says otherwise.
+
+::include[../../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/filter]{meta='title="src/admin/resources/products.rs"'}
+
+A value that isn't one of the panel's content locales keeps every record.
+
+## Show a translatable entry on the View page
+
+`TextEntry::translatable` shows the record's value in the page's content locale, with the same fallback and mark as a column.
+
+::include[../../../rust/examples/shop/src/admin/resources/products.rs#forms/translatable-fields/entry]{meta='title="src/admin/resources/products.rs"'}
+
+The infolist's schema carries `locales`, and the View page shows the switcher above the entries. The server reads the entries in the page's `?locale=`, so a switch visits the page in the other locale. The entries of a lazy section and of a row's expansion follow the request's locale too.
+
 ## Write a driver
 
-Halogen names no translations package. A `TranslationDriver` reads and writes the column: whether a model's column is translatable, a value in a locale with or without the fallback, and a value set or removed in a locale. Each method takes its locale, since laravel-rust keeps none of its own. `Panel::translation_driver` takes it. A translations plugin, such as P66's Translatable over `spatie-laravel-translatable`, gives one over its package.
+Halogen names no translations package. A `TranslationDriver` reads and writes the column: whether a model's column is translatable, a value in a locale with or without the fallback, a value set or removed in a locale, and the locale that a read falls back to, which a list's search looks in. Each method takes its locale, since laravel-rust keeps none of its own. `Panel::translation_driver` takes it. A translations plugin, such as P66's Translatable over `spatie-laravel-translatable`, gives one over its package.
 
 The shop writes its own, which reads and writes the JSON map as it is and falls back to English:
 
@@ -73,13 +109,14 @@ The shop writes its own, which reads and writes the JSON map as it is and falls 
 
 ## Checked at boot
 
-The panel fails to boot, and names the resource and the field, when:
+The panel fails to boot, and names the resource and the field, column or entry, when:
 
 - a field is `translatable()` and its column isn't a JSON column;
 - a text field writes a JSON column without `translatable()`;
+- a column searches a JSON column without `translatable()`;
 - a translatable field is `unique()`, which can't compare a value across its locales;
-- a form has a translatable field and the panel names no content locale, or has no translation driver;
-- the driver doesn't translate the field's column;
+- a translatable field, column or entry is declared and the panel names no content locale, or has no translation driver;
+- the driver doesn't translate the column;
 - `required_locales` names a locale that the panel doesn't list;
 - a content locale isn't a BCP 47 tag, is named twice or has no label.
 
@@ -93,6 +130,6 @@ A test sends the whole map, and reads the column back. `FakeTranslations` in `ha
 
 - How-to: [Validate input](validation.md)
 - Explanation: [Form state](form-state.md)
-- Reference: [TextInput](text-input.md)
+- Reference: [TextColumn](../tables/text-column.md)
 - How-to: [Translate a panel](../panels/languages.md)
 - Testing: [Test forms](../testing/forms.md)
