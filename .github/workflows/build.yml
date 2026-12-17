@@ -3,9 +3,9 @@ name: build
 # The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
 # they embed (`npm run copies`): the renderer's bundle, the catalog, the icons' drawings, the generators' stubs, The
 # Forge's catalogs and its theme and asset module, and the docs that `halogen:mcp` answers from. Pull requests leave
-# them out. After a push to main that changes what they or The Forge's binary are built from, this workflow builds them
-# from main's latest commit and commits them as Halogen Bot, with `[skip ci]`; deploy.yml then deploys The Forge. A push
-# that races a merge fails, and the merge's own run builds next.
+# them out. After a push to main that changes what they are built from, this workflow builds them
+# from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A push that races a merge fails, and the
+# merge's own run builds next.
 
 on:
   push:
@@ -18,13 +18,6 @@ on:
       - package.json
       - package-lock.json
       - .node-version
-      - rust/Cargo.toml
-      - rust/Cargo.lock
-      - rust/rust-toolchain.toml
-      - rust/halogen/**
-      - rust/halogen-macros/**
-      - rust/halogen-react/**
-      - rust/halogen-schema/**
       - rust/examples/demo/**
       - rust/examples/shop/**
       - go/examples/shop/**
