@@ -14,7 +14,8 @@ func (p *panel) assistantRoutes(route *routing.Router) {
 		return
 	}
 	missing := func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) }
-	route.Prefix("/assistant/conversations").Name("assistant.conversations.").Group(func(route *routing.Router) {
+	// A running answer streams for long, so its requests only read the session, and hold no lock on it.
+	reading(route).Prefix("/assistant/conversations").Name("assistant.conversations.").Group(func(route *routing.Router) {
 		route.Get("/", p.indexConversations).Name("index")
 		route.Post("/", p.storeConversation).Name("store")
 		route.Get("/{conversation}", p.showConversation).Name("show")
