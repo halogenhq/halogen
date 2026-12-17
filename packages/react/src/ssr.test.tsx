@@ -166,6 +166,8 @@ const pages: [string, Page][] = [
 
 let directory: string;
 let rendered: (InertiaAppSSRResponse | null)[];
+// What the server logged as it rendered them.
+let logged: string[];
 let root: Root | undefined;
 
 beforeAll(async () => {
@@ -187,6 +189,7 @@ beforeAll(async () => {
         stdio: 'inherit',
     });
     rendered = JSON.parse(readFileSync(join(directory, 'rendered.json'), 'utf8'));
+    logged = JSON.parse(readFileSync(join(directory, 'logged.json'), 'utf8'));
     // Every chunk has run, so that what a page loads arrives within `waitFor`'s second.
     const chunks = import.meta.glob(['./components/**/*.tsx', '!**/*.test.tsx']);
     await Promise.all(Object.values(chunks).map((load) => load()));
@@ -256,6 +259,12 @@ describe("the server's render of a page", () => {
 
     it('is left to the browser for another build, a guest page and a page that fails', () => {
         expect(rendered.slice(pages.length)).toEqual([null, null, null]);
+        expect(logged).toEqual([
+            'halogen: the panel has changed since `halogen:ssr` ran, so the browser draws its pages.',
+            expect.stringMatching(
+                /^halogen: Halogen\/Resources\/Index failed to render on the server \(TypeError\)\. /,
+            ),
+        ]);
     });
 
     it('names the lazy parts that it drew, whose code the browser loads before it takes the page over', async () => {
