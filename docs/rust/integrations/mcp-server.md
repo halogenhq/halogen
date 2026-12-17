@@ -21,10 +21,10 @@ Clients need credentials, so set up [personal access tokens](access.md) first. T
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
-The server answers Streamable HTTP at `POST /admin/mcp`. Each request carries a bearer credential, and a browser's session authenticates none. [OAuth](oauth.md) takes a store of its own and `Mcp::new().oauth()`. Without any source of credentials, the panel fails its boot check:
+The server answers Streamable HTTP at `POST /admin/mcp`. Each request carries a bearer credential, and a browser's session authenticates none. With [OAuth](oauth.md), `Panel::oauth` and a store of its own, clients ask the user for access instead. Without any source of credentials, the panel fails its boot check:
 
 ```text
-its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or turn OAuth on with `Mcp::new().oauth()`
+its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let clients ask for access with `.oauth::<S>()`
 ```
 
 ## Choose what each resource opens
@@ -62,7 +62,7 @@ The boot check refuses an access that opens an action, a bulk action or a delete
 - The value of `record_title_attribute` stands in for the title that `record_title` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
 - A run's outcomes carry no title, queued or not.
 
-In a panel with tenants, a member connects to `/admin/{tenant}/mcp`. A nested resource takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a panel with tenants, a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. A nested resource takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 

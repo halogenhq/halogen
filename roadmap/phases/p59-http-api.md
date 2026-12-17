@@ -12,7 +12,7 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | in progress: OAuth access tokens for the API aren't built, since the authorization server issues them for the MCP server's URL alone |
+| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | done |
 | T59.2 | **Opt-in exposure and representation (S-PR-03, S-IX-03, S-IX-04).** See the notes below. | `rust/halogen/src/api/access.rs` (new), `rust/halogen/src/resource.rs`, `rust/halogen-macros/src/resource.rs` | blocked: a resource with no form or table (S-IX-04) isn't built, since `#[halogen::resource]` requires both and the input reaches the model through the form's fields. What the macro requires moves with P76, so this waits for it |
 | T59.3 | **Reads (S-PR-17, S-PR-33, S-RD-07, S-RD-09, S-RD-14, S-RD-15).** See the notes below. | `rust/halogen/src/api/handlers/{index,show}.rs` (new) | done |
 | T59.4 | **Writes and actions (S-IX-05, S-PR-37, S-AC-18, S-AC-23).** See the notes below. | `rust/halogen/src/api/handlers/{store,update,destroy,action_runs,relationships,runs}.rs` (new), `rust/halogen/src/api/problem.rs` (new) | done |

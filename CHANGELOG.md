@@ -60,9 +60,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `createListSession` of `@halogenhq/core/table` runs a list's query for a renderer: its visits, the summary that a visit announces, and the query that the browser remembers.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
+- The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
+- `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
 
 ### Changed
 
+- **Breaking:** Rust: `Panel::oauth` turns the OAuth server on alone, for the MCP server and the HTTP API, and `Panel::dynamic_client_registration` lets clients register. `Mcp::oauth` and `Mcp::dynamic_client_registration` are gone.
+- **Breaking:** a consent belongs to one server, the MCP server or the HTTP API: `halogen_oauth_consents` takes a `resource` column, and its unique key covers it. Rust's `OauthConsent` takes `resource`, and `OauthStore::consent` takes the server's URL. The 0.5 upgrade guides give the migration.
+- **Breaking:** `AiClientItem` in the contract lists what a connected client may do at each server in `servers`, in place of its `grant` and `issuer`.
 - **Breaking:** a resource declares what AI clients reach in `fn ai` with `halogen::ai::AiAccess` in Rust, in place of `fn mcp` with `halogen::mcp::McpAccess`, and in `Resource.AI` with `ai.Access` in Go, in place of `Resource.MCP` with `mcp.Access`. The trait `ai::AiAccess` and `ai::can` are gone, and the development server says `aiAccess` in place of `mcpAccess`.
 - **Breaking:** `halogen::mcp::Tool` is `halogen::ai::Tool`, and the module `halogen::mcp` is gone.
 - **Breaking:** the catalog's `mcp.confirmation.run`, `.record` and `.records` are `ai.proposals.run`, `.record` and `.records`.

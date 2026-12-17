@@ -1,6 +1,6 @@
 ---
 title: Serve an HTTP API
-description: Open chosen resource operations to scripts as JSON over HTTP, with personal access tokens, ETag preconditions, problem details and an OpenAPI document.
+description: Open chosen resource operations to scripts as JSON over HTTP, with personal access or OAuth tokens, ETag preconditions, problem details and an OpenAPI document.
 type: how-to
 related:
   - shared/http-api
@@ -13,7 +13,7 @@ prerequisites:
 roadmap: [P59]
 ---
 
-Shop's warehouse runs a script that lists pending orders, ships a selection and corrects delivery notes. It sends a staff member's [personal access token](access.md), and an operation runs when the resource opens it and the user's policy allows it. [HTTP API requests and responses](../../shared/http-api.md) holds the wire format.
+Shop's warehouse runs a script that lists pending orders, ships a selection and corrects delivery notes. It sends a staff member's [personal access token](access.md), or a token that a staff member let it have through [OAuth](oauth.md), and an operation runs when the resource opens it and the user's policy allows it. [HTTP API requests and responses](../../shared/http-api.md) holds the wire format.
 
 ## Enable the API
 
@@ -23,13 +23,13 @@ Give the panel a token store and pass `Api::new()` to `Panel::api`. This panel k
 
 Its orders answer at `/admin/api/orders`, and one order at `/admin/api/orders/{key}`. In a panel with tenants the API is at `{panel}/{tenant}/api`. An unknown path below it answers a 404 problem.
 
-API routes run outside the panel's session, CSRF and Inertia middleware. Each address may send 600 calls a minute, with bodies of up to 4 MB. The API takes personal access tokens alone, since the panel issues OAuth tokens for its [MCP server](mcp-server.md). Staff create theirs on [the account page](access.md#let-users-create-tokens). A panel without the token store fails its boot check:
+API routes run outside the panel's session, CSRF and Inertia middleware. Each address may send 600 calls a minute, with bodies of up to 4 MB. The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's [OAuth server](oauth.md), it also takes the tokens issued for its own URL, and none of those for the [MCP server](mcp-server.md). A panel with neither fails its boot check:
 
 ```text
-its API takes personal access tokens, which the panel keeps none of: add `.access_tokens::<S>()`, with the model that `halogen:install --ai` writes
+its API accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let clients ask for access with `.oauth::<S>()`
 ```
 
-A call without a working token gets a 401. Its `WWW-Authenticate` challenge names the API's metadata, at `/.well-known/oauth-protected-resource/admin/api`.
+A call without a working token gets a 401. Its `WWW-Authenticate` challenge names the API's metadata, at `/.well-known/oauth-protected-resource/admin/api`, which names the panel's authorization server when it has one.
 
 ## Open a resource's operations
 
