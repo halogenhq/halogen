@@ -168,6 +168,38 @@ async fn a_run_without_end_stops_at_its_steps(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn an_answer_makes_twenty_calls_and_refuses_the_rest(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let step = || {
+        Reply::calls(
+            (0..8)
+                .map(|_| ("list-records", json!({ "resource": "posts" })))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let _provider = app
+        .fake_assistant()
+        .script([step(), step(), step(), Reply::text("That's all I may read.")]);
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Read every post, again and again")
+        .await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(Tool::ListRecords, "20 calls at most");
+    let ran = answer
+        .chunks()
+        .iter()
+        .filter(|chunk| matches!(chunk, halogen::schema::MessageChunk::ToolOutputAvailable(_)))
+        .count();
+    assert_eq!(ran, 20);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_step_makes_eight_calls_and_refuses_the_ninth(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
