@@ -80,7 +80,7 @@ To find a customer's company by email domain or look up one address, use these o
 
 ### Choice constraints [#selectconstraint]
 
-Pass the allowed `schema.SelectOption` values to [NewSelectConstraint](https://pkg.go.dev/halogenhq.dev/halogen/table#NewSelectConstraint) through `Options`. The value must belong to the offered choices and decode as the field's type. Use `Nullable` for **is filled** on a nullable choice.
+Pass the allowed `schema.SelectOption` values to [NewSelectConstraint](https://pkg.go.dev/halogenhq.dev/halogen/table#NewSelectConstraint) through `Options`, or an enum's constants through `EnumOptions`, which labels each by its `Label` method, in the request's locale when a catalog gives it. The value must belong to the offered choices and decode as the field's type. Use `Nullable` for **is filled** on a nullable choice.
 
 ### Relationship constraints [#relationshipconstraint]
 

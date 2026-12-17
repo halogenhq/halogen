@@ -544,6 +544,38 @@ func TestAnEnumsLabelsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 }
 
+func TestASelectConstraintsEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewQueryBuilder().Constraints(table.NewSelectConstraint(&s.Status).EnumOptions(stageDraft, stageReview)),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := func(locale string) []string {
+		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var constraints []schema.QueryConstraint
+		if err := json.Unmarshal(adjusted.Filters[0].Props["constraints"], &constraints); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, option := range constraints[0].Options {
+			words = append(words, option.Value+": "+option.Label)
+		}
+		return words
+	}
+	if got := options("vi"); !slices.Equal(got, []string{"draft: Bản nháp", "review: Đang duyệt"}) {
+		t.Errorf("the options in vi are %q", got)
+	}
+	if got := options("en"); !slices.Equal(got, []string{"draft: Draft", "review: In review"}) {
+		t.Errorf("the options in en are %q", got)
+	}
+}
+
 func TestTheWordsInsideAColumnAndAFilterReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("newsroom", "cover", "total", "headline", "writer", "hint").
 		Messages("en", []byte(`{"cover": "Cover", "total": "In total", "headline": "Headline", "writer": "Writer", "hint": "Who wrote it."}`)).

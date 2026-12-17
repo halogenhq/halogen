@@ -16,6 +16,7 @@ import (
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
@@ -46,11 +47,12 @@ const inverse = ".inverse"
 type QueryBuilder struct {
 	filter
 
-	constraints      []Constraint
-	constraintLabels map[string]func(ctx context.Context) string
-	maxRules         int
-	maxDepth         int
-	problems         []error
+	constraints       []Constraint
+	constraintLabels  map[string]func(ctx context.Context) string
+	constraintOptions map[string]map[string]func(ctx context.Context) string
+	maxRules          int
+	maxDepth          int
+	problems          []error
 }
 
 // NewQueryBuilder returns a query builder without constraints, which reads
@@ -116,6 +118,7 @@ func (b *QueryBuilder) MaxDepth(depth int) *QueryBuilder {
 func (b *QueryBuilder) adjustment() bind.TableAdjustment {
 	adjustment := b.filter.adjustment()
 	adjustment.Constraints = b.constraintLabels
+	adjustment.ConstraintOptions = b.constraintOptions
 
 	return adjustment
 }
@@ -125,6 +128,7 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	props := schema.QueryBuilderProps{Constraints: []schema.QueryConstraint{}, MaxRules: b.maxRules, MaxDepth: b.maxDepth}
 	var bound []boundConstraint
 	labels := map[string]func(ctx context.Context) string{}
+	options := map[string]map[string]func(ctx context.Context) string{}
 	for _, declared := range b.constraints {
 		shown, constraint, err := declared.bindConstraint(probe)
 		if err != nil {
@@ -140,12 +144,15 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		if label := bind.MessageOf(declared.requestLabel()); label != nil {
 			labels[constraint.name] = label
 		}
+		if keys := declared.requestOptions().Messages(); keys != nil {
+			options[constraint.name] = keys
+		}
 	}
 	shown := schema.QueryBuilder{FilterBase: b.base(b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label())), QueryBuilderProps: props}
 	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryBuilder: &shown})
 	problems = append(problems, err)
 	rules := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
-	b.constraintLabels = labels
+	b.constraintLabels, b.constraintOptions = labels, options
 
 	return filter, rules.filter(b.name, props.Constraints), errors.Join(problems...)
 }
@@ -298,6 +305,7 @@ func invert(constraint bind.Constraint) bind.Constraint {
 type Constraint interface {
 	bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error)
 	requestLabel() *i18n.Label
+	requestOptions() messages.Labels
 }
 
 type boundConstraint struct {
@@ -318,6 +326,8 @@ type constraintBase struct {
 }
 
 func (c *constraintBase) requestLabel() *i18n.Label { return c.labelKey }
+
+func (c *constraintBase) requestOptions() messages.Labels { return nil }
 
 func (c *constraintBase) resolve(probe *bind.Probe, kind schema.QueryConstraintKind, defaults []schema.QueryOperator, accepts func(t reflect.Type) bool) (bind.Field, schema.QueryConstraint, []schema.QueryOperator, error) {
 	field, err := probe.Resolve(c.ptr)
@@ -571,11 +581,13 @@ func (c *BooleanConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConst
 }
 
 // SelectConstraint keeps the records whose column holds one of the rule's
-// choices, which Options offers, and once Nullable, those that hold any.
+// choices, which Options or EnumOptions offers, and once Nullable, those that
+// hold any.
 type SelectConstraint struct {
 	constraintBase
 
-	options []schema.SelectOption
+	options    []schema.SelectOption
+	optionKeys messages.Labels
 }
 
 // NewSelectConstraint returns a constraint on the column of field, a
@@ -595,9 +607,21 @@ func (c *SelectConstraint) Label[T i18n.Words](label T) *SelectConstraint {
 // constrain the list.
 func (c *SelectConstraint) Options(options ...schema.SelectOption) *SelectConstraint {
 	c.options = options
+	c.optionKeys = nil
 
 	return c
 }
+
+// EnumOptions sets the choices to values, such as constants of an enum type,
+// labelled by their Label method: words, or a catalog's label, which reads
+// in the request's locale, as a select filter's EnumOptions does.
+func (c *SelectConstraint) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectConstraint {
+	c.options, c.optionKeys = enumOptions[E, T](values)
+
+	return c
+}
+
+func (c *SelectConstraint) requestOptions() messages.Labels { return c.optionKeys }
 
 // Nullable offers is filled, for a column that may hold NULL.
 func (c *SelectConstraint) Nullable() *SelectConstraint {
@@ -645,6 +669,8 @@ type RelationshipConstraint struct {
 }
 
 func (c *RelationshipConstraint) requestLabel() *i18n.Label { return c.labelKey }
+
+func (c *RelationshipConstraint) requestOptions() messages.Labels { return nil }
 
 // NewRelationshipConstraint returns a constraint on relation, a pointer to
 // a relationship's field of the probe, such as &p.Comments.

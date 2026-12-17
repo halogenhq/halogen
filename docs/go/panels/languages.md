@@ -89,6 +89,8 @@ Every setter whose argument the panel shows takes `i18n.Words`: a `string` or an
 - the texts of a modal, of an empty list and of a select's search
 - validation messages and the names they give a field
 - page and cluster titles, navigation labels and navigation groups
+- the labels of a column's, an entry's and a group's values, with `table.ValueLabel`, and the options that `EnumOptions` gives a choice field, a filter or a constraint, from an enum's `Label` method that returns an `i18n.Label`
+- the headings of a select's option groups, from `form.NewOptionGroup`
 
 Helper text, hints and text slots also take Markdown, as `form.Markdown`. A constructor that names its component by its words, such as `form.NewSection("Shipping")` or `form.NewTab("Details")`, takes a `string` alone.
 

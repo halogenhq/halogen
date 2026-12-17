@@ -412,16 +412,22 @@ func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 //
 //	table.NewSelectFilter(&p.Stage).EnumOptions(models.StageDraft, models.StagePublished)
 func (f *SelectFilter) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectFilter {
-	options := make([]schema.SelectOption, len(values))
-	var keys messages.Labels
-	for i, value := range values {
-		text := fmt.Sprint(value)
-		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
-	}
+	options, keys := enumOptions[E, T](values)
 	f.Options(options...)
 	f.optionKeys = keys
 
 	return f
+}
+
+func enumOptions[E form.Labeled[T], T i18n.Words](values []E) ([]schema.SelectOption, messages.Labels) {
+	var keys messages.Labels
+	options := make([]schema.SelectOption, len(values))
+	for i, value := range values {
+		text := fmt.Sprint(value)
+		options[i] = form.Option(text, keys.Add(text, i18n.LabelOf(value.Label())))
+	}
+
+	return options, keys
 }
 
 // Options sets the options, in the order the filter shows them.
