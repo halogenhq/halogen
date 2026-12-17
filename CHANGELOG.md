@@ -1165,7 +1165,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0
