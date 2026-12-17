@@ -3,11 +3,8 @@
 //! it keeps a renamed post's old link, lists in the banner of a post's edit page that post's own old
 //! links, forgets a deleted post's, lets the users who keep the links manage them, lists the
 //! redirects that lead nowhere, reads its section from the environment and refuses a post path that
-//! ends nowhere.
-//!
-//! They sit in the library rather than in `tests/`: they implement the plugin's `RedirectsUser` for
-//! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
-//! They run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names.
+//! ends nowhere. They run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that
+//! `DATABASE_URL` names.
 
 use std::collections::HashMap;
 
@@ -15,42 +12,90 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_plugin_conforms_in, plugin_app};
+use halogen::testing::{assert_plugin_conforms_in, plugin_app};
 use halogen::{Admin, AnyPanel, Panel, Plugin, any_user};
 use halogen_react::React;
+use halogen_redirects::{
+    PostLinks, Redirect, RedirectResource, RedirectStatus, Redirects, RedirectsConfig, RedirectsUser,
+};
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::foundation::ApplicationBuilder;
+use laravel::hash::PasswordHash;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::{PostLinks, Redirect, RedirectResource, RedirectStatus, Redirects, RedirectsConfig, RedirectsUser};
+laravel::db::migrations!(fn fixture_migrations = "tests/migrations");
 
-laravel::db::migrations!(fn fixture_migrations = "src/tests/migrations");
-
-/// The editor, who keeps the links.
-fn editor() -> FixtureUser {
-    FixtureUser::new(1, "Edith")
+/// A user of the tests' website, in the part that `role` plays.
+#[derive(Clone, Debug, Serialize)]
+struct Staff {
+    id: i64,
+    name: &'static str,
+    #[serde(skip)]
+    role: Role,
 }
 
-/// The viewer, who reads them.
-fn viewer() -> FixtureUser {
-    FixtureUser::new(2, "Victor")
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    /// Keeps the links.
+    Editor,
+    /// Reads them.
+    Viewer,
+    /// Has no need of them.
+    Writer,
 }
 
-/// The writer, who has no need of them.
-fn writer() -> FixtureUser {
-    FixtureUser::new(3, "Wren")
+impl Authenticatable for Staff {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
 }
 
-impl RedirectsUser for FixtureUser {
+impl RedirectsUser for Staff {
     fn can_keep_links(&self) -> bool {
-        self.id == 1
+        self.role == Role::Editor
     }
 
     fn can_read_links(&self) -> bool {
-        self.id <= 2
+        self.role != Role::Writer
+    }
+}
+
+fn editor() -> Staff {
+    Staff {
+        id: 1,
+        name: "Edith",
+        role: Role::Editor,
+    }
+}
+
+fn viewer() -> Staff {
+    Staff {
+        id: 2,
+        name: "Victor",
+        role: Role::Viewer,
+    }
+}
+
+fn writer() -> Staff {
+    Staff {
+        id: 3,
+        name: "Wren",
+        role: Role::Writer,
     }
 }
 
@@ -87,7 +132,7 @@ impl PostPolicy {
 
 /// The host's resource of its posts, whose renames the plugin follows. It is generic over the user,
 /// as the plugin's own resources are: a resource of one user type needs a user model, which
-/// `FixtureUser` isn't.
+/// `Staff` isn't.
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl<U: RedirectsUser> halogen::ResourceHooks for PostResource<U> {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -117,11 +162,11 @@ impl<U: RedirectsUser> PostLinks for PostResource<U> {
 }
 
 /// The posts' resource of the tests' panel.
-type Posts = PostResource<FixtureUser>;
+type Posts = PostResource<Staff>;
 
 /// The panel of the tests' application: the host's posts, and the plugin.
-fn panel() -> Panel<FixtureUser> {
-    Panel::new(any_user::<FixtureUser>)
+fn panel() -> Panel<Staff> {
+    Panel::new(any_user::<Staff>)
         .renderer::<React>()
         .resource::<Posts>()
         .plugin::<Redirects<Posts>>()
@@ -145,8 +190,8 @@ fn with_post_path() -> Application {
 
 #[test]
 fn the_plugin_conforms_beside_the_hosts_posts() {
-    assert_plugin_conforms_in::<Redirects<Posts>, React, FixtureUser, Admin>(
-        Panel::new(any_user::<FixtureUser>)
+    assert_plugin_conforms_in::<Redirects<Posts>, React, Staff, Admin>(
+        Panel::new(any_user::<Staff>)
             .resource::<Posts>()
             .plugin::<Redirects<Posts>>(),
     );
@@ -160,7 +205,7 @@ async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<
     })
     .await?;
 
-    app.halogen::<FixtureUser>()
+    app.halogen::<Staff>()
         .update::<Posts>(post.id, FormData::new().set(Post::title, "Rust in 2027"))
         .acting_as(&writer())
         .await;
@@ -191,14 +236,14 @@ async fn the_banner_of_a_posts_edit_page_lists_its_own_old_links(app: Applicatio
     })
     .await?;
     for (post, title) in [(&renamed, "Rust in 2027"), (&other, "Go in 2027")] {
-        app.halogen::<FixtureUser>()
+        app.halogen::<Staff>()
             .update::<Posts>(post.id, FormData::new().set(Post::title, title))
             .acting_as(&writer())
             .await;
     }
 
     let edit = app
-        .halogen::<FixtureUser>()
+        .halogen::<Staff>()
         .edit::<Posts>(renamed.id)
         .acting_as(&writer())
         .await
@@ -225,7 +270,7 @@ async fn a_deleted_posts_old_links_are_forgotten_and_an_editors_stay(app: Applic
         slug: "first-take"
     })
     .await?;
-    app.halogen::<FixtureUser>()
+    app.halogen::<Staff>()
         .update::<Posts>(post.id, FormData::new().set(Post::title, "Second take"))
         .acting_as(&writer())
         .await;
@@ -237,7 +282,7 @@ async fn a_deleted_posts_old_links_are_forgotten_and_an_editors_stay(app: Applic
     })
     .await?;
 
-    app.halogen::<FixtureUser>()
+    app.halogen::<Staff>()
         .call_action::<Posts, DeleteAction>(post.id, ())
         .acting_as(&writer())
         .await;
@@ -254,22 +299,22 @@ async fn the_users_who_keep_the_links_manage_them_and_readers_read_them(app: App
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
 
     for user in [editor(), viewer()] {
-        app.halogen::<FixtureUser>()
-            .index::<RedirectResource<FixtureUser>>()
+        app.halogen::<Staff>()
+            .index::<RedirectResource<Staff>>()
             .acting_as(&user)
             .await
             .assert_halogen()
-            .resource::<RedirectResource<FixtureUser>>()
+            .resource::<RedirectResource<Staff>>()
             .assert_can_see_table_records([old_feed.id]);
     }
-    app.halogen::<FixtureUser>()
-        .index::<RedirectResource<FixtureUser>>()
+    app.halogen::<Staff>()
+        .index::<RedirectResource<Staff>>()
         .acting_as(&writer())
         .await
         .assert_forbidden();
 
-    app.halogen::<FixtureUser>()
-        .store::<RedirectResource<FixtureUser>>(
+    app.halogen::<Staff>()
+        .store::<RedirectResource<Staff>>(
             FormData::new()
                 .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
                 .set(Redirect::to_path, "/about")
@@ -282,8 +327,8 @@ async fn the_users_who_keep_the_links_manage_them_and_readers_read_them(app: App
         json!({ "from_path": "/about-us", "to_path": "/about", "status": "permanent_redirect" }),
     )
     .await;
-    app.halogen::<FixtureUser>()
-        .store::<RedirectResource<FixtureUser>>(
+    app.halogen::<Staff>()
+        .store::<RedirectResource<Staff>>(
             FormData::new()
                 .set(Redirect::from_path, "/sponsors")
                 .set(Redirect::to_path, "/about"),
@@ -302,15 +347,15 @@ async fn the_list_names_the_post_that_kept_each_link(app: Application) -> larave
         slug: "rust-in-2026"
     })
     .await?;
-    app.halogen::<FixtureUser>()
+    app.halogen::<Staff>()
         .update::<Posts>(post.id, FormData::new().set(Post::title, "Rust in 2027"))
         .acting_as(&writer())
         .await;
     create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
 
     let list = app
-        .halogen::<FixtureUser>()
-        .index::<RedirectResource<FixtureUser>>()
+        .halogen::<Staff>()
+        .index::<RedirectResource<Staff>>()
         .acting_as(&viewer())
         .await
         .assert_halogen();
@@ -374,13 +419,13 @@ async fn the_section_reads_the_environment(_app: Application) -> laravel::Result
 #[laravel::test(app = create)]
 async fn a_post_path_that_the_website_cant_serve_stops_the_boot(_app: Application) {
     let panel = panel();
-    let panel: &AnyPanel<FixtureUser> = &panel;
+    let panel: &AnyPanel<Staff> = &panel;
     let boot = |post_path: &str| {
         let config = RedirectsConfig {
             post_path: post_path.to_owned(),
             search_console_property: String::new(),
         };
-        async move { <Redirects<Posts> as Plugin<FixtureUser>>::boot(&Redirects::default(), panel, &config).await }
+        async move { <Redirects<Posts> as Plugin<Staff>>::boot(&Redirects::default(), panel, &config).await }
     };
 
     let error = boot("/posts").await.expect_err("a path that ends nowhere");

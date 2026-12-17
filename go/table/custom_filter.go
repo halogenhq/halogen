@@ -42,7 +42,7 @@ type CustomFilter[I any] struct {
 // value decodes to the input I:
 //
 //	table.NewCustomFilter[Near]("near", "VenueRadius").Props(VenueRadiusProps{Zoom: 11}).
-//		QueryFunc(func(query *model.Builder[models.Meetup], user *models.User, near *Near) *model.Builder[models.Meetup] {
+//		QueryFunc(func(ctx context.Context, query *model.Builder[models.Meetup], user *models.User, near *Near) *model.Builder[models.Meetup] {
 //			return query.WhereIn("venue_id", venuesWithin(near.Venue, near.Km))
 //		})
 func NewCustomFilter[I any](name, component string) *CustomFilter[I] {
@@ -83,10 +83,10 @@ func (f *CustomFilter[I]) AlwaysVisible() *CustomFilter[I] {
 // ?filter[name][key]= as I's field of that JSON name takes it.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, input *I) *model.Builder[M]) *CustomFilter[I] {
+func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) *model.Builder[M]) *CustomFilter[I] {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), input))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), input))
 	}
 
 	return f

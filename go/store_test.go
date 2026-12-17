@@ -481,7 +481,7 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
-			RecordTitleFunc(func(c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
+			RecordTitleFunc(func(_ context.Context, c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
 			RecordHeadingFunc(func(_ context.Context, operation schema.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
 				if operation == schema.OperationView {
 					return schema.PageHeading{Subheading: new("Seen in " + c.Note), Breadcrumb: new("Seen")}, nil

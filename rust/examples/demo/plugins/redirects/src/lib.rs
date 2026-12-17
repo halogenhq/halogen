@@ -27,8 +27,6 @@ mod broken_links;
 mod model;
 mod page;
 mod resource;
-#[cfg(test)]
-mod tests;
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};

@@ -337,12 +337,12 @@ type cellLabel struct {
 }
 
 // Reader returns the reader of the sheet's cells from the records of table,
-// each loaded with aggregates, with their instants in zone. It isn't safe for
-// concurrent use.
-func (s Sheet) Reader(table *Table, aggregates []Aggregate, zone *time.Location) *SheetReader {
+// each loaded with aggregates, with their instants in zone, for the request
+// on ctx. It isn't safe for concurrent use.
+func (s Sheet) Reader(ctx context.Context, table *Table, aggregates []Aggregate, zone *time.Location) *SheetReader {
 	reader := &SheetReader{columns: make([]cellReader, len(s)), writer: wire.NewNumberWriter(), zone: zone}
 	for i, column := range s {
-		cells := cellReader{SheetColumn: column, read: column.source(table, aggregates)}
+		cells := cellReader{SheetColumn: column, read: column.source(ctx, table, aggregates)}
 		if column.text != nil {
 			for _, label := range column.text.Labels {
 				cells.labels = append(cells.labels, cellLabel{decoded(label.Value), label.Label})
@@ -356,7 +356,7 @@ func (s Sheet) Reader(table *Table, aggregates []Aggregate, zone *time.Location)
 
 // Where a column's values come from: a function of the export's or the table's, a relationship, or the record's own
 // column.
-func (c SheetColumn) source(table *Table, aggregates []Aggregate) func(*wire.Writer, any) (jsontext.Value, error) {
+func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggregate) func(*wire.Writer, any) (jsontext.Value, error) {
 	stateOf := func(state func(record any) any) func(*wire.Writer, any) (jsontext.Value, error) {
 		return func(_ *wire.Writer, record any) (jsontext.Value, error) { return encodedState(state(record)), nil }
 	}
@@ -368,7 +368,7 @@ func (c SheetColumn) source(table *Table, aggregates []Aggregate) func(*wire.Wri
 	}
 	for _, computed := range table.Computed {
 		if computed.Name == c.Name {
-			return stateOf(computed.State)
+			return stateOf(func(record any) any { return computed.State(ctx, record) })
 		}
 	}
 	for _, aggregate := range aggregates {

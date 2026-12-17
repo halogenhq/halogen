@@ -22,9 +22,14 @@ halogen = { version = "{{ halogen }}", default-features = false }
 laravel-rust = { version = "{{ laravel }}", default-features = false }{{ serde }}
 
 [dev-dependencies]
-halogen = { version = "{{ halogen }}", default-features = false, features = ["contract-checks"] }
+halogen = { version = "{{ halogen }}", default-features = false, features = ["contract-checks"] }{{ renderer_dev_dependency }}
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite", "database-postgres"{{ mysql_driver }}] }
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
+
+# laravel-rust's library is `laravel`, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+{{ halogen_patch }}

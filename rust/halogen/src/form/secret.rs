@@ -1,6 +1,7 @@
+use std::borrow::Cow;
 use std::fmt;
 
-use schemars::Schema;
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -63,6 +64,22 @@ impl FormValue for Secret {
     }
 }
 
+/// The same `writeOnly` schema in a member that no form field writes, such as a map of secrets or a
+/// struct that derives `JsonSchema`, so that a store finds it there too.
+impl JsonSchema for Secret {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Secret".into()
+    }
+
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        <Self as FormValue>::json_schema()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,11 +90,11 @@ mod tests {
         assert_eq!(format!("{secret:?}"), "Secret([redacted])");
         assert_eq!(format!("{:?}", Some(secret.clone())), "Some(Secret([redacted]))");
         assert_eq!(
-            Secret::json_schema().as_value(),
+            <Secret as FormValue>::json_schema().as_value(),
             &json!({ "type": "string", "writeOnly": true })
         );
         assert_eq!(
-            Option::<Secret>::json_schema().as_value(),
+            <Option<Secret> as FormValue>::json_schema().as_value(),
             &json!({ "type": ["string", "null"], "writeOnly": true })
         );
     }

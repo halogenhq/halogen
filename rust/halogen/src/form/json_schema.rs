@@ -15,6 +15,21 @@ pub(crate) fn any() -> Schema {
     Schema::from(true)
 }
 
+/// The schema of an input's member that no form field writes, from its `JsonSchema`: inline, with no
+/// `$ref`, `$schema` or `title`, so that a store finds the `writeOnly` of a [`Secret`](super::Secret)
+/// at any depth.
+pub fn of<T: schemars::JsonSchema>() -> Schema {
+    let mut schema = schemars::generate::SchemaSettings::draft2020_12()
+        .with(|settings| {
+            settings.inline_subschemas = true;
+            settings.meta_schema = None;
+        })
+        .into_generator()
+        .into_root_schema_for::<T>();
+    schema.remove("title");
+    schema
+}
+
 pub(crate) fn string_of(format: &str) -> Schema {
     schema(json!({ "type": "string", "format": format }))
 }
