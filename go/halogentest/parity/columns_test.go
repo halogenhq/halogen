@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 	"time"
@@ -85,8 +86,8 @@ func columnPresentation(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.PublishedAt).DateTime().DateStyle(schema.DateStyleLong).Timezone("America/New_York"),
 				table.NewTextColumn(&p.Tags).Bulleted().LimitList(1).ExpandableLimitedList(),
 				table.NewTextColumn(&p.Keywords).Separator(",").Badge(),
-				table.NewComputedTextColumn("fee_cents", func(*presented) any { return 125_050 }).Label("Fee").Money("USD").DivideBy(100),
-				table.NewComputedTextColumn("views", func(*presented) any { return 1_250_000 }).Label("Views").Compact().Locale("en-US"),
+				table.NewComputedTextColumn("fee_cents", func(context.Context, *presented) any { return 125_050 }).Label("Fee").Money("USD").DivideBy(100),
+				table.NewComputedTextColumn("views", func(context.Context, *presented) any { return 1_250_000 }).Label("Views").Compact().Locale("en-US"),
 			)
 		}))},
 		{Resource: new(tableOf(t, func(p *presented) *table.Table {

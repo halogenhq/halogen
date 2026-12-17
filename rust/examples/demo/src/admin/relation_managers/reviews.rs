@@ -34,9 +34,11 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
         table
             .columns((
                 TextColumn::new(Post::title).searchable(),
+                // A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
-                    .url_to_related(),
+                    .url_to_related()
+                    .sortable(),
             ))
             .cursor_paginate()
     }

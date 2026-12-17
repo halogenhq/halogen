@@ -80,7 +80,7 @@ Index the stored sort keys and read after the last values on each page. The orde
 
 ::include[../../../go/examples/shop/docs/tables/large-tables/admin/orders.go#tables/large-tables/3]{meta='title="admin/orders.go"'}
 
-`CursorPaginate` and `InfiniteScroll` require non-null sort and group values. Boot rejects sorts by a count or a related record's column, named sorts and full-text relevance.
+`CursorPaginate` and `InfiniteScroll` require non-null sort and group values. Boot rejects count sorts, named sorts and full-text relevance.
 
 ## Search through an index
 

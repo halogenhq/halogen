@@ -431,7 +431,7 @@ The boot checks that the pointer is a relationship's field and that the related 
 
 ## Computed values [#textentrycomputed]
 
-Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function over the record. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.
+Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function of the request's context and the record. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/35]{meta='title="admin/products.go"'}
 

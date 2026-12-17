@@ -68,11 +68,13 @@ impl UserParameter {
     pub(crate) fn forward(&self, own: &[&Ident], items: TokenStream) -> syn::Result<TokenStream> {
         let mut file: syn::File = syn::parse2(items)?;
         let mut lifted: HashSet<Ident> = own.iter().map(|ident| (*ident).clone()).collect();
+        let mut functions: HashSet<Ident> = HashSet::new();
         let mut forwarded = vec![false; file.items.len()];
         loop {
             for item in &mut file.items {
                 let mut rewrite = Rewrite {
                     lifted: &lifted,
+                    functions: &functions,
                     own,
                     param: &self.internal,
                 };
@@ -84,6 +86,12 @@ impl UserParameter {
                     continue;
                 }
                 *forwarded = true;
+                // A function that names the parameter in its body alone, as a hook's call does, takes it from its callers.
+                if let Item::Fn(function) = item
+                    && function.sig.generics.params.is_empty()
+                {
+                    lifts_anew |= functions.insert(function.sig.ident.clone());
+                }
                 if let Some(ident) = self.declare(item) {
                     lifts_anew |= lifted.insert(ident);
                 }
@@ -203,6 +211,7 @@ impl VisitMut for Rename<'_> {
 // Items nested in an item can't name the outer item's parameter, so they stay as they are.
 struct Rewrite<'a> {
     lifted: &'a HashSet<Ident>,
+    functions: &'a HashSet<Ident>,
     own: &'a [&'a Ident],
     param: &'a Ident,
 }
@@ -269,10 +278,11 @@ impl VisitMut for Rewrite<'_> {
     fn visit_expr_path_mut(&mut self, expression: &mut ExprPath) {
         visit_mut::visit_expr_path_mut(self, expression);
         let path = &mut expression.path;
+        let names_own = path.segments.len() > 1 && self.own.contains(&&path.segments[0].ident);
+        let calls_function = path.segments.len() == 1 && self.functions.contains(&path.segments[0].ident);
         if expression.qself.is_none()
             && path.leading_colon.is_none()
-            && path.segments.len() > 1
-            && self.own.contains(&&path.segments[0].ident)
+            && (names_own || calls_function)
             && path.segments[0].arguments.is_none()
         {
             let param = self.param;

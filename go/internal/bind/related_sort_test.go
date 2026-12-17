@@ -75,3 +75,16 @@ func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
 		t.Errorf("the writers from the end are %+v", backward)
 	}
 }
+
+// A cursor's framework pages by columns, so the term is the joined value's column, which the boot keeps from NULL.
+func TestACursorSortsByARelatedColumnsJoinedValueAsAColumn(t *testing.T) {
+	table := storiesByWriter()
+	table.Cursor = true
+	terms := table.sortTerms(db.MySQL, schema.SortLevel{Name: "writer__name", Descending: true}, nil)
+	if len(terms) != 1 || terms[0].column != "writer__name.halogen_related_value" || terms[0].sql != "" || !terms[0].descending || terms[0].join == nil {
+		t.Fatalf("a cursor sorts by the writer's name with %+v", terms)
+	}
+	if _, ok := joined(db.Table("stories"), terms); !ok {
+		t.Error("the cursor's keys join no writer")
+	}
+}

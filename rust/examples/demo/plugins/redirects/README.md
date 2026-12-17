@@ -2,7 +2,7 @@
 
 The Redirects plugin of [Halogen](https://github.com/halogenhq/halogen) panels: a renamed post keeps its old link. A post's link follows its title, so each rename moves the post, and the plugin keeps the old link as a redirect to the new one, which the website answers with. Editors manage the redirects, add their own and check where a reader's link leads.
 
-It is The Forge's plugin, a crate of the demo's workspace that shows how a plugin crate with models of its own is laid out. A plugin that `make:halogen-plugin --crate` writes is a repository, which holds such a crate in `rust/` and its frontend in `ui/`. This one is a part of Halogen's repository, so its frontend sits in the crate. Halogen's release publishes only the crates that Halogen ships, so it is `publish = false`.
+It is The Forge's plugin, a crate of the demo's workspace that shows how a plugin crate with models of its own is laid out. A plugin that `make:halogen-plugin --crate` writes is a repository, which holds such a crate in `rust/` and its frontend in `ui/`. This one is a part of Halogen's repository, so its frontend sits in the crate and it carries Halogen's version. Halogen's release publishes only the crates that Halogen ships, so it is `publish = false`.
 
 ## What it adds
 
@@ -95,7 +95,7 @@ cargo run -- migrate
 
 | halogen | halogen-redirects |
 |---|---|
-| 0.2 | 0.1 |
+| 0.5 | 0.5 |
 
 ## Development
 
@@ -106,7 +106,7 @@ cargo clippy -p halogen-redirects --all-targets --features laravel-rust/database
 cargo package -p halogen-redirects --list --allow-dirty
 ```
 
-The tests run on an in-memory SQLite database, or on the database that `DATABASE_URL` names. CI runs them on all four engines:
+The tests in `tests/plugin.rs` run on an in-memory SQLite database, or on the database that `DATABASE_URL` names. CI runs them on all four engines:
 
 ```shell
 cargo test -p halogen-redirects
@@ -115,9 +115,9 @@ DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects cargo test -p haloge
 DATABASE_URL=mariadb://root:password@127.0.0.1:3306/redirects cargo test -p halogen-redirects
 ```
 
-The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The tests' fixture migrations create a posts table and add the foreign key above, as an application does.
+The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The tests' fixture migrations in `tests/migrations` create a posts table and add the foreign key above, as an application does.
 
-The tests sit in the library rather than in `tests/`, since they implement the plugin's `RedirectsUser` for Halogen's `FixtureUser`, which only the crate of the trait may do. `assert_plugin_conforms_in` among them checks the banner's props against `resources/js/halogen/redirects-notice.schema.json`, which the plugin's `MANIFEST_DIR` points an application's conformance test to as well.
+The tests sign in users of their own, `Staff`, an editor, a viewer and a writer, for whom the tests implement `RedirectsUser` as an application does for its `User`. `assert_plugin_conforms_in` among them checks the banner's props against `resources/js/halogen/redirects-notice.schema.json`, which the plugin's `MANIFEST_DIR` points an application's conformance test to as well.
 
 The stylesheet compiles with Tailwind, and the custom elements are checked against the element contract with `@halogenhq/conformance`:
 

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/model"
@@ -28,7 +29,7 @@ func CustomerForm(o *models.Order) *form.Form {
 func PhoneOrderForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").
-			QueryFunc(func(query *model.Builder[models.Customer], _ *models.User) *model.Builder[models.Customer] {
+			QueryFunc(func(_ context.Context, query *model.Builder[models.Customer], _ *models.User) *model.Builder[models.Customer] {
 				return query.WhereEq("country", "Canada")
 			}),
 	)

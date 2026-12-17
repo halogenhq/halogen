@@ -21,9 +21,14 @@ database-sqlite = ["laravel-rust/database-sqlite"]
 halogen = { version = "{{ halogen }}", default-features = false }
 laravel-rust = { version = "{{ laravel }}", default-features = false }
 
-[dev-dependencies]
+[dev-dependencies]{{ renderer_dev_dependency }}
 # The driver of the tests' application, which runs on an in-memory SQLite database.
 laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite"] }
 
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
+
+# laravel-rust's library is `laravel`, by which cargo-machete finds it used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+{{ halogen_patch }}

@@ -129,6 +129,11 @@ mod board {
 
     #[halogen::resource(model = Notice, policy = NoticePolicy)]
     impl<U: BoardUser> halogen::ResourceHooks for NoticeResource<U> {
+        /// A hook that takes no user names the resource's records all the same.
+        fn record_title(notice: &Notice) -> String {
+            format!("Notice: {}", notice.title)
+        }
+
         fn form(form: Form<Notice>) -> Form<Notice> {
             form.components((TextInput::new(Notice::title).required(),))
         }

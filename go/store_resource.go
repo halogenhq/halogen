@@ -329,7 +329,7 @@ func (s *StoreResource[R, U]) RecordTitleAttribute[V any](field func(p *R) *V) *
 
 // RecordTitleFunc words each record's title, as [Resource.RecordTitleFunc]
 // does.
-func (s *StoreResource[R, U]) RecordTitleFunc(title func(record *R) string) *StoreResource[R, U] {
+func (s *StoreResource[R, U]) RecordTitleFunc(title func(ctx context.Context, record *R) string) *StoreResource[R, U] {
 	s.resource.RecordTitleFunc(title)
 
 	return s
