@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Action } from '@halogenhq/core';
+import type { Action, RecordActionState } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { toast } from '@/lib/toast';
@@ -26,6 +26,7 @@ afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     vi.mocked(toast).mockClear();
+    window.history.replaceState({}, '', '/');
 });
 
 describe('PageHeaderActions', () => {
@@ -65,5 +66,24 @@ describe('PageHeaderActions', () => {
         fireEvent.click(screen.getByRole('button', { name: "Purge the website's cache" }));
         expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only editors change the settings.' });
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it('asks before it runs the action that the address names, and opens none that the user may not run', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        window.history.replaceState({}, '', '/admin/calendar?month=2026-12&action=purge-cache');
+        const unavailable: Record<string, RecordActionState>[] = [{}, { 'purge-cache': { disabled: true } }];
+        for (const states of unavailable) render(<PageHeaderActions actions={[purge]} states={states} />);
+        await act(async () => {});
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(replace).not.toHaveBeenCalled();
+        cleanup();
+
+        render(<PageHeaderActions actions={[purge]} states={{ 'purge-cache': {} }} />);
+        const dialog = await screen.findByRole('alertdialog', { name: "Purge the website's cache" });
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/calendar?month=2026-12' }));
+        expect(post).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: "Purge the website's cache" }));
+        expect(post).toHaveBeenCalledWith('/admin/calendar/actions/purge-cache', {}, expect.anything());
     });
 });

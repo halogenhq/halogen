@@ -40,6 +40,9 @@ export type Selection = {
     toggleRow: (key: string) => void;
     togglePage: (selected: boolean) => void;
     selectAll: () => void;
+    // The records of `keys` in place of the others, on whatever page they are, as a link names them. `versions` takes the
+    // place of those that the page showed.
+    selectOnly: (keys: string[], versions: RecordVersions) => void;
     clear: () => void;
     // Of the selected rows, as their pages showed them last.
     versions: () => RecordVersions;
@@ -129,6 +132,12 @@ export function createSelection(initial: SelectionOptions): Selection {
             allMatching = true;
             except = [];
             keys = new Set([...keys, ...options.rows]);
+            show();
+        },
+        selectOnly: (chosen, versions) => {
+            reset();
+            keys = new Set(chosen);
+            Object.assign(seen, versions);
             show();
         },
         clear: () => {

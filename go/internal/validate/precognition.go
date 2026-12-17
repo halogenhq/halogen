@@ -19,8 +19,8 @@ type Precognition struct {
 
 type precognitionKey struct{}
 
-// WithPrecognition returns ctx, under which [Check] validates what asked
-// asks alone.
+// WithPrecognition returns ctx, under which [Fill] and [Input] validate what
+// asked asks alone.
 func WithPrecognition(ctx context.Context, asked Precognition) context.Context {
 	return context.WithValue(ctx, precognitionKey{}, asked)
 }

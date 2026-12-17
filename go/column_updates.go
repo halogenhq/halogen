@@ -2,10 +2,10 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"slices"
@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -81,21 +82,26 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if column.Disabled != nil && column.Disabled(record) {
 		return web.Abort(http.StatusForbidden)
 	}
-	sent, err := r.Bind[map[string]any]()
+	cell, err := validate.Values(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if column.Choice && !isChoice(column, sent["value"]) {
+	value := cell["value"]
+	if len(value) == 0 {
+		value = jsontext.Value("null")
+	}
+	if column.Choice && !isChoice(column, value) {
 		var invalid validation.Errors
 		invalid.Add(name, fmt.Sprintf("The selected %s is invalid.", strings.ToLower(column.LabelIn(r))))
 		return web.Fail(&web.InputError{Fields: invalid})
 	}
-	written, err := cellRequest(r, name, sent["value"], sent["version"])
+	version, _, err := versionIn(cell)
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = trace.write(written, func(w *web.Request) error {
-		return pg.transaction(w, func(w *web.Request) error { return writes.update(w, record) })
+	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}, version: version}
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	})
 	labels := pg.resource.Labels().In(r)
 	var toast *Notification
@@ -124,23 +130,11 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	return columnRedirect(r, column)
 }
 
-func cellRequest(r *web.Request, name string, value, version any) (*web.Request, error) {
-	input := map[string]any{name: value}
-	if version != nil {
-		input["version"] = version
+func isChoice(column bind.Editable, encoded jsontext.Value) bool {
+	var value any
+	if json.Unmarshal(encoded, &value) != nil {
+		return false
 	}
-	body, err := json.Marshal(input)
-	if err != nil {
-		return nil, err
-	}
-	written := r.Clone(context.WithValue(r.Context(), sectionKey{}, true))
-	written.Body, written.ContentLength = io.NopCloser(strings.NewReader(string(body))), int64(len(body))
-	written.Header.Set("Content-Type", "application/json")
-
-	return builtRequest(written), nil
-}
-
-func isChoice(column bind.Editable, value any) bool {
 	switch value := value.(type) {
 	case nil:
 		return column.Clears

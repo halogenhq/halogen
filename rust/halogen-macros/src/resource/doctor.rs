@@ -55,12 +55,7 @@ pub(super) fn doctor(args: &Args, policy_call: &TokenStream) -> TokenStream {
             ::core::result::Result::Ok(::halogen::macro_support::Inspection {
                 table: meta.table,
                 model_columns: meta.columns.iter().map(|column| column.name).collect(),
-                relation_keys: meta
-                    .columns
-                    .iter()
-                    .filter(|column| !column.relations.is_empty())
-                    .map(|column| column.name)
-                    .collect(),
+                relation_keys: ::halogen::macro_support::relation_keys::<ResourceModel>(),
                 parent_key: #parent_key,
                 tenant_key: match tenant_ownership() {
                     ::halogen::tenancy::TenantOwnership::Owned {

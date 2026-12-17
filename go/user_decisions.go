@@ -28,8 +28,9 @@ var userDecisions = laravel.Once(func(context.Context) (*recordDecisions, error)
 // that the answer depends on beside the database, so that another user, as an impersonated one, and another tenant of the
 // same request are asked about on their own.
 type userDecision struct {
-	of     any
-	user   auth.Authenticatable
+	of any
+	// The user's ID, as the guard gives each caller a copy of the user, and empty for a guest.
+	user   string
 	panel  any
 	tenant [3]string
 }
@@ -42,7 +43,10 @@ func decidedOnce(ctx context.Context, of any, user auth.Authenticatable, ability
 	if err != nil {
 		return err
 	}
-	asked := userDecision{of: of, user: user, panel: ctx.Value(panelKey{})}
+	asked := userDecision{of: of, panel: ctx.Value(panelKey{})}
+	if user != nil {
+		asked.user = user.AuthIdentifier()
+	}
 	if tenant, ok := tenantOf(ctx); ok {
 		asked.tenant = [3]string{tenant.Model, tenant.Segment, fmt.Sprint(tenant.Key)}
 	}

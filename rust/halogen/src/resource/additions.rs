@@ -15,7 +15,6 @@ use super::{
     ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
     SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
-use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
@@ -29,6 +28,7 @@ use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
+use crate::{NotificationAction, ResourcePage};
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
 /// closure that takes the resource's slug, the route keys of the page's records and the user, or
@@ -1062,6 +1062,10 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         input: Option<Map<String, Value>>,
     ) -> BoxFuture<'a, schema::ActionModal> {
         self.inner.actions().action_modal(user, key, action, input)
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        self.inner.actions().action_page(on, action)
     }
 
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {

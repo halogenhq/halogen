@@ -41,9 +41,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 - `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
+- A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
+- An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
 
 ### Changed
 
+- A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - **Breaking:** a resource declares what AI clients reach in `fn ai` with `halogen::ai::AiAccess` in Rust, in place of `fn mcp` with `halogen::mcp::McpAccess`, and in `Resource.AI` with `ai.Access` in Go, in place of `Resource.MCP` with `mcp.Access`. `ResourceSchema::mcp_access` is `ai_access`, `Exposure::allows` takes the place of the trait `ai::AiAccess`, and the development server says `aiAccess` in place of `mcpAccess`.
 - **Breaking:** `halogen::mcp::Tool` is `halogen::ai::Tool`, and the module `halogen::mcp` is gone.
 - **Breaking:** the catalog's `mcp.confirmation.run`, `.record` and `.records` are `ai.proposals.run`, `.record` and `.records`.
@@ -71,8 +74,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `halogen:doctor` in Rust takes the index on a polymorphic relation's type and key, which `morphs` and `nullable_morphs` add. It asked for one that starts with the key.
 - The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
+- Go: the HTTP API and the MCP server write a number past 2^53 - 1 as the client sent it. It lost its last digits.
+- Go: the Delete of a relation manager's row runs its own `DeleteFunc`, as in Rust. It ran the related resource's delete and said nothing.
+- Go: a wizard step's `AfterValidation` in a bulk action's modal reads the fields of its step. It read none.
 - A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
 - Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.

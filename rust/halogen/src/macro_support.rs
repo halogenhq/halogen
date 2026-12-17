@@ -15,7 +15,7 @@ pub use crate::action::queued::{finish_run, follow_run, queued_actions, run_chun
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
-pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
+pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::entries::infolist::InfolistSpec;

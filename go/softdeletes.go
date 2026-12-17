@@ -214,6 +214,6 @@ func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *
 		if err != nil {
 			return err
 		}
-		return pg.deleteWithEvent(r, writes, current, "delete", "")
+		return pg.deleteWithEvent(r, writes, action, current, "delete", "")
 	})
 }
