@@ -51,7 +51,7 @@ The panel installs laravel-backup with its commands, so your application doesn't
 | `Cluster(cluster)` | Files it in your cluster instead |
 | `Queue("backups")` | Makes the backups on that queue, where a long one holds up no other job |
 
-The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes.
+The page downloads and deletes an archive through Laravel's disk of the destination's name, so keep your backups on disks of the application's configuration rather than ones that `cfg.ResolveDisk` makes, until [spatie/laravel-backup-go#3](https://github.com/spatie/laravel-backup-go/issues/3).
 
 The panel and the queue's workers have to share the default cache store, such as `database` or `redis`, which keeps the run, the reading of the disks and the lock.
 

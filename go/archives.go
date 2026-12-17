@@ -37,7 +37,7 @@ type Archive struct {
 }
 
 // The application's disk of the name, which laravel-backup reads too unless
-// its ResolveDisk makes another, until the Go port gives the disk it resolved.
+// its ResolveDisk makes another, until spatie/laravel-backup-go#3.
 func (a *Archive) disk() *storage.Disk { return storage.Use(a.Disk) }
 
 func (a *Archive) open(ctx context.Context) (io.ReadCloser, error) {

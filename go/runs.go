@@ -72,7 +72,7 @@ func (j MakeBackup) Handle(ctx context.Context) error {
 	if err := keepRun(ctx, j.By, RunStateRunning, ""); err != nil {
 		return err
 	}
-	// The lock of backup:run --isolated, which the command takes and Run doesn't.
+	// The lock that backup:run --isolated takes and Run doesn't, until spatie/laravel-backup-go#2.
 	ran, err := cache.Lock("spatie.backup", 24*time.Hour).Run(ctx, func(ctx context.Context) error {
 		_, err := spatie.From(ctx).Run(ctx, spatie.RunOptions{})
 
