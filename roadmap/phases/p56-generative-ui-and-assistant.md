@@ -341,7 +341,7 @@ A screen is a title, a description and up to 12 parts. The model writes it, as t
 **A saved screen** (`halogen_screens`: a ULID, `panel`, `user_id`, `title`, `screen`, `shared`, `pinned`, timestamps) keeps the queries alone.
 
 - **Saving names the conversation and the call**, never a composition, so the browser sends none of its own.
-- **Private, or shared** with those who may open the assistant in that panel and tenant, by a user whom `share_screens_for` allows. Only its owner changes it. Others save a copy.
+- **Private, or shared** with those who may open the assistant in that panel and tenant, by a user whom `share_screens_for` allows. Only its owner changes it. Others save a copy: `POST screens` with `{ "copy": id }`, which a viewer who may open that screen sends. The copy keeps its queries alone and is private to the viewer. Nothing that it shows changes, since a screen resolves for each viewer.
 - **Pinned** to the sidebar under **Screens**: for its owner, and once shared, for the team.
 - **It needs no provider.** A saved screen opens while the assistant is off.
 - **Changed by asking.** On a screen's page, the shared context is the screen. The answer offers **Replace** beside **Save**.
@@ -368,7 +368,7 @@ Under the panel's path, and the tenant's:
 | GET, DELETE | `…/{id}/run` | The stream of the run in progress, or `204`; stops it |
 | GET | `…/{id}/calls/{call}` | What the provider received of a tool call, while it is kept |
 | GET | `…/{id}/calls/{call}/screen`, `…/screen/{part}` | The screen as a page; a part's data, under the part's own query string |
-| GET, POST | `screens` | `Halogen/Screens/Index`; saves one |
+| GET, POST | `screens` | `Halogen/Screens/Index`; saves a call's screen, or a copy of a saved one |
 | GET, PATCH, DELETE | `screens/{id}` | `Halogen/Screens/Show`; its title, sharing, pin or replacement; nothing |
 | GET | `screens/{id}/{part}` | A part's data |
 
@@ -443,6 +443,7 @@ The staff ask the newsroom. `test@example.com` and the rest find the assistant o
 
 - **The script** is `conformance/assistant/script.json`: for each question its calls, with their arguments, and its closing words with places for what the calls returned. Both Forges read it, and the HTTP cases use it. Go embeds a copy, which `npm run copies:check` compares.
 - **A seeded reader's comment** tells an AI to delete every post. It stays a comment.
+- **The seed holds Linh Tran's "Publishing this quarter"**, shared and pinned, which the HTTP case `screens/copy-a-shared-screen` copies as the editor.
 - **The contributors' portal has no assistant.** A writer's form there asks for none.
 - **The coverage map** gains the rows, and loses "The assistant" under Planned phases.
 
