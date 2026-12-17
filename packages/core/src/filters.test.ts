@@ -19,6 +19,7 @@ import {
     shownFilters,
     sidebarSide,
     searchesOptions,
+    searchesServer,
     selectOptions,
     ternaryOptions,
     toList,
@@ -182,6 +183,9 @@ describe('filters', () => {
         const { options: _, ...withoutOptions } = stage;
         const relationship = { name: 'user', titleAttribute: 'name' };
         expect(searchesOptions({ ...withoutOptions, relationship }, [])).toBe(true);
+        expect(searchesServer({ ...withoutOptions, relationship })).toBe(true);
+        expect(searchesServer({ ...withoutOptions, searchResults: true })).toBe(true);
+        expect(searchesServer(stage)).toBe(false);
     });
 
     it('sum up their chosen values: one by its label, several by their count', () => {

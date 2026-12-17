@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ColumnSpan, ContainerSize, NumberFormat, Responsive, is_false};
+use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
 use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
@@ -141,16 +143,24 @@ pub struct Stat {
     /// What the stat counts.
     pub label: String,
     /// A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
-    /// which the renderer formats in the page's locale; any other text shows as it is.
+    /// which the renderer formats in the page's locale; under `value_format` the timestamp or the
+    /// count that it writes; any other text shows as it is.
     pub value: Value,
     /// How the renderer formats a number, such as an amount of money in a currency.
     pub numeric: Option<NumberFormat>,
+    /// How the renderer writes `value`, a moment, a size or a length of time. A stat has it or
+    /// `numeric`, never both.
+    pub value_format: Option<ValueFormat>,
     /// The icon beside the label.
     pub icon: Option<Icon>,
     /// The page that the stat leads to, such as the list of the records it counts.
     pub url: Option<String>,
     /// The text under the value.
     pub description: Option<String>,
+    /// The values that the renderer writes in place of `:name` in the description, by name, as
+    /// `:newest` in "Newest :newest". A `:name` that no value has stays as it is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub description_values: BTreeMap<String, FormattedValue>,
     /// The icon beside the description.
     pub description_icon: Option<Icon>,
     /// The color of the description and of the sparkline, unless they set their own.
@@ -164,6 +174,32 @@ pub struct Stat {
     pub chart: Vec<f64>,
     /// How the value compares with the one of the period before it.
     pub comparison: Option<StatComparison>,
+}
+
+/// How the renderer writes a value that a number or a timestamp gives, in the reader's locale and a
+/// moment in their time zone, so that no server words it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ValueFormat {
+    /// A moment, an RFC 3339 timestamp, as `format` writes it, as in "3 hours ago".
+    Moment {
+        /// How the moment shows.
+        format: DateFormat,
+    },
+    /// A size, a count of bytes, in the largest unit of 1,000 that keeps it at one or more, as in
+    /// "1.2 GB".
+    Bytes,
+    /// A length of time, a count of seconds, in its two largest units, as in "2 hr, 5 min".
+    Duration,
+}
+
+/// A value with how the renderer writes it, in the reader's locale and a moment in their time zone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FormattedValue {
+    /// A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.
+    pub value: Value,
+    /// How the renderer writes the value.
+    pub format: ValueFormat,
 }
 
 /// How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
@@ -500,6 +536,7 @@ mod tests {
                 change: Some(0.12),
                 days: 30,
             }),
+            ..Stat::default()
         };
         assert_eq!(
             round_trip(StatsOverview {
@@ -521,6 +558,36 @@ mod tests {
                     "chart": [1.0, 2.0],
                     "comparison": { "change": 0.12, "days": 30 },
                 }],
+            })
+        );
+    }
+
+    #[test]
+    fn a_stat_carries_a_moment_and_its_descriptions_values_for_the_renderer_to_write() {
+        let stat = Stat {
+            label: "Newest backup".into(),
+            value: json!("2026-12-17T09:30:00Z"),
+            value_format: Some(ValueFormat::Moment {
+                format: DateFormat::Since,
+            }),
+            description: Some("Takes :size".into()),
+            description_values: BTreeMap::from([(
+                "size".into(),
+                FormattedValue {
+                    value: json!(1_250_000_000),
+                    format: ValueFormat::Bytes,
+                },
+            )]),
+            ..Stat::default()
+        };
+        assert_eq!(
+            round_trip(stat),
+            json!({
+                "label": "Newest backup",
+                "value": "2026-12-17T09:30:00Z",
+                "valueFormat": { "type": "moment", "format": "since" },
+                "description": "Takes :size",
+                "descriptionValues": { "size": { "value": 1_250_000_000, "format": { "type": "bytes" } } },
             })
         );
     }

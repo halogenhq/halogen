@@ -22,7 +22,7 @@ Register the customer resource beside the order resource, since its customers ar
 
 **Binds to:** a foreign key and its `belongs_to` relationship for `NewSelect(..).Relationship` and `NewTreeSelect`, or a `belongs_to_many` relationship for `NewBelongsToManySelect`.
 
-**Checked at boot:** the relationship's foreign key is the select's column, the title is a column of the related model, and the panel has a resource for that model. `QueryFunc` and the option callbacks take that model.
+**Checked at boot:** the relationship's foreign key is the select's column, the title is a column of the related model, and the panel has a resource for that model. `QueryFunc` and the option functions take that model.
 
 <details>
 <summary>Boot error</summary>
@@ -44,21 +44,21 @@ A user whom the related resource doesn't let list its records sees no choices, a
 | [Single related record](#selectrelationship) | `NewSelect(..).Relationship` | Pointers to a foreign key and its relationship, a title column | Writes a foreign key. |
 | [Many-to-many records](#selectbelongs_to_many) | `NewBelongsToManySelect` | A pointer to a relationship, a title column | Synchronizes a relationship. |
 | [Hierarchical choices](#selecttree) | `NewTreeSelect` | Pointers to a foreign key and its relationship, the title and parent columns | Shows a hierarchy. |
-| [Initial option load](#preload) | `Preload` | None | Loads the first choices early. |
+| [Initial option load](#preload) | `Preload` | Nothing | Loads the first choices early. |
 | [Restricted record query](#query_with) | `QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows the records. |
 | [Search columns](#searchable_columns) | `SearchableColumns` | Columns of the related model | Searches those columns. |
 | [Selected labels](#option_label_with) | `OptionLabelFunc` | `func(record *R) string` | Formats the title. |
 | [Related-record descriptions](#option_description_with) | `OptionDescriptionFunc` | `func(record *R) string` | Shows a second line. |
 | [Related-record images](#option_image_with) | `OptionImageFunc` | `func(record *R) string` | Shows an image. |
 | [Records per load](#options_limit) | `OptionsLimit` | `int` | Sets how many load at a time. |
-| [Excluded current record](#ignore_record) | `IgnoreRecord` | None | Leaves out the edited record. |
-| [Expanded branches](#expanded) | `Expanded` | None | Opens every branch. |
-| [Creating related records](#create_option_form) | `CreateOptionForm` | None | Creates a related record. |
-| [Custom related-record form](#create_option_form_with) | `CreateOptionFormWith` | `func(record *R) *form.Form` | Gives a shorter create form. |
-| [Editing the selection](#edit_option_form) | `EditOptionForm` | None | Edits the chosen record. |
-| [Selection from a table](#table_select) | `TableSelect` | None | Opens the related resource's table. |
+| [Excluded current record](#ignore_record) | `IgnoreRecord` | Nothing | Leaves out the edited record. |
+| [Expanded branches](#expanded) | `Expanded` | Nothing | Opens every branch. |
+| [Creating related records](#create_option_form) | `CreateOptionForm` | Nothing | Creates a related record. |
+| [Custom related-record form](#create_option_form_with) | `CreateOptionFormWith` | `func(p *R) *form.Form` | Gives a shorter create form. |
+| [Editing the selection](#edit_option_form) | `EditOptionForm` | Nothing | Edits the chosen record. |
+| [Selection from a table](#table_select) | `TableSelect` | Nothing | Opens the related resource's table. |
 
-[Field basics](field-basics.md) covers the settings that every field shares. [Select](select.md) covers counts and the search's controls.
+`R` is the related model. [Field basics](field-basics.md) covers the settings that every field shares. [Select](select.md) covers counts and the search's controls.
 
 ## Single related record [#selectrelationship]
 
@@ -80,7 +80,7 @@ The save synchronizes the join table in its transaction, so only the chosen tags
 
 ## Hierarchical choices [#selecttree]
 
-Name the parent column as the last argument to [show a tree](tree-selects.md). It loads up to 1,000 records of the scope. A record whose parent isn't loaded leaves the tree with the branch under it.
+Name the parent column as the last argument to [show a tree](tree-selects.md). It loads up to 1,000 records of the scope. A record whose parent the tree leaves out leaves it with the branch under it. A tree takes `QueryFunc`, `IgnoreRecord` and `Expanded`.
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/5]{meta='title="admin/products.go"'}
 
@@ -98,7 +98,7 @@ The query decides which keys a save accepts. The labels, descriptions and images
 
 ### Restricted record query [#query_with]
 
-The shop's phone line serves Canada. `QueryFunc` takes the request's context, the related resource's scoped query and the user, and returns the customers in Canada, for the choices, the chosen customer's name and the validation alike:
+The shop's phone line serves Canada. `QueryFunc` takes the request's context, the related resource's scoped query and the panel's user, and returns the customers in Canada, for the choices, the chosen customer's name and the validation alike. The options keep their order by title after any order that the function gives.
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/6]{meta='title="admin/orders.go"'}
 
@@ -118,7 +118,7 @@ The shop's phone line serves Canada. `QueryFunc` takes the request's context, th
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/8]{meta='title="admin/orders.go"'}
 
-A [remote search](select.md#search_results_with) labels its values with `OptionLabelsFunc`.
+A [remote search](select.md#search_results_with) labels its values with `OptionLabelsFunc` instead.
 
 [`Select.OptionLabelFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.OptionLabelFunc)
 
@@ -140,13 +140,13 @@ A [remote search](select.md#search_results_with) labels its values with `OptionL
 
 ### Records per load [#options_limit]
 
-A select loads 50 records at a time, by title and then by key. `OptionsLimit` changes that number. A message such as **Showing 50 of 312, type to search** says that more match, and scrolling to the last choice loads the next ones. A tree loads its records together.
+A select loads 50 records at a time, by title and then by key. `OptionsLimit` changes that number, and a limit below one fails the boot. A message such as **Showing 50 of 312, type to search** says that more match, and scrolling to the last choice loads the next ones. A tree loads its records together.
 
 [`Select.OptionsLimit` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.OptionsLimit)
 
 ### Excluded current record [#ignore_record]
 
-`IgnoreRecord` leaves the edited category out of its own parent's choices. A tree leaves out the categories under it too, and the save walks up the chosen parent's ancestors to refuse a cycle:
+`IgnoreRecord` leaves the edited category out of its own parent's choices, and refuses a save that chooses it. A tree leaves out the categories under it too, and the save walks up the chosen parent's ancestors to refuse a cycle. On a relationship to another model than the form's, it fails the boot.
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/product_forms.go#forms/relationship-select/11]{meta='title="admin/categories.go"'}
 
@@ -172,17 +172,17 @@ The related resource authorizes each modal and saves through its validation, hoo
 
 ### Custom related-record form [#create_option_form_with]
 
-`CreateOptionFormWith` takes a function over a probe of the related model. This order form asks a caller's name, email and country, and leaves the phone for later:
+`CreateOptionFormWith` takes a function over a probe of the related model, in place of the related resource's form. This order form asks a caller's name, email and country, and leaves the phone for later:
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/13]{meta='title="admin/orders.go"'}
 
-The boot refuses a field that the related resource's form lacks, and a form that leaves a required column without a value.
+The boot refuses a field that the related resource's form lacks, a form that leaves a required column without a value, and a probe of another model than the select's.
 
 [`Select.CreateOptionFormWith` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.CreateOptionFormWith)
 
 ### Editing the selection [#edit_option_form]
 
-`EditOptionForm` opens the chosen record in the related resource's form, for users who may update it. The select shows the new name after the save:
+`EditOptionForm` opens the chosen record in the related resource's form, for users whom its policy lets update it, with the fields that the form shows them. After the save, the select labels the record again. A select of several records can't tell which one to edit, so `EditOptionForm` on one fails the boot.
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/admin/order_forms.go#forms/relationship-select/14]{meta='title="admin/orders.go"'}
 
@@ -200,13 +200,13 @@ A table gives users more columns to compare, with its search, filters and sort, 
 
 The rows are the select's own choices, under the customer resource's policy and scope and the select's `QueryFunc`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `MaxItems`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.
 
-The button shows to users who may list the related records and change the field. The form of a resource or a relation manager opens the table: the boot refuses `TableSelect` wherever else it refuses the option forms above, and without a relationship.
+The button shows to users who may list the related records and change the field. The form of a resource or a relation manager opens the table: the boot refuses `TableSelect` wherever else it refuses the option forms above, and on a select without a relationship.
 
 [`Select.TableSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.TableSelect)
 
 ## Testing
 
-This [test](../testing/forms.md) creates a tag from the product form as staff and as an admin. It checks the denial, the admin's redirect and the stored tag. A staff search for `open` then finds the tag by its label:
+This [test](../testing/forms.md) serves Shop's panel with a product form that creates tags, and creates **Open box** from it as staff and as an admin. It checks the denial, the admin's redirect and the stored tag. A staff search for `open` then finds the tag by its label:
 
 ::include[../../../go/examples/shop/docs/forms/relationship-select/tests/products_test.go#forms/relationship-select/16]{meta='title="tests/products_test.go"'}
 

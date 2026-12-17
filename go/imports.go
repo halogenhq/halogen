@@ -35,6 +35,21 @@ import (
 // A minute, for one user.
 var importLimit = rate.PerMinute(5)
 
+// WorkbookImports lets the panel's imports, its plugins' among them, read
+// the first sheet of an Excel workbook beside a CSV file, with reader, the
+// one of package imports/xlsx:
+//
+//	panel.WorkbookImports(xlsx.Reader{})
+//
+// Without it, an import refuses a workbook as unreadable, and the
+// application builds without the workbook's library.
+func (p *Panel[U]) WorkbookImports(reader bind.WorkbookReader) *Panel[U] {
+	p.engine.checks.sets("WorkbookImports")
+	p.engine.workbooks = reader
+
+	return p
+}
+
 type importBody struct {
 	File    *web.Upload        `json:"file"`
 	Mapping map[string]*string `json:"mapping"`
@@ -279,7 +294,7 @@ func (r *resource) readImport(ctx context.Context, p *panel, upload *web.Upload)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.imports.Read(data)
+	rows, err := r.imports.Read(data, p.workbooks)
 	refused, ok := errors.AsType[*bind.ImportRefusal](err)
 	switch {
 	case ok:
