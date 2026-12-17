@@ -23,7 +23,6 @@ pub mod oauth;
 pub mod resource_server;
 mod scope;
 pub(crate) mod tokens;
-mod tool;
 pub(crate) mod tools;
 
 use laravel::rate_limit::Limit;
@@ -38,7 +37,7 @@ pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{
     AccessTokenRow, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken, TokenCredential,
 };
-pub use tool::Tool;
+pub use tools::Tool;
 
 /// The prefix of a panel's personal access tokens unless [`Mcp::token_prefix`] sets another.
 pub const DEFAULT_TOKEN_PREFIX: &str = "halogen_";

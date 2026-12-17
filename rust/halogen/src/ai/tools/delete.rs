@@ -1,11 +1,10 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Call, Failure, Key};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
-use crate::ai::{Operation, Tool};
-use crate::mcp::confirmation::{self, Ask};
+use crate::ai::Operation;
 use crate::schema::ActionItem;
 
 #[derive(Deserialize, JsonSchema)]
@@ -26,20 +25,24 @@ pub(super) struct Output {
     deleted: bool,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let Arguments {
         resource: slug,
         parent,
         key,
     } = arguments;
     let key = key.into_text();
-    let resource = call.resource(&slug, parent, Operation::Delete).await?;
-    let exposed = call.exposed(&*resource);
-    if !confirmation::is_accepted(call, Tool::DeleteRecord).await? {
+    let resource = toolbox.resource(&slug, parent, Operation::Delete).await?;
+    let exposed = toolbox.exposed(&*resource);
+    if !approval.is_given().await? {
         exposed.check_delete(&key).await?;
         let title = exposed.titles(std::slice::from_ref(&key), 1).await?.join("");
-        let label = call.panel.trans("actions.delete", &[]);
-        let message = call.panel.trans(
+        let label = toolbox.panel.trans("actions.delete", &[]);
+        let message = toolbox.panel.trans(
             "ai.proposals.record",
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
@@ -51,10 +54,10 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             .flat_map(ActionItem::actions)
             .any(|row| row.name == DeleteAction::NAME && !row.in_modal && row.requires_confirmation);
         let deep_link = opens_modal.then(|| {
-            let list = call.panel.url(&format!("/{}", resource.identity().slug()));
+            let list = toolbox.panel.url(&format!("/{}", resource.identity().slug()));
             crate::macro_support::action_url(list, DeleteAction::NAME, key.as_str())
         });
-        return Err(confirmation::ask(call, Tool::DeleteRecord, Ask { message, deep_link }));
+        return Ok(Reply::Proposal(Proposal { message, deep_link }));
     }
     exposed.delete(&key, None).await?;
     Ok(Answer {
@@ -64,5 +67,6 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             key,
             deleted: true,
         }),
-    })
+    }
+    .into())
 }
