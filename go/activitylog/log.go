@@ -1,31 +1,35 @@
-// Package activitylog records a panel's writes and security events, and
-// presents their history as record timelines and a filterable Activity page.
+// Package activitylog keeps a panel's activity log in a table of the
+// application's database: who wrote, ran or downloaded what, when and from
+// where, which the panel shows on its records' timelines and on its Activity
+// page.
 package activitylog
 
 import (
 	"context"
-	"encoding/json/v2"
-	"fmt"
+	"reflect"
+	"slices"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/tenancy"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 )
 
-// Log keeps the history of panels whose users are U.
+// Log keeps the history of the panels whose users are U.
 type Log[U auth.Authenticatable] struct{ table string }
 
-// New returns a log backed by the application's activity table.
+// New returns the log kept in table, which a panel takes with ActivityLog.
 func New[U auth.Authenticatable](table string) *Log[U] { return &Log[U]{table: table} }
 
-// Entry is a stored event. Keys are text regardless of the model's key type.
-type Entry struct {
+// Keys are text whatever the model's key type, and the origin is null for the panel's own pages.
+type row struct {
 	ID        string
 	UserID    *string
 	Panel     string
@@ -34,25 +38,103 @@ type Entry struct {
 	Event     string
 	Batch     *string
 	Tenant    *string
-	// Origin is where the event comes from, and nil for the panel's own pages.
 	Origin    *db.JSON[halogen.Origin]
 	Changes   db.JSON[[]halogen.FieldChange]
 	CreatedAt time.Time
 }
 
-// Record writes an entry in the current transaction, including an entry
-// from a job that has no resource write event of its own. An entry without an
-// Origin takes that of ctx's request, or of the request that dispatched the
-// job.
-func (l *Log[U]) Record(ctx context.Context, e Entry) error {
-	if origin := halogen.OriginOf(ctx); e.Origin == nil && origin != (halogen.Origin{}) {
-		e.Origin = new(db.NewJSON(origin))
+// Record writes activity in the transaction on ctx, if one is open. An
+// application's own code calls it for what no event of the panel tells, such
+// as a job's work. An activity without an Origin takes that of ctx's request,
+// or of the request that dispatched the job.
+func (l *Log[U]) Record(ctx context.Context, activity halogen.Activity) error {
+	var origin *db.JSON[halogen.Origin]
+	if activity.Origin == (halogen.Origin{}) {
+		activity.Origin = halogen.OriginOf(ctx)
 	}
+	if activity.Origin != (halogen.Origin{}) {
+		origin = new(db.NewJSON(activity.Origin))
+	}
+
 	return db.Table(l.table).Insert(ctx, db.Values{
-		"id": str.ULID(), "user_id": e.UserID, "panel": e.Panel, "resource": e.Resource, "record_key": e.RecordKey,
-		"event": e.Event, "tenant": e.Tenant, "origin": e.Origin, "batch": e.Batch, "changes": e.Changes,
+		"id": str.ULID(), "user_id": optional.Of(activity.Actor), "panel": activity.Panel, "resource": optional.Of(activity.Resource),
+		"record_key": optional.Of(activity.RecordKey), "event": activity.Event, "tenant": optional.Of(activity.Tenant), "origin": origin,
+		"batch": optional.Of(activity.Batch), "changes": db.NewJSON(activity.Changes),
 		"created_at": date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision()),
 	})
+}
+
+// Timeline returns the entries of record on page, newest first.
+func (l *Log[U]) Timeline(ctx context.Context, record halogen.ActivityRecord, page pagination.Page) (*pagination.CursorPaginator[halogen.StoredActivity[U]], error) {
+	rows, err := db.Table(l.table).WhereEq("panel", record.Panel).WhereEq("resource", record.Resource).WhereEq("record_key", record.Key).
+		OrderByDesc("id").CursorPaginate[row](ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := l.stored(ctx, rows.Items())
+	if err != nil {
+		return nil, err
+	}
+
+	return rows.Map(stored), nil
+}
+
+// List returns up to query.Limit of the entries that query keeps, newest
+// first.
+func (l *Log[U]) List(ctx context.Context, query halogen.ActivityQuery) ([]halogen.StoredActivity[U], error) {
+	q := db.Table(l.table).WhereEq("panel", query.Panel)
+	switch {
+	case query.WithoutRecord:
+		q = q.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereNull("resource").OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("resource", query.Resources) })
+		})
+	default:
+		q = q.WhereIn("resource", query.Resources)
+	}
+	if len(query.Actors) > 0 {
+		q = q.WhereIn("user_id", query.Actors)
+	}
+	if len(query.Events) > 0 {
+		q = q.WhereIn("event", query.Events)
+	}
+	if query.RecordKey != "" {
+		q = q.WhereEq("record_key", query.RecordKey)
+	}
+	if !query.From.IsZero() {
+		q = q.WhereGe("created_at", query.From)
+	}
+	if !query.Until.IsZero() {
+		q = q.WhereLe("created_at", query.Until)
+	}
+	if query.Before != "" {
+		q = q.WhereLt("id", query.Before)
+	}
+	rows, err := q.OrderByDesc("id").Limit(query.Limit).Get[row](ctx)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := l.stored(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]halogen.StoredActivity[U], len(rows))
+	for i, entry := range rows {
+		entries[i] = stored(entry)
+	}
+
+	return entries, nil
+}
+
+// Actors returns the users who have an entry in the log of the panel at
+// panel.
+func (l *Log[U]) Actors(ctx context.Context, panel string) ([]U, error) {
+	return l.users(ctx, db.Table(l.table).WhereEq("panel", panel).Select("user_id"))
+}
+
+// Prune deletes the entries of the panel at panel written before before, and
+// returns how many it deleted.
+func (l *Log[U]) Prune(ctx context.Context, panel string, before time.Time) (int64, error) {
+	return db.Table(l.table).WhereEq("panel", panel).WhereLt("created_at", before).Delete(ctx)
 }
 
 // HasTable reports whether the application migrated the log's table.
@@ -60,96 +142,70 @@ func (l *Log[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, l.table)
 }
 
-// Prune deletes just the named panel's entries older than before.
-func (l *Log[U]) Prune(ctx context.Context, panel string, before time.Time) error {
-	_, err := db.Table(l.table).WhereEq("panel", panel).WhereLt("created_at", before).Delete(ctx)
-	return err
-}
-
-// Entries reads a record's stored history, newest first, before the viewer's
-// policy narrows the fields. It is for the application's audit and tests.
-func (l *Log[U]) Entries(ctx context.Context, panel, resource string, key any) ([]Entry, error) {
-	return l.record(panel, resource, fmt.Sprint(key)).Get[Entry](ctx)
-}
-
-func (l *Log[U]) record(panel, resource, key string) *db.Query {
-	return db.Table(l.table).WhereEq("panel", panel).WhereEq("resource", halogen.ActivityResourceSlug(resource)).WhereEq("record_key", key).OrderByDesc("id")
-}
-
-func tenant(ctx context.Context) *string {
-	if id, ok := tenancy.Key[any](ctx); ok {
-		return new(fmt.Sprint(id))
-	}
-	return nil
-}
-
-func detail(name string, v any) halogen.FieldChange {
-	value, _ := json.Marshal(v)
-	return halogen.FieldChange{Field: name, Old: []byte("null"), New: value}
-}
-
-// Listen registers writes at dispatch so a failed write also rolls back its
-// history. Security events have no record and run after commit.
-func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
-	excluded := map[string]bool{}
-	for _, resource := range p.Resources {
-		if !resource.Logged {
-			excluded[resource.Labels.Slug] = true
+// One query for the users of rows and one for the sizes of their batches, which count the entries that rows don't hold too.
+func (l *Log[U]) stored(ctx context.Context, rows []row) (func(row) halogen.StoredActivity[U], error) {
+	var keys, batches []string
+	for _, entry := range rows {
+		if entry.UserID != nil && !slices.Contains(keys, *entry.UserID) {
+			keys = append(keys, *entry.UserID)
+		}
+		if entry.Batch != nil && !slices.Contains(batches, *entry.Batch) {
+			batches = append(batches, *entry.Batch)
 		}
 	}
-	save := func(ctx context.Context, panel, slug, actor, event string, key any, batch *string, changes []halogen.FieldChange) error {
-		slug = halogen.ActivityResourceSlug(slug)
-		if panel != p.Path || !p.IsCurrent(ctx) || excluded[slug] || actor == "" && key == nil {
-			return nil
+	users := map[string]*U{}
+	if len(keys) > 0 {
+		found, err := l.users(ctx, keys)
+		if err != nil {
+			return nil, err
 		}
-		e := Entry{Panel: panel, Event: event, Batch: batch, Tenant: tenant(ctx), Changes: db.NewJSON(changes)}
-		if key != nil {
-			e.RecordKey = new(fmt.Sprint(key))
+		for i := range found {
+			users[found[i].AuthIdentifier()] = &found[i]
 		}
-		if actor != "" {
-			e.UserID = &actor
-		}
-		if slug != "" {
-			e.Resource = &slug
-		}
-		return l.Record(ctx, e)
 	}
-	app.Listeners(
-		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.RecordCreated) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "created", e.Key, nil, e.Changes)
-		}),
-		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.RecordUpdated) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "updated", e.Key, nil, e.Changes)
-		}),
-		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.RecordDeleted) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "deleted", e.Key, nil, e.Changes)
-		}),
-		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.ActionRan) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, nil, e.Changes)
-		}),
-		laravel.ListenAtDispatch(func(ctx context.Context, e halogen.BulkActionRan) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, e.Action, e.Key, &e.Batch, e.Changes)
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.LoggedIn) error {
-			return save(ctx, e.Panel, "", e.Actor, "logged_in", nil, nil, []halogen.FieldChange{detail("ip", e.IP)})
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.LoggedOut) error {
-			return save(ctx, e.Panel, "", e.Actor, "logged_out", nil, nil, nil)
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.PasswordReset) error {
-			return save(ctx, e.Panel, "", e.Actor, "password_reset", nil, nil, []halogen.FieldChange{detail("ip", e.IP)})
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.AuthorizationDenied) error {
-			return save(ctx, e.Panel, "", e.Actor, "authorization_denied", nil, nil, []halogen.FieldChange{detail("method", e.Method), detail("path", e.Path)})
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.ExportDownloaded) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "export_downloaded", nil, nil, []halogen.FieldChange{detail("file", e.File)})
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.ImportStarted) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "import_started", nil, nil, []halogen.FieldChange{detail("rows", e.Rows)})
-		}),
-		laravel.Listen(func(ctx context.Context, e halogen.ImportEnded) error {
-			return save(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), nil, nil, []halogen.FieldChange{detail("written", e.Written), detail("refused", e.Refused)})
-		}),
-	)
+	sizes, err := l.batchSizes(ctx, batches)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(entry row) halogen.StoredActivity[U] {
+		activity := halogen.Activity{
+			Actor: optional.Value(entry.UserID), Panel: entry.Panel, Resource: optional.Value(entry.Resource), RecordKey: optional.Value(entry.RecordKey),
+			Event: entry.Event, Batch: optional.Value(entry.Batch), Tenant: optional.Value(entry.Tenant), Changes: entry.Changes.V,
+		}
+		if entry.Origin != nil {
+			activity.Origin = entry.Origin.V
+		}
+
+		return halogen.StoredActivity[U]{Activity: activity, ID: entry.ID, User: users[activity.Actor], BatchSize: sizes[activity.Batch], CreatedAt: entry.CreatedAt}
+	}, nil
+}
+
+func (l *Log[U]) users(ctx context.Context, keys any) ([]U, error) {
+	column, err := bind.KeyColumn(reflect.TypeFor[U]())
+	if err != nil {
+		return nil, err
+	}
+
+	return model.Query[U]().WhereIn(column, keys).Get(ctx)
+}
+
+func (l *Log[U]) batchSizes(ctx context.Context, batches []string) (map[string]int64, error) {
+	if len(batches) == 0 {
+		return nil, nil
+	}
+	type total struct {
+		Batch   string
+		Counted int64
+	}
+	counts, err := db.Table(l.table).WhereIn("batch", batches).SelectRaw("batch, count(*) as counted").GroupBy("batch").Get[total](ctx)
+	if err != nil {
+		return nil, err
+	}
+	sizes := make(map[string]int64, len(counts))
+	for _, count := range counts {
+		sizes[count.Batch] = count.Counted
+	}
+
+	return sizes, nil
 }

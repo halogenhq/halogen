@@ -12,6 +12,8 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -317,7 +319,7 @@ func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Re
 	shown := actionsOf(t, func(r *Resource[post]) *Resource[post] {
 		return r.RecordActions(rows...).ToolbarActions()
 	})
-	translator, err := i18n.NewTranslator()
+	translator, err := messages.New()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +336,7 @@ func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Re
 			key, replace = "resources.actions.new", map[string]string{"label": "post"}
 		}
 		action := bound.Action.Schema
-		action.Label = i18n.Replace(translator.Message(i18n.English, key), replace)
+		action.Label = localize.Replace(translator.Message(i18n.English, key), replace)
 		shown.Table.HeaderActions = append(shown.Table.HeaderActions, schema.ActionItem{Action: &action})
 	}
 

@@ -1,7 +1,7 @@
+import type { RecordChange } from '@halogenhq/core/realtime';
 import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/ui/button';
-import type { RecordChange } from '@/hooks/use-live-record';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 

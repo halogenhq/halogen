@@ -51,6 +51,13 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
                 .iter()
                 .filter(|resource| resource.activity_log().is_none())
                 .map(|resource| resource.identity().slug().to_owned())
+                .chain(
+                    panel
+                        .pages
+                        .iter()
+                        .filter(|page| !page.has_activity_log())
+                        .map(|page| page.slug().to_owned()),
+                )
                 .collect();
             crate::activity_log::listeners::listen(app, &panel, Arc::clone(&log.store), without);
         }

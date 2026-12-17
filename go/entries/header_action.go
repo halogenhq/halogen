@@ -23,7 +23,7 @@ type headerAction struct {
 //
 //	form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Feature]())
 func HeaderAction[A any]() form.RecordHeaderAction {
-	return &headerAction{named: action.TypeOf(new(A))}
+	return &headerAction{named: bind.TypeOf(new(A))}
 }
 
 // HeaderURLAction shows action in the header of an infolist's section, on

@@ -11,6 +11,7 @@ use crate::ai::resource_server::{self, AiCaller, Credential};
 use crate::ai::{Decision, Scope};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::middleware::panel_access;
+use crate::http::user_decisions;
 use crate::panel::AnyPanel;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -40,6 +41,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
             path: path.clone(),
         };
         origin(&caller.credential).enter();
+        user_decisions::enter(&method).await;
         if let Err(error) = panel_access(panel, &caller.user).await?.authorize() {
             dispatch_security(denied()).await;
             return Err(error);

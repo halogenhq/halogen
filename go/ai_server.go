@@ -222,7 +222,7 @@ func (p *panel) actingAs(r *web.Request, user auth.Authenticatable) (*web.Reques
 	if err != nil {
 		return nil, err
 	}
-	ctx = p.serves(bind.WithFormDefaults(p.users.With(ctx, user), p.formDefaults))
+	ctx = asksOnce(p.serves(bind.WithFormDefaults(p.users.With(ctx, user), p.formDefaults)), r)
 	if p.tenancy != nil && r.PathValue("tenant") != "" {
 		current, err := p.tenancy.identify(r.WithContext(ctx), user)
 		if err != nil {

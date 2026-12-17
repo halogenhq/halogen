@@ -487,3 +487,36 @@ func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
 
 	return found, nil
 }
+
+func (r *resource) scopedKeys(ctx context.Context, column string) any {
+	return r.scoped(ctx).Select(column)
+}
+
+// No URL names the parent here, so the parents' scope and View policy are checked before any child is returned.
+func (r *resource) underParents(ctx context.Context, q rows.Rows) rows.Rows {
+	if r.nested != nil {
+		q = q.WhereIn(r.search.parent.ForeignKey, r.nested.parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
+	}
+	return q
+}
+
+func (r *resource) forParent(ctx context.Context, record any) (*resource, error) {
+	if r.nested == nil {
+		return r, nil
+	}
+	owner := reflect.ValueOf(record).Elem().FieldByIndex(r.search.parent.Index)
+	if owner.IsNil() {
+		return nil, nil
+	}
+	if ok, err := isAllowed(r.nested.parent.authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
+		return nil, err
+	}
+	key, err := r.nested.parent.routeKeyOf(owner.Interface())
+	if err != nil {
+		return nil, err
+	}
+	bound, nested := *r, *r.nested
+	nested.key, nested.slug = key, r.labels.Slug
+	bound.nested = &nested
+	return &bound, nil
+}

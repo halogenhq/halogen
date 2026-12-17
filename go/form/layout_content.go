@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -34,7 +35,7 @@ type Callout struct {
 //	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
 	c := &Callout{}
-	c.heading, c.headingKey = i18n.WordsOf(heading)
+	c.heading, c.headingKey = messages.WordsOf(heading)
 	c.self = c
 
 	return c
@@ -42,7 +43,7 @@ func NewCallout[T i18n.Words](heading T) *Callout {
 
 // Description sets the text below the heading: words, or a catalog's label.
 func (c *Callout) Description[T i18n.Words](description T) *Callout {
-	c.description, c.descriptionKey = i18n.WordsOf(description)
+	c.description, c.descriptionKey = messages.WordsOf(description)
 
 	return c
 }
@@ -142,7 +143,7 @@ type EmptyState struct {
 // nothing to show: words, or a catalog's label, which reads in the request's
 // locale.
 func NewEmptyState[T i18n.Words](heading T) *EmptyState {
-	words, key := i18n.WordsOf(heading)
+	words, key := messages.WordsOf(heading)
 	e := &EmptyState{heading: words}
 	e.self = e
 	e.texts.set("heading", key)
@@ -154,7 +155,7 @@ func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 // words, or a catalog's label.
 func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
 	var key *i18n.Label
-	e.description, key = i18n.WordsOf(description)
+	e.description, key = messages.WordsOf(description)
 	e.texts.set("description", key)
 
 	return e
@@ -250,7 +251,7 @@ func (i *Icon) Color(color schema.Color) *Icon {
 // tooltip: words, or a catalog's label.
 func (i *Icon) Label[T i18n.Words](label T) *Icon {
 	var key *i18n.Label
-	i.label, key = i18n.WordsOf(label)
+	i.label, key = messages.WordsOf(label)
 	i.texts.set("label", key)
 
 	return i

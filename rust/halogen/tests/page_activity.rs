@@ -1,0 +1,299 @@
+//! A schema page's saves in the panel's activity log, which an in-memory store keeps. Each reader of the Activity page
+//! sees what the page itself would show them: no page that they can't open, no field that it hides, no password, and
+//! nothing of another user's profile.
+
+use std::sync::Mutex;
+
+use halogen::activity_log::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity};
+use halogen::events::PageSaved;
+use halogen::form::{Form, TextInput};
+use halogen::store::ActivityLogStore;
+use halogen::testing::assert_write_event;
+use halogen::testing::prelude::*;
+use halogen::{ActionResult, Input, Panel, any_user};
+use laravel::auth::policy;
+use laravel::event;
+use laravel::inertia::ScrollMetadata;
+use laravel::testing::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+pub mod support;
+
+use support::renderer::Fixture;
+use support::{EDITOR, User, WRITER, boot_report};
+
+pub struct DeskPolicy;
+
+#[policy]
+impl DeskPolicy {
+    pub fn view(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view_budget(user: &User) -> bool {
+        user.is_editor
+    }
+}
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct Desk {
+    name: String,
+    budget: i64,
+    api_key: Option<String>,
+}
+
+fn desk(form: Form<Desk>) -> Form<Desk> {
+    form.components((
+        TextInput::new(Desk::name),
+        TextInput::new(Desk::budget).visible_for(DeskPolicy::view_budget),
+        TextInput::new(Desk::api_key).password(),
+    ))
+}
+
+fn mounted() -> Desk {
+    Desk {
+        name: "The Forge".to_owned(),
+        budget: 100,
+        api_key: None,
+    }
+}
+
+/// A page that everyone opens and whose form hides the budget from all but the editors.
+#[halogen::page(policy = DeskPolicy::view, user = User)]
+impl halogen::Page for SettingsPage {
+    fn components(form: Form<Desk>) -> Form<Desk> {
+        desk(form)
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<Option<Desk>> {
+        Ok(Some(mounted()))
+    }
+
+    async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+/// A page that only the editors open.
+#[halogen::page(policy = DeskPolicy::view_budget, user = User)]
+impl halogen::Page for BudgetPage {
+    fn components(form: Form<Desk>) -> Form<Desk> {
+        desk(form)
+    }
+
+    async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[halogen::page(policy = DeskPolicy::view, user = User, without_activity_log)]
+impl halogen::Page for SurveyPage {
+    fn components(form: Form<Desk>) -> Form<Desk> {
+        desk(form)
+    }
+
+    async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[halogen::page(policy = DeskPolicy::view, user = User)]
+impl halogen::Page for AccountPage {
+    fn components(form: Form<Desk>) -> Form<Desk> {
+        desk(form)
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<Option<Desk>> {
+        Ok(Some(mounted()))
+    }
+
+    async fn submit(_user: &User, _desk: Desk) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[halogen::page(policy = DeskPolicy::view, user = User, without_activity_log)]
+impl halogen::Page for AboutPage {
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+}
+
+/// The entries of every test of the file, each of which saves a page of its own.
+static ENTRIES: Mutex<Vec<(String, NewActivity)>> = Mutex::new(Vec::new());
+
+#[laravel::model::model(table = "activity_log")]
+struct Log {
+    id: i64,
+}
+
+impl ActivityLogStore<User> for Log {
+    async fn record(activity: NewActivity) -> laravel::Result<()> {
+        let mut entries = ENTRIES.lock().unwrap();
+        let id = format!("{:026}", entries.len() + 1);
+        entries.push((id, activity));
+        Ok(())
+    }
+
+    async fn timeline(
+        _record: ActivityRecord<'_>,
+        _per_page: u64,
+        cursor_name: &str,
+    ) -> laravel::Result<ActivityTimelinePage<User>> {
+        Ok(ActivityTimelinePage {
+            entries: Vec::new(),
+            scroll: ScrollMetadata {
+                page_name: cursor_name.to_owned(),
+                previous_page: None,
+                next_page: None,
+                current_page: None,
+            },
+        })
+    }
+
+    async fn list(query: &ActivityQuery) -> laravel::Result<Vec<StoredActivity<User>>> {
+        let entries = ENTRIES.lock().unwrap();
+        Ok(entries
+            .iter()
+            .rev()
+            .filter(|(id, entry)| {
+                entry
+                    .resource
+                    .as_ref()
+                    .is_some_and(|resource| query.resources.contains(resource))
+                    && query.before.as_ref().is_none_or(|before| id < before)
+            })
+            .map(|(id, entry)| StoredActivity {
+                id: id.clone(),
+                actor: [EDITOR, WRITER].into_iter().find(|user| entry.user == user.id),
+                origin: entry.origin.clone(),
+                resource: entry.resource.clone(),
+                record_key: entry.record_key.clone(),
+                event: entry.event.clone(),
+                batch: None,
+                batch_size: None,
+                tenant: entry.tenant.clone(),
+                changes: entry.changes.clone(),
+                created_at: "2026-12-17T09:00:00Z".to_owned(),
+            })
+            .collect())
+    }
+
+    async fn actors(_panel: &str) -> laravel::Result<Vec<User>> {
+        Ok(Vec::new())
+    }
+
+    async fn has_table() -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    async fn prune(_panel: &str, _before: &str) -> laravel::Result<u64> {
+        Ok(0)
+    }
+}
+
+fn panel() -> Panel<User> {
+    Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .page::<SettingsPage>()
+        .page::<BudgetPage>()
+        .page::<SurveyPage>()
+        .profile::<AccountPage>()
+        .activity_log::<Log>()
+        .activity_log_page(DeskPolicy::view)
+}
+
+fn create() -> Application {
+    support::create(panel())
+}
+
+/// The changes of the entry of `page` that `reader` sees on the Activity page, or `None` without the entry.
+async fn changes(app: &Application, reader: &User, page: &str) -> Option<Vec<(String, Value, Value, bool)>> {
+    let activity = app.get("/admin/activity").acting_as(reader).await.assert_halogen();
+    let rows = activity
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the rows");
+    let row = rows.iter().find(|row| row["resource"] == page)?;
+    assert_eq!(row["label"], "Saved");
+    let changes = row["entry"]["changes"].as_array().expect("the entry's changes");
+    Some(
+        changes
+            .iter()
+            .map(|change| {
+                (
+                    change["field"].as_str().unwrap_or_default().to_owned(),
+                    change["old"].clone(),
+                    change["new"].clone(),
+                    change["masked"] == true,
+                )
+            })
+            .collect(),
+    )
+}
+
+async fn save(app: &Application, page: &str) {
+    app.patch(format!("/admin/{page}"))
+        .json(json!({ "name": "The Anvil", "budget": 250, "api_key": "sk-live-1" }))
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+}
+
+#[laravel::test(app = create)]
+async fn a_reader_of_the_log_sees_what_the_page_shows_them(app: Application) {
+    save(&app, "settings").await;
+    save(&app, "budget").await;
+
+    let name = ("name".to_owned(), json!("The Forge"), json!("The Anvil"), false);
+    let budget = ("budget".to_owned(), json!(100), json!(250), false);
+    let key = ("api_key".to_owned(), Value::Null, Value::Null, true);
+    assert_eq!(
+        changes(&app, &EDITOR, "settings").await,
+        Some(vec![name.clone(), budget, key.clone()])
+    );
+    assert_eq!(changes(&app, &WRITER, "settings").await, Some(vec![name, key]));
+    // A page without a mount changes each field from nothing.
+    assert_eq!(
+        changes(&app, &EDITOR, "budget")
+            .await
+            .expect("the editors open the page")[1],
+        ("budget".to_owned(), Value::Null, json!(250), false)
+    );
+    assert_eq!(changes(&app, &WRITER, "budget").await, None);
+    assert!(!format!("{:?}", ENTRIES.lock().unwrap()).contains("sk-live-1"));
+}
+
+#[laravel::test(app = create)]
+async fn a_users_profile_keeps_its_changes_from_the_others(app: Application) {
+    save(&app, "account").await;
+    assert_eq!(
+        changes(&app, &EDITOR, "account").await.map(|changes| changes.len()),
+        Some(3)
+    );
+    assert_eq!(changes(&app, &WRITER, "account").await, Some(Vec::new()));
+}
+
+#[laravel::test(app = create)]
+async fn a_page_without_activity_log_dispatches_its_event_and_records_nothing(app: Application) {
+    save(&app, "survey").await;
+    assert_eq!(changes(&app, &EDITOR, "survey").await, None);
+
+    let events = event::fake();
+    save(&app, "survey").await;
+    assert_write_event::<PageSaved>(&events, |saved| {
+        saved.page == "survey"
+            && saved.change("name").is_some_and(|change| change.new == "The Anvil")
+            && saved.change("api_key").is_some_and(|change| change.new == "[redacted]")
+    });
+}
+
+#[test]
+fn the_boot_refuses_to_leave_a_page_that_saves_nothing_out_of_the_log() {
+    let report = boot_report(&panel().page::<AboutPage>());
+    assert!(
+        report.contains("has no `submit`, so the activity log records none of its saves"),
+        "{report}"
+    );
+}

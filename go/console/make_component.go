@@ -14,7 +14,7 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// MakeComponent is make:halogen-component, which writes a form field, with
+// makeComponentCommand is make:halogen-component, which writes a form field, with
 // --column a table column, or with --entry an entry, whose component is the
 // application's own, for the panel's renderer, or with --element as a
 // custom element, which every renderer hosts and which may also be a
@@ -23,7 +23,7 @@ import (
 // component receives, the component's <name>.schema.json, which describes
 // them, and the component itself, registered in the application's asset
 // module.
-type MakeComponent struct {
+type makeComponentCommand struct {
 	dir     string
 	column  bool
 	entry   bool
@@ -33,21 +33,21 @@ type MakeComponent struct {
 }
 
 // Name returns the command's name.
-func (*MakeComponent) Name() string { return "make:halogen-component" }
+func (*makeComponentCommand) Name() string { return "make:halogen-component" }
 
 // Description returns the command's summary.
-func (*MakeComponent) Description() string {
+func (*makeComponentCommand) Description() string {
 	return "Create a field, column, entry, widget or render hook whose component is the application's own"
 }
 
 // Arguments declares NAME, the component.
-func (*MakeComponent) Arguments() []laravel.Argument {
+func (*makeComponentCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The component, such as MapPicker", Required: true}}
 }
 
 // Flags declares the kinds, --column, --entry, --widget and --hook, a form
 // field by default, --element, and --dir, the panel's package directory.
-func (m *MakeComponent) Flags(flags *flag.FlagSet) {
+func (m *makeComponentCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.column, "column", false, "Make a table column rather than a form field")
 	flags.BoolVar(&m.entry, "entry", false, "Make an entry of an infolist rather than a form field")
 	flags.BoolVar(&m.widget, "widget", false, "With --element, make a widget's content rather than a form field")
@@ -56,7 +56,7 @@ func (m *MakeComponent) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, and the ID of the panel whose renderer the component is written for")
 }
 
-func (m *MakeComponent) kind() string {
+func (m *makeComponentCommand) kind() string {
 	kinds := map[string]bool{"column": m.column, "entry": m.entry, "widget": m.widget, "hook": m.hook}
 	chosen := "field"
 	for name, on := range kinds {
@@ -74,7 +74,7 @@ func (m *MakeComponent) kind() string {
 
 // Run writes the component's constructor and props, its schema and the
 // component, and registers it in the asset module.
-func (m *MakeComponent) Run(ctx context.Context, c *console.Console) error {
+func (m *makeComponentCommand) Run(ctx context.Context, c *console.Console) error {
 	kind := m.kind()
 	switch {
 	case kind == "":

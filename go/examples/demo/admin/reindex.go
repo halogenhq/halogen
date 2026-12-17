@@ -6,11 +6,9 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
@@ -31,9 +29,9 @@ func (j ReindexPost) Handle(ctx context.Context) error {
 	if !ok {
 		return errors.New("a post's reindex runs under the title of the save that queued it")
 	}
-	return Activity.Record(ctx, activitylog.Entry{
-		UserID: &j.Actor, Panel: "/admin", Resource: new("posts"), RecordKey: new(strconv.FormatInt(j.PostID, 10)),
-		Event: "reindexed", Tenant: new(strconv.FormatInt(publication, 10)), Changes: db.NewJSON([]halogen.FieldChange{}),
+	return Activity.Record(ctx, halogen.Activity{
+		Actor: j.Actor, Panel: "/admin", Resource: "posts", RecordKey: strconv.FormatInt(j.PostID, 10),
+		Event: "reindexed", Tenant: strconv.FormatInt(publication, 10),
 	})
 }
 

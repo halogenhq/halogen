@@ -91,7 +91,7 @@ function Shell({
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
     const { broadcasting } = panel;
     useEffect(() => {
-        if (broadcasting) void import('@/lib/realtime').then(({ connectRealtime }) => connectRealtime(broadcasting));
+        if (broadcasting) void import('@/lib/realtime').then(({ realtime }) => realtime.connect(broadcasting));
     }, [broadcasting]);
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.

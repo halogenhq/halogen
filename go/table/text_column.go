@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/textformat"
@@ -264,7 +265,7 @@ func (c *TextColumn) Wrap() *TextColumn {
 // catalog's label, which reads in the request's locale.
 func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
 	var key *i18n.Label
-	c.placeholder, key = i18n.WordsOf(placeholder)
+	c.placeholder, key = messages.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -291,7 +292,7 @@ func (c *TextColumn) Compact() *TextColumn {
 // Tooltip sets the tooltip of every cell: words, or a catalog's label.
 func (c *TextColumn) Tooltip[T i18n.Words](tooltip T) *TextColumn {
 	var key *i18n.Label
-	c.tooltip, key = i18n.WordsOf(tooltip)
+	c.tooltip, key = messages.WordsOf(tooltip)
 	c.texts.set("tooltip", key)
 
 	return c

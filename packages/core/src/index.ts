@@ -27,7 +27,7 @@ export {
 } from './elements';
 export type { FieldProps, BreadcrumbItem, LayoutProps, WithOnceProps } from './types';
 export { VERSION, LUCIDE_VERSION } from './version';
-export { RECORDS_CHANGED, NOTIFICATION, COLLABORATION_UPDATED, FIELD_FOCUS } from './realtime';
+export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
 export { formatNumber, formatDate, limitWords, splitList } from './format';
 export { loadCatalog, registerCatalog } from './catalog';
 export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
@@ -92,7 +92,6 @@ export {
 export type { FormSession, FormSessionOptions, FormEndpoint, LiveEndpoint, ActionsEndpoint } from './form-session';
 export {
     type FormValues,
-    fieldFocus,
     isDisabled,
     isLocked,
     initialValues,

@@ -56,11 +56,12 @@ pub struct NewActivity {
     pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
-    /// The record's resource, by slug.
+    /// The record's resource, or the page that was saved, by slug.
     pub resource: Option<String>,
     /// The record's primary key, as text.
     pub record_key: Option<String>,
-    /// `created`, `updated` or `deleted`, an action's wire name, or a security event's name.
+    /// `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security event's
+    /// name.
     pub event: String,
     /// The bulk run that the entry belongs to, which its other records' entries share.
     pub batch: Option<String>,
@@ -87,7 +88,7 @@ pub struct ActivityRecord<'a> {
 pub struct ActivityQuery {
     /// The panel's path.
     pub panel: String,
-    /// The resources whose entries the query keeps, by slug.
+    /// The resources and the pages whose entries the query keeps, by slug.
     pub resources: Vec<String>,
     /// Whether the query keeps the entries without a record, such as a login's.
     pub without_record: bool,
@@ -117,7 +118,7 @@ pub struct StoredActivity<U> {
     pub actor: Option<U>,
     /// Where it comes from.
     pub origin: Origin,
-    /// The record's resource, by slug.
+    /// The record's resource, or the page that was saved, by slug.
     pub resource: Option<String>,
     /// The record's primary key, as text.
     pub record_key: Option<String>,

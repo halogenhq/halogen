@@ -261,6 +261,10 @@ A plugin's route identifies no tenant by itself. A plugin that can't serve a pan
 
 A plugin listens to the resources' write events with the listeners that its `Install` adds with `Listeners`. A listener that `laravel.ListenAtDispatch` makes runs inside the write's transaction, so its own writes commit or roll back with the record. In a tenant's request, `tenancy.Key` reads the tenant's key from the context. An event names its resource by slug, so a plugin that follows one of the application's resources compares the event's `Resource` with that resource's slug. [Server events](../reference/events.md) lists the events.
 
+## Actions that call a service
+
+A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`WithoutDatabaseTransactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call, and on PostgreSQL a query that fails would fail each query after it. Test the action on a panel with `DatabaseTransactions()`, as well as on one without.
+
 ## What the boot checks
 
 | Check | The report names |

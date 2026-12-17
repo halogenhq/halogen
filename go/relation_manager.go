@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
@@ -117,7 +118,7 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // Title sets the text of the manager's tab and heading: words, or a
 // catalog's label, which reads in the request's locale.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
-	m.engine.title, m.engine.titleKey = i18n.WordsOf(title)
+	m.engine.title, m.engine.titleKey = messages.WordsOf(title)
 
 	return m
 }

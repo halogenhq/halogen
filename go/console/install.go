@@ -18,7 +18,7 @@ import (
 	"go.laravel.com/date"
 )
 
-// Install is halogen:install, which writes the application's admin panel
+// installCommand is halogen:install, which writes the application's admin panel
 // for its models.User, drawn by the renderer package that --renderer names,
 // and the test that it boots, each once, and with the storage flags each
 // store of the panel's that keeps its rows in the application's database,
@@ -30,7 +30,7 @@ import (
 // and the tables that run the imports (--imports). --agents writes the
 // halogen agent skill to .agents/skills/halogen and prints the command that a
 // coding agent starts the development server with.
-type Install struct {
+type installCommand struct {
 	dir      string
 	renderer string
 	stores   map[string]*bool
@@ -46,14 +46,14 @@ const (
 var skill []byte
 
 // Name returns the command's name.
-func (*Install) Name() string { return "halogen:install" }
+func (*installCommand) Name() string { return "halogen:install" }
 
 // Description returns the command's summary.
-func (*Install) Description() string { return "Create the admin panel" }
+func (*installCommand) Description() string { return "Create the admin panel" }
 
 // Flags declares --dir, the panel's package directory, --renderer, the
 // import path of the renderer's package, and a flag of each store.
-func (i *Install) Flags(flags *flag.FlagSet) {
+func (i *installCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&i.dir, "dir", panelDir, "The panel's package directory, which is also its path")
 	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
 	i.stores = map[string]*bool{}
@@ -138,14 +138,14 @@ var stores = []store{
 	},
 }
 
-func (i *Install) on(store store) bool {
+func (i *installCommand) on(store store) bool {
 	set, ok := i.stores[store.flag]
 
 	return ok && *set
 }
 
 // Run writes the panel's package and says how to list it.
-func (i *Install) Run(ctx context.Context, c *console.Console) error {
+func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	if !token.IsIdentifier(i.dir) || token.IsKeyword(i.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", i.dir)
 	}
@@ -225,7 +225,7 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-func (i *Install) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {
+func (i *installCommand) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {
 	if store.file != "" {
 		file := filepath.Join(i.dir, store.file+".go")
 		imported := strings.SplitN(store.constructor, ".", 2)[0]

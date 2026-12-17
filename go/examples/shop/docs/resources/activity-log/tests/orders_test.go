@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/halogentest"
 
 	shop "shop/admin"
@@ -45,10 +44,10 @@ func TestANewCountryIsInTheOrdersHistory(t *testing.T) {
 		AssertRedirect(orders + "/" + order.Number + "/edit")
 
 	halogentest.AssertActivityLogged(t, client.Context(), admin.ActivityLog, "/admin", "orders", order.ID,
-		func(entry activitylog.Entry) bool {
+		func(entry halogen.StoredActivity[models.User]) bool {
 			return entry.Event == "updated" &&
-				entry.UserID != nil && *entry.UserID == staff.AuthIdentifier() &&
-				slices.ContainsFunc(entry.Changes.V, func(change halogen.FieldChange) bool {
+				entry.Actor == staff.AuthIdentifier() &&
+				slices.ContainsFunc(entry.Changes, func(change halogen.FieldChange) bool {
 					return change.Field == "shipping_country"
 				})
 		})

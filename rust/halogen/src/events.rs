@@ -24,6 +24,9 @@
 //! resource. Only the panel's own writes dispatch them, and those always write one record at a time:
 //! a bulk action, such as the bulk delete, writes each record on its own.
 //!
+//! [`PageSaved`] follows the save of a schema page's form, such as the application's settings, in the
+//! same way.
+//!
 //! Each carries its [`Origin`]: the panel's own pages, an AI client through the panel's MCP server,
 //! a client of its HTTP API, or the panel's assistant, which all write through the same handlers.
 //!
@@ -252,6 +255,35 @@ action_event!(
     /// changed.
     BulkActionRan
 );
+
+/// A user saved the form of a schema page, such as the application's settings. Its changes hold the
+/// form's fields whose values the save changed from what the page's
+/// [`mount`](crate::Page::mount) gave, each from `null` on a page without one, as
+/// [`submit`](crate::Page::submit) received them. A password is [`MASKED`], as is a list whose items
+/// hold one, and the user's current password isn't among them. A save that changes no field dispatches
+/// none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PageSaved {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The page's slug, under its cluster's, such as `website/settings`.
+    pub page: String,
+    /// The key of the user who saved it.
+    pub actor: Value,
+    /// Where the save comes from.
+    pub origin: Origin,
+    /// The form's fields that the save changed.
+    pub changes: Vec<FieldChange>,
+}
+
+impl PageSaved {
+    /// The change of `field`, if the save changed it.
+    pub fn change(&self, field: &str) -> Option<&FieldChange> {
+        self.changes.iter().find(|change| change.field == field)
+    }
+}
+
+impl WriteEvent for PageSaved {}
 
 /// One of the write events, which
 /// [`assert_write_event`](crate::testing::assert_write_event) asserts.

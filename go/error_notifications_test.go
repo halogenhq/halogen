@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 // debug sets APP_DEBUG.
@@ -109,7 +110,7 @@ func TestAnErrorNotificationReadsInTheLocaleOfTheRequestThatFails(t *testing.T) 
 			ErrorNotification(http.StatusInternalServerError, catalog.Label("broken"), catalog.Label("soon"))
 	})
 	for locale, want := range map[string][2]string{"en": {"Broken", "We're on it."}, "vi": {"Có lỗi", "Chúng tôi đang xử lý."}} {
-		browser := client.WithCookie(i18n.LocaleCookie, locale)
+		browser := client.WithCookie(localize.Cookie, locale)
 		browser.Get("/admin/preferences").AssertOK().
 			AssertProp("panel.errorNotifications", map[string]any{"500": map[string]any{"title": want[0], "body": want[1]}})
 		browser.From("/admin/preferences").PatchJSON("/admin/preferences", map[string]any{"theme": "dark"}).AssertOK().

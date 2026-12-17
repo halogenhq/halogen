@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/mcpwire"
 )
 
@@ -330,7 +330,7 @@ func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, 
 		records = p.trans(r, "bulk_actions.records_and_more", map[string]string{"records": records, "more": fmt.Sprint(more)})
 	}
 
-	return i18n.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
+	return localize.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
 		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records,
 	}), nil
 }

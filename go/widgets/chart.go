@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"reflect"
 
-	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -121,7 +121,7 @@ func (c *Chart) YAxis(format schema.NumberFormat) *Chart {
 // rather than the user's. A tag that isn't one, such as vi_VN, fails the
 // widget's request with the problem.
 func (c *Chart) Locale(locale string) *Chart {
-	if err := i18n.CheckTag(locale); err != nil {
+	if err := localize.CheckTag(locale); err != nil {
 		c.problems = append(c.problems, fmt.Errorf("the chart's locale: %w", err))
 	}
 	c.chart.Locale = &locale

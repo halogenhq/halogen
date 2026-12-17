@@ -10,16 +10,21 @@ use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
 use crate::auth::confirmation;
-use crate::form::StoredFiles;
+use crate::events::PageSaved;
 use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, related_models};
+use crate::form::{Operation, StoredFiles};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
-use crate::page::{AnyPage, MountedRecord, Page, Registered, TABLE, denial, mounted_record, object, transaction};
+use crate::macro_support::{dispatch_write, written_by};
+use crate::page::{
+    self, AnyPage, MountedRecord, Page, Registered, Submitted, TABLE, VERSION, changes, denial, mounted_record, object,
+    transaction,
+};
 use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, props};
-use crate::{ActionResult, Notification, Panel};
+use crate::{Notification, Panel};
 
 pub(crate) async fn show<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
@@ -27,15 +32,21 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<inertia::Page> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
-    let mounted = P::mount(&user).await?;
     let submit_denial = if P::HAS_SUBMIT {
         denial(P::authorize_submit(&user).await?)
     } else {
         None
     };
+    // Before `mount`, so that a save between the two is a conflict rather than lost.
+    let version = if P::HAS_SUBMIT && submit_denial.is_none() {
+        page.version(&user).await?
+    } else {
+        None
+    };
+    let mounted = P::mount(&user).await?;
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
     let title = page.heading(&user, mounted.as_ref());
@@ -59,6 +70,9 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let (record, urls) = match mounted {
         Some(data) => {
             let mut mounted = mounted_record(page.form(), operation, data, &access).await?;
+            if let Some(version) = version {
+                mounted.record.insert(VERSION.to_owned(), version.into());
+            }
             (Some(std::mem::take(&mut mounted.record)), mounted)
         }
         None => (None, MountedRecord::default()),
@@ -144,15 +158,21 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     session: Session,
-    Json(input): Json<Map<String, Value>>,
+    Json(mut input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
+    let sent = if page.has_version_field() {
+        None
+    } else {
+        input.remove(VERSION).filter(|version| !version.is_null())
+    };
+    let transactions = panel.writes.database_transactions || sent.is_some();
     let mut stored = StoredFiles::default();
     let submitted = transaction(
-        panel.writes.database_transactions,
-        Box::pin(submit(&panel, page, &user, input, &mut stored)),
+        transactions,
+        Box::pin(submit(&panel, page, &user, input, sent, &mut stored)),
     )
     .await;
     stored.settle(&submitted).await;
@@ -161,7 +181,11 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     }
     let url = panel.url(&format!("/{}", page.slug()));
     match submitted {
-        Ok(result) => {
+        Ok(Submitted::Conflict(conflict)) => {
+            inertia::flash("conflict", conflict)?;
+            Ok(Redirect::back().into_response())
+        }
+        Ok(Submitted::Saved(result)) => {
             let (notification, redirect) = result.into_visit(&*panel)?;
             if panel.auth.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
                 session.put(verification::SEND_LINK, true);
@@ -182,15 +206,45 @@ async fn submit<P: Page>(
     page: &Registered<P>,
     user: &P::User,
     input: Map<String, Value>,
+    sent: Option<Value>,
     stored: &mut StoredFiles,
-) -> laravel::Result<ActionResult> {
-    let mounted = match P::mount(user).await? {
-        Some(data) => Some(object(serde_json::to_value(&data)?)?),
+) -> laravel::Result<Submitted> {
+    let current = match &sent {
+        Some(_) => page.version(user).await?.map(Value::from),
         None => None,
     };
-    let (data, files) = page.validate(panel, user, input, mounted).await?;
+    // Validating isn't saving, so a save since the page opened is no conflict yet.
+    let overtaken = current.filter(|current| sent.as_ref() != Some(current) && Precognition::current().is_none());
+    let mounted = match (P::mount(user).await?, overtaken) {
+        (Some(data), Some(version)) => {
+            let access = page.form().access(user).await?;
+            let theirs = mounted_record(page.form(), Operation::Edit, data, &access)
+                .await?
+                .record;
+            return Ok(Submitted::Conflict(schema::Conflict { theirs, version }));
+        }
+        (Some(data), None) => Some(object(serde_json::to_value(&data)?)?),
+        (None, _) => None,
+    };
+    let (data, files) = page.validate(panel, user, input, mounted.clone()).await?;
     *stored = files;
-    P::submit(user, data).await
+    let changes = match serde_json::to_value(&data)? {
+        Value::Object(submitted) => changes(page.form(), mounted.as_ref(), &submitted),
+        _ => Vec::new(),
+    };
+    let result = P::submit(user, data).await?;
+    if !changes.is_empty() {
+        let (panel, actor, origin) = written_by(user)?;
+        dispatch_write(PageSaved {
+            panel,
+            page: page.slug().to_owned(),
+            actor,
+            origin,
+            changes,
+        })
+        .await?;
+    }
+    Ok(Submitted::Saved(Box::new(result)))
 }
 
 // Under the page's `authorize_submit` too, since a read-only form never searches.
@@ -201,7 +255,7 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
     let query = OptionsQuery::of(&request);

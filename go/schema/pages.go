@@ -48,8 +48,8 @@ type ActivityEntry struct {
 	Changes []ActivityChange `json:"changes"`
 	// CreatedAt is when it happened, in RFC 3339.
 	CreatedAt string `json:"createdAt"`
-	// Event is the event: `created`, `updated` or `deleted`, an action's wire name, or a security
-	// event's, such as `logged_in`.
+	// Event is the event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a
+	// security event's, such as `logged_in`.
 	Event string `json:"event"`
 	// ID is the entry's ID, a ULID.
 	ID string `json:"id"`
@@ -64,9 +64,11 @@ type ActivityEntry struct {
 	RecordKey *string `json:"recordKey,omitzero"`
 	// RecordURL is the record's View page, when the record still exists and the viewer may view it.
 	RecordURL *string `json:"recordUrl,omitzero"`
-	// Resource is the slug of the record's resource, when the entry has one.
+	// Resource is the slug of the record's resource, or of the page whose form was saved, when the
+	// entry has one.
 	Resource *string `json:"resource,omitzero"`
-	// ResourceLabel is what one record of the resource is called, such as "post".
+	// ResourceLabel is what one record of the resource is called, such as "post", or the title of the
+	// page.
 	ResourceLabel *string `json:"resourceLabel,omitzero"`
 }
 
@@ -96,7 +98,7 @@ type ActivityKind string
 const (
 	// A record was created.
 	ActivityKindCreated ActivityKind = "created"
-	// A record was updated.
+	// A record was updated, or the form of a page was saved.
 	ActivityKindUpdated ActivityKind = "updated"
 	// A record was deleted.
 	ActivityKindDeleted ActivityKind = "deleted"

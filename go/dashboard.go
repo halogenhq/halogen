@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
@@ -86,7 +87,7 @@ func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 // show: words, or a catalog's label, which reads in the request's locale.
 // The home dashboard's defaults to the catalog's Dashboard.
 func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
-	d.engine.title, d.engine.titleKey = i18n.WordsOf(title)
+	d.engine.title, d.engine.titleKey = messages.WordsOf(title)
 
 	return d
 }
@@ -94,7 +95,7 @@ func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 // NavigationLabel sets the text of the dashboard's sidebar item, its title
 // unless set: words, or a catalog's label.
 func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
-	d.engine.navigationLabel, d.engine.navigationLabelKey = i18n.WordsOf(label)
+	d.engine.navigationLabel, d.engine.navigationLabelKey = messages.WordsOf(label)
 
 	return d
 }
@@ -170,7 +171,13 @@ func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Das
 // VisibleFor shows the dashboard, its page and its sidebar item, only to
 // the users whom ability allows; any other gets a 403.
 func (d *Dashboard[U, F]) VisibleFor(ability func() auth.Ability[U]) *Dashboard[U, F] {
-	d.engine.visible = users.CheckOf(ability)
+	engine, check := d.engine, users.CheckOf(ability)
+	if check == nil {
+		return d
+	}
+	engine.visible = func(ctx context.Context) error {
+		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return check(ctx) })
+	}
 
 	return d
 }

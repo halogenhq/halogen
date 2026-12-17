@@ -1,4 +1,5 @@
 mod breadcrumbs;
+mod changes;
 mod form;
 mod options;
 mod record;
@@ -12,12 +13,13 @@ use laravel::auth::Access;
 use laravel::routing::Router;
 
 pub(crate) use self::breadcrumbs::record_breadcrumbs;
+pub(crate) use self::changes::changes;
 pub(crate) use self::form::{MountedRecord, denial, mounted_record, object, unique_in};
 pub use self::options::PageOptions;
 pub use self::record::RecordPage;
 pub(crate) use self::record::{AnyRecordPage, RecordFrame, Submitted};
 pub use self::schema::Page;
-pub(crate) use self::schema::Registered;
+pub(crate) use self::schema::{Registered, VERSION, authorize};
 pub(crate) use self::sub_navigation::{
     ActivePage, SubPage, parse_record_page_path, record_page_path, relation_slug, sub_navigation, sub_navigation_badges,
 };
@@ -25,6 +27,7 @@ pub use self::sub_navigation::{NestedResource, SubNavigation, SubNavigationPage,
 pub use self::table::PageTable;
 pub(crate) use self::table::TABLE;
 use crate::PanelUser;
+use crate::activity_log::timeline::Narrowing;
 use crate::cluster::ClusterInfo;
 use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
@@ -167,6 +170,21 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     fn can_moderate_discussion<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
         let _ = user;
         Box::pin(async { Ok(false) })
+    }
+
+    // Whether the activity log records the page's saves, which the Activity page shows under `title`, with the fields
+    // that `narrowing` leaves the viewer.
+    fn has_activity_log(&self) -> bool {
+        false
+    }
+
+    fn title(&self) -> String {
+        String::new()
+    }
+
+    fn narrowing<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Narrowing> {
+        let _ = user;
+        Box::pin(async { Err(laravel::abort(404)) })
     }
 
     fn header_actions(&self) -> &dyn Any;

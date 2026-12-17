@@ -27,6 +27,17 @@ const (
 // An application with pages of its own writes its own server, which hands Halogen's pages to halogen.js.
 const panelsAlone = "import { serve } from './halogen.js';\n\nawait serve();\n"
 
+// Rendering is what Inertia's SSR server renders one panel's pages with.
+type Rendering struct {
+	// Bundle is the ssr.js of the panel's renderer.
+	Bundle []byte
+	// Messages are the messages of each of the panel's locales, by the URL
+	// that its pages load them from.
+	Messages map[string]map[string]string
+	// Version is the panel's asset version.
+	Version string
+}
+
 // Panels is what the bundle knows of the panels that it renders: the messages
 // at each URL that their pages load them from, and the asset version of each
 // panel.

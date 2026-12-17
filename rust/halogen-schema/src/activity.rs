@@ -10,7 +10,7 @@ pub enum ActivityKind {
     /// A record was created.
     #[default]
     Created,
-    /// A record was updated.
+    /// A record was updated, or the form of a page was saved.
     Updated,
     /// A record was deleted.
     Deleted,
@@ -77,8 +77,8 @@ pub struct ActivityEntry {
     pub id: String,
     /// What the entry records.
     pub kind: ActivityKind,
-    /// The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,
-    /// such as `logged_in`.
+    /// The event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security
+    /// event's, such as `logged_in`.
     pub event: String,
     /// What happened, in the panel's words: "Created", or an action's label.
     pub label: String,
@@ -87,9 +87,9 @@ pub struct ActivityEntry {
     /// Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
     /// actor.
     pub origin: Option<ActivityOrigin>,
-    /// The slug of the record's resource, when the entry has one.
+    /// The slug of the record's resource, or of the page whose form was saved, when the entry has one.
     pub resource: Option<String>,
-    /// What one record of the resource is called, such as "post".
+    /// What one record of the resource is called, such as "post", or the title of the page.
     pub resource_label: Option<String>,
     /// The record's key, when the entry has a record.
     pub record_key: Option<String>,
