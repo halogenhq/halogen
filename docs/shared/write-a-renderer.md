@@ -31,6 +31,7 @@ Core keeps the state that outlives a render in sessions, plain objects with one 
 | `createListSession` | For each list | Its visits, the summary that a visit announces and the query that the browser remembers. Call `start()` once the list shows, and the function that it returns when it goes |
 | `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
 | `createActionRun` | For each page that lists actions | A run, the modal that an action opens first, the action that the address names, and an optimistic run with its refusal |
+| `createActionModal` | For each modal of an action | What the modal shows of its record. Call `load()` as it opens, and the function that it returns as it closes |
 | `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted |
 | `createRecordPresence` | For each record's form | Who else has the record open, and the field each of them is in |
 | `createLiveRecord` | For each record's form | The saves and the deletes of others |
