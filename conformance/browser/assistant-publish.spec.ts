@@ -24,8 +24,10 @@ test('an editor publishes the ready posts through one card, once he approves', a
     await expect(proposed).toContainText(closingPattern('Publish the ready ones'));
     await expect(card, 'the answered card is gone').toHaveCount(0);
 
-    // A published post's timeline tells the publish as Minh's, through the assistant.
+    // A published post's timeline tells the publish as Minh's, under the name that The Forge gives its staff, through the
+    // assistant.
     await page.goto(first!.replace(/\/edit$/, ''));
     await page.getByRole('heading', { name: vi['activity.heading'], exact: true }).scrollIntoViewIfNeeded();
-    await expect(page.getByText(fill(vi['activity.via_assistant'], { name: 'Minh Nguyen' })).first()).toBeVisible();
+    const actor = fill(vi['activity.via_assistant'], { name: 'Minh Nguyen (Editor)' });
+    await expect(page.getByText(actor).first()).toBeVisible();
 });
