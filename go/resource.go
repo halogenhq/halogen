@@ -1588,7 +1588,7 @@ func (r *resource) loadRelated(ctx context.Context, record any) error {
 
 func (r *resource) loadRelatedValues(ctx context.Context, records []any) error {
 	for _, input := range r.inputs {
-		if input.Link != nil {
+		if input.Link != nil || input.RelatedValue != nil {
 			if err := relatedValueOf(input).load(ctx, r, records); err != nil {
 				return err
 			}

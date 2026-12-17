@@ -18,6 +18,7 @@ type CustomField struct {
 
 	component string
 	hostProps any
+	related   bind.RelatedValue
 }
 
 // NewCustomField returns a field of the column of field, a pointer to a
@@ -62,6 +63,7 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 		return schema.Component{}, nil, fmt.Errorf("the %s field's props: %w", resolved.field.Column, err)
 	}
 	input := resolved.input
+	input.RelatedValue = c.related
 	if wire, dehydrate := unwrapped(resolved.field.Type); wire != nil {
 		input.Wire, input.Dehydrate = wire, dehydrate
 	}
