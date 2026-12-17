@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
 - Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
 - Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
+- `halogen::testing::HttpCases` and `halogentest.HTTPCases` keep a response's header with `$capture`, and send a captured text in a step's path and JSON body too.
 
 ### Changed
 
@@ -38,6 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
+- A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
 - In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
 - In Rust, on a resource `without_version_check`, an AI client and a script run an action that requires versions without one. They were asked for a version that no read of such a record gives.
@@ -58,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
 - In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
 
 ## [0.4.1] - 2026-12-17

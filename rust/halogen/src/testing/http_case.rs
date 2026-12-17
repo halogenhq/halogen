@@ -379,7 +379,7 @@ impl HttpCase {
             let before = previous.entry(persona).or_default();
             let path = step
                 .request
-                .path(renderer.as_deref())
+                .path(renderer.as_deref(), &captured)
                 .map_err(|problem| format!("{at} {problem}"))?;
             let mut request = step.request.build(app, path, before, &last, &captured, &at);
             if let Some(persona) = persona {
@@ -488,13 +488,14 @@ fn renderer_of(html: &str) -> Option<&str> {
 }
 
 impl Request {
-    fn path(&self, renderer: Option<&str>) -> Result<String, &'static str> {
+    fn path(&self, renderer: Option<&str>, captured: &BTreeMap<String, String>) -> Result<String, &'static str> {
+        let path = filled(&self.path, captured);
         match renderer {
-            Some(renderer) => Ok(self.path.replace("{renderer}", renderer)),
-            None if self.path.contains("{renderer}") => {
+            Some(renderer) => Ok(path.replace("{renderer}", renderer)),
+            None if path.contains("{renderer}") => {
                 Err("asks for a renderer's file before any page: start the case with a full visit")
             }
-            None => Ok(self.path.clone()),
+            None => Ok(path),
         }
     }
 
@@ -532,7 +533,7 @@ impl Request {
             request = request.from(from);
         }
         if let Some(json) = &self.json {
-            request = request.json(json);
+            request = request.json(filled_in(json, captured));
         }
         if let Some(form) = &self.form {
             let fields: Vec<(&str, String)> = form
@@ -585,10 +586,7 @@ impl Request {
             }
         }
         for (name, value) in &self.headers {
-            let value = captured.iter().fold(value.clone(), |value, (name, text)| {
-                value.replace(&format!("{{{name}}}"), text)
-            });
-            request = request.header(name, value);
+            request = request.header(name, filled(value, captured));
         }
         if self.follow_redirects {
             request = request.follow_redirects();
@@ -674,7 +672,11 @@ impl Expected {
                 (None, Value::Null) => {}
                 (Some(actual), Value::Null) => problems.push(format!("the header {name} is {actual}, not absent")),
                 (None, _) => problems.push(format!("the header {name} is missing")),
-                (Some(actual), want) => matches(want, &Value::String(actual.to_owned()), name, &mut problems),
+                (Some(actual), want) => {
+                    let actual = Value::String(actual.to_owned());
+                    matches(want, &actual, name, &mut problems);
+                    capture(want, &actual, captured);
+                }
             }
         }
         if let Some(redirect) = &self.redirect {
@@ -726,6 +728,25 @@ impl Expected {
             once_props: page.metadata.once_props.keys().cloned().collect(),
         };
         (problems, Some(last))
+    }
+}
+
+/// `text` with each captured text in place of its name, as in `Bearer {token}`.
+fn filled(text: &str, captured: &BTreeMap<String, String>) -> String {
+    captured.iter().fold(text.to_owned(), |text, (name, kept)| {
+        text.replace(&format!("{{{name}}}"), kept)
+    })
+}
+
+fn filled_in(value: &Value, captured: &BTreeMap<String, String>) -> Value {
+    match value {
+        Value::String(text) => Value::String(filled(text, captured)),
+        Value::Array(items) => items.iter().map(|item| filled_in(item, captured)).collect(),
+        Value::Object(members) => members
+            .iter()
+            .map(|(name, value)| (name.clone(), filled_in(value, captured)))
+            .collect(),
+        other => other.clone(),
     }
 }
 
@@ -828,7 +849,7 @@ mod tests {
     }
 
     #[test]
-    fn a_captured_text_goes_in_a_later_header() {
+    fn a_captured_text_goes_in_a_later_path_header_and_body() {
         let want = json!({ "plainText": { "$capture": "token" }, "$etc": true });
         let actual = json!({ "plainText": "halogen_1", "token": {} });
         assert!(problems(want.clone(), actual.clone()).is_empty());
@@ -836,6 +857,14 @@ mod tests {
         let mut captured = BTreeMap::new();
         capture(&want, &actual, &mut captured);
         assert_eq!(captured, BTreeMap::from([("token".to_owned(), "halogen_1".to_owned())]));
+        assert_eq!(
+            filled("Bearer {token}, {other}", &captured),
+            "Bearer halogen_1, {other}"
+        );
+        assert_eq!(
+            filled_in(&json!({ "state": ["{token}", 1, null] }), &captured),
+            json!({ "state": ["halogen_1", 1, null] })
+        );
     }
 
     #[test]
@@ -863,10 +892,10 @@ mod tests {
         let html = r#"<link href="http://localhost/vendor/halogen-fixture/app.css?id=1"><script src="http://localhost/vendor/halogen-fixture/app.js?id=2">"#;
         assert_eq!(renderer_of(html), Some("fixture"));
         assert_eq!(
-            request.path(renderer_of(html)).as_deref(),
+            request.path(renderer_of(html), &BTreeMap::new()).as_deref(),
             Ok("/vendor/halogen-fixture/app.css")
         );
-        assert!(request.path(renderer_of("<p>No panel</p>")).is_err());
+        assert!(request.path(renderer_of("<p>No panel</p>"), &BTreeMap::new()).is_err());
     }
 
     #[test]

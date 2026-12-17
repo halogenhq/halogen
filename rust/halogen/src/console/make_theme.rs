@@ -307,7 +307,8 @@ mod tests {
                 env!("CARGO_PKG_VERSION")
             ),
             "features = [\"database-sqlite\"]",
-            "[package.metadata.docs.rs]\nfeatures = [\"laravel-rust/database-sqlite\"]",
+            "[features]\ndatabase-sqlite = [\"laravel-rust/database-sqlite\"]",
+            "[package.metadata.docs.rs]\nfeatures = [\"database-sqlite\"]",
         ] {
             assert!(manifest.contains(line), "{line}\n{manifest}");
         }

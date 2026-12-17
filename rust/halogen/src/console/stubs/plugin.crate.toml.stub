@@ -12,6 +12,11 @@ categories = ["web-programming"]
 # props schemas{{ include_note }}. `cargo package --list` shows them.
 include = ["/src", "/dist"{{ include_database }}, "/resources", "/README.md", "/LICENSE"]
 
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
 [dependencies]
 halogen = { version = "{{ halogen }}", default-features = false }
 laravel-rust = { version = "{{ laravel }}", default-features = false }{{ serde }}
@@ -21,7 +26,5 @@ halogen = { version = "{{ halogen }}", default-features = false, features = ["co
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite", "database-postgres"{{ mysql_driver }}] }
 
-# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
-# compiles only beside one, so the API docs build with SQLite's.
 [package.metadata.docs.rs]
-features = ["laravel-rust/database-sqlite"]
+features = ["database-sqlite"]

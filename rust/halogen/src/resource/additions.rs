@@ -13,7 +13,7 @@ use super::{
     RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
     ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
     ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
-    SchemaAnswer, TableActions, TableAnswer, TableQuery,
+    SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::action::{
@@ -21,6 +21,7 @@ use crate::action::{
     PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
 use crate::broadcast::LiveEvent;
+use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
@@ -570,6 +571,14 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         self.inner.schema().computed_entries()
     }
 
+    fn infolist(&self) -> Option<&InfolistSpec> {
+        self.inner.schema().infolist()
+    }
+
+    fn expansion(&self) -> Option<&InfolistSpec> {
+        self.inner.schema().expansion()
+    }
+
     fn other_tables(&self) -> Vec<&TableSpec> {
         self.inner.schema().other_tables()
     }
@@ -650,6 +659,14 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
         self.inner.schema().form_access(user)
+    }
+
+    fn record_form_access<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a crate::ErasedRecord<'a>,
+    ) -> BoxFuture<'a, FieldAccess> {
+        self.inner.schema().record_form_access(user, record)
     }
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
@@ -845,6 +862,15 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>> {
         self.inner.reads().matching_keys(user, query, except, limit)
+    }
+
+    fn viewed_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Option<ViewedRecords>> {
+        self.inner.reads().viewed_records(user, keys, related)
     }
 
     fn view_record<'a>(

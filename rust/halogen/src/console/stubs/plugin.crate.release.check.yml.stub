@@ -8,5 +8,5 @@
             echo "::error::rust/Cargo.toml is at $version, and the tag is $TAG."
             exit 1
           fi
-      - run: cargo package --features laravel-rust/database-sqlite
+      - run: cargo package --features database-sqlite
         working-directory: rust

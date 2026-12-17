@@ -1,0 +1,73 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The newsletter's scheduler sends the week's issue, which runs on the queue, so the call answers 202 at once with the URL of the run, where the scheduler follows it. No worker runs in this case, so the run stays queued. A board member's token finds no such run, and no credential gets the challenge.",
+    "env": { "QUEUE_CONNECTION": "database" },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": {
+                    "name": "Newsletter scheduler",
+                    "scopes": ["read", "actions"],
+                    "resources": ["issues"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "scheduler" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/issues/actions/send-issue",
+                "headers": { "authorization": "Bearer {scheduler}" },
+                "json": { "selection": { "keys": ["6"] } }
+            },
+            "response": {
+                "status": 202,
+                "headers": { "location": { "$capture": "run" }, "cache-control": "no-store" },
+                "json": { "run": "$any" }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{run}", "headers": { "authorization": "Bearer {scheduler}" } },
+            "response": { "status": 200, "json": { "id": "$any", "action": "send-issue", "status": "queued", "progress": 0 } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "viewer",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Board report", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "board" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "{run}", "headers": { "authorization": "Bearer {board}" } },
+            "response": { "status": 404, "headers": { "content-type": "application/problem+json" } }
+        },
+        {
+            "request": { "method": "GET", "path": "{run}" },
+            "response": { "status": 401, "headers": { "content-type": "application/problem+json", "www-authenticate": "$any" } }
+        }
+    ]
+}

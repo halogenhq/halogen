@@ -16,8 +16,8 @@ use halogen::mcp::McpAccess;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
-    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
+    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, DateFilter, FiltersGrid, FiltersLayout,
+    FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
     SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
@@ -638,6 +638,11 @@ impl halogen::ResourceHooks for PostResource {
                     .suffix("min")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
+                TextColumn::new(Post::submitted_at)
+                    .label("Submitted")
+                    .since()
+                    .sortable()
+                    .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
                 // language writes đồng. Admins budget the freelance fees of the posts a filter keeps,
                 // and of each stage of the plan.
@@ -689,6 +694,8 @@ impl halogen::ResourceHooks for PostResource {
                     .label("My posts")
                     .toggle()
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
+                // The desk finds the posts that have waited in review since before a day.
+                DateFilter::new(Post::submitted_at).label("Submitted for review"),
                 // The comments in the trash don't count as answers.
                 TernaryFilter::query("has_comments").label("Has comments").query_with(
                     |query: Builder<Post>, _user: &User, value| match value {
@@ -764,9 +771,10 @@ impl halogen::ResourceHooks for PostResource {
             ))
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
-            // Editors combine several of the eight filters at once, in a modal wide enough for them that
-            // keeps the weekly chart and the list above the fold: the six choices three to a row, and
-            // "Has comments" beside the reading time's two fields on a row below. A phone stacks them.
+            // Editors combine several of the nine filters at once, in a modal wide enough for them that
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and the
+            // review's date, "Has comments" and the reading time's two fields on a row below. A phone
+            // stacks them.
             .filters_layout(FiltersLayout::Modal)
             .filters_form_width(Width::FourExtraLarge)
             .filters_form_schema((
@@ -777,7 +785,11 @@ impl halogen::ResourceHooks for PostResource {
                         .from(ContainerSize::Xl6, 6),
                 )
                 .filters(["published", "cover", "stage", "user", "category", "mine"]),
-                FiltersGrid::new(2).filters(["has_comments", "reading_time"]),
+                FiltersGrid::new(Responsive::new(1).from(ContainerSize::Xl3, 3)).filters([
+                    "submitted_at",
+                    "has_comments",
+                    "reading_time",
+                ]),
             ))
             // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
             // relevant first, among the archive's years of posts.

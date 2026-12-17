@@ -77,7 +77,7 @@ pub enum Visibility {
 }
 
 /// An article of the magazine, from pitch to publication. The slug is never a form field: the hooks
-/// keep it in sync with the title. They also hold publishing and the choice of reviewer to the policy
+/// keep it in sync with the title, and date each review that the post enters. They also hold publishing and the choice of reviewer to the policy
 /// on every write that a staff member makes, whether from the form, an action or a relation manager.
 #[model(hooks)]
 pub struct Post {
@@ -108,6 +108,8 @@ pub struct Post {
     pub cover_licensed: bool,
     #[default]
     pub stage: Stage,
+    /// When the post last entered review.
+    pub submitted_at: Option<Timestamp>,
     #[default]
     pub published: bool,
     pub published_at: Option<Timestamp>,
@@ -181,6 +183,9 @@ impl Hooks for Post {
         if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {
             post.set(Post::slug, slug);
         }
+        if post.get(Post::stage) == Some(&Stage::InReview) && post.get(Post::submitted_at).is_none_or(Option::is_none) {
+            post.set(Post::submitted_at, Some(Timestamp::now()));
+        }
         let publishes = post.get(Post::published) == Some(&true);
         let reviewed = post.get(Post::reviewer_id).is_some_and(Option::is_some);
         if (publishes || reviewed)
@@ -199,6 +204,9 @@ impl Hooks for Post {
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
         if changes.has(Post::title) {
             self.slug = self.title.slug();
+        }
+        if changes.has(Post::stage) && self.stage == Stage::InReview {
+            self.submitted_at = Some(Timestamp::now());
         }
         let publishes = changes.has(Post::published) && self.published;
         let reviews = changes.has(Post::reviewer_id);

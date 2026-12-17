@@ -39,8 +39,8 @@ use crate::resource::engine::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
     ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, decode_key, edit_attributes,
-    exposed_schema, registration_slug, version_token,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, decode_key,
+    edit_attributes, exposed_schema, registration_slug, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -1090,10 +1090,12 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         (!is_computed).then(json_schema::any)
     }
 
-    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
-        let parts = self.parts();
-        let infolists = parts.declaration.infolist.iter().chain(parts.table().expansion());
-        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    fn infolist(&self) -> Option<&InfolistSpec> {
+        self.parts().declaration.infolist.as_ref()
+    }
+
+    fn expansion(&self) -> Option<&InfolistSpec> {
+        self.parts().table().expansion()
     }
 
     fn declared(&self) -> schema::Resource {
@@ -1166,6 +1168,12 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
 
     fn form_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Arc<FieldAccess>> {
         Box::pin(form_access(self, self.parts().form(), user))
+    }
+
+    // A store's record has no related record to edit.
+    fn record_form_access<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {
+        let _ = record;
+        Box::pin(async move { Ok(FieldAccess::clone(&*ResourceSchema::form_access(self, user).await?)) })
     }
 
     fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
@@ -1448,6 +1456,23 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
                 })
                 .await?;
             Ok(keys)
+        })
+    }
+
+    // A store's record has no relation to load.
+    fn viewed_records<'a>(
+        &'a self,
+        user: &'a R::User,
+        keys: &'a [String],
+        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
+    ) -> BoxFuture<'a, Option<ViewedRecords>> {
+        let _ = related;
+        Box::pin(async move {
+            let records = ResourceAuthorization::viewable(self, user, keys).await?;
+            Ok(Some(ViewedRecords {
+                records: records.into_iter().collect(),
+                is_complete: true,
+            }))
         })
     }
 

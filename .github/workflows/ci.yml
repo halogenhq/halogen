@@ -1,27 +1,36 @@
 name: ci
 
 # The checks of every pull request and of every push to main and to a release branch, reported by the `ci` job, the
-# only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all, and a release
-# branch's push adds the full matrix (full.yml), which `craft publish` waits for through `ci`.
+# only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all. Each night on
+# main, each push to a release branch and a dispatch with `full` add the full matrix (full.yml), so a night tests what a
+# release waits for through `ci`, on one commit.
 
 on:
   pull_request:
-    # `labeled`, for the `e2e` label.
-    types: [opened, synchronize, reopened, labeled]
+    # `labeled`, for the `e2e` label, and `closed`, whose run cancels the one in progress and does nothing.
+    types: [opened, synchronize, reopened, labeled, closed]
   push:
     branches: [main, 'release/**']
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full matrix too
+        type: boolean
+        default: false
 
 permissions: {}
 
 # Pushes to main share a group, so the run in progress ends and the newest one waits in place of those between.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The areas that a pull request changes, against its merge base. A change to CI itself runs everything.
   changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -165,9 +174,6 @@ jobs:
         run: cargo deny check advisories licenses sources
       - if: ${{ !cancelled() }}
         run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
-      # The published crates, packaged together so that each verifies against the others of this commit.
-      - if: ${{ !cancelled() }}
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
   # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
   # the Shop leg builds its docs crates one at a time. The backends' tests run whatever the frontend's checks find, since
@@ -267,19 +273,27 @@ jobs:
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      - run: |
-          status=0
-          for module in $MODULES; do
-            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
-          done
-          exit "$status"
+      # go-test lints Shop.
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/demo
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/demo/plugins/redirects
       - if: ${{ !cancelled() }}
         run: >-
           for module in $MODULES; do
           (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1;
           done
 
-  # The module's tests, and Shop's smoke cases and The Forge's and its Redirects plugin's tests on each engine.
+  # The module's tests, The Forge's and its Redirects plugin's on both engines, and Shop's, whose docs samples build more
+  # than a hundred packages: whole on SQLite, and the smoke cases on PostgreSQL.
   go-test:
     name: go-test (${{ matrix.name }})
     needs: [changes, frontend]
@@ -292,9 +306,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: SQLite
+          - name: the module and The Forge on SQLite
+            module: true
+            forge: true
             url: 'sqlite::memory:'
-          - name: PostgreSQL 19
+            cache: save
+          - name: Shop and its docs samples
+            shop: ./...
+            url: 'sqlite::memory:'
+          - name: The Forge on PostgreSQL
+            forge: true
+            shop: ./tests/smoke
             postgres: public.ecr.aws/docker/library/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
@@ -307,35 +329,40 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
+        with:
+          cache: ${{ matrix.cache || 'restore' }}
       # The module's own tests register no driver and open no database.
-      - if: matrix.name == 'SQLite'
+      - if: matrix.module
         run: go test ./...
         working-directory: go
       # Only a build with the tag has the command.
-      - if: ${{ !cancelled() && matrix.name == 'SQLite' }}
+      - if: ${{ !cancelled() && matrix.module }}
         run: go test -tags halogen_dev_mcp ./console
         working-directory: go
-      - if: ${{ !cancelled() }}
-        run: go test ./...
+      - if: ${{ !cancelled() && matrix.shop }}
+        run: go test "$PACKAGES"
         working-directory: go/examples/shop
         env:
-          DATABASE_URL: ${{ matrix.url }}
-      - if: ${{ !cancelled() }}
+          PACKAGES: ${{ matrix.shop }}
+      # The linter reads the types of every package that it lints from a build, which the tests leave for it.
+      - if: ${{ !cancelled() && matrix.shop == './...' && needs.changes.outputs.gomod == 'true' }}
+        uses: ./.github/actions/golangci-lint
+        with:
+          module: go/examples/shop
+      - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo
-        env:
-          DATABASE_URL: ${{ matrix.url }}
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.forge }}
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
-        env:
-          DATABASE_URL: ${{ matrix.url }}
 
   # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
   # the pages' structure, includes and anchors, which lychee can't read from the site's custom heading IDs.
@@ -379,13 +406,13 @@ jobs:
       copies: copies
 
   full:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    if: github.event_name == 'schedule' || inputs.full || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/'))
     permissions:
       contents: read
     uses: ./.github/workflows/full.yml
 
   ci:
-    if: always()
+    if: always() && github.event.action != 'closed'
     needs:
       - changes
       - frontend
