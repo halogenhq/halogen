@@ -1,7 +1,8 @@
 //! The Tags plugin conforms to the panel's plugin contract, and in an application of its own a meetup's topics are
-//! Spatie's tags of the type `topic`: a field writes that type alone, creates a tag for a user whom it lets, finds the
-//! type's tags as the user types, and a column and an entry show their names. The tests run on SQLite, or on the
-//! database that `DATABASE_URL` names.
+//! Spatie's tags of the type `topic`: a field writes that type alone and creates a tag for a user whom it lets, a
+//! filter keeps the meetups with any or all of the chosen topics, the Topics page renames, orders and deletes them, and
+//! a deleted meetup leaves no assignment behind. The tests run on SQLite, or on the database that `DATABASE_URL`
+//! names.
 
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
@@ -9,12 +10,13 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::{Panel, PanelUser, any_user};
 use halogen_react::React;
-use halogen_tags::{Tags, TagsPlugin};
+use halogen_tags::{Tags, TagsPage, TagsPlugin};
 use laravel::Application;
+use laravel::db::{self, col};
 use laravel::model::model;
 use laravel::testing::prelude::*;
-use serde_json::json;
-use spatie_tags::HasTags;
+use serde_json::{Value, json};
+use spatie_tags::{HasTags, Tag};
 
 laravel::db::migrations!(fn tables = "tests/migrations");
 
@@ -48,7 +50,7 @@ impl MeetupPolicy {
     }
 
     pub fn delete<U>(_user: &U, _meetup: &Meetup) -> bool {
-        false
+        true
     }
 
     /// Ada names new topics, and the others choose among those that exist.
@@ -68,7 +70,12 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((TextColumn::new(Meetup::title), topics().column("topic_names")))
+        table
+            .columns((TextColumn::new(Meetup::title), topics().column("topic_names")))
+            .filters((
+                topics().filter::<U>("topics"),
+                topics().filter_matching_all::<U>("every_topic"),
+            ))
     }
 
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
@@ -76,10 +83,16 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
     }
 }
 
+fn plugin() -> TagsPlugin {
+    TagsPlugin::default()
+        .page(TagsPage::of_type("topic").plural_model_label("Topics"))
+        .owner::<Meetup>()
+}
+
 fn create() -> Application {
     let panel = Panel::new(any_user::<FixtureUser>)
         .renderer::<React>()
-        .plugin::<TagsPlugin>()
+        .plugin_with(plugin())
         .resource::<MeetupResource<FixtureUser>>();
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(tables());
     match std::env::var("DATABASE_URL") {
@@ -97,9 +110,32 @@ fn bao() -> FixtureUser {
     FixtureUser::new(2, "Bao")
 }
 
+async fn topic(name: &str) -> laravel::Result<Tag> {
+    spatie_tags::Tags::new("en")?
+        .create(json!({ "en": name }), Some("topic"))
+        .await
+}
+
+async fn meetup(title: &str, tags: &[&Tag]) -> laravel::Result<Meetup> {
+    let meetup = Meetup::create().title(title).await?;
+    let ids: Vec<i64> = tags.iter().map(|tag| tag.id).collect();
+    meetup.taggable().attach(&ids).await?;
+    Ok(meetup)
+}
+
+fn listed(page: &Value) -> Vec<Value> {
+    page["props"]["records"]["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|record| record["id"].clone())
+        .collect()
+}
+
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(TagsPlugin);
+    assert_plugin_conforms::<FixtureUser, React>(TagsPlugin::default());
+    assert_plugin_conforms::<FixtureUser, React>(plugin());
 }
 
 #[laravel::test(app = create)]
@@ -144,8 +180,7 @@ async fn the_field_finds_its_types_tags_and_the_list_and_view_page_show_their_na
         .create(json!({ "en": "Rust", "vi": "Rust" }), Some("topic"))
         .await?;
     tags.create(json!({ "en": "Rusty admin" }), Some("role")).await?;
-    let meetup = Meetup::create().title("Rust Hanoi").await?;
-    meetup.taggable().sync_with_type(&[rust.id], Some("topic")).await?;
+    let meetup = meetup("Rust Hanoi", &[&rust]).await?;
 
     app.get("/admin/meetups/fields/topics/options?search=Rus")
         .acting_as(&bao())
@@ -162,5 +197,103 @@ async fn the_field_finds_its_types_tags_and_the_list_and_view_page_show_their_na
         view.assert_ok().json()["props"]["record"]["topic_names"],
         json!(["Rust"])
     );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_filter_keeps_the_meetups_with_any_or_every_chosen_topic(app: Application) -> laravel::Result<()> {
+    let (rust, go) = (topic("Rust").await?, topic("Go").await?);
+    let admin = spatie_tags::Tags::new("en")?
+        .create(json!({ "en": "Rusty admin" }), Some("role"))
+        .await?;
+    let rust_only = meetup("Rust Hanoi", &[&rust]).await?;
+    let both = meetup("Systems night", &[&rust, &go]).await?;
+    let none = meetup("Hiring fair", &[&admin]).await?;
+    let list = async |query: String| {
+        let page = app.get(format!("/admin/meetups?{query}")).acting_as(&bao()).await;
+        let mut ids = listed(&page.assert_ok().json());
+        ids.sort_by_key(|id| id.as_i64());
+        ids
+    };
+
+    let any = format!("filter[topics][]={}&filter[topics][]={}", rust.id, go.id);
+    assert_eq!(list(any).await, [json!(rust_only.id), json!(both.id)]);
+    let every = format!("filter[every_topic][]={}&filter[every_topic][]={}", rust.id, go.id);
+    assert_eq!(list(every).await, [json!(both.id)]);
+    // A tag of another type isn't one of the filter's, so the list ignores it.
+    let other = format!("filter[topics][]={}", admin.id);
+    assert_eq!(list(other).await, [json!(rust_only.id), json!(both.id), json!(none.id)]);
+
+    app.get("/admin/meetups/filters/topics/options?search=Ru")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
+    app.get(format!(
+        "/admin/meetups/filters/topics/options?values[]={}&values[]={}",
+        go.id, admin.id
+    ))
+    .acting_as(&bao())
+    .await
+    .assert_exact_json(json!([{ "value": go.id.to_string(), "label": "Go" }]));
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Application) -> laravel::Result<()> {
+    let (rust, go) = (topic("Rust").await?, topic("Go").await?);
+    spatie_tags::Tags::new("en")?
+        .create(json!({ "en": "Rusty admin" }), Some("role"))
+        .await?;
+    let meetup = meetup("Rust Hanoi", &[&rust]).await?;
+    let find = async |id: i64| Tag::query().filter(Tag::id.eq(id)).first().await;
+
+    let page = app.get("/admin/topic-tags").acting_as(&ada()).await;
+    assert_eq!(listed(&page.assert_ok().json()), [json!(rust.id), json!(go.id)]);
+
+    app.post(format!("/admin/topic-tags/{}/actions/rename-tag", rust.id))
+        .json(json!({ "names": { "en": "Rust lang", "vi": "Rust (tiếng Việt)" } }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    let renamed = find(rust.id).await?.expect("the tag stays");
+    assert_eq!(renamed.name.0, json!({ "en": "Rust lang", "vi": "Rust (tiếng Việt)" }));
+    // Another topic is named Go in English.
+    app.post(format!("/admin/topic-tags/{}/actions/rename-tag", rust.id))
+        .json(json!({ "names": { "en": "Go" } }))
+        .acting_as(&ada())
+        .await
+        .assert_invalid(&["names"]);
+
+    app.post("/admin/topic-tags/reorderings")
+        .json(json!({ "keys": [go.id.to_string(), rust.id.to_string()] }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert_eq!(find(go.id).await?.expect("Go stays").order_column, Some(1));
+    assert_eq!(find(rust.id).await?.expect("Rust stays").order_column, Some(2));
+
+    app.post(format!("/admin/topic-tags/{}/actions/delete", rust.id))
+        .json(json!({}))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    assert!(find(rust.id).await?.is_none());
+    assert!(meetup.taggable().tags().get().await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_deleted_meetup_leaves_no_assignment_behind(_app: Application) -> laravel::Result<()> {
+    let rust = topic("Rust").await?;
+    let meetup = meetup("Rust Hanoi", &[&rust]).await?;
+    let id = meetup.id;
+    meetup.delete().await?;
+    let left = db::table("taggables")
+        .filter(col("taggable_type").eq("meetup"))
+        .filter(col("taggable_id").eq(id))
+        .count()
+        .await?;
+    assert_eq!(left, 0);
     Ok(())
 }
