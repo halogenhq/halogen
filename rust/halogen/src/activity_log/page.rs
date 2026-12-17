@@ -100,6 +100,7 @@ pub(crate) async fn table<U: PanelUser>(
         ];
         let items = items.into_iter().flatten().flat_map(schema::ActionItem::actions);
         actions.extend(items.map(|action| (action.name.clone(), action.label.clone())));
+        actions.extend(timeline::form_action_labels(resource.schema().form_actions()));
     }
     actions.extend(pages.iter().flat_map(|page| page.action_labels()));
     actions.extend(panel.own_action_labels());

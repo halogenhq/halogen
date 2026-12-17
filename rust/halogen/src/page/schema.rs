@@ -512,7 +512,9 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn action_labels(&self) -> Vec<(String, String)> {
-        self.actions.labels()
+        let mut labels = self.actions.labels();
+        labels.extend(crate::activity_log::timeline::form_action_labels(self.form.actions()));
+        labels
     }
 
     fn requires_tenant_subscription(&self) -> Option<bool> {

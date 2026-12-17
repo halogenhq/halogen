@@ -325,7 +325,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
     .await
 }
 
-pub(super) async fn ran_on_page<U: Authenticatable>(user: &U, page: &str, action: &str) -> laravel::Result<()> {
+pub(crate) async fn ran_on_page<U: Authenticatable>(user: &U, page: &str, action: &str) -> laravel::Result<()> {
     let (panel, actor, origin) = written_by(user)?;
     dispatch_write(PageActionRan {
         panel,

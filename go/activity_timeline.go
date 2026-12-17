@@ -89,6 +89,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
+	pr.formLabels(r.boundFormActions())
 	return pr, pr.collectPages(ctx, r.recordPages())
 }
 
@@ -128,6 +129,7 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 	pr.collect(form.Components)
 	actions, err := actionSchema(ctx, pg.boundHeader)
 	pr.labels(actions)
+	pr.formLabels(pg.formActions)
 	return pr, err
 }
 
@@ -208,6 +210,14 @@ func (pr *activityProjection) labels(items []schema.ActionItem) {
 			pr.labels(item.Group.Group)
 		} else if item.Action != nil {
 			pr.actions[item.Action.Name] = item.Action.Label
+		}
+	}
+}
+
+func (pr *activityProjection) formLabels(actions []bind.FormAction) {
+	for _, action := range actions {
+		if _, ok := pr.actions[action.Schema.Name]; !ok {
+			pr.actions[action.Schema.Name] = action.Schema.Label
 		}
 	}
 }

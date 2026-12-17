@@ -1030,11 +1030,12 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         page: Vec<FieldChange>,
     ) -> BoxFuture<'a, ()>;
 
-    /// Dispatches the event of a run of `action`, an action that the panel added to the resource: an
+    /// Dispatches the event of a run of `action` whose changes the panel can't compare, an action
+    /// that the panel added to the resource or a form action: an
     /// [`ActionRan`](crate::events::ActionRan) on `record`, a
     /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
     /// [`ResourceActionRan`](crate::events::ResourceActionRan) on none.
-    fn added_action_ran<'a>(
+    fn ran_without_changes<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,

@@ -2007,7 +2007,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         })
     }
 
-    fn added_action_ran<'a>(
+    fn ran_without_changes<'a>(
         &'a self,
         user: &'a R::User,
         action: &'a str,

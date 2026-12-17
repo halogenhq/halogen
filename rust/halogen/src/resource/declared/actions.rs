@@ -165,7 +165,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn added_action_ran<'a>(
+    fn ran_without_changes<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,

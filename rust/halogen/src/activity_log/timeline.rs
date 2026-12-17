@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use super::PAGE_SAVED;
 use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
+use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::{FieldAccess, FormSpec};
 use crate::http::middleware::panel_user;
@@ -187,6 +188,7 @@ impl Narrowing {
         .flatten()
         .flat_map(schema::ActionItem::actions)
         .map(|action| (action.name.clone(), action.label.clone()))
+        .chain(form_action_labels(resource.schema().form_actions()))
         .collect();
         let mut withheld = Withheld::of(panel, resource, user).await?;
         // A field that one of the record's pages hides from the viewer stays out, whichever shows it.
@@ -355,6 +357,16 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
         component: component.clone(),
         related: Some(children),
     });
+}
+
+/// The name and the label of each of `actions`, a form's.
+pub(crate) fn form_action_labels<'a>(
+    actions: impl IntoIterator<Item = &'a FormActionEntry>,
+) -> impl Iterator<Item = (String, String)> {
+    actions.into_iter().map(|entry| {
+        let action = entry.to_schema().action;
+        (action.name, action.label)
+    })
 }
 
 /// Whether `stored` tells what happened beside a write: a login, an export or a refused request.
@@ -600,21 +612,24 @@ mod tests {
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
         };
-        let changes = narrowing.changes(&[
-            change(
-                "members",
-                json!([{ "name": "Ann", "email": "ann@example.com" }], &[]),
-                json!([{ "name": "Ann", "email": "ann@example.org" }, { "name": "Bo", "email": "bo@example.com" }]),
-            ),
-            change(
-                "sections",
-                json!([{ "type": "sponsor", "data": { "name": "Acme", "fee": 900 } }]),
-                json!([
-                    { "type": "sponsor", "data": { "name": "Acme", "fee": 1200 } },
-                    { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
-                ]),
-            ),
-        ]);
+        let changes = narrowing.changes(
+            &[
+                change(
+                    "members",
+                    json!([{ "name": "Ann", "email": "ann@example.com" }]),
+                    json!([{ "name": "Ann", "email": "ann@example.org" }, { "name": "Bo", "email": "bo@example.com" }]),
+                ),
+                change(
+                    "sections",
+                    json!([{ "type": "sponsor", "data": { "name": "Acme", "fee": 900 } }]),
+                    json!([
+                        { "type": "sponsor", "data": { "name": "Acme", "fee": 1200 } },
+                        { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
+                    ]),
+                ),
+            ],
+            &[],
+        );
         assert_eq!(changes[0].old, json!([{ "name": "Ann" }]));
         assert_eq!(changes[0].new, json!([{ "name": "Ann" }, { "name": "Bo" }]));
         assert_eq!(
