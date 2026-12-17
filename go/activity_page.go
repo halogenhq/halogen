@@ -258,7 +258,13 @@ read:
 				rows = append(rows, nil)
 				break read
 			}
-			row, err := l.row(r, stored, pr, link)
+			var opens openPages
+			if held := reached[stored.Resource][stored.RecordKey].record; held != nil {
+				if opens, err = l.resources[stored.Resource].openPages(r, held); err != nil {
+					return schema.Records{}, nil, err
+				}
+			}
+			row, err := l.row(r, stored, pr, link, opens)
 			if err != nil {
 				return schema.Records{}, nil, err
 			}
@@ -300,8 +306,8 @@ func (l *activityListing) reach(ctx context.Context, chunk []storedActivity) (ma
 	return reached, nil
 }
 
-func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *activityProjection, link *string) (schema.ResourceRecord, error) {
-	entry, err := l.panel.activityEntry(ctx, stored, pr)
+func (l *activityListing) row(ctx context.Context, stored storedActivity, pr *activityProjection, link *string, opens openPages) (schema.ResourceRecord, error) {
+	entry, err := l.panel.activityEntry(ctx, stored, pr, opens)
 	if err != nil {
 		return nil, err
 	}
@@ -347,6 +353,8 @@ func (p *panel) actorName(ctx context.Context, entry schema.ActivityEntry) strin
 type reachedRecord struct {
 	URL  *string
 	Gone bool
+	// The record, which the reader's View of it holds, and nil when it is gone.
+	record any
 }
 
 // Only a deleted record falls back to the tenant recorded at write time.
@@ -436,11 +444,11 @@ func (r *resource) reach(ctx context.Context, reached map[string]reachedRecord, 
 		return err
 	}
 	if r.nested != nil || r.simple || r.withoutView {
-		reached[key] = reachedRecord{}
+		reached[key] = reachedRecord{record: record}
 		return nil
 	}
 	location, err := r.viewURL(ctx, record)
-	reached[key] = reachedRecord{URL: &location}
+	reached[key] = reachedRecord{URL: &location, record: record}
 
 	return err
 }

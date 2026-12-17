@@ -747,10 +747,18 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
 		var changes []FieldChange
+		var before actionSnapshot
+		if pg.record != nil {
+			before = snapshotOf(pg.record.resourceOn(r), recordOnPage(r))
+		}
 		if changes, err = pg.changes(stored, input); err == nil {
 			notification, err = pg.submit(r, input)
 		}
-		if err == nil && len(changes) > 0 {
+		switch {
+		case err != nil:
+		case pg.record != nil:
+			err = pg.record.saved(r, before, changes)
+		case len(changes) > 0:
 			err = dispatchWrite(r, PageSaved{Panel: panelOf(r), Page: pg.path(), Actor: auth.ID(r), Changes: changes})
 		}
 		settled.Settle(r, err)
@@ -819,11 +827,8 @@ func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) 
 	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
 }
 
-// What a save changes of stored, which is nil on a page without a mount. A record page's save has no event of its own.
+// What a save changes of stored, which is nil on a page without a mount.
 func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldChange, error) {
-	if pg.record != nil {
-		return nil, nil
-	}
 	submitted, err := wire.Record(input)
 	if err != nil {
 		return nil, err

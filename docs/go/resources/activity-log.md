@@ -47,6 +47,8 @@ A create and a delete each write an entry, and an update one only when its data 
 
 A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record. A `Password` field's value is stored as `[redacted]`.
 
+A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update, with the form's columns and the page's own fields that it changed. A save that changes nothing writes none.
+
 An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `Handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
 | Where the action shows | The entry's resource |
@@ -55,17 +57,19 @@ An [action on no record](../actions/placing-actions.md#run-an-action-on-no-recor
 | The `HeaderActions` of a schema page, a custom page or a dashboard other than the home one | The page's path |
 | The user menu, the tenant menu, a multi-factor provider, the home dashboard's header, or an `action.Panel` that the panel's `Actions` adds | None |
 
-A refused run, a failed one and a Precognition request write nothing. A form action such as `UseCustomerCountry` writes no entry of its own: the country it fills reaches the order with the save, which has its entry.
+A refused run, a failed one and a Precognition request write nothing. A form action such as `UseCustomerCountry` writes an entry with no changes: on the order of the edit page, or under the resource from the create page. The country it fills reaches the order with the save, which has its own entry.
 
-The log writes each entry as Halogen dispatches the [write event](../reference/events.md#write-events). Inside a [write transaction](../concepts/writes.md#transaction-boundaries), the entry rolls back with the write. Without one, it follows the write.
+Inside a [write transaction](../concepts/writes.md#transaction-boundaries), the entry rolls back with the write. Without one, the log writes it as Halogen dispatches the [write event](../reference/events.md#write-events).
 
 The log also keeps logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor, after the request commits. Their details are the IP address, the request's method and path, the file, or the number of rows, which an import's end splits into written and refused. A failed login has no actor and leaves no entry.
 
-The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An AI client's call to the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's to the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
+The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An AI client's call to the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's to the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”. Neither holds the access token's ID.
 
 ### Leave a resource or a page out
 
-A resource's `WithoutActivityLog` leaves its writes, action runs, exports, imports and timeline out. A schema page's `WithoutActivityLog` leaves its saves and its header actions' runs out. The boot refuses it on a page that has neither a `SubmitFunc` nor `HeaderActions`. Its problem names the page, then says `has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog`. Custom pages and dashboards have no such setting, and the log keeps their header actions' runs. Record the application's work outside the panel yourself.
+A resource's `WithoutActivityLog` leaves its writes, record pages' saves, action runs, exports, imports and timeline out. A schema page's `WithoutActivityLog` leaves its saves and its header actions' runs out. A record page has no such setter, since its saves are its record's updates.
+
+The boot refuses `WithoutActivityLog` on a schema page that has neither a `SubmitFunc` nor `HeaderActions`. Its problem names the page, then says `has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog`. Custom pages and dashboards have no such setting, and the log keeps their header actions' runs. Record the application's work outside the panel yourself.
 
 ## Keep a secret out of the log [#keep-a-secret-out]
 
@@ -74,8 +78,8 @@ The log stores what each changed field held, so a secret in a plain text field i
 | To keep out | Do |
 |---|---|
 | The value of a model's column | Leave it out of the model's JSON with `json:"-"`. The log stores `[redacted]`. |
-| The value of a schema page's field | Make the field a `Password()` input. A repeater with one in its items is redacted whole. |
-| Everything about a resource or a page | Call its `WithoutActivityLog`. |
+| The value of a schema page's or a record page's field | Make the field a `Password()` input. A repeater with one in its items is redacted whole. |
+| Everything about a resource or a schema page | Call its `WithoutActivityLog`. |
 
 Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from the log's table, and replace the secret.
 
@@ -87,6 +91,12 @@ The timeline loads the 20 most recent entries when the View page asks for them, 
 
 Without that ability, the timeline follows View access. Each read applies the reader's field visibility, to older changes too: hidden values stay out, and a redacted value reads as changed without its values. Users who may open Activity also get a link to the record's entries there.
 
+The record's [pages](record-pages.md) narrow each read too, on the timeline and on the Activity page:
+
+- A field that any of the record's pages hides from the reader stays out of every entry, whichever page or form shows it.
+- A field that only a record page has shows only to a reader who may view the record and open that page on it, as its `VisibleFor` decides.
+- A deleted record's entries show none of its pages' own fields.
+
 ## Expose the Activity page
 
 The page's ability guards its route, `/admin/activity`, which answers `403` to anyone else. Each entry then shows to the readers that its place allows.
@@ -96,7 +106,7 @@ The page's ability guards its route, `/admin/activity`, which answers `403` to a
 | A record's | Readers with the resource's `ViewAny` and its policy's `View`, or `Update` where the policy sets no `View`, within the record's scope |
 | A deleted record's | Readers with the resource's `ViewAny` |
 | A resource's without a record, such as an action's run or an export's download | Readers with the resource's `ViewAny` |
-| A page's save or header action's run | Readers who may open the page, with the fields that it shows them |
+| A schema page's save or header action's run | Readers who may open the page, with the fields that it shows them |
 | One of no resource and no page, such as a login or a run from the user menu | Everyone admitted to Activity |
 
 Under tenants, a record that exists shows wherever its scope and policy allow. Every other entry shows only under the tenant that wrote it. An entry of no resource and no page written under no tenant, such as a login, shows under each.

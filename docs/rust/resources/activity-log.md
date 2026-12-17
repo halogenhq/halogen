@@ -37,6 +37,8 @@ A create and a delete each write an entry, and an update writes one only when it
 
 A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record. A `password` field's value is redacted.
 
+A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update, with the form's columns and the page's own fields that it changed. A save that changes nothing writes none.
+
 An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
 | Where the action shows | The entry's resource |
@@ -45,7 +47,7 @@ An [action on no record](../actions/placing-actions.md#run-an-action-on-no-recor
 | The header of a schema page, a custom page or a dashboard other than the home one | The page's slug under its cluster's |
 | The user menu, the tenant menu, a multi-factor provider, the home dashboard's header, or a `PanelAction` that `Panel::action` adds | None |
 
-A refused run, a failed one and a Precognition request write nothing. A form action such as `UseCustomerCountry` writes no entry of its own: the country it fills reaches the order with the save, which has its entry.
+A refused run, a failed one and a Precognition request write nothing. A form action such as `UseCustomerCountry` writes an entry with no changes: on the order of the edit page, or under the resource from the create page. The country it fills reaches the order with the save, which has its own entry.
 
 Inside a [write transaction](../concepts/writes.md), the entry rolls back with the write. Otherwise Halogen records it as it dispatches the [write event](../reference/events.md#write-events).
 
@@ -55,7 +57,9 @@ The [origin](../reference/events.md#write-events) tells readers how the actor ma
 
 ### Leave a resource or a page out
 
-`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, action runs, exports, imports and timeline out. `#[halogen::page(.., without_activity_log)]` leaves a schema page's saves and its header actions' runs out. The boot refuses the flag on a page that has neither a `submit` nor header actions. Its problem names the page's type, then says `` has no `submit` and no header actions, so the activity log records nothing of it: remove its `without_activity_log` ``. Custom pages and dashboards have no such setting, and the log keeps their header actions' runs. Record the application's work outside the panel yourself.
+`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, record pages' saves, action runs, exports, imports and timeline out. `#[halogen::page(.., without_activity_log)]` leaves a schema page's saves and its header actions' runs out. On a record page, it fails to compile, since that page's saves are its record's updates.
+
+The boot refuses the flag on a schema page that has neither a `submit` nor header actions. Its problem names the page's type, then says `` has no `submit` and no header actions, so the activity log records nothing of it: remove its `without_activity_log` ``. Custom pages and dashboards have no such setting, and the log keeps their header actions' runs. Record the application's work outside the panel yourself.
 
 ## Keep a secret out of the log [#keep-a-secret-out]
 
@@ -64,8 +68,8 @@ The log stores what each changed field held, so a secret in a plain text field i
 | To keep out | Do |
 |---|---|
 | The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |
-| The value of a schema page's field | Make the field a `password()` input. A repeater with one in its items is redacted whole. |
-| Everything about a resource or a page | Add `without_activity_log` to its declaration. |
+| The value of a schema page's or a record page's field | Make the field a `password()` input. A repeater with one in its items is redacted whole. |
+| Everything about a resource or a schema page | Add `without_activity_log` to its declaration. |
 
 Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from `activity_log`, and replace the secret.
 
@@ -77,6 +81,12 @@ The timeline loads 20 entries once it comes into view and more as it scrolls. To
 
 Without that ability, the timeline follows View access. Each read applies the reader's field visibility, to older changes too: hidden values stay out, secrets read **changed**, and **Show the change** expands a long value. Users who open Activity also get a link to the record's entries there.
 
+The record's [pages](record-pages.md) narrow each read too, on the timeline and on the Activity page:
+
+- A field that any of the record's pages hides from the reader stays out of every entry, whichever page or form shows it.
+- A field that only a record page has shows only to a reader who may view the record and open that page on it, as the page's policy decides.
+- A deleted record's entries show none of its pages' own fields.
+
 ## Expose the Activity page
 
 The page's ability guards its navigation item and its route. Each entry then shows to the readers that its place allows.
@@ -86,7 +96,7 @@ The page's ability guards its navigation item and its route. Each entry then sho
 | A record's | Readers who may list the resource, see the record and reach it in their scope |
 | A deleted record's | Readers who may list the resource |
 | A resource's without a record, such as an action's run or an export's download | Readers who may list the resource |
-| A page's save or header action's run | Readers who may open the page, with the fields that it shows them |
+| A schema page's save or header action's run | Readers who may open the page, with the fields that it shows them |
 | One of no resource and no page, such as a login or a run from the user menu | Everyone admitted to Activity |
 
 Under tenants, a record that exists shows wherever its scope and policy allow. Every other entry shows only under the tenant that wrote it. An entry of no resource and no page written under no tenant, such as a login, shows under each.
