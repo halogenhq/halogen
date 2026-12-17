@@ -44,6 +44,8 @@ pub struct Column {
     search_folded: bool,
     editable: bool,
     links_related: bool,
+    translatable: bool,
+    searches_locale_map: bool,
 }
 
 /// Where a sort puts the records without a value (D41).
@@ -130,6 +132,8 @@ impl Column {
             search_folded: true,
             editable: false,
             links_related: false,
+            translatable: false,
+            searches_locale_map: false,
         }
     }
 
@@ -194,6 +198,17 @@ impl Column {
     /// [`url_to_related`](crate::table::TextColumn::url_to_related) makes it.
     pub fn links_related(&self) -> bool {
         self.links_related
+    }
+
+    /// Whether the column shows a translatable column's value in the list's content locale, as
+    /// [`translatable`](crate::table::TextColumn::translatable) makes it.
+    pub fn is_translatable(&self) -> bool {
+        self.translatable
+    }
+
+    // A searchable column of a JSON map of locales that isn't translatable, which the boot refuses.
+    pub(crate) fn searches_locale_map(&self) -> bool {
+        self.searches_locale_map && !self.translatable
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
@@ -408,6 +423,14 @@ impl Column {
 
     pub(crate) fn set_links_related(&mut self, links: bool) {
         self.links_related = links;
+    }
+
+    pub(crate) fn set_translatable(&mut self) {
+        self.translatable = true;
+    }
+
+    pub(crate) fn set_searches_locale_map(&mut self) {
+        self.searches_locale_map = true;
     }
 
     pub(crate) fn set_visible_for<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {

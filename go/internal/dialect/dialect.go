@@ -54,25 +54,12 @@ func Like(d db.Dialect, column, pattern string, negated bool) (string, any) {
 // accents apart, as for paths and codes, and reads a column that isn't text
 // as its text.
 func Contains(d db.Dialect, column, term string, folded bool) (string, any) {
-	quoted := d.Quote(column)
-	escape := " escape '" + likeEscape + "'"
-	switch {
-	case d == db.Postgres && folded:
-		return "unaccent(cast(" + quoted + " as text)) ilike unaccent(?)" + escape, Pattern(term)
-	case d == db.Postgres:
-		return "cast(" + quoted + " as text) like ?" + escape, Pattern(term)
-	case d == db.MySQL && folded:
-		return quoted + " collate utf8mb4_0900_ai_ci like ?" + escape, Pattern(term)
-	case d == db.MariaDB && folded:
-		return quoted + " collate utf8mb4_uca1400_ai_ci like ?" + escape, Pattern(term)
-	case d == db.MySQL || d == db.MariaDB:
-		return quoted + " like ? collate utf8mb4_bin" + escape, Pattern(term)
-	case folded:
-		return quoted + " like ?" + escape, Pattern(term)
+	text := d.Quote(column)
+	if d == db.Postgres {
+		text = "cast(" + text + " as text)"
 	}
-	// SQLite's like ignores the case of ASCII letters, so the exact match
-	// finds the term as it is.
-	return "instr(" + quoted + ", ?) > 0", term
+
+	return ContainsText(d, text, term, folded)
 }
 
 // Trigram returns the condition that column contains term as Contains
@@ -126,6 +113,71 @@ func Collate(d db.Dialect, sql string, binary bool) string {
 	}
 
 	return sql
+}
+
+// JSONText returns the SQL of the text that column, a JSON column quoted for
+// d, holds under locale, as each engine's manual words a member's text: ->>
+// on PostgreSQL, json_extract on SQLite, and json_unquote(json_extract(..))
+// on MySQL and MariaDB, where a JSON null would read as the text null
+// without the json_type check. A missing key or a null is NULL. locale is
+// one of the panel's content locales, a BCP 47 tag of letters, digits and
+// dashes, which the panel checked as it booted.
+func JSONText(d db.Dialect, column, locale string) string {
+	quoted := d.Quote(column)
+	switch d {
+	case db.Postgres:
+		return "(" + quoted + " ->> '" + locale + "')"
+	case db.MySQL, db.MariaDB:
+		value := "json_extract(" + quoted + `, '$."` + locale + `"')`
+		return "(case when json_type(" + value + ") <> 'NULL' then json_unquote(" + value + ") end)"
+	}
+
+	return "json_extract(" + quoted + `, '$."` + locale + `"')`
+}
+
+// CollateJSONText returns sql, the text of a JSON column's member that
+// JSONText reads, as Collate compares a column's. MySQL's and MariaDB's JSON
+// functions return their text in utf8mb4_bin, which tells case apart, so
+// alphabetical order names their case- and accent-insensitive collation
+// where a column would keep its own.
+func CollateJSONText(d db.Dialect, sql string, binary bool) string {
+	switch {
+	case !binary && d == db.MySQL:
+		return sql + " collate utf8mb4_0900_ai_ci"
+	case !binary && d == db.MariaDB:
+		return sql + " collate utf8mb4_uca1400_ai_ci"
+	}
+
+	return Collate(d, sql, binary)
+}
+
+// ContainsText returns the condition that sql, an expression of text such
+// as JSONText's, contains term, as Contains matches a column's.
+func ContainsText(d db.Dialect, sql, term string, folded bool) (string, any) {
+	escape := " escape '" + likeEscape + "'"
+	switch {
+	case d == db.Postgres && folded:
+		return "unaccent(" + sql + ") ilike unaccent(?)" + escape, Pattern(term)
+	case d == db.Postgres:
+		return sql + " like ?" + escape, Pattern(term)
+	case d == db.MySQL && folded:
+		return sql + " collate utf8mb4_0900_ai_ci like ?" + escape, Pattern(term)
+	case d == db.MariaDB && folded:
+		return sql + " collate utf8mb4_uca1400_ai_ci like ?" + escape, Pattern(term)
+	case d == db.MySQL || d == db.MariaDB:
+		return sql + " like ? collate utf8mb4_bin" + escape, Pattern(term)
+	case folded:
+		return sql + " like ?" + escape, Pattern(term)
+	}
+	// SQLite's like ignores the case of ASCII letters, so the exact match
+	// finds the term as it is.
+	return "instr(" + sql + ", ?) > 0", term
+}
+
+// Untranslated returns the condition that the JSON column column, quoted for
+// d, holds no text under locale: no such key, a null, or blank text.
+func Untranslated(d db.Dialect, column, locale string) string {
+	return "coalesce(trim(" + JSONText(d, column, locale) + "), '') = ''"
 }
 
 var bucketLayouts = map[schema.Interval]string{

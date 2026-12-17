@@ -69,6 +69,8 @@ type activityProjection struct {
 	actions map[string]string
 	// The fields that a record page alone shows, each with its page.
 	pageFields []pageField
+	// The panel's content locales, a translatable field's change showing for each.
+	locales []schema.ContentLocale
 }
 
 type pageField struct {
@@ -84,7 +86,8 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}}
+	locales, _ := bind.ContentLocalesOf(ctx)
+	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}, locales: locales.Available}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
@@ -132,7 +135,8 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}}
+	locales, _ := bind.ContentLocalesOf(ctx)
+	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}, locales: locales.Available}
 	pr.collect(form.Components)
 	actions, err := actionSchema(ctx, pg.boundHeader)
 	pr.labels(actions)
@@ -257,7 +261,7 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 		}
 	}
 
-	return activityChanges(fields, old, current)
+	return activityChanges(fields, old, current, pr.locales)
 }
 
 // The pages of record that the reader may open, which their policy lets them view.
@@ -329,7 +333,7 @@ func (pg *schemaPage) activityForm(ctx context.Context) (schema.Form, func(schem
 	return access.Form(form), access.Hide, err
 }
 
-func activityChanges(fields []schema.Component, old, current schema.ResourceRecord) []schema.ActivityChange {
+func activityChanges(fields []schema.Component, old, current schema.ResourceRecord, locales []schema.ContentLocale) []schema.ActivityChange {
 	var shown []schema.ActivityChange
 	for _, c := range fields {
 		name := bind.FieldOf(c)
@@ -349,9 +353,42 @@ func activityChanges(fields []schema.Component, old, current schema.ResourceReco
 			field.Masked = new(true)
 			field.Old, field.New, field.Component = jsontext.Value("null"), jsontext.Value("null"), nil
 		}
+		if field.Masked == nil && len(locales) > 0 && string(c.Props["translatable"]) == "true" {
+			shown = append(shown, changesInLocales(field, locales)...)
+			continue
+		}
 		shown = append(shown, field)
 	}
 	return shown
+}
+
+// A translatable field's change is one for each content locale whose value the write changed, named after the locale,
+// as summary.vi, and shown as a field of that locale alone. The field's rule on who sees it holds for every locale.
+func changesInLocales(change schema.ActivityChange, locales []schema.ContentLocale) []schema.ActivityChange {
+	var was, is map[string]jsontext.Value
+	_ = json.Unmarshal(change.Old, &was)
+	_ = json.Unmarshal(change.New, &is)
+	component := *change.Component
+	component.Props = maps.Clone(component.Props)
+	delete(component.Props, "translatable")
+	delete(component.Props, "requiredLocales")
+	valueIn := func(values map[string]jsontext.Value, code string) jsontext.Value {
+		if value, ok := values[code]; ok {
+			return value
+		}
+		return jsontext.Value("null")
+	}
+	var changed []schema.ActivityChange
+	for _, locale := range locales {
+		old, current := valueIn(was, locale.Code), valueIn(is, locale.Code)
+		if bytes.Equal(old, current) {
+			continue
+		}
+		changed = append(changed, schema.ActivityChange{
+			Field: change.Field + "." + locale.Code, Label: change.Label + " (" + locale.Label + ")", Old: old, New: current, Component: &component,
+		})
+	}
+	return changed
 }
 
 // The fields of a related record that a save of the form changed, each named after the relationship.
@@ -374,7 +411,7 @@ func changesOfRelated(layout schema.Component, old, current jsontext.Value) []sc
 		}
 	}
 	var changed []schema.ActivityChange
-	for _, change := range activityChanges(related.fields, was, is) {
+	for _, change := range activityChanges(related.fields, was, is, nil) {
 		if bytes.Equal(change.Old, change.New) {
 			continue
 		}

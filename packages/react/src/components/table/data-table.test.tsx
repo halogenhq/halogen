@@ -931,7 +931,7 @@ describe('pages and selection', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
-        expect(screen.getByText('Showing 1 to 2')).toBeTruthy();
+        expect(screen.getByText('1 to 2')).toBeTruthy();
     });
 
     it('selects the rows between the last one clicked and a shift-clicked one', () => {
@@ -1412,7 +1412,7 @@ describe('the footer', () => {
         const footer = pager.closest('.\\@container');
         expect(footer).not.toBeNull();
         expect(footer?.firstElementChild?.className).toContain('whitespace-nowrap');
-        expect(screen.getByText('Showing 1 to 2 of 30 results').className).toContain('@xl:block');
+        expect(screen.getByText('1 to 2 of 30').className).toContain('@xl:block');
         expect(screen.getByText('Page 1 of 3').className).toContain('@5xl:hidden');
         expect(within(pager).getByRole('button', { name: 'Page 2' }).closest('ul')?.className).toContain('@5xl:flex');
     });
@@ -1461,7 +1461,7 @@ describe('the footer', () => {
             await vi.dynamicImportSettled();
         });
         expect(within(await screen.findByRole('table')).getAllByRole('row')).toHaveLength(2);
-        expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
+        expect(screen.getByText('1 to 1 of 1')).not.toBeNull();
     });
 
     // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.

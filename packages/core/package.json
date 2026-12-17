@@ -148,6 +148,11 @@
             "types": "./dist/form-session.d.ts",
             "import": "./dist/form-session.js"
         },
+        "./content-locales": {
+            "@halogenhq/source": "./src/content-locales.ts",
+            "types": "./dist/content-locales.d.ts",
+            "import": "./dist/content-locales.js"
+        },
         "./page-cards": {
             "@halogenhq/source": "./src/page-cards.ts",
             "types": "./dist/page-cards.d.ts",

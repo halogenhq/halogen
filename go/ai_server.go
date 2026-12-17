@@ -237,7 +237,7 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx = asksOnce(p.serves(p.forms(p.users.With(ctx, caller.user))), r)
+	ctx = asksOnce(p.serves(p.forms(p.users.With(ctx, caller.user), r.URL.RawQuery)), r)
 	tenants, limited := caller.grant.Tenants()
 	if p.tenancy == nil || r.PathValue("tenant") == "" {
 		if limited {

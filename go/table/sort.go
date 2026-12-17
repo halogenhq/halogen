@@ -59,6 +59,8 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 		shown.related.Exact = options.exact
 	case shown.joinRow != nil:
 		return fmt.Errorf("the %s column shows a column of a join row, which the list neither sorts nor searches by: leave it off", name)
+	case column.translatable:
+		columns = []string{name}
 	case shown.aggregate != nil || !isText(shown.field.Type):
 		return fmt.Errorf("the %s column holds %s, but %s text alone: leave it off", name, shown.field.Type, setter)
 	default:
@@ -66,7 +68,7 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 	}
 	var problems []error
 	for _, model := range columns {
-		if !slices.Contains(table.Text, model) {
+		if !slices.Contains(table.Text, model) && !column.translatable {
 			problems = append(problems, fmt.Errorf("the %s column is computed from %s, which isn't text, but %s text alone: leave it off", name, model, setter))
 		}
 	}
@@ -84,10 +86,11 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 	return errors.Join(problems...)
 }
 
-// A searched column that isn't text matches its own text exactly, having no case or accents to fold.
+// A searched column that isn't text matches its own text exactly, having no case or accents to fold, but a translatable
+// one, whose locales hold text.
 func settled(table *bind.Table) error {
 	for _, column := range table.Searchable {
-		if !slices.Contains(table.Text, column) && !slices.Contains(table.Exact, column) {
+		if !slices.Contains(table.Text, column) && !slices.Contains(table.Exact, column) && !slices.Contains(table.Translatable, column) {
 			table.Exact = append(table.Exact, column)
 		}
 	}

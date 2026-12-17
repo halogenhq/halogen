@@ -7,6 +7,7 @@ import {
     type MarkdownEditorTool,
     type MessageKey,
     type UploadTarget,
+    formatKilobytes,
 } from '@halogenhq/core';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile } from '@halogenhq/core/upload';
@@ -36,6 +37,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -83,6 +85,7 @@ export function MarkdownEditorField(props: Props) {
     const { name, label, required, placeholder, maxLength, minLength, readOnly, nullable } = component;
     const panel = usePanel();
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const text = value == null ? '' : String(value);
     const locked = disabled || !!readOnly;
     const [tab, setTab] = useState('write');
@@ -124,7 +127,7 @@ export function MarkdownEditorField(props: Props) {
         for (const file of Array.from(files ?? [])) {
             const maxSize = component.fileAttachmentsMaxSize;
             if (maxSize != null && file.size > maxSize * 1024) {
-                setFailure(t('forms.fields.file_upload.too_large', { size: maxSize }));
+                setFailure(t('forms.fields.file_upload.too_large', { size: formatKilobytes(maxSize, locale) }));
                 continue;
             }
             const end = trackUpload?.();

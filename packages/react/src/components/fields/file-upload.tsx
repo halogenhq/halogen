@@ -1,4 +1,4 @@
-import { errorId, type FieldProps, type FileUpload, type UploadTarget } from '@halogenhq/core';
+import { errorId, type FieldProps, type FileUpload, type UploadTarget, formatKilobytes } from '@halogenhq/core';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import type { FormDataConvertible } from '@inertiajs/core';
@@ -14,6 +14,7 @@ import { SortableHandle, SortableInstructions, SortableList } from '@/components
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -65,6 +66,7 @@ export function FileUploadField(props: Props) {
         component;
     const panel = usePanel();
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const [queue] = useState(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
     const [pending, setPending] = useState<Pending[]>([]);
     const [editing, setEditing] = useState<Editing[]>([]);
@@ -111,7 +113,7 @@ export function FileUploadField(props: Props) {
             const prepared = await prepareImage(file, component, crop);
             const problem = sizeProblem(prepared, minSize, maxSize);
             if (problem) {
-                update(key, { error: t(problem.message, { size: problem.size }) });
+                update(key, { error: t(problem.message, { size: formatKilobytes(problem.size, locale) }) });
                 return;
             }
             const token = await queue(() =>
@@ -170,7 +172,7 @@ export function FileUploadField(props: Props) {
     const hints = [
         maxSize != null &&
             t(multiple ? 'forms.fields.file_upload.max_size' : 'forms.fields.file_upload.max_size_one', {
-                size: maxSize,
+                size: formatKilobytes(maxSize, locale),
             }),
         multiple && maxFiles != null && t('forms.fields.file_upload.max_files', { count: maxFiles }),
         ratio && t('forms.fields.file_upload.aspect_ratio', { ratio: `${ratio.width}:${ratio.height}` }),

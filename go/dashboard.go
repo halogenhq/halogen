@@ -222,7 +222,7 @@ func (p *Panel[U]) Dashboards(dashboards ...DashboardPage[U]) *Panel[U] {
 	for _, dashboard := range dashboards {
 		engine := dashboard.panelDashboard(p)
 		p.engine.dashboards = append(p.engine.dashboards, engine)
-		p.engine.shell.pages = append(p.engine.shell.pages, engine)
+		p.engine.shell.registered = append(p.engine.shell.registered, engine)
 	}
 
 	return p

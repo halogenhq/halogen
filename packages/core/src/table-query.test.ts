@@ -62,6 +62,17 @@ describe('table query', () => {
         expect(listParams(tabbed, query, 'drafts', {}, {})).toEqual({ tab: 'drafts' });
     });
 
+    it('sends the content locale of a table with translatable columns alone', () => {
+        const shown = { ...query, locale: 'vi' };
+        expect(listParams(table, shown, undefined, {}, {})).toEqual({});
+        const translated = {
+            ...table,
+            locales: { available: [{ code: 'en', label: 'English' }], active: 'en' },
+        } as unknown as Table;
+        expect(listParams(translated, shown, undefined, {}, {})).toEqual({ locale: 'vi' });
+        expect(listParams(translated, shown, undefined, {}, { locale: 'en' })).toEqual({ locale: 'en' });
+    });
+
     it('sends an empty filter when the user clears filters that have defaults, and none to restore them', () => {
         const filtered = { ...table, filters: [{ name: 'status', default: 'live' } as unknown as Filter] };
         expect(listParams(filtered, query, undefined, {}, {})).toEqual({ 'filter[]': '' });

@@ -44,7 +44,7 @@ use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManag
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{
-    Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Role, Stage, Tag, User, Visibility,
+    Category, CategoryPolicy, Comment, Issue, Post, PostPolicy, Publication, Role, Stage, Tag, User, Visibility,
 };
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
@@ -803,8 +803,15 @@ impl halogen::ResourceHooks for PostResource {
                 ]),
             ))
             // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
-            // relevant first, among the archive's years of posts.
-            .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
+            // relevant first, among the archive's years of posts, or by the subject of a newsletter
+            // issue that led with it.
+            .searchable((
+                Post::id,
+                Post::slug,
+                Post::excerpt,
+                Post::content,
+                (Post::issues, Issue::subject),
+            ))
             .search_mode(SearchMode::FullText)
             .search_language("english_unaccent")
             .search_vector()

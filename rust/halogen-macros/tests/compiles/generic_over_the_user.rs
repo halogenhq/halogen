@@ -10,7 +10,7 @@ use halogen::ResourcePage;
 mod board {
     use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
     use halogen::entries::{Infolist, TextEntry};
-    use halogen::form::{Form, FormData, Rule, Rules, TextInput};
+    use halogen::form::{Form, FormData, Operation, Rule, Rules, TextInput};
     use halogen::i18n::Label;
     use halogen::relation_manager::RelationManagers;
     use halogen::schema::PageHeading;
@@ -270,9 +270,9 @@ mod board {
             Ok(user.is_board_editor().then(|| Badge::new("New")))
         }
 
-        async fn record_heading(page: ResourcePage<'_, Picture>, _user: &U) -> laravel::Result<PageHeading> {
+        async fn record_heading(_: Operation, picture: &Picture, _user: &U) -> laravel::Result<PageHeading> {
             Ok(PageHeading {
-                heading: page.record().map(|picture| picture.caption.clone()),
+                heading: Some(picture.caption.clone()),
                 ..PageHeading::default()
             })
         }

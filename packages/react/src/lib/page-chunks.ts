@@ -17,6 +17,8 @@ export const chunks = {
     recordModal: () => import('@/components/relation-managers/relation-manager-form'),
     // A record's discussion, which only a page that has one starts as it loads.
     discussionButton: () => import('@/components/discussions/discussion-button'),
+    // The content locales' switcher, of a form, a list or an infolist that names them.
+    localeSwitcher: () => import('@/components/form/locale-switcher'),
 };
 
 type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
@@ -53,6 +55,7 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
     },
     'Halogen/Resources/Index': ({ resource, recordModal, headerWidgets, footerWidgets }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
+        startLocales(resource?.table);
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
     },
     'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
@@ -83,8 +86,16 @@ export function startRecordModal(form: Drawn | undefined, operation: Operation) 
     startForm(form, operation);
 }
 
-function startForm(form: Drawn | undefined, operation: Operation = 'create') {
+function startForm(form: (Drawn & Localized) | undefined, operation: Operation = 'create') {
+    startLocales(form);
     if (form) preload(form.components, operation);
+}
+
+type Localized = { locales?: unknown };
+
+// A form, a list or an infolist that names the content locales draws their switcher above it.
+function startLocales(part: Localized | undefined) {
+    if (part?.locales) void chunks.localeSwitcher();
 }
 
 function startWidgets(widgets: Widget[]) {

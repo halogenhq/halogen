@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Component, FormLocales } from './contract.gen';
+import { addressInLocale, fallbackLocale } from './content-locales';
 import { localeMarks, startingLocale } from './form-locales';
 import { createFormSession } from './form-session';
 import { translator } from './i18n';
@@ -88,6 +89,22 @@ describe('a translatable field', () => {
         form.setLocale('en');
         form.setValue('title', 'Talk');
         expect(form.getSnapshot().states.get('status')?.hidden).toBe(true);
+    });
+});
+
+describe('a value that the server translated', () => {
+    it('names the locale that gave it where the shown one had none', () => {
+        const row = { summary: 'Linen', tagline: 'Vải', $locales: { summary: 'en' } };
+        expect(fallbackLocale(row, 'summary')).toBe('en');
+        expect(fallbackLocale(row, 'tagline')).toBeUndefined();
+        expect(fallbackLocale({ summary: 'Linen' }, 'summary')).toBeUndefined();
+    });
+
+    it('is asked for in another locale by the address of its page', () => {
+        expect(addressInLocale('/admin/products/towel?tab=all#notes', 'vi')).toBe(
+            '/admin/products/towel?tab=all&locale=vi#notes',
+        );
+        expect(addressInLocale('/admin/products/towel?locale=en', 'vi')).toBe('/admin/products/towel?locale=vi');
     });
 });
 

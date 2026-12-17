@@ -1,13 +1,13 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Condition;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model,
+    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, MorphMany, create, factory, model,
 };
 use laravel::str::Str;
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Comment, Publication, Role, Tag, User};
+use crate::models::{Category, Comment, Issue, Publication, Role, Tag, User};
 
 /// Where a post is in the editorial workflow, before it's published. Its label, color and icon are
 /// the same in the form's buttons, the list's badges and the View page's.
@@ -150,6 +150,9 @@ pub struct Post {
     pub comments: HasMany<Comment>,
     #[belongs_to_many]
     pub tags: BelongsToMany<Tag>,
+    /// The newsletter's issues that lead with the post.
+    #[morph_many(Issue::lead)]
+    pub issues: MorphMany<Issue>,
 }
 
 impl Post {

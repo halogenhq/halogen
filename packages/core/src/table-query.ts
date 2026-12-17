@@ -103,6 +103,7 @@ export function listParams(
         page: query.page ?? undefined,
         per_page: query.perPage ?? undefined,
         tab: table.tabs?.length ? tab : undefined,
+        locale: table.locales ? query.locale : undefined,
         ...Object.fromEntries(Object.entries(filters).map(([name, value]) => [`filter[${name}]`, value])),
         ...changes,
     };
