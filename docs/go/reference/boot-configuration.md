@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that your panel reports, then correct the setting it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
+Find the message that your panel reports, then correct the setting that it names. The examples use Shop's names, so your report carries your own panel, resources, paths and types. [Types, boot checks and request checks](../concepts/type-safety.md) explains when each check runs.
 
 The panel's `Register` returns every problem that `Panel.Check` finds, joined, and `laravel.New` fails with them, naming the package. Shop without its renderer fails to start with:
 
@@ -120,7 +120,7 @@ Build the module or compile the theme before the application starts, and deploy 
 halogen: the admin panel: the asset module /build/halogen-extensions/extensions.js has a manifest.json beside it with no entry whose file is extensions.js: build it with the renderer's extensions.vite.config, which writes the module's own manifest beside it
 ```
 
-The `manifest.json` beside the module belongs to another build, such as the application's own, that shares its directory. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails with the same advice and says so, as does a manifest that lacks a chunk the entry loads or lists a chunk file that isn't there.
+The `manifest.json` beside the module belongs to another build that shares its directory, such as the application's own. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails with the same advice and says so, as does a manifest that lacks a chunk the entry loads or lists a chunk file that isn't there.
 
 ### A stylesheet on an origin the policy refuses
 
@@ -132,7 +132,7 @@ halogen: the admin panel's stylesheet "https://cdn.example.com/print.css" needs 
 
 ## Navigation and clusters
 
-A message names an item by the resource it leads to, as `the products resource`, or by its label, as `the Reports navigation item`. A target that is no resource goes by its type, as `a *halogen.Cluster`. The panel matches an item to its target by the value that it registers, so pass the same `products` to `Resources` and to `navigation.NewResourceItem` or `NavigationParentItem`.
+A message names an item by the resource it leads to, as `the products resource`, or by its label, as `the Reports navigation item`. A page goes by its path or slug, as `the store/settings page`, a dashboard by its slug, and a target that is neither by its type, as `a *halogen.Cluster`. The panel matches an item to its target by the value that it registers, so pass the same `products` to `Resources` and to `navigation.NewResourceItem` or `NavigationParentItem`.
 
 ### Shell options that leave no place for navigation
 
@@ -177,10 +177,10 @@ Remove the duplicate item so the resource has one place in the navigation.
 ### A navigation item names a cluster's member
 
 ```text
-halogen: a navigation item names the products resource, which the panel doesn't register: add it to the panel
+halogen: a navigation item names the products resource, which joins the cluster "Catalog" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem
 ```
 
-A member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for, and the check reports the member as missing. Name the cluster with `navigation.NewClusterItem(catalog)`, or remove the item.
+A member of a cluster shows in the cluster's sub-navigation rather than the sidebar, so the sidebar has no item of it to stand in for. Place the cluster with `navigation.NewClusterItem(CatalogCluster)`, or remove the item.
 
 ### A cluster's item without a member
 
@@ -188,7 +188,7 @@ A member of a cluster shows in the cluster's sub-navigation rather than the side
 halogen: a navigation item names a *halogen.Cluster, which the panel doesn't register: add it to the panel
 ```
 
-The panel has a cluster once a resource, schema page or dashboard that it registers joins it with `Cluster`. Register a member, or remove the `navigation.NewClusterItem`.
+The panel has a cluster once a resource, page or dashboard that it registers joins it with `Cluster`. Register a member, or remove the `navigation.NewClusterItem`.
 
 ### An Activity item without the Activity page
 
@@ -232,15 +232,35 @@ Nest children under top-level items alone, since the navigation nests one level.
 
 ### A cluster's member under a parent
 
-The boot accepts it. A cluster's sub-navigation lists its members side by side, so a member's `NavigationParentItem` has no effect there. Drop it, or take the resource out of the cluster to nest it in the sidebar.
+```text
+halogen: the categories resource joins the admin panel's cluster "Catalog", whose sub-navigation doesn't nest: drop its parent, the products resource
+```
+
+A cluster's sub-navigation lists its members side by side, so a clustered resource takes no `NavigationParentItem`. Drop it, or take the resource out of the cluster to nest it in the sidebar.
 
 ### A parent in a cluster
 
 ```text
-halogen: the categories resource's item is under the products resource's, which the panel doesn't register: add it to the panel
+halogen: the categories resource's item is under the products resource's, which joins the cluster "Catalog" and shows in its sub-navigation: nest it under another item
 ```
 
-The parent joins a cluster, so it shows in the cluster's sub-navigation rather than the sidebar, and the check reports it as missing. Choose a parent that shows in the sidebar, or let the child join the cluster too.
+The parent shows in the cluster's sub-navigation rather than the sidebar, so the child has no item to nest under. Choose a parent that shows in the sidebar, or let the child join the cluster too, without its parent.
+
+### A cluster's member in a navigation group
+
+```text
+halogen: the products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
+```
+
+A page or a dashboard reports the same. Move the group to the cluster's own `NavigationGroup`, or remove the member's. A [`halogen.Placement`](../plugins/reference.md#placement) passes its group only outside a cluster, so a plugin that files its values with one never reports this, while a value that sets its own `NavigationGroup` does.
+
+### A cluster's member with an active icon
+
+```text
+halogen: the categories resource joins the admin panel's cluster "Catalog", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon
+```
+
+A member's link in the sub-navigation keeps its `NavigationIcon` while its pages are open. Remove the `NavigationActiveIcon`, or take the resource out of the cluster.
 
 ### A cluster has an empty label
 
@@ -587,5 +607,6 @@ The order can't go wrong in Go: `halogen.NewPanel` takes the ID as its first arg
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
+- How-to: [Group resources in a cluster](../panels/clusters.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

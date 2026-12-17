@@ -13,7 +13,7 @@ prerequisites:
 filament: Clusters
 ---
 
-Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md) join the same cluster, your own or a plugin's.
+Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md) join the same cluster, whether you register them or a plugin does.
 
 ## Declare the cluster
 
@@ -37,6 +37,8 @@ A slug holds lowercase ASCII letters and digits, with single dashes between word
 ```text
 halogen: the admin panel's cluster "Catalog" has the slug "Catalog", which isn't in kebab case: set one with Slug, such as "catalog"
 ```
+
+The cluster's `NavigationGroup` places its item in the sidebar. Its members take no group of their own.
 
 ## Assign the members
 
@@ -68,7 +70,9 @@ A resource or page that a [plugin](../plugins/reference.md) registers is a value
 
 ::include[../../../go/examples/shop/docs/panels/clusters/plugins/low_stock.go#panels/clusters/4]{meta='title="admin/plugins/low_stock.go"'}
 
-`Plugins((&plugins.LowStock{}).Cluster(CatalogCluster))` files the list under `/admin/catalog/low-stock` and in the cluster's sub-navigation, as if the resource named the cluster itself. A plugin places its values outside a cluster the same way, with setters that pass on a `NavigationGroup`, a `NavigationIcon` and a `NavigationSort`. [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
+`Plugins((&plugins.LowStock{}).Cluster(CatalogCluster))` files the list under `/admin/catalog/low-stock` and in the cluster's sub-navigation, as if the resource named the cluster itself.
+
+A plugin that lets you choose a cluster or a sidebar group keeps a [`halogen.Placement`](../plugins/reference.md#placement) and hands it to each value's `Placement`. The placement starts from the plugin's own group, and your cluster takes its place: in a cluster, the values take no group. [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
 
 ## Order the sub-navigation
 
@@ -92,18 +96,19 @@ The function returns a danger badge for a positive count and none for zero. The 
 
 ## Keep the boundary valid
 
-Nested resources stay under their parent records, and record pages in their record's sub-navigation. A cluster's navigation has one level, so a member takes no parent item.
+Nested resources stay under their parent records, and record pages in their record's sub-navigation. A cluster's sub-navigation is one flat list, with each member's own icon and no groups.
 
-The [boot checks](../reference/boot-configuration.md#navigation-and-clusters) refuse these configurations:
+The [boot checks](../reference/boot-configuration.md#navigation-and-clusters) refuse these configurations, and the panel's `Register` returns them:
 
 - Two clusters share a slug, a label is empty, or a slug isn't kebab case.
 - The home dashboard or a nested resource joins a cluster. The nested resource's parent joins instead.
-- A member sits under a parent item, or a parent item joins a cluster.
-- A sidebar item names a member directly.
+- A member takes a `NavigationGroup`. Give the group to the cluster instead.
+- A clustered resource takes a `NavigationParentItem` or a `NavigationActiveIcon`.
+- A sidebar item names a member, or an item outside the cluster nests under one. Name the cluster with `navigation.NewClusterItem`.
 - A cluster's item has no registered member.
 
 ```text
-halogen: the admin panel's clusters "Catalog" and "Catalog" share the slug "catalog": give one another
+halogen: the products resource joins the admin panel's cluster "Catalog" and the navigation group "Sales": a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead
 ```
 
 Access to Products never grants access to Categories.
@@ -112,6 +117,6 @@ Access to Products never grants access to Categories.
 
 - How-to: [Organize the navigation](navigation.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
-- How-to: [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource)
+- Reference: [Navigation and cluster boot errors](../reference/boot-configuration.md#navigation-and-clusters)
 - How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Testing: [Test pages and widgets](../testing/pages-and-widgets.md)
