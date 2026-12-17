@@ -153,6 +153,8 @@ jsonschema.workspace = true
 # kit's fakes, whose own tests need no `testing` feature.
 p256.workspace = true
 serde_cbor_2.workspace = true
+# An input's member that derives its schema, beside a `Secret`.
+schemars = { workspace = true, features = ["derive"] }
 # The timebox's tests, on a paused clock, and the warning it logs.
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 tracing-subscriber.workspace = true

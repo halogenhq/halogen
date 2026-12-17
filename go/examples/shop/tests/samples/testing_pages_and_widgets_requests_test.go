@@ -150,7 +150,7 @@ func TestASchemaPagesSelectOffersTheCategoriesToWhomMaySubmit(t *testing.T) {
 
 func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 	products := shop.Products().RecordSubNavigation(panels.NewSubNavigation[models.Product]().Edit().Page(shelf.ShelfPage()))
-	client := tests.New(t, withPanel(shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
+	client := tests.New(t, withPanel(shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 		Renderer(react.New()).
 		Resources(products, shop.Categories(), shop.Tags())), laraveltest.FakeDisk("local", "public"))
 	user := client.Create(factories.User)

@@ -139,6 +139,8 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 `form.NewSecret` wraps a text, `Expose` returns it to the code that needs it, such as the gateway's client, and `IsZero` tells whether it holds any. Printed with `%v` or `%s` it reads `[redacted]`, and `form.Secret([redacted])` with `%#v`, so a log line can't print it. Its JSON Schema is `{"type":"string","writeOnly":true}`, and an action's modal that `FillFunc` fills leaves it out.
 
+The JSON Schema of the data keeps a `form.Secret` `writeOnly` wherever the data holds one: behind a pointer, in a nested struct, a slice of structs or a map such as `map[string]form.Secret`, since it follows the types, so a store that finds its secrets by the schema misses none.
+
 A `form.Secret` belongs to the data of a schema page, an action's modal or a page store. It marshals as its plain text, so whatever keeps it decides how to protect it. A model keeps a secret in a [`crypt.Encrypted`](https://laravel.com/go/docs/0.x/encryption#encrypting-model-columns) column of Laravel for Go, which the database stores encrypted, which refuses to encode as JSON and which the log redacts. That column takes no field, so a page's store or an action's handler writes it from a `form.Secret`, as [the settings' store](../pages/schema-pages.md#read-and-save-through-a-store) does.
 
 A table's rows are what its list, the HTTP API and the MCP server read, so the row of a [record store](../resources/record-stores.md) or of a page's [table source](../tables/custom-data.md) holds no `form.Secret`. The boot refuses one, with a problem that names its field:
