@@ -1,13 +1,14 @@
-package halogentest
+package conformance
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+
+	"halogenhq.dev/halogen/internal/contract"
 )
 
 func match(want, actual any, at string, problems *[]string) {
@@ -29,7 +30,7 @@ func match(want, actual any, at string, problems *[]string) {
 			}
 			for _, item := range items {
 				if !slices.ContainsFunc(list, func(held any) bool { return matches(item, held) }) {
-					*problems = append(*problems, fmt.Sprintf("%s holds no %s", at, encode(item)))
+					*problems = append(*problems, fmt.Sprintf("%s holds no %s", at, contract.Encode(item)))
 				}
 			}
 			return
@@ -46,7 +47,7 @@ func match(want, actual any, at string, problems *[]string) {
 			value, ok := object[key]
 			switch absent := want[key] == "$absent"; {
 			case absent && ok:
-				*problems = append(*problems, fmt.Sprintf("%s.%s is %s, not absent", at, key, encode(value)))
+				*problems = append(*problems, fmt.Sprintf("%s.%s is %s, not absent", at, key, contract.Encode(value)))
 			case absent:
 			case !ok:
 				*problems = append(*problems, fmt.Sprintf("%s.%s is missing", at, key))
@@ -57,7 +58,7 @@ func match(want, actual any, at string, problems *[]string) {
 		if !etc {
 			for _, key := range slices.Sorted(maps.Keys(object)) {
 				if _, named := want[key]; !named {
-					*problems = append(*problems, fmt.Sprintf("%s.%s is unexpected: %s", at, key, encode(object[key])))
+					*problems = append(*problems, fmt.Sprintf("%s.%s is unexpected: %s", at, key, contract.Encode(object[key])))
 				}
 			}
 		}
@@ -73,7 +74,7 @@ func match(want, actual any, at string, problems *[]string) {
 		return
 	}
 	if !reflect.DeepEqual(want, actual) {
-		*problems = append(*problems, fmt.Sprintf("%s is %s, not %s", at, encode(actual), encode(want)))
+		*problems = append(*problems, fmt.Sprintf("%s is %s, not %s", at, contract.Encode(actual), contract.Encode(want)))
 	}
 }
 
@@ -219,20 +220,4 @@ func escape(token string) string {
 
 func unescape(token string) string {
 	return strings.NewReplacer("~1", "/", "~0", "~").Replace(token)
-}
-
-func decode(data []byte) (any, error) {
-	var value any
-	err := json.Unmarshal(data, &value)
-
-	return value, err
-}
-
-func encode(value any) string {
-	data, err := json.Marshal(value, json.Deterministic(true))
-	if err != nil {
-		return fmt.Sprintf("%v", value)
-	}
-
-	return string(data)
 }

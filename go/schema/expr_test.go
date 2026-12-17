@@ -10,7 +10,7 @@ import (
 )
 
 func TestTheEvaluatorAgreesWithEveryExpressionCase(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(conformance, "vectors", "expr-cases.json"))
+	data, err := os.ReadFile(filepath.Join(suites, "vectors", "expr-cases.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

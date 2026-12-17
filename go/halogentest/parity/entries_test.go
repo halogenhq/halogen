@@ -13,14 +13,14 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/text-entry.json":               textEntry,
 		"v1/icon-entry.json":               iconEntry,
 		"v1/image-entry.json":              imageEntry,
@@ -85,7 +85,7 @@ func infolistOf[M any](t testing.TB, build func(p *M) *entries.Infolist) schema.
 	return bound.Schema
 }
 
-func infolistSectionActions(t testing.TB) []halogentest.Parts {
+func infolistSectionActions(t testing.TB) []conformance.Parts {
 	probe, p := bind.NewProbe[post]()
 	bound, err := entries.New(form.NewSection("Publishing").
 		HeaderActions(
@@ -129,13 +129,13 @@ func infolistSectionActions(t testing.TB) []halogentest.Parts {
 		t.Fatal(err)
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Infolist: new(schema.Infolist{Columns: shown.Columns, Components: shown.Components})},
 	}
 }
 
-func textEntry(t testing.TB) []halogentest.Parts {
-	linked := halogentest.Parts{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+func textEntry(t testing.TB) []conformance.Parts {
+	linked := conformance.Parts{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 		return entries.New(
 			entries.NewTextEntry(&s.Title).
 				Copyable().
@@ -155,7 +155,7 @@ func textEntry(t testing.TB) []halogentest.Parts {
 		)
 	}))}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		linked,
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
@@ -184,8 +184,8 @@ func textEntry(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func iconEntry(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func iconEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
 				entries.NewIconEntry(&s.Published).Boolean(),
@@ -202,8 +202,8 @@ func iconEntry(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func imageEntry(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func imageEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
 				entries.NewImageEntry(&s.Cover).Alt("The post's cover").Size(160),
@@ -213,16 +213,16 @@ func imageEntry(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func keyValueEntry(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func keyValueEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(entries.NewKeyValueEntry(&s.Sources).KeyLabel("Outlet").ValueLabel("Link"))
 		}))},
 	}
 }
 
-func repeatableEntry(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func repeatableEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(m *event) *entries.Infolist {
 			return entries.New(
 				entries.NewRelationshipRepeatableEntry(&m.Agenda).
@@ -237,8 +237,8 @@ func repeatableEntry(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func infolistLayouts(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func infolistLayouts(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
 				form.NewSection("Details").Schema(entries.NewTextEntry(&s.Title)),
@@ -254,8 +254,8 @@ func infolistLayouts(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func entryPresentation(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func entryPresentation(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
 			return entries.New(
 				entries.NewTextEntry(&s.Content).HTML().ColumnSpanFull(),

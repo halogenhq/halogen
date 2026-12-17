@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -207,7 +208,7 @@ func (m *RelationManager) url(path string) string {
 func ReadSelectTable(t testing.TB, response *webtest.Response) schema.SelectTable {
 	t.Helper()
 	var table schema.SelectTable
-	readDefinition(t, response.AssertOK(), DefinitionSelectTable, &table)
+	readDefinition(t, response.AssertOK(), contract.DefinitionSelectTable, &table)
 
 	return table
 }

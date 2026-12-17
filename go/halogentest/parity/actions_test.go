@@ -9,7 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
@@ -19,7 +19,7 @@ import (
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/record-actions.json":           recordActions,
 		"v1/action-presentation.json":      actionPresentation,
 		"v1/toolbar-actions.json":          toolbarActions,
@@ -185,8 +185,8 @@ func onRows(items ...action.Item) func(r *Resource[post]) *Resource[post] {
 	}
 }
 
-func recordActions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func recordActions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(actionsOf(t, onRows(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())))},
 		{Resource: new(actionsOf(t, onRows(action.NewDeleteAction())))},
 		{Resource: new(actionsOf(t, onRows(action.NewViewAction().InModal())))},
@@ -208,8 +208,8 @@ func recordActions(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func actionPresentation(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func actionPresentation(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(actionsOf(t, onRows(
 			action.NewRecordAction(Feature{}).Badge().Color(schema.ColorInfo),
 			action.NewRecordAction(Pin{}).Outlined().Size(schema.ActionSizeLG).IconPosition(schema.IconPositionAfter),
@@ -224,29 +224,29 @@ func actionPresentation(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func toolbarActions(t testing.TB) []halogentest.Parts {
+func toolbarActions(t testing.TB) []conformance.Parts {
 	onToolbar := func(items ...action.Item) func(r *Resource[post]) *Resource[post] {
 		return func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions().ToolbarActions(items...)
 		}
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(actionsOf(t, onToolbar(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction())))},
 		{Resource: new(actionsOf(t, onToolbar(action.NewActionGroup(action.NewBulkAction(ArchiveSelected{}), action.NewBulkAction(FeatureSelected{})))))},
 	}
 }
 
-func optimisticActions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func optimisticActions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(actionsOf(t, func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions().ToolbarActions(action.NewBulkAction(DraftSelected{}))
 		}))},
 	}
 }
 
-func formActions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func formActions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).HintAction(action.NewFormAction(ShortenTitle{})),
@@ -260,8 +260,8 @@ func formActions(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func sectionActions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func sectionActions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewSection("Search").
 				FooterActions(action.NewSaveSectionAction()).
@@ -271,9 +271,9 @@ func sectionActions(t testing.TB) []halogentest.Parts {
 }
 
 // Those of layoutOptions, and the two whose section and callout show form actions.
-func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
+func layoutOptionsWithActions(t testing.TB) []conformance.Parts {
 	others := layoutOptions(t)
-	flex := halogentest.Parts{Form: new(formOf(t, func(p *post) *form.Form {
+	flex := conformance.Parts{Form: new(formOf(t, func(p *post) *form.Form {
 		return form.New(form.NewFlex().From(schema.ContainerSize4XL).Schema(
 			form.NewGroup().Schema(
 				form.NewTextInput(&p.Title),
@@ -295,7 +295,7 @@ func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 			),
 		))
 	}))}
-	content := halogentest.Parts{Form: new(formOf(t, func(*post) *form.Form {
+	content := conformance.Parts{Form: new(formOf(t, func(*post) *form.Form {
 		return form.New(
 			form.NewEmptyState("No sources yet").Icon("inbox").Description("Sources show here once the post cites some."),
 			form.NewText("Readers see a post once it is published.").Color(schema.ColorWarning),
@@ -311,7 +311,7 @@ func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 		)
 	}))}
 
-	return append([]halogentest.Parts{flex, others[0], content}, others[1:]...)
+	return append([]conformance.Parts{flex, others[0], content}, others[1:]...)
 }
 
 func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Resource {
@@ -343,8 +343,8 @@ func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Re
 	return shown
 }
 
-func relationManagerActions(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func relationManagerActions(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(managerOf(t, []action.Item{action.NewCreateAction(), action.NewAttachAction()}, []action.Item{action.NewEditAction(), action.NewDetachAction()}))},
 		{Resource: new(managerOf(t, []action.Item{action.NewAssociateAction()}, []action.Item{action.NewDeleteAction(), action.NewDissociateAction()}))},
 	}

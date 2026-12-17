@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"go.laravel.com/webtest"
+	"halogenhq.dev/halogen/internal/contract"
 )
 
 // LoadTable returns the list page that response holds with its records. A
@@ -35,7 +36,7 @@ func LoadTable(t testing.TB, response *webtest.Response) *webtest.Response {
 func deferredProps(response *webtest.Response) (map[string][]string, error) {
 	body := response.Body
 	if response.Header.Get("X-Inertia") == "" {
-		if found := pageScript.FindStringSubmatch(body); found != nil {
+		if found := contract.PageScript.FindStringSubmatch(body); found != nil {
 			body = found[1]
 		}
 	}
