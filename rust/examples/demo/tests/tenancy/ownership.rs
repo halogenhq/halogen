@@ -1,6 +1,7 @@
 //! What a title owns, as the staff's writes under it see: the reindex that a save queues knows the title
-//! it ran under, and waits for the transaction that dispatched it. The tenant that a write takes from its URL
-//! is the HTTP case `tenancy/forged-tenant-key.json`.
+//! it ran under, and waits for the transaction that dispatched it, and code that knows no title model, as a
+//! plugin's, names the title by its identity. The tenant that a write takes from its URL is the HTTP case
+//! `tenancy/forged-tenant-key.json`.
 
 use app::admin::resources::PostResource;
 use app::jobs::ReindexPost;
@@ -74,6 +75,19 @@ async fn a_dispatch_in_a_transaction_runs_after_its_commit_alone(app: Applicatio
             })
             .await?;
             assert_eq!(noted().await?, 1);
+            Ok(())
+        })
+        .await
+}
+
+#[laravel::test]
+async fn code_that_knows_no_title_model_names_the_title_by_its_identity(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    assert_eq!(halogen::tenancy::id(), None, "no title outside a request of one");
+    app.halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            assert_eq!(halogen::tenancy::id(), Some(format!("Publication:{}", forge.id)));
             Ok(())
         })
         .await

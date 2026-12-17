@@ -1,0 +1,28 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Product images",
+                    "value": 1250000000,
+                    "valueFormat": {
+                        "type": "bytes"
+                    }
+                },
+                {
+                    "label": "Time to ship",
+                    "value": 111600,
+                    "valueFormat": {
+                        "type": "duration"
+                    }
+                }
+            ]
+        }
+    }
+}

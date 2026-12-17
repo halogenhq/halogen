@@ -19,11 +19,12 @@ import (
 // column holds. [NewRelatedCustomField] takes it.
 //
 // The field is the form's: its rules, its visibility, EditableFor, HiddenOn
-// and its conditions decide what reaches Save, as they do a column's. A save
-// writes it after the record's row, inside the save's transaction, on create
-// and edit, in a relation manager's modals and through the HTTP API and the
-// MCP server, and its error rolls the whole save back, a web.InputError as
-// the field's errors.
+// and its conditions decide what reaches a [RelatedChecker]'s Check and Save,
+// as they do a column's. A save checks it with the field's rules and writes
+// it after the record's row, inside the save's transaction, on create and
+// edit, in a relation manager's modals and through the HTTP API and the MCP
+// server, and its error rolls the whole save back, a web.InputError as the
+// field's errors.
 type RelatedValue[M, V any] interface {
 	// Load returns the value of each of records, in their order.
 	Load(ctx context.Context, records []*M) ([]V, error)
@@ -31,6 +32,18 @@ type RelatedValue[M, V any] interface {
 	// activity log when it changed, with what a reader recognizes, such as
 	// the tags' names rather than their keys.
 	Save(ctx context.Context, record *M, value V, save *Save) (*Change, error)
+}
+
+// RelatedChecker is a [RelatedValue] of type V that checks the whole value
+// that a save writes, beside the field's own rules, before the save writes
+// anything and on a Precognition request too: such as that each key that it
+// keeps is one of the field's, or that each upload that it names waits for
+// it. A value without it passes whatever its field's rules pass.
+type RelatedChecker[V any] interface {
+	// Check returns a web.InputError that names an item by its place, as
+	// photos.1, which the save answers as the form's errors. Any other error
+	// fails the save.
+	Check(ctx context.Context, value V, check *Check) error
 }
 
 // RelatedSearcher is a [RelatedValue] that offers options, which Search
@@ -70,6 +83,37 @@ type RelatedImporter[V any] interface {
 // A RelatedValue may also have a Problems() []string method, which says what
 // it can't work with, such as a model whose key isn't an integer, and which
 // the panel's Register returns with the resource and the field.
+
+// Check is what a [RelatedChecker] checks a save's value for. The context
+// carries the user who saves.
+type Check struct {
+	// Field is the field's name, which an error of one of the value's
+	// items starts with, as in photos.1.
+	Field string
+	// Creates is whether the save creates the record.
+	Creates bool
+
+	upload func(ctx context.Context, token string) (files.Token, bool, error)
+}
+
+// Upload returns the file that token names, which the user uploaded for the
+// field through the panel's upload route, in this session and within its
+// day, and which passes the rules of the field's [CustomField.Uploads]. It
+// returns nil for any other token, such as another field's or another
+// session's, and for every token in an import, which has no session: the
+// value then adds its own error at the item's place. It takes nothing, as
+// [Save.Upload] does once the save writes.
+func (c *Check) Upload(ctx context.Context, token string) (*Upload, error) {
+	if c.upload == nil {
+		return nil, nil
+	}
+	found, ok, err := c.upload(ctx, token)
+	if err != nil || !ok {
+		return nil, err
+	}
+
+	return &Upload{token: found}, nil
+}
 
 // Save is what a [RelatedValue] writes its value for. The context carries the
 // user who saves.
@@ -119,7 +163,7 @@ func (s *Save) Upload(ctx context.Context, token string) (*Upload, error) {
 
 // Upload is a file that the user uploaded for a [RelatedValue]'s field
 // through the panel's upload route, which the value names by the token that
-// the route answered. [Save.Upload] takes it.
+// the route answered. [Check.Upload] finds it, and [Save.Upload] takes it.
 type Upload struct {
 	token files.Token
 }
@@ -188,6 +232,19 @@ func (r relatedOf[M, V]) Load(ctx context.Context, records []any) ([]any, error)
 	}
 
 	return loaded, nil
+}
+
+func (r relatedOf[M, V]) Check(ctx context.Context, value any, check bind.RelatedCheck) error {
+	checker, ok := r.value.(RelatedChecker[V])
+	if !ok {
+		return nil
+	}
+	sent, ok := value.(V)
+	if !ok {
+		return fmt.Errorf("halogen: a related value of %T checks a %T", *new(V), value)
+	}
+
+	return checker.Check(ctx, sent, &Check{Field: check.Field, Creates: check.Creates, upload: check.Upload})
 }
 
 func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, save bind.RelatedSave) (*bind.RelatedChange, error) {
