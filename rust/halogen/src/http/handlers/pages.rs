@@ -141,7 +141,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         None => false,
     };
     if shows_table {
-        let (panel, user, path) = (Arc::new((*panel).clone()), user.clone(), page.slug().to_owned());
+        let (panel, user, path) = (Arc::clone(panel.shared()), user.clone(), page.slug().to_owned());
         props.insert(
             TABLE,
             inertia::lazy(async move || match P::table() {
