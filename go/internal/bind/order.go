@@ -200,9 +200,17 @@ func (t *Table) groupTerms(d db.Dialect, group Group, descending bool) []orderTe
 	return append(terms, columnTerms(d, column, t.ordering(group.Column, group.Column), descending)...)
 }
 
-func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, filtered map[string]*db.Query) []orderTerm {
+// A translatable column orders by its value in locale, the request's content locale, with the records without one apart.
+func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, locale string, filtered map[string]*db.Query) []orderTerm {
 	if named, ok := t.NamedSorts[level.Name]; ok {
 		return []orderTerm{{named: named.Order, descending: level.Descending}}
+	}
+	if locale != "" && slices.Contains(t.Translatable, level.Name) {
+		binary := slices.Contains(t.Binary, level.Name)
+		text := dialect.CollateJSONText(d, dialect.JSONText(d, TableOf(t.Model)+"."+level.Name, locale), binary)
+		o := ordering{nullable: true, nullsFirst: slices.Contains(t.NullsFirst, level.Name), text: true, binary: binary}
+
+		return sqlTerms(d, text, o, level.Descending)
 	}
 	if relation, ok := t.Counts[level.Name]; ok {
 		return []orderTerm{{sub: filtered[level.Name], count: relation, descending: level.Descending}}

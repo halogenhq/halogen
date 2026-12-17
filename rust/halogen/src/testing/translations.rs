@@ -65,6 +65,10 @@ impl TranslationDriver for FakeTranslations {
         object(translations).remove(locale);
         Ok(())
     }
+
+    fn fallback_locale(&self) -> Option<&str> {
+        self.fallback.as_deref()
+    }
 }
 
 fn object(value: &mut Value) -> &mut Map<String, Value> {
@@ -90,6 +94,7 @@ mod tests {
         let headline = json!({ "en": "Hello", "vi": null });
         assert!(driver.is_translatable(TypeId::of::<Post>(), "headline"));
         assert!(!driver.is_translatable(TypeId::of::<Post>(), "title"));
+        assert_eq!(driver.fallback_locale(), Some("en"));
         assert_eq!(driver.get_translation(&headline, "vi", false), None);
         assert_eq!(
             driver.get_translation(&headline, "vi", true),

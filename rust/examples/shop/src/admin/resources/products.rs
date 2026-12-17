@@ -11,6 +11,7 @@ use halogen::form::{
 use halogen::table::{
     ColorColumn, FontFamily, FontWeight, ImageColumn, QueryFilter, SelectColumn,
     SelectFilter, Table, TextColumn, TextInputColumn, TextSize, ToggleColumn,
+    UntranslatedFilter,
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::db::Builder;
@@ -170,6 +171,12 @@ impl halogen::ResourceHooks for ProductResource {
                 .size(TextSize::Large)
                 .weight(FontWeight::SemiBold)
                 .column_span_full(),
+            //#region forms/translatable-fields/entry
+            TextEntry::new(Product::summary)
+                .translatable()
+                .placeholder("No summary")
+                .column_span_full(),
+            //#endregion forms/translatable-fields/entry
             ImageEntry::new(Product::images)
                 .alt("Photo of the product")
                 .disk("public")
@@ -242,6 +249,14 @@ impl halogen::ResourceHooks for ProductResource {
                     .description(Product::sku)
                     .sortable()
                     .searchable(),
+                //#region forms/translatable-fields/column
+                TextColumn::new(Product::summary)
+                    .translatable()
+                    .sortable()
+                    .searchable()
+                    .placeholder("No summary")
+                    .toggleable(),
+                //#endregion forms/translatable-fields/column
                 TextColumn::new(Product::price).money("USD").sortable(),
                 TextInputColumn::new(Product::stock)
                     .suffix("units")
@@ -271,6 +286,10 @@ impl halogen::ResourceHooks for ProductResource {
                 SelectFilter::new(Product::status).options(ProductStatus::options()),
                 SelectFilter::relationship(Product::category, Category::name)
                     .label("Category"),
+                //#region forms/translatable-fields/filter
+                UntranslatedFilter::new(Product::summary)
+                    .label("Summary not translated into"),
+                //#endregion forms/translatable-fields/filter
                 // The products to reorder, below 10 units.
                 QueryFilter::new("low_stock")
                     .label("Low stock")

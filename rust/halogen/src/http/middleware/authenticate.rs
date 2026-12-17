@@ -63,7 +63,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
         }
         laravel::context::add_hidden(ACTOR, user.auth_id());
         laravel::context::add_hidden(PANEL, self.0.path.clone());
-        self.0.share_forms();
+        self.0.share_forms(&request).await;
         let response = next.run(request).await;
         let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
         if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
@@ -82,7 +82,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
         }
         let panel = &self.0.0;
         laravel::context::add_hidden(PANEL, panel.path.clone());
-        panel.share_forms();
+        panel.share_forms(&request).await;
         Ok(next.run(request).await)
     }
 }

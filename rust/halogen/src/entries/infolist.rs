@@ -6,7 +6,10 @@ use std::sync::LazyLock;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states};
+use super::{
+    EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states,
+    translate_states,
+};
 use crate::action::ActionsSpec;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
@@ -420,6 +423,7 @@ impl InfolistSpec {
         schema::Infolist {
             columns: self.columns,
             components: self.components.iter().map(|component| component.to_schema()).collect(),
+            locales: self.locales(),
         }
     }
 
@@ -444,7 +448,21 @@ impl InfolistSpec {
                 .iter()
                 .filter_map(|component| component.to_schema_for(access))
                 .collect(),
+            locales: self.locales(),
         }
+    }
+
+    fn locales(&self) -> Option<schema::FormLocales> {
+        self.translatable_entries()
+            .next()
+            .and_then(|_| crate::form::translatable::current())
+    }
+
+    /// The names of the entries that show a translatable column in the request's content locale.
+    pub(crate) fn translatable_entries(&self) -> impl Iterator<Item = &'static str> {
+        self.all_entries()
+            .filter(|shown| shown.entry.base().is_translatable())
+            .map(|shown| shown.entry.base().name())
     }
 
     /// The keys of the lazy sections that one user may see, by their `access`.
@@ -658,6 +676,7 @@ impl InfolistSpec {
             .map(|shown| shown.entry)
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
+        translate_states(entries.iter().copied(), &mut states).await;
         resolve_states(entries, &mut states).await?;
         Ok(states)
     }
