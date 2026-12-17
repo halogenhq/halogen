@@ -23,11 +23,12 @@ type Props = {
 export function ScreenTable({ data, heading, listUrl, namespace, source }: Props) {
     const t = useTranslator();
     const panel = usePanel();
+    // The part's query names its tab, so the list's tabs, which would show All over a filtered part, stay on the list.
     const resource = useMemo(
-        () =>
-            heading
-                ? { ...data.resource, table: { ...data.resource.table, heading, description: undefined } }
-                : data.resource,
+        () => ({
+            ...data.resource,
+            table: { ...data.resource.table, tabs: undefined, ...(heading ? { heading, description: undefined } : {}) },
+        }),
         [data.resource, heading],
     );
     const base = `${panel.path}/${resource.slug}`;
