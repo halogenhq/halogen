@@ -349,9 +349,10 @@ func TestAPagesSaveThatCantReadItsDataToastsAndGoesBack(t *testing.T) {
 	browser := client.Client.NewBrowser().
 		WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
 
-	response := browser.WithoutRedirects().From("/admin/gateway").PatchJSON("/admin/gateway", map[string]any{"name": "The Anvil"})
-	response.AssertRedirect("/admin/gateway")
-	halogentest.AssertNotified(t, response, schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
+	browser.WithoutRedirects().From("/admin/gateway").PatchJSON("/admin/gateway", map[string]any{"name": "The Anvil"}).
+		AssertRedirect("/admin/gateway")
+	// The page can't open either, so the next page that opens shows the toast.
+	halogentest.AssertNotified(t, browser.Get("/admin").AssertOK(), schema.StatusDanger, "Something went wrong, so nothing was saved. Try again.")
 	if saved {
 		t.Error("the page saved what it couldn't read")
 	}
