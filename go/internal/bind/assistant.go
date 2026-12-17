@@ -38,4 +38,12 @@ type Assistant struct {
 	MaxSteps int
 	// Retention is how long a conversation stays after its last message.
 	Retention time.Duration
+	// ShareScreens allows the users who share a saved screen with the
+	// panel's others, nobody when nil, and ShareScreensUser is the type of
+	// the users whom its ability takes.
+	ShareScreens     func(ctx context.Context) error
+	ShareScreensUser reflect.Type
+	// Widgets are the host's widgets that a screen may show, each with the
+	// filters that it reads.
+	Widgets []WidgetItem
 }

@@ -4,7 +4,9 @@ import { useEffect, useRef } from 'react';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -90,7 +92,10 @@ function Empty({ onAsk }: { onAsk: (text: string) => void }) {
                         <li key={suggestion}>
                             <Button
                                 variant="outline"
-                                className="h-auto w-full justify-start py-2 text-start whitespace-normal"
+                                className={cn(
+                                    'h-auto min-h-control w-full justify-start py-2 text-start whitespace-normal',
+                                    controlSurface,
+                                )}
                                 onClick={() => onAsk(suggestion)}
                             >
                                 {suggestion}

@@ -310,12 +310,25 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 
 	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/conversations.go`.").
-		AssertErrorOutputContains("Run: createConversationsTables}")
+		AssertErrorOutputContains("Run: createConversationsTables}").
+		AssertErrorOutputContains("Created `admin/screens.go`.").
+		AssertErrorOutputContains("Run: createScreensTable}")
 	assertHolds(t, read(t, base, "admin/panel.go"),
 		`"halogenhq.dev/halogen/assistant"`,
-		"Renderer(renderer.New()).\n\t\tConversations(Conversations).\n\t\tAssistant(assistant.New())\n}",
+		"Renderer(renderer.New()).\n\t\tConversations(Conversations).\n\t\tScreens(Screens).\n\t\tAssistant(assistant.New())\n}",
 	)
 	assertHolds(t, read(t, base, "admin/conversations.go"), `var Conversations = assistant.NewConversations("halogen_conversations")`)
+	assertHolds(t, read(t, base, "admin/screens.go"), `var Screens = assistant.NewScreens("halogen_screens")`)
+	screens, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_screens_table.go"))
+	if err != nil || len(screens) != 1 {
+		t.Fatalf("the screens' migrations are %v", screens)
+	}
+	table, err := os.ReadFile(screens[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHolds(t, string(table), "func createScreensTable(ctx context.Context) error",
+		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Index("panel", "shared")`)
 	found, err := filepath.Glob(filepath.Join(base, "database/migrations", "*_create_halogen_conversations_tables.go"))
 	if err != nil || len(found) != 1 {
 		t.Fatalf("the conversations' migrations are %v", found)

@@ -146,6 +146,10 @@ pub struct ListedRecord {
     pub title: Option<String>,
     /// The values of the columns that the user sees, by name.
     pub attributes: Map<String, Value>,
+    /// The record's version, where an action that requires versions may run on it: the version that
+    /// its run sends back, as the list's own selection does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<Value>,
 }
 
 /// A record as its View page shows it to the user.
@@ -407,6 +411,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
                 });
                 ListedRecord {
+                    version: index.record_versions.get(&key).cloned(),
                     key,
                     title: title.as_ref().and_then(text),
                     attributes: shaped(row, &kept_out, &labels),
@@ -976,7 +981,6 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Invalid`](ResourceError::Invalid) for a field that the user can't fill, hidden, locked or kept
     /// from AI, for an item that the form doesn't hold, and for a value that the field's rules refuse. A
     /// key that the user may not edit fails as [`update`](Self::update) does.
-    #[expect(dead_code, reason = "the run's `suggest-edits` tool, T56.6's, calls it")]
     pub(crate) async fn check_suggestions(
         &self,
         key: Option<&str>,
@@ -1183,6 +1187,16 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .with("selection", format!("The selection holds more than {max} records."))
                 .into()
         })
+    }
+
+    // The title of each record of `keys`, JSON values of the model's key, that the user may view, `None` for one that they
+    // may not, or that isn't there. One query reads them.
+    pub(crate) async fn viewable_titles(&self, keys: &[Value]) -> Result<Vec<Option<String>>, ResourceError> {
+        let records = self.resource().reads().viewable_records(self.user, keys).await?;
+        Ok(records
+            .iter()
+            .map(|record| record.as_ref().map(|record| self.title_of(record)).transpose())
+            .collect::<laravel::Result<_>>()?)
     }
 
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {

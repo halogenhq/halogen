@@ -406,7 +406,7 @@ The model is untrusted, as is every record that it reads. Instructions lower the
 | A stale write | The version that `get-record` gave | `update-record` with an old one writes nothing |
 | A request from another site | The panel's CSRF check. Reads change nothing. | Each write without the token |
 | The provider's key | Never in a prop, a log, an error or `Debug` | An error that echoes it is reported without it |
-| A screen that asks too much | 12 parts, 6 figures, 50 groups, page sizes of the table, the declared filters alone | One over each limit is refused with its path |
+| A screen that asks too much | 12 parts, 6 figures, 50 groups, page sizes of the table, the declared filters alone | One part, figure or undeclared filter over is refused with its path; a `per_page` that the table doesn't offer is clamped to one that it does; past 49 values, the rest count as "Other" |
 | A shared screen that shows what its viewer may not see | Resolved as the viewer, part by part | A contributor opens an editor's screen and counts his own posts |
 | Contents in the logs | Spans hold the provider, the model, counts and tool names. A refusal is `AuthorizationDenied` with the origin. | The spans of a run hold none of its text |
 
@@ -433,10 +433,10 @@ The staff ask the newsroom. `test@example.com` and the rest find the assistant o
 | Who | Asks | What it shows |
 |---|---|---|
 | Minh Nguyen, Editor | "What waits for a review?" | A table in the answer, with no second question to page it |
-| Minh Nguyen | "Publish the ready ones" | One card for two posts, an approval, and "via the assistant" in the log |
-| Chi Vo, Moderator | "Approve the pending comments on the Rust roadmap post that aren't spam" | A bulk action with its comments named, and **Undo** |
+| Minh Nguyen | "Publish the ready ones" | One card for the eight ready posts with the version of each, an approval, and "via the assistant" in the log |
+| Chi Vo, Moderator | "Approve the pending comments that aren't spam" | A bulk action with its comments named, and **Undo** |
 | Linh Tran, Admin | "How did publishing go this quarter?" | Stats, a chart by section and a table, saved as "Publishing this quarter", shared with the newsroom and pinned |
-| Minh Nguyen, on a draft | "Tighten the excerpt and suggest tags" | The shared form, and suggestions beside a title that he goes on typing |
+| Minh Nguyen, on a draft | "Tighten the excerpt" | The shared form, and a suggestion beside the excerpt while he goes on typing the title |
 | Bao Le, Contributor | Opens the shared screen | His own posts alone |
 | Dung Hoang, Viewer | "Delete the spam comments" | A refusal that says who may |
 | Anyone | Something else | What the script knows, as suggestions, and that it is a script |
@@ -562,7 +562,7 @@ later  T56.17 on Laravel's AI SDK
 | T56.11 | **The assistant in React:** its place, the conversation, steps, cards, chips, composer, palette | L | `packages/react/src/components/{assistant,shell,discussions}/**`, `components/patterns/side-panel.tsx`, `layouts/app-layout.tsx`, `packages/core/css/patterns/assistant.css` | T56.10 | in progress: the side panel's drag handle, the chunk's size limit, axe and the shell's render counts are left |
 | T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | todo |
 | T56.13 | **Suggestions in a form:** the server's check behind `suggest-edits` in both editions, the form's offer, and its Accept and Dismiss | M | `rust/halogen/src/records/mod.rs`, `go/assistant_suggestions.go`, `packages/core/src/{assistant-context,form-store,form-session,form-item,form-merge}.ts`, `packages/react/src/components/form/**` | T56.10 | review |
-| T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | todo |
+| T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | review |
 | T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | todo |
 | T56.16 | **The last review:** each provider live, the security table read against the code by someone who wrote none of it, axe and a screen reader, the budgets | M | Fixes in the tasks' files | T56.14, T56.15 | todo |
 | T56.17 | **On Laravel's AI SDK:** one adapter, three wires deleted, in the first Halogen minor whose Laravel has it | S | `rust/halogen/src/assistant/providers/**`, `docs/rust/integrations/providers.md`, its upgrade section | U41 | blocked (U41) |

@@ -29,9 +29,9 @@ Each renderer has its own, named after its ID:
 | `react-chromium` | Every other scenario |
 | `react-ssr-chromium` | `server-rendering.spec.ts`, on [the Forge that renders on the server](#the-forge-that-renders-on-the-server) |
 | `react-webkit` | `reflow.spec.ts`, `focus-and-announcements.spec.ts` and `joined-controls.spec.ts` |
-| `react-login-throttle` | `login-throttle.spec.ts`, as the setup's teardown, since it leaves the address over its limit |
+| `react-teardown` | The scenarios that change the seed for good, `LAST` in `playwright.config.ts`, as the setup's teardown: `login-throttle.spec.ts`, which leaves the address over its limit, and `assistant-publish.spec.ts`, which publishes the seed's ready posts |
 
-- `--project='*-chromium'` picks by pattern, and the setup runs with whatever you pick.
+- `--project='*-chromium'` picks by pattern, and the setup and its teardown run with whatever you pick.
 - Outside CI the image runs in Docker, and the projects that need it connect to it.
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
@@ -44,8 +44,8 @@ Import `test`, `expect` and the helpers from `support.ts`.
 
 - **Who acts.** `test.use({ storageState: staff('admin') })` starts with the role's saved session, and `signIn(page, role)` loads one into an open page. `logInThroughForm` is for a scenario about the login itself, in a context of its own: an authenticator's code works once.
 - **Selectors.** `getByRole`, `getByLabel` and `getByText` first. The lint `playwright/no-raw-locators` allows only the public `data-halogen-*` hooks, and its list grows only with a hook that the contract has.
-- **Shared finders.** `navigation`, `toast`, `records`, `columnHeaders`, `cards` and `audit`.
-- **Data.** A scenario creates what it changes, with the `run` fixture in its name, counts the rows that it observes, and restores a seeded record that it edits. The scenarios run one at a time on one seed.
+- **Shared finders.** `navigation`, `toast`, `records`, `columnHeaders`, `cards` and `audit`. The assistant's are `openAssistant`, `ask` and `answers`, and `closing` and `closingPattern` read an answer's words from the Forge's script.
+- **Data.** A scenario creates what it changes, with the `run` fixture in its name, counts the rows that it observes, and restores a seeded record that it edits. The scenarios run one at a time on one seed. One that changes the seed for good, with no way back that the magazine has, goes in the teardown.
 - **Errors.** The `errors` fixture fails the test on any console error, uncaught exception or Vite request, unless `errors.allow(pattern)` names the one that the test causes.
 - **Contexts.** `browser.newContext()` closes with its test.
 - **Engines and browsers** share their expectations. Branch on `browserName` only where a browser takes other steps, and accept only a collation that an engine defines.
