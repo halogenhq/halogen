@@ -30,7 +30,9 @@ type Column struct {
 // NewColumn returns a column that writes field, a pointer to the probe's
 // field of a column that the form writes, through the form's field. A list
 // field reads a cell's items separated by commas, unless Separator says
-// otherwise.
+// otherwise. field may also be the probe's field of a plugin's related field,
+// which no column holds, whose value reads the cell itself through
+// form.RelatedImporter.
 func NewColumn[V any](field *V) *Column {
 	return &Column{ptr: field}
 }
@@ -145,7 +147,12 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 	if c.related == "" {
 		field, err := probe.Resolve(c.ptr)
 		if err != nil {
-			return column, fmt.Errorf("an import column: %w", err)
+			// The resource's form says whether a plugin's related value, which no column holds, reads the cell.
+			related, unrelated := probe.ResolveRelated(c.ptr)
+			if unrelated != nil {
+				return column, fmt.Errorf("an import column: %w", err)
+			}
+			field = related
 		}
 		if c.fallback != nil {
 			return column, fmt.Errorf("the import column %s has a fallback, which only a relationship's column takes", field.Column)

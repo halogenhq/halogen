@@ -380,6 +380,13 @@ export function runElements({ mount }: ElementsOptions): void {
             ]);
         });
 
+        it("as a field's control: given its upload, which sends a file through the panel's upload route", async () => {
+            await scene.show(field);
+            const [control] = await find({ role: 'textbox', name: 'Headline' });
+            const upload = control.closest<HalogenFieldElement>(tags.field)?.upload;
+            expect(upload, 'the upload arrives as a property').toBeTypeOf('function');
+        });
+
         it("as a table's cell: given the record's value", async () => {
             await scene.show(column);
             await find({ role: 'columnheader', name: 'Reading time' });

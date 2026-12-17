@@ -428,6 +428,16 @@ fn an_editor_and_a_slider_start_as_the_browsers_form_store_gives_them() {
 }
 
 #[test]
+fn a_translatable_field_starts_with_its_map_of_locales() {
+    let components = json!([{ "component": "TextInput", "name": "summary", "translatable": true, "nullable": true }]);
+    let create = FormState::new(&components, Operation::Create, None);
+    assert_eq!(create.submitted["summary"], json!({}));
+    let record = json!({ "summary": { "en": "Soft linen" } });
+    let edit = FormState::new(&components, Operation::Edit, record.as_object());
+    assert_eq!(edit.submitted["summary"], json!({ "en": "Soft linen" }));
+}
+
+#[test]
 fn a_number_inputs_text_reads_as_the_browser_reads_it() {
     assert_eq!(number_value(" 42 "), json!(42));
     assert_eq!(number_value("1.5"), json!(1.5));

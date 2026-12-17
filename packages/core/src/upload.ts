@@ -1,6 +1,7 @@
 // `@halogenhq/core/upload`: what a file field, a rich editor's attachments and an action's modal upload, and how. Only
 // a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
 import type { UploadRequest, UploadTarget, UploadToken } from './contract.gen';
+import type { FieldUpload } from './custom';
 import { isObject } from './json';
 import { endSession } from './session-ended';
 import { errorMessage, fieldErrors, isUnauthenticated, requestJson } from './writes';
@@ -41,6 +42,30 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
         throw failure;
     });
     return token;
+}
+
+// The `upload` of a host's field at `field` in the form, whose save is `target`. `track` counts each upload among those
+// that the save waits for. A form that saves no record has no target, and its uploads reject.
+export function fieldUpload({
+    panelPath,
+    target,
+    field,
+    track,
+}: {
+    panelPath: string;
+    target: UploadTarget | undefined;
+    field: string;
+    track?: () => () => void;
+}): FieldUpload {
+    return async (file, options) => {
+        if (!target) throw new Error(`The form of ${field} saves no record, so it takes no upload.`);
+        const end = track?.();
+        try {
+            return await uploadFile({ panelPath, target, field, file, ...options });
+        } finally {
+            end?.();
+        }
+    };
 }
 
 // The server's message for an upload that it rejected: the file's first error, such as a rule's, or else its message.

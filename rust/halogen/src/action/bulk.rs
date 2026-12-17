@@ -1426,8 +1426,17 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> RunsTogether<R::User> for Tog
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_check_takes_the_allowed_records_in_the_selection_s_order_and_the_first_refusal() {
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_check_takes_the_allowed_records_in_the_selection_s_order_and_the_first_refusal(
+        _app: laravel::Application,
+    ) {
         let accesses = HashMap::from([
             ("4".to_owned(), Some(Access::allow())),
             ("3".to_owned(), Some(Access::deny("Only moderators moderate comments."))),
