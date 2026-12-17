@@ -391,7 +391,7 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		return modal, err
 	}
 	if len(modal.Fill) > 0 {
-		labels, err := startLabels(r, pg.panel, action.Inputs, modal.Fill)
+		labels, err := formLabels(r, action.Inputs, modal.Fill)
 		if err != nil {
 			return modal, err
 		}

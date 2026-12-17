@@ -100,7 +100,7 @@ Narrow the query to control which keys a save accepts. Format each result separa
 
 ### Restricted record query [#query_with]
 
-The order phone line serves Canada. `query_with` takes the scoped query and `&User`. This callback restricts both the results and valid selections to customers in Canada.
+The order phone line serves Canada. `query_with` takes the scoped query and `&User`. This callback restricts the results, the name shown for the chosen customer and the valid selections to customers in Canada.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 

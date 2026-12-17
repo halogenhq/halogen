@@ -257,43 +257,6 @@ func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
 	return web.Abort(http.StatusNotFound)
 }
 
-func (pg *schemaPage) optionLabels(ctx context.Context, p *panel, record schema.ResourceRecord) (schema.OptionLabels, error) {
-	labels, err := itemOptionLabels(ctx, pg.inputs, func() (schema.ResourceRecord, error) { return record, nil })
-	if err != nil {
-		return nil, err
-	}
-	for _, input := range pg.inputs {
-		if input.Morph != nil {
-			input = input.OfMorph(keyOf(record[input.Morph.Kind.Column]))
-		}
-		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults {
-			continue
-		}
-		if input.Related != nil {
-			related, ok := p.resourceOf(input.Related)
-			if !ok {
-				continue
-			}
-			allowed, err := isAllowed(related.authorizeViewAny(ctx))
-			if err != nil {
-				return nil, err
-			}
-			if !allowed {
-				continue
-			}
-		}
-		label, ok, err := chosenLabel(ctx, input, record[input.Field.Column])
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			labels[input.Field.Column] = label
-		}
-	}
-
-	return labels, nil
-}
-
 func (pg *schemaPage) reach(ctx context.Context, operation schema.Operation) (reach, error) {
 	access, err := bind.ResolveAccess(ctx, pg.inputs)
 	if err != nil {

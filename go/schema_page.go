@@ -574,7 +574,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		labels, err := pg.optionLabels(r, p, record)
+		labels, err := formLabels(r, pg.inputs, record)
 		if err != nil {
 			return web.Fail(err)
 		}
