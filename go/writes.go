@@ -1057,7 +1057,8 @@ func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVe
 }
 
 func hashVersion(of any) (schema.RecordVersion, error) {
-	encoded, err := json.Marshal(of, json.Deterministic(true))
+	// A raw value, such as a join row's, holds its members in the order its map gave them.
+	encoded, err := json.Marshal(of, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}

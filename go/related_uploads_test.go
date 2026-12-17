@@ -15,21 +15,21 @@ import (
 )
 
 func TestTheUploadRouteTakesARelatedFieldsFilesByItsRules(t *testing.T) {
-	workshops := panels.NewResource[workshop]().Policy(open[workshop]()).
+	workshops := halogen.For[staffer]().NewResource[workshop]().Policy(workshopPolicy()).
 		Form(func(w *workshop) *form.Form {
 			return form.New(
-				form.NewTextInput(&w.Title),
+				form.NewTextInput(&w.Title).Required(),
 				form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{}).
 					Uploads(form.NewFileRules().Image().MaxSize(1)),
 			)
 		}).
 		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
-	panel := halogen.NewPanel("admin", everyone).
+	panel := halogen.NewPanel("admin", staffersOnly).
 		Renderer(halogentest.NewFixtureRenderer()).
-		AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").Components("TopicsInput")).
+		AssetModules(testModule(halogen.CustomElements{}).Components("TopicsInput")).
 		Resources(workshops)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local"))
-	editor := client.ActingAs(&user{ID: 1}).WithHeader("Accept", "application/json")
+	editor := client.ActingAs(&staffer{ID: 1}).WithHeader("Accept", "application/json")
 	upload := func(field string, file webtest.File) *webtest.Response {
 		return editor.Upload("/admin/uploads?"+url.Values{"resource": {"workshops"}, "field": {field}}.Encode(), nil, file)
 	}

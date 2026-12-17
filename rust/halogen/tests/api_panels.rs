@@ -295,13 +295,10 @@ fn a_panel_without_ui_refuses_what_only_a_browser_opens() {
 }
 
 #[test]
-fn an_api_without_personal_access_tokens_fails_to_boot() {
+fn an_api_that_accepts_no_credential_fails_to_boot() {
     let panel = Panel::new(any_user::<User>).without_ui().api(Api::new());
     let report = boot_report(&panel);
-    assert!(
-        report.contains("its API takes personal access tokens, which the panel keeps none of"),
-        "{report}"
-    );
+    assert!(report.contains("its API accepts no credential"), "{report}");
 }
 
 #[test]
