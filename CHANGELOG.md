@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- What a plugin reads of the panel: the name that the request's panel shows for a user, as its user menu does (`halogen::user_name` in Rust, `halogen.UserNameOf` in Go), and whether a workflow run is a panel's import, whose retry is the import's own (`halogen::import::is_run` in Rust, `imports.IsRun` in Go).
+- `Placement`, where a plugin files its resources and pages in the application's panel, its cluster or a sidebar group: `halogen::Placement`, a resource's configuration, with `PageOptions::placement` in Rust, and `halogen.Placement` with a `Placement` setter on resources, store resources and pages in Go. `sidebar_group` and `SidebarGroup` place a link beside them. The Redirects plugin files itself with it.
 - A text entry of values that another service holds, such as where a carrier has an order: `TextEntry::loaded` in Rust and `entries.NewLoadedTextEntry` in Go. It takes the loaded column's key and function, so one function serves both, and the View page, the HTTP API and the MCP server load it with the record. A form refuses one, at compile time in Rust and at boot in Go.
 - A custom field that offers options, such as a plugin's tags, finds them through its `options` prop, `@halogenhq/core`'s `FieldOptions`, in a component or a custom element: `options.search(text)` and `options.labels(values)` ask the field's options route, which the related value's `search` and `labels` answer in Rust and `Search` and `Labels` in Go. The route keeps a select's gates, and `runElements` and `runPluginElements` check the prop.
 - A plugin's field that keeps its value in rows of its own, such as a media collection or a type of tags: `RelatedValue` with `CustomField::related`, `TextColumn::related` and `TextEntry::related` in Rust, and `form.RelatedValue` with `form.NewRelatedCustomField`, `table.NewRelatedTextColumn` and `entries.NewRelatedTextEntry` in Go. The field's rules, visibility and conditions gate the value as they do a column's, its save runs in the record's transaction, the edit page's version covers it, a field may search its options, and the boot refuses an import of it, a name that a column has, or a resource over a record store.
@@ -70,6 +72,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
 - **Breaking:** Rust: `Panel::oauth` turns the OAuth server on alone, for the MCP server and the HTTP API, and `Panel::dynamic_client_registration` lets clients register. `Mcp::oauth` and `Mcp::dynamic_client_registration` are gone.
 - **Breaking:** a consent belongs to one server, the MCP server or the HTTP API: `halogen_oauth_consents` takes a `resource` column, and its unique key covers it. Rust's `OauthConsent` takes `resource`, and `OauthStore::consent` takes the server's URL. The 0.5 upgrade guides give the migration.
 - **Breaking:** `AiClientItem` in the contract lists what a connected client may do at each server in `servers`, in place of its `grant` and `issuer`.
@@ -113,6 +116,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
+- Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
