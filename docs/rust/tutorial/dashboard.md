@@ -11,13 +11,13 @@ prerequisites:
   - tutorial/view-page
 ---
 
-Fill Shop's home page with four figures and two charts. The team can compare two 30-day periods and see how many recent orders still need attention.
+Fill Shop's home page with four figures and two charts. The team compares two 30-day periods and sees how many recent orders still need attention.
 
 ![Shop's dashboard with four daily trends, weekly revenue and orders by status.](../../../art/dashboard-light.webp)
 
 ## Before you start
 
-Finish [Show an order](view-page.md). Use the seeded sales and the `ShopDashboard` you registered at setup.
+Finish [Show an order](view-page.md). Use the seeded sales and the `ShopDashboard` that you registered at setup.
 
 ## The overview compares two periods
 
@@ -25,7 +25,7 @@ Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [sta
 
 ::include[../../../rust/examples/shop/src/admin/widgets/shop_overview.rs#tutorial/dashboard/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-The `paid` query includes every status except **Cancelled**. Revenue, order count and average order all use that query. Signups count customers by creation time, including customers who haven't ordered. Each figure and each trend starts from its query and ends in its aggregate, `sum`, `count` or `avg`, which runs it.
+The `paid` query holds every status except **Cancelled**. Revenue, order count and average order all use that query. Signups count customers by creation time, including customers who haven't ordered. Each figure and each trend starts from its query and ends in its aggregate, `sum`, `count` or `avg`, which runs it.
 
 In `src/admin/widgets/mod.rs`, declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;`. Load the overview with the dashboard by calling `eager`.
 
@@ -47,7 +47,7 @@ Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) loads whe
 
 ## Recent orders appear by status
 
-Count orders placed in the last 30 days for each value in `OrderStatus::VALUES`. Use that same order for the labels so each slice matches its count. This chart includes cancellations.
+Partition the orders placed in the last 30 days by `Order::status`. `OrderStatus` has options, so the [partition](../widgets/charts.md#partitions) has a slice for each status, in the enum's order and with its label, and `count` reads them all in one query. A status that no recent order holds is a slice of `0`. This chart includes cancellations.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#tutorial/dashboard/5]{meta='title="src/admin/widgets/orders_by_status.rs"'}
 
@@ -63,7 +63,7 @@ Both roles see the same figures because they can read the same customers and ord
 
 - Four scoped statistics with 30-day comparisons and daily trends.
 - A weekly revenue chart that excludes cancellations.
-- A status breakdown that includes every recent order.
+- A status breakdown of every recent order, in one query.
 
 ## Next
 

@@ -30,7 +30,7 @@ pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbi
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
 pub use self::mounted::panel;
-pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
+pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name, message};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
 use crate::PanelUser;

@@ -37,6 +37,7 @@ use crate::resource::Sealed;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
+use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::engine::finders::record_object;
 use crate::resource::pages::action_page;
 use crate::resource::{
@@ -54,6 +55,7 @@ use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, TableAccess, Tabl
 use crate::trace::Trace;
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage, SubNavigationPage};
+use laravel::validation::InvalidInput;
 
 const READ_PAGE: u64 = 100;
 
@@ -1433,6 +1435,22 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
     ) -> BoxFuture<'a, Option<ColumnSummaries>> {
         let _ = (user, query, withheld);
         Box::pin(async { Ok(None) })
+    }
+
+    /// A store's records live outside the database's queries, so none aggregates them.
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a R::User,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated> {
+        let _ = (user, query, aggregation, withheld);
+        Box::pin(async {
+            Err(InvalidInput::new()
+                .with("aggregate", "These records can't be aggregated.")
+                .into())
+        })
     }
 
     fn matching_keys<'a>(

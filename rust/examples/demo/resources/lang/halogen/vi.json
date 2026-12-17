@@ -987,6 +987,7 @@
     "widgets.chart.y": "Y",
     "widgets.chart.size": "Kích thước",
     "widgets.chart.partial": ":label (đến nay)",
+    "widgets.chart.other": "Khác",
     "widgets.chart.filter": "Lọc :heading",
     "widgets.chart.collapse": "Ẩn :heading",
     "widgets.chart.expand": "Hiện :heading",
