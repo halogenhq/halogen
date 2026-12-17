@@ -398,6 +398,14 @@ func (c *Conversations) Write(ctx context.Context, id string, written Written) (
 	return changed > 0, err
 }
 
+// Touch marks the answer id as alive while its run waits, and reports false
+// when it no longer runs, as after Stop.
+func (c *Conversations) Touch(ctx context.Context, id string) (bool, error) {
+	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, db.Values{"updated_at": now(ctx)})
+
+	return changed > 0, err
+}
+
 // End keeps the answer id's last writing with its status, which is
 // completed, awaitingApproval or failed, and lets the conversation run again.
 // It reports false when the answer no longer ran.

@@ -436,6 +436,30 @@ func (x *run) heartbeat(ctx context.Context) {
 	}
 }
 
+// keepAlive marks the answer as alive once a second while the run waits for the provider or a tool, which a run
+// that streams nothing would otherwise leave to read as interrupted, and cancels the run once the user stopped it.
+func (x *run) keepAlive(ctx context.Context) (stop func()) {
+	ticker := time.NewTicker(runHeartbeat)
+	done := make(chan struct{})
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if running, err := x.panel.ai.conversations.Touch(ctx, x.answerID); err == nil && !running {
+					x.cancel()
+				}
+			}
+		}
+	}()
+
+	return func() { close(done) }
+}
+
 func (x *run) writing() (assistant.Written, error) {
 	parts, err := json.Marshal(x.built.message.Parts)
 	if err != nil {
@@ -483,6 +507,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 		span.End()
 	}()
 	x.cancel, x.r = cancel, r.WithContext(ctx)
+	defer x.keepAlive(ctx)()
 	if answers != nil {
 		x.answer(answers)
 	}

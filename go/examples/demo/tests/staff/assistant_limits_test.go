@@ -93,3 +93,34 @@ func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 		AssertText("There's no form.").
 		AssertStatus(schema.MessageStatusCompleted)
 }
+
+// A run that waits for its provider learns of a stop from its row each second, not from the provider's next word.
+func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Still thinking.").Held())
+	t.Cleanup(provider.Release)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Think it over") }()
+
+	var conversation string
+	for deadline := time.Now().Add(10 * time.Second); conversation == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		listed := tests.AsUser(client, editor).GetJSON(forgeAssistant + "/assistant/conversations").AssertOK().JSON[schema.ConversationPage]()
+		if len(listed.Data) > 0 && listed.Data[0].Status == schema.MessageStatusRunning {
+			conversation = listed.Data[0].ID
+		}
+	}
+	if conversation == "" {
+		t.Fatal("the run never started")
+	}
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(conversation).Stop().AssertNoContent()
+
+	select {
+	case answer := <-answered:
+		if answer.HTTPStatus != http.StatusOK {
+			t.Errorf("the stopped run's stream answered %d", answer.HTTPStatus)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the run kept waiting for its provider after the stop")
+	}
+}

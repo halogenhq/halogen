@@ -48,6 +48,9 @@ type ConversationStore interface {
 	// Write keeps what the answer id has written while it runs, and reports
 	// false when it no longer runs.
 	Write(ctx context.Context, id string, written assistant.Written) (bool, error)
+	// Touch marks the answer id as alive while its run waits, and reports
+	// false when it no longer runs.
+	Touch(ctx context.Context, id string) (bool, error)
 	// End keeps the answer id's last writing with its status, and lets the
 	// conversation run again. It reports false when the answer no longer ran.
 	End(ctx context.Context, conversation, id, status string, written assistant.Written) (bool, error)
