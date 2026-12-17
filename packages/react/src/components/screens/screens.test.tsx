@@ -156,9 +156,10 @@ describe('a screen', () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} heading="h2" />);
         expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Open the list' }).getAttribute('href')).toBe(
-            '/admin/posts?tab=needs_review',
-        );
+        // The toolbar draws its actions in a row of their own on a narrow list, and beside the search on a wide one.
+        for (const link of screen.getAllByRole('link', { name: 'Open the list' })) {
+            expect(link.getAttribute('href')).toBe('/admin/posts?tab=needs_review');
+        }
         fireEvent.click(screen.getByRole('button', { name: /Next/ }));
         expect(await screen.findByRole('cell', { name: 'Async traits' })).toBeTruthy();
         expect(request.mock.lastCall?.[0].url).toBe('/admin/screens/s1/2');

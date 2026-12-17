@@ -201,7 +201,6 @@ pub fn panel() -> Panel<User> {
         .conversations::<Conversation>()
         .assistant(
             Assistant::new()
-                .visible_for(AdminPolicy::use_assistant)
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",
