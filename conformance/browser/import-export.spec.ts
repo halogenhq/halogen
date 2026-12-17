@@ -106,7 +106,9 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     await page.context().close();
 });
 
-test("a sponsor's report masks the addresses of its readers", async ({ browser }) => {
+test("a sponsor's report masks the addresses of its readers", async ({ browser, errors }) => {
+    // The export leaves for the file's one-time link as an Inertia location visit, whose 409 the browser reports.
+    errors.allow(/status of 409/);
     const page = await newPage(browser);
     await page.goto('/admin/forge/subscribers');
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
