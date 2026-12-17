@@ -22,7 +22,7 @@ const DIRECTORY: &str = "stubs/halogen";
 const TEMPLATES: Embedded = laravel::embed!("src/console/stubs");
 
 /// The names of [`TEMPLATES`], which an [`Embedded`] doesn't list.
-const NAMES: [&str; 131] = [
+const NAMES: [&str; 135] = [
     "action.bulk.rs.stub",
     "action.bulk.test.rs.stub",
     "action.input.rs.stub",
@@ -48,6 +48,7 @@ const NAMES: [&str; 131] = [
     "migration.access-tokens.rs.stub",
     "migration.activity-log.rs.stub",
     "migration.collaboration-drafts.rs.stub",
+    "migration.conversations.rs.stub",
     "migration.discussion-messages.rs.stub",
     "migration.imported-rows.rs.stub",
     "migration.notifications.rs.stub",
@@ -57,6 +58,8 @@ const NAMES: [&str; 131] = [
     "model.access-token.rs.stub",
     "model.activity-entry.rs.stub",
     "model.collaboration-draft.rs.stub",
+    "model.conversation-message.rs.stub",
+    "model.conversation.rs.stub",
     "model.database-notification.rs.stub",
     "model.discussion-message.rs.stub",
     "model.oauth-authorization-code.rs.stub",
@@ -65,6 +68,7 @@ const NAMES: [&str; 131] = [
     "model.oauth-identity.rs.stub",
     "model.oauth-token.rs.stub",
     "model.saved-view.rs.stub",
+    "model.screen.rs.stub",
     "page.custom.rs.stub",
     "page.form.rs.stub",
     "page.form.test.rs.stub",

@@ -87,8 +87,9 @@ func TestAScreenShowsTheNewsroomsFiguresAsTheEditorSeesThemAndTellsTheModelTheSa
 	if len(stats) != 2 || string(stats[0].Value) != strconv.FormatInt(reading, 10) || string(stats[1].Value) != strconv.Itoa(published) {
 		t.Errorf("the stats are %+v, not %d minutes and %d posts", stats, reading, published)
 	}
+	// The editor reads the panel in Vietnamese.
 	chart := data(1).Chart.Chart
-	if !slices.Equal(chart.Labels, []string{"Yes", "No"}) || !slices.Equal(chart.Datasets[0].Data, []float64{float64(published), float64(every - published)}) {
+	if !slices.Equal(chart.Labels, []string{"Có", "Không"}) || !slices.Equal(chart.Datasets[0].Data, []float64{float64(published), float64(every - published)}) {
 		t.Errorf("the chart is %v of %v, not %d and %d", chart.Labels, chart.Datasets[0].Data, published, every-published)
 	}
 	table := data(2).Table.Table
@@ -379,6 +380,9 @@ func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
 		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", viewer, fees).
 		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+	// An admin's posts show the fees, which fn ai() keeps from a screen all the same.
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", tests.Staff(t, ctx, models.RoleAdmin), fees).
+		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
 	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Weeks", "parts": fees["parts"].([]any)[1:]}).
 		AssertResolved().
 		AssertScreen(func(parts []schema.ScreenPartView) bool {
@@ -405,13 +409,12 @@ func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *te
 	source := map[string]any{"conversationId": conversation, "toolCallId": call}
 	foreign := tests.AsUser(client, editor).WithHeader("Sec-Fetch-Site", "cross-site")
 
-	const expired = 419
-	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(expired)
+	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(http.StatusForbidden)
 	screen := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
 		AssertStatus(http.StatusSeeOther).Header.Get("Location")
 	id := path.Base(screen)
-	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
-	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(expired)
+	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(http.StatusForbidden)
+	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(http.StatusForbidden)
 	tests.AsUser(client, editor).Get(forgeAssistant + "/screens/" + id + "/0").AssertOK()
 
 	anvil := "/admin/anvil"

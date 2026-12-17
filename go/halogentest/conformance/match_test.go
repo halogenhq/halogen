@@ -52,6 +52,22 @@ func TestContainsAsksForSomeItemsOfAList(t *testing.T) {
 	}
 }
 
+func TestACaptureInContainsTakesTheItemThatMatches(t *testing.T) {
+	want, err := contract.Decode([]byte(`{"$contains": [{"id": {"$capture": "shared"}, "shared": true, "$etc": true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := contract.Decode([]byte(`[{"id": "a", "shared": false}, {"id": "b", "shared": true}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := map[string]any{}
+	capture(want, actual, captured)
+	if captured["shared"] != "b" {
+		t.Errorf("captured %v", captured)
+	}
+}
+
 func TestACapturedTextIsKeptByItsName(t *testing.T) {
 	want := `{"plainText": {"$capture": "token"}, "$etc": true}`
 	if problems := problemsOf(t, want, `{"plainText": "halogen_1", "token": {}}`); len(problems) > 0 {

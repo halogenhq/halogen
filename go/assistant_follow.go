@@ -16,10 +16,11 @@ import (
 const followEvery = time.Second
 
 // streamAnswer streams the answer answerID of the conversation: its message
-// from its start, then the run as it goes on, from this process when the run
-// is its own, and else from the row. The AI SDK's UI message stream is data
+// from its start, then the run as it goes on, from live, the run that the
+// request started, which may have ended before the stream begins, or else
+// from this process's run or the row. The AI SDK's UI message stream is data
 // lines alone, where the framework's event stream names each event.
-func (p *panel) streamAnswer(r *web.Request, conversation, answerID string) *web.Response {
+func (p *panel) streamAnswer(r *web.Request, conversation, answerID string, live *liveRun) *web.Response {
 	return web.Stream(func(w io.Writer) error {
 		var stream chunker
 		write := func(events []runEvent) error {
@@ -41,9 +42,11 @@ func (p *panel) streamAnswer(r *web.Request, conversation, answerID string) *web
 
 			return nil
 		}
-		liveRuns.Lock()
-		live := liveRuns.runs[answerID]
-		liveRuns.Unlock()
+		if live == nil {
+			liveRuns.Lock()
+			live = liveRuns.runs[answerID]
+			liveRuns.Unlock()
+		}
 		var err error
 		if live != nil {
 			err = followLive(r, live, write)
@@ -119,7 +122,7 @@ func (p *panel) showRun(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 
-	return p.streamAnswer(r, conversation.ID, conversation.RunningMessageID)
+	return p.streamAnswer(r, conversation.ID, conversation.RunningMessageID, nil)
 }
 
 // destroyRun stops the run in progress, whose answer keeps what it wrote.

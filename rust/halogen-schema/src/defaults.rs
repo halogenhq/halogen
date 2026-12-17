@@ -227,6 +227,8 @@ fn checked() -> Vec<Checked> {
         Flash,
         Flex,
         Form,
+        FormLocales,
+        ContentLocale,
         FormAction,
         FormActionResult,
         FormStatePatch,

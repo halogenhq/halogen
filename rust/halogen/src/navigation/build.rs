@@ -289,7 +289,7 @@ async fn screens_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> l
     if !assistant.admits(user).await? {
         return Ok(None);
     }
-    let base = crate::screens::base_url(panel);
+    let base = panel.base_path();
     let url = format!("{base}/screens");
     let children = store
         .screens(user, &crate::screens::place(panel))

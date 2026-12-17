@@ -327,7 +327,7 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schem
 	x.emit(runEvent{Event: "start", MessageID: opened.AnswerID, Metadata: &metadata})
 	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), nil) })
 
-	return p.streamAnswer(r, opened.ConversationID, opened.AnswerID)
+	return p.streamAnswer(r, opened.ConversationID, opened.AnswerID, x.live)
 }
 
 // history is the conversation before the answer that runs, its last

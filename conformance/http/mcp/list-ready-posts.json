@@ -1,12 +1,12 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor's AI client lists the posts that are ready and not yet published. Each record carries the version that a run of `publish-selected`, a bulk action that requires versions, sends back, so the client publishes them without reading each post again.",
+    "description": "The editor-in-chief's AI client lists the posts that are ready and not yet published. Each record carries the version that a run of `publish-selected`, a bulk action that requires versions, sends back, so the client publishes them without reading each post again.",
     "steps": [
         {
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/posts",
-                "persona": "editor"
+                "persona": "admin"
             },
             "response": {
                 "status": 200,
@@ -20,9 +20,9 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/confirm-password",
-                "persona": "editor",
+                "persona": "admin",
                 "json": {
-                    "password": "password"
+                    "recovery_code": "forgeadmin-singlecode"
                 }
             },
             "response": {
@@ -33,7 +33,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/access-tokens",
-                "persona": "editor",
+                "persona": "admin",
                 "json": {
                     "name": "Publishing assistant",
                     "scopes": [
