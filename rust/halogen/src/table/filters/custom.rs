@@ -5,6 +5,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
+use crate::custom::HostProps;
 use crate::form::{FieldAccess, Form, FormSpec, Operation};
 use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
@@ -184,7 +185,7 @@ pub struct HostFilter<M, I> {
 struct HostFilterSpec {
     filter: Filter,
     component: &'static str,
-    props: Value,
+    props: HostProps,
     input: FilterInput,
 }
 
@@ -199,7 +200,7 @@ impl<M, I> std::fmt::Debug for HostFilter<M, I> {
 }
 
 impl<M, I: Input> HostFilter<M, I> {
-    pub(crate) fn new(name: &'static str, component: &'static str, props: Value) -> Self {
+    pub(crate) fn new(name: &'static str, component: &'static str, props: HostProps) -> Self {
         Self {
             spec: HostFilterSpec {
                 filter: Filter::query(name),
@@ -257,7 +258,7 @@ impl FilterSpec for HostFilterSpec {
             label: self.filter.label(),
             always_on: self.filter.is_always_visible(),
             custom: Custom::Filter,
-            props: self.props.clone(),
+            props: self.props.value(),
         }
         .into()
     }
@@ -320,7 +321,7 @@ mod tests {
 
     #[test]
     fn a_host_filter_is_its_component_with_its_props_and_its_kind() {
-        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", json!({ "zoom": 11 }))
+        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", HostProps::new(json!({ "zoom": 11 })))
             .label("Near a venue")
             .always_visible();
         assert_eq!(
@@ -339,7 +340,7 @@ mod tests {
 
     #[test]
     fn a_host_filter_applies_the_input_that_its_component_wrote() {
-        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", Value::Null)
+        let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", HostProps::new(()))
             .query_with(|mut query, user: &String, near: &Near| {
                 query.push(format!("{user}: venue {} within {} km", near.venue, near.km));
                 query

@@ -48,8 +48,9 @@ pub trait CustomField: 'static {
     /// `registerHalogenComponent('MapPicker', ..)`.
     const COMPONENT: &'static str;
 
-    /// What the component receives besides the field's own props.
-    type Props: Serialize;
+    /// What the component receives besides the field's own props, serialized each time the panel
+    /// builds the request's schema, so that a [`Label`] in them reads in the request's locale.
+    type Props: Serialize + Send + Sync + 'static;
 
     /// The value that the component writes, without its `Option`: the field binds to a column of
     /// this type or an `Option` of it, and the component's `.schema.json` describes its JSON under
@@ -75,7 +76,7 @@ pub trait CustomField: 'static {
             spec: HostFieldSpec {
                 field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
                 component: component_name(Self::COMPONENT),
-                props: props_value(props),
+                props: HostProps::new(props),
             },
             model: PhantomData,
         }
@@ -106,7 +107,7 @@ pub trait CustomField: 'static {
             spec: HostFieldSpec {
                 field,
                 component: component_name(Self::COMPONENT),
-                props: props_value(props),
+                props: HostProps::new(props),
             },
             model: PhantomData,
         }
@@ -123,8 +124,9 @@ pub trait CustomColumn: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 
-    /// What the component receives besides the column's own props.
-    type Props: Serialize;
+    /// What the component receives besides the column's own props, serialized as
+    /// [`CustomField::Props`] are.
+    type Props: Serialize + Send + Sync + 'static;
 
     /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
     type Value;
@@ -147,7 +149,7 @@ pub trait CustomColumn: 'static {
         HostColumn::of(
             Column::new(column.name()),
             component_name(Self::COMPONENT),
-            props_value(props),
+            HostProps::new(props),
             None,
         )
     }
@@ -176,7 +178,7 @@ pub trait CustomColumn: 'static {
         HostColumn::of(
             Column::computed(name),
             component_name(Self::COMPONENT),
-            props_value(props),
+            HostProps::new(props),
             Some(related_loader(value)),
         )
     }
@@ -188,8 +190,9 @@ pub trait CustomEntry: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 
-    /// What the component receives besides the entry's own props.
-    type Props: Serialize;
+    /// What the component receives besides the entry's own props, serialized as
+    /// [`CustomField::Props`] are.
+    type Props: Serialize + Send + Sync + 'static;
 
     /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
     type Value;
@@ -213,7 +216,7 @@ pub trait CustomEntry: 'static {
             spec: HostEntrySpec {
                 entry: EntryBase::new(column.name()),
                 component: component_name(Self::COMPONENT),
-                props: props_value(props),
+                props: HostProps::new(props),
             },
             model: PhantomData,
         }
@@ -254,8 +257,9 @@ pub trait CustomFilter: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 
-    /// What the component receives besides the filter's own props.
-    type Props: Serialize;
+    /// What the component receives besides the filter's own props, serialized as
+    /// [`CustomField::Props`] are.
+    type Props: Serialize + Send + Sync + 'static;
 
     /// The value that the component writes and the filter's `query_with` closure reads, which
     /// derives [`Input`] as an action's modal does.
@@ -268,7 +272,7 @@ pub trait CustomFilter: 'static {
     /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
     fn new<M>(name: &'static str, props: Self::Props) -> HostFilter<M, Self::Value> {
-        HostFilter::new(name, component_name(Self::COMPONENT), props_value(props))
+        HostFilter::new(name, component_name(Self::COMPONENT), HostProps::new(props))
     }
 }
 
@@ -293,8 +297,9 @@ pub trait CustomLayout: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 
-    /// What the component receives besides the layout's own props.
-    type Props: Serialize;
+    /// What the component receives besides the layout's own props, serialized as
+    /// [`CustomField::Props`] are.
+    type Props: Serialize + Send + Sync + 'static;
 
     /// The layout, with `props` for its component, in a form or an infolist, which Rust infers from
     /// where it is.
@@ -308,7 +313,7 @@ pub trait CustomLayout: 'static {
     )]
     #[track_caller]
     fn new<C: LayoutChild + ?Sized>(props: Self::Props) -> HostLayout<C> {
-        HostLayout::new(component_name(Self::COMPONENT), props_value(props))
+        HostLayout::new(component_name(Self::COMPONENT), HostProps::new(props))
     }
 }
 
@@ -321,7 +326,7 @@ pub struct HostField<M, V> {
 struct HostFieldSpec {
     field: Field,
     component: &'static str,
-    props: Value,
+    props: HostProps,
 }
 
 impl<M, V> std::fmt::Debug for HostField<M, V> {
@@ -369,7 +374,7 @@ impl HostFieldSpec {
             component: self.component.into(),
             field: self.field.base(),
             custom: Custom::Field,
-            props: self.props.clone(),
+            props: self.props.value(),
             upload: self.field.related_uploads().map(FileRules::to_schema),
         }
     }
@@ -389,7 +394,7 @@ pub struct HostColumn<M, V, S = Stored> {
 struct HostColumnSpec {
     column: Column,
     component: &'static str,
-    props: Value,
+    props: HostProps,
     tooltip: Option<Label>,
     description: Option<&'static str>,
     cells: CellStates,
@@ -406,7 +411,7 @@ impl<M, V, S> std::fmt::Debug for HostColumn<M, V, S> {
 }
 
 impl<M, V, S> HostColumn<M, V, S> {
-    fn of(column: Column, component: &'static str, props: Value, loader: Option<Loader>) -> Self {
+    fn of(column: Column, component: &'static str, props: HostProps, loader: Option<Loader>) -> Self {
         Self {
             spec: HostColumnSpec {
                 column,
@@ -518,7 +523,7 @@ impl ColumnSpec for HostColumnSpec {
             tooltip: self.tooltip.as_ref().map(Label::text),
             description: self.description.map(Into::into),
             custom: Custom::Column,
-            props: self.props.clone(),
+            props: self.props.value(),
             lazy: self.loader.is_some(),
         }
         .into()
@@ -560,7 +565,7 @@ pub struct HostEntry<M> {
 struct HostEntrySpec {
     entry: EntryBase,
     component: &'static str,
-    props: Value,
+    props: HostProps,
 }
 
 impl<M> std::fmt::Debug for HostEntry<M> {
@@ -586,7 +591,7 @@ impl EntrySpec for HostEntrySpec {
             component: self.component.into(),
             entry: self.entry.to_schema(),
             custom: Custom::Entry,
-            props: self.props.clone(),
+            props: self.props.value(),
         }
         .into()
     }
@@ -605,8 +610,24 @@ fn component_name(component: &'static str) -> &'static str {
     component
 }
 
-#[track_caller]
-fn props_value(props: impl Serialize) -> Value {
-    serde_json::to_value(props)
-        .unwrap_or_else(|error| panic!("a custom component's props must serialize to JSON: {error}"))
+/// A custom component's props, which serialize each time the panel builds a schema, so that a
+/// [`Label`] in them reads in the request's locale.
+pub(crate) struct HostProps(Box<dyn Fn() -> Value + Send + Sync>);
+
+impl HostProps {
+    /// The props, which serialize once here too, so that props that can't keep the panel from
+    /// booting.
+    #[track_caller]
+    pub(crate) fn new<P: Serialize + Send + Sync + 'static>(props: P) -> Self {
+        if let Err(error) = serde_json::to_value(&props) {
+            panic!("a custom component's props must serialize to JSON: {error}");
+        }
+        // They serialized above, and a label's text always does.
+        Self(Box::new(move || serde_json::to_value(&props).unwrap_or_default()))
+    }
+
+    /// The props' JSON, in the request's locale.
+    pub(crate) fn value(&self) -> Value {
+        (self.0)()
+    }
 }

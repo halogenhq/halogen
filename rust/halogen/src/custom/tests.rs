@@ -8,6 +8,7 @@ use super::*;
 use crate::action::Input;
 use crate::entries::InfolistComponent;
 use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
+use crate::i18n::{Label, TestCatalog};
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
@@ -299,6 +300,108 @@ fn custom_filters_and_layouts_name_their_component() {
         schema,
         json!({ "component": "Postcard", "custom": "layout", "props": null, "children": [] })
     );
+}
+
+/// A plugin's words from its own catalog, which its component shows.
+#[derive(Serialize)]
+struct WordedProps {
+    heading: Label,
+    count: Label,
+}
+
+fn worded() -> WordedProps {
+    WordedProps {
+        heading: TestCatalog::Calendar.into(),
+        count: TestCatalog::MeetupsThisWeek.into(),
+    }
+}
+
+struct Worded;
+
+impl CustomField for Worded {
+    const COMPONENT: &'static str = "WordedField";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomColumn for Worded {
+    const COMPONENT: &'static str = "WordedColumn";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomEntry for Worded {
+    const COMPONENT: &'static str = "WordedEntry";
+    type Props = WordedProps;
+    type Value = String;
+}
+
+impl CustomLayout for Worded {
+    const COMPONENT: &'static str = "WordedLayout";
+    type Props = WordedProps;
+}
+
+#[derive(Serialize, serde::Deserialize)]
+struct Within {
+    km: u32,
+}
+
+impl Input for Within {}
+
+impl CustomFilter for Worded {
+    const COMPONENT: &'static str = "WordedFilter";
+    type Props = WordedProps;
+    type Value = Within;
+}
+
+fn application() -> laravel::Application {
+    laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .create()
+}
+
+#[laravel::test(app = application)]
+fn a_catalogs_label_in_a_custom_components_props_reads_in_the_requests_locale(_app: laravel::Application) {
+    let field = Box::new(<Worded as CustomField>::new(Post::TITLE, worded())).into_spec();
+    let column: Box<dyn TableColumn<Post>> = Box::new(<Worded as CustomColumn>::new(Post::TITLE, worded()));
+    let column = column.into_spec();
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(<Worded as CustomEntry>::new(Post::TITLE, worded()));
+    let entry = entry.into_spec();
+    let filter = TableFilter::into_spec(Box::new(<Worded as CustomFilter>::new::<Post>("near", worded())));
+    let layout: HostLayout<dyn FormComponent<Post>> = <Worded as CustomLayout>::new(worded());
+    let layout = Box::new(layout).into_spec();
+    let props = || {
+        [
+            serde_json::to_value(field.to_schema()).unwrap(),
+            serde_json::to_value(column.to_schema()).unwrap(),
+            serde_json::to_value(entry.to_schema()).unwrap(),
+            serde_json::to_value(filter.to_schema()).unwrap(),
+            serde_json::to_value(layout.to_schema()).unwrap(),
+        ]
+        .map(|schema| schema["props"].clone())
+    };
+    assert_eq!(
+        props(),
+        [(); 5].map(|()| json!({ "heading": "Calendar", "count": ":count meetups this week" }))
+    );
+    crate::i18n::set_locale("vi");
+    assert_eq!(
+        props(),
+        [(); 5].map(|()| json!({ "heading": "Lịch", "count": ":count buổi gặp tuần này" })),
+        "each schema serializes the props again, in the request's locale"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a custom component's props must serialize to JSON")]
+fn props_that_dont_serialize_keep_the_panel_from_booting() {
+    struct Keyed;
+    impl CustomColumn for Keyed {
+        const COMPONENT: &'static str = "Keyed";
+        type Props = std::collections::BTreeMap<(u8, u8), u8>;
+        type Value = String;
+    }
+    let _ = Keyed::new(Post::TITLE, [((1, 2), 3)].into());
 }
 
 #[test]
