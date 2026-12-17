@@ -7,6 +7,7 @@
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::{Panel, PanelUser, any_user};
 use halogen_react::React;
@@ -18,7 +19,7 @@ use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::testing::prelude::*;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use spatie_tags::{HasTags, Tag};
 
 laravel::db::migrations!(fn tables = "tests/migrations");
@@ -161,15 +162,6 @@ async fn meetup(title: &str, tags: &[&Tag]) -> laravel::Result<Meetup> {
     Ok(meetup)
 }
 
-fn listed(page: &Value) -> Vec<Value> {
-    page["props"]["records"]["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|record| record["id"].clone())
-        .collect()
-}
-
 #[test]
 fn the_plugin_conforms() {
     assert_plugin_conforms::<Organizer, React>(TagsPlugin::default());
@@ -192,12 +184,12 @@ async fn a_field_writes_its_own_type_and_creates_a_tag_for_whom_it_lets(app: App
     assert_eq!(attached.len(), 1);
     assert_eq!(attached[0].name.0["en"], "Rust");
 
-    let page = app.get("/admin/meetups/1/edit").acting_as(&bao()).await;
-    let rust = attached[0].id;
-    assert_eq!(
-        page.assert_ok().json()["props"]["record"]["topics"],
-        json!([{ "id": rust, "name": "Rust" }])
-    );
+    app.get("/admin/meetups/1/edit")
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.topics", json!([{ "id": attached[0].id, "name": "Rust" }]));
     // Bao chooses among the topics that exist, and no field attaches a tag of another type.
     for topics in [json!([{ "name": "Go" }]), json!([{ "id": role.id, "name": "admin" }])] {
         app.patch("/admin/meetups/1")
@@ -231,11 +223,12 @@ async fn the_field_finds_its_types_tags_and_the_list_and_view_page_show_their_na
         .await
         .assert_exact_json(json!([{ "value": rust.id.to_string(), "label": "Rust" }]));
 
-    let view = app.get(format!("/admin/meetups/{}", meetup.id)).acting_as(&bao()).await;
-    assert_eq!(
-        view.assert_ok().json()["props"]["record"]["topic_names"],
-        json!(["Rust"])
-    );
+    app.get(format!("/admin/meetups/{}", meetup.id))
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.topic_names", json!(["Rust"]));
     Ok(())
 }
 
@@ -249,19 +242,29 @@ async fn a_filter_keeps_the_meetups_with_any_or_every_chosen_topic(app: Applicat
     let both = meetup("Systems night", &[&rust, &go]).await?;
     let none = meetup("Hiring fair", &[&admin]).await?;
     let list = async |query: String| {
-        let page = app.get(format!("/admin/meetups?{query}")).acting_as(&bao()).await;
-        let mut ids = listed(&page.assert_ok().json());
-        ids.sort_by_key(|id| id.as_i64());
-        ids
+        app.get(format!("/admin/meetups?{query}"))
+            .acting_as(&bao())
+            .await
+            .assert_ok()
+            .assert_halogen()
     };
 
     let any = format!("filter[topics][]={}&filter[topics][]={}", rust.id, go.id);
-    assert_eq!(list(any).await, [json!(rust_only.id), json!(both.id)]);
+    list(any)
+        .await
+        .assert_count_table_records(2)
+        .assert_can_see_table_records([rust_only.id, both.id]);
     let every = format!("filter[every_topic][]={}&filter[every_topic][]={}", rust.id, go.id);
-    assert_eq!(list(every).await, [json!(both.id)]);
+    list(every)
+        .await
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([both.id]);
     // A tag of another type isn't one of the filter's, so the list ignores it.
     let other = format!("filter[topics][]={}", admin.id);
-    assert_eq!(list(other).await, [json!(rust_only.id), json!(both.id), json!(none.id)]);
+    list(other)
+        .await
+        .assert_count_table_records(3)
+        .assert_can_see_table_records([rust_only.id, both.id, none.id]);
 
     app.get("/admin/meetups/filters/topics/options?search=Ru")
         .acting_as(&bao())
@@ -287,8 +290,14 @@ async fn the_topics_page_renames_orders_and_deletes_the_types_tags(app: Applicat
     let meetup = meetup("Rust Hanoi", &[&rust]).await?;
     let find = async |id: i64| Tag::query().filter(Tag::id.eq(id)).first().await;
 
-    let page = app.get("/admin/topic-tags").acting_as(&ada()).await;
-    assert_eq!(listed(&page.assert_ok().json()), [json!(rust.id), json!(go.id)]);
+    app.get("/admin/topic-tags")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_count_table_records(2)
+        .equals("records.data.0.id", rust.id)
+        .equals("records.data.1.id", go.id);
 
     app.post(format!("/admin/topic-tags/{}/actions/rename-tag", rust.id))
         .json(json!({ "names": { "en": "Rust lang", "vi": "Rust (tiếng Việt)" } }))
