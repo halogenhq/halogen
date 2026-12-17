@@ -80,7 +80,7 @@ func CustomerCountryFilter() *table.QuerySelectFilter {
 		Multiple().
 		SearchResultsFunc(countriesMatching).
 		OptionLabelsFunc(countryLabels).
-		QueryFunc(func(query *model.Builder[models.Order], _ *models.User, countries []string) *model.Builder[models.Order] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, countries []string) *model.Builder[models.Order] {
 			customers := model.Query[models.Customer]().WhereIn("country", countries).Select("id")
 			return query.WhereIn("customer_id", customers)
 		})
