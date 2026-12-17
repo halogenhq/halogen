@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `halogen:install --assistant` also writes the `Screen` model and the `halogen_screens` table, which `.screens::<Screen>()` keeps.
 - Rust: `Partition::of` takes a column whose type has options, or a `bool`, and has a group for each value, in their order, `0` for a value that no row holds. Rows without a value count under "Other", the message `widgets.chart.other`.
 - Go: `widgets.NewValuesPartition` takes a `bool` column, or a column with `Options` or `EnumOptions`, and has a group for each value, in their order, `0` for a value that no row holds. Rows without a value count under "Other", the message `widgets.chart.other`.
 - Go: the assistant's `show-screen` shows the user a screen of tables, figures, charts, records and text, which it composes as queries over the resources' columns by name, resolved as the user. A fault refuses the screen with each fault's path, and the model reads the figures that the user sees.
