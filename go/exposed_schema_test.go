@@ -1,16 +1,21 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 type feedItem struct {
@@ -116,5 +121,54 @@ func TestAnAttributeIsDescribedAsAProgramReadsIt(t *testing.T) {
 		if err != nil || string(described) != test.want {
 			t.Errorf("%s reads %s, not %s: %v", name, described, test.want, err)
 		}
+	}
+}
+
+type shelf struct {
+	Plan  string `json:"plan"`
+	Stage string `json:"stage"`
+}
+
+var shelfWords = i18n.NewCatalog("shelf", "plan", "calendar", "planned").
+	Messages("en", []byte(`{"plan": "Plan", "calendar": "Calendar", "planned": "Planned"}`)).
+	Messages("vi", []byte(`{"plan": "Kế hoạch", "calendar": "Lịch", "planned": "Đã lên kế hoạch"}`))
+
+func TestAWritesChoicesReadInTheRequestsLocale(t *testing.T) {
+	probe, s := bind.NewProbe[shelf]()
+	bound, err := form.New(
+		form.NewSelect(&s.Plan).Label(shelfWords.Label("plan")).
+			Options(form.Option("calendar", shelfWords.Label("calendar")), form.Option("draft", "Draft")),
+		form.NewSelect(&s.Stage).
+			OptionGroups(form.NewOptionGroup(shelfWords.Label("planned"), form.Option("calendar", shelfWords.Label("calendar")), form.Option("archived", "Archived"))).
+			DisabledOptions("archived"),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	described := func(locale string) []string {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write, _ := writeSchemaOf(bound.Inputs, fieldProps(adjusted.Components), bind.Access{}, nil, schema.OperationCreate)
+		var words []string
+		for _, column := range []string{"plan", "stage"} {
+			property, _ := write.properties[column].(map[string]any)
+			if title, ok := property["title"].(string); ok {
+				words = append(words, column+": "+title)
+			}
+			choices, _ := property["oneOf"].([]any)
+			for _, choice := range choices {
+				choice, _ := choice.(map[string]any)
+				words = append(words, fmt.Sprintf("%v: %v", choice["const"], choice["title"]))
+			}
+		}
+		return words
+	}
+	if got := described("en"); !slices.Equal(got, []string{"plan: Plan", "calendar: Calendar", "draft: Draft", "stage: Stage", "calendar: Calendar"}) {
+		t.Errorf("the write takes %q in en", got)
+	}
+	if got := described("vi"); !slices.Equal(got, []string{"plan: Kế hoạch", "calendar: Lịch", "draft: Draft", "stage: Stage", "calendar: Lịch"}) {
+		t.Errorf("the write takes %q in vi", got)
 	}
 }

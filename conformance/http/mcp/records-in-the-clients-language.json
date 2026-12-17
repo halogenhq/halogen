@@ -1,0 +1,124 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's AI client reads the meetups' fields in her language, as the panel shows them to her: the kinds, the levels that a write may choose, those under the form's headings too and without the masterclass that the form doesn't offer, and the languages, from the magazine's catalog in Vietnamese.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups", "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "moderator",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": {
+                    "name": "Meetup assistant",
+                    "scopes": ["read"],
+                    "resources": ["meetups"],
+                    "expiresInDays": 30
+                }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "agent" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/mcp",
+                "headers": {
+                    "authorization": "Bearer {agent}",
+                    "accept": "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": "tools/call",
+                    "mcp-name": "describe-resources"
+                },
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "describe-resources",
+                        "arguments": { "resource": "meetups" },
+                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "structuredContent": {
+                            "resources": {
+                                "$contains": [
+                                    {
+                                        "resource": "meetups",
+                                        "fields": {
+                                            "$contains": [
+                                                {
+                                                    "name": "kind",
+                                                    "schema": {
+                                                        "oneOf": [
+                                                            { "const": "talk", "title": "Buổi nói chuyện" },
+                                                            { "const": "workshop", "title": "Hội thảo thực hành" },
+                                                            { "const": "social", "title": "Giao lưu" }
+                                                        ],
+                                                        "$etc": true
+                                                    },
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "level",
+                                                    "schema": {
+                                                        "oneOf": [
+                                                            { "const": "open", "title": "Dành cho mọi người" },
+                                                            { "const": "beginner", "title": "Cơ bản" },
+                                                            { "const": "intermediate", "title": "Trung cấp" },
+                                                            { "const": "advanced", "title": "Nâng cao" }
+                                                        ],
+                                                        "$etc": true
+                                                    },
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "languages",
+                                                    "schema": {
+                                                        "items": {
+                                                            "oneOf": [
+                                                                { "const": "vi", "title": "Tiếng Việt" },
+                                                                { "const": "en", "title": "Tiếng Anh" },
+                                                                { "const": "zh", "title": "Tiếng Trung" },
+                                                                { "const": "ja", "title": "Tiếng Nhật" },
+                                                                { "const": "ko", "title": "Tiếng Hàn" },
+                                                                { "const": "fr", "title": "Tiếng Pháp" }
+                                                            ],
+                                                            "$etc": true
+                                                        },
+                                                        "$etc": true
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}
