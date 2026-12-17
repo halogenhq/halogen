@@ -21,7 +21,7 @@ const (
 // ownTools are show-screen, and what the message shares makes the model
 // reach: the shared context, and suggestions for a shared form.
 func (x *run) ownTools() []assistant.ToolDefinition {
-	tools := []assistant.ToolDefinition{screenTool()}
+	tools := []assistant.ToolDefinition{screenTool(x.panel.ai.widgets)}
 	if len(x.steps.Shared) == 0 {
 		return tools
 	}

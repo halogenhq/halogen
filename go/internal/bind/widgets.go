@@ -16,6 +16,14 @@ import (
 type WidgetTarget struct {
 	User    reflect.Type
 	Filters reflect.Type
+	// OwnFilters gives each widget the filters that it reads, as a screen
+	// does, in place of the page's Filters.
+	OwnFilters bool
+}
+
+// WidgetItem is a widget that a place lists, which binds to it.
+type WidgetItem interface {
+	BindWidget(target WidgetTarget) (Widget, error)
 }
 
 // Widget is a widget bound to its page: what its schema says, and what the
@@ -23,6 +31,8 @@ type WidgetTarget struct {
 type Widget struct {
 	// Name is the widget's name, which its prop is named by.
 	Name string
+	// Filters is the type of the filters that the widget reads.
+	Filters reflect.Type
 	// Type is the widget's own type, which names it in a problem.
 	Type      reflect.Type
 	Component string

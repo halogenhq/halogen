@@ -12,7 +12,9 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,7 +25,7 @@ var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":f
 	`"title":{"type":"string","minLength":1,"maxLength":120},` +
 	`"description":{"type":"string","maxLength":500},` +
 	`"parts":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["type"],"properties":{` +
-	`"type":{"enum":["table","stats","chart","record","text"]},` +
+	`"type":{"enum":["table","stats","chart","record","widget","text"]},` +
 	`"width":{"enum":["full","half","third"]},` +
 	`"heading":{"type":"string","maxLength":120},` +
 	`"resource":{"type":"string","description":"A resource's slug, from describe-resources."},` +
@@ -47,15 +49,24 @@ var screenParameters = jsontext.Value(`{"type":"object","additionalProperties":f
 	`"last":{"type":"integer","minimum":1,"maximum":366},` +
 	`"by":{"type":"string","description":"A chart's column whose values name a group each, in place of date."},` +
 	`"key":{"type":"string","description":"A record's key."},` +
+	`"widget":{"type":"string","description":"A widget that the panel offers, by name, with its filters' values in filters."},` +
 	`"text":{"type":"string","minLength":1,"maxLength":5000,"description":"A text's Markdown."}}}}}}`)
 
-// screenTool is show-screen, which every run lists.
-func screenTool() assistant.ToolDefinition {
+// screenTool is show-screen, which every run lists, with the widgets that the panel offers.
+func screenTool(offered []bind.Widget) assistant.ToolDefinition {
+	description := "Shows the user a screen of up to 12 parts, each a table, a row of stats, a chart, a record, a widget or a text, over the resources that describe-resources lists. " +
+		"A part carries a query, never data: a resource with its read, search and filters as list-records takes them, an aggregate (count, sum, avg, min or max) and its number column, " +
+		"and for a chart either a date column with an interval and how many buckets, or a column to group `by`. The answer gives each part's figures as the user sees them: quote those."
+	if len(offered) > 0 {
+		names := make([]string, len(offered))
+		for i, widget := range offered {
+			names[i] = "`" + widget.Name + "`"
+		}
+		description += " The widgets that a widget part shows: " + strings.Join(names, ", ") + "."
+	}
+
 	return assistant.ToolDefinition{
-		Name: showScreen, Parameters: screenParameters,
-		Description: "Shows the user a screen of up to 12 parts, each a table, a row of stats, a chart, a record or a text, over the resources that describe-resources lists. " +
-			"A part carries a query, never data: a resource with its read, search and filters as list-records takes them, an aggregate (count, sum, avg, min or max) and its number column, " +
-			"and for a chart either a date column with an interval and how many buckets, or a column to group `by`. The answer gives each part's figures as the user sees them: quote those.",
+		Name: showScreen, Parameters: screenParameters, Description: description,
 	}
 }
 
@@ -266,4 +277,25 @@ func (p *panel) showCallScreenPart(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(data)
+}
+
+// resolvedScreen is screen, as JSON, as the user on r sees it, with each fault by its path, as show-screen resolves it.
+func (p *panel) resolvedScreen(r *web.Request, screen jsontext.Value) (schema.ScreenView, []testhook.ScreenFault, error) {
+	var read schema.Screen
+	if err := json.Unmarshal(screen, &read); err != nil {
+		return schema.ScreenView{}, nil, err
+	}
+	parts, faults := p.screenToolbox(r, "screen:test").resolveScreen(r, read, p.base(r)+"/screens/resolved")
+	view := schema.ScreenView{Title: read.Title, Description: read.Description, Parts: make([]schema.ScreenPartView, len(parts))}
+	for i, part := range parts {
+		view.Parts[i] = part.view
+	}
+	var found []testhook.ScreenFault
+	for _, fault := range faults {
+		for _, message := range fault.Messages {
+			found = append(found, testhook.ScreenFault{Path: fault.Field, Message: message})
+		}
+	}
+
+	return view, found, nil
 }

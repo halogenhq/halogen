@@ -62,7 +62,7 @@ describe('createActionModal', () => {
     });
 
     it('drops the answer of a modal that closed', async () => {
-        let answer = (_: unknown) => {};
+        let answer: (value: unknown) => void = () => {};
         const request = client(() => new Promise((resolve) => (answer = resolve)));
         const { session, onFailed } = modal();
         const close = session.load();

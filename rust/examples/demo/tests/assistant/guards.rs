@@ -4,11 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use app::models::{Comment, CommentStatus, Post, Role, User};
 use halogen::ai::Tool;
+use halogen::assistant::Assistant;
 use halogen::events::{AuthorizationDenied, Origin};
 use halogen::schema::MessageStatus;
 use halogen::testing::prelude::*;
 use halogen::testing::{Reply, assert_security_event};
 use laravel::event;
+use laravel::foundation::Providers;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -341,4 +343,35 @@ impl Visit for Fields {
     fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
         self.0.insert(field.name().to_owned(), format!("{value:?}"));
     }
+}
+
+fn without_a_provider() -> Application {
+    app::testing::configure()
+        .with_env("AI_PROVIDER", "")
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().assistant(Assistant::new()));
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = without_a_provider)]
+async fn the_assistant_is_off_until_a_provider_is_named(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+
+    app.get("/admin/forge")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen()
+        .missing("panel.assistant");
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant.request_to(Method::GET, "").await.assert_status(404);
+    assistant
+        .request_to(Method::POST, "")
+        .json(json!({ "text": "Is anyone there?" }))
+        .await
+        .assert_status(404);
+    Ok(())
 }

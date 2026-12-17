@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -27,6 +28,9 @@ func (p *panel) assistantProblems() []error {
 	if p.ai.conversations == nil {
 		problem("its assistant keeps each user's conversations, and the panel keeps none: add Conversations, with the tables that halogen:install --assistant writes")
 	}
+	bound, widgetProblems := bindWidgets(settings.Widgets, bind.WidgetTarget{User: p.users.Type(), OwnFilters: true}, "assistant's widget")
+	p.ai.widgets = bound
+	problems = append(problems, widgetProblems...)
 	if settings.ShareScreens != nil && p.ai.screens == nil {
 		problem("its assistant's ShareScreensFor shares the saved screens, and the panel keeps none: add Screens, with the table that halogen:install --assistant writes")
 	}

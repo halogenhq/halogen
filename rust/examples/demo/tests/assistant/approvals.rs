@@ -188,7 +188,13 @@ async fn an_approved_bulk_approval_leaves_a_comment_that_matched_since(app: Appl
     ]);
     let assistant = app.halogen().tenant(&forge).assistant(&moderator);
     let asked = assistant.send("Approve the pending comments").await;
+    // An approval that the panel runs without asking waits for the moderator here, as every write does.
     asked.assert_status(MessageStatus::AwaitingApproval);
+    assert_eq!(asked.waiting().count(), 1);
+    assert_eq!(proposals(&asked)[0].label, "Approve");
+    for comment in &waiting {
+        assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
+    }
 
     // A reader comments while the proposal waits: it matches the selection now, and wasn't approved.
     let late = pending_comment(&post).await?;

@@ -172,7 +172,8 @@ func Panel() *halogen.Panel[models.User] {
 		// key.
 		Conversations(Conversations).
 		Screens(Screens).
-		Assistant(assistant.New().Provider(NewScripted()).ShareScreensFor(policies.ShareScreens)).
+		Assistant(assistant.New().Provider(NewScripted()).ShareScreensFor(policies.ShareScreens).
+			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).
