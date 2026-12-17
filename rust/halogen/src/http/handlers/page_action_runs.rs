@@ -25,7 +25,7 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
     let page_url = request
         .header("referer")
         .is_none()
-        .then(|| panel.url(&format!("/{}", page.slug())));
+        .then(|| panel.url(format!("/{}", page.slug()).trim_end_matches('/')));
     if Precognition::current().is_none()
         && let Ok(result) = &mut ran
         && let Some(pending) = result.take_pending_queue()
