@@ -3,7 +3,9 @@ use serde_json::{Map, Value};
 
 use super::RuleKind;
 use crate::form::expr::FieldStates;
+use crate::form::translatable;
 use crate::form::{Field, FieldAccess, FormSpec, Operation};
+use crate::schema::ContentLocale;
 
 impl FormSpec {
     #[cfg(test)]
@@ -31,6 +33,9 @@ impl FormSpec {
                 let name = field.name();
                 let required = field.is_required_on(operation) || states.is_required(name);
                 let field_rules = field.field_rules();
+                if field.is_translatable() {
+                    return locale_rules(rules, field, required);
+                }
                 let rules = rules
                     .field(name, field_rules.rules(required))
                     .label(name, field_rules.attribute(&field.label()));
@@ -84,10 +89,40 @@ impl FormSpec {
             Err(validation::ValidationError::Invalid(errors)) => errors,
             Err(validation::ValidationError::Failed(error)) => return Err(error),
         };
+        self.check_translations(input, &mut errors);
         self.resolve_items(operation, input, access, &mut errors).await?;
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
+}
 
+// Each content locale's value takes the field's rules under `title.vi`, labelled with the locale, and those that the
+// field requires take `required`.
+fn locale_rules(rules: Rules, field: &Field, required: bool) -> Rules {
+    let locales = translatable::current()
+        .map(|locales| locales.available)
+        .unwrap_or_default();
+    locale_rules_in(rules, field, required, locales)
+}
+
+pub(crate) fn locale_rules_in(rules: Rules, field: &Field, required: bool, locales: Vec<ContentLocale>) -> Rules {
+    let field_rules = field.field_rules();
+    let attribute = field_rules.attribute(&field.label());
+    let first = locales.first().map(|locale| locale.code.clone());
+    let required = if required {
+        field.locales_required_after(first)
+    } else {
+        Vec::new()
+    };
+    locales.into_iter().fold(rules, |rules, locale| {
+        let path = format!("{}.{}", field.name(), locale.code);
+        rules
+            .field(path.clone(), field_rules.rules(required.contains(&locale.code)))
+            .label(path.clone(), format!("{attribute} ({})", locale.label))
+            .nullable(path)
+    })
+}
+
+impl FormSpec {
     // A locked field submits nothing, whatever the input holds, but an import writes the columns that it names, which
     // the page may show disabled or read-only.
     pub(crate) fn resolve(

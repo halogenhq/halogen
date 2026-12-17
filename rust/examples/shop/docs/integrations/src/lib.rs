@@ -11,3 +11,4 @@ pub mod access;
 pub mod mcp_server;
 pub mod oauth;
 pub mod providers;
+pub mod screens;

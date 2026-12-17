@@ -513,10 +513,14 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		}
 	}
 	isPart := operation == schema.OperationEdit && w.kind.isPart()
+	values, err := fillTranslations(r.inputs, w.values, stored)
+	if err != nil {
+		return written{}, err
+	}
 	form := validate.Form{
 		Inputs:    w.inputs(r.inputs),
 		Operation: operation,
-		Values:    w.values,
+		Values:    values,
 		Stored:    stored,
 		Rules:     func(field bind.Input) ([]validation.Rule, error) { return r.recordRules(ctx, field, record) },
 		Whole:     true,
@@ -530,7 +534,7 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 		if err != nil || operation != schema.OperationEdit {
 			return access, err
 		}
-		locked, err := r.isDisabledFor(stored)
+		locked, err := r.isDisabledFor(ctx, stored)
 		if err != nil {
 			return bind.Access{}, err
 		}
@@ -554,6 +558,15 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	}
 	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
 		return written{}, err
+	}
+	if len(bind.Translatable(form.Inputs)) > 0 {
+		var driver TranslationDriver
+		if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
+			driver = panel.languages.translationDriver
+		}
+		if err := writeTranslations(ctx, driver, form.Inputs, checked.Written, checked.Wire, stored); err != nil {
+			return written{}, err
+		}
 	}
 
 	return r.take(form, checked)

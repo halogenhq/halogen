@@ -2,16 +2,20 @@ package form
 
 import (
 	"errors"
+	"reflect"
 	"slices"
+
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
 // Textual is the type of a column that a [Textarea] edits: text, or a
-// pointer to it for a nullable column.
+// pointer to it for a nullable column, or the JSON column of a field that is
+// Translatable.
 type Textual interface {
-	~string | *string
+	~string | *string | db.JSON[any] | *db.JSON[any]
 }
 
 // Textarea is a field that edits a column as several lines of text.
@@ -34,6 +38,7 @@ type Textarea struct {
 func NewTextarea[V Textual](field *V) *Textarea {
 	t := &Textarea{}
 	t.field = newField(t, field)
+	t.localeMap = isLocaleMap(reflect.TypeFor[V]())
 	t.textCleaning = textCleaning[*Textarea]{self: t}
 	t.textRules = textRules[*Textarea]{self: t}
 

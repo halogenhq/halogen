@@ -97,6 +97,10 @@ impl<M, V> TextInput<M, V> {
     {
         let mut field = Field::of(&column, <V as TextInputValue>::NULLABLE);
         field.set_json_schema(V::json_schema);
+        if V::LOCALE_MAP {
+            field.set_locale_map();
+            field.set_json_schema(<String as FormValue>::json_schema);
+        }
         let mut input = Self::with_field(field);
         input.spec.field.set_trims();
         if V::PASSWORD {

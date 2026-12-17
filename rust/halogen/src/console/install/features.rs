@@ -222,6 +222,11 @@ static ASSISTANT: Feature = Feature {
             name: "ConversationMessage",
             stub: "model.conversation-message.rs.stub",
         },
+        FeatureModel {
+            module: "screen",
+            name: "Screen",
+            stub: "model.screen.rs.stub",
+        },
     ],
     migration: Migration {
         suffix: "_create_halogen_conversations_tables.rs",
@@ -231,11 +236,12 @@ static ASSISTANT: Feature = Feature {
     call: ".conversations::<",
     title: "Turn the assistant on, in src/admin/mod.rs, then name its provider in .env, such as \
             `AI_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`",
-    code: "use crate::models::Conversation;
+    code: "use crate::models::{Conversation, Screen};
 use halogen::assistant::Assistant;
 
 Panel::new(AdminPolicy::view_panel)
     .conversations::<Conversation>()
+    .screens::<Screen>()
     .assistant(Assistant::new())",
 };
 

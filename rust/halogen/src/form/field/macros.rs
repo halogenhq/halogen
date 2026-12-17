@@ -23,6 +23,28 @@ macro_rules! field {
                 self
             }
 
+            /// Keeps a value for each of the panel's content locales, which a switcher at the top of
+            /// the form shows one at a time, in a JSON column that maps each locale to its value, such
+            /// as `{"en": "Hello", "vi": "Xin chào"}`. Each locale is validated on every save, with its
+            /// errors under `title.vi`, a blank value removes its locale, and a locale that the panel
+            /// doesn't list keeps its value. An expression reads the panel's first locale's value.
+            ///
+            /// The panel's [`translation_driver`]($crate::Panel::translation_driver) reads and writes
+            /// the column, and the panel fails to boot without one, when the driver doesn't translate
+            /// the column, and when the field's column isn't JSON.
+            pub fn translatable(mut self) -> Self {
+                self.spec.field.set_translatable();
+                self
+            }
+
+            /// Requires a value in each of `locales` on both pages, where
+            /// [`required`](Self::required) requires one in the panel's first content locale alone.
+            /// The panel fails to boot when one isn't a content locale of the panel.
+            pub fn required_locales<L: Into<String>>(mut self, locales: impl IntoIterator<Item = L>) -> Self {
+                self.spec.field.set_required_locales(locales.into_iter().map(Into::into).collect());
+                self.required()
+            }
+
             /// Requires a value that no other record has in the column. On edit, the record being
             /// edited doesn't count, so it can keep its own value.
             pub fn unique(mut self) -> Self {

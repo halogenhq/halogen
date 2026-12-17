@@ -67,7 +67,7 @@ pub(super) async fn install(
     #[arg(long)]
     ai: bool,
     /// Also write the models and the migration of the users' conversations with the panel's
-    /// assistant.
+    /// assistant, and of the screens that they save from it.
     #[arg(long)]
     assistant: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, and print the command that
@@ -116,7 +116,7 @@ pub(crate) struct Options {
     pub(crate) imports: bool,
     /// The tables of the users' personal access tokens and of the panel's OAuth server.
     pub(crate) ai: bool,
-    /// The tables of the users' conversations with the assistant.
+    /// The tables of the users' conversations with the assistant, and of their saved screens.
     pub(crate) assistant: bool,
     /// The agent skill.
     pub(crate) agents: bool,

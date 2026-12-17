@@ -800,6 +800,8 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             resource.as_ref().map(|resource| resource.identity().slug().to_owned()),
             scoped_query(&query_string, &self.name),
             crate::tenancy::ownership::cache_scope(),
+            // The data holds the locale's words.
+            crate::i18n::locale(),
         ))?;
         // The whole digest: two users' keys that met would show one the other's data.
         let key = cache_key("halogen:widget", &[&panel.name(), self.type_name, &shown]);

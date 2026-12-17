@@ -2,9 +2,18 @@ import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core'
 import { isCustomField, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
+import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
-import type { FormValues } from './form-values';
-import type { Component, EditSuggestion, FieldPatch, FormAction, Operation, RecordActionState } from './contract.gen';
+import { initialValue, type FormValues } from './form-values';
+import type {
+    Component,
+    EditSuggestion,
+    FieldPatch,
+    FormAction,
+    FormLocales,
+    Operation,
+    RecordActionState,
+} from './contract.gen';
 
 // A failed save leaves the form's changes unsaved.
 export type AutosaveStatus = 'saving' | 'saved' | 'failed';
@@ -44,6 +53,9 @@ export type FormSnapshot = {
     suggestions: Readonly<Record<string, FieldSuggestion>>;
     // The form action that runs on the server, which keeps the others from running.
     runningAction: string | null;
+    // The content locales of a form with translatable fields, and the one that it shows them in.
+    locales: FormLocales | undefined;
+    locale: string | null;
 };
 
 // A value that the assistant suggests for a field, which the field shows until the user accepts or dismisses it.
@@ -68,8 +80,11 @@ export type FormStore = {
     item: (list: string, index: number) => FormStore;
     // The related record that a layout edits under the name `relationship`, as a form of its own.
     related: (relationship: string) => FormStore;
-    // Writes what the user gave the field, and the fields that still follow it derive theirs.
+    // Writes what the user gave the field, and the fields that still follow it derive theirs. A translatable field takes
+    // it in the locale that the form shows.
     setValue: (name: string, value: FormDataConvertible) => void;
+    // Shows the translatable fields in `locale`, keeping every locale's unsaved input.
+    setLocale: (locale: string) => void;
     setErrors: (errors: Record<string, string>) => void;
     // `wrap` places the values in a larger body, such as a bulk action's beside its selection.
     submit: (
@@ -113,18 +128,22 @@ export type FormStore = {
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
+// A translatable field reads its value and its error in the locale that the form shows.
 export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getField'] {
     const shown = new Map<string, FieldSnapshot>();
     return (name) => {
-        const { values, states, errors, patches, suggestions } = getSnapshot();
+        const { fields, values, states, errors, patches, suggestions, locale } = getSnapshot();
         const last = shown.get(name);
         const state = states.get(name) ?? settled;
+        const component = fields.find((candidate) => candidate.name === name);
+        const translated = locale !== null && component !== undefined && isTranslatable(component);
         const field: FieldSnapshot = {
-            value: values[name],
+            value: translated ? localeValue(component, values[name], locale) : values[name],
             state: last && sameState(last.state, state) ? last.state : state,
-            error: errors[name],
+            error: (translated ? errors[`${name}.${locale}`] : undefined) ?? errors[name],
             patch: patches[name],
-            suggestion: suggestions[name],
+            // A translatable field's suggestion is for one locale's value, which shows while the form shows that locale.
+            suggestion: translated ? suggestions[`${name}.${locale}`] : suggestions[name],
         };
         if (
             last &&
@@ -139,6 +158,11 @@ export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getFiel
         shown.set(name, field);
         return field;
     };
+}
+
+// As the field would start with its value in that locale, such as an empty text for one that its map lacks.
+function localeValue(field: FormField, value: FormDataConvertible | undefined, locale: string) {
+    return initialValue({ ...field, translatable: false } as FormField, inLocaleOf(value, locale));
 }
 
 function sameState(a: FieldState, b: FieldState) {
@@ -174,10 +198,16 @@ export function leaveField(store: FormStore, field: FormField, operation: Operat
 // Writes `value` at `path`, a field's name or an item's field's path, as `chapters.2.title`, as the user would.
 export function changeFieldAt(store: FormStore, path: string, value: FormDataConvertible) {
     const [name, index, ...rest] = path.split('.');
-    const field = store.getSnapshot().fields.find((candidate) => candidate.name === name);
+    const { fields, values } = store.getSnapshot();
+    const field = fields.find((candidate) => candidate.name === name);
     if (!field) return;
     if (index === undefined) {
         changeField(store, field, value);
+        return;
+    }
+    // `title.vi` is a translatable field's value in one locale, which the field takes in its map whichever locale shows.
+    if (isTranslatable(field)) {
+        changeField(store, field, withLocaleValue(values[name], index, value));
         return;
     }
     // A block's fields are under its `data`, which its item's form holds as its own.
