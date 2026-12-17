@@ -533,7 +533,7 @@ impl Request {
             request = request.from(from);
         }
         if let Some(json) = &self.json {
-            request = request.json(&filled_in(json, captured));
+            request = request.json(filled_in(json, captured));
         }
         if let Some(form) = &self.form {
             let fields: Vec<(&str, String)> = form

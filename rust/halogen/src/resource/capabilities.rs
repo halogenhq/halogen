@@ -14,7 +14,8 @@ use serde_json::{Map, Value};
 use super::{
     BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, LensSpec,
     ModelQuery, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions,
-    Reordering, ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, lens_path,
+    Reordering, ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
+    ViewedRecords, lens_path,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -28,6 +29,7 @@ use crate::console::doctor::Inspection;
 use crate::dev_mcp::ResourceDeclaration;
 use crate::dialog_options::OptionsForm;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::entries::infolist::InfolistSpec;
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FormSpec};
@@ -359,7 +361,23 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// attributes of those names: each behind the repeatable entries that hold it, as in
     /// `["speakers", "email"]`.
     fn computed_entries(&self) -> Vec<Vec<&'static str>> {
-        Vec::new()
+        let tables = self.other_tables();
+        let expansions = self
+            .expansion()
+            .into_iter()
+            .chain(tables.into_iter().filter_map(TableSpec::expansion));
+        let infolists = self.infolist().into_iter().chain(expansions);
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    }
+
+    /// The View page's infolist. None for a resource whose View page shows the form.
+    fn infolist(&self) -> Option<&InfolistSpec> {
+        None
+    }
+
+    /// What a row of the resource's list expands to, if anything.
+    fn expansion(&self) -> Option<&InfolistSpec> {
+        None
     }
 
     /// The tables that list the resource's records beside the one that it shows: its lenses', and for a
@@ -411,6 +429,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// them, and with those that `editable_for` keeps them from changing read-only. A request asks the
     /// policies once.
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
+
+    /// [`form_access`](Self::form_access) on `record`, as its View page has it: without the layouts of the
+    /// related records that their resources' policies keep from `user` there.
+    fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess>;
 
     /// What `user` may do with the fields of the create page's form, as
     /// [`form_access`](Self::form_access) gives it, starting with the values of `fill`, by field, which
@@ -591,6 +613,16 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, FormRecord>;
+
+    /// The records of `keys`, each with the relations and the aggregates that the View page's entries
+    /// show, as [`view_record`](Self::view_record) reads one. It doesn't ask the policy about them. None
+    /// when one of the relations can't be loaded, such as a required one whose record is gone.
+    fn viewed_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Option<ViewedRecords>>;
 
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;

@@ -297,6 +297,42 @@ fn computed_paths_of(components: &[Box<dyn InfolistComponentSpec>]) -> Vec<Vec<&
     paths
 }
 
+// Leaves out of `values`, what a program reads of `record` in place of the page's states, what a `visible_with` refuses
+// there. `attributes` is the record as its model serializes it.
+pub(super) fn leave_out_rejected(
+    components: &[Box<dyn InfolistComponentSpec>],
+    record: &ErasedRecord<'_>,
+    attributes: &Map<String, Value>,
+    values: &mut Map<String, Value>,
+) -> laravel::Result<()> {
+    let mut access = InfolistAccess::default();
+    access.reject(components, record);
+    values.retain(|name, _| !access.is_hidden(name));
+    for shown in entries_of(components) {
+        if let Some(value) = values.get_mut(shown.entry.base().name()) {
+            shown.entry.leave_out_rejected(attributes, value)?;
+        }
+    }
+    Ok(())
+}
+
+// Leaves out of `values` each name that a `visible_with` may refuse, without a record to ask it about.
+pub(super) fn leave_out_rejectable(components: &[Box<dyn InfolistComponentSpec>], values: &mut Map<String, Value>) {
+    for layout in layouts_of(components).filter(|layout| layout.shown.visible_with.is_some()) {
+        values.retain(|name, _| !layout.entries.contains(&name.as_str()));
+    }
+    for shown in entries_of(components) {
+        let base = shown.entry.base();
+        if base.has_record_check() {
+            values.remove(base.name());
+        }
+        let items = values.get_mut(base.name()).and_then(Value::as_array_mut);
+        for item in items.into_iter().flatten().filter_map(Value::as_object_mut) {
+            leave_out_rejectable(shown.entry.items(), item);
+        }
+    }
+}
+
 fn access_of<'a>(
     components: &'a [Box<dyn InfolistComponentSpec>],
     user: Option<&'a (dyn Any + Send + Sync)>,
@@ -565,6 +601,30 @@ impl InfolistSpec {
     // `["speakers", "email"]`.
     pub(crate) fn computed_paths(&self) -> Vec<Vec<&'static str>> {
         computed_paths_of(&self.components)
+    }
+
+    /// Leaves out of `values`, what a program reads of `record` in place of the page's states, what a
+    /// `visible_with` refuses there, of a list's items too. `attributes` is the record as its model
+    /// serializes it.
+    pub(crate) fn leave_out_rejected(
+        &self,
+        record: &ErasedRecord<'_>,
+        attributes: &Map<String, Value>,
+        values: &mut Map<String, Value>,
+    ) -> laravel::Result<()> {
+        leave_out_rejected(&self.components, record, attributes, values)
+    }
+
+    /// Leaves out of `values` each name that a `visible_with` may refuse, for a record that has no
+    /// answer to one.
+    pub(crate) fn leave_out_rejectable(&self, values: &mut Map<String, Value>) {
+        leave_out_rejectable(&self.components, values);
+    }
+
+    /// Whether a `visible_with` decides on which records an entry or a layout shows.
+    pub(crate) fn has_record_checks(&self) -> bool {
+        self.all_layouts().any(|layout| layout.shown.visible_with.is_some())
+            || self.all_entries().any(|shown| shown.entry.base().has_record_check())
     }
 
     pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {

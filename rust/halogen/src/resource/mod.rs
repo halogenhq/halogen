@@ -819,6 +819,16 @@ pub struct IndexRecords {
     pub options: Vec<schema::SelectOption>,
 }
 
+/// Records with what the View page loads for one, which [`ResourceReads::viewed_records`] returns.
+#[derive(Debug)]
+pub struct ViewedRecords {
+    /// The records, by route key.
+    pub records: BTreeMap<String, ErasedRecord<'static>>,
+    /// Whether the user may view the records of each relation that the View page's entries show. A
+    /// closure that reads another has no answer.
+    pub is_complete: bool,
+}
+
 /// The record of the edit or View page, which [`ResourceReads::edit_record`] and
 /// [`ResourceReads::view_record`] return.
 #[derive(Debug, Clone)]

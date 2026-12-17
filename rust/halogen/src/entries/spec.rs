@@ -56,6 +56,13 @@ pub trait EntrySpec: Send + Sync + 'static {
         self.state(record, attributes)
     }
 
+    /// Leaves out of `value`, what a program reads under the entry's name of the record that
+    /// `attributes` are of, what the `visible_with` of the entry's [`items`](Self::items) refuses.
+    fn leave_out_rejected(&self, attributes: &Map<String, Value>, value: &mut Value) -> laravel::Result<()> {
+        let _ = (attributes, value);
+        Ok(())
+    }
+
     /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
     /// as the URLs of an image entry's files in place of their paths.
     fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
@@ -375,6 +382,10 @@ impl EntryBase {
 
     pub(crate) fn is_visible_on(&self, record: &ErasedRecord<'_>) -> bool {
         self.visible.as_ref().is_none_or(|visible| visible.call(record))
+    }
+
+    pub(crate) fn has_record_check(&self) -> bool {
+        self.visible.is_some()
     }
 
     // A form shows its entries to every user who opens it, so an entry for the View page alone panics.
