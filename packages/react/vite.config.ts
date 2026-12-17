@@ -80,8 +80,9 @@ const groups = [
             '/lucide-react/dist/esm/(createLucideIcon|Icon|context|shared/)',
         ),
     },
-    // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
-    { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
+    // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module. A list's
+    // record props join them, which the assistant reads on any page without the list's chunk.
+    { name: 'app', test: modules('/core/src/(index|record-props|registry)\\.ts$', '/react/src/app\\.tsx$') },
     // What a guest page and the panel's layout both draw with: UI SDK's kernel, the primitives, and the icons of the form,
     // which the panel's pages draw too.
     {

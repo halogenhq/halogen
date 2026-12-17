@@ -18,8 +18,8 @@ import type {
 } from './contract.gen';
 import { describeError } from './errors';
 import type { Translator } from './i18n';
+import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
-import { RECORD_PROPS } from './table-query';
 import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
 
 export { createMessageReader, readChunks, requestStream } from './assistant-stream';

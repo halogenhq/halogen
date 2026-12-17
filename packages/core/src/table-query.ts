@@ -1,25 +1,11 @@
 import type { FilterValue, Table, TableQuery } from './contract.gen';
+import { RECORD_PROPS } from './record-props';
 import { groupParam } from './table-group';
 import { defaultLevels, sortParam } from './table-sort';
 import { isBlankText } from './whitespace';
 
 // An `undefined` value sends none.
 export type ListParams = Record<string, FilterValue | number | undefined>;
-
-// The props of a list's page that change with its query.
-export const RECORD_PROPS = [
-    'records',
-    'groups',
-    'can',
-    'recordUrls',
-    'recordActions',
-    'bulkActions',
-    'recordVersions',
-    'recordIconNodes',
-    'filterIndicators',
-    'searchCapped',
-    'pageSummaries',
-];
 
 // What a reload of the list under the same query brings, as after a write or a poll.
 export const LIST_PROPS = [...RECORD_PROPS, 'tabCounts', 'actionBadges', 'allSummaries'];
