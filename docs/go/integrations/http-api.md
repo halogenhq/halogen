@@ -22,7 +22,7 @@ Give the panel its token store and pass `api.New()` to `API`. This panel keeps t
 
 The orders answer at `/admin/api/orders`, and one order at `/admin/api/orders/{number}`. In a panel with tenants the API is at `{panel}/{tenant}/api`. An unknown path under it answers a `404` problem, never the login page.
 
-The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The panel issues OAuth tokens for its MCP server alone, so the API takes personal access tokens only. Without their store, `Register` returns an error:
+The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The panel issues OAuth tokens for its [MCP server](mcp-server.md) alone, so the API takes personal access tokens only. Without their store, `Register` returns an error:
 
 ```text
 halogen: the admin panel: its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), whose table halogen:install --ai writes
@@ -160,7 +160,7 @@ A [nested resource](../resources/nested-resources.md) answers under `{panel}/api
 
 ## Limits and origin
 
-A token makes 120 calls a minute, and a user as many across their tokens. Of those, 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
+A user makes 120 calls a minute across their tokens, of which 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
 
 A script's writes dispatch the panel's own [write events](../reference/events.md#write-events), and a refusal dispatches `AuthorizationDenied`. Both name the token's user as `Actor`. Their `Origin` has the `Kind` `schema.ActivityOriginKindAPI`, the token's name as `Client` and its ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
 
@@ -191,4 +191,5 @@ It checks each page of records, action result and run against the wire contract.
 - Reference: [HTTP API requests and responses](../../shared/http-api.md)
 - How-to: [Give clients scoped access](access.md)
 - Testing: [Test the HTTP API](../testing/http-api.md)
-- How-to: [Connect clients with OAuth](oauth.md)
+- How-to: [Serve an MCP server](mcp-server.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)

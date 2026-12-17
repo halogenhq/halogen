@@ -12,7 +12,7 @@ use crate::http::middleware::ReportMaintenance;
 use crate::panel::AnyPanel;
 use crate::{Panel, PanelId, PanelUser};
 
-// The limits per credential and per user narrow it once the credential is read (D49).
+// The limits per user narrow it once the credential is read (D49).
 const PER_ADDRESS: u32 = 600;
 
 const MAX_BODY: usize = 4 << 20;

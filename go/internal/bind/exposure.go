@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -212,18 +214,21 @@ type MCP struct {
 	// AllowedOrigins are the origins beside the panel's own that may reach the
 	// server, normalized.
 	AllowedOrigins []string
-	// RateLimit is how many calls a credential makes, and its user with every
-	// credential, WriteRateLimit how many of them write.
+	// RateLimit is how many calls a user makes across their credentials,
+	// WriteRateLimit how many of them write.
 	RateLimit, WriteRateLimit rate.Limit
 	// Actions are the actions of the panel and of its pages that the server
 	// opens.
 	Actions []ActionRef
+	// Serve answers a request with server, over the transport that only a
+	// host with an MCP server links.
+	Serve func(w http.ResponseWriter, r *http.Request, server mcpwire.Server)
 }
 
 // API is the settings of a panel's HTTP API.
 type API struct {
-	// RateLimit is how many calls a token makes, and its user with every
-	// token, WriteRateLimit how many of them write.
+	// RateLimit is how many calls a user makes across their tokens,
+	// WriteRateLimit how many of them write.
 	RateLimit, WriteRateLimit rate.Limit
 	// Search serves the panel's global search.
 	Search bool
@@ -277,9 +282,9 @@ func (p *Probe) KeptOut(fields []any) (*KeptOut, error) {
 			kept.Fields = append(kept.Fields, name)
 		}
 	}
-	for relation, foreignKey := range belongsTo(p.Type()) {
-		if slices.Contains(kept.Fields, foreignKey) && !slices.Contains(kept.relations, relation) {
-			kept.relations = append(kept.relations, relation)
+	for relation := range BelongsTo(p.Type()) {
+		if slices.Contains(kept.Fields, relation.ForeignKey) && !slices.Contains(kept.relations, relation.Name) {
+			kept.relations = append(kept.relations, relation.Name)
 		}
 	}
 

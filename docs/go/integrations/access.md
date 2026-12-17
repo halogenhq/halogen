@@ -15,7 +15,7 @@ Give a client a personal access token that reads orders and products. Its owner 
 
 ## Register the token store
 
-Run `laravel halogen:install --ai`, add the migrations that it prints to `migrations.All`, and migrate. Give the panel the token store beside its MCP server:
+Run `laravel halogen:install --ai`, add the migrations that it prints to `migrations.All`, and migrate. Give the panel the token store beside its [MCP server](mcp-server.md):
 
 ::include[../../../go/examples/shop/docs/integrations/access/admin/panel.go#integrations/access/1]{meta='title="admin/panel.go"'}
 
@@ -113,10 +113,11 @@ Halogen logs these [security events](../reference/events.md#security-events) thr
 
 `halogentest.CreateAccessToken(t, client, "admin", &user, ai.NewAccessToken{Grant: ReadOrders()})` creates a token without the confirmation and returns its text, which `client.WithToken` sends. Without a grant, the token reads every resource. `halogentest.ReadAIAccess` gives what the account page lists.
 
-Check that an accepted token and a revoked one differ, then change the user's access and call again. With the event fake, `halogentest.AssertSecurityEvent` checks that an `ai.AccessTokenCreated` names the right actor.
+Check that an accepted token and a revoked one differ, then change the user's access and call again. The account page's own request dispatches `ai.AccessTokenCreated`, whose actor `halogentest.AssertSecurityEvent` checks on the event fake. [Test the MCP server](../testing/mcp.md#create-an-access-token) calls the server with a token.
 
 ## See also
 
+- How-to: [Serve an MCP server](mcp-server.md)
 - How-to: [Connect clients with OAuth](oauth.md)
 - How-to: [Provide a profile and account page](../users-and-access/profile.md)
 - Reference: [Policy methods](../users-and-access/policies.md)

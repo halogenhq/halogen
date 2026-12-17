@@ -425,7 +425,7 @@ async fn a_path_that_the_api_has_no_route_for_is_a_404_problem(app: Application)
 }
 
 #[laravel::test(app = api_only_app)]
-async fn a_credential_over_its_limit_gets_a_429_problem(app: Application) {
+async fn a_user_over_their_limit_gets_a_429_problem(app: Application) {
     let api = app.halogen::<User>().api(&EDITOR);
     for _ in 0..3 {
         api.openapi().await.assert_ok();

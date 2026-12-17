@@ -208,13 +208,10 @@ func TestClaudesFirstIDJAGConnectsItUntilMinhRevokesIt(t *testing.T) {
 	if _, has := issued["refresh_token"]; has {
 		t.Error("the grant comes with a refresh token")
 	}
-	list := func() *webtest.Response {
-		return newsroom.app.NewBrowser().WithToken(issued["access_token"].(string)).
-			PostJSON("/admin/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	list := func() *halogentest.MCPResponse {
+		return callMCP(t, newsroom.app, "admin", issued["access_token"].(string))
 	}
-	if status := list().Status; status == http.StatusUnauthorized {
-		t.Fatalf("the MCP server answers the token with %d", status)
-	}
+	list().AssertOK()
 
 	// Minh's profile lists the connection, marked with the identity provider, and Revoke stops it.
 	browser := tests.As(t, newsroom.app, models.RoleEditor).WithoutRedirects()

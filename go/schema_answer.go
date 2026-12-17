@@ -255,6 +255,8 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 type schemaView struct {
 	viewer
 	resource *resource
+	// What a program's access keeps out, or nil.
+	without *bind.KeptOut
 }
 
 var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (*schemaAnswer, error) {
@@ -605,7 +607,7 @@ func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
 }
 
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
-	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r})
+	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r, r.keptOut(ctx)})
 }
 
 // The request's readers share what it returns, so they replace its slices and maps rather than write to them.
