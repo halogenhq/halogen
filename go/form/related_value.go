@@ -34,16 +34,21 @@ type RelatedValue[M, V any] interface {
 	Save(ctx context.Context, record *M, value V, save *Save) (*Change, error)
 }
 
-// RelatedChecker is a [RelatedValue] of type V that checks the whole value
-// that a save writes, beside the field's own rules, before the save writes
-// anything and on a Precognition request too: such as that each key that it
-// keeps is one of the field's, or that each upload that it names waits for
-// it. A value without it passes whatever its field's rules pass.
-type RelatedChecker[V any] interface {
-	// Check returns a web.InputError that names an item by its place, as
-	// photos.1, which the save answers as the form's errors. Any other error
-	// fails the save.
-	Check(ctx context.Context, value V, check *Check) error
+// RelatedChecker is a [RelatedValue] over records of the model M, of type V,
+// that checks the whole value that a save writes, beside the field's own
+// rules, before the save writes anything and on a Precognition request too:
+// such as that each key that it keeps is one of the field's, that each
+// upload that it names waits for it, or that each item that it names
+// belongs to the record rather than to another. A value without it passes
+// whatever its field's rules pass.
+type RelatedChecker[M, V any] interface {
+	// Check checks value beside record, the record that an edit changes, or
+	// nil on create. An edit's record is the one that its save writes, read
+	// again with its row locked once the save opens its transaction. It
+	// returns a web.InputError that names an item by its place, as photos.1,
+	// which the save answers as the form's errors. Any other error fails the
+	// save.
+	Check(ctx context.Context, record *M, value V, check *Check) error
 }
 
 // RelatedSearcher is a [RelatedValue] that offers options, which Search
@@ -234,17 +239,23 @@ func (r relatedOf[M, V]) Load(ctx context.Context, records []any) ([]any, error)
 	return loaded, nil
 }
 
-func (r relatedOf[M, V]) Check(ctx context.Context, value any, check bind.RelatedCheck) error {
-	checker, ok := r.value.(RelatedChecker[V])
+func (r relatedOf[M, V]) Check(ctx context.Context, record, value any, check bind.RelatedCheck) error {
+	checker, ok := r.value.(RelatedChecker[M, V])
 	if !ok {
 		return nil
+	}
+	var model *M
+	if record != nil {
+		if model, ok = record.(*M); !ok {
+			return fmt.Errorf("halogen: a related value over %T checks a %T", new(M), record)
+		}
 	}
 	sent, ok := value.(V)
 	if !ok {
 		return fmt.Errorf("halogen: a related value of %T checks a %T", *new(V), value)
 	}
 
-	return checker.Check(ctx, sent, &Check{Field: check.Field, Creates: check.Creates, upload: check.Upload})
+	return checker.Check(ctx, model, sent, &Check{Field: check.Field, Creates: check.Creates, upload: check.Upload})
 }
 
 func (r relatedOf[M, V]) Save(ctx context.Context, record, value any, save bind.RelatedSave) (*bind.RelatedChange, error) {

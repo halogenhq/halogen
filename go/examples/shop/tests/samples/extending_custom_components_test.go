@@ -1,13 +1,20 @@
 package samples
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
@@ -58,4 +65,65 @@ func TestACustomFilterWithoutAQueryStopsTheBoot(t *testing.T) {
 	if want := "the stock filter has no query: give it one with QueryFunc"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error %v doesn't say %s", err, want)
 	}
+}
+
+// A pinner is a customer who pins one of their orders, which a plugin's
+// table would hold.
+type pinner struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	PinnedOrder *int64    `json:"pinned_order" db:"-"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (pinner) TableName() string { return "customers" }
+
+// pinnedOrders keeps no pin, and refuses an order of another customer's.
+type pinnedOrders struct{}
+
+func (pinnedOrders) Load(_ context.Context, records []*pinner) ([]*int64, error) {
+	return make([]*int64, len(records)), nil
+}
+
+func (pinnedOrders) Save(context.Context, *pinner, *int64, *form.Save) (*form.Change, error) {
+	return nil, nil
+}
+
+func (pinnedOrders) Check(ctx context.Context, customer *pinner, order *int64, check *form.Check) error {
+	if order == nil {
+		return nil
+	}
+	if customer != nil {
+		theirs, err := model.Query[models.Order]().WhereEq("id", *order).WhereEq("customer_id", customer.ID).Exists(ctx)
+		if err != nil || theirs {
+			return err
+		}
+	}
+	var invalid validation.Errors
+	invalid.Add(check.Field, "Pin one of the customer's own orders.")
+
+	return &web.InputError{Fields: invalid}
+}
+
+func TestAnEditsCheckReadsTheRecordThatTheEditChanges(t *testing.T) {
+	pinners := panels.NewResource[pinner]().Policy(allowed[pinner]()).
+		WithoutCreatePage().
+		Form(func(p *pinner) *form.Form {
+			return form.New(form.NewTextInput(&p.Name).Required(), form.NewRelatedCustomField[pinner](&p.PinnedOrder, "OrderPicker", pinnedOrders{}))
+		}).
+		Table(func(p *pinner) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(pinners).
+			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "order-picker", elements, "elements.js").Components("OrderPicker"))
+	}))
+	staff := client.Create(factories.User.State(factories.Staff))
+	order, theirs := client.Create(factories.Order), client.Create(factories.Order)
+	edit := fmt.Sprintf("/admin/pinners/%d", order.CustomerID)
+	browser := client.ActingAs(&staff).WithoutRedirects()
+	pinning := func(order int64) map[string]any { return map[string]any{"name": "Ada", "pinned_order": order} }
+
+	browser.PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalidMessage("pinned_order", "Pin one of the customer's own orders.")
+	browser.WithPrecognition().PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalid("pinned_order")
+	browser.WithPrecognition().PatchJSON(edit, pinning(order.ID)).AssertSuccessfulPrecognition()
+	browser.PatchJSON(edit, pinning(order.ID)).AssertFound()
 }

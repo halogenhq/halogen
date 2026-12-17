@@ -23,7 +23,7 @@ type namedTopics struct {
 	checkedFor *[]string
 }
 
-func (n namedTopics) Check(ctx context.Context, topics []topic, check *form.Check) error {
+func (n namedTopics) Check(ctx context.Context, _ *workshop, topics []topic, check *form.Check) error {
 	*n.checkedFor = append(*n.checkedFor, fmt.Sprintf("%d creates %t", auth.User[user](ctx).ID, check.Creates))
 	var invalid validation.Errors
 	for i, topic := range topics {

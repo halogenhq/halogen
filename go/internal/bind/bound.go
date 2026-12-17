@@ -1028,9 +1028,10 @@ type RelatedValue interface {
 	// their order.
 	Load(ctx context.Context, records []any) ([]any, error)
 	// Check checks value, which the request sent for check.Field, beside the
-	// field's rules, before the save writes anything, or passes it for a
+	// field's rules and record, a pointer to the model that an edit changes
+	// or nil on create, before the save writes anything, or passes it for a
 	// value that doesn't check itself.
-	Check(ctx context.Context, value any, check RelatedCheck) error
+	Check(ctx context.Context, record, value any, check RelatedCheck) error
 	// Save writes value, which the request sent for save.Field, beside
 	// record, a pointer to the model, and returns the value's change, nil when
 	// it stayed as it was.
