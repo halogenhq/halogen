@@ -136,6 +136,8 @@ pub(crate) struct Narrowing {
     actions: BTreeMap<String, String>,
     // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
+    // The panel's content locales, a translatable field's change showing for each.
+    locales: Vec<schema::ContentLocale>,
 }
 
 struct Shown {
@@ -216,6 +218,7 @@ impl Narrowing {
             withheld,
             actions,
             page_fields,
+            locales: content_locales(),
         })
     }
 
@@ -247,6 +250,7 @@ impl Narrowing {
             access: Arc::default(),
             actions: actions.into_iter().collect(),
             page_fields: Vec::new(),
+            locales: content_locales(),
         }
     }
 
@@ -282,15 +286,14 @@ impl Narrowing {
             return Vec::new();
         };
         let is_translatable = shown.component.props.get("translatable") == Some(&Value::Bool(true));
-        let locales = match translatable::current() {
-            Some(locales) if is_translatable && !change.masked => locales.available,
-            _ => return vec![change],
-        };
+        if !is_translatable || change.masked || self.locales.is_empty() {
+            return vec![change];
+        }
         let mut component = shown.component.clone();
         component.props.remove("translatable");
         component.props.remove("requiredLocales");
         let value = |map: &Value, code: &str| map.get(code).cloned().unwrap_or(Value::Null);
-        locales
+        self.locales
             .iter()
             .map(|locale| schema::ActivityChange {
                 field: format!("{}.{}", change.field, locale.code),
@@ -357,6 +360,12 @@ impl Narrowing {
             component: (!masked).then(|| shown.component.clone()),
         })
     }
+}
+
+fn content_locales() -> Vec<schema::ContentLocale> {
+    translatable::current()
+        .map(|locales| locales.available)
+        .unwrap_or_default()
 }
 
 // A repeater's children are its items, not fields of the record.
@@ -538,6 +547,7 @@ mod tests {
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            locales: Vec::new(),
         }
     }
 
@@ -595,20 +605,23 @@ mod tests {
         assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
     }
 
-    #[laravel::test]
-    async fn a_translatable_fields_change_is_one_for_each_locale_that_it_changed() {
-        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| translatable::ContentLocaleSpec {
+    #[test]
+    fn a_translatable_fields_change_is_one_for_each_locale_that_it_changed() {
+        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| schema::ContentLocale {
             code: code.into(),
             label: label.into(),
         });
-        translatable::share(&locales, None, None).await;
         let form: schema::Component = serde_json::from_value(json!({
             "component": "TextInput", "name": "summary", "label": "Summary", "translatable": true, "maxLength": 160,
         }))
         .unwrap();
         let mut fields = Vec::new();
         shown_fields(&form, &mut fields);
-        let narrowing = Narrowing { fields, ..narrowing() };
+        let narrowing = Narrowing {
+            fields,
+            locales: locales.into(),
+            ..narrowing()
+        };
         let changes = narrowing.changes(
             &[change(
                 "summary",
@@ -682,6 +695,7 @@ mod tests {
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
             page_fields: Vec::new(),
+            locales: Vec::new(),
         };
         let changes = narrowing.changes(
             &[
