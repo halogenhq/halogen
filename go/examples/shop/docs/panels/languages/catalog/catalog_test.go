@@ -18,5 +18,5 @@ func TestTheLabelsReadInTheRequestsLanguage(t *testing.T) {
 	if got := lowStock(context.Background(), 3); got != "3 left" {
 		t.Errorf("the English message is %q", got)
 	}
-	halogentest.AssertPanelBoots(t, Panel().Resources(shop.Products().Table(productsTable), shop.Categories(), shop.Tags()))
+	halogentest.AssertPanelBoots(t, shop.ForProducts(Panel()).Resources(shop.Products().Table(productsTable), shop.Categories(), shop.Tags()))
 }

@@ -10,7 +10,9 @@ use serde_json::Value;
 
 use super::Field;
 use super::fields::select::{LabelsFn, SearchFn, SearchOptions};
+use crate::form::KeptUpload;
 use crate::resource::BoxFuture;
+use crate::resource::engine::related_values::RelatedFiles;
 use crate::schema::SelectOption;
 
 /// A field's value that rows outside the record's own hold, such as a media collection's files or a
@@ -80,6 +82,25 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
         value: Self::Value,
         save: &Save<'_>,
     ) -> impl Future<Output = laravel::Result<Option<Change>>> + Send;
+
+    /// Gives `copy`, which a [`ReplicateAction`](crate::action::ReplicateAction) made of `source`, the value that
+    /// `source` holds, in the copy's save. By default the copy goes without it, as a value whose rows can't be
+    /// shared, such as files, would.
+    fn replicate(&self, source: &M, copy: &M, save: &Save<'_>) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (source, copy, save);
+        async { Ok(()) }
+    }
+
+    /// Whether an import's column may write the value, which [`import`](Self::import) reads from the column's cell.
+    /// None by default, and the boot refuses an import column of the field.
+    const IMPORTS: bool = false;
+
+    /// The value that an import's `cell` writes, which the save then checks and writes as any other. An error names
+    /// the field, through [`InvalidInput`](laravel::validation::InvalidInput), and fails the row.
+    fn import(&self, cell: &str, check: &Check<'_>) -> impl Future<Output = laravel::Result<Self::Value>> + Send {
+        let _ = (cell, check);
+        async { Err(laravel::Error::msg("the field takes no import")) }
+    }
 }
 
 /// What a [`RelatedValue`] reads its values for.
@@ -107,6 +128,7 @@ pub struct Check<'a> {
     pub(crate) user: &'a (dyn Any + Send + Sync),
     pub(crate) creates: bool,
     pub(crate) locale: String,
+    pub(crate) files: Option<&'a RelatedFiles>,
 }
 
 impl Check<'_> {
@@ -129,6 +151,21 @@ impl Check<'_> {
     pub fn locale(&self) -> &str {
         &self.locale
     }
+
+    /// The file that `token` names, which the user uploaded for this field through the panel's upload route, in this
+    /// session, and which waits still for the save: none for a token that names no such file, which is the field's
+    /// error. An import has none.
+    ///
+    /// # Errors
+    ///
+    /// When the upload's disk can't be read.
+    pub async fn upload(&self, token: &str) -> laravel::Result<Option<Upload>> {
+        let Some(files) = self.files else {
+            return Ok(None);
+        };
+        let found: Option<KeptUpload> = files.find(self.field, token).await?;
+        Ok(found.map(Upload))
+    }
 }
 
 /// What a [`RelatedValue`] writes its value for.
@@ -136,9 +173,16 @@ pub struct Save<'a> {
     pub(crate) user: &'a (dyn Any + Send + Sync),
     pub(crate) created: bool,
     pub(crate) locale: String,
+    pub(crate) field: &'static str,
+    pub(crate) files: &'a RelatedFiles,
 }
 
 impl Save<'_> {
+    /// The field's name, which an error of one of the value's items starts with, as in `photos.1`.
+    pub fn field(&self) -> &str {
+        self.field
+    }
+
     /// The user who saves, when the panel's users are `U`s.
     pub fn user<U: Any>(&self) -> Option<&U> {
         self.user.downcast_ref()
@@ -152,6 +196,55 @@ impl Save<'_> {
     /// The request's locale, in which a new name is written, such as a new tag's.
     pub fn locale(&self) -> &str {
         &self.locale
+    }
+
+    /// Runs `undo` once the save's transaction has rolled back, as after a later field's error, to remove what the
+    /// save wrote that the transaction doesn't hold, such as a media's file on its disk. A save without a transaction
+    /// never runs it.
+    pub fn on_rollback(&self, undo: impl Future<Output = ()> + Send + 'static) {
+        self.files.push(Box::pin(undo));
+    }
+
+    /// Takes the file that `token` names, which [`Check::upload`] found for the save: the panel deletes its upload once
+    /// the save commits, and keeps it when the save rolls back, for the user to save again.
+    ///
+    /// # Errors
+    ///
+    /// When `token` names no file that waits for this field, which [`check`](RelatedValue::check) refuses first, or
+    /// when the upload's disk can't be read.
+    pub async fn upload(&self, token: &str) -> laravel::Result<Upload> {
+        match self.files.take(self.field, token).await? {
+            Some(upload) => Ok(Upload(upload)),
+            None => {
+                let message = format!("The selected {} is invalid.", self.field);
+                Err(laravel::validation::InvalidInput::new()
+                    .with(self.field, message)
+                    .into())
+            }
+        }
+    }
+}
+
+/// A file that the user uploaded for a [`RelatedValue`]'s field through the panel's upload route, which the value
+/// names by the token that the route answered.
+#[derive(Debug, Clone)]
+pub struct Upload(KeptUpload);
+
+impl Upload {
+    /// The file's name on the user's device.
+    pub fn name(&self) -> &str {
+        &self.0.name
+    }
+
+    /// Opens the file: its contents as a stream, with its size and MIME type, never read into memory whole.
+    ///
+    /// # Errors
+    ///
+    /// When the file is gone, or its disk can't be read.
+    pub async fn read(&self) -> laravel::Result<laravel::storage::ReadFile> {
+        crate::form::disk(self.0.disk.as_deref())?
+            .read_stream(&self.0.path)
+            .await
     }
 }
 

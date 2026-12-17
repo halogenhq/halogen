@@ -6,7 +6,7 @@ use super::ResourceEngine;
 use super::deletes::{DeleteWrite, Deleting, delete};
 use super::finders::{find, find_locked};
 use super::writer::{Writer, Writing};
-use super::writes::{record_object, store_record, transaction};
+use super::writes::{record_object, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::queued::TimeBudget;
 use crate::action::undo::keep_version;
@@ -223,7 +223,8 @@ async fn run_on_key(
     let values = record_object(edit.model, edit.edit_record(&record)?)?;
     let input = replica.input(values, &record);
     let writer = run.writer();
-    let copy = boxed(|| store_record(engine, &*writer, edit.form, Write::new(WriteKind::Replica, input, None))).await?;
+    let write = Write::new(WriteKind::Replica, input, None);
+    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some(&record))).await?;
     run.replicated(copy).await
 }
 

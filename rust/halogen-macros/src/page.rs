@@ -585,14 +585,16 @@ mod tests {
                 }
             }
         );
+        // Spaced as the tokens print, which splits `>>` or not by how syn and proc-macro2 build them.
         let tokens = expand(quote!(policy = SettingsPolicy::view, store = SiteSettings), page)
             .unwrap()
-            .to_string();
+            .to_string()
+            .replace(' ', "");
         for expected in [
-            "const HAS_SUBMIT : bool = true ;",
-            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: mount (user)",
-            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: version (user)",
-            "< SiteSettings as :: halogen :: PageStore < Self :: User >> :: save (user , data) . await ?",
+            "constHAS_SUBMIT:bool=true;",
+            "<SiteSettingsas::halogen::PageStore<Self::User>>::mount(user)",
+            "<SiteSettingsas::halogen::PageStore<Self::User>>::version(user)",
+            "<SiteSettingsas::halogen::PageStore<Self::User>>::save(user,data).await?",
         ] {
             assert!(tokens.contains(expected), "{expected} in {tokens}");
         }

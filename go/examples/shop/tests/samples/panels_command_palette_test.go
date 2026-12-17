@@ -21,7 +21,7 @@ import (
 
 func TestThePaletteOpensWithBothKeysAndWaits300Milliseconds(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = palette.Panel().Renderer(react.New()).Resources(searchableProducts(), shop.Categories(), shop.Tags())
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(palette.Panel()).Renderer(react.New()).Resources(searchableProducts(), shop.Categories(), shop.Tags())
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	client.ActingAs(&staff).Get("/admin").AssertOK().
@@ -35,8 +35,8 @@ func searchableProducts() *Resource[models.Product] {
 
 func TestThePanelRefusesAPaletteThatNothingOpens(t *testing.T) {
 	for _, panel := range []*halogen.Panel[models.User]{
-		halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).GlobalSearchKeyBindings(),
-		halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).GlobalSearchDebounce(6 * time.Second),
+		shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchKeyBindings(),
+		shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchDebounce(6 * time.Second),
 	} {
 		err := panel.Check()
 		if err == nil {

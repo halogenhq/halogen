@@ -11,7 +11,7 @@ use schemars::Schema;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::related_values::{RelatedValue, RelatedWrite, Taken};
+use super::related_values::{RelatedFiles, RelatedValue, RelatedWrite, Taken};
 use super::writer::Writer;
 use super::writes::EditForm;
 use crate::events::FieldChange;
@@ -78,6 +78,7 @@ where
         writer: &'a dyn Writer,
         input: &'a FormInput,
         stored: Option<&'a Map<String, Value>>,
+        files: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let Some(sent) = input.value(self.name) else {
@@ -89,6 +90,7 @@ where
                 user: writer.user().as_any(),
                 creates: stored.is_none(),
                 locale: crate::i18n::locale(),
+                files: Some(files),
             };
             self.value.check(&value, &check).await
         })
@@ -104,19 +106,49 @@ where
                 .downcast::<Value>()
                 .map_err(|_| laravel::Error::msg("a plugin's related value takes the JSON of its field"))?;
             let value = decode::<R::Value>(self.name, sent)?;
-            let save = Save {
-                user: write.writer.user().as_any(),
-                created: write.created,
-                locale: crate::i18n::locale(),
-            };
             let record = write.record.downcast_ref::<M>()?;
-            let change = self.value.save(record, value, &save).await?;
+            let change = self.value.save(record, value, &saving(self.name, write)).await?;
             Ok(change.map(|change| FieldChange {
                 field: self.name.to_owned(),
                 old: change.old,
                 new: change.new,
             }))
         })
+    }
+
+    fn replicate<'a>(&'a self, write: RelatedWrite<'a>, source: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let copy = write.record.downcast_ref::<M>()?;
+            let source = source.downcast_ref::<M>()?;
+            self.value.replicate(source, copy, &saving(self.name, write)).await
+        })
+    }
+
+    fn imports(&self) -> bool {
+        R::IMPORTS
+    }
+
+    fn import<'a>(&'a self, cell: &'a str, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Value> {
+        Box::pin(async move {
+            let check = Check {
+                user,
+                creates: true,
+                locale: crate::i18n::locale(),
+                field: self.name,
+                files: None,
+            };
+            Ok(serde_json::to_value(self.value.import(cell, &check).await?)?)
+        })
+    }
+}
+
+fn saving<'a>(field: &'static str, write: RelatedWrite<'a>) -> Save<'a> {
+    Save {
+        user: write.writer.user().as_any(),
+        created: write.created,
+        locale: crate::i18n::locale(),
+        field,
+        files: write.files,
     }
 }
 

@@ -81,7 +81,7 @@ func TestTheWarehouseReadsALineForEachProduct(t *testing.T) {
 
 func TestAListAboveTheRowCapIsNarrowedWithoutNotifications(t *testing.T) {
 	capped := offer.Products().Export(func(*models.Product) *export.Exporter { return export.New().MaxRows(1) })
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(capped, shop.Categories(), shop.Tags()))
+	client := client(t, shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(capped, shop.Categories(), shop.Tags()))
 	admin := client.Create(factories.User)
 
 	halogentest.Export(client.ActingAs(&admin).Client.From("/admin/products"), "/admin/products", halogentest.ExportChoice{}).

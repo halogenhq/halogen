@@ -36,7 +36,7 @@ func TestTheSortsBoot(t *testing.T) {
 
 func TestANamedSortNeedsItsFunction(t *testing.T) {
 	options := bootstrap.Options()
-	panel := halogen.NewPanel("admin", policies.ViewPanel).
+	panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 		Renderer(react.New()).
 		Resources(admin.Orders().NavigationGroup("").Table(sorting.Unordered))
 	options.Packages = []laravel.Package{panel}
@@ -49,7 +49,7 @@ func TestANamedSortNeedsItsFunction(t *testing.T) {
 
 func TestTheOrdersStillToShipComeFirst(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders().Table(sorting.WaitingFirst), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())

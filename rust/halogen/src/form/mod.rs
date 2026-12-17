@@ -34,8 +34,8 @@ pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
-    FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk, download_urls, file_urls, has_uploads,
-    is_older_than, keep_upload, pending_upload_bytes, store_files, upload_rules,
+    FileStorage, KeptUpload, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk, download_urls,
+    file_urls, has_uploads, is_older_than, keep_upload, kept_upload, pending_upload_bytes, store_files, upload_rules,
 };
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
@@ -87,7 +87,7 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
-pub use related::{Change, Check, Read, RelatedValue, Save};
+pub use related::{Change, Check, Read, RelatedValue, Save, Upload};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub use secret::Secret;

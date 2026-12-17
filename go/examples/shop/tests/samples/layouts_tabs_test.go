@@ -22,7 +22,7 @@ func TestTheVerticalTabsBoot(t *testing.T) {
 }
 
 func TestOnlyAdminsSeeTheOrderTotals(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	client := client(t, admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Form(tabs.AdminTotalsForm), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 	owner := client.Create(factories.User)

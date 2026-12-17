@@ -19,7 +19,7 @@ import (
 // orders, which they don't.
 func start(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = catalog.Panel().
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(catalog.Panel()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	}))

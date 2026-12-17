@@ -42,7 +42,7 @@ func TestTheColumnBasicsTablesBoot(t *testing.T) {
 
 func TestACellLinksWhereItsColumnSays(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(
@@ -72,7 +72,7 @@ func TestACellLinksToNoneOfSeveralRecords(t *testing.T) {
 	orders := admin.Orders().NavigationGroup("").Table(func(o *models.Order) *table.Table {
 		return table.New(table.NewRelationshipTextColumn(&o.Items, "quantity").URLToRelated())
 	})
-	options.Packages = []laravel.Package{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(orders)}
+	options.Packages = []laravel.Package{admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(orders)}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's column 1: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated"
 	if err == nil || err.Error() != want {

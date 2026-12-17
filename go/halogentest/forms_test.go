@@ -291,6 +291,17 @@ func TestAnEditorAndASliderStartAsTheBrowsersFormStoreGivesThem(t *testing.T) {
 	}
 }
 
+func TestATranslatableFieldStartsWithItsMapOfLocales(t *testing.T) {
+	const components = `[{ "component": "TextInput", "name": "summary", "translatable": true, "nullable": true }]`
+	if got := started(t, components, schema.OperationCreate, "").submitted["summary"]; !reflect.DeepEqual(got, map[string]any{}) {
+		t.Errorf("the create form submits the summary %#v", got)
+	}
+	edit := started(t, components, schema.OperationEdit, `{ "summary": { "en": "Soft linen" } }`).submitted["summary"]
+	if want := map[string]any{"en": "Soft linen"}; !reflect.DeepEqual(edit, want) {
+		t.Errorf("the edit form submits the summary %#v", edit)
+	}
+}
+
 func TestANumberInputStartsWithTheNumberThatItsTextHolds(t *testing.T) {
 	for text, want := range map[string]any{"": nil, " 42 ": 42.0, "1.5": 1.5, "12abc": "12abc", "9007199254740993": "9007199254740993"} {
 		if got := numberValue(text); got != want {

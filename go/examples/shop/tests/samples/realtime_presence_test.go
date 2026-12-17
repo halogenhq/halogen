@@ -14,7 +14,7 @@ import (
 
 func TestOrderEditorShowsTheTeamRole(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		panel := presence.Panel().DatabaseNotifications(admin.Notifications).
+		panel := admin.ForProducts(presence.Panel()).DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders(), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 		o.Packages = []laravel.Package{panel}
 	}))

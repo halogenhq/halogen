@@ -201,6 +201,10 @@ type Input struct {
 	// RelatedValue, when set, makes the field load and write a plugin's
 	// related value, in rows of the plugin's own, in place of a column.
 	RelatedValue RelatedValue
+	// RelatedUploads, when set, lets a related value's field take files
+	// through the panel's upload route, each checked by these rules. Its
+	// value holds their tokens, which the related value takes as it saves.
+	RelatedUploads *files.Rules
 	// TreeNode, when set, makes a tree select of the form's own model leave
 	// the record being edited out: it reads the record whose key is key, as
 	// [TreeNode] returns it, so that a save refuses a parent that is the
@@ -313,6 +317,20 @@ func (i Input) Selects() []Input {
 	}
 
 	return []Input{i}
+}
+
+// UploadRules returns the checks of each file that the field takes through
+// the panel's upload route, a file field's or a related value's, or false
+// for a field that takes none.
+func (i Input) UploadRules() (files.Rules, bool) {
+	switch {
+	case i.Upload != nil:
+		return i.Upload.Rules, true
+	case i.RelatedUploads != nil:
+		return *i.RelatedUploads, true
+	}
+
+	return files.Rules{}, false
 }
 
 // WireType returns the type that the request's value binds to.
@@ -1009,10 +1027,36 @@ type RelatedValue interface {
 	// Load returns the value of each of records, pointers to the model, in
 	// their order.
 	Load(ctx context.Context, records []any) ([]any, error)
-	// Save writes value, which the request sent for field, beside record, a
-	// pointer to the model that the save created when created, and returns
-	// the value's change, nil when it stayed as it was.
-	Save(ctx context.Context, record, value any, field string, created bool) (*RelatedChange, error)
+	// Save writes value, which the request sent for save.Field, beside
+	// record, a pointer to the model, and returns the value's change, nil when
+	// it stayed as it was.
+	Save(ctx context.Context, record, value any, save RelatedSave) (*RelatedChange, error)
+	// Replicate gives replica, the record that a replicate created of
+	// source, the value that source holds, or does nothing for a value that
+	// doesn't copy itself.
+	Replicate(ctx context.Context, source, replica any, save RelatedSave) error
+	// Imports reports whether an import's column may write the value, which
+	// Import reads from a cell.
+	Imports() bool
+	// Import returns the value that an import's cell writes, as the field's
+	// input takes it.
+	Import(ctx context.Context, cell string) (any, error)
+}
+
+// RelatedSave is the save that a related value writes in.
+type RelatedSave struct {
+	// Field is the field's name, which an error of one of the value's items
+	// starts with.
+	Field string
+	// Created is whether the save created the record.
+	Created bool
+	// OnRollback keeps undo for once the save's transaction has rolled back.
+	OnRollback func(undo func(ctx context.Context))
+	// Upload takes the upload that token names, which the save's session
+	// made for the field through the upload route and which waits still: it
+	// goes once the save commits. A token that names none is the field's
+	// error.
+	Upload func(ctx context.Context, token string) (files.Token, error)
 }
 
 // RelatedChange is a related value's change, in what a reader recognizes.

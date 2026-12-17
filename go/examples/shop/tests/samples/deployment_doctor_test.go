@@ -51,7 +51,7 @@ func assertFinds(t *testing.T, found []string, want string) {
 
 func TestTheDoctorFindsTheTablesThatTheDeclarationsDisagreeWith(t *testing.T) {
 	client := tests.New(t)
-	found := report(t, client, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	found := report(t, client, shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		Resources(findings.Listings(), findings.Coupons(), findings.ProductNames(), shop.Tags().Slug("labels").WithoutProjection()))
 	for _, want := range []string{"products.weight", "products.name` is `NOT NULL`", "products.description` allows", "`coupons` doesn't exist", "is unique with no unique index", "WithoutProjection"} {
 		assertFinds(t, found, want)
@@ -65,7 +65,7 @@ func TestTheDoctorFindsALargeTable(t *testing.T) {
 		SELECT 'tag ' || i, 'tag-' || i, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM n`); err != nil {
 		t.Skipf("the engine's insert: %v", err)
 	}
-	found := report(t, client, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(shop.Tags()))
+	found := report(t, client, shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(shop.Tags()))
 	assertFinds(t, found, "rows, which each page of the list counts")
 }
 
@@ -82,7 +82,7 @@ func TestTheDoctorFindsThePanelsOwnDefaultsAndTables(t *testing.T) {
 
 func TestTheIndexesClearTheFindingsAndTheProbeAdmitsTheRelease(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = admin.Panel().
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(admin.Panel()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	}))
