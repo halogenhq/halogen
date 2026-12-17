@@ -185,7 +185,10 @@
                     "params": {
                         "name": "get-record",
                         "arguments": { "resource": "products", "key": "bamboo-cutting-board" },
-                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
                     }
                 }
             },
@@ -228,7 +231,10 @@
                             "version": "{read}",
                             "values": { "reorder_below": 50 }
                         },
-                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
                     }
                 }
             },
@@ -264,7 +270,10 @@
                             "version": "{read}",
                             "values": { "reorder_below": 60 }
                         },
-                        "_meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28" }
+                        "_meta": {
+                            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}
+                        }
                     }
                 }
             },
