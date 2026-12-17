@@ -300,7 +300,7 @@ async fn the_history_lists_the_runs_newest_first_a_page_at_a_time(app: Applicati
     assert!(newest.is_sorted_by(|a, b| a > b), "{newest:?}");
 
     let second = app
-        .get("/admin/health?page=2")
+        .get("/admin/health?table%5Bpage%5D=2")
         .acting_as(&ADMIN)
         .await
         .assert_ok()

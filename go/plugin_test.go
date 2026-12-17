@@ -206,7 +206,7 @@ func TestTheHistoryListsTheRunsNewestFirstAPageAtATime(t *testing.T) {
 	if len(newest) != 10 || !slices.IsSortedFunc(newest, func(a, b int64) int { return cmp.Compare(b, a) }) {
 		t.Fatalf("the first page has the runs %v", newest)
 	}
-	oldest := ids(client.ActingAs(&admin).Get("/admin/health?page=2").AssertOK().Prop[[]run]("table.records.data"))
+	oldest := ids(client.ActingAs(&admin).Get("/admin/health?table%5Bpage%5D=2").AssertOK().Prop[[]run]("table.records.data"))
 	if len(oldest) != 1 || oldest[0] >= newest[9] {
 		t.Errorf("the second page has the runs %v after %v", oldest, newest)
 	}
