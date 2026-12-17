@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	spatie "github.com/spatie/laravel-backup-go"
 
@@ -28,13 +27,13 @@ func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) 
 	}
 	var cards []*widgets.Stat
 	if ran {
-		cards = append(cards, runCard(run))
+		cards = append(cards, runCard(ctx, run))
 	}
 	// A failure of "Back up now" is told by its event first, just before the job ends.
 	told := ran && run.State == RunStateFailed && !failed.FailedAt.After(run.At)
 	if failed.Failure != "" && !told {
-		cards = append(cards, widgets.NewStat("Last run", "Failed").
-			Description(when(failed.FailedAt)+": "+failed.Failure).
+		cards = append(cards, widgets.NewStat(catalog.Message(ctx, textScheduledRun), catalog.Message(ctx, textRunFailed)).
+			Description(failed.Failure).
 			Icon(schema.IconCircleX).
 			Color(schema.ColorDanger))
 	}
@@ -42,26 +41,27 @@ func (LastRun[U]) Content(ctx context.Context, _ *widgets.Context[U, struct{}]) 
 	return widgets.NewStatsOverview(cards...), nil
 }
 
-func when(at time.Time) string { return at.UTC().Format("2006-01-02 15:04 UTC") }
-
-func runCard(run Run) *widgets.Stat {
-	value, icon, color := "Failed", schema.IconCircleX, schema.ColorDanger
+func runCard(ctx context.Context, run Run) *widgets.Stat {
+	value, icon, color := textRunFailed, schema.IconCircleX, schema.ColorDanger
 	switch run.State {
 	case RunStateQueued:
-		value, icon, color = "Waiting for a worker", schema.IconClock, schema.ColorInfo
+		value, icon, color = textRunWaiting, schema.IconClock, schema.ColorInfo
 	case RunStateRunning:
-		value, icon, color = "Running", schema.IconLoaderCircle, schema.ColorInfo
+		value, icon, color = textRunRunning, schema.IconLoaderCircle, schema.ColorInfo
 	case RunStateFinished:
-		value, icon, color = "Finished", schema.IconCircleCheck, schema.ColorSuccess
+		value, icon, color = textRunFinished, schema.IconCircleCheck, schema.ColorSuccess
 	case RunStateSkipped:
-		value, icon, color = "Skipped: another backup was running", schema.IconCircleMinus, schema.ColorWarning
+		value, icon, color = textRunSkipped, schema.IconCircleMinus, schema.ColorWarning
 	}
-	description := "By " + run.By + ", " + when(run.At)
-	if run.Error != "" {
-		description += ": " + run.Error
+	description := catalog.MessageWith(ctx, textRunStartedBy, map[string]string{"name": run.By})
+	if run.State == RunStateFailed {
+		description = catalog.MessageWith(ctx, textRunFailedFor, map[string]string{"name": run.By, "error": run.Error})
 	}
 
-	return widgets.NewStat("Back up now", value).Description(description).Icon(icon).Color(color)
+	return widgets.NewStat(catalog.Message(ctx, textBackUpNow), catalog.Message(ctx, value)).
+		Description(description).
+		Icon(icon).
+		Color(color)
 }
 
 // DestinationCards shows a card for each destination that the application
@@ -80,42 +80,57 @@ func (DestinationCards[U]) Content(ctx context.Context, _ *widgets.Context[U, st
 		if err != nil {
 			return nil, err
 		}
-		cards = append(cards, destinationCard(status, failed))
+		cards = append(cards, destinationCard(ctx, status, failed))
 	}
 
 	return widgets.NewStatsOverview(cards...).EmptyState(
-		widgets.NewEmptyState("No destination is monitored").
-			Description("Name the backup and its disks in Monitors.").
+		widgets.NewEmptyState(catalog.Label(textNoDestination)).
+			Description(catalog.Label(textNoDestinationDescription)).
 			Icon(schema.IconDatabaseBackup),
 	), nil
 }
 
-func destinationCard(status spatie.Status, failed outcome) *widgets.Stat {
+func destinationCard(ctx context.Context, status spatie.Status, failed outcome) *widgets.Stat {
 	var problems []string
 	for _, failure := range status.Failures {
-		problems = append(problems, failure.Message)
+		problems = append(problems, problem(ctx, status, failure))
 	}
 	if failed.Failure != "" {
-		problems = append(problems, "the run of "+when(failed.FailedAt)+" failed: "+failed.Failure)
+		problems = append(problems, catalog.MessageWith(ctx, textRunFailedOnDisk, map[string]string{"error": failed.Failure}))
 	}
-	value := fmt.Sprintf("%d backups", len(status.Backups))
+	label := catalog.MessageWith(ctx, textDestination, map[string]string{"backup": status.Name, "disk": status.Disk})
+	var card *widgets.Stat
 	switch {
 	case !status.Reachable:
-		value = "Unreachable"
-	case len(status.Backups) == 1:
-		value = "1 backup"
-	}
-	card := widgets.NewStat(status.Name+" on "+status.Disk, value)
-	if len(problems) > 0 {
-		return card.Description(strings.Join(problems, "; ")).Icon(schema.IconCircleX).Color(schema.ColorDanger)
-	}
-	if len(status.Backups) > 0 {
-		var size int64
-		for _, backup := range status.Backups {
-			size += backup.Size
-		}
-		card.Description(fmt.Sprintf("%.1f MB, the last of %s", float64(size)/(1<<20), when(status.Backups[0].Date)))
+		card = widgets.NewStat(label, catalog.Message(ctx, textUnreachable)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+	case len(problems) > 0:
+		card = widgets.NewStat(label, catalog.Message(ctx, textUnhealthy)).Icon(schema.IconCircleX).Color(schema.ColorDanger)
+	default:
+		return widgets.NewStat(label, catalog.Message(ctx, textHealthy)).Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
 	}
 
-	return card.Icon(schema.IconCircleCheck).Color(schema.ColorSuccess)
+	return card.Description(strings.Join(problems, " "))
+}
+
+// The names that the port's monitor gives its own checks.
+var (
+	maximumAge     = fmt.Sprintf("%T", spatie.MaximumAge(0))
+	maximumStorage = fmt.Sprintf("%T", spatie.MaximumStorage(0))
+)
+
+// laravel-backup's own checks in the reader's words, and the application's own
+// checks in theirs.
+func problem(ctx context.Context, status spatie.Status, failure spatie.Failure) string {
+	switch {
+	case failure.Check == "IsReachable":
+		return catalog.MessageWith(ctx, textCantRead, map[string]string{"error": failure.Message})
+	case failure.Check == maximumAge && len(status.Backups) == 0:
+		return catalog.Message(ctx, textNoArchive)
+	case failure.Check == maximumAge:
+		return catalog.Message(ctx, textTooOld)
+	case failure.Check == maximumStorage:
+		return catalog.Message(ctx, textTooLarge)
+	default:
+		return failure.Message
+	}
 }

@@ -10,7 +10,7 @@ repository = "https://github.com/halogenhq/halogen-backup"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
 # What the crate publishes. `cargo package --list` shows it.
-include = ["/src", "/README.md", "/LICENSE"]
+include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
 # The application enables the feature of each driver whose connection it sets with typed options, and `s3` for a disk on
 # S3, which Spatie's crate reads behind features of its own. A check of the crate alone and the API docs take SQLite's.

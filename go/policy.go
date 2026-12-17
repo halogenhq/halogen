@@ -16,54 +16,56 @@ type User interface {
 	// CanViewBackups reports whether the user sees the backups, their health
 	// and why a run failed.
 	CanViewBackups() bool
-	// CanManageBackups reports whether the user makes a backup and deletes one.
+	// CanManageBackups reports whether the user makes a backup and deletes an
+	// archive.
 	CanManageBackups() bool
-	// CanDownloadBackups reports whether the user downloads a backup, which is
-	// the whole database and the application's files.
+	// CanDownloadBackups reports whether the user downloads an archive, which
+	// is the whole database and the application's files.
 	CanDownloadBackups() bool
 }
 
 // View lets the users who see the backups open their page.
 func View[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanViewBackups() }, "You can't see the application's backups.")
+	return ability(func(user U) bool { return user.CanViewBackups() }, textCantView)
 }
 
-// Manage lets the users who change the backups make and delete one.
+// Manage lets the users who change the backups make one and delete an
+// archive.
 func Manage[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanManageBackups() }, "You can't change the application's backups.")
+	return ability(func(user U) bool { return user.CanManageBackups() }, textCantManage)
 }
 
-// Download lets the users who may have the whole database download a backup.
+// Download lets the users who may have the whole database download an
+// archive.
 func Download[U User]() auth.Ability[U] {
-	return ability(func(user U) bool { return user.CanDownloadBackups() }, "You can't download the application's backups.")
+	return ability(func(user U) bool { return user.CanDownloadBackups() }, textCantDownload)
 }
 
-func ability[U User](allowed func(user U) bool, denial string) auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
+func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
+	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
-			return auth.Deny(denial)
+			return auth.Deny(catalog.Message(ctx, denial))
 		}
 
 		return nil
 	}
 }
 
-// A run makes a backup, never a form, and the last one of a destination stays.
-func policy[U User]() halogen.Policy[Backup, U] {
-	return halogen.Policy[Backup, U]{
+// A run makes an archive, never a form, and the newest of a destination
+// stays.
+func policy[U User]() halogen.Policy[Archive, U] {
+	return halogen.Policy[Archive, U]{
 		ViewAny: View[U],
-		View:    func(*Backup) auth.Ability[U] { return View[U]() },
-		Delete: func(backup *Backup) auth.Ability[U] {
-			if backup.IsNewest {
-				return func(context.Context, *U) error { return auth.Deny(lastOne) }
+		View:    func(*Archive) auth.Ability[U] { return View[U]() },
+		Delete: func(archive *Archive) auth.Ability[U] {
+			if archive.IsNewest {
+				return func(ctx context.Context, _ *U) error { return auth.Deny(catalog.Message(ctx, textNewest)) }
 			}
 
 			return Manage[U]()
 		},
 	}
 }
-
-const lastOne = "It is the last backup of its destination."
 
 // CheckUser is the user whom the plugin directory's check signs in.
 type CheckUser struct{ ID int64 }
@@ -80,8 +82,8 @@ func (CheckUser) AuthRememberToken() string { return "" }
 // CanViewBackups lets the check's user see the backups.
 func (CheckUser) CanViewBackups() bool { return true }
 
-// CanManageBackups lets the check's user make and delete one.
+// CanManageBackups lets the check's user make a backup and delete an archive.
 func (CheckUser) CanManageBackups() bool { return true }
 
-// CanDownloadBackups lets the check's user download one.
+// CanDownloadBackups lets the check's user download an archive.
 func (CheckUser) CanDownloadBackups() bool { return true }

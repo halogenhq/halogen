@@ -1,12 +1,13 @@
 use std::marker::PhantomData;
 
+use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon};
 use spatie_backup::monitor::BackupDestinationStatus;
 
-use crate::BackupUser;
 use crate::destinations::{destinations, id};
 use crate::runs::{Outcome, Run, RunState, WHOLE_RUN};
+use crate::{BackupText, BackupUser};
 
 /// The last "Back up now", and the last scheduled run when it failed as a whole.
 #[derive(Widget)]
@@ -26,10 +27,10 @@ impl<U: BackupUser> Widget for LastRun<U> {
             .filter(|run| matches!(run.state, RunState::Failed(_)))
             .map(|run| run.at);
         let mut stats: Vec<_> = run.iter().map(stat).collect();
-        if let Some((at, error)) = failure.filter(|(at, _)| told.is_none_or(|told| *at > told)) {
+        if let Some((_, error)) = failure.filter(|(at, _)| told.is_none_or(|told| *at > told)) {
             stats.push(
-                Stat::new("Last run", "Failed")
-                    .description(format!("{}: {error}", when(at)))
+                Stat::new(BackupText::ScheduledRun.message(), BackupText::RunFailed.message())
+                    .description(error)
                     .icon(Icon::CircleX)
                     .color(Color::Danger),
             );
@@ -38,24 +39,19 @@ impl<U: BackupUser> Widget for LastRun<U> {
     }
 }
 
-fn when(at: laravel::time::Timestamp) -> String {
-    at.strftime("%Y-%m-%d %H:%M UTC").to_string()
-}
-
 fn stat(run: &Run) -> Stat {
     let (value, icon, color) = match &run.state {
-        RunState::Queued => ("Waiting for a worker", Icon::Clock, Color::Info),
-        RunState::Running => ("Running", Icon::LoaderCircle, Color::Info),
-        RunState::Finished => ("Finished", Icon::CircleCheck, Color::Success),
-        RunState::Skipped => ("Skipped: another backup was running", Icon::CircleMinus, Color::Warning),
-        RunState::Failed(_) => ("Failed", Icon::CircleX, Color::Danger),
+        RunState::Queued => (BackupText::RunWaiting, Icon::Clock, Color::Info),
+        RunState::Running => (BackupText::RunRunning, Icon::LoaderCircle, Color::Info),
+        RunState::Finished => (BackupText::RunFinished, Icon::CircleCheck, Color::Success),
+        RunState::Skipped => (BackupText::RunSkipped, Icon::CircleMinus, Color::Warning),
+        RunState::Failed(_) => (BackupText::RunFailed, Icon::CircleX, Color::Danger),
     };
-    let told = format!("By {}, {}", run.by, when(run.at));
     let description = match &run.state {
-        RunState::Failed(error) => format!("{told}: {error}"),
-        _ => told,
+        RunState::Failed(error) => BackupText::RunFailedFor.message_with(&[("name", &run.by), ("error", error)]),
+        _ => BackupText::RunStartedBy.message_with(&[("name", &run.by)]),
     };
-    Stat::new("Back up now", value)
+    Stat::new(BackupText::BackUpNow.message(), value.message())
         .description(description)
         .icon(icon)
         .color(color)
@@ -77,8 +73,8 @@ impl<U: BackupUser> Widget for DestinationCards<U> {
             cards.push(card(&status, &outcome));
         }
         Ok(StatsOverviewWidget::new(cards).empty_state(
-            EmptyState::new("No destination is monitored")
-                .description("Name the backup and its disks in monitor_backups.")
+            EmptyState::new(BackupText::NoDestination)
+                .description(BackupText::NoDestinationDescription)
                 .icon(Icon::DatabaseBackup),
         ))
     }
@@ -88,32 +84,37 @@ fn card(status: &BackupDestinationStatus, outcome: &Outcome) -> Stat {
     let mut problems: Vec<_> = status
         .failure_messages
         .iter()
-        .map(|failure| failure.message.clone())
+        .map(|failure| problem(status, &failure.check, &failure.message))
         .collect();
-    if let Some((at, error)) = &outcome.failure {
-        problems.push(format!("The run of {} failed: {error}", when(*at)));
+    if let Some((_, error)) = &outcome.failure {
+        problems.push(BackupText::RunFailedOnDisk.message_with(&[("error", error)]));
     }
-    let count = status.backups.count();
-    let value = match (status.reachable, count) {
-        (false, _) => "Unreachable".to_owned(),
-        (true, 1) => "1 backup".to_owned(),
-        (true, count) => format!("{count} backups"),
+    let label = BackupText::Destination.message_with(&[("backup", &status.backup_name), ("disk", &status.disk_name)]);
+    let card = match (status.reachable, problems.is_empty()) {
+        (true, true) => Stat::new(label, BackupText::Healthy.message())
+            .icon(Icon::CircleCheck)
+            .color(Color::Success),
+        (true, false) => Stat::new(label, BackupText::Unhealthy.message())
+            .icon(Icon::CircleX)
+            .color(Color::Danger),
+        (false, _) => Stat::new(label, BackupText::Unreachable.message())
+            .icon(Icon::CircleX)
+            .color(Color::Danger),
     };
-    let label = format!("{} on {}", status.backup_name, status.disk_name);
-    let (icon, color) = if problems.is_empty() {
-        (Icon::CircleCheck, Color::Success)
+    if problems.is_empty() {
+        card
     } else {
-        (Icon::CircleX, Color::Danger)
-    };
-    let description = if problems.is_empty() {
-        let newest = status
-            .backups
-            .newest()
-            .map(|newest| newest.date.format("%Y-%m-%d %H:%M UTC"));
-        let size = status.backups.size() as f64 / (1024.0 * 1024.0);
-        newest.map_or_else(String::new, |newest| format!("{size:.1} MB, the last of {newest}"))
-    } else {
-        problems.join(" ")
-    };
-    Stat::new(label, value).description(description).icon(icon).color(color)
+        card.description(problems.join(" "))
+    }
+}
+
+// laravel-backup's own checks in the reader's words, and the application's own checks in theirs.
+fn problem(status: &BackupDestinationStatus, check: &str, message: &str) -> String {
+    match check {
+        "IsReachable" => BackupText::CantRead.message_with(&[("error", &message)]),
+        "MaximumAgeInDays" if status.backups.is_empty() => BackupText::NoArchive.message(),
+        "MaximumAgeInDays" => BackupText::TooOld.message(),
+        "MaximumStorageInMegabytes" => BackupText::TooLarge.message(),
+        _ => message.to_owned(),
+    }
 }

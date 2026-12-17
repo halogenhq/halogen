@@ -3,8 +3,9 @@
 // the archives on all of them, and a button that makes a backup on the queue
 // and follows it to its end.
 //
-// The application's user says who sees the backups, who makes and deletes them
-// and who downloads one, through User, and the panel adds the plugin:
+// The application's user says who sees the backups, who makes them and deletes
+// an archive, and who downloads one, through User, and the panel adds the
+// plugin:
 //
 //	halogen.NewPanel("admin", policies.ViewPanel).
 //		Plugins(backup.New[models.User](func(cfg *spatie.Config) {
@@ -86,5 +87,5 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	case p.group != nil:
 		backups.NavigationGroup(*p.group)
 	}
-	panel.Resources(backups)
+	panel.Catalog(catalog).Resources(backups)
 }

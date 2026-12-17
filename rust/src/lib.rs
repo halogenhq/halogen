@@ -2,11 +2,11 @@
 //! each destination that says what is wrong with it, the archives on all of them, and a button that
 //! makes a backup on the queue and follows it to its end.
 //!
-//! The application's user says who sees the backups, who makes and deletes them and who downloads
-//! one, through [`BackupUser`]:
+//! The application's user says who sees the backups, who makes them and deletes an archive, and
+//! who downloads one, through [`BackupUser`]:
 //!
 //! ```ignore
-//! use halogen_backup::{BackupPlugin, BackupUser};
+//! use halogen_backup::{Backup, BackupUser};
 //!
 //! impl BackupUser for User {
 //!     fn can_view_backups(&self) -> bool {
@@ -22,18 +22,20 @@
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin::<BackupPlugin>()
+//! Panel::new(AdminPolicy::view_panel).plugin::<Backup>()
 //! ```
 //!
 //! The plugin brings the crate's service provider, with its commands and its settings, so the
 //! application doesn't list it. The panel and its workers share the default cache store, which keeps
 //! the run and its lock.
 
+mod archives;
 mod backups;
 mod destinations;
 mod placement;
 mod policy;
 mod runs;
+mod text;
 mod widgets;
 
 use halogen::cluster::ClusterInfo;
@@ -45,21 +47,23 @@ use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
 pub use spatie_backup;
 
-pub use self::backups::{BackUpNow, Backup, BackupResource, Backups, DownloadBackup};
+pub use self::archives::{Archive, Archives};
+pub use self::backups::{BackUpNow, BackupResource, DownloadArchive};
 pub use self::placement::Placement;
 pub use self::policy::{BackupPolicy, BackupUser};
 pub use self::runs::{MakeBackup, Run, RunState};
+pub(crate) use self::text::BackupText;
 pub use self::widgets::{DestinationCards, LastRun};
 
 /// The application's backups on a page of the panel.
 #[derive(Clone, Default)]
-pub struct BackupPlugin {
+pub struct Backup {
     cluster: Option<ClusterInfo>,
     navigation_group: Option<Label>,
     queue: Option<String>,
 }
 
-impl BackupPlugin {
+impl Backup {
     /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
         self.cluster = Some(ClusterInfo::of::<C>());
@@ -86,7 +90,7 @@ impl BackupPlugin {
     }
 }
 
-impl<U: BackupUser, P: PanelId> Plugin<U, P> for BackupPlugin {
+impl<U: BackupUser, P: PanelId> Plugin<U, P> for Backup {
     const ID: &'static str = "backup";
     const SCHEMA: u32 = 1;
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
@@ -100,7 +104,9 @@ impl<U: BackupUser, P: PanelId> Plugin<U, P> for BackupPlugin {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel.configured_resource(BackupResource::<U>::with_configuration(self.placement()))
+        panel
+            .catalog::<BackupText>()
+            .configured_resource(BackupResource::<U>::with_configuration(self.placement()))
     }
 }
 
@@ -112,7 +118,7 @@ struct BackupServiceProvider {
 
 impl ServiceProvider for BackupServiceProvider {
     fn register(&self, app: &mut Registrar) {
-        app.instance(Backups);
+        app.instance(Archives);
         app.instance(Queue(self.queue.clone()));
         let events = app.events();
         events.listen(runs::on_success);
@@ -123,7 +129,8 @@ impl ServiceProvider for BackupServiceProvider {
     }
 }
 
-// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once.
+// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once, until
+// spatie/laravel-package-tools-rust#18.
 struct Spatie<P>(P);
 
 impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
@@ -144,10 +151,11 @@ impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
     }
 }
 
-/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's own tests.
+/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's tests: the first
+/// manages the backups, the second sees them, and the others don't.
 impl BackupUser for FixtureUser {
     fn can_view_backups(&self) -> bool {
-        true
+        self.id <= 2
     }
 
     fn can_manage_backups(&self) -> bool {

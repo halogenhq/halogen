@@ -99,12 +99,10 @@ impl MakeBackup {
     }
 }
 
-/// What the last runs did on one destination, scheduled ones too.
+/// What the last runs did on one destination, scheduled ones too: the last failure, until a run succeeds.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Outcome {
-    pub succeeded_at: Option<Timestamp>,
-    /// The last failure, until a run succeeds.
-    pub failure: Option<(Timestamp, String)>,
+pub(crate) struct Outcome {
+    pub(crate) failure: Option<(Timestamp, String)>,
 }
 
 impl Outcome {
@@ -121,16 +119,7 @@ fn key(destination: &str) -> String {
 pub(crate) const WHOLE_RUN: &str = "*";
 
 async fn succeeded(event: &BackupWasSuccessful) -> laravel::Result<()> {
-    let outcome = Outcome {
-        succeeded_at: Some(laravel::now().timestamp()),
-        failure: None,
-    };
-    cache::put(
-        &key(&destination_id(&event.backup_name, &event.disk_name)),
-        outcome,
-        30.days(),
-    )
-    .await?;
+    cache::forget(&key(&destination_id(&event.backup_name, &event.disk_name))).await?;
     cache::forget(&key(WHOLE_RUN)).await?;
     forget().await
 }
@@ -142,7 +131,6 @@ async fn failed(event: &BackupHasFailed) -> laravel::Result<()> {
     };
     let outcome = Outcome {
         failure: Some((laravel::now().timestamp(), event.error.clone())),
-        ..Outcome::of(&destination).await?
     };
     cache::put(&key(&destination), outcome, 30.days()).await?;
     Ok(())
