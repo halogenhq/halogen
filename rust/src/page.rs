@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, HashMap};
 use halogen::action::{Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction};
 use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, KeyValue};
-use halogen::i18n::Label;
+use halogen::i18n::{Catalog, Label};
 use halogen::table::{SortDirection, Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, ResourceConfiguration};
+use halogen::{Action, ActionDefinition, ActionResult, Cluster, Icon, Input, Placement, ResourceConfiguration};
 use laravel::auth::Access;
 use laravel::db::{self, Builder, Json, col};
 use laravel::model::Model;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use spatie_tags::{Config, Tag, TagModel};
 
-use crate::{TagsUser, types};
+use crate::{TagsText, TagsUser, types};
 
 /// The page of one type's tags, which [`TagsPlugin::page`](crate::TagsPlugin::page) adds to the panel: the tags with
 /// how many records carry them, in the order that Spatie keeps, where the users whom [`TagsUser::can_manage_tags`]
@@ -30,24 +30,29 @@ pub struct TagsPage {
     tag_type: Option<String>,
     pub(crate) shared: bool,
     slug: String,
-    model_label: Option<Label>,
-    plural_model_label: Option<Label>,
-    cluster: Option<ClusterInfo>,
-    navigation_group: Option<Label>,
+    model_label: Label,
+    plural_model_label: Label,
+    placement: Placement,
     navigation_sort: Option<i32>,
 }
 
 impl Default for TagsPage {
     fn default() -> Self {
-        Self::of(None)
+        Self::untyped()
     }
 }
 
 impl TagsPage {
-    /// The page of the tags of `tag_type`, such as `topic`, at `{panel}/topic-tags` unless [`slug`](Self::slug) says
-    /// otherwise.
+    /// The page of the tags of `tag_type`, such as `topic`, at `{panel}/topic-tags` and named "topic tags" unless its
+    /// setters say otherwise.
     pub fn of_type(tag_type: impl Into<String>) -> Self {
-        Self::of(Some(tag_type.into()))
+        let tag_type = tag_type.into();
+        Self {
+            slug: format!("{}-tags", tag_type.kebab()),
+            model_label: Label::with(TagsText::TypeTag, &[("type", &tag_type)]),
+            plural_model_label: Label::with(TagsText::TypeTags, &[("type", &tag_type)]),
+            ..Self::of(Some(tag_type))
+        }
     }
 
     /// The page of the tags without a type, at `{panel}/tags`.
@@ -56,18 +61,13 @@ impl TagsPage {
     }
 
     fn of(tag_type: Option<String>) -> Self {
-        let slug = match &tag_type {
-            Some(tag_type) => format!("{}-tags", tag_type.kebab()),
-            None => "tags".to_owned(),
-        };
         Self {
             tag_type,
             shared: false,
-            slug,
-            model_label: None,
-            plural_model_label: None,
-            cluster: None,
-            navigation_group: None,
+            slug: "tags".to_owned(),
+            model_label: TagsText::Tag.into(),
+            plural_model_label: TagsText::Tags.into(),
+            placement: Placement::default(),
             navigation_sort: None,
         }
     }
@@ -80,25 +80,25 @@ impl TagsPage {
 
     /// The name of one of the type's tags, such as `topic`.
     pub fn model_label(mut self, label: impl Into<Label>) -> Self {
-        self.model_label = Some(label.into());
+        self.model_label = label.into();
         self
     }
 
     /// The name of the type's tags, such as `Topics`, which the page's title and its navigation item follow.
     pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
-        self.plural_model_label = Some(label.into());
+        self.plural_model_label = label.into();
         self
     }
 
     /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        self.cluster = Some(ClusterInfo::of::<C>());
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
-    /// Files the page's navigation item under the application's sidebar `group`.
+    /// Files the page's navigation item under the application's sidebar `group` outside a cluster.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-        self.navigation_group = Some(group.into());
+        self.placement = self.placement.navigation_group(group);
         self
     }
 
@@ -123,26 +123,26 @@ impl ResourceConfiguration for TagsPage {
     }
 
     fn model_label(&self) -> Option<Label> {
-        self.model_label.clone()
+        Some(self.model_label.clone())
     }
 
     fn plural_model_label(&self) -> Option<Label> {
-        self.plural_model_label.clone()
+        Some(self.plural_model_label.clone())
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        self.cluster
+        ResourceConfiguration::cluster(&self.placement)
     }
 
     fn navigation_group(&self) -> Option<Label> {
-        self.navigation_group.clone().filter(|_| self.cluster.is_none())
+        ResourceConfiguration::navigation_group(&self.placement)
     }
 
     fn navigation_sort(&self) -> Option<i32> {
         self.navigation_sort
     }
 
-    /// A tag is created by a field, by a user whom the field lets.
+    // A field creates the tags, for a user whom it lets.
     fn has_create_page(&self) -> bool {
         false
     }
@@ -157,12 +157,12 @@ impl TagPolicy {
         manages(user)
     }
 
-    pub fn create<U: TagsUser>(_user: &U) -> bool {
-        false
+    pub fn create<U: TagsUser>(_user: &U) -> Access {
+        Access::deny(TagsText::CantWrite.message())
     }
 
-    pub fn update<U: TagsUser>(_user: &U, _tag: &Tag) -> bool {
-        false
+    pub fn update<U: TagsUser>(_user: &U, _tag: &Tag) -> Access {
+        Access::deny(TagsText::CantWrite.message())
     }
 
     pub fn delete<U: TagsUser>(user: &U, _tag: &Tag) -> Access {
@@ -173,7 +173,6 @@ impl TagPolicy {
         manages(user)
     }
 
-    /// Whether `user` renames a tag.
     pub fn rename<U: TagsUser>(user: &U, _tag: &Tag) -> Access {
         manages(user)
     }
@@ -183,7 +182,7 @@ fn manages<U: TagsUser>(user: &U) -> Access {
     if user.can_manage_tags() {
         Access::allow()
     } else {
-        Access::deny("The tags are managed by those who keep them.")
+        Access::deny(TagsText::CantManage.message())
     }
 }
 
@@ -192,8 +191,6 @@ fn manages<U: TagsUser>(user: &U) -> Access {
     model = Tag,
     policy = TagPolicy,
     without_tenant_scope,
-    model_label = "tag",
-    plural_model_label = "tags",
     navigation_icon = Icon::Tags,
     configuration = TagsPage
 )]
@@ -217,8 +214,9 @@ impl<U: TagsUser> halogen::ResourceHooks for TagResource<U> {
     fn table(table: Table<Tag>) -> Table<Tag> {
         table
             .columns((
-                TextColumn::computed("name", |tag: &Tag| name_of(tag, &halogen::i18n::locale())),
-                TextColumn::loaded("records", |tag: &Tag| tag.id, carried).label("Records"),
+                TextColumn::computed("name", |tag: &Tag| name_of(tag, &halogen::i18n::locale()))
+                    .label(TagsText::NameColumn),
+                TextColumn::loaded("records", |tag: &Tag| tag.id, carried).label(TagsText::RecordsColumn),
             ))
             .search_with(|query: Builder<Tag>, _user: &U, search: &str| {
                 let name = format!("{}->{}", <Tag as TagModel>::NAME.name(), halogen::i18n::locale());
@@ -278,13 +276,13 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
 
     fn definition(definition: ActionDefinition<Tag, RenameTagInput>) -> ActionDefinition<Tag, RenameTagInput> {
         definition
-            .label("Rename")
+            .label(TagsText::Rename)
             .icon(Icon::Languages)
             .schema((KeyValue::new(RenameTagInput::names)
-                .label("Names")
-                .key_label("Language")
-                .value_label("Name")
-                .key_placeholder("vi")
+                .label(TagsText::Names)
+                .key_label(TagsText::Language)
+                .value_label(TagsText::Name)
+                .key_placeholder(TagsText::LanguagePlaceholder)
                 .without_deleting()
                 .without_editing_keys(),))
             .fill_with(|tag: &Tag, _: &U| {
@@ -299,9 +297,9 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
                 names.entry(halogen::i18n::locale()).or_default();
                 RenameTagInput { names: Json(names) }
             })
-            .modal_heading("Rename the tag")
-            .modal_description("Name it in each language that its readers use. A blank name keeps the one it has.")
-            .modal_submit_action_label("Rename")
+            .modal_heading(TagsText::RenameHeading)
+            .modal_description(TagsText::RenameDescription)
+            .modal_submit_action_label(TagsText::Rename)
     }
 
     async fn authorize(user: &U, tag: &Tag) -> laravel::Result<Access> {
@@ -320,10 +318,7 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
         let key = <Tag as Model>::META.key;
         for (locale, name) in &renamed {
             if !is_locale(locale) {
-                errors.add(
-                    "names",
-                    format!("`{locale}` isn't a language tag, such as `en` or `pt-BR`."),
-                );
+                errors.add("names", TagsText::NotALanguage.message_with(&[("language", locale)]));
                 continue;
             }
             let taken = spatie_tags::Tags::new(locale.as_str())?
@@ -334,7 +329,7 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
             if taken {
                 errors.add(
                     "names",
-                    format!("Another tag of this type is named {name} in `{locale}`."),
+                    TagsText::NameTaken.message_with(&[("name", name), ("language", locale)]),
                 );
             }
         }
@@ -344,7 +339,7 @@ impl<U: TagsUser> Action<TagResource<U>> for RenameTag {
         for (locale, name) in renamed {
             spatie_tags::Tags::new(locale)?.rename(tag, &name).await?;
         }
-        Ok(ActionResult::success("Tag renamed."))
+        Ok(ActionResult::success(TagsText::Renamed.message()))
     }
 }
 
