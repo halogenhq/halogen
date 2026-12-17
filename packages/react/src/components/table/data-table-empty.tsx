@@ -70,7 +70,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
             )}
             {narrowed ? (
                 <Button variant="outline" className={cn('mt-2 h-control', controlSurface)} onClick={onReset}>
-                    {t('table.filters.reset')}
+                    {t('table.no_results.clear')}
                 </Button>
             ) : (
                 (createUrl || actions.length > 0) && (

@@ -834,6 +834,7 @@
     "table.empty_state.heading": "No :label",
     "table.no_results.heading": "No :label match",
     "table.no_results.description": "Try another search or other filters.",
+    "table.no_results.clear": "Clear search and filters",
     "table.loading": "Loading :label…",
     "table.sort.label": "Sort by",
     "table.sort.default": "Default order",

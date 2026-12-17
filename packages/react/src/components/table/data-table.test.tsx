@@ -265,8 +265,9 @@ describe('the table’s chrome', () => {
         expect(heads(renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
         cleanup();
 
+        // A page without rows draws no header at all, its actions' column with the rest.
         const empty = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
-        expect(heads(renderTable(undefined, {}, { records: empty }))).not.toContain(t('table.actions.label'));
+        expect(within(renderTable(undefined, {}, { records: empty })).queryAllByRole('columnheader')).toHaveLength(0);
         cleanup();
 
         expect(heads(renderTable())).toContain(t('table.actions.label'));
@@ -1458,6 +1459,28 @@ describe('the footer', () => {
         const rows = within(await screen.findByRole('table')).getAllByRole('row');
         expect(rows).toHaveLength(2);
         expect(within(rows[1]!).getByText('Hà Nội meetup')).not.toBeNull();
+    });
+});
+
+describe('the empty state', () => {
+    it('stands without the columns’ header, and a search that found nothing offers to clear it', async () => {
+        const onGet = vi.spyOn(router, 'get').mockImplementation(() => {});
+        await act(async () => {
+            renderTable(
+                undefined,
+                {},
+                {
+                    records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
+                    query: { ...query, search: 'nothing' },
+                },
+            );
+            await vi.dynamicImportSettled();
+        });
+        const table = screen.getByRole('table');
+        expect(within(table).queryAllByRole('columnheader')).toHaveLength(0);
+        expect(screen.getByText('No posts match')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+        expect(onGet).toHaveBeenCalled();
     });
 });
 
