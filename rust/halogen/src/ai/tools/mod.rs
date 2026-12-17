@@ -246,6 +246,11 @@ pub(crate) trait Approval: Send + Sync {
     fn asks_every_write(&self) -> bool {
         false
     }
+
+    // Whether the caller shows the user an action's toast, with its Undo, as the assistant's step does.
+    fn offers_undo(&self) -> bool {
+        false
+    }
 }
 
 /// What a tool gives its caller.
@@ -259,6 +264,12 @@ pub(crate) enum Reply {
     },
     /// A call that waits for the user's yes. It is checked, and nothing ran.
     Proposal(Proposal),
+    /// An action's run, with the toast that offers its Undo, for a caller that [offers
+    /// one](Approval::offers_undo).
+    Ran {
+        answer: Answer,
+        toast: crate::schema::Notification,
+    },
 }
 
 impl From<Answer> for Reply {
@@ -436,6 +447,31 @@ impl<U: PanelUser> Toolbox<'_, U> {
         Ok(index)
     }
 
+    /// Checks values that the assistant suggests for `form`, the form that the user shared, as the form's
+    /// own input: nothing is saved.
+    pub(crate) async fn suggest(
+        &self,
+        form: &crate::schema::SharedForm,
+        suggested: Vec<(String, Value)>,
+    ) -> Result<crate::schema::EditSuggestions, Refusal> {
+        let key = form.key.as_ref().map(key_text);
+        let parent = form
+            .parent
+            .clone()
+            .map(serde_json::from_value::<Key>)
+            .transpose()
+            .map_err(|_| ToolError::new("invalid", "The shared form's parent isn't a record key."))?;
+        let operation = match key {
+            Some(_) => Operation::Update,
+            None => Operation::Create,
+        };
+        let resource = self.resource(&form.resource, parent, operation).await?;
+        Ok(self
+            .records(&*resource)
+            .check_suggestions(key.as_deref(), form.values.clone(), suggested)
+            .await?)
+    }
+
     /// The title of the record `key` of the resource `slug`, with its page that the user may open.
     pub(crate) async fn record_named(&self, slug: &str, key: &str) -> laravel::Result<(String, Option<String>)> {
         let Some(resource) = self.reachable().find(|resource| resource.identity().slug() == slug) else {
@@ -511,6 +547,14 @@ impl<U: PanelUser> Toolbox<'_, U> {
     fn has_every_action(&self) -> bool {
         let every = ResourceScope::every(Scope::Actions);
         self.grant.scopes().any(|scope| *scope == every)
+    }
+}
+
+// A key in JSON as its route key.
+fn key_text(key: &Value) -> String {
+    match key {
+        Value::String(key) => key.clone(),
+        key => key.to_string(),
     }
 }
 

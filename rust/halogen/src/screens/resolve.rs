@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -15,7 +16,9 @@ use crate::schema::{
     ScreenPartData, ScreenRecord, ScreenStat, ScreenStats, ScreenTable, ScreenWidget,
 };
 use crate::table::FilterValue;
-use crate::widgets::{ChartWidget, Function, TableDefaults, table_page};
+use crate::widgets::{
+    ChartWidget, Function, GroupRow, OTHER, PartitionValue, TableDefaults, other, ranked, table_page,
+};
 
 /// The most parts that a screen holds.
 pub const MAX_PARTS: usize = 12;
@@ -287,6 +290,22 @@ async fn chart<U: PanelUser>(
                 .collect();
             (drawing.trend(label, &buckets), figures)
         }
+        Aggregated::Related { related, groups } => {
+            let Some(groups) =
+                named_by_related(toolbox, related, groups, function(chart.aggregate), path, faults).await?
+            else {
+                return Ok(None);
+            };
+            let figures = groups
+                .iter()
+                .map(|group| Figure {
+                    label: group.label.clone(),
+                    value: Value::from(group.aggregate),
+                    format: format.clone(),
+                })
+                .collect();
+            (drawing.partition(label, &groups), figures)
+        }
         Aggregated::Groups(groups) => {
             let figures = groups
                 .iter()
@@ -531,6 +550,55 @@ fn key_text(key: &Value) -> String {
         Value::String(key) => key.clone(),
         key => key.to_string(),
     }
+}
+
+// The groups of a chart by a relation, named by the related records that the viewer may see, through their resource's
+// gates as `get-record` passes them, which one query reads for the 49 of the most value. "Other" holds the rest, the
+// rows that relate none and those of the records that the viewer may not see.
+async fn named_by_related<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    related: TypeId,
+    groups: Vec<GroupRow<Value>>,
+    function: Function,
+    path: &str,
+    faults: &mut Faults,
+) -> laravel::Result<Option<Vec<PartitionValue>>> {
+    let Some(resource) = toolbox.panel.unnested_resource_of(related) else {
+        faults.add(format!("{path}.by"), "These records relate none that you may read.");
+        return Ok(None);
+    };
+    let slug = resource.identity().slug();
+    let resource = match toolbox.reached(slug, None, Operation::Read).await {
+        Ok(resource) => resource,
+        Err(refusal) => {
+            faults.add(format!("{path}.by"), refused(refusal)?);
+            return Ok(None);
+        }
+    };
+    let (ranked, mut rest) = ranked(groups);
+    let keys: Vec<Value> = ranked.iter().map(|row| row.key.clone()).collect();
+    let titles = toolbox
+        .records(&*resource)
+        .viewable_titles(&keys)
+        .await
+        .map_err(laravel::Error::from)?;
+    let mut shown = Vec::with_capacity(ranked.len() + 1);
+    for (row, title) in ranked.into_iter().zip(titles) {
+        match title {
+            Some(label) => shown.push(PartitionValue {
+                label,
+                aggregate: row.value,
+            }),
+            None => rest.push(row),
+        }
+    }
+    if let Some(aggregate) = other(function, &rest) {
+        shown.push(PartitionValue {
+            label: toolbox.panel.trans(OTHER, &[]),
+            aggregate,
+        });
+    }
+    Ok(Some(shown))
 }
 
 // What a part reads of a resource: its slug, its parent's key for a nested one, and its list's query.

@@ -6,7 +6,11 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('screens', () => {
     it("are kept from a call's screen, changed, deleted, and read part by part", async () => {
-        const request = vi.fn(async (_: HttpRequestConfig) => ({ status: 200, headers: {}, data: '{}' }));
+        const request = vi.fn<(config: HttpRequestConfig) => Promise<unknown>>(async () => ({
+            status: 200,
+            headers: {},
+            data: '{}',
+        }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const url = '/admin/screens';
         const source = { conversationId: 'c1', toolCallId: 't1' };

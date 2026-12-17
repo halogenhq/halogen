@@ -1,0 +1,29 @@
+package admin
+
+import (
+	"encoding/json/jsontext"
+	"testing"
+)
+
+func TestACallTakesTheKeysAndTheVersionsOfAnEarlierList(t *testing.T) {
+	outputs := []jsontext.Value{jsontext.Value(`{"records":[{"key":"4","version":7},{"key":"12","version":3}]}`)}
+	input := jsontext.Value(`{"action":"publish-selected","keys":"{0/records/*/key}","versions":{"$each":"{0/records}","key":"key","value":"version"}}`)
+	resolved, err := resolve(input, outputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"action":"publish-selected","keys":["4","12"],"versions":{"12":3,"4":7}}`
+	if got := string(resolved); got != want {
+		t.Errorf("the input resolves as %s, not %s", got, want)
+	}
+	if _, err := resolve(jsontext.Value(`{"keys":"{1/records/*/key}"}`), outputs); err == nil {
+		t.Error("a name that no earlier output holds resolves")
+	}
+}
+
+func TestTheWordsTakeAValueFromACallsOutput(t *testing.T) {
+	outputs := []jsontext.Value{jsontext.Value(`{"count":2,"records":[{"title":"Rust in production"}]}`)}
+	if got := fill("Published the {0/count} posts, first {0/records/0/title}.", outputs); got != "Published the 2 posts, first Rust in production." {
+		t.Errorf("the words are %q", got)
+	}
+}

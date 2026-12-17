@@ -48,10 +48,9 @@ impl AdminPolicy {
         user.role.can_edit()
     }
 
-    /// The assistant, which the staff ask about the newsroom's records. Freelance contributors work on
-    /// their own posts in the portal, and keep to the panel's pages here.
-    pub fn use_assistant(user: &User) -> bool {
-        user.role != Role::Contributor
+    /// Shares a saved screen with the newsroom, which the editors and the admins do.
+    pub fn share_screens(user: &User) -> bool {
+        matches!(user.role, Role::Editor | Role::Admin)
     }
 
     /// Sends new staff a link to set their password.
