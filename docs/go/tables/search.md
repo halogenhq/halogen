@@ -153,7 +153,7 @@ search: models.Product isn't searchable: list models.Product{} in laravel.Option
 
 ## Search through a function of yours [#search-through-a-closure-of-yours]
 
-`SearchFunc` replaces the searchable columns with a function that takes the list's `*model.Builder`, the panel's user and the whole search. This one keeps the orders whose number equals the input or whose notes match it as a `LIKE` pattern.
+`SearchFunc` replaces the searchable columns with a function that takes the request's context, the list's `*model.Builder`, the panel's user and the whole search. This one keeps the orders whose number equals the input or whose notes match it as a `LIKE` pattern.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/number_or_notes.go#tables/search/13]{meta='title="admin/orders.go"'}
 
