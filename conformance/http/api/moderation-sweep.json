@@ -3,7 +3,12 @@
     "description": "A moderator's hourly script approves two pending comments in one call on her personal access token, and hears what it did with each. The queue keeps its pending comments under a tab, so a selection that filters by status names what it doesn't take by its JSON Pointer, as does a tab that the list lacks. Her token that reads alone runs nothing, whatever she may do in the panel, and the comments that it names stay as they are.",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/comments", "persona": "moderator" },
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "pending" },
+                "persona": "moderator"
+            },
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
         },
         {

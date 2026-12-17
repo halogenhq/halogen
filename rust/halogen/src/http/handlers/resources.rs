@@ -67,15 +67,15 @@ pub(super) async fn list<U: PanelUser>(
         render_hook::enter(HookPage::resource(resource.identity().slug()));
         return Ok(inertia::render(page, Props::new()).into_response());
     }
-    let (table, schema_prop) = if partial::takes(request, page, "resource") {
-        let answer = list_answer(panel, &user, &*resource).await?;
-        (answer.table(&*resource), schema_prop(&resource, answer)?)
-    } else {
-        (table_schema(&*resource, Some(&user)).await?, inertia::null())
-    };
+    let table = table_schema(&*resource, Some(&user)).await?;
     if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &table, request).await? {
         return Ok(default_view.into_response());
     }
+    let schema_prop = if partial::takes(request, page, "resource") {
+        schema_prop(&resource, list_answer(panel, &user, &*resource).await?)?
+    } else {
+        inertia::null()
+    };
     let query_string = request.uri().query().unwrap_or_default();
     let query = applied(TableQuery::parse(query_string), &table).apply_defaults(&table, query_string);
     let row =

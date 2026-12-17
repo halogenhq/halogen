@@ -17,6 +17,7 @@ mod reactivity;
 mod selects;
 mod slides;
 mod speakers;
+mod undo;
 mod venue_import;
 mod venues;
 

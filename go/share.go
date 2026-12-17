@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -113,9 +114,13 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 			}
 			return p.shell.badges(ctx, logged, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
-		if props["navigationBadges"], err = p.liveBadges(r, badges); err != nil {
-			return nil, err
-		}
+		props["navigationBadges"] = inertia.Lazy(func(ctx context.Context) (*inertia.Prop, error) {
+			page, err := p.pageOf(ctx, r, logged)
+			if err != nil {
+				return nil, err
+			}
+			return p.liveBadges(page, badges)
+		})
 	}
 
 	return props, nil
@@ -131,7 +136,7 @@ func (p *panel) openPage(ctx context.Context, r *web.Request, user auth.Authenti
 	if p.tenancy == nil || p.isOutsideTenant(r) {
 		return ctx, true, nil
 	}
-	current, err := p.tenancy.identify(r, user)
+	current, err := openTenants(ctx, openTenant{p, r, user})
 	switch {
 	case err == nil:
 		return p.withTenant(ctx, current), true, nil
@@ -140,6 +145,28 @@ func (p *panel) openPage(ctx context.Context, r *web.Request, user auth.Authenti
 	}
 
 	return ctx, false, err
+}
+
+type openTenant struct {
+	panel *panel
+	page  *web.Request
+	user  auth.Authenticatable
+}
+
+// Several props of an error page ask for its tenant.
+var openTenants = laravel.OnceFor(func(_ context.Context, at openTenant) (tenant.Current, error) {
+	return at.panel.tenancy.identify(at.page, at.user)
+})
+
+// The panel asks its policies under the tenant that the page's route identified, as the page itself does. An error page
+// under a tenant that the user may not access keeps the one that its URL names.
+func (p *panel) pageOf(ctx context.Context, r *web.Request, user auth.Authenticatable) (*web.Request, error) {
+	page, open, err := p.openPage(ctx, r, user)
+	if err != nil || !open {
+		return r, err
+	}
+
+	return r.WithContext(page), nil
 }
 
 type panelShell struct {
@@ -417,18 +444,19 @@ func (p *panel) openBase(r *web.Request, member bool) string {
 }
 
 func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.Authenticatable, base string) {
+	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	if !optional.Value(p.shell.brand.WithoutNavigation) {
-		panel["navigation"] = keptProp("navigation", func() ([]schema.NavigationGroup, error) {
+		panel["navigation"] = keptProp("navigation", page, func(r *web.Request) ([]schema.NavigationGroup, error) {
 			return p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
 	}
-	panel["creatableResources"] = keptProp("creatableResources", func() ([]schema.CreatableResource, error) {
+	panel["creatableResources"] = keptProp("creatableResources", page, func(r *web.Request) ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
 	})
 	if user == nil || p.look.withoutUserMenu {
 		return
 	}
-	panel["userMenu"] = keptProp("userMenu", func() (schema.UserMenu, error) {
+	panel["userMenu"] = keptProp("userMenu", page, func(r *web.Request) (schema.UserMenu, error) {
 		profile, ok, err := p.profileItem(r, base)
 		if err != nil || !ok {
 			return p.shell.userMenu(r, nil)
@@ -442,9 +470,13 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 // the application keeps it, and every process of a deploy gives what they
 // answer one key. A partial reload that doesn't ask for the prop computes
 // nothing.
-func keptProp[T any](name string, compute func() (T, error)) *inertia.Prop {
-	return inertia.Lazy(func(context.Context) (*inertia.Prop, error) {
-		value, err := compute()
+func keptProp[T any](name string, page func(ctx context.Context) (*web.Request, error), compute func(r *web.Request) (T, error)) *inertia.Prop {
+	return inertia.Lazy(func(ctx context.Context) (*inertia.Prop, error) {
+		r, err := page(ctx)
+		if err != nil {
+			return nil, err
+		}
+		value, err := compute(r)
 		if err != nil {
 			return nil, err
 		}

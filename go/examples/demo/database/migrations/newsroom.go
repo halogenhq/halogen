@@ -95,6 +95,7 @@ func createPostsTable(ctx context.Context) error {
 		table.Index("publication_id", "created_at")
 		table.Index("publication_id", "title")
 		table.Index("publication_id", "published_at")
+		table.Index("publication_id", "submitted_at")
 		table.Index("publication_id", "updated_at")
 		// A writer's posts and drafts.
 		table.Index("user_id", "published")

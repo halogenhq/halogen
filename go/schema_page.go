@@ -144,7 +144,7 @@ func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
 			return auth.Allow(false)
 		}
 
-		return granted(ctx, user, engine.ability(), engine.ownAccess)
+		return decidedOnce(ctx, engine, user, "authorize", func() error { return granted(ctx, user, engine.ability(), engine.ownAccess) })
 	}
 	engine.ownAccess = func(ctx context.Context, user auth.Authenticatable) error { return access()(ctx, users.As[U](user)) }
 }

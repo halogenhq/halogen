@@ -2,42 +2,56 @@ package halogentest
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/queuetest"
 
-	"halogenhq.dev/halogen/activitylog"
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/names"
 )
 
-// ActivityReader reads the activity of one record before projection.
-type ActivityReader interface {
-	Entries(context.Context, string, string, any) ([]activitylog.Entry, error)
-}
+const activityChunk = 100
 
-// AssertActivityLogged checks for a matching entry and returns it.
-func AssertActivityLogged(t testing.TB, ctx context.Context, log ActivityReader, panel, slug string, key any, match func(activitylog.Entry) bool) activitylog.Entry {
+// AssertActivityLogged checks that log holds an entry that match accepts of
+// the record whose key is key, in the resource slug of the panel at panel,
+// and returns the newest. It reads the changes as the write's event carried
+// them, before a reader's access narrows them.
+func AssertActivityLogged[U auth.Authenticatable](t testing.TB, ctx context.Context, log halogen.ActivityLogStore[U], panel, slug string, key any, match func(halogen.StoredActivity[U]) bool) halogen.StoredActivity[U] {
 	t.Helper()
-	entries, err := log.Entries(ctx, panel, slug, key)
-	if err != nil {
-		t.Fatal(err)
+	entries := recordActivity(t, ctx, log, panel, slug, key)
+	i := slices.IndexFunc(entries, match)
+	if i < 0 {
+		t.Fatalf("no matching activity for %s/%s/%v in %d entries", panel, slug, key, len(entries))
 	}
-	if i := slices.IndexFunc(entries, match); i >= 0 {
-		return entries[i]
-	}
-	t.Fatalf("no matching activity for %s/%s/%v in %d entries", panel, slug, key, len(entries))
-	return activitylog.Entry{}
+
+	return entries[i]
 }
 
 // AssertActivityNotLogged checks that a record's timeline is empty.
-func AssertActivityNotLogged(t testing.TB, ctx context.Context, log ActivityReader, panel, slug string, key any) {
+func AssertActivityNotLogged[U auth.Authenticatable](t testing.TB, ctx context.Context, log halogen.ActivityLogStore[U], panel, slug string, key any) {
 	t.Helper()
-	entries, err := log.Entries(ctx, panel, slug, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) > 0 {
+	if entries := recordActivity(t, ctx, log, panel, slug, key); len(entries) > 0 {
 		t.Fatalf("unexpected %s activity for %s/%s/%v", entries[0].Event, panel, slug, key)
+	}
+}
+
+func recordActivity[U auth.Authenticatable](t testing.TB, ctx context.Context, log halogen.ActivityLogStore[U], panel, slug string, key any) []halogen.StoredActivity[U] {
+	t.Helper()
+	query := halogen.ActivityQuery{Panel: panel, Resources: []string{names.RegisteredSlug(slug)}, RecordKey: fmt.Sprint(key), Limit: activityChunk}
+	var entries []halogen.StoredActivity[U]
+	for {
+		chunk, err := log.List(ctx, query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, chunk...)
+		if len(chunk) < query.Limit {
+			return entries
+		}
+		query.Before = chunk[len(chunk)-1].ID
 	}
 }
 
