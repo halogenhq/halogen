@@ -43,4 +43,7 @@ type Assistant struct {
 	// the users whom its ability takes.
 	ShareScreens     func(ctx context.Context) error
 	ShareScreensUser reflect.Type
+	// Widgets are the host's widgets that a screen may show, each with the
+	// filters that it reads.
+	Widgets []WidgetItem
 }
