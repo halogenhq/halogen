@@ -123,6 +123,5 @@ mod tests {
         for value in ["", "2", "with"] {
             assert_eq!(filter.spec.constraint(&value.into()), None, "{value:?}");
         }
-        assert_eq!(filter.spec.blank_constraint(), None);
     }
 }

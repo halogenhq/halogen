@@ -223,6 +223,7 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 		{words, schema.FilterValue{Fields: map[string]schema.FilterValue{"min": {Value: "many"}}}, false},
 		{long, schema.FilterValue{Value: "false"}, true},
 		{long, schema.FilterValue{Value: "maybe"}, false},
+		{long, schema.FilterValue{}, false},
 	}
 	for _, test := range tests {
 		got, err := test.filter.Constrain(context.Background(), test.value)
@@ -404,6 +405,18 @@ func TestATableOpensItsDefaultTabUntilTheQueryNamesAnother(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "the table's DefaultTab names drafts, which isn't one of its tabs") {
 		t.Errorf("a default tab that the table hasn't boots with %v", err)
+	}
+}
+
+func TestATernaryFilterOfAColumnTakesNoQueryFunc(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Featured).
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] {
+				return query
+			}))
+	})
+	if err == nil || !strings.Contains(err.Error(), "a ternary filter of a column keeps its values: drop QueryFunc, or name a filter of a query with NewQueryTernaryFilter") {
+		t.Errorf("a ternary filter of a column with a QueryFunc boots with %v", err)
 	}
 }
 

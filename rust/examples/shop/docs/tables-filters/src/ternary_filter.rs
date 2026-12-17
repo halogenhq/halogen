@@ -70,10 +70,10 @@ pub mod ternaryfilterquery {
                     .true_label("Has ordered")
                     .false_label("Never ordered")
                     .query_with(|query: Builder<Customer>, _user: &User, value| {
-                        match value {
-                            Some(true) => query.has(Customer::orders),
-                            Some(false) => query.doesnt_have(Customer::orders),
-                            None => query,
+                        if value {
+                            query.has(Customer::orders)
+                        } else {
+                            query.doesnt_have(Customer::orders)
                         }
                     }),))
         }
