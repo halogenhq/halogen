@@ -1012,6 +1012,7 @@
     "widgets.chart.y": "Y",
     "widgets.chart.size": "Size",
     "widgets.chart.partial": ":label (so far)",
+    "widgets.chart.other": "Other",
     "widgets.chart.filter": "Filter :heading",
     "widgets.chart.collapse": "Hide :heading",
     "widgets.chart.expand": "Show :heading",

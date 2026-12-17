@@ -23,7 +23,7 @@ By default, the chart loads its data and drawing code when it comes into view. C
 
 **Binds to** labelled series, coordinates or model aggregates.
 
-**Compiles only on** numeric columns for numeric aggregates, date or time columns for trends and related text columns for partition labels. A selection type must implement `ChartFilter`.
+**Compiles only on** numeric columns for numeric aggregates, date or time columns for trends, columns with options or of `bool` for partitions by their values, and related text columns for partition labels. A selection type must implement `ChartFilter`.
 
 ## Options
 
@@ -32,7 +32,7 @@ By default, the chart loads its data and drawing code when it comes into view. C
 | [Chart kinds](#chart-kinds) | `new` or named constructor | `ChartType` or no argument | Select the drawing |
 | [Category data](#category-data) | `labels`, `dataset` | Labels, `Dataset` | Set categories and append series |
 | [Trends](#trends) | `trend` | Label, `&[TrendValue]` | Plot time buckets |
-| [Partitions](#partitions) | `partition` | Label, `&[PartitionValue]` | Plot related groups |
+| [Partitions](#partitions) | `partition` | Label, `&[PartitionValue]` | Plot groups by a column's values |
 | [Stacking and direction](#stacking-and-direction) | `stacked`, `horizontal` | No argument | Stack values or turn bars sideways |
 | [Value formatting](#value-formatting) | `y_axis`, `locale` | `NumberFormat`, language tag | Format values and dates |
 | [Drawing size and lines](#drawing-size-and-lines) | `curve`, `max_height`, `collapsible` | `Curve`, pixels, no argument | Change line shape, height or folding |
@@ -45,7 +45,7 @@ Pass a `ChartType` to `ChartWidget::new` or use a named constructor. `line`, `ba
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
-`pie`, `doughnut` and `polar_area` draw the first series with a slice per label. Polar areas use equal angles and vary the radius. `OrdersByStatus` builds a doughnut by counting orders placed in the last 30 days for each status.
+`pie`, `doughnut` and `polar_area` draw the first series with a slice per label. Polar areas use equal angles and vary the radius. `OrdersByStatus` builds a doughnut from a [partition](#partitions) of the orders placed in the last 30 days by status.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/orders_by_status.rs#widgets/charts/3]{meta='title="src/admin/widgets/orders_by_status.rs"'}
 
@@ -84,11 +84,15 @@ Keep the range identical across series. This loop runs one eight-week query for 
 
 ## Partitions
 
-`UnitsByProduct` groups scoped order items by product key, joins the products for their names and sums the quantities. `Partition::of` takes the builder and the foreign key, `labels` names the related model's text column, and the aggregate ends the chain once the partition has its labels. Horizontal bars leave room for longer names.
+A partition groups the query's rows by one column in a single `GROUP BY`. `Partition::of` takes the scoped builder and the column, and the aggregate ends the chain. `count` takes no column, and `sum`, `avg`, `min` and `max` take a numeric one. Decimal averages divide each group's exact sum by its count.
+
+A column whose type has options, such as an enum that derives `HasOptions`, or a `bool`, names the groups by its values. `OrdersByStatus` has a slice for each `OrderStatus`, in the enum's order, with `0` for a status that no order holds. `true` and `false` read as the panel's messages `values.true` and `values.false`, **Yes** and **No** in English. Rows without a value count under **Other**, the panel's message `widgets.chart.other`, which shows when its value isn't `0`. A partition shows 49 values at most, and the rows of the values past them count under **Other** too.
+
+A foreign key is named by the related records once `labels` names the related model's text column. `UnitsByProduct` groups scoped order items by product key, joins the products for their names and sums the quantities. Horizontal bars leave room for longer names.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
 
-`count` takes no column, and the numeric aggregates take a value column. Groups sort by label and exclude rows without a related record. Decimal averages use each group's sum and count. A label of a model whose key the foreign key can't hold fails to compile.
+These groups sort by label and leave out the rows without a related record. A label of a model whose key the foreign key can't hold fails to compile, and so does an aggregate of a partition by a column that has neither options nor `true` and `false` before `labels` names its related column.
 
 ## Appearance
 

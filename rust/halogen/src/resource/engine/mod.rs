@@ -3,6 +3,7 @@
 //! and the functions here are compiled once for all of them.
 
 pub(crate) mod actions;
+pub(crate) mod aggregates;
 pub(crate) mod boot;
 pub(crate) mod children;
 pub(crate) mod columns;
