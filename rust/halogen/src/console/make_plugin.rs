@@ -21,15 +21,15 @@ const ELEMENT_CASES_PACKAGES: &str =
 
 /// Create a plugin of the panel, with its asset module, for the panel's renderer or with `--element`
 /// as custom elements: in the application, with the test that it conforms with the panel's renderer,
-/// or with `--crate`, as a crate of its own under `packages/` that publishes as it is, and with
-/// `--migration`, its table on every engine.
+/// or with `--crate`, as a repository of its own under `packages/`, whose crate publishes as it is, and
+/// with `--migration`, its table on every engine.
 #[command("make:halogen-plugin")]
 pub(super) async fn make_plugin(
     renderer: Inject<PanelRenderer>,
     /// The plugin, such as `Redirects`.
     name: String,
-    /// Make the plugin a crate under `packages/`, with its tests, CI and release workflows, for other
-    /// applications to install.
+    /// Make the plugin a repository under `packages/`, with its crate in `rust/`, its frontend in `ui/` and
+    /// its CI and release workflows, for other applications to install.
     #[arg(long = "crate")]
     as_crate: bool,
     /// With `--crate`, the vendor of a community plugin, which names the crate
@@ -74,7 +74,7 @@ pub(crate) struct CrateOptions<'a> {
 /// Writes the plugin under the project at `base`, for `renderer` or, with `element`, as custom
 /// elements: in `src/admin/plugins/<name>.rs`, with its asset module in the `dist` directory beside
 /// it and `tests/<name>_plugin.rs`, which checks that it conforms with `renderer`, or with `as_crate`,
-/// as the crate `packages/halogen-<name>`.
+/// as the repository `packages/halogen-<name>`.
 pub(crate) fn make(
     base: &Path,
     renderer: &PanelRenderer,
@@ -185,9 +185,9 @@ impl<'a> Plugin<'a> {
     /// or, as custom elements, the render hook's notice beside it and the schema of its props.
     fn write_module(&self, project: &Project, files: &ModuleFiles, notes: &mut Vec<Note>) -> Result<(), String> {
         let stub = if self.element {
-            "plugin.module.element.js.stub"
+            "plugin/module.element.js.stub"
         } else {
-            "plugin.module.js.stub"
+            "plugin/module.renderer.js.stub"
         };
         project.write(&files.module, &project.render(stub, &self.values()))?;
         notes.push(Note::Done(format!("Created {}.", files.module)));
@@ -220,7 +220,7 @@ struct ModuleFiles<'a> {
 }
 
 /// The template `name` without its last line break, for a place whose line goes on.
-fn part(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
+pub(super) fn part(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
     project.render(name, values).trim_end().to_owned()
 }
 
@@ -308,10 +308,10 @@ fn make_in_application(
     Ok(notes)
 }
 
-/// Writes the plugin as the crate `packages/<crate>`, which publishes as it is: its manifest, source,
-/// tests, README, changelog, licences, CI and release workflows, its asset module in `dist`, and for
-/// the panel's renderer, the build of that module from the renderer's template, or with `element`,
-/// its custom elements and their cases of the element contract.
+/// Writes the plugin as the repository `packages/<crate>`, in the layout that every edition's generator
+/// writes: the crate in `rust`, the frontend in `ui`, whose build `rust/dist` is a copy of, and beside them
+/// the README, the changelog, the licence and the workflows. The frontend is the build of the panel's
+/// renderer's asset module, or with `element`, the custom elements and their cases of the element contract.
 fn make_crate(
     project: &Project,
     renderer: &PanelRenderer,
@@ -339,45 +339,56 @@ fn make_crate(
     let lib = crate_name.replace('-', "_");
     let root = format!("packages/{crate_name}");
     let path = |file: &str| format!("{root}/{file}");
-    let entry = format!("resources/js/{kebab}.ts");
-    let (vite, entry_file) = (path("vite.config.ts"), path(&entry));
-    let files = ModuleFiles {
-        module: path(&format!("dist/{module}")),
-        notice: path(&format!("dist/{kebab}-notice.js")),
-        schema: path(&format!("resources/js/halogen/{kebab}-notice.schema.json")),
-        types: &format!("../resources/js/halogen/{kebab}-notice.schema"),
+    let types = format!("../resources/js/halogen/{kebab}-notice.schema");
+    let files = |directory: &str, dist: &str| ModuleFiles {
+        module: path(&format!("{directory}/{dist}/{module}")),
+        notice: path(&format!("{directory}/{dist}/{kebab}-notice.js")),
+        schema: path(&format!("{directory}/resources/js/halogen/{kebab}-notice.schema.json")),
+        types: &types,
     };
+    let (source, embedded) = (files("ui", "src"), files("rust", "dist"));
+    let entry = format!("src/{kebab}.ts");
+    let (vite, entry_file) = (path("ui/vite.config.ts"), path(&format!("ui/{entry}")));
+    let kept = ["ui", "rust"].map(|directory| path(&format!("{directory}/resources/js/halogen/.gitkeep")));
 
-    let mut templates = vec![
-        (path("Cargo.toml"), "plugin.crate.toml.stub"),
-        (path("src/lib.rs"), "plugin.crate.rs.stub"),
-        (path("tests/plugin.rs"), "plugin.crate.test.rs.stub"),
-        (path("README.md"), "plugin.crate.readme.md.stub"),
-        (path("CHANGELOG.md"), "plugin.crate.changelog.md.stub"),
-        (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
-        (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
-        (path(".gitignore"), "plugin.crate.gitignore.stub"),
-        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
-        (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
-        (path(".github/workflows/ci.yml"), "plugin.crate.ci.yml.stub"),
+    let mut templates = repository_files(&root);
+    templates.extend([
+        (path("rust/Cargo.toml"), "plugin.crate.toml.stub"),
+        (path("rust/src/lib.rs"), "plugin.crate.rs.stub"),
+        (path("rust/tests/plugin.rs"), "plugin.crate.test.rs.stub"),
+        (path("rust/README.md"), "plugin.crate.readme.md.stub"),
+        (path(".github/workflows/rust.yml"), "plugin.crate.ci.yml.stub"),
+        (path(".github/workflows/ui.yml"), "plugin/ui.yml.stub"),
         (
             path(".github/workflows/compatibility.yml"),
-            "plugin.crate.compatibility.yml.stub",
+            "plugin/compatibility.yml.stub",
         ),
-        (path(".github/workflows/release.yml"), "plugin.crate.release.yml.stub"),
-        (path("package.json"), "plugin.crate.package.json.stub"),
-    ];
+    ]);
     if element {
-        templates.push((path("tests/elements.test.ts"), "plugin.crate.elements.test.ts.stub"));
+        templates.push((path("ui/package.json"), "plugin/package.element.json.stub"));
+        templates.push((path("ui/tests/elements.test.ts"), "plugin/elements.test.ts.stub"));
+    } else {
+        templates.push((path("ui/package.json"), "plugin/package.renderer.json.stub"));
+        templates.push((entry_file.clone(), "plugin/entry.ts.stub"));
     }
     if options.migration {
-        templates.push((path("build.rs"), "plugin.crate.build.rs.stub"));
-        templates.push((migration_file(project, &root, snake), "plugin.crate.migration.rs.stub"));
+        templates.push((path("rust/build.rs"), "plugin.crate.build.rs.stub"));
+        templates.push((
+            migration_file(project, &path("rust"), snake),
+            "plugin.crate.migration.rs.stub",
+        ));
     }
     let assets = if element {
-        [&files.module, &files.notice, &files.schema]
+        vec![
+            &source.module,
+            &source.notice,
+            &source.schema,
+            &embedded.module,
+            &embedded.notice,
+            &embedded.schema,
+        ]
     } else {
-        [&files.module, &vite, &entry_file]
+        vec![&vite, &embedded.module]
     };
     for file in templates.iter().map(|(file, _)| file).chain(assets) {
         project.refuse_existing(file, force)?;
@@ -400,13 +411,17 @@ fn make_crate(
         .repository
         .map(|url| format!("\nrepository = \"{url}\""))
         .unwrap_or_default();
-    let frontend = Frontend::of(project, &plugin);
     let database = Database::of(project, &plugin, options.migration);
     // The check runs on every renderer by default, which custom elements take.
     let renderers = if element {
         String::new()
     } else {
         format!("\n      renderers: {}", renderer.id())
+    };
+    let bundle_files = if element {
+        format!(" dist/{kebab}-notice.js")
+    } else {
+        String::new()
     };
     let values = [
         &plugin.values()[..],
@@ -415,7 +430,8 @@ fn make_crate(
             ("dist", "dist"),
             ("register", &register),
             ("components", &components),
-            ("crate_name", &crate_name),
+            ("name", &crate_name),
+            ("kind", "plugin"),
             ("lib", &lib),
             ("table", snake),
             ("halogen", env!("CARGO_PKG_VERSION")),
@@ -423,12 +439,17 @@ fn make_crate(
             ("laravel", laravel::VERSION),
             ("rust_version", env!("CARGO_PKG_RUST_VERSION")),
             ("repository", &repository),
-            ("serde", frontend.serde),
-            ("scripts", &frontend.scripts),
-            ("frontend_steps", &frontend.steps),
-            ("bundle_check", frontend.bundle_check),
-            ("bundle_files", &frontend.bundle_files),
-            ("readme_frontend", &frontend.readme),
+            // A crate's custom element serializes its props, which nothing else of the crate does.
+            (
+                "serde",
+                if element {
+                    "\nserde = { version = \"1\", features = [\"derive\"] }"
+                } else {
+                    ""
+                },
+            ),
+            ("bundle", if element { "src" } else { "dist" }),
+            ("bundle_files", &bundle_files),
             ("renderers", &renderers),
             ("test_job", &database.test_job),
             ("include_note", database.include_note),
@@ -442,16 +463,54 @@ fn make_crate(
         ],
     ]
     .concat();
+    let readme = if element {
+        "plugin/readme.element.md.stub"
+    } else {
+        "plugin/readme.renderer.md.stub"
+    };
+    let parts = [
+        (
+            "readme_editions",
+            part(project, "plugin.crate.readme.edition.md.stub", &values),
+        ),
+        ("frontend", part(project, readme, &values)),
+        (
+            "dependabot_editions",
+            part(project, "plugin.crate.dependabot.yml.stub", &values),
+        ),
+        (
+            "compatibility_editions",
+            part(project, "plugin.crate.compatibility.yml.stub", &values),
+        ),
+        (
+            "release_checks",
+            part(project, "plugin.crate.release.check.yml.stub", &values),
+        ),
+        ("release_jobs", part(project, "plugin.crate.release.yml.stub", &values)),
+        ("copies", copies(project, "plugin/package.copy.json.stub", &values)),
+    ];
+    let values: Vec<_> = values
+        .into_iter()
+        .chain(parts.iter().map(|(key, part)| (*key, part.as_str())))
+        .collect();
 
     let mut notes = Vec::new();
     for (file, stub) in &templates {
         project.write(file, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
-    plugin.write_module(project, &files, &mut notes)?;
+    copy_rustfmt(project, &root, &mut notes)?;
+    if element {
+        plugin.write_module(project, &source, &mut notes)?;
+    } else {
+        for file in &kept {
+            project.write(file, "")?;
+        }
+    }
+    plugin.write_module(project, &embedded, &mut notes)?;
     let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
     let renderer_name = last_segment(renderer.path);
-    let manifest = path("Cargo.toml");
+    let manifest = path("rust/Cargo.toml");
     notes.push(Note::Snippet(
         "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
         format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
@@ -459,7 +518,11 @@ fn make_crate(
     if element {
         notes.push(Note::Snippet(
             "Install the packages of the element cases, then run them".into(),
-            format!("cd {root}\nnpm install --save-dev {ELEMENT_CASES_PACKAGES}\nnpm test"),
+            format!("cd {root}/ui\nnpm install --save-dev {ELEMENT_CASES_PACKAGES}\nnpm test"),
+        ));
+        notes.push(Note::Snippet(
+            "Copy the elements into the crate after each change".into(),
+            format!("cd {root}/ui\nnpm run build"),
         ));
     } else {
         let config = vite_config(
@@ -475,18 +538,13 @@ fn make_crate(
         );
         project.write(&vite, &config)?;
         notes.push(Note::Done(format!("Created {vite}.")));
-        project.write(
-            &entry_file,
-            &project.render("plugin.crate.entry.ts.stub", &plugin.values()),
-        )?;
-        notes.push(Note::Done(format!("Created {entry_file}.")));
         let packages = std::iter::once(renderer.package)
             .chain(imported_packages(&config))
             .collect::<Vec<_>>()
             .join(" ");
         notes.push(Note::Snippet(
-            "Install the renderer's package and the build's, then build the module".into(),
-            format!("cd {root}\nnpm install --save-dev {packages}\nnpm run build"),
+            "Install the renderer's package and the build's, then build the module and copy it into the crate".into(),
+            format!("cd {root}/ui\nnpm install --save-dev {packages}\nnpm run build"),
         ));
         notes.push(Note::Warn(format!(
             "Build the plugin's components for {renderer_name} from {entry_file}, register each with \
@@ -496,7 +554,7 @@ fn make_crate(
     }
     notes.push(Note::Snippet(
         "Add the crate to the application".into(),
-        format!("cargo add --path {root}"),
+        format!("cargo add --path {root}/rust"),
     ));
     notes.push(Note::Snippet(
         format!("Add the plugin to the panel in {PANEL}"),
@@ -508,16 +566,52 @@ fn make_crate(
         )));
     }
     notes.push(Note::Warn(format!(
-        "Publish {root} from a repository of its own, where its CI and release workflows run, after its first \
-         release with an API token names that repository as the crate's trusted publisher on crates.io."
+        "Publish {root} from a repository of its own, where its workflows run. The crate's first version goes out by \
+         hand with an API token; then name that repository as its trusted publisher on crates.io, and a tag `vX.Y.Z` \
+         releases the next ones."
     )));
     Ok(notes)
 }
 
+/// The files of a repository that a plugin and a theme have the same, whichever editions it holds, but
+/// for the parts that each edition adds to them.
+pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
+    [
+        ("README.md", "plugin/readme.md.stub"),
+        ("CHANGELOG.md", "plugin/changelog.md.stub"),
+        ("LICENSE", "plugin/license.stub"),
+        ("stylelint.config.mjs", "plugin/stylelint.config.mjs.stub"),
+        (".github/dependabot.yml", "plugin/dependabot.yml.stub"),
+        (".github/workflows/release.yml", "plugin/release.yml.stub"),
+        (".github/workflows/zizmor.yml", "plugin/zizmor.yml.stub"),
+        ("ui/.gitignore", "plugin/gitignore.stub"),
+        // crates.io's archive holds the crate's directory alone.
+        ("rust/LICENSE", "plugin/license.stub"),
+        ("rust/.gitignore", "plugin.crate.gitignore.stub"),
+    ]
+    .map(|(file, stub)| (format!("{root}/{file}"), stub))
+    .into()
+}
+
+/// The script that copies what `ui` builds into the crate, from the template `name`.
+pub(super) fn copies(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
+    part(project, name, &[values, &[("edition", "rust")]].concat())
+}
+
+/// Writes the application's `rustfmt.toml` beside the crate, whose source is formatted with it.
+pub(super) fn copy_rustfmt(project: &Project, root: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+    if project.exists("rustfmt.toml") {
+        let file = format!("{root}/rust/rustfmt.toml");
+        project.write(&file, &project.read("rustfmt.toml")?)?;
+        notes.push(Note::Done(format!("Created {file}.")));
+    }
+    Ok(())
+}
+
 /// Where a crate's migration of its own table goes: the one that a run with `--force` wrote, or a new
 /// one named as `make:migration` names it.
-fn migration_file(project: &Project, root: &str, table: &str) -> String {
-    let directory = format!("{root}/database/migrations");
+fn migration_file(project: &Project, crate_root: &str, table: &str) -> String {
+    let directory = format!("{crate_root}/database/migrations");
     let suffix = format!("_create_{table}_table.rs");
     let written = std::fs::read_dir(project.base.join(&directory)).ok().and_then(|files| {
         files
@@ -572,49 +666,6 @@ impl Database {
     }
 }
 
-/// What a crate's frontend adds to its manifests, its CI and its README: a build of the renderer's
-/// asset module, or the cases of its custom elements.
-struct Frontend {
-    serde: &'static str,
-    scripts: String,
-    steps: String,
-    bundle_check: &'static str,
-    bundle_files: String,
-    readme: String,
-}
-
-impl Frontend {
-    fn of(project: &Project, plugin: &Plugin) -> Self {
-        let values = plugin.values();
-        let (kind, readme) = if plugin.element {
-            ("element", "plugin.crate.readme.element.md.stub")
-        } else {
-            ("frontend", "plugin.crate.readme.frontend.md.stub")
-        };
-        let frontend = Self {
-            serde: "",
-            scripts: part(project, &format!("plugin.crate.package.{kind}.json.stub"), &values),
-            steps: format!(
-                "\n{}",
-                part(project, &format!("plugin.crate.ci.{kind}.yml.stub"), &values)
-            ),
-            bundle_check: "its sources rebuild it as it is committed",
-            bundle_files: String::new(),
-            readme: format!("\n\n{}", part(project, readme, &values)),
-        };
-        if !plugin.element {
-            return frontend;
-        }
-        Self {
-            // A crate's custom element serializes its props, which nothing else of the crate does.
-            serde: "\nserde = { version = \"1\", features = [\"derive\"] }",
-            bundle_check: "its custom elements pass the element contract's cases",
-            bundle_files: format!(" dist/{}-notice.js", plugin.kebab),
-            ..frontend
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -663,7 +714,7 @@ mod tests {
             "{plugin}"
         );
         let module = project.read("src/admin/plugins/redirects/dist/redirects.js");
-        assert!(module.contains("Built for the panel's renderer, Fixture,"), "{module}");
+        assert!(module.contains("Built for the `fixture` renderer,"), "{module}");
         assert_eq!(
             project.read("src/admin/plugins/mod.rs"),
             "mod redirects;\n\npub use redirects::Redirects;\n"
@@ -708,15 +759,15 @@ mod tests {
         .unwrap();
 
         let root = "packages/halogen-link-checker";
-        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        let manifest = project.read(&format!("{root}/rust/Cargo.toml"));
         for line in [
             "name = \"halogen-link-checker\"",
             "description = \"The Link Checker plugin of Halogen panels.\"",
             &format!("rust-version = \"{}\"", env!("CARGO_PKG_RUST_VERSION")),
-            "license = \"MIT OR Apache-2.0\"\nrepository = \"https://github.com/halogenhq/halogen-link-checker\"",
+            "license = \"MIT\"\nrepository = \"https://github.com/halogenhq/halogen-link-checker\"",
             "keywords = [\"halogen\", \"halogen-plugin\"]",
             "categories = [\"web-programming\"]",
-            "include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \"/LICENSE-APACHE\"]",
+            "include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/LICENSE\"]",
             &format!(
                 "halogen = {{ version = \"{}\", default-features = false }}",
                 env!("CARGO_PKG_VERSION")
@@ -732,7 +783,7 @@ mod tests {
         }
         assert!(!manifest.contains("{{"), "{manifest}");
 
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         assert!(
             lib.contains("impl<U: PanelUser, P: PanelId> Plugin<U, P> for LinkChecker {"),
             "{lib}"
@@ -764,7 +815,7 @@ mod tests {
         );
 
         // Its own tests, on Halogen's plugin harness.
-        let test = project.read(&format!("{root}/tests/plugin.rs"));
+        let test = project.read(&format!("{root}/rust/tests/plugin.rs"));
         for line in [
             "use halogen_link_checker::LinkChecker;",
             "use support::renderer::Fixture;",
@@ -776,8 +827,8 @@ mod tests {
         }
         assert!(!project.exists("tests"), "the application's tests stay as they are");
 
-        // Its README, changelog and licences.
-        let readme = project.read(&format!("{root}/README.md"));
+        // The crate's README, and the repository's, with the crate's row in its table of editions.
+        let readme = project.read(&format!("{root}/rust/README.md"));
         assert!(readme.contains("cargo add halogen-link-checker"), "{readme}");
         assert!(
             readme.contains(&format!(
@@ -786,44 +837,62 @@ mod tests {
             )),
             "{readme}"
         );
-        assert!(readme.contains("npm run build"), "{readme}");
-        assert!(readme.contains("`halogen:doctor --advisories`"), "{readme}");
+        let readme = project.read(&format!("{root}/README.md"));
+        for line in [
+            "The Link Checker plugin of [Halogen]",
+            "| Edition | Package |\n|---|---|\n| [Laravel for Rust](rust/README.md) | [`halogen-link-checker`](https://crates.io/crates/halogen-link-checker) |\n",
+            "npm run build",
+            "`halogen:doctor --advisories`",
+        ] {
+            assert!(readme.contains(line), "{line}\n{readme}");
+        }
         assert!(
             project
                 .read(&format!("{root}/CHANGELOG.md"))
                 .contains("## [Unreleased]")
         );
-        assert!(
-            project
-                .read(&format!("{root}/LICENSE-MIT"))
-                .starts_with("Copyright (c) The halogen-link-checker contributors\n")
-        );
-        assert!(
-            project
-                .read(&format!("{root}/LICENSE-APACHE"))
-                .contains("Version 2.0, January 2004")
+        // The licence at the root, and in the crate, whose archive holds its own directory alone.
+        let license = project.read(&format!("{root}/LICENSE"));
+        assert!(license.starts_with("Copyright (c) The halogen-link-checker contributors\n"));
+        assert_eq!(project.read(&format!("{root}/rust/LICENSE")), license);
+        // The settings that the crate's source is formatted with, which its workflow checks.
+        assert_eq!(
+            project.read(&format!("{root}/rust/rustfmt.toml")),
+            project.read("rustfmt.toml")
         );
 
-        // Its CI: the lints with a driver, the tests on SQLite and PostgreSQL, the bundle rebuilt and
-        // packaged, the API's semver, the advisories and the workflows, and its release.
-        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
+        // The crate's workflow: the lints with a driver, the tests on SQLite and PostgreSQL, the package, the
+        // API's semver and the advisories.
+        let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         for line in [
+            "    working-directory: rust\n",
             "cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings",
             "database: [sqlite, postgres]",
             "run: cargo test",
-            "run: npm run build",
-            "run: git diff --exit-code -- dist",
             "for file in dist/link-checker.js; do",
             "run: cargo package --features laravel-rust/database-sqlite",
-            "run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'",
             "obi1kenobi/cargo-semver-checks-action@",
+            "manifest-path: rust/Cargo.toml",
+            "fetch-depth: 0",
             "rustsec/audit-check@",
-            "zizmorcore/zizmor-action@",
             "${{ github.event.pull_request.base.sha }}",
         ] {
             assert!(ci.contains(line), "{line}\n{ci}");
         }
-        // The plugin directory's check in a workflow of its own, which doesn't fail the crate's CI.
+        let ui = project.read(&format!("{root}/.github/workflows/ui.yml"));
+        for line in [
+            "run: npm run build",
+            "changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)",
+            "run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'",
+        ] {
+            assert!(ui.contains(line), "{line}\n{ui}");
+        }
+        assert!(
+            project
+                .read(&format!("{root}/.github/workflows/zizmor.yml"))
+                .contains("zizmorcore/zizmor-action@")
+        );
+        // The plugin directory's check in a workflow of its own, which doesn't fail the crate's.
         let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
         assert!(
             compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 "),
@@ -836,41 +905,68 @@ mod tests {
             ),
             "{compatibility}"
         );
+        // One tag, which releases the crate once its version is the tag's and it packages.
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
-        assert!(release.contains("rust-lang/crates-io-auth-action@"), "{release}");
-        assert!(release.contains("id-token: write"), "{release}");
+        for line in [
+            "tags: ['v*']",
+            "grep -qF \"## [${TAG#v}]\" CHANGELOG.md",
+            "echo \"::error::rust/Cargo.toml is at $version, and the tag is $TAG.\"",
+            "  rust:\n    needs: check\n",
+            "rust-lang/crates-io-auth-action@",
+            "id-token: write",
+            "https://crates.io/api/v1/crates/halogen-link-checker/${TAG#v}",
+            "CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}",
+        ] {
+            assert!(release.contains(line), "{line}\n{release}");
+        }
+        let dependabot = project.read(&format!("{root}/.github/dependabot.yml"));
         assert!(
-            release.contains("CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}"),
-            "{release}"
+            dependabot.contains("- package-ecosystem: cargo\n    directory: /rust\n"),
+            "{dependabot}"
         );
-        assert!(project.exists(&format!("{root}/.github/dependabot.yml")));
-        assert_eq!(project.read(&format!("{root}/.gitignore")), "/target\n/node_modules\n");
+        for (file, _) in repository_files(root) {
+            let text = project.read(&file);
+            assert!(!text.replace("${{", "").contains("{{"), "{file}\n{text}");
+        }
 
-        // The asset module's build, from the renderer's template, into the directory that the crate embeds.
-        let package: serde_json::Value = serde_json::from_str(&project.read(&format!("{root}/package.json"))).unwrap();
+        // The asset module's build, from the renderer's template, whose output `npm run build` copies into the crate.
+        let package: serde_json::Value =
+            serde_json::from_str(&project.read(&format!("{root}/ui/package.json"))).unwrap();
         assert_eq!(package["private"], true);
-        assert_eq!(package["scripts"]["build"], "vite build --config vite.config.ts");
-        let vite = project.read(&format!("{root}/vite.config.ts"));
+        assert_eq!(
+            package["scripts"]["build"],
+            "vite build && npm run copy:rust --if-present && npm run copy:go --if-present"
+        );
+        assert_eq!(
+            package["scripts"]["copy:rust"],
+            "rm -rf ../rust/dist ../rust/resources/js && cp -R dist ../rust/dist && cp -R resources/js \
+             ../rust/resources/js"
+        );
+        assert!(package["scripts"].get("copy:go").is_none(), "{package}");
+        let vite = project.read(&format!("{root}/ui/vite.config.ts"));
         for line in [
             "outDir: 'dist',",
-            "entry: 'resources/js/link-checker.ts',",
+            "entry: 'src/link-checker.ts',",
             "fileName: () => 'link-checker.js'",
             "manifest: 'manifest.json'",
         ] {
             assert!(vite.contains(line), "{line}\n{vite}");
         }
-        assert!(project.exists(&format!("{root}/resources/js/link-checker.ts")));
-        assert!(project.exists(&format!("{root}/dist/link-checker.js")));
+        assert!(project.exists(&format!("{root}/ui/src/link-checker.ts")));
+        assert!(project.exists(&format!("{root}/rust/dist/link-checker.js")));
+        for directory in ["ui", "rust"] {
+            assert!(project.exists(&format!("{root}/{directory}/resources/js/halogen/.gitkeep")));
+        }
 
         assert!(!project.exists("src/admin/plugins"));
         assert!(!project.read("src/admin/mod.rs").contains("plugin"));
         assert!(notes.contains(&Note::Snippet(
             "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/Cargo.toml support")
+            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support")
         )));
         assert!(notes.contains(&Note::Snippet(
             "Add the crate to the application".into(),
-            format!("cargo add --path {root}")
+            format!("cargo add --path {root}/rust")
         )));
         assert!(notes.contains(&Note::Snippet(
             "Add the plugin to the panel in src/admin/mod.rs".into(),
@@ -903,7 +999,7 @@ mod tests {
         .unwrap();
 
         let root = "packages/halogen-link-checker";
-        let migrations = project.0.join(format!("{root}/database/migrations"));
+        let migrations = project.0.join(format!("{root}/rust/database/migrations"));
         let migration = std::fs::read_dir(&migrations)
             .unwrap()
             .flatten()
@@ -913,7 +1009,7 @@ mod tests {
             matches!(migration.as_slice(), [file] if file.ends_with("_create_link_checker_table.rs") && file.len() == 46),
             "{migration:?}"
         );
-        let migration = project.read(&format!("{root}/database/migrations/{}", migration[0]));
+        let migration = project.read(&format!("{root}/rust/database/migrations/{}", migration[0]));
         assert!(
             migration.contains(".create(\"link_checker\", move |table| {"),
             "{migration}"
@@ -921,20 +1017,20 @@ mod tests {
         assert!(migration.contains("tx.driver()"), "{migration}");
         assert!(!migration.contains("{{"), "{migration}");
         assert_eq!(
-            project.read(&format!("{root}/build.rs")),
+            project.read(&format!("{root}/rust/build.rs")),
             "// `laravel::db::migrations!` reads `database/migrations` as the crate compiles, so Cargo compiles it \
              again when a\n// migration there is added, changed or renamed.\nfn main() {\n    \
              println!(\"cargo::rerun-if-changed=database/migrations\");\n}\n"
         );
 
-        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        let manifest = project.read(&format!("{root}/rust/Cargo.toml"));
         for line in [
             "include = [\"/src\", \"/dist\", \"/database\", \"/build.rs\", \"/resources\",",
             "features = [\"database-sqlite\", \"database-postgres\", \"database-mysql\"]",
         ] {
             assert!(manifest.contains(line), "{line}\n{manifest}");
         }
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         for line in [
             "use laravel::container::Registrar;",
             "laravel::db::migrations!(fn migrations = \"database/migrations\");",
@@ -946,7 +1042,7 @@ mod tests {
         }
 
         // Its tests on each engine, every leg with the one service it names.
-        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
+        let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         for line in [
             "name: test (${{ matrix.name }})",
             "          - name: SQLite\n            url: 'sqlite::memory:'",
@@ -964,7 +1060,7 @@ mod tests {
         assert!(!ci.contains("database: [sqlite, postgres]"), "{ci}");
         assert!(!ci.replace("${{ ", "").contains("{{ "), "{ci}");
 
-        let readme = project.read(&format!("{root}/README.md"));
+        let readme = project.read(&format!("{root}/rust/README.md"));
         assert!(readme.contains("\n## Migrations\n"), "{readme}");
         assert!(
             readme.contains("DATABASE_URL=mariadb://root@127.0.0.1/link_checker cargo test"),
@@ -999,21 +1095,18 @@ mod tests {
         .unwrap();
 
         let root = "packages/halogen-rating";
-        assert!(!project.exists(&format!("{root}/database")));
-        assert!(!project.exists(&format!("{root}/build.rs")));
-        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        assert!(!project.exists(&format!("{root}/rust/database")));
+        assert!(!project.exists(&format!("{root}/rust/build.rs")));
+        let manifest = project.read(&format!("{root}/rust/Cargo.toml"));
         assert!(
-            manifest.contains(
-                "include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \
-                 \"/LICENSE-APACHE\"]"
-            ),
+            manifest.contains("include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/LICENSE\"]"),
             "{manifest}"
         );
         assert!(!manifest.contains("database-mysql"), "{manifest}");
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         assert!(!lib.contains("migrations"), "{lib}");
         assert!(!lib.contains("Registrar"), "{lib}");
-        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
+        let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         assert!(ci.contains("database: [sqlite, postgres]"), "{ci}");
         assert!(!ci.contains("mysql"), "{ci}");
         // Custom elements are checked on every renderer.
@@ -1022,10 +1115,10 @@ mod tests {
             compatibility.ends_with("      plugin: halogen_rating::Rating\n"),
             "{compatibility}"
         );
-        let readme = project.read(&format!("{root}/README.md"));
+        let readme = project.read(&format!("{root}/rust/README.md"));
         assert!(!readme.contains("## Migrations"), "{readme}");
         assert!(
-            readme.contains("enable SQLite's and PostgreSQL's in its dev-dependencies"),
+            readme.contains("The tests take SQLite's and PostgreSQL's from the dev-dependencies"),
             "{readme}"
         );
     }
@@ -1052,11 +1145,11 @@ mod tests {
         let root = "packages/acme-halogen-rating";
         assert!(
             project
-                .read(&format!("{root}/Cargo.toml"))
+                .read(&format!("{root}/rust/Cargo.toml"))
                 .contains("name = \"acme-halogen-rating\"")
         );
-        assert!(!project.read(&format!("{root}/Cargo.toml")).contains("repository"));
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        assert!(!project.read(&format!("{root}/rust/Cargo.toml")).contains("repository"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         assert!(
             lib.contains(r#"const ID: &'static str = "acme-halogen-rating";"#),
             "{lib}"
@@ -1067,7 +1160,7 @@ mod tests {
         );
         assert!(
             notes.contains(&Note::Warn(format!(
-                "Set the crate's `repository` in {root}/Cargo.toml, which crates.io links to: pass --repository to \
+                "Set the crate's `repository` in {root}/rust/Cargo.toml, which crates.io links to: pass --repository to \
                  write it."
             ))),
             "{notes:?}"
@@ -1176,34 +1269,50 @@ mod tests {
         )
         .unwrap();
         let root = "packages/halogen-shop";
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         assert!(lib.contains("impl HookComponent for ShopNotice {"), "{lib}");
+        // The elements in `ui`, and the crate's copy of them.
+        for file in [
+            "src/shop.js",
+            "src/shop-notice.js",
+            "resources/js/halogen/shop-notice.schema.json",
+        ] {
+            assert_eq!(
+                project.read(&format!("{root}/ui/{file}")),
+                project.read(&format!("{root}/rust/{}", file.replacen("src/", "dist/", 1))),
+                "{file}"
+            );
+        }
         assert!(
             project
-                .read(&format!("{root}/dist/shop-notice.js"))
+                .read(&format!("{root}/rust/dist/shop-notice.js"))
                 .contains("import('../resources/js/halogen/shop-notice.schema').ShopNoticeProps")
         );
         assert!(
             project
-                .read(&format!("{root}/resources/js/halogen/shop-notice.schema.json"))
+                .read(&format!("{root}/rust/resources/js/halogen/shop-notice.schema.json"))
                 .contains(r#""title": "ShopNoticeProps""#)
         );
-        assert!(notes.contains(&Note::Done(format!("Created {root}/dist/shop-notice.js."))));
-        // Its custom elements run on every renderer and need no build: its CI runs their cases of the
+        assert!(notes.contains(&Note::Done(format!("Created {root}/rust/dist/shop-notice.js."))));
+        // Its custom elements run on every renderer and need no bundler: `ui`'s workflow runs their cases of the
         // element contract, and the crate takes the renderer for its tests alone.
-        let cases = project.read(&format!("{root}/tests/elements.test.ts"));
-        assert!(cases.contains("load: () => import('../dist/shop.js'),"), "{cases}");
+        let cases = project.read(&format!("{root}/ui/tests/elements.test.ts"));
+        assert!(cases.contains("load: () => import('../src/shop.js'),"), "{cases}");
         assert!(cases.contains("component: 'ShopNotice',"), "{cases}");
-        let package: serde_json::Value = serde_json::from_str(&project.read(&format!("{root}/package.json"))).unwrap();
+        let package: serde_json::Value =
+            serde_json::from_str(&project.read(&format!("{root}/ui/package.json"))).unwrap();
         assert_eq!(package["scripts"]["test"], "vitest run");
-        assert!(!project.0.join(root).join("vite.config.ts").exists());
-        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
-        assert!(ci.contains("run: npm test"), "{ci}");
+        assert!(!project.exists(&format!("{root}/ui/vite.config.ts")));
+        let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         assert!(ci.contains("for file in dist/shop.js dist/shop-notice.js; do"), "{ci}");
-        assert!(!ci.contains("git diff"), "{ci}");
+        assert!(
+            project
+                .read(&format!("{root}/.github/workflows/ui.yml"))
+                .contains("run: npm run test --if-present")
+        );
         assert!(notes.contains(&Note::Snippet(
             "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/Cargo.toml support")
+            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support")
         )));
     }
 }

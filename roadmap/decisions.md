@@ -660,7 +660,7 @@ Amends:
 ### D67: One plugin across editions and renderers
 
 A plugin is one ID across the editions it ships:
-- **One repository** with `rust/`, `go/` and `ui/`, whose frontend is built once in `ui/` and copied by its CI into each edition's embedded `dist`, as Halogen's own packages are (D57); the Go module lives in `go/` and is tagged `go/vX.Y.Z`. The template (P65 T65.24) has this layout, and an author may still ship one edition, or keep editions in separate repositories.
+- **One repository** with `rust/`, `go/` and `ui/`, whose frontend is built once in `ui/` and copied by its build into each edition's embedded `dist`. The author commits the copies and CI fails when they differ, so a plugin's CI needs no write access and no bot, where Halogen's own commits the copies of its packages (D57). The Go module lives in `go/` and is tagged `go/vX.Y.Z`. The template (P65 T65.24) has this layout, and an author may still ship one edition, or keep editions in separate repositories.
 - **Versions in step:** the major and minor versions are equal across the editions a plugin ships, released from one tag, and an edition added later starts at the plugin's current version. The directory refuses a listing whose editions disagree (D65).
 - **Renderer support is computed,** never claimed: a renderer module for the panel's renderer wins, the custom-element module covers every other renderer, and boot refuses a component with neither (D32). Only a plugin's own release adds a renderer; nobody ships a renderer module for someone else's plugin.
 - **A renderer module names its renderer by its ID,** so a Rust plugin with a React module doesn't depend on the React renderer's crate, and a host on another renderer never compiles it.

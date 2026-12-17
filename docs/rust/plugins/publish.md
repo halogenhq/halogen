@@ -24,59 +24,70 @@ Generate a maintenance banner with a custom element and the repository URL that 
 laravel make:halogen-plugin MaintenanceBanner --crate --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-The package and its release files are in `packages/halogen-maintenance-banner`.
+The command writes a repository in `packages/halogen-maintenance-banner`, with the crate in `rust/`.
 
-| File | Purpose |
+| Path | Purpose |
 |---|---|
-| `Cargo.toml` | Package metadata, Rust requirement, licensing, repository, keywords, categories, archive contents and docs.rs options |
-| `src/lib.rs` | Plugin, service provider, version, crate directory and embedded module |
-| `dist/` | Files embedded by the crate |
-| `resources/js/halogen/` | JSON Schema for the notice props with `--element` |
-| `tests/plugin.rs` | Conformance and application tests |
-| `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE` | Installation, compatibility, release history and license terms |
+| `rust/Cargo.toml` | Package metadata, Rust requirement, licensing, repository, keywords, categories, archive contents and docs.rs options |
+| `rust/src/lib.rs` | Plugin, service provider, version, crate directory and embedded module |
+| `rust/tests/plugin.rs` | Conformance and application tests |
+| `rust/dist/`, `rust/resources/js/` | Copies of what `ui/` builds: the files that the crate embeds and the props schemas |
+| `rust/README.md`, `rust/LICENSE` | Installation and compatibility, and the license, for crates.io |
+| `rust/rustfmt.toml` | Your application's formatting settings, which the crate's source follows |
+| `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, and a private `package.json` with the build and test scripts |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
-| `.github/workflows/` and `.github/dependabot.yml` | Checks, the directory's compatibility check, the release workflow and dependency updates |
-| `package.json` | Private frontend build or test scripts |
+| `.github/` | The checks of each part, the directory's compatibility check, the release workflow and dependency updates |
 
-For a plugin that stores records, include `--migration`. This command generates a separate Link Checker crate.
+For a plugin that stores records, include `--migration`. This command generates a separate Link Checker plugin.
 
 ```shell
 laravel make:halogen-plugin LinkChecker --crate --element --migration
 ```
 
-| File | Addition |
+| Path | Addition |
 |---|---|
-| `database/migrations/<timestamp>_create_link_checker_table.rs` | Table definition with engine-specific collation |
-| `build.rs` | Watches the migration directory for changes |
-| `src/lib.rs` | Migrations registered in the service provider |
-| `Cargo.toml` | Packages the migrations and build script and adds the MySQL driver for tests |
-| `.github/workflows/ci.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
+| `rust/database/migrations/<timestamp>_create_link_checker_table.rs` | Table definition with engine-specific collation |
+| `rust/build.rs` | Watches the migration directory for changes |
+| `rust/src/lib.rs` | Migrations registered in the service provider |
+| `rust/Cargo.toml` | Packages the migrations and build script and adds the MySQL driver for tests |
+| `.github/workflows/rust.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
 
-For local development, run the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you left out `--repository`. Put the crate at the root of its own repository to run the generated workflows.
+For local development, run the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you left out `--repository`. The generated workflows run once the directory is a repository of its own.
+
+The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in both editions for a plugin named Example. Read it to see the whole repository and its workflows at work. Start your own plugin with the command, which writes your names in the place of Example's throughout.
 
 ## Lay out the crate
 
-The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/README.md) shows where a plugin with its own models keeps source files, assets and tests.
+`make:halogen-plugin` writes the same layout in Laravel for Go's edition, with the module in `go/`. A plugin of both editions is one repository with one frontend:
 
 ```text
 halogen-redirects/
-├── Cargo.toml
-├── build.rs                      the migrations directory, watched by Cargo
-├── src/
-│   ├── lib.rs                    the plugin, its config section and its service provider
-│   ├── model.rs, resource.rs     its model, resource and policy
-│   └── tests/                    its own tests and their fixture migrations
-├── database/migrations/          the plugin's tables
-├── css/redirects.css             the stylesheet's source
-├── dist/                         the modules and the compiled stylesheet, embedded
-├── resources/js/halogen/         its components' props schemas and generated types
-├── tests/elements.test.ts        its custom elements against the element contract
-├── package.json
+├── rust/
+│   ├── Cargo.toml
+│   ├── build.rs                  the migrations directory, watched by Cargo
+│   ├── src/                      the plugin, its model, resource and service provider
+│   ├── tests/                    its own tests
+│   ├── database/migrations/      the plugin's tables
+│   ├── dist/                     a copy of the built modules, embedded
+│   ├── resources/js/halogen/     a copy of the props schemas
+│   └── README.md, LICENSE
+├── go/                           the Go module, where the plugin has one
+├── ui/
+│   ├── src/                      the modules' sources
+│   ├── css/redirects.css         the stylesheet's source
+│   ├── resources/js/halogen/     the components' props schemas
+│   ├── tests/elements.test.ts    the custom elements against the element contract
+│   └── package.json
 ├── README.md, CHANGELOG.md
-└── LICENSE-MIT, LICENSE-APACHE
+└── LICENSE
 ```
 
-Keep [migrations](#ship-the-plugins-tables) in `database/` and [stylesheet sources](#style-the-plugins-elements) outside `dist/`. Package the props schemas too, where [conformance tests](#test-the-crate) find them after installation.
+To add the Go edition, generate it under the same name in a Laravel for Go application and lay its files over yours. `go/` and `.github/workflows/go.yml` are new files. The README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml` each name every edition, so add the other edition's lines to them. The generators write every other file the same.
+
+Keep [migrations](#ship-the-plugins-tables) in `rust/database/` and [stylesheet sources](#style-the-plugins-elements) in `ui/`. The crate carries the props schemas too, where [conformance tests](#test-the-crate) find them after installation.
+
+The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/README.md) shows a plugin crate with models of its own, inside the demo's workspace.
 
 ## Name the crate
 
@@ -86,7 +97,7 @@ Use the crate name with a leading `halogen-` removed for both `ID` and the embed
 
 ## Version the crate and its bundle
 
-Follow Semantic Versioning and record releases in `CHANGELOG.md`. Keep `ID` stable. Set `VERSION` to `Some(env!("CARGO_PKG_VERSION"))` so `halogen:doctor` can identify the installed release.
+Follow Semantic Versioning and record releases in `CHANGELOG.md`. Every edition has the same version. Keep `ID` stable. Set `VERSION` to `Some(env!("CARGO_PKG_VERSION"))` so `halogen:doctor` can identify the installed release.
 
 The browser files implement one schema version. Write that integer in `SCHEMA` and in each module's `schema` call. A mismatch stops startup.
 
@@ -96,9 +107,9 @@ the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version
 
 Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version.
 
-Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor. Set it in the manifest, and show which plugin releases go with which Halogen minor in the README.
+Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor. Set it in the manifest, and show which plugin releases go with which Halogen minor in the crate's README.
 
-```md {title="README.md"}
+```md {title="rust/README.md"}
 | halogen | halogen-maintenance-banner |
 |---|---|
 | 0.4 | 0.1 |
@@ -108,7 +119,7 @@ Each Halogen minor runs on its own Laravel minor, so a plugin release supports o
 
 The banner needs a serializable user that implements `Authenticatable` and a panel ID that implements `PanelId`. Implement `Plugin<U, P>` with those bounds. Define `BUNDLE` in the crate as a `laravel::embed::Embedded` constant using `laravel::embed!("dist")`.
 
-::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/6]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/6]{meta='title="rust/src/lib.rs"'}
 
 `MaintenanceBannerConfig` reads `MAINTENANCE_BANNER` as an optional string. When it has a value, `register` adds `Banner` at `ContentBefore` and loads the custom element module and CSS. Leave the variable unset to skip both registrations.
 
@@ -120,7 +131,7 @@ The manifest name comes from `Banner::COMPONENT`, which is `MaintenanceBannerNot
 
 A plugin that owns a resource may need an ability specific to its application. Put that requirement on a trait. The Announcements crate defines `AnnouncementsUser`, its own `Announcement` model and a policy with generic methods.
 
-::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/7]{meta='title="packages/halogen-announcements/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/7]{meta='title="rust/src/lib.rs"'}
 
 `AnnouncementPolicy::view_any` lets the team list announcements. Creation, updates and deletion depend on `can_publish_announcements`. The resource requires a title and makes it searchable. `AnnouncementsServiceProvider` registers the migrations, and `Announcements` adds that provider and `AnnouncementResource<U>`.
 
@@ -138,11 +149,11 @@ With `--migration` the crate's service provider registers the migrations, as [La
 
 For `Announcement`, create the table with an ID, title and timestamps. The migration receives a mutable transaction and returns `laravel::Result<()>`.
 
-::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/8]{meta='title="packages/halogen-announcements/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/8]{meta='title="rust/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
 
-`laravel::db::migrations!` reads `database/migrations` at compile time. Put this build script at the crate root so Cargo detects additions and renames.
+`laravel::db::migrations!` reads the crate's `database/migrations` at compile time. Put this build script beside `Cargo.toml` so Cargo detects additions and renames.
 
-::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/9]{meta='title="packages/halogen-announcements/build.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/9]{meta='title="rust/build.rs"'}
 
 Include `/database` and `/build.rs` in the published archive. Let the application select its driver. Use the schema builder for portable definitions and branch on `tx.driver()` for engine differences. For example, Redirects uses `utf8mb4_bin` on MySQL and MariaDB to distinguish `/Rust` and `/rust`.
 
@@ -160,46 +171,53 @@ In the provider's `register`, add migrations and call `app.discover(env!("CARGO_
 
 ## Package the browser assets
 
-With `--element`, implement [the custom element](../../shared/custom-elements.md) in plain JavaScript. Register `MaintenanceBannerNotice`. Include `maintenance-banner.js`, its relative imports and `maintenance-banner.css` under `dist/`. Every renderer can load that module.
+`ui/` is the one source of the frontend. `npm run build` copies its output into `rust/dist/` and the props schemas into `rust/resources/js/`, and the `ui` workflow fails when a copy differs from what `ui/` builds. Edit the sources, run the build and commit both.
 
-For renderer components, the generator uses the renderer's `extensions.vite.config` template for `vite.config.ts`. Follow the printed dependency commands. `npm run build` bundles `resources/js/maintenance-banner.ts` into `dist/maintenance-banner.js`. Ship every emitted chunk and keep the [import map dependencies](../../shared/asset-module-contract.md) external.
+With `--element`, implement [the custom element](../../shared/custom-elements.md) in plain JavaScript, which needs no bundler. Register `MaintenanceBannerNotice`. Include `maintenance-banner.js`, its relative imports and `maintenance-banner.css` under `ui/src/`. Every renderer can load that module.
+
+For renderer components, the generator uses the renderer's `extensions.vite.config` template for `ui/vite.config.ts`. Follow the printed dependency commands. `npm run build` bundles `ui/src/maintenance-banner.ts` into `ui/dist/` and copies every emitted chunk. Keep the [import map dependencies](../../shared/asset-module-contract.md) external. `npm run watch -- --outDir ../rust/dist` bundles into the crate on each change.
 
 The generated module names its renderer by ID, as `RendererId("react")`, and the renderer's crate is a development dependency that the tests use. An application on another renderer installs the plugin without compiling that crate. Offer custom elements beside it, and [that application's panel](../extending/asset-modules.md#targets) loads those.
 
 Keep `package.json` private when the crate supplies everything. Publish to npm if applications import your frontend code directly. Declare compatible core and renderer peer dependencies and release the package alongside the crate.
 
-If you support both editions, build the frontend once and embed it in each package. Keep IDs, settings, component names, schema versions and major and minor release numbers aligned.
+With both editions, `npm run build` copies the same files into each. Keep IDs, settings, component names and schema versions aligned.
 
 ## Style the plugin's elements
 
 Compile the plugin's CSS independently of the application. `@halogenhq/core/plugin.css` provides utilities such as `bg-inset`, `text-muted-foreground` and `p-section`. Point Tailwind at the element files.
 
-```css {title="css/maintenance-banner.css"}
+```css {title="ui/css/maintenance-banner.css"}
 @import '@halogenhq/core/plugin.css';
-@source '../dist/*.js';
+@source '../src/*.js';
 ```
 
-Build the file named by `stylesheets` in the banner module.
+Build the file named by `stylesheets` in the banner module beside the elements, then copy them.
 
 ```shell
-npx @tailwindcss/cli -i css/maintenance-banner.css -o dist/maintenance-banner.css --minify
+cd ui
+npx @tailwindcss/cli -i css/maintenance-banner.css -o src/maintenance-banner.css --minify
+npm run build
 ```
 
-The `styles` job of the generated CI refuses a literal color in a rule, so the panel's colors and its dark mode reach the plugin's parts. Read a [token](../../shared/design-tokens.md) with `var()`, mix tokens with `color-mix()`, or put your own color in a custom property that has a value for each mode.
+Put the first command in front of the `build` script in `ui/package.json`, so CI builds the stylesheet before it compares the copies.
+
+The `styles` job of the `ui` workflow refuses a literal color in a rule, so the panel's colors and its dark mode reach the plugin's parts. Read a [token](../../shared/design-tokens.md) with `var()`, mix tokens with `color-mix()`, or put your own color in a custom property that has a value for each mode.
 
 The output includes the utilities your files use and reads the panel's token values for each mode and density. The panel and theme utilities take priority over the plugin's layer. See [Styling a plugin](../extending/asset-modules.md#styling-a-plugin).
 
 ## Ship the bundle in the crate
 
-Commit the built files in the plugin repository. Check the Cargo archive for source, `dist/`, `resources/`, README, changelog and licenses. For a plugin with tables, check `database/` and `build.rs` too.
+Commit the copies in the plugin repository. Check the Cargo archive for source, `dist/`, `resources/`, README and license. For a plugin with tables, check `database/` and `build.rs` too.
 
 ```shell
+cd rust
 cargo package --list
 ```
 
 ## Build the crate on its own
 
-Halogen enables the `database` feature of `laravel-rust`. The application normally supplies the driver. When checking a plugin on its own, select a driver for the command.
+Halogen enables the `database` feature of `laravel-rust`. The application normally supplies the driver. When checking a plugin on its own, select a driver for the command. Run Cargo in `rust/`.
 
 ```shell
 cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
@@ -207,7 +225,7 @@ cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warning
 
 The generated manifest requires the Halogen and Laravel for Rust releases that generated it, selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB.
 
-```toml {title="Cargo.toml"}
+```toml {title="rust/Cargo.toml"}
 [dependencies]
 halogen = { version = "0.4.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
@@ -235,27 +253,26 @@ Test a configured banner message too. Its default value leaves the module unload
 
 A plugin with a user trait implements it for `FixtureUser` in its library. In an integration test under `tests/` both the trait and the type are external, and Rust's orphan rule refuses the implementation there. See [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate).
 
-Run `npm test` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
+Run `npm test` in `ui/` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
 
 ## Check each change in CI
 
-The generated workflows run on pull requests, pushes to `main` and a weekly schedule. `ci.yml` holds these jobs:
+The generated workflows run on pull requests and pushes to `main`. `rust.yml` and `compatibility.yml` run each week as well.
 
-| Job | Checks |
-|---|---|
-| `lint` | Formatting and Clippy with SQLite |
-| `test` | Feature and conformance tests across the database matrix |
-| `package` | Rebuilt renderer output or element tests, archive contents and compilation of the packaged crate |
-| `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
-| `semver` | Public API compatibility against the pull request's base |
-| `audit` | RustSec advisories |
-| `zizmor` | Workflow permissions and injection risks |
+| Workflow | Job | Checks |
+|---|---|---|
+| `rust.yml` | `lint` | Formatting and Clippy with SQLite |
+| | `test` | Feature and conformance tests across the database matrix |
+| | `package` | Archive contents and compilation of the packaged crate |
+| | `semver` | Public API compatibility against the pull request's base |
+| | `audit` | RustSec advisories |
+| `ui.yml` | `build` | Element tests, and each edition's copies against what `ui/` builds |
+| | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
+| `zizmor.yml` | `zizmor` | Workflow permissions and injection risks |
 
-With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`.
+With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`. The workflows pin actions by commit and Dependabot proposes updates.
 
-For compiled CSS, add the stylesheet build to `package`. Run `git diff --exit-code -- dist` after the build so stale output fails CI. The workflows pin actions by commit and Dependabot proposes updates.
-
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. It fails when the requirement allows no such release.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. It fails when the requirement allows no such release.
 
 The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
 
@@ -263,7 +280,7 @@ The directory runs the same check on a listed plugin, so a failure here shows be
 
 The check's application signs in `FixtureUser` and has the plugin's tables, with no model or resource of a host. A plugin that asks the application for more exports types that answer it. Implement the user trait where the crate always compiles it, outside `#[cfg(test)]`.
 
-::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/directory-check]{meta='title="packages/halogen-announcements/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/directory-check]{meta='title="rust/src/lib.rs"'}
 
 The crate's tests use this implementation too. `plugin` in `compatibility.yml` stays the type that the generator wrote.
 
@@ -280,16 +297,26 @@ The check's database has no table but the plugin's, so let that resource answer 
 
 ## Publish
 
-Document installation, panel setters, environment variables and supported releases in the README. List editions and renderers. Include any required user trait and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
+Document installation, panel setters, environment variables and supported releases in the crate's README. List editions and renderers. Include any required user trait and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
 
-Use a crates.io API token for the first release. Inspect the dry run before publishing.
+crates.io trusts a workflow only for a crate that it has, so publish the first version by hand with an API token. Inspect the dry run first.
 
 ```shell
+cd rust
 cargo publish --dry-run --features laravel-rust/database-sqlite
 cargo publish --features laravel-rust/database-sqlite
 ```
 
-On crates.io, configure the repository, `release.yml` and the `release` environment as the trusted publisher. A tag such as `v0.1.0` then runs the generated workflow. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a short-lived publishing token.
+On crates.io, configure the repository, `release.yml` and the `release` environment as the trusted publisher. Then tag the version, the first one included:
+
+```shell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+One tag releases every edition. The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version, the manifest is at it and every package builds. The `rust` job then publishes the crate, or finds the version on crates.io and leaves it. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a short-lived publishing token. In a plugin of both editions, the `go` job tags the module `go/v0.1.0` on the same commit.
+
+The jobs of the editions don't wait for each other. When one fails after `check`, run it again, so the editions stay at one version.
 
 If you ship an npm package, publish it from the same workflow with `npm publish --provenance` and `id-token: write`.
 
@@ -325,7 +352,7 @@ Open a pull request on `halogenhq/plugins` with a TOML listing named for your pl
 
 Versions, licenses and owners come from the registries. Open the pull request from a GitHub account that owns the crate on crates.io itself, since ownership through a team isn't enough.
 
-The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that `Cargo.toml` names. It checks the crate's latest release with the `plugin` and `renderers` of the call whose `package` is your crate. Without that workflow the check fails, so keep the generated one.
+The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that `rust/Cargo.toml` names. It checks the crate's latest release with the `plugin` and `renderers` of the call whose `package` is your crate. Without that workflow the check fails, so keep the generated one.
 
 The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
 

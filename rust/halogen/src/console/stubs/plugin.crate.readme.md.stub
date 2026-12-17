@@ -1,4 +1,4 @@
-# {{ crate_name }}
+# {{ name }}
 
 The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
 
@@ -7,7 +7,7 @@ The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels
 Add the crate to your application:
 
 ```shell
-cargo add {{ crate_name }}
+cargo add {{ name }}
 ```
 
 Then add the plugin to the panel, in `src/admin/mod.rs`:
@@ -25,7 +25,7 @@ Each field of `{{ plugin }}Config` reads the environment variable that its `#[en
 {{ readme_database }}
 ## Compatibility
 
-| halogen | {{ crate_name }} |
+| halogen | {{ name }} |
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
@@ -33,24 +33,19 @@ The `compatibility` workflow runs the [plugin directory](https://github.com/halo
 
 ## Development
 
-halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable {{ readme_drivers }} in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
+`dist` and `resources/js` are copies of what `ui` builds. The tests run on SQLite, or on the database that `DATABASE_URL` names:
 
 ```shell
+cd rust
 cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
 cargo test
 DATABASE_URL=postgres://127.0.0.1/{{ snake }} cargo test{{ readme_engines }}
-cargo package --list
 ```
 
-The tests run on SQLite, or on the database that `DATABASE_URL` names.{{ readme_frontend }}
+halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take {{ readme_drivers }} from the dev-dependencies, and a check of the crate alone names one, as its workflows and docs.rs do.
 
-## Reporting a vulnerability
-
-Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
-
-- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
-- The [RustSec database](https://github.com/rustsec/advisory-db), which `cargo audit` reads, through a pull request, once the crate meets [its lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md).
+crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
 
 ## License
 
-Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.
+Licensed under the [MIT license](LICENSE).
