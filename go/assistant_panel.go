@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -26,6 +27,15 @@ func (p *panel) assistantProblems() []error {
 	}
 	if p.ai.conversations == nil {
 		problem("its assistant keeps each user's conversations, and the panel keeps none: add Conversations, with the tables that halogen:install --assistant writes")
+	}
+	bound, widgetProblems := bindWidgets(settings.Widgets, bind.WidgetTarget{User: p.users.Type(), OwnFilters: true}, "assistant's widget")
+	p.ai.widgets = bound
+	problems = append(problems, widgetProblems...)
+	if settings.ShareScreens != nil && p.ai.screens == nil {
+		problem("its assistant's ShareScreensFor shares the saved screens, and the panel keeps none: add Screens, with the table that halogen:install --assistant writes")
+	}
+	if users := p.users.Type(); settings.ShareScreensUser != nil && settings.ShareScreensUser != users {
+		problem("its assistant's ShareScreensFor takes an ability of %s, and the panel's users are %s: pass one of the panel's policies", settings.ShareScreensUser, users)
 	}
 	if len(settings.Suggestions) > maxSuggestions {
 		problem("its assistant offers %d suggestions, and an empty conversation shows %d at most: keep the questions that matter most", len(settings.Suggestions), maxSuggestions)
@@ -58,6 +68,7 @@ func (p *panel) assistantProp(r *web.Request, path string) *schema.AssistantPane
 	shown := &schema.AssistantPanel{ConversationsURL: path + "/assistant/conversations"}
 	if p.ai.screens != nil {
 		shown.ScreensURL = new(path + "/screens")
+		shown.CanShareScreens = p.canShareScreens(r)
 	}
 	if settings.Description != nil {
 		shown.Description = new(settings.Description.Message(r))

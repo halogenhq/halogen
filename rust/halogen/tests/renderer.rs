@@ -122,6 +122,8 @@ async fn the_root_view_prefetches_the_panels_other_pages(app: Application) {
             "assets/Resources-View.js",
             "assets/Resources-Related.js",
             "assets/Activity-Index.js",
+            "assets/Screens-Index.js",
+            "assets/Screens-Show.js",
         ]
     );
 }

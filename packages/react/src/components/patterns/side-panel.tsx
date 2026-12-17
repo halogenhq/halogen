@@ -98,6 +98,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                             id={titleId}
                             ref={heading}
                             tabIndex={-1}
+                            data-side-panel-title=""
                             className="text-base font-medium text-foreground outline-none"
                         >
                             {opened.title}
@@ -134,8 +135,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                     <section
                         id={panelId}
                         aria-labelledby={titleId}
-                        style={{ width }}
-                        className="sticky top-topbar flex h-[calc(100svh-var(--topbar-height))] max-w-[50%] shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
+                        style={{ width, blockSize: 'calc(100svh - var(--topbar-height))' }}
+                        className="sticky top-topbar flex max-w-1/2 shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
                     >
                         <Suspense>
                             <SidePanelHandle
@@ -157,6 +158,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                       documented.
                     */}
                     <DialogContent
+                        initialFocus="[data-side-panel-title]"
                         data-halogen-sheet=""
                         className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg"
                     >

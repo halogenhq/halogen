@@ -3,6 +3,7 @@ package staff_test
 import (
 	"encoding/json/v2"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,4 +161,211 @@ func TestAScreensPartsAreTheirConversationsOwnersAlone(t *testing.T) {
 	if !strings.HasSuffix(*view.Parts[0].DataURL, "/screen/0") {
 		t.Errorf("the part's data is at %s", *view.Parts[0].DataURL)
 	}
+}
+
+func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, contributor := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleContributor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
+			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
+		}}),
+		halogentest.TextReply("Done."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	call := ""
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			call = part.Tool.ToolCallID
+		}
+	}
+	source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": call}
+
+	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+		AssertStatus(http.StatusNotFound)
+	saved := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
+		AssertStatus(http.StatusSeeOther)
+	screen := saved.Header.Get("Location")
+	count := func(user *models.User) string {
+		t.Helper()
+		var part schema.ScreenPartData
+		if err := json.Unmarshal([]byte(client.ActingAs(user).Get(screen+"/0").AssertOK().Body), &part); err != nil {
+			t.Fatal(err)
+		}
+		return string(part.Stats.Stats.Stats[0].Value)
+	}
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	every, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("user_id", contributor.ID).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := count(editor); got != strconv.Itoa(every) {
+		t.Errorf("the editor counts %s posts, not %d", got, every)
+	}
+	if got := count(contributor); got != strconv.Itoa(own) {
+		t.Errorf("the contributor counts %s posts, not his own %d", got, own)
+	}
+
+	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"title": "Mine"}).AssertStatus(http.StatusForbidden)
+	client.ActingAs(contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
+	client.ActingAs(contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
+		AssertStatus(http.StatusSeeOther)
+}
+
+func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, contributor := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleContributor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Desk", "parts": []any{map[string]any{"type": "text", "text": "The desk."}}}),
+		halogentest.TextReply("Done."),
+		halogentest.CallReply("show-screen", map[string]any{"title": "Notes", "parts": []any{map[string]any{"type": "text", "text": "Mine."}}}),
+		halogentest.TextReply("Done."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	save := func(answer *halogentest.AssistantAnswer, shared bool) {
+		t.Helper()
+		for _, part := range answer.Message.Parts {
+			if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+				source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": part.Tool.ToolCallID}
+				client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": shared, "pinned": true}).
+					AssertStatus(http.StatusSeeOther)
+			}
+		}
+	}
+	save(staff.Send("The desk").AssertText("Done."), true)
+	save(staff.Send("My notes").AssertText("Done."), false)
+
+	pinned := func(user *models.User) []string {
+		t.Helper()
+		var titles []string
+		for _, group := range client.ActingAs(user).Get(forgeAssistant).AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
+			for _, item := range group.Items {
+				if item.Label == "Screens" {
+					for _, child := range item.Children {
+						titles = append(titles, child.Label)
+					}
+					return titles
+				}
+			}
+		}
+		t.Fatal("the sidebar has no Screens")
+
+		return nil
+	}
+	if got := pinned(editor); !slices.Equal(got, []string{"Desk", "Notes"}) {
+		t.Errorf("the editor's sidebar pins %v", got)
+	}
+	if got := pinned(contributor); !slices.Equal(got, []string{"Desk"}) {
+		t.Errorf("the contributor's sidebar pins %v, not the shared Desk alone", got)
+	}
+}
+
+func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Weeks", "parts": []any{
+			map[string]any{"type": "widget", "widget": "posts-per-week"},
+		}}),
+		halogentest.TextReply("Done."),
+		halogentest.CallReply("show-screen", map[string]any{"title": "Others", "parts": []any{
+			map[string]any{"type": "widget", "widget": "writer-fees"},
+			map[string]any{"type": "widget", "widget": "posts-per-week", "filters": map[string]any{"mine": true}},
+		}}),
+		halogentest.TextReply("Not those."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+
+	view := shownScreen(t, staff.Send("Posts per week").AssertText("Done."))
+	if part := view.Parts[0]; part.Component == nil || *part.Component != "ChartWidget" || part.DataURL == nil {
+		t.Fatalf("the widget shows as %+v", part)
+	}
+	var data schema.ScreenPartData
+	if err := json.Unmarshal([]byte(client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK().Body), &data); err != nil {
+		t.Fatal(err)
+	}
+	var chart schema.Chart
+	if data.Widget == nil || json.Unmarshal(data.Widget.Data, &chart) != nil || len(chart.Labels) == 0 {
+		t.Errorf("the widget's data is %+v", data)
+	}
+
+	staff.Send("Fees and mine").AssertToolError("show-screen").AssertText("Not those.")
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, `"path":"parts[0].widget"`) && halogentest.StepContains(step, `"path":"parts[1].filters"`)
+	})
+}
+
+func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, viewer := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleViewer)
+	parts := make([]any, 13)
+	for i := range parts {
+		parts[i] = map[string]any{"type": "text", "text": "A line."}
+	}
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Long", "parts": parts}).
+		AssertFault("parts", "A screen has 1 to 12 parts.")
+
+	fees := map[string]any{"title": "Fees", "parts": []any{
+		map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Fees", "resource": "posts", "aggregate": "sum", "column": "fee"}}},
+		map[string]any{"type": "chart", "chart": "bar", "resource": "posts", "aggregate": "count", "date": "published_at", "interval": "week", "last": 8},
+	}}
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, fees).
+		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", viewer, fees).
+		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Weeks", "parts": fees["parts"].([]any)[1:]}).
+		AssertResolved().
+		AssertScreen(func(parts []schema.ScreenPartView) bool {
+			return len(parts) == 1 && parts[0].Type == schema.ScreenPartKindChart && parts[0].DataURL != nil
+		})
+}
+
+func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Posts", "parts": []any{
+			map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Posts", "resource": "posts", "aggregate": "count"}}},
+		}}),
+		halogentest.TextReply("Done."),
+	)
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Count the posts").AssertText("Done.")
+	conversation, call := answer.Message.Metadata.ConversationID, ""
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil && part.Tool.ToolName == "show-screen" {
+			call = part.Tool.ToolCallID
+		}
+	}
+	source := map[string]any{"conversationId": conversation, "toolCallId": call}
+	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+
+	const expired = 419
+	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(expired)
+	screen := client.ActingAs(editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
+		AssertStatus(http.StatusSeeOther).Header.Get("Location")
+	id := path.Base(screen)
+	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
+	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(expired)
+	client.ActingAs(editor).Get(forgeAssistant + "/screens/" + id + "/0").AssertOK()
+
+	anvil := "/admin/anvil"
+	elsewhere := client.ActingAs(editor)
+	elsewhere.Get(anvil + "/screens/" + id).AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/screens/" + id + "/0").AssertStatus(http.StatusNotFound)
+	elsewhere.PatchJSON(anvil+"/screens/"+id, map[string]any{"title": "Moved"}).AssertStatus(http.StatusNotFound)
+	elsewhere.DeleteJSON(anvil+"/screens/"+id, nil).AssertStatus(http.StatusNotFound)
+	elsewhere.WithoutRedirects().PostJSON(anvil+"/screens", map[string]any{"copy": id}).AssertStatus(http.StatusNotFound)
+	elsewhere.WithoutRedirects().PostJSON(anvil+"/screens", map[string]any{"source": source}).AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/assistant/conversations/" + conversation + "/calls/" + call + "/screen/0").AssertStatus(http.StatusNotFound)
+	elsewhere.Get(anvil + "/screens").AssertOK().AssertDontSee(id)
 }

@@ -513,6 +513,12 @@ export function closing(question: string, values: Record<string, string | number
     return words.replace(/\{(\d+\/[^}]+)\}/g, (place, pointer: string) => String(values[pointer] ?? place));
 }
 
+/** The closing words of the script's `question`, whatever the values in their places. */
+export function closingPattern(question: string) {
+    const parts = closing(question).split(/\{\d+\/[^}]+\}/);
+    return new RegExp(parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'));
+}
+
 /**
  * Opens the assistant from the top bar, in the panel's words: beside the page, a region, or over it on a phone, a
  * dialog.

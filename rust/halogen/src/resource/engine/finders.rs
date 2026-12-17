@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn a_create_sets_every_column_but_the_key_and_the_optional_ones() {
-        assert_eq!(required_columns::<Article>(), ["author_id", "votes"]);
+        assert_eq!(required_columns::<Article>(), ["author_id", "votes", "is_featured"]);
     }
 
     #[test]
