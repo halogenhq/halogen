@@ -151,7 +151,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			}
 		}
 	}
-	relatedChanges, err := r.writeRelated(ctx, record, written, nil)
+	relatedChanges, err := r.writeLinks(ctx, record, written, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 	}
 	before := r.model.Copy(record)
-	linkChanges, err := r.writeRelated(ctx, record, written, before)
+	linkChanges, err := r.writeLinks(ctx, record, written, before)
 	if err != nil {
 		return err
 	}
@@ -467,7 +467,7 @@ func (r *resource) hasRelatedValues() bool {
 		return true
 	}
 
-	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.RelatedValue() != nil })
+	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return relatedValueOf(input) != nil })
 }
 
 // An import's file holds no uploads.
@@ -480,46 +480,18 @@ func (r *resource) hasTree() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
-// writeRelated writes the related values that the request sent beside record, once it is written, and returns a change
-// for each that changed, as the edit page shows it, such as a link's keys in their order.
-func (r *resource) writeRelated(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
-	if len(written.related) == 0 {
-		return nil, nil
-	}
-	old := schema.ResourceRecord{}
-	if before != nil {
-		var err error
-		if old, err = r.editAttributes(before); err != nil {
-			return nil, err
-		}
-	}
-	changed := map[string]bool{}
+// writeLinks writes the links that the request sent beside record, and returns a change for each that changed, with
+// its keys in their order, for the write's event.
+func (r *resource) writeLinks(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
+	var changes []FieldChange
 	for _, sent := range written.related {
-		related := sent.input.RelatedValue()
-		wrote, err := related.Write(ctx, r.model, record, sent.value, before == nil)
+		change, err := relatedValueOf(sent.input).write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written})
 		if err != nil {
 			return nil, err
 		}
-		changed[sent.input.Field.Column] = wrote
-		if err := related.Load(ctx, r.model, []any{record}); err != nil {
-			return nil, err
+		if change != nil {
+			changes = append(changes, *change)
 		}
-	}
-	current, err := r.editAttributes(record)
-	if err != nil {
-		return nil, err
-	}
-	var changes []FieldChange
-	for _, sent := range written.related {
-		field := sent.input.Field.Column
-		if !changed[field] {
-			continue
-		}
-		change := FieldChange{Field: field, Old: jsontext.Value("null"), New: current[field]}
-		if before != nil {
-			change.Old = old[field]
-		}
-		changes = append(changes, change)
 	}
 
 	return changes, nil
@@ -623,7 +595,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		switch {
 		case field.CurrentPassword:
 			continue
-		case field.RelatedValue() != nil:
+		case field.Link != nil:
 			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:
