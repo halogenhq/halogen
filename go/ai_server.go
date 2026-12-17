@@ -18,7 +18,8 @@ import (
 )
 
 // The panel is the resource server of its MCP server and of its HTTP API. Each request brings its credential, a personal
-// access token or an OAuth token that was issued for the MCP server, and never the panel's session cookie.
+// access token or an OAuth token that was issued for the URL that it calls (RFC 8707), and never the panel's session
+// cookie.
 
 const (
 	mcpPath = "/mcp"
@@ -42,7 +43,7 @@ func (p *panel) rootURL(ctx context.Context) string {
 }
 
 func (p *panel) mcpURL(ctx context.Context) string {
-	return p.rootURL(ctx) + mcpPath
+	return p.serverURL(ctx, tokenServerMCP)
 }
 
 // The panel's path without the slash of a panel at the root.
@@ -60,20 +61,17 @@ func originOfURL(url string) string {
 	return scheme + "://" + host
 }
 
-// The well-known path precedes the server's own (RFC 9728, section 3.1).
-func (p *panel) resourceMetadataURL(ctx context.Context) string {
-	resource := p.mcpURL(ctx)
+// The metadata of the server at resource, whose well-known path precedes the server's own (RFC 9728, section 3.1).
+func metadataURL(resource string) string {
 	origin := originOfURL(resource)
 
-	return origin + "/.well-known/oauth-protected-resource" + strings.TrimPrefix(resource, origin)
+	return origin + protectedResourcePath + strings.TrimPrefix(resource, origin)
 }
 
 // The routes of a program run outside the panel's session. A page at /{tenant}, or the impersonation link's
-// /{impersonation}/{user}, would take a GET of a path that only a POST has.
+// /{impersonation}/{user}, would take a GET of a path that only a POST has. The authorization server issues the tokens
+// of the MCP server and of the HTTP API.
 func (p *panel) aiRoutes(route *routing.Router) {
-	if p.ai.mcp == nil {
-		return
-	}
 	name, base := "halogen."+p.id+".", p.basePath()
 	limited := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
 		return route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
@@ -81,14 +79,18 @@ func (p *panel) aiRoutes(route *routing.Router) {
 	postOnly := func(path string) {
 		route.Match([]string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}, path, refuseMethod)
 	}
-	limited(route.Get("/.well-known/oauth-protected-resource"+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
-	limited(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
-	if p.tenancy != nil {
+	if p.ai.mcp != nil {
+		limited(route.Get(protectedResourcePath+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
+		limited(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
+	}
+	if p.ai.mcp != nil && p.tenancy != nil {
 		postOnly(base + mcpPath)
 		tenants, path := route, base+p.tenantRoutePath()+mcpPath
 		if p.tenantOptions.domain != "" {
 			tenants, path = route.Domain(p.tenantOptions.domain), base+mcpPath
 		}
+		// Each tenant's URL has its own metadata, since a client checks that it names the very URL that it called.
+		limited(tenants.Get(protectedResourcePath+path, p.showProtectedResource).Name(name+"tenant.mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
 		limited(tenants.Post(path, p.callMCP).Name(name+"tenant.mcp"), "halogen.mcp", 600, programBody)
 	}
 	if p.ai.endpoints == nil {
@@ -109,31 +111,41 @@ func refuseMethod(*web.Request) *web.Response {
 	return web.Fail(&web.Error{Status: http.StatusMethodNotAllowed, Header: http.Header{"Allow": {http.MethodPost}}})
 }
 
+// The metadata of the URL that the client called names that URL, the panel's or a tenant's, as the client checks.
 func (p *panel) showProtectedResource(r *web.Request) *web.Response {
-	var issuers []string
-	if p.ai.oauth != nil {
-		issuers = append(issuers, p.rootURL(r))
+	resource, err := p.calledURL(r, tokenServerMCP)
+	if err != nil {
+		return web.Fail(err)
 	}
 
-	return oauth.Document(oauth.ProtectedResourceMetadata(p.mcpURL(r), p.brandName, issuers...))
+	return oauth.Document(oauth.ProtectedResourceMetadata(resource, p.brandName, p.issuers(r)...))
 }
 
-// It returns who the client acts as, or the answer that refuses it.
-func (p *panel) authenticateClient(r *web.Request) (*caller, *web.Response, error) {
-	resource := p.mcpURL(r)
+// The authorization server that issues the tokens of the panel's servers, none without OAuth.
+func (p *panel) issuers(ctx context.Context) []string {
+	if p.ai.oauth == nil {
+		return nil
+	}
+
+	return []string{p.rootURL(ctx)}
+}
+
+// It returns who the client acts as at resource, the URL that it called, or the answer that refuses it. A token of the
+// MCP server at the panel's URL works under each tenant that its grant reaches too.
+func (p *panel) authenticateClient(r *web.Request, resource string) (*caller, *web.Response, error) {
 	if origin := r.Header.Get("Origin"); origin != "" && !p.ai.mcp.Allows(origin, originOfURL(resource)) {
 		return nil, web.Text("The request's origin may not reach this server.").WithStatus(http.StatusForbidden), nil
 	}
 	bearer := r.BearerToken()
 	if bearer == "" {
-		return nil, p.unauthenticated(r, ""), nil
+		return nil, unauthenticated(resource, ""), nil
 	}
-	caller, err := p.callerOf(r, bearer, resource)
+	caller, err := p.callerOf(r, bearer, p.mcpURL(r), resource)
 	if err != nil {
 		return nil, nil, err
 	}
 	if caller == nil {
-		return nil, p.unauthenticated(r, "invalid_token"), nil
+		return nil, unauthenticated(resource, "invalid_token"), nil
 	}
 	allowed, err := isAllowed(p.admits(r, caller.user))
 	if err != nil {
@@ -146,9 +158,9 @@ func (p *panel) authenticateClient(r *web.Request) (*caller, *web.Response, erro
 	return caller, nil, nil
 }
 
-// An OAuth token works only where audience is the server that it was issued for, and nowhere without one. A token whose
-// user is gone names nobody.
-func (p *panel) callerOf(ctx context.Context, bearer, audience string) (*caller, error) {
+// An OAuth token works only where one of audiences is the URL that it was issued for, and nowhere without one. A token
+// whose user is gone names nobody.
+func (p *panel) callerOf(ctx context.Context, bearer string, audiences ...string) (*caller, error) {
 	found, id := &caller{}, ""
 	if p.ai.tokens != nil {
 		token, err := p.ai.tokens.Authenticate(ctx, bearer)
@@ -160,12 +172,12 @@ func (p *panel) callerOf(ctx context.Context, bearer, audience string) (*caller,
 			found.client, found.token = token.Name, token.ID
 		}
 	}
-	if id == "" && audience != "" && p.ai.oauth != nil {
+	if id == "" && len(audiences) > 0 && p.ai.oauth != nil {
 		token, err := p.ai.oauth.Authenticate(ctx, bearer)
 		if err != nil {
 			return nil, err
 		}
-		if token != nil && token.Resource == audience {
+		if token != nil && slices.Contains(audiences, token.Resource) {
 			id, found.grant, found.credential = token.User, token.Grant, "oauth:"+token.Client
 			found.token = token.ID
 			if found.client, err = p.clientName(ctx, id, token.Client); err != nil {
@@ -200,8 +212,9 @@ func (p *panel) clientName(ctx context.Context, user, id string) (string, error)
 	return id, nil
 }
 
-func (p *panel) unauthenticated(ctx context.Context, failure string) *web.Response {
-	value := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", p.resourceMetadataURL(ctx), ai.ScopeRead)
+// The challenge at resource, the URL that the client called, names that URL's metadata.
+func unauthenticated(resource, failure string) *web.Response {
+	value := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL(resource), ai.ScopeRead)
 	if failure != "" {
 		value += fmt.Sprintf(", error=%q", failure)
 	}

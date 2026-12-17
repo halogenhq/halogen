@@ -191,10 +191,12 @@ pub fn panel() -> Panel<User> {
         // Staff connect Claude and ChatGPT to the newsroom's MCP server, which acts as them within what they allow on
         // the consent page, and revoke a client from their account. A client that predates metadata documents
         // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
-        .mcp(Mcp::new().oauth().dynamic_client_registration().action::<PurgeCache>())
         .oauth::<OauthClient>()
+        .dynamic_client_registration()
+        .mcp(Mcp::new().action::<PurgeCache>())
         // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
-        // staff member's personal access token.
+        // staff member's personal access token. A client that a member connects with OAuth asks again for the API,
+        // apart from the MCP server, and its token works at the one that it asked for.
         .api(Api::new())
         // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
         // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.

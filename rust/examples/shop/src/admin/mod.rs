@@ -38,7 +38,7 @@ pub fn panel() -> Panel<User> {
         .renderer::<React>()
         .access_tokens::<AccessToken>()
         .oauth::<OauthClient>()
-        .mcp(halogen::ai::Mcp::new().oauth())
+        .mcp(halogen::ai::Mcp::new())
         // The team asks about the orders and the catalog in its own words, from every page,
         // once `.env` names a provider.
         .conversations::<Conversation>()

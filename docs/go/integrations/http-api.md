@@ -1,6 +1,6 @@
 ---
 title: Serve an HTTP API
-description: Open chosen resource operations to scripts as JSON over HTTP in Go, with personal access tokens, ETag preconditions, problem details and an OpenAPI document.
+description: Open chosen resource operations to scripts as JSON over HTTP in Go, with personal access or OAuth tokens, ETag preconditions, problem details and an OpenAPI document.
 type: how-to
 related:
   - shared/http-api
@@ -12,7 +12,7 @@ prerequisites:
   - concepts/three-doors
 ---
 
-Shop's warehouse runs a script that lists pending orders, ships a selection and corrects delivery notes. It sends a staff member's [personal access token](access.md), and an operation runs when the resource opens it and the user's policy allows it. [HTTP API requests and responses](../../shared/http-api.md) holds the wire format.
+Shop's warehouse runs a script that lists pending orders, ships a selection and corrects delivery notes. It sends a staff member's [personal access token](access.md), or a token that a staff member let it have through [OAuth](oauth.md), and an operation runs when the resource opens it and the user's policy allows it. [HTTP API requests and responses](../../shared/http-api.md) holds the wire format.
 
 ## Enable the API
 
@@ -22,13 +22,13 @@ Give the panel its token store and pass `api.New()` to `API`. This panel keeps t
 
 The orders answer at `/admin/api/orders`, and one order at `/admin/api/orders/{number}`. In a panel with tenants the API is at `{panel}/{tenant}/api`. An unknown path under it answers a `404` problem, never the login page.
 
-The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The panel issues OAuth tokens for its [MCP server](mcp-server.md) alone, so the API takes personal access tokens only. Without their store, `Register` returns an error:
+The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's [OAuth server](oauth.md), it also takes the tokens issued for its own URL, and none of those for the [MCP server](mcp-server.md). With neither, `Register` returns an error:
 
 ```text
-halogen: the admin panel: its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), whose table halogen:install --ai writes
+halogen: the admin panel: its API accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))
 ```
 
-A call without a working token answers `401`. Its `WWW-Authenticate` challenge names the metadata at `/.well-known/oauth-protected-resource/admin/api`, with `error="invalid_token"` for a token that the panel doesn't take.
+A call without a working token answers `401`. Its `WWW-Authenticate` challenge names the metadata at `/.well-known/oauth-protected-resource/admin/api`, which names the panel's authorization server when it has one, with `error="invalid_token"` for a token that the panel doesn't take.
 
 ## Open a resource's operations
 

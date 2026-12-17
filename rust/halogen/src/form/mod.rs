@@ -11,6 +11,7 @@ pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
 pub(crate) mod options;
+pub(crate) mod related;
 mod rules;
 mod secret;
 pub(crate) mod spec;
@@ -57,7 +58,7 @@ pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
 pub use fields::select::{ParentValue, Parents, SearchResults, Select};
-pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results};
+pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, value_labels};
 pub use fields::slider::Slider;
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{InputMask, Masked, Money, Pattern, TextInput, TextInputDefault, Unmasked};
@@ -86,6 +87,7 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
+pub use related::{Change, Check, Read, RelatedValue, Save};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub use secret::Secret;

@@ -333,6 +333,13 @@ impl<R: StoreResource> StoreParts<R> {
                     field.name(),
                 ));
             }
+            if field.related_value().is_some() {
+                problems.push(format!(
+                    "{name}'s store writes the record alone, not the related value of its `{}` field, which a plugin \
+                     keeps in rows of its own: keep the value in the record that the store saves",
+                    field.name(),
+                ));
+            }
             if self.declaration.version_check && field.name() == "version" {
                 problems.push(format!(
                     "{name} can't show a field named `version`: the edit page's record holds the record's version \

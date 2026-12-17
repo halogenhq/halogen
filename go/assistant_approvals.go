@@ -137,9 +137,15 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 			results[proposal.ToolCallID] = result
 		}
 	}
-	x.steps.Proposals = nil
-	for i := len(x.steps.Messages) - 1; i >= 0; i-- {
-		message := x.steps.Messages[i]
+	x.steps.answered(results)
+}
+
+// answered puts the results of the proposals in place of what the last tool message told the model of them, and lets
+// no proposal wait.
+func (s *runSteps) answered(results map[string]assistant.ToolResult) {
+	s.Proposals = nil
+	for i := len(s.Messages) - 1; i >= 0; i-- {
+		message := s.Messages[i]
 		if message.Role != assistant.RoleTool {
 			continue
 		}
@@ -153,6 +159,50 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 
 		break
 	}
+}
+
+// declineWaiting is an answer whose proposals wait, once the user wrote again instead of answering them: each one
+// declined, which the model reads with the next message, and the answer completed.
+func declineWaiting(stored assistant.StoredMessage) (assistant.Written, error) {
+	var steps runSteps
+	if err := json.Unmarshal(stored.Steps, &steps); err != nil {
+		return assistant.Written{}, err
+	}
+	steps.Events = slices.DeleteFunc(steps.Events, func(event runEvent) bool { return event.Event == "end" })
+	var built answer
+	for _, event := range steps.Events {
+		if err := built.apply(event); err != nil {
+			return assistant.Written{}, err
+		}
+	}
+	happened := func(event runEvent) {
+		steps.Events = append(steps.Events, event)
+		_ = built.apply(event)
+	}
+	output, err := json.Marshal(map[string]string{"error": "declined", "message": "The user sent a message instead of approving this call, so nothing ran."})
+	if err != nil {
+		return assistant.Written{}, err
+	}
+	results := map[string]assistant.ToolResult{}
+	for _, proposal := range steps.Proposals {
+		happened(runEvent{Event: "answer", ApprovalID: proposal.ID})
+		happened(runEvent{Event: "denied", ToolCallID: proposal.ToolCallID})
+		results[proposal.ToolCallID] = assistant.ToolResult{ID: proposal.ToolCallID, Name: proposal.Tool, Output: string(output), Denied: true}
+	}
+	steps.answered(results)
+	for i := range steps.Messages {
+		steps.Messages[i].ReplayBlocks = nil
+	}
+	metadata := built.message.Metadata
+	metadata.Status = schema.MessageStatusCompleted
+	happened(runEvent{Event: "end", Metadata: &metadata})
+	parts, err := json.Marshal(built.message.Parts)
+	if err != nil {
+		return assistant.Written{}, err
+	}
+	encoded, err := json.Marshal(steps)
+
+	return assistant.Written{Parts: parts, Steps: encoded, InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}, err
 }
 
 // declined is what the model reads of a call that the user declined, with what they said.

@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
 use crate::form::options::{FieldOptions, OptionsQuery};
-use crate::form::{Field, FieldAccess, FormSpec, SelectModals, download_urls, file_urls, located, search_results};
+use crate::form::{
+    Field, FieldAccess, FormSpec, SelectModals, download_urls, file_urls, located, search_results, value_labels,
+};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update, Write, WriteKind};
@@ -122,9 +124,12 @@ pub(crate) async fn options<U: PanelUser>(
         let fields = resource.schema().form_fields();
         fields.into_iter().find(|candidate| candidate.name() == field)
     });
-    if let Some(searched) = searched
-        && let Some(found) = search_results(searched, query.search.as_deref().unwrap_or_default()).await?
-    {
+    let found = match searched {
+        Some(searched) if !query.values.is_empty() => value_labels(searched, query.values.clone()).await?,
+        Some(searched) => search_results(searched, query.search.as_deref().unwrap_or_default()).await?,
+        None => None,
+    };
+    if let Some(found) = found {
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }

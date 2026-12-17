@@ -6,13 +6,19 @@ use laravel::prelude::*;
 use super::oauth_consents::server;
 use crate::ai::oauth::authorization_server_metadata;
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
+use crate::panel::AnyPanel;
 use crate::{Panel, PanelId, PanelUser};
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
-    let (mcp, _) = server(&panel)?;
-    let enterprise = laravel::config()
-        .get::<EnterpriseAuthorization>()
-        .is_some_and(EnterpriseAuthorization::is_enabled);
-    let metadata = authorization_server_metadata(&panel.root_url(""), mcp, enterprise);
+    server(&panel)?;
+    let metadata = authorization_server_metadata(&panel.root_url(""), panel.ai.has_registration, enterprise(&panel));
     Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], Json(metadata)).into_response())
+}
+
+// An identity provider's grant is for the MCP server alone.
+pub(crate) fn enterprise<U>(panel: &AnyPanel<U>) -> bool {
+    panel.ai.mcp.is_some()
+        && laravel::config()
+            .get::<EnterpriseAuthorization>()
+            .is_some_and(EnterpriseAuthorization::is_enabled)
 }

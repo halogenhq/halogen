@@ -99,11 +99,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             #none => #ok(#none),
         }
     };
-    let consent_of = quote! {
+    let consents_of = quote! {
         #consents::query()
             .filter(#consents::user_id.eq(#user_key))
             .filter(#consents::oauth_client_id.eq(#client_key))
     };
+    let consent_at = quote! { #consents_of.filter(#consents::resource.eq(resource)) };
 
     Ok(quote! {
         impl ::halogen::store::OauthStore<#user> for #clients {
@@ -140,20 +141,27 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             async fn consent(
                 user: &#user,
                 client: &str,
+                resource: &str,
             ) -> ::laravel::Result<::core::option::Option<#oauth::Consent>> {
-                let consent = #consent_of.first().await?;
-                #ok(consent.map(|consent| #oauth::Consent { grant: consent.scopes.0, issuer: consent.issuer }))
+                let consent = #consent_at.first().await?;
+                #ok(consent.map(|consent| #oauth::Consent {
+                    resource: consent.resource,
+                    grant: consent.scopes.0,
+                    issuer: consent.issuer,
+                }))
             }
 
             async fn save_consent(user: &#user, client: &str, consent: #oauth::Consent) -> ::laravel::Result<()> {
-                let scopes = ::laravel::db::Json(consent.grant);
-                let issuer = consent.issuer;
-                if #consent_of.first().await?.is_some() {
-                    ::laravel::model::update!(#consent_of { scopes: scopes, issuer: issuer }).await?;
+                let #oauth::Consent { resource: server, grant, issuer } = consent;
+                let scopes = ::laravel::db::Json(grant);
+                let resource = server.as_str();
+                if #consent_at.first().await?.is_some() {
+                    ::laravel::model::update!(#consent_at { scopes: scopes, issuer: issuer }).await?;
                 } else {
                     let user_id = #user_key;
                     let oauth_client_id = #client_key;
-                    ::laravel::model::create!(#consents { user_id, oauth_client_id, scopes, issuer }).await?;
+                    let resource = server;
+                    ::laravel::model::create!(#consents { user_id, oauth_client_id, resource, scopes, issuer }).await?;
                 }
                 #ok(())
             }
@@ -169,15 +177,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 }
                 let keys: ::std::vec::Vec<_> =
                     rows.iter().map(|row| ::core::clone::Clone::clone(&row.oauth_client_id)).collect();
-                let mut clients = #clients::query().filter(#clients::id.is_in(keys)).get().await?;
-                let to_client = #to_client;
-                // A user connects a client once, so each client answers one consent.
+                let clients: ::std::vec::Vec<#oauth::OauthClient> =
+                    #clients::query().filter(#clients::id.is_in(keys)).get().await?.into_iter().map(#to_client).collect();
                 #ok(rows
                     .into_iter()
                     .filter_map(|row| {
-                        let client = clients.iter().position(|client| client.id == row.oauth_client_id)?;
+                        let id = ::std::string::ToString::to_string(&row.oauth_client_id);
+                        let client = clients.iter().find(|client| client.id == id)?;
                         #some(#oauth::ConnectedClient {
-                            client: to_client(clients.swap_remove(client)),
+                            client: ::core::clone::Clone::clone(client),
+                            resource: row.resource,
                             grant: row.scopes.0,
                             issuer: row.issuer,
                             connected_at: row.created_at,
@@ -187,7 +196,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             async fn revoke_consent(user: &#user, client: &str) -> ::laravel::Result<()> {
-                if #consent_of.delete().await? == 0 {
+                if #consents_of.delete().await? == 0 {
                     return ::core::result::Result::Err(::laravel::abort(404));
                 }
                 ::laravel::model::update!(

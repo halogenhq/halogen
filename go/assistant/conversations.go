@@ -177,17 +177,24 @@ func (c *Conversations) Messages(ctx context.Context, id string) ([]StoredMessag
 	}
 	messages := make([]StoredMessage, len(rows))
 	for i, row := range rows {
-		status := row.Status
-		if status == "running" && date.Now(ctx).Sub(row.UpdatedAt) > heartbeat {
-			status = "interrupted"
-		}
-		messages[i] = StoredMessage{
-			ID: row.ID, Position: row.Position, Role: row.Role, Status: status, Parts: row.Parts.Value, Steps: row.Steps.Value,
-			InputTokens: row.InputTokens, OutputTokens: row.OutputTokens, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		}
+		messages[i] = row.stored(ctx)
 	}
 
 	return messages, nil
+}
+
+// stored is the message that row keeps, whose run reads as interrupted once
+// nothing wrote it for long.
+func (row messageRow) stored(ctx context.Context) StoredMessage {
+	status := row.Status
+	if status == "running" && date.Now(ctx).Sub(row.UpdatedAt) > heartbeat {
+		status = "interrupted"
+	}
+
+	return StoredMessage{
+		ID: row.ID, Position: row.Position, Role: row.Role, Status: status, Parts: row.Parts.Value, Steps: row.Steps.Value,
+		InputTokens: row.InputTokens, OutputTokens: row.OutputTokens, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
 }
 
 // Rename sets the title of user's conversation id in place, and reports
@@ -282,8 +289,10 @@ func (c *Conversations) Open(ctx context.Context, user, place, title string, par
 
 // Continue adds the user's message of parts and the answer that runs to the
 // conversation id, and reports false when a run of it goes on. A run whose
-// row nothing wrote for long gives way, and reads as interrupted.
-func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value) (Opened, bool, error) {
+// row nothing wrote for long gives way, and reads as interrupted. An answer
+// whose proposals wait completes with what decline writes of it, in the same
+// transaction, so that no proposal stays to approve.
+func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.Value, decline func(StoredMessage) (Written, error)) (Opened, bool, error) {
 	opened := Opened{ConversationID: id, MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
 	admitted, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		taken, err := db.Table(c.conversations).WhereEq("id", id).WhereNull("running_message_id").
@@ -293,6 +302,21 @@ func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.
 		}
 		if taken == 0 {
 			if taken, err = c.takeOver(ctx, id, opened); err != nil || taken == 0 {
+				return false, err
+			}
+		}
+		waiting, err := db.Table(c.messages).WhereEq("conversation_id", id).WhereEq("status", "awaitingApproval").Get[messageRow](ctx)
+		if err != nil {
+			return false, err
+		}
+		for _, row := range waiting {
+			written, err := decline(row.stored(ctx))
+			if err != nil {
+				return false, err
+			}
+			values := written.values(ctx)
+			values["status"] = "completed"
+			if _, err := db.Table(c.messages).WhereEq("id", row.ID).WhereEq("status", "awaitingApproval").Update(ctx, values); err != nil {
 				return false, err
 			}
 		}

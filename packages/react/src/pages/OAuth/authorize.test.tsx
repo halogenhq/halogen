@@ -22,6 +22,7 @@ const props = (overrides: Partial<OauthAuthorizeProps> = {}): OauthAuthorizeProp
         { value: '2', label: 'The Anvil' },
     ],
     isStepUp: false,
+    server: { url: 'http://localhost/admin/forge/api', label: 'HTTP API of The Forge' },
     ...overrides,
 });
 
@@ -44,6 +45,11 @@ afterEach(() => {
 });
 
 describe('the consent page', () => {
+    it('names the server that the client asks for', () => {
+        render(<Authorize {...props()} />);
+        expect(screen.getByText('It asks for access to the HTTP API of The Forge.')).toBeTruthy();
+    });
+
     it('lets a client work wherever the user does unless they pick tenants', () => {
         render(<Authorize {...props()} />);
         fireEvent.click(allow());

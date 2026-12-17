@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
@@ -18,6 +19,12 @@ import (
 	"shop/policies"
 	"shop/tests"
 )
+
+// ownActions keeps a sample's orders, which run the sample's actions in place of Shop's, to the reads that every
+// resource opens to AI: Shop's access opens its own actions.
+func ownActions(orders *halogen.Resource[models.Order, models.User]) *halogen.Resource[models.Order, models.User] {
+	return orders.AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
+}
 
 func client(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
@@ -29,7 +36,7 @@ func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *larav
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).Resources(resources...)
+		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).Resources(resources...)
 		options.Packages = []laravel.Package{panel}
 	}))
 }

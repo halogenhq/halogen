@@ -205,6 +205,41 @@ func NewLoadedTextColumn[M any, K comparable, V any](name string, key func(recor
 	return c
 }
 
+// RelatedLoader is what a related value loads for a page's records, as a
+// form.RelatedValue does.
+type RelatedLoader[M, V any] interface {
+	Load(ctx context.Context, records []*M) ([]V, error)
+}
+
+// NewRelatedTextColumn returns a column that shows what value, a plugin's
+// form.RelatedValue, loads for the records of a page, under name, with one
+// Load for the page, such as a type of tags that the plugin keeps in rows of
+// its own. The column is [TextColumn.Lazy], as [NewLoadedTextColumn]'s is.
+func NewRelatedTextColumn[M, V any](name string, value RelatedLoader[M, V]) *TextColumn {
+	c := NewComputedTextColumn(name, func(*M) *V { return nil }).Lazy()
+	c.computed = reflect.TypeFor[V]()
+	c.load = func(ctx context.Context, records []any) ([]any, error) {
+		typed := make([]*M, len(records))
+		for at, record := range records {
+			typed[at] = rows.As[M](record)
+		}
+		found, err := value.Load(ctx, typed)
+		if err != nil {
+			return nil, err
+		}
+		values := make([]any, len(records))
+		for at := range values {
+			if at < len(found) {
+				values[at] = found[at]
+			}
+		}
+
+		return values, nil
+	}
+
+	return c
+}
+
 // NewJoinRowTextColumn returns a column of a relation manager's table that
 // shows the column of the join row that links each record to the owner,
 // which field returns of the join row's struct J, as a pointer to its field:

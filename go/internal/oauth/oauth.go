@@ -4,9 +4,13 @@
 // documents and an identity provider's assertions. The panel's handlers read
 // the requests and answer them.
 //
-// Every token stands on a consent. It is stored first and checked against its
-// consent after, which a revocation deletes before it revokes the tokens, so
-// no token that was issued meanwhile stays active.
+// A token is bound to one URL of the panel's MCP server or its HTTP API (RFC
+// 8707), at the panel's URL or under a tenant, and stands on the user's
+// consent to that server, which is kept under the server's URL at the panel's
+// own: a consent to the MCP server never opens the API. A token is stored
+// first and checked against its consent after, which a revocation deletes
+// before it revokes the tokens, so no token that was issued meanwhile stays
+// active.
 package oauth
 
 import (
@@ -150,14 +154,15 @@ func (s *Server) Prune(ctx context.Context) (int, error) {
 	return s.store.prune(ctx, now(ctx).Add(-kept))
 }
 
-// Connections returns the clients that may act as user, the newest first.
+// Connections returns user's consents, one for each client and server, the
+// newest first.
 func (s *Server) Connections(ctx context.Context, user string) ([]Connection, error) {
 	return s.store.connections(ctx, user)
 }
 
-// Disconnect ends the access of the client whose row is id to user's account,
-// whose tokens stop at their next request. It returns the client, or nil when
-// it has none.
+// Disconnect ends the access of the client whose row is id to user's account
+// at every server, whose tokens stop at their next request. It returns the
+// client, or nil when it has none.
 func (s *Server) Disconnect(ctx context.Context, user, id string) (*Connection, error) {
 	connections, err := s.store.connections(ctx, user)
 	if err != nil {
@@ -244,10 +249,11 @@ func (s *Server) KnownClient(ctx context.Context, clientID string) (*Client, err
 	return client, nil
 }
 
-// Consent returns what user themselves let client do, or false. An identity
-// provider's grant isn't theirs, so the consent page still asks them.
-func (s *Server) Consent(ctx context.Context, user string, client *Client) (ai.Grant, bool, error) {
-	consent, err := s.store.consent(ctx, user, client.ID)
+// Consent returns what user themselves let client do at the server whose URL
+// is server, or false. An identity provider's grant isn't theirs, so the
+// consent page still asks them.
+func (s *Server) Consent(ctx context.Context, user string, client *Client, server string) (ai.Grant, bool, error) {
+	consent, err := s.store.consent(ctx, user, client.ID, server)
 	if err != nil || consent == nil || consent.Issuer != nil {
 		return ai.Grant{}, false, err
 	}
@@ -255,15 +261,22 @@ func (s *Server) Consent(ctx context.Context, user string, client *Client) (ai.G
 	return consent.Scopes.V, true, nil
 }
 
-// Allow keeps grant as user's consent to client, over what they allowed
-// before, and returns the event of what it changed, or nil.
-func (s *Server) Allow(ctx context.Context, user string, client *Client, grant ai.Grant) (any, error) {
-	earlier, had, err := s.Consent(ctx, user, client)
+// Granted returns what user themselves let client do at each of the panel's
+// servers.
+func (s *Server) Granted(ctx context.Context, user string, client *Client) ([]ai.Grant, error) {
+	return s.store.ownConsents(ctx, user, client.ID)
+}
+
+// Allow keeps grant as user's consent to client at the server whose URL is
+// server, over what they allowed there before, and returns the event of what
+// it changed, or nil.
+func (s *Server) Allow(ctx context.Context, user string, client *Client, server string, grant ai.Grant) (any, error) {
+	earlier, had, err := s.Consent(ctx, user, client, server)
 	if err != nil {
 		return nil, err
 	}
 	if !had {
-		if err := s.store.saveConsent(ctx, user, client.ID, grant, nil); err != nil {
+		if err := s.store.saveConsent(ctx, user, client.ID, server, grant, nil); err != nil {
 			return nil, err
 		}
 
@@ -273,7 +286,7 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, grant a
 	if same(consent, earlier) {
 		return nil, nil
 	}
-	if err := s.store.saveConsent(ctx, user, client.ID, consent, nil); err != nil {
+	if err := s.store.saveConsent(ctx, user, client.ID, server, consent, nil); err != nil {
 		return nil, err
 	}
 	// The tokens that the client holds already reach the tenants that the user just took from it.
@@ -301,9 +314,15 @@ func (s *Server) IssueCode(ctx context.Context, user string, asked *Authorizatio
 	})
 }
 
-// Exchange trades an authorization code for tokens (RFC 6749, section 4.1.3).
-// The code is spent before its checks, so a failed exchange uses it up.
-func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectURI, verifier, resource string) (*Tokens, error) {
+// ConsentOf returns the URL of the consent that a token bound to resource
+// stands on, its server's at the panel's own URL, or false for a resource
+// that is no server of the panel.
+type ConsentOf func(resource string) (string, bool)
+
+// Exchange trades an authorization code for tokens of resource (RFC 6749,
+// section 4.1.3), which must be the code's. The code is spent before its
+// checks, so a failed exchange uses it up.
+func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectURI, verifier, resource string, consentOf ConsentOf) (*Tokens, error) {
 	code, err := s.store.takeCode(ctx, HashOf(secret))
 	if err != nil {
 		return nil, err
@@ -322,14 +341,19 @@ func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectU
 	case code.Resource != resource:
 		return nil, InvalidTarget("the resource isn't the authorization request's")
 	}
+	server, ok := consentOf(resource)
+	if !ok {
+		return nil, InvalidTarget("the resource is no server of the panel")
+	}
 
-	return s.issue(ctx, code.User, client, code.Grant, resource, true)
+	return s.issue(ctx, code.User, client, code.Grant, resource, server, true)
 }
 
 // Refresh trades a refresh token for new tokens (RFC 6749, section 6), for
-// scope or, when it's empty, for all that the token had. One that is used
-// again revokes every token that client holds of its user.
-func (s *Server) Refresh(ctx context.Context, client *Client, secret string, scope ai.Grant, resource string) (*Tokens, error) {
+// scope or, when it's empty, for all that the token had, bound to the refresh
+// token's resource, which asked names again unless it's empty. One that is
+// used again revokes every token that client holds of its user.
+func (s *Server) Refresh(ctx context.Context, client *Client, secret string, scope ai.Grant, asked string, consentOf ConsentOf) (*Tokens, error) {
 	token, err := s.store.findToken(ctx, "refresh_token_hash", HashOf(secret))
 	if err != nil {
 		return nil, err
@@ -343,8 +367,12 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, s.replayed(ctx, token)
 	case !token.isRefreshable(now(ctx)):
 		return nil, invalidGrant("the refresh token expired")
-	case token.Resource != resource:
+	case asked != "" && asked != token.Resource:
 		return nil, InvalidTarget("the resource isn't the refresh token's")
+	}
+	server, ok := consentOf(token.Resource)
+	if !ok {
+		return nil, InvalidTarget("the resource is no server of the panel")
 	}
 	grant := token.Grant
 	if scope = WhereAllowed(scope, grant); !scope.IsEmpty() {
@@ -353,7 +381,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		}
 		grant = scope
 	}
-	row, tokens := mint(ctx, client, grant, resource, true)
+	row, tokens := mint(ctx, client, grant, token.Resource, true)
 	rotated, err := s.store.rotateToken(ctx, token.ID, token.User, row)
 	if err != nil {
 		return nil, err
@@ -363,7 +391,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, s.replayed(ctx, token)
 	}
 
-	return s.held(ctx, token.User, client, rotated, grant, tokens)
+	return s.held(ctx, token.User, client, server, rotated, grant, tokens)
 }
 
 func (s *Server) replayed(ctx context.Context, token *Token) error {
@@ -398,15 +426,16 @@ func (s *Server) Revoke(ctx context.Context, client *Client, secret string) erro
 
 // IssueFor returns an access token of user for client, which the identity
 // provider issuer granted, without a refresh token: the client asks the
-// provider again instead. It keeps the grant as a consent that names issuer,
-// unless the user gave theirs.
+// provider again instead. The token is for the panel's MCP server at its own
+// URL, resource, which is also its consent's. It keeps the grant as a consent
+// that names issuer, unless the user gave theirs.
 func (s *Server) IssueFor(ctx context.Context, user string, client *Client, grant ai.Grant, issuer, resource string) (*Tokens, error) {
-	earlier, err := s.store.consent(ctx, user, client.ID)
+	earlier, err := s.store.consent(ctx, user, client.ID, resource)
 	if err != nil {
 		return nil, err
 	}
 	if earlier == nil || earlier.Issuer != nil {
-		if err := s.store.saveConsent(ctx, user, client.ID, grant, &issuer); err != nil {
+		if err := s.store.saveConsent(ctx, user, client.ID, resource, grant, &issuer); err != nil {
 			return nil, err
 		}
 	} else {
@@ -414,22 +443,23 @@ func (s *Server) IssueFor(ctx context.Context, user string, client *Client, gran
 		grant = WhereAllowed(grant, earlier.Scopes.V)
 	}
 
-	return s.issue(ctx, user, client, grant, resource, false)
+	return s.issue(ctx, user, client, grant, resource, resource, false)
 }
 
-func (s *Server) issue(ctx context.Context, user string, client *Client, grant ai.Grant, resource string, refresh bool) (*Tokens, error) {
+// The token works at resource and stands on the consent to the server whose URL is server.
+func (s *Server) issue(ctx context.Context, user string, client *Client, grant ai.Grant, resource, server string, refresh bool) (*Tokens, error) {
 	row, tokens := mint(ctx, client, grant, resource, refresh)
 	id, err := s.store.createToken(ctx, user, row)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.held(ctx, user, client, id, row.grant, tokens)
+	return s.held(ctx, user, client, server, id, row.grant, tokens)
 }
 
 // Stored already, so a revocation that came meanwhile either revoked the token or left it without a consent.
-func (s *Server) held(ctx context.Context, user string, client *Client, id string, grant ai.Grant, tokens *Tokens) (*Tokens, error) {
-	consent, err := s.store.consent(ctx, user, client.ID)
+func (s *Server) held(ctx context.Context, user string, client *Client, server, id string, grant ai.Grant, tokens *Tokens) (*Tokens, error) {
+	consent, err := s.store.consent(ctx, user, client.ID, server)
 	if err != nil {
 		return nil, err
 	}

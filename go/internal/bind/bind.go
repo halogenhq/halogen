@@ -219,6 +219,35 @@ func (p *Probe) ResolveWriteOnly(ptr any) (Field, error) {
 	return p.resolve(ptr, true)
 }
 
+// ResolveRelated returns the field that ptr, a pointer to a field of the
+// probe that no column holds, names by its JSON name: a field whose value a
+// plugin's related value loads and writes in rows of its own.
+func (p *Probe) ResolveRelated(ptr any) (Field, error) {
+	target := reflect.ValueOf(ptr)
+	if target.Kind() != reflect.Pointer || target.IsNil() {
+		return Field{}, fmt.Errorf("%T isn't a pointer to a field of the %s that the function receives", ptr, p.Model())
+	}
+	if _, found, _ := p.find(target, true); found {
+		return Field{}, fmt.Errorf("a related value's field of %s is a column: give it a field of its own that no column holds, tagged db:\"-\"", p.Model())
+	}
+	t := p.value.Elem().Type()
+	for i := range t.NumField() {
+		field := t.Field(i)
+		value := p.value.Elem().Field(i)
+		if !field.IsExported() || value.Type() != target.Type().Elem() || value.Addr().UnsafePointer() != target.UnsafePointer() {
+			continue
+		}
+		name := jsonName(t, field.Index)
+		if name == "" {
+			return Field{}, fmt.Errorf("%s's %s field is left out of its JSON, where a related value's field shows its value: give it a json name", p.Model(), field.Name)
+		}
+
+		return Field{Column: name, Index: field.Index, Type: field.Type}, nil
+	}
+
+	return Field{}, fmt.Errorf("a field of type %s isn't a field of %s: pass a pointer to one of its fields, such as &p.Tags", target.Type().Elem(), p.Model())
+}
+
 func (p *Probe) resolve(ptr any, writeOnly bool) (Field, error) {
 	target := reflect.ValueOf(ptr)
 	if target.Kind() != reflect.Pointer || target.IsNil() {

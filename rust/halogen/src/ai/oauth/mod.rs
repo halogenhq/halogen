@@ -1,21 +1,24 @@
 //! The panel's OAuth 2.1 authorization server, as MCP's authorization spec profiles it, which
-//! [`Mcp::oauth`] turns on: how MCP hosts such as Claude and ChatGPT connect as a user, with the
-//! user's consent and revocation per client.
+//! [`Panel::oauth`](crate::Panel::oauth) turns on: how MCP hosts such as Claude and ChatGPT, and
+//! the scripts of the HTTP API, connect as a user, with the user's consent and revocation per
+//! client and server.
 //!
 //! - **Grants:** the authorization code with PKCE (`S256`) alone, the refresh token, which rotates on
 //!   every use, and the JWT bearer grant of an organization's identity provider. No implicit or
 //!   password grant, and no `offline_access`.
 //! - **Clients:** a client's `client_id` is the HTTPS URL of its Client ID Metadata Document, which
-//!   the server fetches, and with [`Mcp::dynamic_client_registration`] a client may register itself
-//!   (RFC 7591) instead. Every client is public, and a redirect URI matches exactly.
+//!   the server fetches, and with
+//!   [`Panel::dynamic_client_registration`](crate::Panel::dynamic_client_registration) a client may
+//!   register itself (RFC 7591) instead. Every client is public, and a redirect URI matches exactly.
 //! - **Tokens:** opaque, stored as their SHA-256 alone, so that the resource server finds one with a
 //!   single lookup and a revocation holds at the next call. An access token lives an hour and is
-//!   bound to the panel's MCP URL, the RFC 8707 `resource` that every request names.
+//!   bound to the URL that its request names, the RFC 8707 `resource`: the panel's MCP server or its
+//!   HTTP API, at the panel's URL or under one of the user's tenants.
 //! - **Consent:** the panel's consent page, where the user may untick scopes and narrow them to some
-//!   resources and tenants. A consent is kept per user and client, so a client asks again only for a
-//!   scope it didn't have, and the account page revokes it with the client's tokens. An identity
-//!   provider's grant keeps a consent marked with its issuer, which the account page lists and
-//!   revokes alike.
+//!   resources and tenants. A consent is kept per user, client and server, so a client asks again
+//!   only for a scope or a server that it didn't have, and the account page revokes the client at
+//!   every server, with its tokens. An identity provider's grant keeps a consent marked with its
+//!   issuer, which the account page lists and revokes alike.
 //! - **Revocations hold:** every token stands on a consent. A token is stored first and then checked
 //!   against its consent, which a revocation deletes before it revokes the tokens, and a refresh
 //!   token rotates in one transaction, so that no token issued while a user revokes a client, or
@@ -28,6 +31,7 @@ mod authorization;
 pub mod client_metadata;
 pub mod enterprise;
 mod metadata;
+pub(crate) mod servers;
 pub(crate) mod store;
 
 use std::fmt;
@@ -50,8 +54,9 @@ pub use store::{
 
 use self::client_metadata::ClientMetadataError;
 use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
+use self::servers::ServerUrls;
 use self::store::{OauthStore, Store, UserOauthStore};
-use super::{Grant, Mcp};
+use super::Grant;
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 use crate::hash::sha256_hex;
 
@@ -281,6 +286,8 @@ impl<U: Authenticatable> Oauth<U> {
         Ok(response)
     }
 
+    // An identity provider's grant is for the MCP server at the panel's URL, `resource`, which is also its consent's
+    // server.
     pub(crate) async fn issue_for_issuer(
         &self,
         user: &U,
@@ -289,15 +296,21 @@ impl<U: Authenticatable> Oauth<U> {
         issuer: &str,
         resource: &str,
     ) -> Result<TokenResponse, OauthError> {
-        let earlier = self.store.consent(user, &client.id).await.map_err(server_error)?;
+        let earlier = self
+            .store
+            .consent(user, &client.id, resource)
+            .await
+            .map_err(server_error)?;
         let grant = match earlier {
             // The tenants that the user limited the client to hold, whoever grants it access.
             Some(Consent {
                 grant: own,
                 issuer: None,
+                ..
             }) => grant.where_allowed(&own),
             _ => {
                 let consent = Consent {
+                    resource: resource.to_owned(),
                     grant: grant.clone(),
                     issuer: Some(issuer.to_owned()),
                 };
@@ -310,17 +323,23 @@ impl<U: Authenticatable> Oauth<U> {
         };
         let (row, response) = mint(client, grant, resource, true).map_err(server_error)?;
         let token = self.store.create_token(user, row).await.map_err(server_error)?;
-        self.held(user, client, &token, response).await
+        self.held(user, client, resource, &token, response).await
     }
 
+    // A token stands on the consent to its server, `server`'s URL, whichever of the server's URLs the token works at.
     async fn held(
         &self,
         user: &U,
         client: &OauthClient,
+        server: &str,
         token: &OauthToken,
         response: TokenResponse,
     ) -> Result<TokenResponse, OauthError> {
-        let consent = self.store.consent(user, &client.id).await.map_err(server_error)?;
+        let consent = self
+            .store
+            .consent(user, &client.id, server)
+            .await
+            .map_err(server_error)?;
         if consent.is_some_and(|consent| token.grant.reaches_no_further(&consent.grant)) {
             return Ok(response);
         }
@@ -330,7 +349,7 @@ impl<U: Authenticatable> Oauth<U> {
         ))
     }
 
-    pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
+    pub(crate) async fn client(&self, has_registration: bool, client_id: &str) -> Result<OauthClient, OauthError> {
         if client_metadata::is_client_id_url(client_id) {
             let document = client_metadata::client_metadata(client_id)
                 .await
@@ -354,14 +373,18 @@ impl<U: Authenticatable> Oauth<U> {
             return self.store.save_client(row).await.map_err(server_error);
         }
         match self.store.client(client_id).await.map_err(server_error)? {
-            Some(client) if client.is_registered && mcp.has_dynamic_client_registration => Ok(client),
+            Some(client) if client.is_registered && has_registration => Ok(client),
             _ => Err(OauthError::invalid_client("the client is unknown")),
         }
     }
 
-    pub(crate) async fn known_client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
+    pub(crate) async fn known_client(
+        &self,
+        has_registration: bool,
+        client_id: &str,
+    ) -> Result<OauthClient, OauthError> {
         match self.store.client(client_id).await.map_err(server_error)? {
-            Some(client) if !client.is_registered || mcp.has_dynamic_client_registration => Ok(client),
+            Some(client) if !client.is_registered || has_registration => Ok(client),
             _ => Err(OauthError::invalid_client("the client is unknown")),
         }
     }
@@ -372,18 +395,41 @@ impl<U: Authenticatable> Oauth<U> {
         self.store.save_client(row).await
     }
 
-    // An identity provider's grant is no consent of the user's, who still sees the page.
-    pub(crate) async fn consent(&self, user: &U, client: &OauthClient) -> laravel::Result<Option<Grant>> {
-        let consent = self.store.consent(user, &client.id).await?;
+    // The user's own consent to the client at the server whose URL is `server`. An identity provider's grant is no
+    // consent of the user's, who still sees the page.
+    pub(crate) async fn consent(&self, user: &U, client: &OauthClient, server: &str) -> laravel::Result<Option<Grant>> {
+        let consent = self.store.consent(user, &client.id, server).await?;
         Ok(consent
             .filter(|consent| consent.issuer.is_none())
             .map(|consent| consent.grant))
     }
 
-    pub(crate) async fn allow(&self, user: &U, client: &OauthClient, grant: &Grant) -> laravel::Result<()> {
-        let earlier = self.consent(user, client).await?;
+    // The user's own consents to the client, at each of the panel's servers.
+    pub(crate) async fn granted(&self, user: &U, client: &OauthClient) -> laravel::Result<Vec<Grant>> {
+        Ok(self
+            .store
+            .consents(user)
+            .await?
+            .into_iter()
+            .filter(|connected| connected.client.id == client.id && connected.issuer.is_none())
+            .map(|connected| connected.grant)
+            .collect())
+    }
+
+    pub(crate) async fn allow(
+        &self,
+        user: &U,
+        client: &OauthClient,
+        server: &str,
+        grant: &Grant,
+    ) -> laravel::Result<()> {
+        let earlier = self.consent(user, client, server).await?;
         let actor = serde_json::to_value(user.auth_id())?;
-        let own = |grant: Grant| Consent { grant, issuer: None };
+        let own = |grant: Grant| Consent {
+            resource: server.to_owned(),
+            grant,
+            issuer: None,
+        };
         match earlier {
             None => {
                 self.store.save_consent(user, &client.id, own(grant.clone())).await?;
@@ -450,6 +496,7 @@ impl<U: Authenticatable> Oauth<U> {
         redirect_uri: &str,
         verifier: &str,
         resource: &str,
+        servers: &ServerUrls,
     ) -> Result<TokenResponse, OauthError> {
         let Some(AuthorizationCode { user, row }) =
             self.store.take_code(&sha256_hex(code)).await.map_err(server_error)?
@@ -478,19 +525,21 @@ impl<U: Authenticatable> Oauth<U> {
                 "the resource isn't the authorization request's",
             ));
         }
+        let server = consent_of(servers, resource)?;
         let (row, response) = mint(client, row.grant, resource, false).map_err(server_error)?;
         let token = self.store.create_token(&user, row).await.map_err(server_error)?;
-        self.held(&user, client, &token, response).await
+        self.held(&user, client, server, &token, response).await
     }
 
     // RFC 6749, section 6. A refresh token used again revokes every token of the client for its user, as OAuth 2.1 asks
-    // of a public client.
+    // of a public client. The new token is bound to the refresh token's resource, which a request may name again.
     pub(crate) async fn refresh(
         &self,
         client: &OauthClient,
         refresh_token: &str,
         scope: Option<Grant>,
-        resource: &str,
+        asked: Option<&str>,
+        servers: &ServerUrls,
     ) -> Result<TokenResponse, OauthError> {
         let Some(OauthCredential { user, token }) = self
             .store
@@ -515,12 +564,14 @@ impl<U: Authenticatable> Oauth<U> {
         if !token.is_refreshable(laravel::now().timestamp()) {
             return Err(OauthError::invalid_grant("the refresh token expired"));
         }
-        if token.resource != resource {
+        if asked.is_some_and(|asked| asked != token.resource) {
             return Err(OauthError::new(
                 "invalid_target",
                 "the resource isn't the refresh token's",
             ));
         }
+        let resource = token.resource.as_str();
+        let server = consent_of(servers, resource)?;
         let grant = match scope.map(|scope| scope.where_allowed(&token.grant)) {
             Some(scope) if !scope.is_within(&token.grant) => {
                 return Err(OauthError::new("invalid_scope", "a refresh can't widen the grant"));
@@ -542,7 +593,7 @@ impl<U: Authenticatable> Oauth<U> {
                 .map_err(server_error)?;
             return Err(OauthError::invalid_grant("the refresh token was used already"));
         };
-        self.held(&user, client, &rotated, response).await
+        self.held(&user, client, server, &rotated, response).await
     }
 
     // RFC 7009 has the endpoint answer `200` for an unknown token or another client's.
@@ -638,6 +689,13 @@ pub(crate) fn has_redirect_uris(uris: &[String]) -> bool {
 // A client's links show on the consent page, so one that isn't HTTPS is dropped.
 pub(crate) fn https_only(uri: Option<String>) -> Option<String> {
     uri.filter(|uri| uri.starts_with("https://"))
+}
+
+// The consent that a token bound to `resource` stands on.
+fn consent_of<'a>(servers: &'a ServerUrls, resource: &str) -> Result<&'a str, OauthError> {
+    servers
+        .of_resource(resource)
+        .ok_or_else(|| OauthError::new("invalid_target", "the resource is no server of the panel"))
 }
 
 fn server_error(error: laravel::Error) -> OauthError {

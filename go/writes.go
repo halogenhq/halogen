@@ -608,7 +608,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		switch {
 		case field.CurrentPassword:
 			continue
-		case field.Link != nil || field.JoinRow:
+		case field.Link != nil || field.JoinRow || field.RelatedValue != nil:
 			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:

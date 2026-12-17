@@ -408,6 +408,15 @@ impl Importer {
                     "the import writes `{name}` through the form, which has no field for it: add one"
                 )));
             }
+            if form
+                .fields()
+                .any(|field| field.name() == name && field.related_value().is_some())
+            {
+                return Err(CheckImportError(format!(
+                    "the import writes `{name}`, a related value that a plugin keeps in rows of its own, which a file's \
+                     text can't give: leave the column out of the import"
+                )));
+            }
         }
         let casts = self.columns.iter().filter_map(|column| {
             let problem = column.cast.as_ref()?.problem(self.options.as_ref())?;
