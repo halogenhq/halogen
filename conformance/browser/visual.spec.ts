@@ -214,7 +214,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             await draft(tab).getByRole('button', { name: 'Publish', exact: true }).click();
             const publish = tab.getByRole('dialog', { name: 'Publish' });
             // The date and time picker's chunk loads as the modal opens, behind a placeholder that marks nothing busy.
-            await publish.getByText('Leave it empty to publish now.').waitFor();
+            await publish.getByText('The date readers see, now if empty. To publish later, choose Schedule instead.').waitFor();
             await part(tab, 'publish-modal', publish);
             await tab.keyboard.press('Escape');
             await tab.getByRole('dialog').waitFor({ state: 'detached' });

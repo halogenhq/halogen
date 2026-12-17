@@ -953,6 +953,16 @@ fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
 }
 
 #[test]
+fn two_tabs_of_one_name_fail_the_boot() {
+    let twice = tabbed().tabs([Tab::new("published").filter(Post::PUBLISHED, false)]);
+    assert_eq!(
+        twice.spec.list_problems("Posts"),
+        ["Posts's table has two tabs named `published`: keep one"]
+    );
+    assert!(tabbed().spec.list_problems("Posts").is_empty());
+}
+
+#[test]
 fn a_filter_may_be_named_tab_and_reads_filter_tab() {
     let table = tabbed().filters([TernaryFilter::new(Post::FEATURED).name("tab")]);
     let query = TableQuery::parse("filter[tab]=1&tab=published");

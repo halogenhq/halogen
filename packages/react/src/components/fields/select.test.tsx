@@ -598,6 +598,21 @@ describe('SelectField that searches the options of another field', () => {
         act(() => set(null));
         expect(screen.getByRole('combobox')).toHaveProperty('disabled', true);
     });
+
+    it('asks for the field that it depends on while that field is empty', () => {
+        controlled(null, (props) => (
+            <SelectField component={lead} optionsUrl={url} parentValue={null} parentLabel="Lead type" {...props} />
+        ));
+        const input = screen.getByRole('combobox');
+        expect(input).toHaveProperty('disabled', true);
+        expect(input.getAttribute('placeholder')).toBe('Choose Lead type first');
+        cleanup();
+
+        controlled(null, (props) => (
+            <SelectField component={lead} optionsUrl={url} parentValue="post" parentLabel="Lead type" {...props} />
+        ));
+        expect(screen.getByRole('combobox').getAttribute('placeholder')).not.toBe('Choose Lead type first');
+    });
 });
 
 describe('SelectField as a combobox', () => {
