@@ -47,7 +47,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::entries` | Infolists and their entries. See [Infolists](../infolists/index.md). |
 | `halogen::events` | The write and security events. See [Events](events.md). |
 | `halogen::export` | Exports and their columns. See [Export records](../resources/exports.md). |
-| `halogen::form` | Forms, fields, layout components, expressions, rules and `FormData`. See [Forms](../forms/index.md). |
+| `halogen::form` | Forms, fields, layout components, expressions, rules, `FormData` and [`Secret`](../forms/text-input.md#secret). See [Forms](../forms/index.md). |
 | `halogen::global_search` | The panel's global search. See [Make records findable from global search](../resources/global-search.md). |
 | `halogen::i18n` | Catalogs, the `Catalog` derive, `Label`, which every setter of shown words takes, and the request's locale and time zone. See [Translate a panel](../panels/languages.md). |
 | `halogen::import` | Imports and their columns. See [Import records](../resources/imports.md). |
@@ -57,7 +57,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::records` | A resource's records as one user reaches them, for the application's own code. See [below](#modules-of-halogen). |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
-| `halogen::store` | Every store's trait: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
+| `halogen::store` | Every store's trait but a schema page's: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
 | `halogen::table` | Tables, columns, filters, tabs, groups, sorts and `TableSource`. See [Tables](../tables/index.md). |
 | `halogen::tenancy` | Tenants, their ownership and the request's tenant. See [Multi-tenancy](../tenancy/index.md). |
 | `halogen::testing` | Request helpers and assertions for feature tests. See [`halogen::testing`](../testing/reference.md). |
@@ -109,7 +109,7 @@ The model-column and relation traits cover every model of the framework, with no
 | Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ModelQuery`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
 | A panel's additions | `ResourceAdditions`, `PanelColumn`, `ColumnValues` |
 | A resource's identity | `Resource`, `ResourceIdentity`, `ErasedRecord` |
-| Pages | `PanelPage`, `Page`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
+| Pages | `PanelPage`, `Page`, `PageStore`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationParent`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
 | Look | `Icon`, `IconAlias`, `Color`, `Colors`, `Font`, `Theme`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition` |
@@ -129,11 +129,12 @@ The model-column and relation traits cover every model of the framework, with no
 
 ## The stores
 
-`halogen::store` is where every store's trait lives. A feature's table is a `#[model]` that derives the trait of the same name, written after `#[model(..)]`, which `halogen:install` writes with its migration. Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's connection, and the panel's setter takes the model.
+`halogen::store` holds every store's trait except `PageStore`, which the crate root exports beside `Page`. A feature's table is a `#[model]` that derives the trait of the same name, written after `#[model(..)]`, which `halogen:install` writes with its migration. Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's connection, and the panel's setter takes the model.
 
 | Trait | Derive and its attribute | Panel |
 |---|---|---|
 | `RecordStore` | Implemented by hand, for a resource over `store = ..` | The resource over it |
+| `PageStore` | Implemented by hand, for a [schema page over `store = ..`](../pages/schema-pages.md#read-and-save-through-a-store) | The page over it |
 | `DatabaseNotificationStore` | `#[derive(halogen::DatabaseNotificationStore)]`, with an optional `#[database_notification(user = ..)]` | `database_notifications::<S>()` |
 | `ActivityLogStore` | `#[derive(halogen::ActivityLogStore)]`, with an optional `#[activity_log(user = ..)]` | `activity_log::<S>()` |
 | `DiscussionStore` | `#[derive(halogen::DiscussionStore)]`, with an optional `#[discussion(user = .., search = [User::name])]` | `discussions::<S>()` |
@@ -157,7 +158,7 @@ An application invokes every macro through `halogen`. The resource and page macr
 | `#[derive(halogen::Action)]` | An action's struct, which gives it its wire name |
 | `#[derive(halogen::widgets::Widget)]` | A widget's struct, which gives it its wire name |
 | `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item, whose keys follow serde's names |
-| `#[derive(halogen::Row)]` | A row of a `TableSource` |
+| `#[derive(halogen::Row)]` | A row of a `TableSource`, which holds no [`Secret`](../forms/text-input.md#secret) |
 | `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks, whose tags follow serde's names |
 | `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows. `HasLabel` also turns a variant into a `Label`, which names a navigation group. |
 | `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys, each of which is a `Label` |

@@ -45,7 +45,7 @@ Panels at different paths may share the table, and each reads the entries of its
 
 A create and a delete each write an entry, and an update one only when its data changes. A record action records its name, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns. A column that the model's JSON leaves out, such as a password's hash, is stored as `[redacted]`.
 
-A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record. A `Password` field's value is stored as `[redacted]`.
+A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's path and without a record. The value of a `Password` field, and of any field over a `form.Secret`, is stored as `[redacted]`.
 
 A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update, with the form's columns and the page's own fields that it changed. A save that changes nothing writes none.
 
@@ -77,11 +77,11 @@ The log stores what each changed field held, so a secret in a plain text field i
 
 | To keep out | Do |
 |---|---|
-| The value of a model's column | Leave it out of the model's JSON with `json:"-"`. The log stores `[redacted]`. |
-| The value of a schema page's or a record page's field | Make the field a `Password()` input. A repeater with one in its items is redacted whole. |
+| The value of a model's column | Leave it out of the model's JSON with `json:"-"`, as a `crypt.Encrypted` column is. The log stores `[redacted]`. |
+| The value of a schema page's or a record page's field | Bind it to a [`form.Secret`](../forms/text-input.md#secret), or make it a `Password()` input. A repeater with one in its items is redacted whole. |
 | Everything about a resource or a schema page | Call its `WithoutActivityLog`. |
 
-Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from the log's table, and replace the secret.
+A `form.Secret` puts the secret in the data's type, so every field over it is a password, with no setter to forget. No page or modal sends its value to the browser, and the log stores `[redacted]` for it. An entry that the log already holds keeps its values. Delete it from the log's table, and replace the secret.
 
 ## Authorize record history
 
