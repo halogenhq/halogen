@@ -39,7 +39,9 @@ func (HealthChecks[U]) Content(ctx context.Context, _ *widgets.Context[U, struct
 func card(ctx context.Context, check spatie.Result) *widgets.Stat {
 	icon, color := look(check.Status)
 	value := check.ShortSummary
-	if value == "" {
+	// A run writes the status, as "ok", in place of a summary that a check
+	// left empty.
+	if value == "" || value == string(check.Status) {
 		value = Catalog.Message(ctx, verdict(check.Status))
 	}
 	stat := widgets.NewStat(check.Label, value).Icon(icon).Color(color)

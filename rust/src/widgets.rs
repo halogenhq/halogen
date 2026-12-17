@@ -32,9 +32,12 @@ impl<U: HealthUser> Widget for HealthChecks<U> {
 /// check's "ok".
 fn card(check: &CheckResult) -> Stat {
     let (icon, color) = look(check.status);
-    let value = match check.short_summary.as_str() {
-        "" => verdict(check.status).message(),
-        measured => measured.to_owned(),
+    // A run writes the status, as "ok", in place of a summary that a check left empty.
+    let summary = check.short_summary.as_str();
+    let value = if summary.is_empty() || summary == check.status.as_str() {
+        verdict(check.status).message()
+    } else {
+        summary.to_owned()
     };
     let stat = Stat::new(&check.label, value).icon(icon).color(color);
     match check.notification_message.as_str() {
