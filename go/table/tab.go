@@ -136,15 +136,15 @@ func (t *Tab) Constraint[V any](field *V, is Is) *Tab {
 // returns from the list's query for the user, for a condition that no column
 // holds, such as one on the time of the request:
 //
-//	tab.QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//	tab.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 //		return query.WhereGt("published_at", time.Now())
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (t *Tab) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Tab {
+func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Tab {
 	t.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	t.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx)))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx)))
 	}
 
 	return t

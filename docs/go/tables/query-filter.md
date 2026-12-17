@@ -20,7 +20,7 @@ Give the products table a **Low stock** switch. `table.NewQueryFilter` names the
 
 ::include[../../../go/examples/shop/docs/tables/query-filter/admin/products.go#tables/query-filter/1]{meta='title="admin/products.go"'}
 
-**Binds to:** the function that `QueryFunc` gives, over a `*model.Builder` of the resource's model and the panel's user. A filter with a form, `table.NewFormQueryFilter`, gives its function the form's input as well.
+**Binds to:** the function that `QueryFunc` gives, of the request's context, a `*model.Builder` of the resource's model and the panel's user. A filter with a form, `table.NewFormQueryFilter`, gives its function the form's input as well.
 
 **Checked at boot:** a filter without its function, and a function over another model or user than the resource's.
 

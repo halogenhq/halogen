@@ -43,17 +43,25 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 ## Test a plugin crate
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) can use `FixtureUser`. If you require your own user trait, implement it for that fixture inside the crate under `src/`. Rust's orphan rule prevents an integration test from implementing a foreign trait for a foreign type.
+A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
-Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns an `ApplicationBuilder` from `plugin_app`. The `create` function builds the application for `#[laravel::test(app = create)]`.
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`:
 
 ::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 
-The test checks that Ada can open the dashboard. To verify the banner itself, assert its props on the response. Pass a fixture to `acting_as` on every request. The fixture provider can't look up a user by key or sign one in with a password.
+The test checks that Ada can open the dashboard. To verify the banner itself, assert its props on the response.
+
+A plugin with a user trait of its own runs on a user type that its tests declare. Rust's orphan rule lets a test implement the plugin's trait for that type, since the type is the test's. Give it what each test needs, such as a colleague who edits and one who only reads, and its denials become tests too:
+
+::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/tests-own-user]{meta='title="tests/announcements.rs"'}
+
+Pass a user to `acting_as` on every request. The application's provider looks no user up by key, so a session can't sign one in, and neither can a password.
 
 The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
 
-Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which the fixture doesn't. To test the plugin inside an application, use that application's own `app`.
+Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
+
+The plugin directory's check signs in a user of the crate's own, which the crate exports: see [Check a plugin that needs the application's types](../plugins/publish.md#check-a-plugin-that-needs-the-applications-types).
 
 ## Check a custom component's props
 

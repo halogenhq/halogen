@@ -9,6 +9,7 @@ use super::make_component::{ModuleBuild, imported_packages, vite_config};
 use super::model::Crate;
 use super::project::{Flags, Note, PANEL, Project, report};
 use super::stub::Uses;
+use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
 
 /// The minor version of Halogen that a crate is written for, such as `0.3`.
@@ -412,6 +413,8 @@ fn make_crate(
         .map(|url| format!("\nrepository = \"{url}\""))
         .unwrap_or_default();
     let database = Database::of(project, &plugin, options.migration);
+    let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
+    let unreleased = Unreleased::of(project.base, renderer_crate);
     // The check runs on every renderer by default, which custom elements take.
     let renderers = if element {
         String::new()
@@ -439,6 +442,8 @@ fn make_crate(
             ("laravel", laravel::VERSION),
             ("rust_version", env!("CARGO_PKG_RUST_VERSION")),
             ("repository", &repository),
+            ("renderer_dev_dependency", &unreleased.renderer),
+            ("halogen_patch", &unreleased.patch),
             // A crate's custom element serializes its props, which nothing else of the crate does.
             (
                 "serde",
@@ -508,13 +513,14 @@ fn make_crate(
         }
     }
     plugin.write_module(project, &embedded, &mut notes)?;
-    let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
     let renderer_name = last_segment(renderer.path);
     let manifest = path("rust/Cargo.toml");
-    notes.push(Note::Snippet(
-        "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-        format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
-    ));
+    unreleased.notes(
+        &manifest,
+        renderer_crate,
+        "which the plugin's tests check it on",
+        &mut notes,
+    );
     if element {
         notes.push(Note::Snippet(
             "Install the packages of the element cases, then run them".into(),
@@ -588,6 +594,7 @@ pub(super) fn repository_files(root: &str) -> Vec<(String, &'static str)> {
         // crates.io's archive holds the crate's directory alone.
         ("rust/LICENSE", "plugin/license.stub"),
         ("rust/.gitignore", "plugin.crate.gitignore.stub"),
+        ("rust/deny.toml", "plugin.crate.deny.toml.stub"),
     ]
     .map(|(file, stub)| (format!("{root}/{file}"), stub))
     .into()
@@ -833,8 +840,7 @@ mod tests {
         assert!(readme.contains("cargo add halogen-link-checker"), "{readme}");
         assert!(
             readme.contains(&format!(
-                "| halogen | halogen-link-checker |\n|---|---|\n| {} | 0.1 |",
-                env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0
+                "| halogen | halogen-link-checker |\n|---|---|\n| {HALOGEN_MINOR} | 0.1 |"
             )),
             "{readme}"
         );
@@ -862,24 +868,29 @@ mod tests {
             project.read("rustfmt.toml")
         );
 
-        // The crate's workflow: the lints with a driver, the tests on SQLite and PostgreSQL, the package, the
-        // API's semver and the advisories.
+        // The crate's workflow: the lints with a driver and the dependencies' rules, the tests on SQLite and PostgreSQL,
+        // the package once the manifest patches nothing, and the API's semver.
         let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         for line in [
             "    working-directory: rust\n",
-            "cargo clippy --all-targets --features database-sqlite -- -D warnings",
+            "cargo clippy --all-targets --locked --features database-sqlite -- -D warnings",
+            "run: cargo machete",
+            "run: cargo deny --locked check advisories licenses sources",
+            "run: cargo deny --locked --exclude-dev check bans",
             "database: [sqlite, postgres]",
-            "run: cargo test",
+            "run: cargo test --locked",
+            "if grep -q '^\\[patch\\.crates-io\\]' Cargo.toml; then",
+            "    needs: manifest\n    if: needs.manifest.outputs.patched == 'false'\n",
             "for file in dist/link-checker.js; do",
-            "run: cargo package --features database-sqlite",
+            "run: cargo package --locked --features database-sqlite",
             "obi1kenobi/cargo-semver-checks-action@",
             "manifest-path: rust/Cargo.toml",
             "fetch-depth: 0",
-            "rustsec/audit-check@",
             "${{ github.event.pull_request.base.sha }}",
         ] {
             assert!(ci.contains(line), "{line}\n{ci}");
         }
+        assert!(manifest.contains("[package.metadata.cargo-machete.renamed]\nlaravel-rust = \"laravel\"\n"));
         let ui = project.read(&format!("{root}/.github/workflows/ui.yml"));
         for line in [
             "run: npm run build",
@@ -899,6 +910,13 @@ mod tests {
             compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 "),
             "{compatibility}"
         );
+        // It installs Halogen's releases, so it waits for the one that the crate requires.
+        assert!(
+            compatibility.contains(
+                "  rust:\n    needs: rust-manifest\n    if: needs.rust-manifest.outputs.patched == 'false'\n"
+            ),
+            "{compatibility}"
+        );
         assert!(
             compatibility.ends_with(
                 "    with:\n      edition: rust\n      package: halogen-link-checker\n      \
@@ -912,6 +930,7 @@ mod tests {
             "tags: ['v*']",
             "grep -qF \"## [${TAG#v}]\" CHANGELOG.md",
             "echo \"::error::rust/Cargo.toml is at $version, and the tag is $TAG.\"",
+            "echo \"::error::rust/Cargo.toml patches crates.io: require a Halogen release, and drop the patch.\"",
             "  rust:\n    needs: check\n",
             "rust-lang/crates-io-auth-action@",
             "id-token: write",
@@ -961,10 +980,24 @@ mod tests {
 
         assert!(!project.exists("src/admin/plugins"));
         assert!(!project.read("src/admin/mod.rs").contains("plugin"));
+        // The renderer of its tests is in its manifest between two releases of Halogen, and `cargo add`'s otherwise.
+        let unreleased = Unreleased::of(&project.0, "support");
+        assert!(
+            manifest.contains(&format!("features = [\"contract-checks\"] }}{}\n", unreleased.renderer)),
+            "{manifest}"
+        );
+        assert!(
+            manifest.ends_with(&format!("laravel-rust = \"laravel\"\n{}", unreleased.patch)),
+            "{manifest}"
+        );
         assert!(notes.contains(&Note::Snippet(
-            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support")
+            "Write the crate's lock file, which its workflows build on, and commit it".into(),
+            format!("cargo generate-lockfile --manifest-path {root}/rust/Cargo.toml")
         )));
+        assert_eq!(
+            project.read(&format!("{root}/rust/deny.toml")),
+            super::super::stub::builtin("plugin.crate.deny.toml.stub")
+        );
         assert!(notes.contains(&Note::Snippet(
             "Add the crate to the application".into(),
             format!("cargo add --path {root}/rust")
@@ -1312,8 +1345,8 @@ mod tests {
                 .contains("run: npm run test --if-present")
         );
         assert!(notes.contains(&Note::Snippet(
-            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support")
+            "Write the crate's lock file, which its workflows build on, and commit it".into(),
+            format!("cargo generate-lockfile --manifest-path {root}/rust/Cargo.toml")
         )));
     }
 }

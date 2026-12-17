@@ -24,7 +24,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	bound, err := bindTable(t, func(*story) *table.Table {
 		return table.New().Filters(table.NewCustomFilter[near]("near", "VenueRadius").Label("Near a venue").AlwaysVisible().
 			Props(map[string]int{"zoom": 11}).
-			QueryFunc(func(query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
 				narrowed = append(narrowed, *input)
 				return query
 			}).
@@ -85,7 +85,9 @@ func TestACustomFilterIgnoresANumberThatJSONCantHold(t *testing.T) {
 	}
 	bound, err := bindTable(t, func(*story) *table.Table {
 		return table.New().Filters(table.NewCustomFilter[within]("near", "VenueRadius").
-			QueryFunc(func(query *model.Builder[story], _ *staff, _ *within) *model.Builder[story] { return query }))
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *within) *model.Builder[story] {
+				return query
+			}))
 	})
 	if err != nil {
 		t.Fatal(err)

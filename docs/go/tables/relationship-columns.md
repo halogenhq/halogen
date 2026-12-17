@@ -38,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Related record presence](#textcolumnexists) | `table.NewExistsTextColumn` | A relationship's field | Shows **Yes** or **No**. |
 | [Related value sum](#textcolumnsum) | `table.NewSumTextColumn` | A relationship's field and a numeric column | Shows a total, zero without contributions. |
 | [Related value average](#textcolumnavg) | `table.NewAvgTextColumn` | A relationship's field and a numeric column | Shows a mean, empty without contributions. |
-| [Computed values](#textcolumncomputed) | `table.NewComputedTextColumn` | A name and a `func(*M) V` | Computes each row's value. |
+| [Computed values](#textcolumncomputed) | `table.NewComputedTextColumn` | A name and a `func(context.Context, *M) V` | Computes each row's value. |
 | [Values loaded after the rows](#lazy) | `Lazy` | None | Computes a computed column's values once the rows show. |
 | [Values from another service](#textcolumnloaded) | `table.NewLoadedTextColumn` | A name, a `func(*M) K` and a `func(context.Context, []K) (map[K]V, error)` | Reads a page's values in one call, once the rows show. |
 
@@ -96,7 +96,7 @@ When the panel's resource of the related model soft-deletes its records, the cou
 
 ## Computed values [#textcolumncomputed]
 
-`table.NewComputedTextColumn` takes a name of its own, apart from the table's other columns and the model's attributes, and a function over the record. The function runs once for each row of the page, and a value that doesn't encode as JSON shows nothing.
+`table.NewComputedTextColumn` takes a name of its own, apart from the table's other columns and the model's attributes, and a function of the request's context and the record. The function runs once for each row of the page, and a value that doesn't encode as JSON shows nothing.
 
 The type that the function returns is the column's, which the boot checks its formats against: a `time.Time` takes `Date`, a `[]string` takes `Bulleted`, and `any` takes neither. `SortableBy` names the stored columns that the column sorts by, in turn, and `SearchableBy` the columns that the search looks in. `Sortable` or `Searchable` on a computed column fails the boot, and so does `SortableBy` on a [browser table](client-side.md), since the browser sorts the values that it shows.
 
