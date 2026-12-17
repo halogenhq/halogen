@@ -18,7 +18,7 @@ func match(want, actual any, at string, problems *[]string) {
 	switch want := want.(type) {
 	case map[string]any:
 		if _, ok := want["$capture"]; ok {
-			if _, isText := actual.(string); !isText {
+			if !isCapturable(actual) {
 				break
 			}
 			return
@@ -78,23 +78,44 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 }
 
-// filled is text with each captured text in place of its name, as in
+// filled is the text with each captured value in place of its name, as in
 // Bearer {token}.
-func filled(text string, captured map[string]string) string {
+func filled(template string, captured map[string]any) string {
 	for name, kept := range captured {
-		text = strings.ReplaceAll(text, "{"+name+"}", kept)
+		template = strings.ReplaceAll(template, "{"+name+"}", text(kept))
 	}
 
-	return text
+	return template
 }
 
-// capture keeps the texts that want names with $capture.
-func capture(want, actual any, captured map[string]string) {
+// filledJSON is filled of the texts in body, where a text that is a name alone
+// becomes the captured value, which keeps a number one.
+func filledJSON(body string, captured map[string]any) string {
+	for name, kept := range captured {
+		body = strings.ReplaceAll(body, `"{`+name+`}"`, contract.Encode(kept))
+		inQuotes := contract.Encode(text(kept))
+		body = strings.ReplaceAll(body, "{"+name+"}", inQuotes[1:len(inQuotes)-1])
+	}
+
+	return body
+}
+
+func isCapturable(value any) bool {
+	switch value.(type) {
+	case string, float64:
+		return true
+	}
+
+	return false
+}
+
+// capture keeps the texts and the numbers that want names with $capture.
+func capture(want, actual any, captured map[string]any) {
 	switch want := want.(type) {
 	case map[string]any:
 		if name, ok := want["$capture"].(string); ok {
-			if text, isText := actual.(string); isText {
-				captured[name] = text
+			if isCapturable(actual) {
+				captured[name] = actual
 			}
 			return
 		}
