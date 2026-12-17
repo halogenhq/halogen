@@ -16,7 +16,6 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/assets"
-	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
@@ -33,6 +32,8 @@ type languages struct {
 	formattingLocaleFunc func(r *web.Request, user auth.Authenticatable) (string, error)
 	locales              []string
 	onLocaleChanged      func(ctx context.Context, user auth.Authenticatable, locale string) error
+	contentLocales       []contentLocale
+	translationDriver    TranslationDriver
 
 	// What Register sets up.
 	translator  *messages.Translator
@@ -298,7 +299,7 @@ func (p *panel) localize(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	return next(r.WithContext(asksOnce(bind.WithFormDefaults(ctx, p.formDefaults), r)))
+	return next(r.WithContext(asksOnce(p.forms(ctx), r)))
 }
 
 func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.Context, error) {

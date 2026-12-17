@@ -142,6 +142,15 @@ type Input struct {
 	// JoinRow is whether the field holds a relation manager's join row,
 	// whose fields Items gives, beside the related record's own.
 	JoinRow bool
+	// Translatable is whether the field keeps a value for each of the
+	// panel's content locales, in a JSON column that maps each locale to its
+	// value: Rules apply to each locale's value, under the field's column and
+	// the locale, as title.vi.
+	Translatable bool
+	// RequiredLocales are the content locales in which a translatable field
+	// that the operation requires needs a value, or none for the panel's
+	// first.
+	RequiredLocales []string
 	// Exists is a relationship select's rule that its value is a record of
 	// the related model, which a write outside a panel checks, where no
 	// resource of that model bounds the records with its scope.

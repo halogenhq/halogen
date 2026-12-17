@@ -33,6 +33,7 @@ struct Surroundings {
     panel: Option<String>,
     locale: String,
     form_defaults: FormDefaults,
+    content_locales: Option<schema::FormLocales>,
 }
 
 impl Surroundings {
@@ -41,6 +42,7 @@ impl Surroundings {
             panel: crate::panel::current_id(),
             locale: i18n::locale(),
             form_defaults: FormDefaults::current(),
+            content_locales: crate::form::translatable::current(),
         }
     }
 }

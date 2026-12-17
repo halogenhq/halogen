@@ -143,7 +143,7 @@ pub struct Form {
 /// The content locales of a form with translatable fields: each that the switcher offers, in the
 /// panel's order, and the one that the form shows first. The content locale is apart from the
 /// interface's language: an editor may write Vietnamese in an English panel.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FormLocales {
     /// The locales that the switcher offers, in the panel's order. The first is the one whose value
@@ -154,7 +154,7 @@ pub struct FormLocales {
 }
 
 /// A content locale that a form's switcher offers.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentLocale {
     /// Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
