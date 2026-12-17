@@ -1,25 +1,6 @@
-name: compatibility
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '0 6 * * 1'
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  # The plugin directory's check: an application on each Halogen release that the crate allows boots the plugin, which
-  # passes its conformance check on each renderer.
   rust:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
     with:
       edition: rust
-      package: {{ crate_name }}
+      package: {{ name }}
       plugin: {{ lib }}::{{ plugin }}{{ renderers }}

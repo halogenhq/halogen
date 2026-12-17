@@ -1,3 +1,0 @@
-      - run: npm run build
-      - name: Check that the bundle is the one that its sources build
-        run: git diff --exit-code -- dist

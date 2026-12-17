@@ -1,0 +1,94 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A full-text search finds a record by words that an engine's index may leave out, as MySQL's and MariaDB's does the words under three characters and the stop words: a version number alone, beside a word of the index and beside a stop word, and a quoted phrase that starts with one.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "1.92"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 5,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "1.92 practice"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 1,
+                                "title": "Rust 1.92 in practice",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "the 1.92"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 5,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "\"in practice\""
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 12,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

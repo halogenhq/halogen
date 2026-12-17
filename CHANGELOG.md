@@ -6,17 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
+- The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
+- Go: `table.NewLoadedTextColumn` shows a lazy column whose values one call reads for a page's records, as Rust's `TextColumn::loaded` does.
+- `#[halogen::resource(store = ..)]` takes a resource generic over the application's user, as one over a model is, so a plugin crate can ship a resource over a record store.
 - An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
 - `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors. In Rust, `halogen::export::ExportRequest` has an `options` field: end a literal of it with `..Default::default()`.
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
-- The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
+
+### Changed
+
+- `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
+- A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
 
 ### Fixed
 
-- In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
-- An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
+- On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.
 - A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
 - `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
+- Go: a resource with `WithoutViewPage` serves its records' own pages, their relation pages and the resources nested under them to whom the policy's `View` allows. Each answered a `404`. Its list and edit page show the private images and files of those records too.
+- An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
+- A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
+- A generated crate's `semver` job has the base commit that it compares a pull request with.
+- The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
+- In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
 
 ## [0.4.0] - 2026-12-17
 

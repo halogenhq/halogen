@@ -22,7 +22,7 @@ const DIRECTORY: &str = "stubs/halogen";
 const TEMPLATES: Embedded = laravel::embed!("src/console/stubs");
 
 /// The names of [`TEMPLATES`], which an [`Embedded`] doesn't list.
-const NAMES: [&str; 121] = [
+const NAMES: [&str; 131] = [
     "action.bulk.rs.stub",
     "action.bulk.test.rs.stub",
     "action.input.rs.stub",
@@ -79,42 +79,56 @@ const NAMES: [&str; 121] = [
     "panel.rs.stub",
     "panel.test.rs.stub",
     "plugin.crate.build.rs.stub",
-    "plugin.crate.changelog.md.stub",
-    "plugin.crate.ci.element.yml.stub",
-    "plugin.crate.ci.frontend.yml.stub",
     "plugin.crate.ci.test.engines.yml.stub",
     "plugin.crate.ci.test.yml.stub",
     "plugin.crate.ci.yml.stub",
     "plugin.crate.compatibility.yml.stub",
     "plugin.crate.dependabot.yml.stub",
-    "plugin.crate.elements.test.ts.stub",
-    "plugin.crate.entry.ts.stub",
     "plugin.crate.gitignore.stub",
-    "plugin.crate.license-apache.stub",
-    "plugin.crate.license-mit.stub",
     "plugin.crate.migration.rs.stub",
     "plugin.crate.migrations.rs.stub",
-    "plugin.crate.package.element.json.stub",
-    "plugin.crate.package.frontend.json.stub",
-    "plugin.crate.package.json.stub",
     "plugin.crate.readme.database.md.stub",
-    "plugin.crate.readme.element.md.stub",
+    "plugin.crate.readme.edition.md.stub",
     "plugin.crate.readme.engines.md.stub",
-    "plugin.crate.readme.frontend.md.stub",
     "plugin.crate.readme.md.stub",
     "plugin.crate.register-migrations.rs.stub",
+    "plugin.crate.release.check.yml.stub",
     "plugin.crate.release.yml.stub",
     "plugin.crate.rs.stub",
-    "plugin.crate.stylelint.config.mjs.stub",
     "plugin.crate.test.rs.stub",
     "plugin.crate.toml.stub",
-    "plugin.module.element.js.stub",
-    "plugin.module.js.stub",
     "plugin.notice.rs.stub",
     "plugin.register.element.rs.stub",
     "plugin.register.rs.stub",
     "plugin.rs.stub",
     "plugin.test.rs.stub",
+    "plugin/changelog.md.stub",
+    "plugin/compatibility.yml.stub",
+    "plugin/dependabot.yml.stub",
+    "plugin/elements.test.ts.stub",
+    "plugin/entry.ts.stub",
+    "plugin/gitignore.stub",
+    "plugin/license.stub",
+    "plugin/module.element.js.stub",
+    "plugin/module.renderer.js.stub",
+    "plugin/package.copy.json.stub",
+    "plugin/package.element.json.stub",
+    "plugin/package.renderer.json.stub",
+    "plugin/readme.element.md.stub",
+    "plugin/readme.md.stub",
+    "plugin/readme.renderer.md.stub",
+    "plugin/readme.theme.md.stub",
+    "plugin/release.yml.stub",
+    "plugin/stylelint.config.mjs.stub",
+    "plugin/theme.css.stub",
+    "plugin/theme.package.copy.json.stub",
+    "plugin/theme.package.json.stub",
+    "plugin/theme.package.readme.md.stub",
+    "plugin/theme.release.check.yml.stub",
+    "plugin/theme.release.yml.stub",
+    "plugin/theme.ui.yml.stub",
+    "plugin/ui.yml.stub",
+    "plugin/zizmor.yml.stub",
     "policy.admin.rs.stub",
     "policy.admin.verified.rs.stub",
     "policy.rs.stub",
@@ -126,12 +140,8 @@ const NAMES: [&str; 121] = [
     "resource.relation-managers.rs.stub",
     "resource.rs.stub",
     "resource.test.rs.stub",
-    "theme.crate.changelog.md.stub",
     "theme.crate.ci.yml.stub",
-    "theme.crate.css.stub",
-    "theme.crate.package.json.stub",
     "theme.crate.readme.md.stub",
-    "theme.crate.release.yml.stub",
     "theme.crate.rs.stub",
     "theme.crate.test.rs.stub",
     "theme.crate.toml.stub",
@@ -253,6 +263,8 @@ pub(super) fn use_path<S: AsRef<str>>(module: &str, items: impl IntoIterator<Ite
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::super::scratch::Scratch;
     use super::*;
     use crate::renderer::fixture::Fixture;
@@ -270,9 +282,13 @@ mod tests {
 
     #[test]
     fn every_template_is_listed() {
-        let mut files: Vec<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/console/stubs"))
-            .unwrap()
-            .map(|file| file.unwrap().file_name().into_string().unwrap())
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/console/stubs");
+        let mut files: Vec<String> = [root.clone(), root.join("plugin")]
+            .iter()
+            .flat_map(|directory| std::fs::read_dir(directory).unwrap())
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.is_file())
+            .map(|path| path.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/"))
             .collect();
         files.sort();
         assert_eq!(files, NAMES);

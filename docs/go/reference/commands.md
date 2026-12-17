@@ -235,7 +235,7 @@ laravel make:halogen-action MarkAsShipped --model Order
 
 `make:halogen-theme`
 
-The command writes the entry of the panel's Tailwind stylesheet, which compiles the renderer's stylesheet with your components' utilities. It prints the commands that install the CLI and the renderer's package and compile the theme, and the `Panel.Theme` call that loads it. With `--module`, it writes a theme module under `packages/` instead.
+The command writes the entry of the panel's Tailwind stylesheet, which compiles the renderer's stylesheet with your components' utilities. It prints the commands that install the CLI and the renderer's package and compile the theme, and the `Panel.Theme` call that loads it. With `--module`, it writes a theme's repository under `packages/` instead.
 
 ```shell
 laravel make:halogen-theme
@@ -244,7 +244,7 @@ laravel make:halogen-theme
 | Flag | Does |
 |---|---|
 | `[NAME]` | With `--module`, the theme, such as `Soft` |
-| `--module` | Makes the theme a Go module under `packages/`, with its tests, CI and release workflows and its npm package |
+| `--module` | Makes the theme a repository under `packages/`, with its Go module in `go/`, its npm package in `ui/` and its CI and release workflows |
 | `--repository <STRING>` | With `--module`, the URL of the theme's repository, whose `go/` directory the module path names |
 | `--vendor <STRING>` | With `--module`, the vendor of a community theme, which names it `<vendor>-halogen-<name>-theme` |
 
@@ -252,7 +252,7 @@ laravel make:halogen-theme
 
 `make:halogen-plugin`
 
-The command writes an application plugin in the panel's `plugins` package, with its embedded asset module and a conformance test, and prints the line that lists it on the panel. With `--module`, it writes a plugin module under `packages/` instead. That Go module is the `go/` directory of `--repository`, and it publishes with `go/vX.Y.Z` tags.
+The command writes an application plugin in the panel's `plugins` package, with its embedded asset module and a conformance test, and prints the line that lists it on the panel. With `--module`, it writes a plugin's repository under `packages/` instead. The Go module is the `go/` directory of `--repository`, and a tag `vX.Y.Z` releases it, as `go/vX.Y.Z`.
 
 ```shell
 laravel make:halogen-plugin StockAlerts --element
@@ -261,7 +261,7 @@ laravel make:halogen-plugin StockAlerts --element
 | Flag | Does |
 |---|---|
 | `--element` | Writes the plugin's asset module as custom elements, which every renderer hosts, with a render hook's notice |
-| `--module` | Makes the plugin a Go module under `packages/`, with its tests, CI and release workflows |
+| `--module` | Makes the plugin a repository under `packages/`, with its Go module in `go/`, its frontend in `ui/` and its CI and release workflows |
 | `--repository <STRING>` | With `--module`, the URL of the plugin's repository |
 | `--vendor <STRING>` | With `--module`, the vendor of a community plugin, which names it `<vendor>-halogen-<name>` |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |

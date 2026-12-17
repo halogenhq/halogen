@@ -81,6 +81,7 @@ type panelColumn struct {
 	name            string
 	label           string
 	labelKey        *i18n.Label
+	placeholder     *i18n.Label
 	toggleable      bool
 	hiddenByDefault bool
 	values          func(ctx context.Context, slug string, keys []string) (map[string]any, error)
@@ -103,6 +104,14 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
 	c.engine.label, c.engine.labelKey = i18n.WordsOf(label)
+
+	return c
+}
+
+// Placeholder shows text, words or a catalog's label, in the cell of a
+// record without a value.
+func (c *PanelColumn[U]) Placeholder[T i18n.Words](text T) *PanelColumn[U] {
+	c.engine.placeholder = new(i18n.LabelOf(text))
 
 	return c
 }
@@ -131,6 +140,9 @@ func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 		label = bind.Field{Column: c.name}.Label()
 	}
 	column := schema.TextColumn{ColumnBase: schema.ColumnBase{Name: c.name, Label: label, Toggleable: c.toggleable}}
+	if c.placeholder != nil {
+		column.Placeholder = new(c.placeholder.Message(ctx))
+	}
 	if c.hiddenByDefault {
 		column.ToggledHiddenByDefault = new(true)
 	}

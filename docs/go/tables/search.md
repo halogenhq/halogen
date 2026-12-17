@@ -109,8 +109,10 @@ Index the same columns in the same order, with the index that the migration choo
 | Database | Search |
 |---|---|
 | PostgreSQL | `websearch_to_tsquery` in the language that `SearchLanguage` names, `english` by default, which matches the index's |
-| MySQL, MariaDB | `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word |
+| MySQL, MariaDB | `MATCH ... AGAINST` in boolean mode, over the words that InnoDB's index holds by default: three to 84 characters and no stop word |
 | SQLite | The `products_fts` table, whose triggers keep it current and whose rebuild includes the existing products |
+
+InnoDB's index leaves out `go`, and both halves of `1.92`. A search term with no word in the index matches the records whose indexed columns contain its text, and the other terms still read the index. A stop word counts only when the search has nothing else.
 
 Relevance can't page by a cursor. A full-text table with `CursorPaginate` or `InfiniteScroll` fails the boot:
 
