@@ -10225,7 +10225,7 @@
     {
      "depth": 3,
      "heading": "Boolean display",
-     "markdown": "On the products table, `boolean()` draws a success check for featured products and a danger cross for the rest. The shapes and accessible names distinguish the states without color.\n\n```rs preview=\"A Featured column with a green check for the headphones and a red cross for the earbuds.\"\nIconColumn::new(Product::featured).boolean(),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)"
+     "markdown": "On the products table, `boolean()` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.\n\n```rs preview=\"A Featured column with a green check for the headphones and a red cross for the earbuds.\"\nIconColumn::new(Product::featured).boolean(),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)"
     },
     {
      "depth": 3,
@@ -11887,7 +11887,7 @@
     {
      "depth": 3,
      "heading": "Boolean display",
-     "markdown": "Add this entry to the product infolist's component tuple. `IconEntry::boolean()` uses a success check for true and a danger cross for false. The default labels are **Yes** and **No**.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A Featured entry with a green check and the label Yes for the headphones.\"\nIconEntry::new(Product::featured).boolean(),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.boolean)"
+     "markdown": "Add this entry to the product infolist's component tuple. `IconEntry::boolean()` uses a success check for true and a gray cross for false. The default labels are **Yes** and **No**.\n\n```rs title=\"src/admin/resources/products.rs\" preview=\"A Featured entry with a green check and the label Yes for the headphones.\"\nIconEntry::new(Product::featured).boolean(),\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.boolean)"
     },
     {
      "depth": 3,
@@ -11907,7 +11907,7 @@
     {
      "depth": 3,
      "heading": "False color",
-     "markdown": "In a customer infolist, repeat the stored addresses. Import `RepeatableEntry` and `TextEntry` beside `IconEntry` and use `Address` and `Customer` from your models. `false_color(Color::Gray)` softens the cross on secondary addresses.\n\n```rs title=\"src/admin/resources/customers.rs\" preview=\"Home shows a green check with Yes, and Office shows a gray cross with No.\"\npub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {\n    infolist.components((RepeatableEntry::new(Customer::addresses)\n        .label(\"Addresses\")\n        .schema((\n            TextEntry::new(Address::label),\n            IconEntry::new(Address::primary).false_color(Color::Gray),\n        ))\n        .column_span_full(),))\n}\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.false_color)"
+     "markdown": "In a customer infolist, repeat the stored addresses. Import `RepeatableEntry` and `TextEntry` beside `IconEntry` and use `Address` and `Customer` from your models. `false_color(Color::Gray)` names the cross's color on secondary addresses, which is gray by default.\n\n```rs title=\"src/admin/resources/customers.rs\" preview=\"Home shows a green check with Yes, and Office shows a gray cross with No.\"\npub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {\n    infolist.components((RepeatableEntry::new(Customer::addresses)\n        .label(\"Addresses\")\n        .schema((\n            TextEntry::new(Address::label),\n            IconEntry::new(Address::primary).false_color(Color::Gray),\n        ))\n        .column_span_full(),))\n}\n```\n\n[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.false_color)"
     },
     {
      "depth": 2,
@@ -13119,7 +13119,7 @@
     {
      "depth": 2,
      "heading": "Arrange the grid",
-     "markdown": "The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column.\n\nImport `Columns`, `ContainerSize` and `Responsive` from `halogen::widgets`. This method on the dashboard switches from one column to three at `Xl3`.\n\n```rs\nfn columns() -> Columns {\n    Responsive::new(1).from(ContainerSize::Xl3, 3).into()\n}\n```\n\nThe dashboard's container sets the breakpoint. Adjust single registrations with `column_span`, `column_span_full` or `visible_from`."
+     "markdown": "The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column, or the whole row where no other widget shares it.\n\nImport `Columns`, `ContainerSize` and `Responsive` from `halogen::widgets`. This method on the dashboard switches from one column to three at `Xl3`.\n\n```rs\nfn columns() -> Columns {\n    Responsive::new(1).from(ContainerSize::Xl3, 3).into()\n}\n```\n\nThe dashboard's container sets the breakpoint. Adjust single registrations with `column_span`, `column_span_full` or `visible_from`."
     },
     {
      "depth": 2,
@@ -13356,7 +13356,7 @@
     {
      "depth": 3,
      "heading": "Colors",
-     "markdown": "`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction.\n\n```rs preview=\"A stat card labelled Returns showing 4, with Up from 1 under the figure in red.\"\nStat::new(\"Returns\", 4)\n    .description(\"Up from 1\")\n    .color(Color::Danger)\n```"
+     "markdown": "`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `chart_color` sets one.\n\n```rs preview=\"A stat card labelled Returns showing 4, with Up from 1 under the figure in red.\"\nStat::new(\"Returns\", 4)\n    .description(\"Up from 1\")\n    .color(Color::Danger)\n```"
     },
     {
      "depth": 2,

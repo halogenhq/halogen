@@ -10230,7 +10230,7 @@
     {
      "depth": 3,
      "heading": "Boolean display",
-     "markdown": "On the products table, `Boolean` draws a success check for featured products and a danger cross for the rest. The shapes and accessible names distinguish the states without color.\n\n```go title=\"admin/products.go\"\ntable.NewIconColumn(&p.Featured).Boolean(),\n```\n\n[`IconColumn.Boolean` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#IconColumn.Boolean)"
+     "markdown": "On the products table, `Boolean` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.\n\n```go title=\"admin/products.go\"\ntable.NewIconColumn(&p.Featured).Boolean(),\n```\n\n[`IconColumn.Boolean` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#IconColumn.Boolean)"
     },
     {
      "depth": 3,
@@ -11892,7 +11892,7 @@
     {
      "depth": 3,
      "heading": "Boolean display",
-     "markdown": "`Boolean` shows true as a check in the success color and false as a cross in the danger color. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:\n\n```go title=\"admin/products.go\"\nentries.NewIconEntry(&p.Featured).Boolean(),\n```\n\n[`IconEntry.Boolean` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Boolean)"
+     "markdown": "`Boolean` shows true as a check in the success color and false as a gray cross. Their accessible names, **Yes** and **No**, keep the meaning without relying on color:\n\n```go title=\"admin/products.go\"\nentries.NewIconEntry(&p.Featured).Boolean(),\n```\n\n[`IconEntry.Boolean` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Boolean)"
     },
     {
      "depth": 3,
@@ -11912,7 +11912,7 @@
     {
      "depth": 3,
      "heading": "False color",
-     "markdown": "`FalseColor` replaces the danger color of false, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"halogenhq.dev/halogen/entries\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\n\t\"shop/models\"\n)\n\n// AddressesInfolist marks the customer's primary address with a check and\n// the others with a gray cross.\nfunc AddressesInfolist(c *models.Customer) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewRepeatableEntry(&c.Addresses).\n\t\t\tLabel(\"Addresses\").\n\t\t\tSchema(func(a *models.Address) []form.Component {\n\t\t\t\treturn []form.Component{\n\t\t\t\t\tentries.NewTextEntry(&a.Label),\n\t\t\t\t\tentries.NewIconEntry(&a.Primary).FalseColor(schema.ColorGray),\n\t\t\t\t}\n\t\t\t}).\n\t\t\tColumnSpanFull(),\n\t)\n}\n\n```\n\n[`IconEntry.FalseColor` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.FalseColor)"
+     "markdown": "`FalseColor` sets the color of false, gray by default, and makes the entry boolean. In a customer's addresses, every address but the primary one shows a gray cross:\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"halogenhq.dev/halogen/entries\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\n\t\"shop/models\"\n)\n\n// AddressesInfolist marks the customer's primary address with a check and\n// the others with a gray cross.\nfunc AddressesInfolist(c *models.Customer) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewRepeatableEntry(&c.Addresses).\n\t\t\tLabel(\"Addresses\").\n\t\t\tSchema(func(a *models.Address) []form.Component {\n\t\t\t\treturn []form.Component{\n\t\t\t\t\tentries.NewTextEntry(&a.Label),\n\t\t\t\t\tentries.NewIconEntry(&a.Primary).FalseColor(schema.ColorGray),\n\t\t\t\t}\n\t\t\t}).\n\t\t\tColumnSpanFull(),\n\t)\n}\n\n```\n\n[`IconEntry.FalseColor` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.FalseColor)"
     },
     {
      "depth": 2,
@@ -13124,7 +13124,7 @@
     {
      "depth": 2,
      "heading": "Arrange the grid",
-     "markdown": "The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column. Set the maximum with `Columns`, or the counts by container size with `ResponsiveColumns`.\n\n```go title=\"admin/dashboard.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/schema\"\n\thalogenwidgets \"halogenhq.dev/halogen/widgets\"\n\n\t\"shop/admin/widgets\"\n\t\"shop/models\"\n)\n\n// ShopDashboard is the panel's home page, one column wide until its\n// container is 3xl, then three.\nfunc ShopDashboard() *halogen.Dashboard[models.User, struct{}] {\n\treturn panels.NewDashboard[struct{}](\"\").\n\t\tResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSize3XL, 3)).\n\t\tWidgets(\n\t\t\thalogenwidgets.New(widgets.ShopOverview{}).Eager(),\n\t\t\thalogenwidgets.New(widgets.RevenuePerWeek{}),\n\t\t\thalogenwidgets.New(widgets.OrdersByStatus{}),\n\t\t)\n}\n\n```\n\nThe dashboard's container sets the breakpoint. Adjust one placement with `ColumnSpan`, `ColumnSpanFull` or `ResponsiveColumnSpan`, and use `VisibleFrom` to show the widget only when its container is wide enough."
+     "markdown": "The default grid fits two columns once each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column, or the whole row where no other widget shares it. Set the maximum with `Columns`, or the counts by container size with `ResponsiveColumns`.\n\n```go title=\"admin/dashboard.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/schema\"\n\thalogenwidgets \"halogenhq.dev/halogen/widgets\"\n\n\t\"shop/admin/widgets\"\n\t\"shop/models\"\n)\n\n// ShopDashboard is the panel's home page, one column wide until its\n// container is 3xl, then three.\nfunc ShopDashboard() *halogen.Dashboard[models.User, struct{}] {\n\treturn panels.NewDashboard[struct{}](\"\").\n\t\tResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSize3XL, 3)).\n\t\tWidgets(\n\t\t\thalogenwidgets.New(widgets.ShopOverview{}).Eager(),\n\t\t\thalogenwidgets.New(widgets.RevenuePerWeek{}),\n\t\t\thalogenwidgets.New(widgets.OrdersByStatus{}),\n\t\t)\n}\n\n```\n\nThe dashboard's container sets the breakpoint. Adjust one placement with `ColumnSpan`, `ColumnSpanFull` or `ResponsiveColumnSpan`, and use `VisibleFrom` to show the widget only when its container is wide enough."
     },
     {
      "depth": 2,
@@ -13361,7 +13361,7 @@
     {
      "depth": 3,
      "heading": "Colors",
-     "markdown": "`Color` colors the description and the sparkline together. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction.\n\n```go title=\"admin/widgets/stats.go\"\n\n// RisingReturns is the returns, which went up.\nfunc RisingReturns() *widgets.Stat {\n\treturn widgets.NewStat(\"Returns\", 4).Description(\"Up from 1\").Color(schema.ColorDanger)\n}\n\n```\n\n[Color API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Color)."
+     "markdown": "`Color` colors the description and the sparkline together. `DescriptionColor` and `ChartColor` set each apart. A comparison keeps the color of its direction, and so does the sparkline of a compared figure unless `ChartColor` sets one.\n\n```go title=\"admin/widgets/stats.go\"\n\n// RisingReturns is the returns, which went up.\nfunc RisingReturns() *widgets.Stat {\n\treturn widgets.NewStat(\"Returns\", 4).Description(\"Up from 1\").Color(schema.ColorDanger)\n}\n\n```\n\n[Color API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Color)."
     },
     {
      "depth": 2,
@@ -13850,7 +13850,7 @@
     {
      "depth": 2,
      "heading": "Return a reason for denial",
-     "markdown": "Return `auth.Deny` with a message when a refusal needs one:\n\n```go title=\"policies/admin.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/auth\"\n\n\t\"shop/models\"\n)\n\n// ViewPanel lets the admins in, and tells anyone else why they can't enter.\nfunc ViewPanel() auth.Ability[models.User] {\n\treturn func(_ context.Context, user *models.User) error {\n\t\tif user.Role != models.RoleAdmin {\n\t\t\treturn auth.Deny(\"Only an admin may use this panel.\")\n\t\t}\n\n\t\treturn nil\n\t}\n}\n\n```\n\n`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. The message reaches a signed-in user whom a protected request refuses; at login, a refusal reads as the credential error. Each resource's policy still runs after panel admission; admission doesn't allow every operation."
+     "markdown": "Return `auth.Deny` with a message when a refusal needs one:\n\n```go title=\"policies/admin.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/auth\"\n\n\t\"shop/models\"\n)\n\n// ViewPanel lets the admins in, and tells anyone else why they can't enter.\nfunc ViewPanel() auth.Ability[models.User] {\n\treturn func(_ context.Context, user *models.User) error {\n\t\tif user.Role != models.RoleAdmin {\n\t\t\treturn auth.Deny(\"Only an admin may use this panel.\")\n\t\t}\n\n\t\treturn nil\n\t}\n}\n\n```\n\n`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. A signed-in user whom a protected request refuses reads the denial's own message, or for the default one the catalog's `errors.descriptions.forbidden`; at login, a refusal reads as the credential error. Each resource's policy still runs after panel admission; admission doesn't allow every operation."
     },
     {
      "depth": 2,
