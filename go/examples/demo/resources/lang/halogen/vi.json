@@ -1110,6 +1110,8 @@
     "assistant.calls.delete_record": "Xóa một bản ghi của :resource",
     "assistant.calls.run_action": "Chạy :action",
     "assistant.calls.get_shared_context": "Đọc những gì bạn đã chia sẻ",
+    "assistant.calls.show_screen": "Hiện một màn hình",
+    "assistant.calls.suggest_edits": "Gợi ý giá trị cho biểu mẫu",
     "assistant.did.described": "Đã tra cứu các tài nguyên của bảng quản trị",
     "assistant.did.listed.other": "Đã đọc :count bản ghi của :resource",
     "assistant.did.found.other": "Tìm thấy :count kết quả cho “:query”",
