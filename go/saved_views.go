@@ -79,7 +79,7 @@ func (r *resource) viewState(ctx context.Context, state schema.TableState) (sche
 	if err != nil {
 		return schema.TableState{}, err
 	}
-	kept := schema.TableState{Query: bind.ViewQuery(state.Query, table.list)}
+	kept := schema.TableState{Query: bind.ViewQuery(state.Query, table.list, bind.ContentLocaleCodes(ctx))}
 	if state.Layout != nil {
 		added, err := additionsOf(ctx, r).shownColumns(ctx)
 		if err != nil {
