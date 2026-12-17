@@ -229,8 +229,8 @@ func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], 
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
 		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(
-				halogenwidgets.New(widgets.AudienceGrowth{}),
-				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
+				halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
+				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
 			),
 		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
 		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),
