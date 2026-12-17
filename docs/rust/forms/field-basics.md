@@ -231,7 +231,7 @@ Repeat `visible_on` to list all allowed operations. This order number appears on
 
 `disabled` leaves the SKU visible but inactive. A default can still affect what Create displays.
 
-::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, its text muted on an inset surface."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, on a clear surface with a dashed border."'}
 
 [`disabled` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.disabled)
 

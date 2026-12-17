@@ -76,7 +76,8 @@ func AssertQueuedOutcome(t testing.TB, ctx context.Context, batch queue.Batched,
 }
 
 // QueuedRun returns the batch of the run of one of the resource's own
-// actions, whose slug is slug, that fake recorded last: client.Attempt runs
+// actions, whose slug is slug, or of the page's header actions, whose path
+// is slug, such as website/settings, that fake recorded last: client.Attempt runs
 // each of its Jobs, as a worker would, with the records or the user's
 // access changing between them, and RunBatchFinally then queues the job
 // that QueuedRunFinish returns, which tells the user how the run went. A
@@ -123,8 +124,8 @@ func actionBatches(fake *queuetest.Fake) []string {
 }
 
 // QueuedRunFinish returns the job that tells the user how the run of an
-// action of the resource whose slug is slug went, a relation manager's on
-// its records included, which fake recorded once RunBatchFinally ran the
+// action of the resource whose slug is slug, or of the page whose path is
+// slug, went, a relation manager's on its records included, which fake recorded once RunBatchFinally ran the
 // run's callback, and which client.Attempt runs.
 func QueuedRunFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
 	t.Helper()

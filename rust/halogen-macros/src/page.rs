@@ -386,8 +386,19 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             const HAS_SUBMIT: bool = true;
         )
     });
+    if let Some(version) = function("version").filter(|_| function("submit").is_none() && !record) {
+        return Err(syn::Error::new_spanned(
+            &version.sig.ident,
+            "a page's `version` checks its saves, and it has no `submit` to save: add `submit`, or remove `version`",
+        ));
+    }
+    let has_version = (!record && (function("version").is_some() || store.is_some())).then(|| {
+        quote!(
+            const HAS_VERSION: bool = true;
+        )
+    });
     let store_hooks = store.map(store_hooks);
-    let common = quote!(#data #max_content_width #has_submit #store_hooks);
+    let common = quote!(#data #max_content_width #has_submit #has_version #store_hooks);
     let items = match (record, &args.resource) {
         (true, Some(resource)) => {
             let slug = slug(args, page)?;
@@ -574,6 +585,39 @@ mod tests {
             inherent,
             "`#[halogen::page]` goes on an `impl` of `halogen::Page`, as `impl halogen::Page for SettingsPage`"
         );
+    }
+
+    #[test]
+    fn a_version_checks_the_saves_of_a_page_that_submits() {
+        let page = |submit: TokenStream| {
+            expand(
+                quote!(policy = SettingsPolicy::view),
+                quote!(
+                    impl halogen::Page for SettingsPage {
+                        fn components(form: Form<Settings>) -> Form<Settings> {
+                            form
+                        }
+
+                        async fn version(_user: &User) -> laravel::Result<Option<String>> {
+                            Ok(None)
+                        }
+
+                        #submit
+                    }
+                ),
+            )
+        };
+        let refused = page(TokenStream::new()).unwrap_err().to_string();
+        assert_eq!(
+            refused,
+            "a page's `version` checks its saves, and it has no `submit` to save: add `submit`, or remove `version`"
+        );
+        page(quote!(
+            async fn submit(_user: &User, _settings: Settings) -> laravel::Result<ActionResult> {
+                Ok(ActionResult::none())
+            }
+        ))
+        .unwrap();
     }
 
     #[test]

@@ -116,5 +116,5 @@ func URL(ctx context.Context, record any) (string, error) {
 // panel with tenants, such as new, login or logout, which a page that
 // registers a tenant refuses as its slug.
 func IsReservedSlug(slug string) bool {
-	return names.IsReserved(slug)
+	return names.IsReservedTenantSlug(slug)
 }

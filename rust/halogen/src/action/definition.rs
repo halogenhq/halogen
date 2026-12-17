@@ -2,11 +2,12 @@ use std::any::{Any, TypeId, type_name};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::routing::RouteModel;
-use laravel::time::ExactDuration;
+use laravel::time::{ExactDuration, ZonedDateTimeArithmetic};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -217,6 +218,7 @@ pub(super) struct ActionSpec {
     pub(super) optimistic: Option<Map<String, Value>>,
     pub(super) undoable: bool,
     pub(super) queued: bool,
+    pub(super) run: super::queued::RunOptions,
     pub(super) write: Option<ForUser>,
 }
 
@@ -636,16 +638,55 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`rate_limit`](Self::rate_limit), then answers at once. The run's jobs authorize each record
     /// again, with the input validated again, as the user may have lost access since.
     ///
-    /// A record action runs as one job. A bulk action freezes the selected keys and runs them in
-    /// chunks of 100 records, one job each, and a bulk collection action
+    /// A record action, and an action on no record of a list's or a page's header, runs as one job,
+    /// whose toast is the run's notification. A bulk action freezes the selected keys and runs them
+    /// in chunks of 100 records, one job each, and a bulk collection action
     /// runs as one job over every selected record that its user may run it on, under the same
     /// [`max_selectable_records`](crate::table::Table::max_selectable_records). The user can cancel
     /// the run while it goes, which skips the jobs that haven't started, and once it ends, a database
     /// notification sums up what it did, so the panel needs
-    /// [`database_notifications`](crate::Panel::database_notifications). A queued action neither
-    /// downloads, nor shows its outcome at once, nor offers an undo.
+    /// [`database_notifications`](crate::Panel::database_notifications), whose store's derive writes
+    /// the jobs, and the boot refuses a queued action without them. The page reloads what it shows
+    /// once a run that it followed ends. Each job runs once, for at most a minute unless
+    /// [`timeout`](Self::timeout) says otherwise. A queued action neither downloads, nor shows its
+    /// outcome at once, nor offers an undo, and one on no record takes no upload.
     pub fn queued(mut self) -> Self {
         self.spec.queued = true;
+        self
+    }
+
+    /// Runs the action on the queue as [`queued`](Self::queued) does, on the queue `name`, such as
+    /// `"backups"`, so that a worker of its own takes its runs, as
+    /// `queue:work --queue=backups` does, and they wait for no other job.
+    pub fn queue(mut self, name: &str) -> Self {
+        self.spec.queued = true;
+        self.spec.run.queue = Some(name.to_owned());
+        self
+    }
+
+    /// How long each job of a [queued](Self::queued) run may take, such as `6.hours()` for a backup,
+    /// rather than a minute. A job that takes longer stops, its records fail as out of time, and the
+    /// run's notification says that it didn't finish.
+    ///
+    /// # Panics
+    ///
+    /// When `length` is shorter than a second or longer than a day, which a queued run is kept for.
+    #[track_caller]
+    pub fn timeout(mut self, length: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let length = crate::time::exact(length);
+        assert!(
+            (Duration::from_secs(1)..=super::queued::LIFETIME).contains(&length),
+            "the timeout of {length:?} is shorter than a second or longer than a day, which a queued run is kept for",
+        );
+        self.spec.run.timeout = Some(length);
+        self
+    }
+
+    /// Runs one [queued](Self::queued) run of the action at a time in each panel and tenant, as
+    /// Laravel's `WithoutOverlapping` does: while one is queued or running, the action answers its
+    /// user that it is running already, and runs nothing.
+    pub fn without_overlapping(mut self) -> Self {
+        self.spec.run.without_overlapping = true;
         self
     }
 

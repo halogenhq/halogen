@@ -7,9 +7,9 @@ use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
+use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, RemindPendingReaders, UnsubscribeSelected};
 use app::admin::resources::{PostResource, SubscriberInput, SubscriberResource};
-use app::models::{Role, Subscriber, SubscriberStatus, User};
+use app::models::{DatabaseNotification, Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteAction;
 use halogen::events::{ActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::table::SortDirection;
@@ -707,7 +707,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .expect("the reader");
     gone.update().status(SubscriberStatus::Unsubscribed).await?;
     let broadcasts = broadcast::fake();
-    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     for job in jobs {
         app.job(job).await.assert_succeeded();
     }
@@ -739,7 +739,7 @@ async fn a_queued_run_stops_once_its_member_leaves_the_title(app: Application) -
         .assert_redirect();
     forge.users().detach(&moderator).await?;
 
-    let (jobs, _) = queue.queued_run::<SubscriberResource, _>();
+    let (jobs, _) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     for job in jobs {
         app.job(job).await.assert_failed();
     }
@@ -801,7 +801,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .equals("queuedRuns.0.isCancelled", true);
 
     // The first chunk ran before the cancel.
-    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     app.job(jobs[0].clone()).await.assert_succeeded();
     app.callback(finished).total_jobs(3).cancelled().finally().await?;
     assert_eq!(unsubscribed().await?, 100);
@@ -820,6 +820,64 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .await
         .assert_halogen()
         .equals("queuedRuns", json!([]));
+    Ok(())
+}
+
+/// The readers who never confirmed their address get the link again from the list's header, on the mail queue, as
+/// one job on no record. A second reminder while the first goes on is refused rather than mailing them twice, and the
+/// next one starts once the first has ended.
+#[laravel::test]
+async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    reader("waiting@example.com", SubscriberStatus::Pending).await?;
+    reader("confirmed@example.com", SubscriberStatus::Subscribed).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    let mail = mail::fake();
+    let remind = || {
+        app.halogen()
+            .tenant(&forge)
+            .call_resource_action::<SubscriberResource, RemindPendingReaders>(())
+            .acting_as_past_challenge(&moderator)
+            .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
+            .follow_redirects()
+    };
+
+    remind()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Remind pending readers is running in the background.")
+        .equals("queuedRuns.0.label", "Remind pending readers")
+        .equals("queuedRuns.0.records", 0);
+    remind()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Remind pending readers is running already.");
+    queue
+        .assert_action_queued::<RemindPendingReaders>()
+        .assert_bulk_batch(1);
+    assert_eq!(queue.batches().len(), 1, "the refused reminder queues nothing");
+    mail.assert_queued_times::<Message>(0);
+
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    mail.assert_queued_times::<Message>(1);
+    mail.assert_queued_where::<Message>(|queued| {
+        queued.has_to("waiting@example.com") && queued.subject() == "Confirm your subscription to The Forge"
+    });
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "One pending reader was reminded." && notification.status == Status::Success
+    });
+
+    remind()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Remind pending readers is running in the background.");
+    assert_eq!(queue.batches().len(), 2);
     Ok(())
 }
 

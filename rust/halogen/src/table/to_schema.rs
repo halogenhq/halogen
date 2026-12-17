@@ -124,13 +124,18 @@ impl TableSpec {
     }
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
-    /// that it can't have, as a page larger than a selection, a filter or a named sort without its
-    /// `query_with`, a count limit on a table that doesn't count, a search mode that the table's
-    /// `search_with` or paging leaves unused, a polling toggle on a table that doesn't poll, an
-    /// order kept across pages or groups, a filter's form that its check refuses, and an entry of the
-    /// row expansion that can't show.
+    /// that it can't have, as a page larger than a selection, two tabs of one name, a filter or a
+    /// named sort without its `query_with`, a count limit on a table that doesn't count, a search
+    /// mode that the table's `search_with` or paging leaves unused, a polling toggle on a table that
+    /// doesn't poll, an order kept across pages or groups, a filter's form that its check refuses,
+    /// and an entry of the row expansion that can't show.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
+        for (index, tab) in self.tabs.iter().enumerate() {
+            if self.tabs[..index].iter().any(|other| other.name() == tab.name()) {
+                problems.push(format!("{owner}'s table has two tabs named `{}`: keep one", tab.name()));
+            }
+        }
         problems.extend(self.closure_problems(owner));
         problems.extend(self.filters.iter().flat_map(|filter| filter.problems(owner)));
         problems.extend(self.count_problems(owner));

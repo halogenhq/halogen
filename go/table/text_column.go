@@ -93,9 +93,9 @@ func NewTextColumn[V any](field *V) *TextColumn {
 // against the column's type, or a list of it for a relationship to many.
 //
 // The column is named after the relationship and the column, author__name.
-// The list sorts and searches it through a belongs_to relationship, with
-// the records that relate none last in both directions, unless it pages by
-// cursor.
+// The list sorts it through a belongs_to relationship alone, with the
+// records that relate none last in both directions, unless it pages by
+// cursor. It searches it through any relationship to one model.
 func NewRelationshipTextColumn[R any](relation *R, column string) *TextColumn {
 	c := newTextColumn(relation)
 	c.kind, c.relatedColumn = kindRelated, column
