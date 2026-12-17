@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Component, FormLocales } from './contract.gen';
-import { addressInLocale, fallbackLocale, localeMarks, startingLocale } from './form-locales';
+import { addressInLocale, fallbackLocale } from './content-locales';
+import { localeMarks, startingLocale } from './form-locales';
 import { createFormSession } from './form-session';
 import { translator } from './i18n';
 
