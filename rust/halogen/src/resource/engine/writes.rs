@@ -6,13 +6,13 @@ use laravel::validation::Rule;
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
-use super::children::{ChildFact, add_preceding, item_keys, take_preceding};
+use super::children::{ChildFact, item_keys};
 use super::deletes::Trash;
 use super::finders::{find, find_locked};
 use super::links::LinkFact;
 use super::model::ModelFacts;
-use super::related::{Withheld, check_unique, names_another, write_preceding};
-use super::related_values::{RelatedValue, RelatedWrite, TakenValues};
+use super::related::{Withheld, check_unique, names_another};
+use super::related_values::{PrecedingWrite, RelatedValue, RelatedWrite, TakenValues};
 use super::writer::Writer;
 use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
@@ -135,9 +135,6 @@ impl EditForm<'_> {
         if let (Value::Object(json), Value::Object(related)) = (&mut *json, related) {
             json.extend(related);
         }
-        if !self.writes.children.is_empty() {
-            add_preceding(self, record, json, lock, format).await?;
-        }
         Ok(())
     }
 
@@ -195,9 +192,7 @@ impl EditForm<'_> {
     pub(crate) fn related_values(&self) -> impl Iterator<Item = &'static dyn RelatedValue> + use<> {
         let writes: &'static WriteFacts = self.writes;
         let links = writes.links.iter().map(|link| link as &dyn RelatedValue);
-        // A layout over a `#[belongs_to]` relation writes its record before the record's own.
-        let children = writes.children.iter().filter(|fact| !fact.precedes());
-        links.chain(children.map(|fact| fact as &dyn RelatedValue))
+        links.chain(writes.children.iter().map(|fact| fact as &dyn RelatedValue))
     }
 
     // Whether a change of the related value `name` moved the record's version column.
@@ -349,15 +344,20 @@ pub(crate) async fn store_record(
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
         files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
-        let related_values = TakenValues::take(&edit, &mut form, &item_keys);
-        let mut children = take_preceding(&edit, &mut form, &item_keys);
+        let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
         }
         if let Some(hook) = save.before_create() {
             hook.await?;
         }
-        let related = write_preceding(&edit, writer, None, &mut children, &mut form, None).await?;
+        let preceding = PrecedingWrite {
+            edit: &edit,
+            writer,
+            record: None,
+            checked: None,
+        };
+        let related = related_values.write_preceding(preceding, &mut form).await?;
         let record = trace.write(save.insert(form)).await?;
         let mut changes = changes(edit.model, edit.writes, None, Some(&record))?;
         changes.extend(related);
@@ -471,8 +471,7 @@ pub(crate) async fn update_record(
         let save = engine.save(&mut form, replaceable)?;
         let key = edit.model.key_of(&record)?;
         files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
-        let related_values = TakenValues::take(&edit, &mut form, &item_keys);
-        let mut children = take_preceding(&edit, &mut form, &item_keys);
+        let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
         }
@@ -480,7 +479,13 @@ pub(crate) async fn update_record(
             hook.await?;
         }
         let before = edit.model.copy(&record)?;
-        let related = write_preceding(&edit, writer, Some(&record), &mut children, &mut form, checked.as_ref()).await?;
+        let preceding = PrecedingWrite {
+            edit: &edit,
+            writer,
+            record: Some(&record),
+            checked: checked.as_ref(),
+        };
+        let related = related_values.write_preceding(preceding, &mut form).await?;
         trace.write(save.update(&mut record, form)).await?;
         let mut changes = changes(edit.model, edit.writes, Some(&before), Some(&record))?;
         changes.extend(related);

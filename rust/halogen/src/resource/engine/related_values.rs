@@ -1,6 +1,6 @@
 //! The values of a form that rows outside the record's own hold, which a save takes from its input and writes beside
-//! the record's row: the links of a `#[belongs_to_many]` field, and the items of a has-many repeater or a layout's
-//! record of a `#[has_one]` relation, which follow the record.
+//! the record's row: the links of a `#[belongs_to_many]` field, the items of a has-many repeater, and the record of a
+//! layout over a `#[has_one]` relation, which follow the record, or over a `#[belongs_to]` relation, which precedes it.
 
 use std::any::Any;
 
@@ -57,6 +57,27 @@ pub(crate) trait RelatedValue: Send + Sync {
     /// Writes `taken` as `write` says, inside the save's transaction, and returns the field's change when the value
     /// changed.
     fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>>;
+
+    /// Whether the save writes the value before the record's own row, as `write_before` does.
+    fn precedes(&self) -> bool {
+        false
+    }
+
+    /// Writes `taken` before the record's own row, which an update has, and hands `form` what the record takes from
+    /// it, such as the key of a related record that it created for its foreign key.
+    fn write_before<'a>(
+        &'a self,
+        write: PrecedingWrite<'a>,
+        form: &'a mut FormInput,
+        taken: Taken,
+    ) -> BoxFuture<'a, Option<FieldChange>> {
+        let _ = (write, form, taken);
+        Box::pin(async {
+            Err(laravel::Error::msg(
+                "a related value that follows the record is written after it",
+            ))
+        })
+    }
 }
 
 /// A save's write of a related value beside `record`, which the save `created` or updated.
@@ -66,6 +87,16 @@ pub(crate) struct RelatedWrite<'a> {
     pub(crate) writer: &'a dyn Writer,
     pub(crate) record: &'a ErasedRecord<'a>,
     pub(crate) created: bool,
+    /// The keys of the related records that an update's version check read and locked.
+    pub(crate) checked: Option<&'a ItemKeys>,
+}
+
+/// A save's write of a related value before `record`, the one that an update has.
+#[derive(Clone, Copy)]
+pub(crate) struct PrecedingWrite<'a> {
+    pub(crate) edit: &'a EditForm<'a>,
+    pub(crate) writer: &'a dyn Writer,
+    pub(crate) record: Option<&'a ErasedRecord<'a>>,
     /// The keys of the related records that an update's version check read and locked.
     pub(crate) checked: Option<&'a ItemKeys>,
 }
@@ -82,7 +113,25 @@ impl TakenValues {
         )
     }
 
-    /// Writes each value as `write` says, and returns the changes of those that changed.
+    /// Writes each value that precedes the record as `write` says, handing `form` what the record takes from it, and
+    /// returns the changes of those that changed. The others wait for [`write`](Self::write).
+    pub(crate) async fn write_preceding(
+        &mut self,
+        write: PrecedingWrite<'_>,
+        form: &mut FormInput,
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let (preceding, following) = std::mem::take(&mut self.0)
+            .into_iter()
+            .partition::<Vec<_>, _>(|(value, _)| value.precedes());
+        self.0 = following;
+        let mut changes = Vec::new();
+        for (value, taken) in preceding {
+            changes.extend(value.write_before(write, form, taken).await?);
+        }
+        Ok(changes)
+    }
+
+    /// Writes each value that follows the record as `write` says, and returns the changes of those that changed.
     pub(crate) async fn write(self, write: RelatedWrite<'_>) -> laravel::Result<Vec<FieldChange>> {
         let mut changes = Vec::new();
         for (value, taken) in self.0 {
