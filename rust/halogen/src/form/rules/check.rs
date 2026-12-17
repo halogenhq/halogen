@@ -21,6 +21,8 @@ impl FormSpec {
     ///   states that a `creating` hook gives the column a value.
     /// - No field is [`distinct`](crate::form::TextInput::distinct), which only a list checks across
     ///   its items.
+    /// - A [`translatable`](crate::form::TextInput::translatable) field writes a JSON column, a text
+    ///   field writes a JSON column only when translatable, and no translatable field is unique.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         if let Some(field) = self.fields().find(|field| field.is_distinct()) {
             return Err(SchemaError::DistinctOutsideList { field: [field.name()] });
@@ -49,6 +51,15 @@ impl FormSpec {
                     pattern: pattern.clone(),
                     error: error.clone(),
                 });
+            }
+            if field.is_translatable() && !field.writes_locale_map() {
+                return Err(SchemaError::UntranslatableColumn { field: [field.name()] });
+            }
+            if field.writes_locale_map() && !field.is_translatable() {
+                return Err(SchemaError::UntranslatedColumn { field: [field.name()] });
+            }
+            if field.is_translatable() && field.is_unique() {
+                return Err(SchemaError::UniqueTranslations { field: [field.name()] });
             }
             if field.search_options().is_some_and(|options| !options.is_labelled()) {
                 return Err(SchemaError::UnlabelledSearchResults([field.name()]));
@@ -116,6 +127,23 @@ pub enum SchemaError {
         /// The field.
         field: [&'static str; 1],
     },
+    /// The field is translatable, and its column holds one value rather than a JSON object of
+    /// content locales.
+    UntranslatableColumn {
+        /// The field.
+        field: [&'static str; 1],
+    },
+    /// The field writes text to a JSON column, which holds a value for each content locale, and
+    /// isn't translatable.
+    UntranslatedColumn {
+        /// The field.
+        field: [&'static str; 1],
+    },
+    /// The field is translatable and unique, which no rule checks across a column's locales.
+    UniqueTranslations {
+        /// The field.
+        field: [&'static str; 1],
+    },
 }
 
 impl SchemaError {
@@ -126,7 +154,10 @@ impl SchemaError {
             Self::InvalidRegex { field, .. }
             | Self::MissingFileNames { field, .. }
             | Self::UnlabelledSearchResults(field)
-            | Self::DistinctOutsideList { field } => field,
+            | Self::DistinctOutsideList { field }
+            | Self::UntranslatableColumn { field }
+            | Self::UntranslatedColumn { field }
+            | Self::UniqueTranslations { field } => field,
         }
     }
 }
@@ -177,6 +208,24 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` is `distinct()`, which only a list checks across its items: a field outside any repeater or \
                  builder holds one value, so drop the setter, or use `unique` for a column",
+                field[0]
+            ),
+            Self::UntranslatableColumn { field } => write!(
+                f,
+                "`{}` is `translatable()`, which keeps a value for each content locale in a JSON column: make its \
+                 column a `Json<Value>`, or drop the setter",
+                field[0]
+            ),
+            Self::UntranslatedColumn { field } => write!(
+                f,
+                "`{}` writes text to a JSON column, which keeps a value for each content locale: mark it \
+                 `translatable()`",
+                field[0]
+            ),
+            Self::UniqueTranslations { field } => write!(
+                f,
+                "`{}` is translatable, and `unique()` can't compare a value across its locales: drop it, and check \
+                 the locale that must be unique with a `rule` over its JSON path",
                 field[0]
             ),
         }

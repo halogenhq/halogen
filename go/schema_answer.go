@@ -379,6 +379,8 @@ type formAnswer struct {
 	Access   bind.Access                  `json:"access"`
 	Defaults map[string]jsontext.Value    `json:"defaults,omitempty"`
 	Grants   map[string]bind.SelectModals `json:"grants,omitempty"`
+	// The panel's content locales as the request labels them, for a form with a translatable field.
+	Locales *schema.FormLocales `json:"locales,omitzero"`
 }
 
 func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
@@ -393,6 +395,9 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	}
 	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
 		return formAnswer{}, err
+	}
+	if locales, ok := bind.ContentLocalesOf(ctx); ok && len(bind.Translatable(d.inputs)) > 0 {
+		answer.Locales = &locales
 	}
 	granted, err := resource.selectModals(ctx)
 	if err != nil {
@@ -414,6 +419,7 @@ func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
 		return schema.Form{}, err
 	}
 	form = bind.Fill(a.Access.Form(form), a.Defaults)
+	form.Locales = a.Locales
 	if len(a.Grants) == 0 {
 		return form, nil
 	}
