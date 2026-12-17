@@ -456,6 +456,13 @@ fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
             Value::Object(blank())
         });
     }
+    if field["translatable"] == true {
+        return Some(if json.is_object() {
+            json
+        } else {
+            Value::Object(Map::new())
+        });
+    }
     Some(match field["component"].as_str() {
         Some("TextInput") if field["type"] == "number" => match &json {
             Value::Number(_) => json.clone(),

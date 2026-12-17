@@ -141,6 +141,10 @@ pub mod json {
     /// filter's and an input's `json_schema` give it: inline, without `$schema` or `$ref`.
     pub use schemars::Schema;
 
+    /// What gives an input's member that no form field writes its schema, such as a map or a struct
+    /// that derives `schemars::JsonSchema`.
+    pub use schemars::JsonSchema;
+
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.
     /// A JSON value.
