@@ -140,7 +140,7 @@ impl halogen::Page for PaymentsPage {
     }
 }
 
-#[halogen::page(policy = PaymentsPolicy::view, user = FixtureUser, store = TenantStore::<Payments, Team>)]
+#[halogen::page(policy = PaymentsPolicy::view, user = FixtureUser, store = TenantStore<Payments, Team>)]
 impl halogen::Page for TeamPaymentsPage {
     fn components(form: Form<Payments>) -> Form<Payments> {
         self::form(form)
@@ -502,7 +502,8 @@ async fn the_tenants_page_without_a_tenant_reads_and_writes_no_group(app: Applic
         .submit::<TeamPaymentsPage>(payments("adyen", KEY))
         .acting_as(&ada())
         .from(&url)
-        .await;
+        .await
+        .assert_redirect_to(&url);
     assert_eq!(db::table("halogen_settings").count().await?, 0);
     Ok(())
 }
