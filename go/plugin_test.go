@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
@@ -35,6 +36,7 @@ type user struct {
 func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
+func (user) CanManageTags() bool       { return true }
 
 var ada, bao = user{ID: 1}, user{ID: 2}
 
@@ -66,6 +68,10 @@ func topics() *tags.Tags[meetup] {
 
 var panels = halogen.For[user]()
 
+func plugin() *tags.Plugin[user] {
+	return tags.New[user]().Page(tags.NewPage("topic").PluralModelLabel("Topics")).Owner[meetup]()
+}
+
 func panel() *halogen.Panel[user] {
 	meetups := panels.NewResource[meetup]().
 		Policy(halogen.Policy[meetup, user]{
@@ -73,16 +79,18 @@ func panel() *halogen.Panel[user] {
 			View:    func(*meetup) auth.Ability[user] { return everyone() },
 			Create:  everyone,
 			Update:  func(*meetup) auth.Ability[user] { return everyone() },
+			Delete:  func(*meetup) auth.Ability[user] { return everyone() },
 		}).
 		Form(func(m *meetup) *form.Form {
 			return form.New(form.NewTextInput(&m.Title).Required(), topics().Input(&m.Topics))
 		}).
 		Table(func(m *meetup) *table.Table {
-			return table.New(table.NewTextColumn(&m.Title), topics().Column("topic_names"))
+			return table.New(table.NewTextColumn(&m.Title), topics().Column("topic_names")).
+				Filters(topics().Filter[user]("topics"), topics().FilterMatchingAll[user]("every_topic"))
 		}).
 		Infolist(func(*meetup) *entries.Infolist { return entries.New(topics().Entry("topic_names")) })
 
-	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()).Resources(meetups)
+	return halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()).Resources(meetups)
 }
 
 var meetups = db.Migration{Name: "2026_12_17_000001_create_meetups_table", Run: func(ctx context.Context) error {
@@ -106,8 +114,36 @@ func newApp(t *testing.T) *laraveltest.Client {
 	)
 }
 
+func topic(t *testing.T, ctx context.Context, name string) spatie.Tag {
+	t.Helper()
+	tag, err := spatie.From(ctx).Create(ctx, map[string]string{"en": name}, new("topic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tag
+}
+
+func newMeetup(t *testing.T, ctx context.Context, title string, carried ...spatie.Tag) meetup {
+	t.Helper()
+	held := meetup{Title: title}
+	if err := model.Create(ctx, &held); err != nil {
+		t.Fatal(err)
+	}
+	refs := make([]spatie.Ref, len(carried))
+	for i, tag := range carried {
+		refs[i] = spatie.Ref{ID: tag.ID}
+	}
+	if err := spatie.Attach(ctx, &held, refs, spatie.Selection{AnyType: true}); err != nil {
+		t.Fatal(err)
+	}
+	return held
+}
+
+func key(id int64) string { return strconv.FormatInt(id, 10) }
+
 func TestThePluginConforms(t *testing.T) {
 	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "halogen-tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "halogen-tags", os.DirFS("dist"))
 }
 
 func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
@@ -149,15 +185,99 @@ func TestTheFieldFindsItsTypesTagsAndTheListAndViewPageShowTheirNames(t *testing
 	if _, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rusty admin"}, new("role")); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Table("meetups").Insert(ctx, db.Values{"id": 1, "title": "Rust Hanoi"}); err != nil {
+	held := newMeetup(t, ctx, "Rust Hanoi", rust)
+
+	option := []map[string]any{{"value": key(rust.ID), "label": "Rust"}}
+	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?search=Rus").AssertOK().AssertJSON(option)
+	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?values[]=" + key(rust.ID)).AssertOK().AssertJSON(option)
+	client.ActingAs(&bao).Get("/admin/meetups/"+key(held.ID)).AssertOK().AssertProp("record.topic_names", []any{"Rust"})
+}
+
+func TestAFilterKeepsTheMeetupsWithAnyOrEveryChosenTopic(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	rust, golang := topic(t, ctx, "Rust"), topic(t, ctx, "Go")
+	admin, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rusty admin"}, new("role"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := spatie.SyncWithType(ctx, &meetup{ID: 1}, []spatie.Ref{{ID: rust.ID}}, spatie.Selection{Type: new("topic")}); err != nil {
+	rustOnly := newMeetup(t, ctx, "Rust Hanoi", rust)
+	both := newMeetup(t, ctx, "Systems night", rust, golang)
+	none := newMeetup(t, ctx, "Hiring fair", admin)
+
+	list := func(query string) *halogentest.ListPage {
+		return halogentest.ReadList(t, client.ActingAs(&bao).Get("/admin/meetups?"+query).AssertOK())
+	}
+	list("filter[topics][]="+key(rust.ID)+"&filter[topics][]="+key(golang.ID)).
+		AssertCountTableRecords(2).AssertCanSeeTableRecords(rustOnly.ID, both.ID)
+	list("filter[every_topic][]=" + key(rust.ID) + "&filter[every_topic][]=" + key(golang.ID)).
+		AssertCountTableRecords(1).AssertCanSeeTableRecords(both.ID)
+	// A tag of another type isn't one of the filter's, so the list ignores it.
+	list("filter[topics][]="+key(admin.ID)).
+		AssertCountTableRecords(3).AssertCanSeeTableRecords(rustOnly.ID, both.ID, none.ID)
+
+	client.ActingAs(&bao).GetJSON("/admin/meetups/filters/topics/options?search=Ru").AssertOK().
+		AssertJSON([]map[string]any{{"value": key(rust.ID), "label": "Rust"}})
+	client.ActingAs(&bao).GetJSON("/admin/meetups/filters/topics/options?values[]=" + key(golang.ID) + "&values[]=" + key(admin.ID)).AssertOK().
+		AssertJSON([]map[string]any{{"value": key(golang.ID), "label": "Go"}})
+}
+
+func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	rust, golang := topic(t, ctx, "Rust"), topic(t, ctx, "Go")
+	if _, err := spatie.From(ctx).Create(ctx, map[string]string{"en": "Rusty admin"}, new("role")); err != nil {
 		t.Fatal(err)
+	}
+	held := newMeetup(t, ctx, "Rust Hanoi", rust)
+	find := func(id int64) spatie.Tag {
+		t.Helper()
+		tag, err := model.Find[spatie.Tag](ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tag
 	}
 
-	option := []map[string]any{{"value": strconv.FormatInt(rust.ID, 10), "label": "Rust"}}
-	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?search=Rus").AssertOK().AssertJSON(option)
-	client.ActingAs(&bao).GetJSON("/admin/meetups/fields/topics/options?values[]=" + strconv.FormatInt(rust.ID, 10)).AssertOK().AssertJSON(option)
-	client.ActingAs(&bao).Get("/admin/meetups/1").AssertOK().AssertProp("record.topic_names", []any{"Rust"})
+	halogentest.ReadList(t, client.ActingAs(&ada).Get("/admin/topic-tags").AssertOK()).
+		AssertCountTableRecords(2).AssertCanSeeTableRecords(rust.ID, golang.ID)
+
+	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
+		map[string]any{"names": map[string]string{"en": "Rust lang", "vi": "Rust (tiếng Việt)"}})
+	if renamed := find(rust.ID); renamed.Name.V["en"] != "Rust lang" || renamed.Name.V["vi"] != "Rust (tiếng Việt)" {
+		t.Errorf("the tag is named %v", renamed.Name.V)
+	}
+	// Another topic is named Go in English.
+	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
+		map[string]any{"names": map[string]string{"en": "Go"}}).AssertInvalid("names")
+
+	halogentest.Reorder(client.ActingAs(&ada).Client, "/admin/topic-tags", golang.ID, rust.ID).AssertRedirectBack()
+	if first, second := find(golang.ID), find(rust.ID); first.OrderColumn == nil || *first.OrderColumn != 1 || second.OrderColumn == nil || *second.OrderColumn != 2 {
+		t.Errorf("the topics are in the order %v, %v", first.OrderColumn, second.OrderColumn)
+	}
+
+	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/delete", map[string]any{})
+	if _, err := model.Find[spatie.Tag](ctx, rust.ID); err == nil {
+		t.Error("the deleted topic stays")
+	}
+	tagged, err := spatie.For(ctx, &held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, err := tagged.Query().Get(ctx); err != nil || len(left) != 0 {
+		t.Errorf("the meetup carries %+v: %v", left, err)
+	}
+}
+
+func TestADeletedMeetupLeavesNoAssignmentBehind(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	held := newMeetup(t, ctx, "Rust Hanoi", topic(t, ctx, "Rust"))
+	if err := model.Delete(ctx, &held); err != nil {
+		t.Fatal(err)
+	}
+	left, err := db.Table("taggables").WhereEq("taggable_type", "meetup").WhereEq("taggable_id", held.ID).Count(ctx)
+	if err != nil || left != 0 {
+		t.Errorf("%d assignments of the deleted meetup are left: %v", left, err)
+	}
 }
