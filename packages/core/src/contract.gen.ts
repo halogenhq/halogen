@@ -11831,6 +11831,11 @@ export interface Exporter {
      * another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
      */
     formats: ExportFormat[];
+    /**
+     * The components of the options that the dialog asks for under the columns and the kinds of file,
+     * whose values the request sends as `options`.
+     */
+    options?: Component[];
 }
 /**
  * What a live field's `after_state_updated` changed in how the page shows one field. A key that it
@@ -12076,6 +12081,11 @@ export interface Importer {
      * The most rows that a file may hold.
      */
     maxRows: number;
+    /**
+     * The components of the options that the dialog asks for under the file's columns. The request
+     * sends their values as `options`, a JSON object as text, since its body holds the file.
+     */
+    options?: Component[];
 }
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and

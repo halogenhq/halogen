@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/event"
@@ -191,12 +192,12 @@ func (p *panel) logout(r *web.Request) *web.Response {
 }
 
 // A listener's failure, such as an audit log's, is reported rather than failing the request.
-func dispatch(r *web.Request, e any) {
+func dispatch(ctx context.Context, e any) {
 	if logged, ok := e.(securityEvent); ok {
-		logged.log(r)
+		logged.log(ctx)
 	}
-	if err := event.Dispatch(r, e); err != nil {
-		r.Report(err)
+	if err := event.Dispatch(ctx, e); err != nil {
+		laravel.Report(ctx, err)
 	}
 }
 

@@ -614,7 +614,8 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 	var validated []bind.Input
 	for i, field := range fields {
 		column := field.Field.Column
-		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) || field.Field.Extra && formless(req) {
+		value, sent := input[column]
+		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) || field.Field.Extra && !sent && formless(req) {
 			continue
 		}
 		if precognitive && !precognition.validates(column) {
@@ -622,7 +623,6 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		}
 		validated = append(validated, field)
 		listed = append(listed, i)
-		value, sent := input[column]
 		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
 			continue

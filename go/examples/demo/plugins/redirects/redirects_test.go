@@ -59,6 +59,16 @@ func (links) Slugs(ctx context.Context) ([]string, error) {
 	return model.Query[post]().Pluck[string](ctx, "slug")
 }
 
+func (links) Titles(ctx context.Context, ids []int64) (map[int64]string, error) {
+	posts, err := model.Query[post]().WhereIn("id", ids).Get(ctx)
+	titles := map[int64]string{}
+	for _, p := range posts {
+		titles[p.ID] = p.Title
+	}
+
+	return titles, err
+}
+
 func posts() *halogen.Resource[post, user] {
 	allow := func() auth.Ability[user] { return func(context.Context, *user) error { return nil } }
 	each := func(*post) auth.Ability[user] { return allow() }
@@ -224,6 +234,27 @@ func TestTheUsersWhoKeepTheLinksManageThemAndReadersReadThem(t *testing.T) {
 	client.AssertDatabaseHas("redirects", db.Values{"from_path": "/about-us", "to_path": "/about", "status": "permanent_redirect"})
 	client.ActingAs(viewer).WithoutRedirects().PostJSON("/admin/redirects", map[string]any{"from_path": "/sponsors", "to_path": "/about"})
 	client.AssertDatabaseMissing("redirects", db.Values{"from_path": "/sponsors"})
+}
+
+func TestTheListNamesThePostThatKeptEachLink(t *testing.T) {
+	client := newApp(t, nil)
+	rename(t, client, create(t, client, "Rust in 2026"), "Rust in 2027")
+	if err := model.Create(client.Context(), &redirects.Redirect{FromPath: "/rss", ToPath: "/feed"}); err != nil {
+		t.Fatal(err)
+	}
+
+	list := client.ActingAs(viewer).Get("/admin/redirects").AssertOK()
+	posts := map[any]any{}
+	for _, row := range list.Prop[[]map[string]any]("records.data") {
+		posts[row["from_path"]] = row["post"]
+	}
+	if len(posts) != 2 || posts["/posts/rust-in-2026"] != "Rust in 2027" || posts["/rss"] != nil {
+		t.Errorf("the links' posts are %v", posts)
+	}
+	columns := list.Prop[[]map[string]any]("resource.table.columns")
+	if last := columns[len(columns)-1]; last["name"] != "post" || last["placeholder"] != "Added by an editor" {
+		t.Errorf("the list ends with %v", last)
+	}
 }
 
 func TestTheEditorsDownloadTheRedirectsThatLeadNowhere(t *testing.T) {

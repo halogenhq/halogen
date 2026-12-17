@@ -63,6 +63,7 @@ func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 		t.Fatalf("the team's reader got %d emails", len(sent))
 	}
 	_, link, _ := strings.Cut(sent[0].Text, "at this address:\n\n")
+	link, _, _ = strings.Cut(link, "\n")
 	website := client.NewBrowser()
 	website.Get("/subscriptions/" + strconv.FormatInt(mai.ID, 10) + "/confirm").AssertForbidden()
 	if status := client.Find[models.Subscriber](mai.ID).Status; status != models.SubscriberStatusPending {

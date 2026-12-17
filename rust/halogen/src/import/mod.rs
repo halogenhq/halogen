@@ -32,6 +32,7 @@ mod xlsx;
 
 use std::borrow::Cow;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use laravel::storage::Disk;
@@ -47,11 +48,14 @@ pub use workflow::{
     BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, LIST_ATTRIBUTE,
     RECORD_LOCK_SECONDS, record_lock,
 };
-pub(crate) use workflow::{import_run, in_turn, list_key};
+pub(crate) use workflow::{cancel, import_run, in_turn, list_key};
 
+use crate::action::Input;
 use crate::broadcast::gathered;
+use crate::dialog_options::{FromOptions, Options, OptionsForm};
+use crate::events::ImportEnd;
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{FormSpec, FormValue, disk};
+use crate::form::{FormComponent, FormSpec, FormValue, IntoComponents, disk};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -185,7 +189,21 @@ pub struct Importer {
     resolve: Option<&'static str>,
     is_update_only: bool,
     fills: Map<String, Value>,
+    option_fills: Vec<OptionFill>,
+    options: Option<OptionsForm>,
     file_disk: Option<String>,
+}
+
+#[derive(Clone)]
+struct OptionFill {
+    name: &'static str,
+    value: FromOptions<Value>,
+}
+
+impl std::fmt::Debug for OptionFill {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("OptionFill").field(&self.name).finish()
+    }
 }
 
 impl<M: 'static> ImportAction<M> {
@@ -201,6 +219,8 @@ impl<M: 'static> ImportAction<M> {
                 resolve: None,
                 is_update_only: false,
                 fills: Map::new(),
+                option_fills: Vec::new(),
+                options: None,
                 file_disk: None,
             },
             model: PhantomData,
@@ -296,6 +316,49 @@ impl<M: 'static> ImportAction<M> {
         self
     }
 
+    /// Writes to `column`, as [`fill_on_create`](Self::fill_on_create) does, what `value` reads of the
+    /// options that the user chose in the import's dialog (see [`options`](Self::options)). `column`
+    /// may be an extra input of the resource's form too, which the write's hooks receive:
+    ///
+    /// ```ignore
+    /// action.fill_on_create_with(SubscriberInput::send_confirmation, |options: &SignUpOptions| options.confirm)
+    /// ```
+    ///
+    /// The panel fails to boot when the import collects other options.
+    pub fn fill_on_create_with<C, I, V>(mut self, column: C, value: impl Fn(&I) -> V + Send + Sync + 'static) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+        I: Input + Sync,
+        V: Into<<C::Value as FormValue>::Input>,
+    {
+        self.importer.option_fills.push(OptionFill {
+            name: column.name(),
+            value: FromOptions::new(move |options: Arc<I>| <C::Value as FormValue>::encode(value(&options).into())),
+        });
+        self
+    }
+
+    /// Asks the user for options in the import's dialog, under the file's columns: `components` are
+    /// the fields of the input `I`, as an action's modal takes them.
+    /// [`fill_on_create_with`](Self::fill_on_create_with) and
+    /// [`ImportColumn::cast_with_options`] read what the user chose.
+    ///
+    /// ```ignore
+    /// action
+    ///     .options::<SignUpOptions>((Toggle::new(SignUpOptions::confirm).label("Send the confirmation email"),))
+    ///     .fill_on_create_with(SubscriberInput::send_confirmation, |options: &SignUpOptions| options.confirm)
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When a field uploads files, or the fields can't be an action's modal's.
+    #[track_caller]
+    pub fn options<I: Input + Sync>(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
+        self.importer.options = Some(OptionsForm::new("import", components));
+        self
+    }
+
     /// Keeps the file's rows, and the rows that failed, on the disk named `disk` rather than on the
     /// panel's `files_disk`. The panel fails to boot when the disk isn't configured, or is public
     /// without `Panel::allow_public_files_disk`.
@@ -336,16 +399,29 @@ impl Importer {
                 "the import has no columns: add them with `columns`".into(),
             ));
         }
-        let names = self.columns.iter().map(|column| column.name);
-        for name in names.chain(self.fills.keys().map(String::as_str)) {
+        let names = self.columns.iter().map(|column| (column.name, false));
+        let fills = self.fills.keys().map(|name| (name.as_str(), true));
+        let option_fills = self.option_fills.iter().map(|fill| (fill.name, true));
+        for (name, takes_input) in names.chain(fills).chain(option_fills) {
             if !form
                 .fields()
-                .any(|field| field.name() == name && !field.is_extra_input())
+                .any(|field| field.name() == name && (takes_input || !field.is_extra_input()))
             {
                 return Err(CheckImportError(format!(
                     "the import writes `{name}` through the form, which has no field for it: add one"
                 )));
             }
+        }
+        let casts = self.columns.iter().filter_map(|column| {
+            let problem = column.cast.as_ref()?.problem(self.options.as_ref())?;
+            Some(format!("the import column `{}` {problem}", column.name))
+        });
+        let fills = self.option_fills.iter().filter_map(|fill| {
+            let problem = fill.value.problem(self.options.as_ref())?;
+            Some(format!("the import's fill of `{}` {problem}", fill.name))
+        });
+        if let Some(problem) = casts.chain(fills).next() {
+            return Err(CheckImportError(problem));
         }
         for (index, column) in self.columns.iter().enumerate() {
             if self.columns[..index].iter().any(|other| other.name == column.name) {
@@ -404,6 +480,7 @@ impl Importer {
                 .collect(),
             max_rows: self.max_rows,
             header_offset: self.header_offset as u64,
+            options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
 
@@ -412,7 +489,20 @@ impl Importer {
     /// which updates a record writes only the columns that the file has.
     pub fn names(&self) -> Vec<&str> {
         let names = self.columns.iter().map(|column| column.name);
-        names.chain(self.fills.keys().map(String::as_str)).collect()
+        let fills = self.option_fills.iter().map(|fill| fill.name);
+        names
+            .chain(self.fills.keys().map(String::as_str))
+            .chain(fills)
+            .collect()
+    }
+
+    pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
+        self.options.as_ref()
+    }
+
+    // The options among the valid `values`, if the import asks for any.
+    pub(crate) fn decode_options(&self, values: &Map<String, Value>) -> laravel::Result<Option<Options>> {
+        self.options.as_ref().map(|form| form.decode(values)).transpose()
     }
 
     /// The column that a row's record is looked up by, when the import updates records.
@@ -423,6 +513,16 @@ impl Importer {
     /// Adds the values that a row which creates a record fills in to `input`.
     pub fn fill(&self, input: &mut Map<String, Value>) {
         input.extend(self.fills.iter().map(|(name, value)| (name.clone(), value.clone())));
+    }
+
+    fn chosen_fills(&self, options: Option<&Options>) -> Map<String, Value> {
+        let Some(options) = options else {
+            return Map::new();
+        };
+        let fills = self.option_fills.iter();
+        fills
+            .map(|fill| (fill.name.to_owned(), fill.value.of(options)))
+            .collect()
     }
 
     /// The most rows a file may hold.
@@ -539,6 +639,8 @@ pub struct QueuedImport {
     rows: u64,
     chunk_size: u64,
     disk: Option<String>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    options: Map<String, Value>,
     #[serde(default)]
     workplace: Workplace,
     #[serde(default)]
@@ -598,6 +700,7 @@ impl QueuedImport {
             rows,
             chunk_size: importer.chunk_size,
             disk: importer.file_disk().or(files_disk).map(str::to_owned),
+            options: Map::new(),
             workplace: Workplace::current(),
             manager: None,
             connection: None,
@@ -612,12 +715,18 @@ impl QueuedImport {
         }
     }
 
+    // `options` are the valid values of the import's options.
+    pub(crate) fn choosing(self, options: Map<String, Value>) -> Self {
+        Self { options, ..self }
+    }
+
     pub(crate) async fn keep(self, rows: Vec<Vec<String>>) -> laravel::Result<Self> {
         let disk = self.disk()?;
         let size = usize::try_from(self.chunk_size).unwrap_or(usize::MAX);
         for (chunk, rows) in (0..).zip(rows.chunks(size)) {
             disk.put(&self.input_path(chunk), serde_json::to_vec(rows)?).await?;
         }
+        self.remember().await?;
         Ok(self)
     }
 
@@ -655,6 +764,7 @@ impl QueuedImport {
             return Err(laravel::abort(403));
         }
         let related = panel.related_resources(resource);
+        let options = importer.decode_options(&self.options)?;
         let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let first = chunk * self.chunk_size;
@@ -670,6 +780,7 @@ impl QueuedImport {
                     headers: &self.headers,
                     mapping: &self.mapping,
                     cells: &row,
+                    options: options.as_ref(),
                 };
                 let imported = ImportedRow { import: &self.id, line };
                 let written = crate::macro_support::boxed(|| {
@@ -737,6 +848,7 @@ impl QueuedImport {
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay until `halogen:prune` deletes them, so that "Try again" resumes it while they are kept.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.tell_end::<U>(ImportEnd::Failed).await;
         self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
         let notification = Notification::new(panel.trans("imports.failed.title", &[]))
@@ -750,6 +862,23 @@ impl QueuedImport {
             .mark_as_read()
             .close();
         Ok(notification.actions([retry]))
+    }
+
+    // A chunk that a cancelled or failed run left has no file of its failures.
+    async fn refused(&self) -> laravel::Result<u64> {
+        let disk = self.disk()?;
+        let mut refused = 0;
+        for chunk in 0..self.chunks() {
+            let path = self.failures_path(chunk);
+            if !disk.missing(&path).await? {
+                refused += disk.json::<Vec<Failure>>(&path).await?.len() as u64;
+            }
+        }
+        Ok(refused)
+    }
+
+    fn owner_id(&self) -> Value {
+        export::owner_id(&self.owner)
     }
 
     // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
@@ -859,6 +988,7 @@ pub(crate) struct Row<'a> {
     pub(crate) headers: &'a [String],
     pub(crate) mapping: &'a [(String, usize)],
     pub(crate) cells: &'a [String],
+    pub(crate) options: Option<&'a Options>,
 }
 
 pub(crate) async fn write_row<U: PanelUser>(
@@ -876,7 +1006,7 @@ pub(crate) async fn write_row<U: PanelUser>(
             .column(name)
             .ok_or_else(|| laravel::Error::msg(format!("the import has no `{name}` column")))?;
         let cell = row.cells.get(*index).map_or("", String::as_str);
-        let mut value = column.value(cell);
+        let mut value = column.value(cell, row.options);
         if value.is_null() && column.ignores_blank_state {
             continue;
         }
@@ -907,7 +1037,7 @@ pub(crate) async fn write_row<U: PanelUser>(
     let written = resource
         .imports()
         .ok_or_else(|| laravel::abort(404))?
-        .import_row(user, input, related, imported)
+        .import_row_filling(user, input, importer.chosen_fills(row.options), related, imported)
         .await?;
     if !written {
         let message = panel.trans("imports.row.no_record", &[]);
@@ -952,7 +1082,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, TextInput};
+    use crate::dialog_options::fixtures::{LOUD, Loudness, chosen};
+    use crate::form::{Form, TextInput, Toggle};
     use crate::model_column::fixtures::Post;
     use crate::testing::FixtureUser;
 
@@ -1038,6 +1169,37 @@ mod tests {
                 .check(&both.spec),
             Ok(())
         );
+    }
+
+    #[test]
+    fn an_import_reads_the_options_that_the_user_chose() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::BODY)));
+        let action = ImportAction::<Post>::new()
+            .columns([
+                ImportColumn::new(Post::TITLE).cast_with_options(|cell, options: &Loudness| Some(options.of(cell)))
+            ])
+            .fill_on_create_with(Post::BODY, |options: &Loudness| options.of("a body"));
+        assert!(
+            action
+                .importer()
+                .check(&form.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("`options::<Loudness>`")
+        );
+
+        let action = action.options::<Loudness>((Toggle::new(LOUD),));
+        let importer = action.importer();
+        assert_eq!(importer.check(&form.spec), Ok(()));
+        assert_eq!(importer.names(), ["title", "body"]);
+        assert_eq!(
+            importer.to_schema(&form.spec).options.map(|options| options.len()),
+            Some(1)
+        );
+        let options = chosen(true);
+        assert_eq!(importer.columns[0].value("Hello", Some(&options)), json!("HELLO"));
+        let fills = Value::Object(importer.chosen_fills(Some(&options)));
+        assert_eq!(fills, json!({ "body": "A BODY" }));
     }
 
     #[test]

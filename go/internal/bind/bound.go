@@ -852,6 +852,9 @@ type Aggregate struct {
 type Computed struct {
 	Name  string
 	State func(record any) any
+	// Load returns the values of records, a page's, in their order, nil for
+	// one without, in place of State: values that the server reads at once.
+	Load func(ctx context.Context, records []any) ([]any, error)
 	// Lazy is whether the list's page holds the column's values apart from
 	// its rows, which it asks for as they show.
 	Lazy bool

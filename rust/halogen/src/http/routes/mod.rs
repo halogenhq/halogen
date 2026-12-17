@@ -15,6 +15,7 @@ use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
+use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
 use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
@@ -985,6 +986,26 @@ fn collection_routes<U: PanelUser, I: PanelId>(
             "/{resource}/bulk-actions/{action}/fields/{field}/options",
             modal_forms::bulk_actions::index::<U, I>,
         );
+        route
+            .post(
+                "/{resource}/exports/form-state",
+                transfer_options::store::<U, I, Exports>,
+            )
+            .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/exports/fields/{field}/options",
+            transfer_options::index::<U, I, Exports>,
+        );
+        route
+            .post(
+                "/{resource}/imports/form-state",
+                transfer_options::store::<U, I, Imports>,
+            )
+            .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/imports/fields/{field}/options",
+            transfer_options::index::<U, I, Imports>,
+        );
         route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
         route.get(
             "/{resource}/fields/{field}/option-form/{key}",
@@ -1105,6 +1126,26 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get(
             "/{resource}/{key}/relations/{relation}/{related}/action-modal",
             relation_managers::modal::<U, I>,
+        );
+        route
+            .post(
+                "/{resource}/{key}/relations/{relation}/exports/form-state",
+                transfer_options::store_related::<U, I, Exports>,
+            )
+            .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/relations/{relation}/exports/fields/{field}/options",
+            transfer_options::index_related::<U, I, Exports>,
+        );
+        route
+            .post(
+                "/{resource}/{key}/relations/{relation}/imports/form-state",
+                transfer_options::store_related::<U, I, Imports>,
+            )
+            .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/relations/{relation}/imports/fields/{field}/options",
+            transfer_options::index_related::<U, I, Imports>,
         );
         route
             .post(

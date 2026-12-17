@@ -2,13 +2,19 @@
 
 use halogen::Icon;
 
+use super::newsroom::Newsroom;
+
 /// A desk of the magazine: a group of the sidebar, which its resources and pages join by value, so
-/// that a misspelt desk doesn't compile.
+/// that a misspelt desk doesn't compile. Each is headed in the staff member's language.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::HasLabel)]
 pub enum Desk {
+    #[label(Newsroom::NewsroomDesk)]
     Newsroom,
+    #[label(Newsroom::EventsDesk)]
     Events,
+    #[label(Newsroom::AudienceDesk)]
     Audience,
+    #[label(Newsroom::AdministrationDesk)]
     Administration,
 }
 
@@ -16,5 +22,5 @@ pub enum Desk {
 /// sub-navigation, at `/admin/website`: the publication's settings, and the Redirects plugin's old
 /// links and its page that checks where a reader's link leads, which the panel files here.
 #[derive(halogen::Cluster)]
-#[cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
+#[cluster(title = Newsroom::Website, navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 pub struct WebsiteCluster;

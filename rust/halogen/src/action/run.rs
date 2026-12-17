@@ -73,7 +73,8 @@ pub(super) fn failed<'a, T: Send + 'a>(error: laravel::Error) -> BoxFuture<'a, T
     Box::pin(std::future::ready(Err(error)))
 }
 
-pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
+#[track_caller]
+pub(crate) fn check_modal(name: &str, form: Option<&FormSpec>) {
     let Some(form) = form else {
         return;
     };
@@ -125,7 +126,7 @@ impl ActionsAccess {
     }
 }
 
-pub(super) async fn modal_access<U: Send + Sync + 'static>(
+pub(crate) async fn modal_access<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<FieldAccess> {
@@ -135,7 +136,7 @@ pub(super) async fn modal_access<U: Send + Sync + 'static>(
     }
 }
 
-pub(super) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+pub(crate) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
     form.map(|form| form.to_schema_for(access).components)
 }
 
@@ -164,7 +165,7 @@ pub(super) fn declared_input(form: Option<&FormSpec>, own: impl FnOnce() -> Sche
 }
 
 // A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.
-pub(super) async fn validated<U: Send + Sync + 'static>(
+pub(crate) async fn validated<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
@@ -243,7 +244,7 @@ pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
 }
 
 #[track_caller]
-pub(super) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
+pub(crate) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
     if form.is_some_and(has_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }

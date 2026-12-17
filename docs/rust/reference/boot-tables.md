@@ -378,6 +378,14 @@ CustomerResource: the import resolves records by `email`, which it doesn't impor
 
 Import the column that `resolve_record` names with an `ImportColumn`. See [Import records](../resources/imports.md).
 
+### Options that the dialog doesn't ask for
+
+```text
+CustomerResource: the import's fill of `discount` reads `CustomerImportOptions`, which the dialog doesn't collect: add its fields with `options::<CustomerImportOptions>`
+```
+
+Call `options::<I>` on the import with the input that its closures read. A column of an [export](../resources/exports.md#collect-export-options) that reads options needs them on the export in the same way.
+
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)

@@ -484,6 +484,57 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	}
 }
 
+func TestARecordsOwnPageAndItsFilesNeedItsViewAbilityAndNoViewPage(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png"}, {Name: "hue.png"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:512"},
+	}
+	policy := clippingPolicy()
+	policy.View = func(c *clipping) auth.Ability[staffer] {
+		return func(context.Context, *staffer) error { return auth.Allow(c.Name == "hanoi.png") }
+	}
+	policy.Update = func(*clipping) auth.Ability[staffer] {
+		return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
+	}
+	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").
+		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
+			return &clippingNote{Note: c.Note}, nil
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).Policy(policy).WithoutCreatePage().WithoutViewPage().
+			RecordTitleAttribute(func(c *clipping) *string { return &c.Name }).
+			Table(func(c *clipping) *table.Table {
+				return table.New(table.NewTextColumn(&c.Name), table.NewImageColumn(&c.Note).Disk("local").Decorative())
+			}).
+			RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().Edit().Page(note)))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	reader, editor := client.ActingAs(&staffer{ID: 2}).Client, client.ActingAs(&staffer{ID: 1}).Client
+
+	page := reader.Get("/admin/clippings/hanoi.png/note").AssertOK()
+	crumbs := page.Prop[[]schema.Breadcrumb]("breadcrumbs")
+	if at := slices.IndexFunc(crumbs, func(crumb schema.Breadcrumb) bool { return crumb.Title == "hanoi.png" }); at < 0 || crumbs[at].URL != nil {
+		t.Errorf("the page's breadcrumbs are %+v, want hanoi.png's without a link", crumbs)
+	}
+	reader.Get("/admin/clippings/hue.png/note").AssertForbidden()
+
+	editor.Get("/admin/clippings/hanoi.png").AssertNotFound()
+	editor.GetJSON("/admin/clippings/hanoi.png/record-view").AssertNotFound()
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().AssertProp("canView", false)
+	list := editor.Get("/admin/clippings").AssertOK()
+	if can := list.Prop[schema.RecordAbilities]("can")["hanoi.png"]; slices.Contains(can, schema.RecordAbilityView) || !slices.Contains(can, schema.RecordAbilityUpdate) {
+		t.Errorf("the list lets its editor %v hanoi.png, which has an edit page and no View page", can)
+	}
+	// A private image is withheld as null from who may not read its record, where a missing one stays as it is stored.
+	for at, want := range []any{"", nil} {
+		if got := list.Prop[[]map[string]any]("records.data")[at]["note"]; got != want {
+			t.Errorf("row %d's image reads %v, want %v", at, got, want)
+		}
+	}
+}
+
 // A store that lists and finds, and changes none.
 type foundClippings struct{ clippings }
 

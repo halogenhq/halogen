@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role, User};
-use halogen::events::ImportStarted;
+use halogen::events::{ImportEnd, ImportEnded, ImportStarted};
 use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
 use halogen::{Notification, Status};
@@ -59,6 +59,11 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
     // The start is on the security trail, whatever its rows become.
     assert_security_event::<ImportStarted>(&events, |event| {
         (event.resource.as_str(), event.rows) == ("posts", 2) && event.actor == json!(editor.id)
+    });
+    assert_security_event::<ImportEnded>(&events, |event| {
+        (event.resource.as_str(), event.end) == ("posts", ImportEnd::Finished)
+            && (event.written, event.refused) == (2, 0)
+            && event.actor == json!(editor.id)
     });
     let [post] = <[Post; 1]>::try_from(syndicated("https://partner.example/async-traits").await?).expect("one post");
     assert_eq!(post.title, "Async traits land");

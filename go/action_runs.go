@@ -142,6 +142,8 @@ func (pg *resourcePages) authorizeAction(r *web.Request, action *bind.Action, re
 	// A page's action runs through pages of no resource.
 	if pg.resource != nil {
 		switch action.Builtin {
+		case bind.BuiltinView:
+			return pg.authorizeViewPage(r, record)
 		case bind.BuiltinRestore:
 			return pg.decisions.of(record, "restore", func() error { return pg.resource.authorizeRestore(r, record) })
 		case bind.BuiltinForceDelete:

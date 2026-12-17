@@ -5,6 +5,7 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceExports, ResourceImports, ResourceWrites};
+use crate::dialog_options::OptionsForm;
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, ExportSpec, QueuedExport};
 use crate::form::FormSpec;
@@ -142,6 +143,10 @@ impl<U: PanelUser> ResourceExports<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn options_form(&self) -> Option<&OptionsForm> {
+        self.parts.export.as_ref().and_then(ExportSpec::options_form)
+    }
+
     fn export_file_disk(&self) -> Option<&str> {
         self.parts.export.as_ref().and_then(ExportSpec::file_disk_name)
     }
@@ -163,10 +168,11 @@ impl<U: PanelUser> ResourceImports<U> for DeclaredResource<'_, U> {
         self.parts.import.as_ref()
     }
 
-    fn import_row<'a>(
+    fn import_row_filling<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
+        fills: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         imported: Option<ImportedRow<'a>>,
     ) -> BoxFuture<'a, bool> {
@@ -175,7 +181,14 @@ impl<U: PanelUser> ResourceImports<U> for DeclaredResource<'_, U> {
         };
         let writer = Box::new(Writing::new(user, related));
         let update_only = importer.is_update_only();
-        import_row(self.engine(Some(user)), writer, importer, update_only, input, imported)
+        import_row(
+            self.engine(Some(user)),
+            writer,
+            importer,
+            update_only,
+            (input, fills),
+            imported,
+        )
     }
 
     fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>> {
