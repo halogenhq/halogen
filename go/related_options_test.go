@@ -52,36 +52,34 @@ func (workshopTopics) Labels(_ context.Context, keys []string) ([]schema.SelectO
 	return labelled, nil
 }
 
-func topicEditors() auth.Ability[user] {
-	return func(_ context.Context, u *user) error {
-		if u.ID == 1 {
-			return nil
-		}
-		return auth.Deny("the editors pick the topics")
-	}
+func workshopPolicy() halogen.Policy[workshop, staffer] {
+	each := func(*workshop) auth.Ability[staffer] { return staffersOnly() }
+
+	return halogen.Policy[workshop, staffer]{ViewAny: staffersOnly, Create: staffersOnly, Update: each, Delete: each}
 }
 
+// The first staffer picks a workshop's topics.
 func TestARelatedFieldSearchesItsOptionsForAUserWhoSeesItAlone(t *testing.T) {
-	workshops := panels.NewResource[workshop]().Policy(open[workshop]()).
+	workshops := halogen.For[staffer]().NewResource[workshop]().Policy(workshopPolicy()).
 		Form(func(w *workshop) *form.Form {
 			return form.New(
 				form.NewTextInput(&w.Title).Required(),
-				form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{}).VisibleFor(topicEditors),
+				form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{}).VisibleFor(editorsOnly),
 			)
 		}).
 		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
-	panel := halogen.NewPanel("admin", everyone).
+	panel := halogen.NewPanel("admin", staffersOnly).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AssetModules(testModule(halogen.CustomElements{}).Components("TopicsInput")).
 		Resources(workshops)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
-	client.ActingAs(&user{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertOK().
+	client.ActingAs(&staffer{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertOK().
 		AssertJSON([]map[string]any{{"value": "1", "label": "Rust"}})
-	client.ActingAs(&user{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?values[]=2&values[]=9").AssertOK().
+	client.ActingAs(&staffer{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?values[]=2&values[]=9").AssertOK().
 		AssertJSON([]map[string]any{{"value": "2", "label": "Go"}})
-	client.ActingAs(&user{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertForbidden()
-	client.ActingAs(&user{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?values[]=2").AssertForbidden()
+	client.ActingAs(&staffer{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertForbidden()
+	client.ActingAs(&staffer{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?values[]=2").AssertForbidden()
 }
 
 type listedWorkshops struct{}
