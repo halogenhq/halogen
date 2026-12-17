@@ -259,7 +259,7 @@ halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "<commit>"
 
 Pin the commit with `rev`, never a branch, so that each build and CI's runs build the commit that your tests passed on. Raise it with a change of your own, and commit the lock file that `cargo update -p halogen` writes beside it.
 
-A package leaves `[patch]` out and builds on crates.io's releases alone. While the manifest patches Halogen, the `package` job and the directory's compatibility check skip, and the release refuses to publish. Once the release that you build on is out, require it, as `halogen = "0.5.0"`, and drop the section.
+A package leaves `[patch]` out and builds on crates.io's releases alone. While the manifest patches Halogen, the `package` and `semver` jobs and the directory's compatibility check skip, since each builds the crate without its `[patch]`, and the release refuses to publish. Once the release that you build on is out, require it, as `halogen = "0.5.0"`, and drop the section.
 
 ## Test the crate
 
@@ -284,9 +284,9 @@ The generated workflows run on pull requests and pushes to `main`. `rust.yml` an
 |---|---|---|
 | `rust.yml` | `lint` | Formatting, Clippy with SQLite, no unused dependency with cargo-machete, and `deny.toml`'s advisories, licenses, sources and bans with cargo-deny |
 | | `test` | Feature and conformance tests across the database matrix |
-| | `manifest` | Whether `Cargo.toml` patches crates.io, which the `package` job waits on |
+| | `manifest` | Whether `Cargo.toml` patches crates.io, which the `package` and `semver` jobs wait on |
 | | `package` | Archive contents and compilation of the packaged crate, once the manifest patches nothing |
-| | `semver` | Public API compatibility against the pull request's base |
+| | `semver` | Public API compatibility against the pull request's base, once the manifest patches nothing |
 | `ui.yml` | `build` | Element tests, and each edition's copies against what `ui/` builds |
 | | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor.yml` | `zizmor` | Workflow permissions and injection risks |
