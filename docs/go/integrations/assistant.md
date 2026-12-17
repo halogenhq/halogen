@@ -1,0 +1,90 @@
+---
+title: Add the in-panel assistant
+description: Turn on a Go panel's assistant, which answers your team from the panel's records, choose who opens it, approve its writes and set its limits.
+type: how-to
+related:
+  - integrations/providers
+  - integrations/screens
+  - integrations/mcp-server
+  - testing/assistant
+prerequisites:
+  - integrations
+---
+
+The assistant answers your team's questions beside any page of the panel, from the records they may read. It acts as the signed-in user through the panel's own reads, writes and actions, and every write waits for their approval. Each resource's [`AI` function](resource-access.md) decides what it reaches, as it does for the MCP server.
+
+## Turn the assistant on
+
+Run `laravel halogen:install --assistant`, add the migrations that it prints to `migrations.All`, and migrate. They hold the conversations' tables, `halogen_conversations` and `halogen_conversation_messages`, beside the screens'. A conversation's title and messages are encrypted at rest, and only their owner reads them.
+
+::include[../../../go/examples/shop/admin/conversations.go#integrations/assistant/conversation-model]{meta='title="admin/conversations.go"'}
+
+Register the store with `Conversations`, then the assistant. `Register` returns a problem when the panel has an assistant and no conversations.
+
+::include[../../../go/examples/shop/docs/integrations/assistant/admin/turn_on.go#integrations/assistant/turn-on]{meta='title="admin/panel.go"'}
+
+- `Description` is the line under an empty conversation's heading.
+- `Suggestions` are the questions that it offers to start with, six at most.
+- `Instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
+
+The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and `halogen:doctor` says why a panel has none. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
+
+## Choose who opens it
+
+Every user whom the panel admits opens the assistant unless `VisibleFor` names an ability:
+
+::include[../../../go/examples/shop/docs/integrations/assistant/admin/visible_for.go#integrations/assistant/visible-for]{meta='title="admin/assistant.go"'}
+
+A user whom it refuses sees no button, and the assistant's routes answer `404`. An admin who acts as someone else has no assistant, so nobody reads a colleague's conversations. In a panel with tenants, a conversation belongs to its tenant.
+
+## Open what it may read and do
+
+The assistant calls the [AI tools](../../shared/ai-tools.md) in process, under each resource's `AI` function and the user's policies: `describe-resources`, `list-records`, `search-records`, `get-record`, `create-record`, `update-record`, `delete-record` and `run-action`. A field that `WithoutFields` leaves out never reaches the provider, even for an admin who reads it in the panel.
+
+It has three tools of its own. `get-shared-context` reads what the user shared, `suggest-edits` suggests values for a shared form, and `show-screen` answers with a screen of tables, figures and charts, which [Save and share the assistant's screens](screens.md) covers.
+
+`Action[A]()` lets the assistant propose an action that the panel's `Actions` or a page's header adds, under that page's access check and the action's own. `Register` returns a problem when nothing of the panel runs `A`, or when several places do.
+
+## Approve its writes
+
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several.
+
+- **Approve** runs the call as the model wrote it, under the policies, the record's version and the action's checks of that moment. A record that changed since fails the call, which changes nothing.
+- **Decline** sends the user's reason to the model, and nothing runs.
+- A card lapses after an hour, and a message sent in place of an answer declines it.
+
+A write's activity log entry reads “via the assistant”, with the conversation that made it.
+
+## Share what the page shows
+
+The model reads only what the user shares. The composer's chips offer the record on the page, the list as it is filtered, the records selected in it, or the form with its unsaved values, and each starts off. The assistant reads a shared record again as the user, so it never shows the model what they can't open. A shared list or selection gives the model its resource and query, which `list-records` reads under the same gates.
+
+A shared form gives the model the values of the fields that the form's write takes from the user, without a password or a file, and offers `suggest-edits`. Its values wait beside the form's fields, each checked as the form's input, until the user accepts or dismisses them. Nothing is saved until the user saves the form.
+
+## Set its limits
+
+The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, in the panel's time zone, and keep a conversation for 90 days after its last message:
+
+::include[../../../go/examples/shop/docs/integrations/assistant/admin/limits.go#integrations/assistant/limits]{meta='title="admin/assistant.go"'}
+
+| Limit | Default | When it's reached |
+|---|---|---|
+| `RateLimit` | 10 messages a minute, per user | The message answers `429` with `Retry-After` |
+| `DailyTokenBudget` | 1,000,000 tokens a day, per user | The message answers `429` until the next day, and a run ends before its next step |
+| `MaxSteps` | 10 calls of the model per answer | The answer ends with what it wrote |
+| Calls of the tools | 8 a step, 20 an answer | The calls past them fail, and the model reads why |
+| An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
+| `Retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
+
+`WithoutDailyTokenBudget` lifts the budget, as a host that bills its provider by other means may.
+
+## Test it
+
+A test replaces the provider with a script, so it needs no key and no network. [Test the assistant](../testing/assistant.md) scripts the provider's replies, approves and declines proposals, shares records, and checks the limits.
+
+## See also
+
+- How-to | [Choose the assistant's provider](providers.md)
+- How-to | [Save and share the assistant's screens](screens.md)
+- Testing | [Test the assistant](../testing/assistant.md)
+- Explanation | [One panel, three interfaces](../concepts/three-doors.md)

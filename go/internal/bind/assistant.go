@@ -46,4 +46,7 @@ type Assistant struct {
 	// Widgets are the host's widgets that a screen may show, each with the
 	// filters that it reads.
 	Widgets []WidgetItem
+	// Actions are the actions of the panel and of its pages that the
+	// assistant may propose.
+	Actions []ActionRef
 }

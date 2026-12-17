@@ -49,7 +49,7 @@ Each of the three follows the action's `Handle` once it succeeds, inside the run
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`, as does a page's `Password` field. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 
-The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md#limit-the-rate) or to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
+The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md#limit-the-rate) or to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the assistant sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
 Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 

@@ -7,7 +7,7 @@ related:
   - shared/flash-and-errors
   - shared/uploads
   - shared/http-api
-  - shared/mcp-tools
+  - shared/ai-tools
 ---
 
 Panel routes start at the panel path, `/admin` in Shop. A feature's routes exist when the panel enables that feature. A tenant or a cluster can add path segments.
@@ -251,7 +251,22 @@ Clusters prefix their members' paths, for example `/admin/catalog/products`. Sig
 
 POST `{panel}/mcp` serves MCP, tenant-prefixed MCP paths included. OAuth metadata uses the well-known endpoints; consent is `{panel}/oauth/authorize`, and token, registration and revocation use `/oauth/token`, `/oauth/register` and `/oauth/revoke`. GET and POST consent are browser operations; bearer routes use separate authentication.
 
-The [HTTP API](http-api.md) lives under `{panel}/api`. Composed screens use `{panel}/screens/preview` and `{panel}/screens/{id}`; the assistant posts to `{panel}/assistant`.
+The [HTTP API](http-api.md) lives under `{panel}/api`.
+
+## Assistant and screens
+
+A panel with an assistant answers under `{panel}/assistant/conversations`, as the [assistant protocol](assistant-protocol.md) describes: the user's conversations, a message and its stream, the answers to proposals, following and stopping a run, and a call with its screen. Each route reads the user's own conversations in the panel and tenant, and another user's is `404`.
+
+A panel that keeps screens adds `{panel}/screens`. Each route reads the screens of the panel and tenant that the user saved or that the team shares, and answers `404` to a user whom the assistant doesn't admit.
+
+| Method | Path | Answers |
+|---|---|---|
+| `GET` | `/screens` | The page `Halogen/Screens/Index`, the user's screens first, then the shared ones |
+| `POST` | `/screens` | A save, `{ "source": .. }` of a call's screen or `{ "copy": id }` of a screen that the user may open, as the user's own: `303` to its page |
+| `GET` | `/screens/{id}` | The page `Halogen/Screens/Show`, each part read again as the viewer |
+| `PATCH` | `/screens/{id}` | A change of its `title`, `shared` or `pinned`, by its owner alone: `403` to another user |
+| `DELETE` | `/screens/{id}` | Its deletion, by its owner alone |
+| `GET` | `/screens/{id}/{part}` | The part's `ScreenPartData`, under the table widget's query string for a table, and `404` for a part that the viewer can't read |
 
 ## Limits
 
@@ -267,6 +282,7 @@ The [HTTP API](http-api.md) lives under `{panel}/api`. Composed screens use `{pa
 | Export start | 10 |
 | Import start | 5 |
 | Discussion posts | 30 |
+| Assistant messages, per user | 10, unless the panel sets another |
 | Readiness | 6 |
 | CSP reports | 60, maximum 64 KB per report |
 | MCP | 600, maximum 4 MB body |
@@ -281,4 +297,5 @@ OAuth bodies are limited to 64 KB. Actions and login configuration can apply the
 - Reference: [Flash data, validation and errors](flash-and-errors.md)
 - Reference: [Upload requests, tokens and values](uploads.md)
 - Reference: [HTTP API requests and responses](http-api.md)
+- Reference: [Assistant protocol](assistant-protocol.md)
 - Explanation: [How a panel handles a request](../rust/concepts/request-lifecycle.md)

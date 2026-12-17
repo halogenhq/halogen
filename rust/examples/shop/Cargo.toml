@@ -46,3 +46,9 @@ trybuild.workspace = true
 name = "smoke"
 path = "tests/smoke.rs"
 harness = false
+
+# The cases of the docs' samples that need a database, `conformance/http/samples`, on the same harness.
+[[test]]
+name = "samples"
+path = "tests/samples.rs"
+harness = false

@@ -223,7 +223,7 @@ impl halogen::ResourceHooks for OrderResource {
 
     /// AI clients read the orders without their notes, ship them, and delete one once the
     /// user confirms it.
-    //#region integrations/mcp-server/3
+    //#region integrations/resource-access/orders
     fn ai() -> AiAccess<Self> {
         AiAccess::read()
             .description("Orders awaiting shipment or already with the carrier.")
@@ -232,5 +232,5 @@ impl halogen::ResourceHooks for OrderResource {
             .bulk_action::<MarkSelectedAsShipped>()
             .without_fields([Order::notes])
     }
-    //#endregion integrations/mcp-server/3
+    //#endregion integrations/resource-access/orders
 }

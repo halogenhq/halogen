@@ -64,12 +64,12 @@ Halogen logs each security event through `tracing` before calling listeners. It 
 | `LoggedOut` | Logout | `actor` | `info` |
 | `PasswordResetRequested` | Reset link requested, including for an unknown address | `email`, `ip` | `info` |
 | `PasswordReset` | Password replaced through a reset link and other sessions signed out | `actor`, `ip` | `info` |
-| `AuthorizationDenied` | Signed-in user receives a `403` or a policy refuses a save with a toast | `actor`, `origin`, `method`, `path` | `warn` |
+| `AuthorizationDenied` | Signed-in user receives a `403`, a policy refuses a save with a toast, or a policy refuses a tool call of an MCP client or the assistant | `actor`, `origin`, `method`, `path` | `warn` |
 | `ExportDownloaded` | Stream or queued file downloaded | `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | Import queued | `resource`, `actor`, `rows` | `info` |
 | `ImportEnded` | Import finished, failed or cancelled, and once more after each try again | `resource`, `actor`, `end`, such as `ImportEnd::Failed`, and the rows `written` and `refused` by then | `info`, or `warn` for a failure |
 
-The denial path omits the query string. The log includes the origin kind and client name and omits the token ID. A stream has no filename. The counts of an import's rows are `u64`. `remembered` is false for the login that asked for the cookie.
+The denial path omits the query string. A tool call's is the endpoint's: `{panel}/mcp`, or the conversation's `{panel}/assistant/conversations/{id}`, with `POST`. The log includes the origin kind and client name and omits the token ID. A stream has no filename. The counts of an import's rows are `u64`. `remembered` is false for the login that asked for the cookie.
 
 Laravel's own events of `laravel::auth::events` fire beside these, each once. They name the user and the login, and no panel.
 

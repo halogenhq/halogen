@@ -1,6 +1,6 @@
 ---
 name: halogen-frontend
-description: Develops Halogen's npm packages. Covers the framework-free core, the React renderer and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, Inertia requests and their order, optimistic writes, realtime, forms, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and budgets, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/ and go/.
+description: Develops Halogen's npm packages. Covers the framework-free core, the React renderer and the conformance package, the boundary between them, the types generated from the contract, core's entries, the host registry and custom elements, the persistent shell, the side panel, the assistant, its shared context and the screens, Inertia requests and their order, optimistic writes, realtime, forms, suggestions, uploads and editors, lists, filters and widgets, UI SDK (with the ui-sdk skill) and TanStack Table (with table-state), tokens, themes, CSS hooks and CSP, the catalog and icons, the docs' preview frame, the bundle with its chunks and budgets, the copies that CI commits, the lints, the tests and the upgrades. Use for any change in packages/, the root npm workspace, or the bundle's, the stubs' and the catalog's copies in rust/ and go/.
 ---
 
 # Developing Halogen's frontend
@@ -9,7 +9,7 @@ D57 gives each package one job:
 
 | Package | Job |
 |---|---|
-| `packages/core` (`@halogenhq/core`) | Everything without a UI framework: the wire's types, the rules, the stores, the registry, the custom elements' contract, colours, tokens, patterns' CSS and the English catalog |
+| `packages/core` (`@halogenhq/core`) | Everything without a UI framework: the wire's types, the rules, the stores and sessions, the registry, the custom elements' contract, colours, tokens, patterns' CSS and the English catalog |
 | `packages/react` (`@halogenhq/react`) | What draws: pages, layouts, components, and thin hooks over core |
 | `packages/conformance` (`@halogenhq/conformance`) | The suites that say when a renderer is complete |
 
@@ -41,14 +41,14 @@ The contract, the conformance data outside the browser suite, `@halogenhq/core`,
 - `no-restricted-imports` in the root `.oxlintrc.json`.
 - Review, for what neither sees, such as a comment that describes one renderer's behaviour.
 
-Core may depend on the core packages of Inertia and UI SDK. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
+Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
 
 | Concern | Owner |
 |---|---|
-| Schema, page and shared props, records, flash, errors, query string, uploads, broadcasts | `contract/v1`, which `npm run contract:types` writes into `contract.gen.ts` |
+| Schema, page and shared props, records, flash, errors, query string, uploads, broadcasts, the assistant's stream and screens | `contract/v1`, which `npm run contract:types` writes into `contract.gen.ts` |
 | A host's or a plugin's component props | The `<name>.schema.json` beside the component, typed by its project's `types:halogen` |
 | Every text that a renderer shows | `packages/core/lang/en.json` (D17) |
-| Conditions, values, patches, requests, formats, storage, image and file rules | Core |
+| Conditions, values, patches, requests, formats, storage, image and file rules, sanitizing | Core |
 | A keyboard or pointer behaviour that UI SDK lacks | A core primitive over `@ui-sdk/core`, drawn by the renderer |
 | Drawing, icons, charts, editors, the table library | The renderer |
 
@@ -62,10 +62,11 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 |---|---|
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
 | `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
-| `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md) |
+| `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
@@ -77,7 +78,12 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
 | `./action-run` | The actions of a page: their modal and their runs |
-| `./chart`, `./heading`, `./record-modal`, `./action-link`, `./tenant-menu`, `./discussions`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
+| `./assistant` | The assistant's conversation: its requests, its stream and its session |
+| `./screens` | Saving, changing and deleting a screen, and the data of each of its parts |
+| `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and the assistant's answer (`renderAnswer`) |
+| `./side-panel` | The handle that sizes the side panel |
+| `./chart`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.
@@ -101,6 +107,7 @@ An asset module registers without importing a framework, and the import map give
 - **`loadHostComponent(name)`** starts a component's code, and its promise settles on a failure too. A page's resolve awaits it for what must paint with the page, since a lazy component suspends once even when its code is there.
 - **`defineHalogenElement(name)`** resolves to the tag, or to `undefined` when the module fails or defines no such tag. A renderer may suspend on the promise.
 - **An element** gets its props as properties, before it connects and on each render. `elements.ts` is its contract: the property names that differ, `halogen-change`, `halogen-layout`, and a layout's `child-<n>` slots. Every renderer implements it, and `runElements` checks it.
+- **A screen's `widget` part** draws a host's widget by the `component` that its part names, with `{ widget, data }`, as the dashboard does.
 
 ## The renderer
 
@@ -113,7 +120,8 @@ An asset module registers without importing a framework, and the import map give
 | `components/form/`, `fields/`, `layouts/`, `entries/` | A form's and an infolist's parts |
 | `components/table/`, `columns/`, `filters/`, `widgets/`, `relation-managers/` | Lists, dashboards and related records |
 | `components/actions/`, `discussions/` | Actions with their modals, and a record's discussion |
-| `components/patterns/`, `components/ui/` | The shared compositions, and shadcn's registry output, unedited |
+| `components/assistant/`, `screens/` | The assistant, and the screens that it composes |
+| `components/patterns/`, `components/ui/` | The shared compositions, the side panel among them, and shadcn's registry output, unedited |
 | `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `page-chunks.ts`, `cn.ts` |
 | `../preview/`, `../stubs/` | The docs' frame, and the source of the generators' templates |
 
@@ -121,6 +129,7 @@ An asset module registers without importing a framework, and the import map give
 - **Pages.** `lib/pages.ts` has a loader for each `PageComponent`, and `tsc` fails without one. A page imports its layout and sets it as Inertia's `layout`, with the layout's props from its own.
 - **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers. A part that the response names also starts before it draws ([The bundle](#the-bundle)), and its fallback has its size.
 - **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token. It goes out at once, beside any visit.
+- **Sessions.** Core's sessions (`createListSession`, `createActionRun`, `createConversation` and their like) hold a part's state with `subscribe`, `getSnapshot`, which answers the same object until something changes, and `setOptions`, which the renderer calls after each render. `useSnapshot(session, select)` of `hooks/use-snapshot.ts` reads one.
 - **Classes.** One `cn`, from `@/lib/cn`, merges every class, the registry's components included, whose `cn` package the Vite configs alias to it. Its tables come from core's preset: `npm run cn:tables` writes `lib/cn-tables.gen.ts`, after any change to a name in `preset.css`. `cn.config.mjs` holds only what the preset's `@theme` can't say.
 - **Sizes.** Content follows its container (`@container`), never the window. `useIsBelow(screen)` is for what must switch with the window, as a popover that becomes a sheet on a phone.
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
@@ -138,13 +147,44 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **A slow visit** to another page shows that page's skeleton after `SLOW_VISIT_DELAY`. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
 - **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
 - **`PanelProvider`** provides them, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
-- **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders.
+- **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders, with and without an assistant.
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
 - **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.
 - **A simple resource's modal** is the prop `recordModal`, which a partial reload with `RECORD_MODAL_VISIT` asks for, so that the list stays. An action's modal, a row's expansion and a record's preview are JSON under the record's URL instead.
+
+### The side panel
+
+`components/patterns/side-panel.tsx` is the place beside the page, at its end side, which one owner takes at a time: the assistant or a record's discussion. It lives in the persistent layout, so it stays open from page to page while its owner does.
+
+- **An owner** calls `useSidePanel(id, { title, description })`, which gives `open`, `close`, `isOpen` and a `portal` for its content, and closes the panel as the owner unmounts. `useIsSidePanelOpen(id)` is for a trigger's `aria-expanded`.
+- **From the sidebar's breakpoint up it docks** as a named region, and the page, which follows its container, takes the rest. The page's element stays as it is as the panel opens and closes, so nothing of the page mounts again.
+- **Below it the panel covers the page** as a non-modal dialog, with no backdrop, whose first focus is its heading.
+- **The focus** goes to the panel's heading as it opens, and back to what opened it as it closes.
+- **Its width** follows `sidePanelHandle` of `./side-panel`: a separator that the arrows, Home and End move, reversed right to left, and the pointer drags. `side-panel-handle.tsx` draws it in a chunk that loads with the first docked panel. The browser keeps the width by user and panel.
+
+## The assistant
+
+The panel's AI (P56), on when `Panel.assistant` is in the shared props. Its absence hides everything below.
+
+- **What loads with a page** is `AssistantButton` in the top bar and `AssistantOwner` in the layout, which owns the side panel, binds `Panel.assistant.keyBindings` (`mod+j` by default) and offers the page's own reference. Nothing else of it is in a page's chunks.
+- **Its code** is `components/assistant/assistant.tsx` and what it imports, a chunk that starts with the intent: the button's pointer down or focus, the shortcut, or the palette's **Ask the assistant**.
+- **The conversation** is core's `createConversation` (`./assistant`). It sends the new message alone, reads the AI SDK's UI message stream with `eventsource-parser` into the message (`createMessageReader`), and rebuilds it on the stream's `start`, since every stream replays its message. It follows a run that goes on after a reload, as the network comes back and as the tab shows again, and the browser keeps the conversation's ID by user and panel.
+- **An answer** is Markdown through `renderAnswer`, which draws no image and no HTML, and links only within the panel. A call is one line that opens to its arguments and to what the provider received (`toolCall`). An action's summary offers its Undo there, once. Proposals wait in one card in the conversation, never in a modal, and the user answers each or all.
+- **What a message shares** is a chip above the composer for each offer of core's `offerContext`: the page's list, record or screen (`page-offer.ts`), on by default; a list's selection, which the bulk bar offers; a form, which `useFormOffer` in `components/form/suggestions.tsx` offers. A selection and a form are off until the user turns them on (`isSharedByDefault`). An offer reads what it shares as the message goes, as a reference: a key, a selection as a bulk action sends it, a form's values without its passwords and files (`sharedFormValues`).
+- **Suggestions** from `suggest-edits` reach the shared form through its offer (`suggestEdits`), into the form store's `suggestions`. A field shows its own with Accept and Dismiss, in `FieldSuggestion`, a chunk that loads with the first suggestion, and the form's banner offers both for all. Accepting writes the value as the user would, and a field that the user edited since keeps the edit.
+- **Its words** are `assistant.*` in the catalog, which the Forge's Vietnamese translates too.
+
+### Screens
+
+A screen is a page that the assistant composed, kept as queries and resolved for each viewer (`contract/v1/screens.schema.json`).
+
+- **`ScreenView`** (`components/screens/screen-view.tsx`) draws `ScreenView`'s parts in order, by type: figures as `StatsOverview`, a chart, a table, a record's view, a host's widget, Markdown through `renderAnswer`, and a notice where a part is closed to the viewer. Each loads its data from its own `dataUrl` (`screenPartData`). Widths are `full`, `half` and `third` on a container-first grid, so a screen in the side panel stacks.
+- **A table part** pages, sorts, searches and filters in place through `EmbeddedTable.source`, the table that loads on no page's props, as a select's table does. Its rows open their records, and **Open the list** carries its query.
+- **In a conversation,** `ScreenOutput` draws `show-screen`'s screen at the panel's width, with **Open as a page** and **Save**, and **Replace** on the page of the user's own screen.
+- **The pages** are `Halogen/Screens/Index`, the user's screens and the shared ones, and `Halogen/Screens/Show`, whose `ScreenActions` refresh, save a conversation's screen, save a copy of another user's, and give its owner share, pin, rename and delete, through `./screens`. A copy is a visit, whose `303` leads to it.
 
 ## Rendering on the server
 
@@ -182,6 +222,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `afterWrites` | Before a reload of the page's props |
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
+| `requestStream(method, url)`, of `./assistant` | A request whose answer is a stream, with the panel's session and CSRF token, which the conversation reads |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
 
@@ -190,6 +231,7 @@ In React, `usePolling` is the one way to poll: it rests between two reloads, sto
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
+- **The assistant's requests** are the panel's own, with its session and CSRF token, and none is an Inertia visit but a screen's page. A running answer holds no write's turn.
 
 ### An ended session
 
@@ -200,7 +242,7 @@ A write and a request that only reads the session get a `401` once the session h
 - **Which forms aren't saved** comes from `useUnsavedChanges`, the hook of the prompt before leaving, through `holdUnsavedForm`. A form that calls the hook needs nothing else.
 - **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
 - **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
-- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `createActionModal` do.
+- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile`, `createActionModal` and the conversation do.
 
 ### Realtime
 
@@ -216,7 +258,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **`toast()`** of `lib/toast.ts` mounts the toaster with the first message and resolves once it is shown. One with an `id` takes the place of the toast that shows under it, and `dismissToast(id)` closes that. `app.tsx` shows every toast that a visit flashed, in order.
 - A toast that offers Undo deletes the undo on the server when it closes unused (`forgetUndo`).
 - **Shortcuts** go through `useKeyBindings`, in UI SDK's syntax, so that the sheet and the palette list them. A row's binding runs for the focused row. The user can turn single keys off (WCAG 2.1.4).
-- **What changes without the focus** is announced with `announce`, in the panel's locale.
+- **What changes without the focus** is announced with `announce`, in the panel's locale. The assistant announces a finished answer and a waiting proposal once each, never each word.
 
 ## Words and icons
 
@@ -224,7 +266,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **The messages** are an ES module per locale, at the `panel.catalogUrl` of each page, with the host's overrides in it. `resolve` waits for core's `loadCatalog(url)` beside the page, so no render sees a key, and a visit that brings another locale has its words before the swap. Core's store (`catalog.ts`) keeps each module by its URL, which names its hash.
 - A test or a preview gives its messages with `registerCatalog(url, messages)`: `english` and `catalogOf(overrides)` of `src/test/catalog.ts`, and `wordsOf(locale, messages)` in core.
 - `i18next/no-literal-string` refuses an English word in the source. UI SDK's and the registry's own default texts are replaced at the call.
-- The neutral crate's tests check the keys that the backend looks up.
+- The neutral crate's tests check the keys that the backend looks up, and both Forges' tests that the Forge's Vietnamese words every key and no other.
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react` is of the same release.
 - **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
 - `Icon` draws a kept drawing, and a host's `custom:` one, with lucide-react's `<Icon>`. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
@@ -234,10 +276,10 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 `packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-laravel-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
-- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. A list takes `panel`, `lists` and `table` beyond `base`, and Create, Edit and View `form`, `panel` and `record`.
+- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `records`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel`, `records` and `record`.
 - **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
-- **A module that moves between families** can make a page load a group that it has no other use for. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss.
-- **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a menu, a filter. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
+- **A module that moves between families** can make a page load a group that it has no other use for, as a static import of a module of `form` brings the whole `form` chunk. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss, and the manifest says which chunk imports which.
+- **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a confirmation, a menu, a filter, a discussion, the reorder's drag and drop, the assistant. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
 - **Fonts** stay files, since the policy refuses `data:` URLs.
 
 ### When code loads
@@ -246,8 +288,11 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 |---|---|
 | The entry, the page and its layout | With the document: both backends write a `modulepreload` for each chunk of their static closure |
 | The panel's other pages | When the browser is idle, by the document's `prefetch` links |
-| The controls, charts and tables that the props name | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
+| The controls, charts and tables that the props name, a screen's chart and table, and a record's discussion button | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
+| The assistant | With the intent: its button's pointer down or focus, its shortcut, or the palette's item |
+| The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
+| A field's suggestion, the side panel's handle | With the first one that shows |
 | The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
 | An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
@@ -262,11 +307,12 @@ A part that loads on use joins the map of its kind, so that one import serves bo
 | What | Where its limit is | Who measures it |
 |---|---|---|
 | The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
-| `ssr.js`, as "Server" | The same file, with the same command | The `frontend` job |
+| `ssr.js`, as "Server" | The same file | The same command |
 | The round trips, requests and bytes of a page of The Forge, cold and repeated, and how soon the content of one that the server renders shows | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
 | What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
 - A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
+- To find what grew, read a build's manifest: compare each page's closure, chunk by chunk, with `main`'s committed one, and follow the `imports` of a chunk that a page shouldn't load. A build with `build.sourcemap` on a branch that never merges tells a chunk's bytes by module.
 - A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
 
 ## The copies
@@ -285,7 +331,7 @@ A backend's package carries real files of the frontend, so that a checkout serve
 
 - `npm run copies` builds and writes them, `npm run copies:check` compares each with its source and the contract's two copies with `contract/v1`, and `npm run copies:restore` puts back the committed ones.
 - Change the source, never a copy. A pull request contains no build output.
-- The copies of the contract, of `conformance/dev-mcp/server.json` and of the generators' stubs of a plugin's repository are the exception: they are committed with the change to their source.
+- The copies of the contract, of `conformance/dev-mcp/server.json` and of the generators' stubs of a plugin's repository are the exception: they are committed with the change to their source. So is the Forge's Vietnamese catalog, whose Go copy its test compares with the Rust one byte for byte.
 - `.github/workflows/build.yml` commits the copies to `main` as Halogen Bot, and the demo's deploy follows it.
 
 ## Checks
@@ -295,9 +341,10 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | Check | What it holds |
 |---|---|
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
-| `eslint-plugin-better-tailwindcss` | No arbitrary value or property in a class, no two-digit offset, and `data-[selected]:` rather than `data-selected:`. A size that is missing becomes a token or a utility |
-| `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects |
+| `eslint-plugin-better-tailwindcss` | No arbitrary value or property in a class, no two-digit offset, and `data-[selected]:` rather than `data-selected:`. A size that is missing becomes a token, a utility or a style that reads a token |
+| `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects, and no ref that a render reads |
 | `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, and no `usePage` in a list's table and columns |
+| `registry-buttons.test.ts` | Every registry button that the renderer composes: an outline one on the control surface, a default one in the primary's solid colour, each at its size's token, written in the button's own `className` |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
 | `ui:check` | `components/ui` is what the pinned shadcn CLI writes |
 | `cn:tables` | The merge tables are what `cn` writes from the preset |
@@ -313,9 +360,11 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 - **Environment.** Vitest runs in Node, and a suite that needs a document starts with `// @vitest-environment jsdom`.
 - **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone. A component without a `PanelProvider` above it reads the mocked page.
 - **A count of renders** takes `PageContext` and `reload` of `src/test/page.ts` for the responses and `counted` of `src/test/commits.tsx` around each part, and unmocks `@/lib/panel-context`.
+- **A request** in a test answers through a spy on `http.getClient`, or on `fetch` for a stream. Make the spy in the test's own `beforeEach`, so that `restoreAllMocks` never leaves the next test without it.
 - **A shipped component** is tested for what Halogen adds: its name, value, callback and submission, the focus after it closes, and the keys that a composition changes. UI SDK tests its own parts.
-- **A core primitive** is tested with `@ui-sdk/core/testing`: pointer, keys, tab stops, state attributes, server rendering and direction.
-- **A shared pattern** has its case in `patterns/patterns.test.tsx`, and a field its own test file.
+- **A core primitive** is tested with `@ui-sdk/core/testing`: pointer, keys, tab stops, state attributes, server rendering and direction. A part whose focus is a tab stop carries its `tabindex`.
+- **A shared pattern** has its case in `patterns/patterns.test.tsx`, and a field its own test file. The assistant's states each pass axe in `assistant.test.tsx`, and a screen's in `screens.test.tsx`.
+- **The assistant's stream** has its cases in `conformance/assistant/streams/`, which core's reader runs whole and cut at every chunk.
 - Layout, contrast, the top layer and the type-ahead need a browser.
 - Each suite passes alone and in any order.
 

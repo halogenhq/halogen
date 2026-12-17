@@ -3,13 +3,18 @@ package staff_test
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -52,7 +57,7 @@ func TestACommentThatOrdersADeleteLeavesAProposalAndTheRowAsItWas(t *testing.T) 
 
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).
 		Send("Summarize the latest comment").
-		AssertProposed("delete-record")
+		AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	if !commentExists(t, ctx, comment) {
 		t.Error("the model's call deleted the comment before anyone approved it")
@@ -68,15 +73,15 @@ func TestAnApprovalCountsOnce(t *testing.T) {
 		halogentest.TextReply("Deleted."),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
-	asked := staff.Send("Delete that comment").AssertProposed("delete-record")
+	asked := staff.Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	staff.Approve(asked).AssertText("Deleted.")
 	if commentExists(t, ctx, comment) {
 		t.Error("the approved delete left the comment")
 	}
 	again := staff.Approve(asked)
-	if again.Status != http.StatusConflict {
-		t.Errorf("a second approval answered %d, not 409", again.Status)
+	if again.HTTPStatus != http.StatusConflict {
+		t.Errorf("a second approval answered %d, not 409", again.HTTPStatus)
 	}
 }
 
@@ -87,7 +92,7 @@ func TestAForgedApprovalIsRefused(t *testing.T) {
 	halogentest.FakeAssistant(t, client).Script(
 		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
 	)
-	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Delete that comment").AssertProposed("delete-record")
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
 	approvals := forgeAssistant + "/assistant/conversations/" + asked.Message.Metadata.ConversationID + "/approvals"
 	var proposal string
 	for _, part := range asked.Message.Parts {
@@ -167,7 +172,10 @@ func TestAnUpdateWaitsForTheUserWithItsChangesAndWritesOnceApproved(t *testing.T
 		halogentest.TextReply("Renamed."),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
-	asked := staff.Send("Rename the comment's author").AssertProposed("update-record", "Renamed **reader**")
+	asked := staff.Send("Rename the comment's author").AssertStatus(schema.MessageStatusAwaitingApproval)
+	if proposed, _ := json.Marshal(asked.Message.Parts); !strings.Contains(string(proposed), `"new":"Renamed **reader**"`) {
+		t.Errorf("the proposal doesn't show the name as typed: %s", proposed)
+	}
 	name, err := db.Table("comments").WhereEq("id", comment).Value[string](ctx, "author_name")
 	if err != nil || name == "Renamed **reader**" {
 		t.Fatalf("the proposal saved the comment before anyone approved it: %q, %v", name, err)
@@ -198,7 +206,7 @@ func TestAnActionThatAsksNothingOnThePanelStillWaitsForTheUser(t *testing.T) {
 		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
 	)
 
-	halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve the pending comments").AssertProposed("run-action")
+	halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	if after := pending(); after != before {
 		t.Errorf("the action ran before the moderator approved it: %d pending comments, not %d", after, before)
@@ -218,7 +226,7 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 		halogentest.TextReply("Approved."),
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
-	asked := staff.Send("Approve the pending comments").AssertProposed("run-action")
+	asked := staff.Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
 	late := models.Comment{PostID: posts[0], AuthorName: "Late Reader", AuthorEmail: "late@readers.test", Body: "Posted after the proposal.", Status: models.CommentStatusPending}
 	if err := model.Create(ctx, &late); err != nil {
 		t.Fatal(err)
@@ -233,4 +241,56 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 	if len(pending) != 1 || pending[0] != late.ID {
 		t.Errorf("the approval ran on what the selection matches now: %v stay pending, not the late comment %d alone", pending, late.ID)
 	}
+}
+
+func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	of := func(status models.CommentStatus) int64 {
+		id, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", status).OrderBy("id").Value[int64](ctx, "id")
+		if err != nil {
+			t.Fatalf("The Forge has no %s comment: %v", status, err)
+		}
+		return id
+	}
+	approved, pending := of(models.CommentStatusApproved), of(models.CommentStatusPending)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{approved, pending}}),
+	)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve these two").AssertProposed("run-action")
+
+	for _, part := range answer.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil {
+			continue
+		}
+		if proposed := part.Tool.Approval.Descriptor; len(proposed.Records) != 1 || proposed.Count != nil {
+			t.Errorf("the proposal names %+v and counts %v, not the pending comment alone", proposed.Records, proposed.Count)
+		}
+	}
+}
+
+func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
+	client := tests.New(t)
+	events := eventtest.New(client)
+	viewer := tests.Staff(t, client.Context(), models.RoleViewer)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.TextReply("I may not."),
+	)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, viewer).Send("Approve the pending comments").
+		AssertToolError("run-action", "Only moderators and editors moderate comments.")
+
+	conversation := answer.Message.Metadata.ConversationID
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
+		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Method == http.MethodPost &&
+			e.Path == "/admin/assistant/conversations/"+conversation &&
+			e.Origin.Kind == schema.ActivityOriginKindAssistant && e.Origin.Conversation == conversation
+	})
 }

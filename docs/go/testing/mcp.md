@@ -6,7 +6,7 @@ related:
   - testing/index
   - integrations/mcp-server
   - concepts/writes
-  - shared/mcp-tools
+  - shared/ai-tools
 prerequisites:
   - testing/set-up
 ---
@@ -64,7 +64,7 @@ After `run-action`, and its confirmation where the action asks for one, `AssertT
 
 ## See also
 
-- Reference: [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference: [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing: [Test authorization](authorization.md)
 - Reference: [Testing helpers and assertions](reference.md)
 - Explanation: [The life of a write](../concepts/writes.md)

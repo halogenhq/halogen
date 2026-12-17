@@ -1,5 +1,5 @@
 use std::any::TypeId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -18,8 +18,8 @@ use super::{
     ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
 use crate::action::{
-    ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
-    PreparedBulk, QueuedRun, RecordOutcome, Skip,
+    ActionResult, AddedAction, BulkCheck, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction,
+    Placement, PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
@@ -1287,6 +1287,29 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
                 outcome.roll_back(keys, failed, &error);
             }
             Ok(outcome)
+        })
+    }
+
+    fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck> {
+        let Some(added) = self.find(action, is_bulk) else {
+            return self.inner.actions().check_bulk_action(user, action, keys);
+        };
+        Box::pin(async move {
+            let Placement::Bulk(ability) = added.placement else {
+                return Err(laravel::abort(404));
+            };
+            let mut accesses = HashMap::new();
+            for key in keys {
+                match self.record_access(user, key, ability, false).await {
+                    Ok((_, access)) => {
+                        accesses.insert(key.clone(), Some(access));
+                    }
+                    // A record outside the user's reach is left out, as the run leaves it.
+                    Err(error) if error.status().as_u16() == 404 => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(BulkCheck::new(keys, accesses))
         })
     }
 

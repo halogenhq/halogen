@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-go-packages
-description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), what a host lists and what a panel registers, the registry of an application's panels, the boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, typed page props and toasts, a schema's answer and its key, the rows' writer, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
+description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), what a host lists and what a panel registers, the registry of an application's panels, the boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, the toolbox that programs act through, the assistant with its runs, stream and conversations, its screens, typed page props and toasts, a schema's answer and its key, the rows' writer, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
 ---
 
 # Writing Halogen's Go packages
@@ -27,7 +27,8 @@ Before you write against Laravel for Go, read its guide for the version that the
 | What the panels of one application share | `internal/registry`: the panels, their places, the plugins they installed and the stores they registered |
 | Tenants | `tenancy*.go`, with package `tenancy` for what a host implements |
 | The rest, a file each | Global search, the activity log, discussions, collaboration, notifications, saved views, exports, imports, broadcasting, the doctor |
-| Programs that act as a user | `ai_access.go`, the panel's and the resources' settings and what keeps them from booting; `ai_server.go`, the routes and a request's credential; `ai_operations.go`, the scopes and the limits; `ai_account.go` and `oauth_consent.go`, with `internal/oauth`, the users' tokens and consents; `exposed*.go`, the records, runs and schemas that both interfaces open; `api_*.go`, the HTTP API; `mcp_*.go`, the MCP server's tools. What a host configures is packages `ai`, `api` and `mcp` |
+| Programs that act as a user | `ai_access.go`, the panel's and the resources' settings and what keeps them from booting; `ai_server.go`, the routes and a request's credential; `ai_operations.go`, the scopes and the limits; `ai_account.go` and `oauth_consent.go`, with `internal/oauth`, the users' tokens and consents; `exposed*.go`, the records, runs and schemas that both interfaces open; `api_*.go`, the HTTP API; `mcp_*.go`, the MCP server; `tools*.go`, the toolbox that the MCP server and the assistant call. What a host configures is packages `ai`, `api` and `mcp` |
+| The assistant and its screens | `assistant_*.go`, the conversations, a run, its stream and its own tools; `screens_*.go`, a screen's resolution, the saved screens and their sidebar item. What a host configures is package `assistant`: its settings, its providers and the two stores |
 | The development server | `development.go`, what a coding agent reads of a panel; `internal/development`, its types and the hook that hands them over; `internal/devmcp`, the tools and the docs search; `internal/devmcp/stdio`, the MCP SDK; `console/mcp.go`, the command |
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
@@ -222,9 +223,28 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 An application links the SDK for its panel's server once it imports package `mcp`, whose `New` hands the panel `internal/mcpserver`:
 
 - `internal/mcpserver` is the transport and the only code of the server that imports the SDK. `internal/mcpwire` is what passes between it and the panel: a call, its answers and a task.
-- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the resource's own `store` and `update`. It runs an action as an `actionRun`, as they do. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
-- A refusal that the client's model can act on is a `toolError`, and the tools' names, schemas and codes are `docs/shared/mcp-tools.md`'s, the same in Rust.
+- Its tools are the toolbox's (`tools.go`), which `mcp_*.go` serves.
+- A refusal that the client's model can act on is a `toolError` (`tools_errors.go`), and the tools' names, schemas and codes are `docs/shared/ai-tools.md`'s, the same in Rust.
 - `halogentest.NewMCP` calls the server through the panel's routes.
+
+### The toolbox
+
+`toolbox` (`tools.go`) is the panel's tools for one `caller`: the user that a credential names and its `ai.Grant`. The MCP server and the assistant call the same tools, each a door into the panel's own reads, writes and actions:
+
+- A tool reads through `exposed*.go` and writes through the resource's own `store` and `update`. It runs an action as an `actionRun`, as they do. It checks the resource's `AI` access, the grant's scope and the policy before either, and holds no query or write of its own.
+- A closed resource and a record outside the user's scope are "not found" alike, so neither shows.
+- The caller confirms a write past the resource's gates, so a call that the user refuses spends nothing. An MCP client confirms what destroys what it runs on, and the assistant every write.
+
+### The assistant and its screens
+
+`Panel.Assistant(assistant.New())` turns it on, `Panel.Conversations(assistant.NewConversations("halogen_conversations"))` keeps its conversations, and `Panel.Screens(assistant.NewScreens("halogen_screens"))` the saved screens. Package `assistant` is what a host sets: its settings, the `TextProvider` that a host's own provider implements, Anthropic's, OpenAI's and a compatible endpoint's, and the stores, whose texts are encrypted with the application's key.
+
+- **A run outlives its request.** `assistant_run.go` hands it to `web.Request.Background` under an `Origin` of kind `schema.ActivityOriginKindAssistant`, so every write names its conversation. The answer's row is its log, written as each part ends and once a second. Another request on any server follows the row once a second (`assistant_follow.go`), and a stop turns it stopped from any server.
+- **One run at a time,** 5 minutes at most, 8 calls a step and 20 a run, with four reads of a step at once. Every write ends the step as a proposal, which lives an hour, and `assistant_approvals.go` runs each approved call through the toolbox, whose checks run again.
+- **Its own tools** (`assistant_shared.go`, `assistant_suggestions.go`, `screens_show.go`) come after the toolbox's, in a fixed order, so a provider's prompt cache holds them. Halogen's instructions come before the host's.
+- **What the browser reads.** `assistantProp` shares `panel.assistant` with a user whom the assistant admits, under a tenant in a panel with tenants and never under impersonation. The conversations' routes go through `reading(route)`, since a run's stream lasts, and are named `halogen.<panel>.assistant.conversations.*`. `docs/shared/assistant-protocol.md` is their wire, and `conformance/assistant/streams` the runs that both editions stream the same.
+- **A screen is a query, never data.** `screens_resolve.go` reads each part as its viewer through the toolbox's reads, so a shared screen never shows what the viewer may not read. Its faults carry each part's path, and a saved screen's part that its viewer can't read shows `screens.part.unavailable`. Only its owner changes a saved screen (`screens_saved.go`), and `screensNavigation` adds one Screens item with the pinned ones under it.
+- **Tests.** `halogentest.FakeAssistant` scripts the provider's answers, `NewAssistant` sends a user's messages and answers their proposals, and `ResolveScreen` resolves a screen with no conversation, as Rust's `resolve_screen`.
 
 ### The asset version
 

@@ -184,6 +184,12 @@ type Product struct {
 	// Colors are the colors the product comes in, as CSS colors such as
 	// "#1f2937".
 	Colors *db.JSON[[]string] `json:"colors"`
+	//#region forms/translatable-fields/model
+	// Summary is the line under the name on the store page, in each of the
+	// shop's languages, as {"en": "Soft linen, washed", "vi": "Vải lanh mềm,
+	// đã giặt"}.
+	Summary *db.JSON[any] `json:"summary"`
+	//#endregion forms/translatable-fields/model
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`

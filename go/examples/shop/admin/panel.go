@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
@@ -61,11 +62,22 @@ func Panel() *halogen.Panel[models.User] {
 			Email(accounts.NewEmailAuthentication()).
 			Passkeys(accounts.NewPasskeyAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
+		//#region forms/translatable-fields/panel
+		// The store sells in English and Vietnamese, whatever language the team reads.
+		ContentLocale("en", "English").
+		ContentLocale("vi", "Vietnamese").
+		TranslationDriver(translations{}).
+		//#endregion forms/translatable-fields/panel
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).
 		AccessTokens(AccessTokens).
 		OAuth(OAuth).
 		MCP(mcp.New()).
+		// The team asks about the orders and the catalog in its own words, from
+		// every page, once the environment names a provider.
+		Conversations(Conversations).
+		Screens(Screens).
+		Assistant(assistant.New()).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
 		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon(schema.IconSettings))).

@@ -13,6 +13,7 @@
     "extra-inputs",
     "drafts-and-autosave",
     "tree-selects",
+    "translatable-fields",
     "---Reference---",
     "field-basics",
     "validation-rules",

@@ -10,7 +10,6 @@ import { withHeading } from '@halogenhq/core/heading';
 import { Suspense } from '@/components/suspense';
 import { chunks } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
-import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
@@ -22,12 +21,14 @@ import { cn } from '@/lib/cn';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { chunks as pageChunks } from '@/lib/page-chunks';
 import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
 const AiAccess = lazyExport(chunks.AiAccess, 'AiAccess');
+const DiscussionButton = lazyExport(pageChunks.discussionButton, 'DiscussionButton');
 
 // A lazy section of the infolist loads its entries into `lazyEntries` once it shows, and the record's timeline into
 // `activity` as its section scrolls into view. An admin whom the resource's policy lets revoke it sees the AI access of
@@ -122,7 +123,13 @@ View.layout = (props: Props & SharedProps): PageLayout => {
                         actions={headerActions}
                         states={actionStates}
                         choice="edit"
-                        controls={discussion && <DiscussionButton discussion={discussion} />}
+                        controls={
+                            discussion && (
+                                <Suspense fallback={null}>
+                                    <DiscussionButton discussion={discussion} />
+                                </Suspense>
+                            )
+                        }
                     />
                 ),
             },
