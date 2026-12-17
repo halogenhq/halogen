@@ -598,7 +598,7 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 			problems = append(problems, fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path))
 		case upload.TakesUploads(input):
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path))
-		case input.Related != nil:
+		case input.Related != nil || input.Morph != nil:
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path))
 		case input.Options != nil || input.SearchResults:
 			problems = append(problems, fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path))

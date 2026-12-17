@@ -68,8 +68,10 @@ func (p *panel) hasResourceOf(model reflect.Type) bool {
 func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
 	var problems []error
 	for path, input := range bind.FieldsOf(inputs, "") {
-		if input.NarrowsFor != nil && input.NarrowsFor != user {
-			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
+		for _, input := range input.Selects() {
+			if input.NarrowsFor != nil && input.NarrowsFor != user {
+				problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
+			}
 		}
 	}
 
@@ -86,34 +88,14 @@ func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 	}
 }
 
-func (r *resource) fieldRelated(field string) (reflect.Type, bool) {
+func (r *resource) optionField(field string) (bind.Input, bool) {
 	for path, input := range optionFields(r.inputs) {
 		if path == field {
-			return input.Related, true
+			return input, true
 		}
 	}
 
-	return nil, false
-}
-
-func (r *resource) fieldSearches(field string) bool {
-	for path, input := range optionFields(r.inputs) {
-		if path == field {
-			return input.SearchResults
-		}
-	}
-
-	return false
-}
-
-func (r *resource) fieldOptions(ctx context.Context, field string, query optionsQuery) ([]schema.SelectOption, error) {
-	for path, input := range optionFields(r.inputs) {
-		if path == field {
-			return input.Options(ctx, boundQuery(ctx, query))
-		}
-	}
-
-	return nil, web.Errorf(http.StatusNotFound, "Not Found")
+	return bind.Input{}, false
 }
 
 func (r *resource) filterRelated(filter string) (reflect.Type, bool) {
@@ -168,6 +150,9 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	}
 	fields := reflect.ValueOf(record).Elem()
 	for _, input := range recordInputs(r.inputs) {
+		if morph := input.Morph; morph != nil {
+			input = input.OfMorph(keyText(fields.FieldByIndex(morph.Kind.Index)))
+		}
 		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
 			continue
 		}
@@ -263,6 +248,9 @@ func startLabels(ctx context.Context, panel *panel, inputs []bind.Input, start s
 		return nil, err
 	}
 	for _, input := range inputs {
+		if input.Morph != nil {
+			input = input.OfMorph(keyOf(start[input.Morph.Kind.Column]))
+		}
 		var chosen any
 		value, ok := start[input.Field.Column]
 		if !ok || input.OptionLabels == nil || input.Related == nil && !input.SearchResults || json.Unmarshal(value, &chosen) != nil {
@@ -445,7 +433,7 @@ func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 // A locked select is a 403: the page's option labels already show its choice, and nothing is searched.
 func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	field := r.PathValue("field")
-	related, ok := pg.resource.fieldRelated(field)
+	input, ok := pg.resource.optionField(field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -456,12 +444,13 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	owner, _, nested := strings.Cut(field, ".")
 	// A read-only select shows its choice from the page's option labels and
 	// never searches.
-	if access.IsHidden(owner) || (nested || related != nil || pg.resource.fieldSearches(field)) && access.IsLocked(owner) {
+	searches := input.Related != nil || input.Morph != nil || input.SearchResults
+	if access.IsHidden(owner) || (nested || searches) && access.IsLocked(owner) {
 		return web.Abort(http.StatusForbidden)
 	}
 	query := optionsQueryOf(r)
-	if related != nil {
-		resource, err := pg.related(r, related)
+	if input = searchedIn(input, query); input.Related != nil {
+		resource, err := pg.related(r, input.Related)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -479,12 +468,22 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 			return web.Abort(http.StatusForbidden)
 		}
 	}
-	found, err := pg.resource.fieldOptions(r, field, query)
+	found, err := input.Options(r, boundQuery(r, query))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return web.JSON(nonNil(found))
+}
+
+// searchedIn returns the key of a polymorphic relationship as a select of the
+// records of the type that query's parent names, and any other input as it is.
+func searchedIn(input bind.Input, query optionsQuery) bind.Input {
+	if len(query.Parents) == 0 {
+		return input
+	}
+
+	return input.OfMorph(query.Parents[0])
 }
 
 // formOptions answers for a select of a form that belongs to no resource: a dashboard's filters or an action's modal.
@@ -510,7 +509,7 @@ func (p *panel) formOptions(r *web.Request, inputs []bind.Input) *web.Response {
 
 func (p *panel) selectOptions(r *web.Request, input bind.Input) *web.Response {
 	query := optionsQueryOf(r)
-	if input.Related != nil {
+	if input = searchedIn(input, query); input.Related != nil {
 		related, err := (&resourcePages{panel: p}).related(r, input.Related)
 		if err != nil {
 			return web.Fail(err)

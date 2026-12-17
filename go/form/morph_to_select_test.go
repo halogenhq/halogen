@@ -1,0 +1,166 @@
+package form_test
+
+import (
+	"encoding/json/v2"
+	"reflect"
+	"strings"
+	"testing"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+type leadable interface{ leadable() }
+
+type clip struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+func (*clip) leadable() {}
+
+type liveStream struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (*liveStream) leadable() {}
+
+type ticket struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+func (*ticket) leadable() {}
+
+type bulletin struct {
+	ID       int64   `json:"id"`
+	LeadType *string `json:"lead_type"`
+	LeadID   *int64  `json:"lead_id"`
+	EditorID int64   `json:"editor_id"`
+
+	Lead   leadable `json:"lead,omitzero" model:"morph_to"`
+	Editor *author  `json:"editor,omitzero" model:"belongs_to"`
+}
+
+type banner struct {
+	ID         int64  `json:"id"`
+	TargetType string `json:"target_type"`
+	TargetID   int64  `json:"target_id"`
+
+	Target leadable `json:"target,omitzero" model:"morph_to"`
+}
+
+func bindBulletin(build func(b *bulletin) form.Component) (bind.Form, error) {
+	probe, b := bind.NewProbe[bulletin]()
+
+	return form.New(build(b)).BindForm(probe)
+}
+
+func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
+	bound, err := bindBulletin(func(b *bulletin) form.Component {
+		return form.NewMorphToSelect(&b.Lead,
+			form.NewMorphToSelectType[clip]("title"),
+			form.NewMorphToSelectType[liveStream]("name").Label("Stream"),
+		).HiddenOn(schema.OperationCreate)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := bound.Schema.Components[0]
+	var children []schema.Component
+	if err := json.Unmarshal(group.Props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if label := string(group.Props["label"]); label != `"Lead"` || len(children) != 2 {
+		t.Fatalf("the group is labelled %s over %d fields", label, len(children))
+	}
+	for at, want := range []map[string]string{
+		{"name": `"lead_type"`, "label": `"Lead type"`, "options": `[{"value":"clip","label":"Clip"},{"value":"live_stream","label":"Stream"}]`},
+		{"name": `"lead_id"`, "label": `"Lead"`, "optionsFrom": `"lead_type"`, "searchResults": "true"},
+	} {
+		for prop, value := range want {
+			if got := string(children[at].Props[prop]); got != value {
+				t.Errorf("field %d's %s is %s, not %s", at, prop, got, value)
+			}
+		}
+	}
+	for _, input := range bound.Inputs {
+		if input.Writes(schema.OperationCreate) {
+			t.Errorf("the create page writes %s, which it hides", input.Field.Column)
+		}
+	}
+
+	kind, key := bound.Inputs[0], bound.Inputs[1]
+	if kind.Morph != nil || len(kind.Selects()) > 0 {
+		t.Error("the type chooses a record")
+	}
+	var related []reflect.Type
+	for _, of := range key.Selects() {
+		related = append(related, of.Related)
+	}
+	if want := []reflect.Type{reflect.TypeFor[clip](), reflect.TypeFor[liveStream]()}; !reflect.DeepEqual(related, want) {
+		t.Errorf("the key is of %v, not %v", related, want)
+	}
+	if got := key.OfMorph("live_stream"); got.Related != reflect.TypeFor[liveStream]() || got.Morph != nil {
+		t.Errorf("the key of a stream relates to %v", got.Related)
+	}
+	if got := key.OfMorph("banner"); got.Related != nil || got.OptionLabels != nil {
+		t.Errorf("the key of a type that the field doesn't offer relates to %v", got.Related)
+	}
+	if found, err := key.Options(t.Context(), bind.OptionsQuery{Search: "Rust"}); err != nil || len(found) > 0 {
+		t.Errorf("the key without a type offers %v, %v", found, err)
+	}
+}
+
+func TestAMorphToSelectIsRequiredUnlessItsColumnsTakeNull(t *testing.T) {
+	probe, b := bind.NewProbe[banner]()
+	bound, err := form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[clip]("title"))).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range bound.Inputs {
+		if len(input.RequiredOn) == 0 {
+			t.Errorf("%s isn't required", input.Field.Column)
+		}
+	}
+	nullable, err := bindBulletin(func(b *bulletin) form.Component {
+		return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[clip]("title"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range nullable.Inputs {
+		if len(input.RequiredOn) > 0 {
+			t.Errorf("%s, which takes null, is required", input.Field.Column)
+		}
+	}
+}
+
+func TestAMorphToSelectRefusesWhatItsRelationshipCantHold(t *testing.T) {
+	for want, build := range map[string]func(b *bulletin) form.Component{
+		"the editor relationship is a belongs_to": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Editor, form.NewMorphToSelectType[author]("name"))
+		},
+		"offers no type of record": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Lead)
+		},
+		"form_test.author isn't a form_test.leadable": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[author]("name"))
+		},
+		"can't hold the key of form_test.ticket, a string": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[ticket]("title"))
+		},
+		"has two types named clip": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[clip]("title"), form.NewMorphToSelectType[clip]("title"))
+		},
+		"has no headline column": func(b *bulletin) form.Component {
+			return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType[clip]("headline"))
+		},
+	} {
+		if _, err := bindBulletin(build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the form fails with %v, not %q", err, want)
+		}
+	}
+}
