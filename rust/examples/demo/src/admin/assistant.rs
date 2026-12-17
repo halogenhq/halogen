@@ -23,6 +23,8 @@ static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
 struct Script {
     questions: Vec<Question>,
     otherwise: String,
+    #[serde(rename = "otherwiseNone")]
+    otherwise_none: String,
     failed: String,
 }
 
@@ -69,28 +71,29 @@ pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
         .and_then(|call| serde_json::from_value(call.input.clone()).ok())
 }
 
-/// The provider that `AI_PROVIDER` names, or else the script.
-pub async fn provider() -> laravel::Result<BoxTextProvider> {
+/// The provider that `AI_PROVIDER` names, or else the script, as `role` asks it.
+pub async fn provider(role: crate::models::Role) -> laravel::Result<BoxTextProvider> {
     let named = laravel::config()
         .section::<Settings>()
         .provider()
         .map_err(laravel::Error::msg)?;
-    Ok(named.unwrap_or_else(|| BoxTextProvider::new(Scripted)))
+    Ok(named.unwrap_or_else(|| BoxTextProvider::new(Scripted(role))))
 }
 
-/// The script, as a provider.
+/// The script, as a provider, for a user of the role that it holds.
 #[derive(Debug, Clone, Copy)]
-pub struct Scripted;
+pub struct Scripted(crate::models::Role);
 
 impl TextProvider for Scripted {
     fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send {
-        let events = answer(&request.messages);
+        let events = answer(&request.messages, self.0);
         async move { Ok(laravel::stream::iter(events?.into_iter().map(Ok)).boxed()) }
     }
 }
 
 // One step of the conversation that `messages` holds: the next step of the question that its last user message asks.
-fn answer(messages: &[Message]) -> laravel::Result<Vec<StepEvent>> {
+// Any other message gets the questions that `role` may ask.
+fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Vec<StepEvent>> {
     let Some(asked) = messages.iter().rposition(|message| message.role == Role::User) else {
         return Ok(finish(String::new(), Vec::new()));
     };
@@ -102,9 +105,13 @@ fn answer(messages: &[Message]) -> laravel::Result<Vec<StepEvent>> {
         .iter()
         .find(|known| known.ask.trim().eq_ignore_ascii_case(question))
     else {
-        let questions: Vec<&str> = SCRIPT.questions.iter().map(|known| known.ask.as_str()).collect();
-        let questions = questions.join(", ");
-        return Ok(finish(SCRIPT.otherwise.replace("{questions}", &questions), Vec::new()));
+        let questions = suggestions(role);
+        let words = if questions.is_empty() {
+            SCRIPT.otherwise_none.clone()
+        } else {
+            SCRIPT.otherwise.replace("{questions}", &questions.join(", "))
+        };
+        return Ok(finish(words, Vec::new()));
     };
     let results: Vec<&ToolResult> = since
         .iter()
@@ -288,6 +295,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::models::Role as Staff;
 
     fn text_of(events: &[StepEvent]) -> String {
         events
@@ -301,9 +309,12 @@ mod tests {
 
     #[test]
     fn a_question_that_the_script_knows_gets_its_first_step() {
-        let events = answer(&[Message::user(
-            "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
-        )])
+        let events = answer(
+            &[Message::user(
+                "  approve the pending comments that aren't spam \n\n<context>\nToday</context>",
+            )],
+            Staff::Moderator,
+        )
         .unwrap();
         let Some(StepEvent::Finish(response)) = events.last() else {
             panic!("the step ends with its response");
@@ -314,10 +325,13 @@ mod tests {
     }
 
     #[test]
-    fn another_question_hears_that_the_assistant_runs_a_script() {
-        let events = answer(&[Message::user("Write me a poem")]).unwrap();
-        assert!(text_of(&events).starts_with("This assistant runs a script"));
-        assert!(text_of(&events).contains("What waits for a review?"));
+    fn another_question_hears_that_the_assistant_runs_a_script_and_the_questions_that_the_role_may_ask() {
+        let poem = [Message::user("Write me a poem")];
+        let moderator = text_of(&answer(&poem, Staff::Moderator).unwrap());
+        assert!(moderator.starts_with("This assistant runs a script"));
+        assert!(moderator.contains("Delete the spam comments"));
+        assert!(!moderator.contains("Publish the ready ones"));
+        assert_eq!(text_of(&answer(&poem, Staff::Viewer).unwrap()), SCRIPT.otherwise_none);
     }
 
     #[test]
@@ -337,7 +351,7 @@ mod tests {
             },
         ];
         assert_eq!(
-            text_of(&answer(&messages).unwrap()),
+            text_of(&answer(&messages, Staff::Moderator).unwrap()),
             "I couldn't do that: Only moderators approve comments."
         );
     }
