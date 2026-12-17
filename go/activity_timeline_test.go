@@ -1,4 +1,4 @@
-package activitylog
+package halogen
 
 import (
 	"encoding/json/v2"
@@ -27,7 +27,7 @@ func TestARelatedRecordsChangesAreItsFieldsAndASelectsItsOwn(t *testing.T) {
 		}
 	}
 	var changed [][2]string
-	for _, change := range changesOf(fields, old, current) {
+	for _, change := range activityChanges(fields, old, current) {
 		changed = append(changed, [2]string{change.Field, change.Label})
 	}
 	if want := [][2]string{{"category_id", "Category"}, {"venue.name", "Venue: Name"}}; !reflect.DeepEqual(changed, want) {
