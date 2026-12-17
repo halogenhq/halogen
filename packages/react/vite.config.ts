@@ -172,6 +172,7 @@ export default defineConfig({
         // The panel's bundle, which CI copies into each backend's renderer package, as `rust/halogen-react/dist`.
         outDir: 'dist/panel',
         emptyOutDir: true,
+        sourcemap: true,
         // The manifest of every entry and chunk, which the renderer contract requires beside the entries.
         manifest: 'manifest.json',
         // The licenses of the packages that the scripts hold, which ask for their notice in every copy.
