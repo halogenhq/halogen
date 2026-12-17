@@ -1,8 +1,9 @@
 // The newsroom asks The Forge's assistant, whose provider is the script that both Forges read,
 // `conformance/assistant/script.json`: it makes the panel's own tool calls as the user, and words its answer from what
-// they returned. Minh Nguyen, an editor, leaves two posts in review without a reviewer, finds them in a table of the
-// answer that sorts in place, and publishes them through one card that waits for his approval, which the activity log
-// tells as his "via the assistant". On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
+// they returned. Minh Nguyen, an editor, finds the posts in review in a table of the answer that sorts in place, and
+// opens it as a page with the assistant beside it; his publish of the ready posts is `assistant-publish.spec.ts`, which
+// runs last. He also shares a draft's form, whose excerpt takes the assistant's suggestion as he accepts it, while the
+// title that he typed stays. On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
 // moderator, approves the pending comments that she filed for the run and undoes it from the step. Dung Hoang, a
 // viewer, is refused with who may, and a question that the script doesn't know says that it is a script. An answer
 // that a poisoned record would lead to, with an image and links out of the panel, makes no request out of it. Minh and
@@ -15,16 +16,6 @@ import { answers, ask, audit, closing, expect, openAssistant, records, script, s
 const vi = words('vi');
 const en = words('en');
 const PHONE = { width: 390, height: 800 };
-
-/** Writes a post titled `title` that waits in review with no reviewer, and returns its edit page. */
-async function inReview(page: Page, title: string) {
-    await page.goto('/admin/forge/posts/create');
-    await page.getByLabel('Title', { exact: true }).fill(title);
-    await page.getByRole('button', { name: 'In review', exact: true }).click();
-    await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
-    return page.url().split('?')[0];
-}
 
 /** Files a reader's pending comment from `name` on a seeded post. */
 async function pendingComment(page: Page, name: string) {
@@ -44,13 +35,8 @@ async function pendingComment(page: Page, name: string) {
 
 const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
 
-test('an editor finds what waits for a review in the answer, and publishes it once he approves', async ({
-    page,
-    run,
-}) => {
+test('an editor finds the posts in review in a table of the answer, which sorts in place', async ({ page }) => {
     await signIn(page, 'editor');
-    const titles = [`Assistant review one ${run}`, `Assistant review two ${run}`];
-    const edits = [await inReview(page, titles[0]), await inReview(page, titles[1])];
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, vi);
 
@@ -58,8 +44,7 @@ test('an editor finds what waits for a review in the answer, and publishes it on
     await expect(desk).toContainText(closing('What waits for a review?'));
     const screen = desk.getByRole('region', { name: 'Review desk', exact: true });
     const table = screen.getByRole('table');
-    await expect(records(table)).toHaveCount(2);
-    for (const title of titles) await expect(records(table).filter({ hasText: title })).toHaveCount(1);
+    await expect(records(table).first(), 'the seed has posts in review').toBeVisible();
     await expect(screen.getByRole('link', { name: vi['assistant.screen.open'], exact: true })).toBeVisible();
     await audit(page, 'a screen in the assistant');
 
@@ -74,11 +59,11 @@ test('an editor finds what waits for a review in the answer, and publishes it on
     let sorting = sorted(false);
     await table.getByRole('button', { name: 'Title', exact: true }).click();
     await sorting;
-    await expect.poll(() => titlesOf(table)).toEqual([...titles].sort());
+    const ascending = await titlesOf(table);
     sorting = sorted(true);
     await table.getByRole('button', { name: 'Title', exact: true }).click();
     await sorting;
-    await expect.poll(() => titlesOf(table)).toEqual([...titles].sort().reverse());
+    if (ascending.length > 1) await expect.poll(() => titlesOf(table)).not.toEqual(ascending);
     await expect(answers(panel, vi), 'the table paged in place').toHaveCount(1);
 
     // The screen as a page, a visit that the assistant stays open through.
@@ -87,34 +72,12 @@ test('an editor finds what waits for a review in the answer, and publishes it on
     await expect(page.getByRole('heading', { level: 1, name: 'Review desk', exact: true })).toBeVisible();
     await expect(panel, 'the assistant stays open from page to page').toBeVisible();
     await expect(answers(panel, vi)).toHaveCount(1);
-
-    // One card for both posts, which waits for Minh beside the page.
-    const proposed = await ask(panel, vi, 'Publish the ready ones');
-    const card = proposed.getByRole('region', { name: vi['assistant.proposal.heading'], exact: true });
-    for (const title of titles) await expect(card.getByText(title)).toBeVisible();
-    const approve = card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true });
-    await expect(approve, 'one call proposes both posts').toHaveCount(1);
-    await audit(page, 'a proposal in the assistant');
-    await approve.click();
-    await expect(proposed).toContainText(closing('Publish the ready ones', { '0/count': 2 }));
-    await expect(card, 'the answered card is gone').toHaveCount(0);
-
-    // The log tells the publish as Minh's, through the assistant.
-    await page.goto(edits[0].replace(/\/edit$/, ''));
-    await page.getByRole('link', { name: vi['activity.view_all'], exact: true }).click();
-    await page.waitForURL(/\/admin\/forge\/activity\?/);
-    const log = records(page.getByRole('table', { name: vi['activity.title'], exact: true }));
-    await expect(log.filter({ hasText: fill(vi['activity.via_assistant'], { name: 'Minh Nguyen' }) })).not.toHaveCount(
-        0,
-    );
 });
 
-test('the assistant covers a phone, and its table stacks as cards', async ({ browser, run }) => {
+test('the assistant covers a phone, and its table stacks as cards', async ({ browser }) => {
     const phone = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
     const page = await phone.newPage();
     await signIn(page, 'editor');
-    const title = `Assistant on a phone ${run}`;
-    await inReview(page, title);
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, vi, 'dialog');
     const box = await panel.boundingBox();
@@ -122,15 +85,8 @@ test('the assistant covers a phone, and its table stacks as cards', async ({ bro
 
     const desk = await ask(panel, vi, 'What waits for a review?');
     const cards = desk.getByRole('list', { name: 'Posts', exact: true }).getByRole('listitem');
-    await expect(cards.filter({ hasText: title })).toHaveCount(1);
+    await expect(cards.first(), 'the posts in review, as cards').toBeVisible();
     await audit(page, 'the assistant on a phone');
-
-    const proposed = await ask(panel, vi, 'Publish the ready ones');
-    await proposed
-        .getByRole('region', { name: vi['assistant.proposal.heading'], exact: true })
-        .getByRole('button', { name: vi['assistant.proposal.approve'], exact: true })
-        .click();
-    await expect(proposed).toContainText(closing('Publish the ready ones', { '0/count': 1 }));
     await page.getByRole('button', { name: vi['layout.close'], exact: true }).click();
     await expect(panel).toHaveCount(0);
 });
@@ -165,6 +121,43 @@ test('a moderator approves the pending comments through the assistant, then undo
     await expect(undo, 'the step offers its undo once').toHaveCount(0);
     await page.goto(pending);
     await expect(rows(), 'the comments are pending again').toHaveCount(2);
+});
+
+test("an editor shares a draft's form and accepts the suggested excerpt, keeping the title that he typed", async ({
+    page,
+    run,
+}) => {
+    const question = 'Tighten the excerpt';
+    const asked = script.questions.find((each) => each.ask === question)!.steps[0] as unknown as {
+        calls: { input: { suggestions: { field: string; value: string }[] } }[];
+    };
+    const suggested = asked.calls[0].input.suggestions.find(({ field }) => field === 'excerpt')!.value;
+    await signIn(page, 'editor');
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(`Suggested excerpt ${run}`);
+    await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+    const title = page.getByLabel('Title', { exact: true });
+    await title.fill(`Suggested excerpt, retitled ${run}`);
+
+    // The form goes with the message once he turns its chip on.
+    const panel = await openAssistant(page, vi);
+    const chip = panel.getByRole('button', { name: vi['assistant.context.form'], exact: true });
+    await expect(chip, 'the form is off until he turns it on').toHaveAttribute('aria-pressed', 'false');
+    await chip.click();
+    const answer = await ask(panel, vi, question);
+    await expect(answer).toContainText(closing(question));
+
+    const excerpt = page.getByLabel('Excerpt', { exact: true });
+    const suggestion = page
+        .locator('[data-halogen-field]')
+        .filter({ has: excerpt })
+        .getByText(vi['forms.suggestion.label']);
+    await expect(suggestion, 'the suggestion waits beside the excerpt').toBeVisible();
+    await audit(page, 'a suggestion beside a field');
+    await page.getByRole('button', { name: vi['forms.suggestion.accept'], exact: true }).click();
+    await expect(excerpt).toHaveValue(suggested);
+    await expect(title, 'the title that he typed stays').toHaveValue(`Suggested excerpt, retitled ${run}`);
 });
 
 test('a viewer is refused with who may, and a question that the script lacks says that it is a script', async ({

@@ -450,7 +450,11 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	if !optional.Value(p.shell.brand.WithoutNavigation) {
 		panel["navigation"] = keptProp("navigation", page, func(r *web.Request) ([]schema.NavigationGroup, error) {
-			return p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+			groups, err := p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+			if err != nil || user == nil {
+				return groups, err
+			}
+			return p.screensNavigation(r, base, groups)
 		})
 	}
 	panel["creatableResources"] = keptProp("creatableResources", page, func(r *web.Request) ([]schema.CreatableResource, error) {

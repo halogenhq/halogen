@@ -171,7 +171,9 @@ func Panel() *halogen.Panel[models.User] {
 		// The assistant answers the demo's script, which needs no provider's
 		// key.
 		Conversations(Conversations).
-		Assistant(assistant.New().Provider(NewScripted())).
+		Screens(Screens).
+		Assistant(assistant.New().Provider(NewScripted()).ShareScreensFor(policies.ShareScreens).
+			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

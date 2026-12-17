@@ -203,7 +203,6 @@ pub fn panel() -> Panel<User> {
         .screens::<Screen>()
         .assistant(
             Assistant::new()
-                .visible_for(AdminPolicy::use_assistant)
                 .share_screens_for(AdminPolicy::share_screens)
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
