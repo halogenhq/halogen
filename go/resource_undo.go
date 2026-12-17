@@ -58,8 +58,13 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	}
 	previous := schema.ResourceRecord{}
 	for _, change := range changes {
+		input, _ := run.resource.input(change.Field, schema.OperationEdit)
+		// A plugin's related value records what a reader recognizes, such as names, which no save can put back.
+		if input.RelatedValue != nil {
+			return nil
+		}
 		// Undoing the edit that made a related record keeps the record, as no save deletes one.
-		if input, _ := run.resource.input(change.Field, schema.OperationEdit); editsRelated(input) && string(change.Old) == "null" {
+		if editsRelated(input) && string(change.Old) == "null" {
 			continue
 		}
 		if !bytes.Equal(change.Old, masked) && !bytes.Equal(change.New, masked) {

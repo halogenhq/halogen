@@ -23,6 +23,7 @@ pub(crate) mod model;
 pub(crate) mod options;
 pub(crate) mod order;
 mod pages;
+pub(crate) mod plugin_values;
 pub(crate) mod query;
 pub(crate) mod records;
 pub(crate) mod related;

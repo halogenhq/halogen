@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
-use crate::form::{self, FileStorage, FileVisibility, List};
+use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
 use crate::model_column::{DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationValue, Text};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
@@ -73,6 +73,15 @@ impl<M, V> TextEntry<M, V> {
     /// Shows the record's value of `column`, as its model serializes it.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(EntryBase::new(column.name()), None)
+    }
+}
+
+impl<M, V> TextEntry<M, V> {
+    /// Shows the related value `R` that the form's field `name` keeps in rows of its own, as a
+    /// plugin's field does, such as a type of tags: `TextEntry::related::<ReorderPoints>("reorder_below")`.
+    /// The View page loads it through the field, for a user who sees the field.
+    pub fn related<R: RelatedValue<M, Value = V>>(name: &'static str) -> Self {
+        Self::of(EntryBase::new(name), None)
     }
 }
 

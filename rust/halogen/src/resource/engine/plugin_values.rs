@@ -1,0 +1,148 @@
+//! A plugin's related value, which a field took with `CustomField::related`, as the write path asks every related
+//! value: the engine erases the plugin's typed [`RelatedValue`](crate::form::RelatedValue).
+
+use std::any::Any;
+use std::fmt;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use laravel::validation::InvalidInput;
+use schemars::Schema;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+use super::related_values::{RelatedValue, RelatedWrite, Taken};
+use super::writer::Writer;
+use super::writes::EditForm;
+use crate::events::FieldChange;
+use crate::form::input::{FormInput, FormValue};
+use crate::form::spec::FormSpec;
+use crate::form::{Check, ItemKeys, Read, Save};
+use crate::resource::{BoxFuture, ErasedRecord};
+
+pub(crate) struct PluginValue<M, R> {
+    name: &'static str,
+    value: Arc<R>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M, R> PluginValue<M, R> {
+    pub(crate) fn new(name: &'static str, value: Arc<R>) -> Self {
+        Self {
+            name,
+            value,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M, R> fmt::Debug for PluginValue<M, R> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PluginValue")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M, R> RelatedValue for PluginValue<M, R>
+where
+    M: Any + Send + Sync,
+    R: crate::form::RelatedValue<M>,
+{
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn problems(&self) -> Vec<String> {
+        self.value.problems()
+    }
+
+    fn load<'a>(&'a self, _: &'a EditForm<'a>, record: &'a ErasedRecord<'a>, _: bool) -> BoxFuture<'a, Option<Value>> {
+        Box::pin(async move {
+            let record = record.downcast_ref::<M>()?;
+            let value = self.value.load(&[record], &Read::current()).await?.into_iter().next();
+            let value = value.ok_or_else(|| {
+                laravel::Error::msg(format!(
+                    "the `{}` field's `load` gave no value for its record",
+                    self.name
+                ))
+            })?;
+            Ok(Some(serde_json::to_value(value)?))
+        })
+    }
+
+    fn check<'a>(
+        &'a self,
+        _: &'a FormSpec,
+        writer: &'a dyn Writer,
+        input: &'a FormInput,
+        stored: Option<&'a Map<String, Value>>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let Some(sent) = input.value(self.name) else {
+                return Ok(());
+            };
+            let value = decode::<R::Value>(self.name, sent.clone())?;
+            let check = Check {
+                user: writer.user().as_any(),
+                creates: stored.is_none(),
+                locale: crate::i18n::locale(),
+            };
+            self.value.check(&value, &check).await
+        })
+    }
+
+    fn take(&self, _: &EditForm<'_>, form: &mut FormInput, _: &ItemKeys) -> Option<Taken> {
+        form.take::<Sent>(self.name).map(|value| Box::new(value) as Taken)
+    }
+
+    fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>> {
+        Box::pin(async move {
+            let sent = *taken
+                .downcast::<Value>()
+                .map_err(|_| laravel::Error::msg("a plugin's related value takes the JSON of its field"))?;
+            let value = decode::<R::Value>(self.name, sent)?;
+            let save = Save {
+                user: write.writer.user().as_any(),
+                created: write.created,
+                locale: crate::i18n::locale(),
+            };
+            let record = write.record.downcast_ref::<M>()?;
+            let change = self.value.save(record, value, &save).await?;
+            Ok(change.map(|change| FieldChange {
+                field: self.name.to_owned(),
+                old: change.old,
+                new: change.new,
+            }))
+        })
+    }
+}
+
+/// The JSON that the input holds under the field's name, which [`decode`] reads as the plugin's value.
+struct Sent;
+
+impl FormValue for Sent {
+    type Input = Value;
+
+    fn decode(value: Value) -> Option<Value> {
+        Some(value)
+    }
+
+    fn encode(value: Value) -> Value {
+        value
+    }
+
+    fn json_schema() -> Schema {
+        Schema::default()
+    }
+}
+
+// A value that isn't one of the field's is its error, a `422`, never a `500`.
+fn decode<T: DeserializeOwned>(name: &str, value: Value) -> laravel::Result<T> {
+    serde_json::from_value(value).map_err(|_| {
+        let mut errors = InvalidInput::new();
+        errors.add(name, format!("The {name} field is invalid."));
+        errors.into()
+    })
+}

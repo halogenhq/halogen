@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::action::Input;
 use crate::entries::InfolistComponent;
-use crate::form::{FormComponent, HostLayout, Operation};
+use crate::form::{FormComponent, HostLayout, Operation, RelatedValue};
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
@@ -62,6 +62,45 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
 
     let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
     assert!(!Box::new(picker).into_spec().fields()[0].is_nullable());
+}
+
+/// The labels of each post, which a table of their own would hold.
+struct Labels;
+
+impl CustomField for Labels {
+    const COMPONENT: &'static str = "LabelPicker";
+    type Props = ();
+    type Value = Vec<String>;
+}
+
+impl RelatedValue<Post> for Labels {
+    type Value = Vec<String>;
+
+    async fn load(&self, records: &[&Post], _read: &crate::form::Read) -> laravel::Result<Vec<Vec<String>>> {
+        Ok(records.iter().map(|_| Vec::new()).collect())
+    }
+
+    async fn save(
+        &self,
+        _record: &Post,
+        _value: Vec<String>,
+        _save: &crate::form::Save<'_>,
+    ) -> laravel::Result<Option<crate::form::Change>> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn a_related_custom_field_keeps_its_value_under_its_name_alone() {
+    let labels = Labels::related::<Post, _>("labels", (), Labels).required();
+    let labels = Box::new(labels).into_spec();
+    assert_eq!(serde_json::to_value(labels.to_schema()).unwrap()["name"], "labels");
+    let fields = labels.fields();
+    assert_eq!(fields[0].name(), "labels");
+    assert_eq!(fields[0].related_value().map(|value| value.name()), Some("labels"));
+    assert_eq!(fields[0].json_schema().as_value()["type"], "array");
+    let picker = Box::new(<Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 1 })).into_spec();
+    assert!(picker.fields()[0].related_value().is_none());
 }
 
 #[test]

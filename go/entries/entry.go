@@ -45,6 +45,8 @@ const (
 	sourceComputed
 	// A count, a sum, an average or the existence of the records that a relationship relates to the record.
 	sourceAggregate
+	// A plugin's related value, which a field of the record that no column holds keeps.
+	sourceRelated
 )
 
 type entry[C any] struct {
@@ -90,6 +92,10 @@ type entry[C any] struct {
 
 func (e *entry[C]) of(self C, binder bind.EntryBinder, field any) {
 	e.self, e.carrier, e.source, e.ptr = self, form.BindEntry(binder), sourceField, field
+}
+
+func (e *entry[C]) ofRelated(self C, binder bind.EntryBinder, field any) {
+	e.self, e.carrier, e.source, e.ptr = self, form.BindEntry(binder), sourceRelated, field
 }
 
 func (e *entry[C]) ofRelationship(self C, binder bind.EntryBinder, relation any, column string) {
@@ -296,8 +302,12 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	var b bound
 	problems := slices.Clone(e.problems)
 	switch e.source {
-	case sourceField:
-		field, err := probe.Resolve(e.ptr)
+	case sourceField, sourceRelated:
+		resolve := probe.Resolve
+		if e.source == sourceRelated {
+			resolve = probe.ResolveRelated
+		}
+		field, err := resolve(e.ptr)
 		if err != nil {
 			return b, err
 		}

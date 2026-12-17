@@ -49,6 +49,19 @@ func NewTextEntry[V any](field *V) *TextEntry {
 	return e
 }
 
+// NewRelatedTextEntry returns an entry of the related value that a plugin's
+// field keeps in rows of its own, over field, the pointer to the field of the
+// probe that no column holds which the form's field takes too. The record
+// that the View page reads holds the value:
+//
+//	entries.NewRelatedTextEntry(&p.ReorderBelow)
+func NewRelatedTextEntry[V any](field *V) *TextEntry {
+	e := newTextEntry()
+	e.ofRelated(e, e, field)
+
+	return e
+}
+
 // NewRelationshipTextEntry returns an entry of column of the record that
 // relation, a pointer to a relationship's field of the probe, relates to the
 // record, or of each record it relates, as a list. Its name is the

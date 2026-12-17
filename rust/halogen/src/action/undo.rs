@@ -141,7 +141,18 @@ pub(crate) async fn offer<U: PanelUser>(
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
     let declared = resource.navigation().declared_slug();
+    // A plugin's related value records what a reader recognizes, such as names, which no save can put back.
+    let kept: Vec<&str> = resource
+        .schema()
+        .form_fields()
+        .into_iter()
+        .filter(|field| field.related_value().is_some())
+        .map(|field| field.name())
+        .collect();
     for write in writes.into_iter().filter(|write| write.resource == declared) {
+        if write.changes.iter().any(|change| kept.contains(&change.field.as_str())) {
+            return Ok(None);
+        }
         let Some(version) = version_left(&versions, &write) else {
             continue;
         };

@@ -4,3 +4,6 @@
 import { registerHalogenElement } from '@halogenhq/core/registry';
 
 registerHalogenElement('StockAlertsNotice', 'stock-alerts-notice', () => import('./stock-alerts-notice.js'));
+registerHalogenElement('StockAlertsReorderPoint', 'stock-alerts-reorder-point', () =>
+    import('./stock-alerts-reorder-point.js'),
+);
