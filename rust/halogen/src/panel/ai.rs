@@ -2,12 +2,13 @@ use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use laravel::config::Config;
+use laravel::queue::BatchId;
 use serde_json::{Map, Value};
 
 use super::pages::PageActionRunner;
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
-use crate::action::{ActionResult, AnyPanelAction, PanelAction};
+use crate::action::{ActionResult, AnyPanelAction, PanelAction, QueuedRun};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
@@ -206,6 +207,31 @@ impl<U: PanelUser> OpenAction<'_, U> {
             Self::OfPanel(action) => action.run_in(panel, user, input).await,
         }
     }
+
+    // A queued action of a page's header goes on the queue, as from the page.
+    pub(crate) async fn run_or_queue(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        name: &str,
+        input: Map<String, Value>,
+    ) -> laravel::Result<OpenRun> {
+        let mut result = self.run(panel, user, name, input).await?;
+        let (Some(page), Some(pending)) = (self.page(panel), result.take_pending_queue()) else {
+            return Ok(OpenRun::Ran(Box::new(result)));
+        };
+        let run = QueuedRun::page(user, (page.slug(), name, &pending.label), pending.input).options(pending.options);
+        let batch = crate::action::queued::dispatch(user, run).await?;
+        Ok(OpenRun::Queued {
+            batch,
+            label: pending.label,
+        })
+    }
+}
+
+pub(crate) enum OpenRun {
+    Ran(Box<ActionResult>),
+    Queued { batch: BatchId, label: String },
 }
 
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {

@@ -176,6 +176,8 @@ type Post struct {
 	Subcategory *Category    `json:"subcategory,omitzero" model:"belongs_to,foreign_key=subcategory_id"`
 	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
 	Tags        []Tag        `json:"tags,omitzero" model:"belongs_to_many"`
+	// Issues are the newsletter's issues that lead with the post.
+	Issues []Issue `json:"issues,omitzero" model:"morph_many,name=lead"`
 
 	// CommentsCount is how many comments the post has, which the posts list
 	// loads.

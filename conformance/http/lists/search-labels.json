@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A list that also searches columns that no column shows names them in its search's labels, after its searchable columns: the posts list searches its Title and Author columns, then the post's excerpt and content, and leaves out its ID and slug, which columns show.",
+    "description": "A list that also searches columns that no column shows names them in its search's labels, after its searchable columns: the posts list searches its Title and Author columns, then the post's excerpt, its content and the subject of the newsletter issues that led with it, and leaves out its ID and slug, which columns show.",
     "persona": "author",
     "steps": [
         {
@@ -12,7 +12,7 @@
                     "resource": {
                         "table": {
                             "searchable": true,
-                            "searchLabels": ["Title", "Author", "Excerpt", "Content"],
+                            "searchLabels": ["Title", "Author", "Excerpt", "Content", "Issues subject"],
                             "$etc": true
                         },
                         "$etc": true

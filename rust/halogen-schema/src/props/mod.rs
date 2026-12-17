@@ -135,7 +135,8 @@ pub struct QueuedRun {
     pub id: String,
     /// The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
     pub label: String,
-    /// How many records or rows it runs on.
+    /// How many records or rows it runs on: 0 for an action on no record, whose title is its label
+    /// alone.
     pub records: u64,
     /// How much of it has run, from 0 to 100.
     pub progress: u8,

@@ -57,7 +57,7 @@ describe('DateRangePickerField', () => {
         expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
         expect(screen.getByLabelText('Starts at').getAttribute('aria-describedby')).toContain('starts_at-range');
         expect(screen.getByLabelText('Ends at')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for When' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
         await screen.findByRole('grid', { name: 'March 2027' });
         fireEvent.click(screen.getByRole('gridcell', { name: /March 2, 2027/ }));
         fireEvent.click(screen.getByRole('gridcell', { name: /March 4, 2027/ }));
@@ -118,7 +118,9 @@ describe('DateRangePickerField', () => {
         for (const end of look(true, false))
             expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
         for (const end of look(false, true)) {
-            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+            expect(end).toEqual(
+                expect.arrayContaining(['border-dashed', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
+            );
         }
     });
 

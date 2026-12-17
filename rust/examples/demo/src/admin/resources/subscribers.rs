@@ -8,13 +8,13 @@ use halogen::table::{
     DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
     SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
 };
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
+use crate::admin::actions::{EmailSelectedSubscribers, RemindPendingReaders, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
@@ -50,6 +50,18 @@ pub struct SubscriberImportOptions {
     /// Whether each new reader gets the email that confirms their address.
     #[serde(default)]
     pub send_confirmation: bool,
+}
+
+/// The email with the link that confirms a pending reader's address, as the website sends it.
+pub fn confirmation_email(subscriber: &Subscriber) -> laravel::Result<Message> {
+    let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
+    Ok(Message::new()
+        .subject("Confirm your subscription to The Forge")
+        .text(format!(
+            "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}\n\n\
+             If you didn't sign up for it, ignore this email and you won't get the newsletter.",
+            subscriber.first_name
+        )))
 }
 
 /// The newsletter's readers, whom the community team looks up for support. Its writes skip the
@@ -118,15 +130,9 @@ impl halogen::ResourceHooks for SubscriberResource {
         if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
             return Ok(());
         }
-        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
-        let message = Message::new()
-            .subject("Confirm your subscription to The Forge")
-            .text(format!(
-                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}\n\n\
-                 If you didn't sign up for it, ignore this email and you won't get the newsletter.",
-                subscriber.first_name
-            ));
-        mail::to(&subscriber.email).queue(message).await?;
+        mail::to(&subscriber.email)
+            .queue(confirmation_email(subscriber)?)
+            .await?;
         Notification::new("Confirmation email sent")
             .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
             .status(Status::Info)
@@ -314,6 +320,12 @@ impl halogen::ResourceHooks for SubscriberResource {
         actions.add::<EditAction>().add::<DeleteAction>()
     }
 
+    /// The team reminds the readers who never confirmed their address, beside the sign-up sheets'
+    /// import.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<RemindPendingReaders>().add_import()
+    }
+
     /// A sponsor's report holds the readers who opted into its edition, which the team selects and
     /// exports.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
@@ -325,7 +337,9 @@ impl halogen::ResourceHooks for SubscriberResource {
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<AudienceGrowth>().add::<SubscribersByStatus>()
+        widgets
+            .add_with::<AudienceGrowth>(|widget| widget.on(WidgetPage::Index))
+            .add_with::<SubscribersByStatus>(|widget| widget.on(WidgetPage::Index))
     }
 
     /// Readers' personal data stays out of AI clients, whoever connects them.

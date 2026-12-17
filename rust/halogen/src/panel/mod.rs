@@ -385,6 +385,14 @@ mod tests {
         fn has_table(&self) -> crate::resource::BoxFuture<'static, bool> {
             unreachable!()
         }
+
+        fn queue_run<'a>(
+            &self,
+            _user: &'a User,
+            _run: crate::action::QueuedRun,
+        ) -> crate::resource::BoxFuture<'a, laravel::queue::BatchId> {
+            unreachable!()
+        }
     }
 
     #[test]

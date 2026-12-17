@@ -50,7 +50,7 @@ func (*makeThemeCommand) Arguments() []laravel.Argument {
 // compiles, and --module with its --vendor and --repository.
 func (m *makeThemeCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The ID of the panel whose renderer's stylesheet the theme compiles")
-	flags.BoolVar(&m.module, "module", false, "Make the theme a repository under packages/, with its Go module in go/, its npm package in ui/ and its CI and release workflows, for other applications to install")
+	flags.BoolVar(&m.module, "module", false, "Make the theme a repository under packages/, with its Go module in go/, its npm package in ui/ and its CI, release and compatibility workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community theme, which names it <vendor>-halogen-<name>-theme rather than halogen-<name>-theme")
 	flags.StringVar(&m.repository, "repository", "", "With --module, the URL of the theme's repository, whose go/ directory the module path names")
 }
@@ -117,15 +117,16 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 	root := path.Join("packages", module)
 	at := func(file string) string { return path.Join(root, file) }
 	goFiles := [][2]string{{at("go/theme.go"), "theme.module.go.stub"}, {at("go/theme_test.go"), "theme.module_test.go.stub"}}
-	files := append(repositoryFiles(root),
+	files := append(append(repositoryFiles(root), uiFiles(root)...),
 		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
 		[2]string{at("go/README.md"), "theme.module.readme.md.stub"},
 		[2]string{at("go/dist/theme.css"), "plugin/theme.css.stub"},
 		[2]string{at("ui/package.json"), "plugin/theme.package.json.stub"},
 		[2]string{at("ui/README.md"), "plugin/theme.package.readme.md.stub"},
 		[2]string{at("ui/src/theme.css"), "plugin/theme.css.stub"},
-		[2]string{at(".github/workflows/go.yml"), "theme.module.ci.yml.stub"},
-		[2]string{at(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"})
+		[2]string{at(".github/workflows/go.yml"), "module.ci.yml.stub"},
+		[2]string{at(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"},
+		[2]string{at(".github/workflows/compatibility.yml"), "plugin/compatibility.yml.stub"})
 	var paths []string
 	for _, file := range append(goFiles, files...) {
 		paths = append(paths, file[0])
@@ -157,13 +158,17 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 		"title":           str.Headline(theme),
 		"repository_json": "\n    \"repository\": \"" + m.repository + "\",",
 		"stylesheet":      renderer.Bundle().Stylesheet,
+		"renderers":       "",
+		"mode":            "\n      mode: theme",
 	}
 	addRequirement(values)
 	if err := addParts(base, values, map[string][]string{
-		"frontend":       {"plugin/readme.theme.md.stub"},
-		"copies":         {"plugin/theme.package.copy.json.stub"},
-		"release_checks": {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
-		"release_jobs":   {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
+		"frontend":               {"plugin/readme.theme.md.stub"},
+		"copies":                 {"plugin/theme.package.copy.json.stub"},
+		"compatibility_editions": {"plugin.module.compatibility.yml.stub"},
+		"dependabot_editions":    uiDependabot,
+		"release_checks":         {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
+		"release_jobs":           {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
 	}); err != nil {
 		return err
 	}

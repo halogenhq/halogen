@@ -1,8 +1,10 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -71,11 +73,14 @@ type runPlace struct {
 	// Whether the panel's transaction holds its run.
 	transacts bool
 	ran       func(panel, action, actor string) writeEvent
+	// What a queued run of it runs on, with the path of the page whose header holds it, "" for the panel's own.
+	queued queuedKind
+	page   string
 }
 
 func onResource(slug, action string) runPlace {
 	return runPlace{
-		scope: slug + "|" + action, target: files.ResourceActionTarget(slug, action),
+		scope: slug + "|" + action, target: files.ResourceActionTarget(slug, action), queued: queuedRecordLess,
 		ran: func(panel, action, actor string) writeEvent {
 			return ResourceActionRan{Panel: panel, Resource: slug, Action: action, Actor: actor}
 		},
@@ -86,6 +91,7 @@ func onResource(slug, action string) runPlace {
 func onPage(path string, action *bind.Action, sent string) runPlace {
 	return runPlace{
 		scope: path + "|" + action.Schema.Name, target: files.PageActionTarget(path, sent), transacts: true,
+		queued: queuedPage, page: path,
 		ran: func(panel, action, actor string) writeEvent {
 			return PageActionRan{Panel: panel, Page: path, Action: action, Actor: actor}
 		},
@@ -142,12 +148,31 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if err != nil {
 		return web.Fail(err)
 	}
+	if isQueued(action) && place.queued != "" {
+		return pg.queueAlone(r, run, place)
+	}
 	result, err := pg.runAlone(r, run, place)
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
+	if page, ok := pg.ownPage(r, place); ok && (result == nil || result.Redirect == "") {
+		if result == nil {
+			result = &bind.Result{}
+		}
+		result.Redirect = page
+	}
 
 	return pg.panel.respond(r, result)
+}
+
+// ownPage is the page whose header holds the action, which a run goes back to when its request names none, as a
+// program's or a test's.
+func (pg *resourcePages) ownPage(r *web.Request, place runPlace) (string, bool) {
+	if place.queued != queuedPage || r.Header.Get("Referer") != "" {
+		return "", false
+	}
+
+	return cmp.Or(strings.TrimSuffix(pg.panel.base(r)+"/"+place.page, "/"), "/"), true
 }
 
 // answerOnRecord answers the request for a run on record, which the user may run action on.

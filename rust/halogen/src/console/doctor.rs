@@ -1,6 +1,6 @@
 //! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
 //! panel against the defaults that are unsafe outside local development, and lists each panel's
-//! plugins and themes, as a plugin's issue template asks for them.
+//! plugins, themes and icon sets, as a plugin's issue template asks for them.
 //!
 //! The inspection of a resource's table runs in the code that `#[halogen::resource]` generates into
 //! the host, through laravel-rust's
@@ -332,14 +332,23 @@ struct ThemeReport {
     contract: u32,
 }
 
-/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins
-/// and themes.
+/// One of the panel's icon sets.
+#[derive(Debug, Serialize)]
+struct IconSetReport {
+    /// The set's ID, such as `phosphor-icons`.
+    id: &'static str,
+}
+
+/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins,
+/// themes and icon sets.
 #[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Report {
     #[serde(rename = "findings")]
     panel: Vec<String>,
     plugins: Vec<PluginReport>,
     themes: Vec<ThemeReport>,
+    icon_sets: Vec<IconSetReport>,
     resources: Vec<ResourceReport>,
 }
 
@@ -381,6 +390,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
         panel: panel_findings(panel).await,
         plugins: plugins(panel),
         themes: themes(panel),
+        icon_sets: icon_sets(panel),
         resources: Vec::new(),
     };
     for resource in &panel.resources {
@@ -453,6 +463,16 @@ fn themes<U>(panel: &AnyPanel<U>) -> Vec<ThemeReport> {
             id: preset.id,
             contract: preset.contract,
         })
+        .collect()
+}
+
+/// The panel's icon sets, in the order that it layers them.
+fn icon_sets<U>(panel: &AnyPanel<U>) -> Vec<IconSetReport> {
+    panel
+        .branding
+        .icon_sets
+        .iter()
+        .map(|set| IconSetReport { id: set.id })
         .collect()
 }
 
@@ -758,8 +778,8 @@ pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     })
 }
 
-/// Prints each panel's report for a person: its problems, its plugins and themes, and each
-/// resource's abilities and problems.
+/// Prints each panel's report for a person: its problems, its plugins, themes and icon sets, and
+/// each resource's abilities and problems.
 fn print(console: &mut Console, reports: &[PanelReport]) {
     for PanelReport { id, report } in reports {
         match reports.len() {
@@ -797,6 +817,11 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
                     .iter()
                     .map(|theme| [theme.id.to_owned(), theme.contract.to_string()]),
             );
+        }
+        if !report.icon_sets.is_empty() {
+            console.new_line();
+            console.info("Icon sets");
+            console.table(["Icon set"], report.icon_sets.iter().map(|set| [set.id]));
         }
         for resource in &report.resources {
             console.new_line();
@@ -1200,6 +1225,25 @@ mod tests {
         assert_eq!(
             serde_json::to_value(themes(&panel)).expect("the report is JSON"),
             serde_json::json!([{ "id": "soft-theme", "contract": 1 }])
+        );
+    }
+
+    struct Marks;
+
+    impl crate::IconSet for Marks {
+        const ID: &'static str = "doctor-marks";
+        const DRAWINGS: &'static str = r#"{"doctor-marks-anvil": [["path", {"d": "M4 9h16l-4 6H8z"}]]}"#;
+        const ICONS: &'static [(crate::schema::IconAlias, crate::schema::Icon)] = &[];
+    }
+
+    #[test]
+    fn the_report_lists_each_icon_set() {
+        let panel = Panel::new(crate::any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .icon_set::<Marks>();
+        assert_eq!(
+            serde_json::to_value(icon_sets(&panel)).expect("the report is JSON"),
+            serde_json::json!([{ "id": "doctor-marks" }])
         );
     }
 }

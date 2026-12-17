@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,21 @@ func (m *memoryLog) Actors(context.Context, string) ([]staffer, error) {
 func (m *memoryLog) Prune(context.Context, string, time.Time) (int64, error) { return 0, nil }
 
 func (m *memoryLog) HasTable(context.Context) (bool, error) { return true, nil }
+
+func TestTheActivityPageTakesItsSlugOnceThePanelShowsIt(t *testing.T) {
+	panel := func() *halogen.Panel[staffer] {
+		return halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).
+			Pages(halogen.NewPage[clippingNote]("Activity", staffersOnly).
+				Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }))
+	}
+
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel().ActivityLog(&memoryLog{}).ActivityLogPage(staffersOnly)}})
+	if err == nil || !strings.Contains(err.Error(), "the activity page's slug is taken") {
+		t.Errorf("the boot doesn't refuse the activity page beside the Activity page: %v", err)
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel()}})
+	client.ActingAs(&staffer{ID: 1}).Get("/admin/activity").AssertOK()
+}
 
 func TestAPanelShowsTheHistoryThatTheHostsOwnLogKeepsToWhomItsRecordsShow(t *testing.T) {
 	log := &memoryLog{}
