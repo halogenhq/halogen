@@ -14,7 +14,7 @@ const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch
 
 /** The number of posts that the list's pagination counts. */
 async function total(page: Page) {
-    const summary = await page.getByText(/^Showing 1 to 10 of \d+ results/).innerText();
+    const summary = await page.getByText(/^1 to 10 of \d+$/).innerText();
     return Number(summary.match(/of (\d+)/)![1]);
 }
 
@@ -94,7 +94,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
     await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/posts?search=rust');
-    await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
+    await page.getByText(/^1 to \d+ of \d+$/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');
     const asked = new Set<string>();
