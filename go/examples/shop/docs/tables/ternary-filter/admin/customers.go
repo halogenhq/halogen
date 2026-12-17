@@ -2,6 +2,8 @@ package admin
 
 //#region tables/ternary-filter/4
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -38,7 +40,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 // hasOrders keeps the customers with an order, or for no, those without any.
-func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
+func hasOrders(_ context.Context, query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
 	if value {
 		return query.Has("orders")
 	}

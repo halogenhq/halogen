@@ -2,6 +2,8 @@ package admin
 
 //#region infolists/entry-basics/18
 import (
+	"context"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 
@@ -18,7 +20,7 @@ func PurchasingInfolist(p *models.Product) *entries.Infolist {
 			VisibleFunc(func(p *models.Product) bool { return p.Cost != nil }).
 			Schema(
 				entries.NewTextEntry(&p.Cost).Money("USD"),
-				entries.NewComputedTextEntry("margin", func(p *models.Product) any {
+				entries.NewComputedTextEntry("margin", func(_ context.Context, p *models.Product) any {
 					if p.Cost == nil {
 						return nil
 					}
