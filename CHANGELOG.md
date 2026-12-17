@@ -72,6 +72,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
+- Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
 
 ### Fixed
 
