@@ -97,7 +97,7 @@ struct ResourceArgs {
 impl Args {
     #[cfg(test)]
     pub(crate) fn parse(tokens: proc_macro2::TokenStream) -> syn::Result<Self> {
-        Self::from_items(&NestedMeta::parse_meta_list(tokens)?)
+        Self::from_items(&super::meta_list(tokens)?)
     }
 
     pub(crate) fn from_items(items: &[NestedMeta]) -> syn::Result<Self> {

@@ -73,6 +73,8 @@ A store's writes share no database transaction of the panel's. The list's toolba
 
 Remove the page or the control the store can't serve, or implement its method and declare the capability.
 
+A resource whose store only lists and finds its records, `WithoutCreatePage` and `WithoutEditPage`, sets no `Form`. The boot refuses a Create or an Edit page whose form has no field.
+
 ## Check the store contract
 
 In a test beside the store, fake the public disk with `laraveltest.FakeDisk`, and put three photos in the folder and a logo outside it.

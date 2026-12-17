@@ -96,6 +96,10 @@ pub struct CustomColumn {
     pub custom: Custom,
     /// The host's own props, as the column's `Props` serializes them.
     pub props: Value,
+    /// Whether the value is one that the server loads apart from the record, which the cell shows a
+    /// placeholder for until the page's `lazyStates` holds it, and then hands the component.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lazy: bool,
 }
 
 /// A table filter whose control a component of the host's asset module renders, as [`CustomField`]
@@ -238,6 +242,7 @@ mod tests {
             description: None,
             custom: Custom::Column,
             props: json!({ "points": 7 }),
+            lazy: false,
         });
         assert_eq!(
             (column.component.as_str(), column.name.as_str()),
@@ -247,6 +252,20 @@ mod tests {
         assert_eq!(column.props["props"], json!({ "points": 7 }));
         assert_eq!(column.props["tooltip"], json!("Views this week"));
         assert!(!column.props.contains_key("description"));
+        assert!(!column.props.contains_key("lazy"));
+    }
+
+    #[test]
+    fn a_lazy_custom_column_says_so() {
+        let json = round_trip(CustomColumn {
+            component: "MediaThumbnails".into(),
+            column: column("photos"),
+            custom: Custom::Column,
+            props: json!(null),
+            lazy: true,
+            ..CustomColumn::default()
+        });
+        assert_eq!(json["lazy"], json!(true));
     }
 
     #[test]

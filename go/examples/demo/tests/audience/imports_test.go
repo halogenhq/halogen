@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
@@ -501,6 +502,10 @@ func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
 	runs, err := workflow.Runs(ctx, workflow.Filter{Limit: 1})
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("the import started %v: %v", runs, err)
+	}
+	// A plugin that lists the application's runs tells an import's from the others.
+	if !imports.IsRun(runs[0].Attributes) {
+		t.Errorf("the import's run has the labels %v", runs[0].Attributes)
 	}
 	if err := workflow.From(ctx).Advance(ctx, runs[0].ID, nil); err != nil {
 		t.Fatal(err)

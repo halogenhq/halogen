@@ -208,6 +208,24 @@ pub async fn panel<U: PanelUser>() -> laravel::Result<Arc<AnyPanel<U>>> {
     current().await
 }
 
+/// The name that the panel of the request, or of the request that dispatched the job, shows for
+/// `user`, as its user menu does: what [`user_name_with`](crate::Panel::user_name_with) gives, or
+/// else the user's `name` attribute, their login or their key. A plugin names the user who did
+/// something with it, such as who started a backup.
+///
+/// ```ignore
+/// let by = halogen::user_name(&user).await?;
+/// ```
+///
+/// # Errors
+///
+/// Fails when no panel of the users `U` is registered, or the user doesn't serialize.
+pub async fn user_name<U: PanelUser>(user: &U) -> laravel::Result<String> {
+    let panel = current::<U>().await?;
+    let attributes = serde_json::to_value(user)?;
+    Ok(crate::http::middleware::panel_user(&panel, user, &attributes)?.name)
+}
+
 pub(crate) async fn current<U: Send + Sync + 'static>() -> laravel::Result<Arc<AnyPanel<U>>> {
     let name = current_id();
     let panels = laravel::resolve::<Panels>().await?;

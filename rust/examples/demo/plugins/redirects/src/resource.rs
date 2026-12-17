@@ -1,30 +1,10 @@
-use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, Select, TextInput};
-use halogen::i18n::Label;
 use halogen::table::{Collation, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon, ResourceConfiguration};
+use halogen::{Color, HasOptions, Icon, Placement};
 use serde_json::Value;
 
 use crate::page::path_of;
 use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
-
-/// Where the application files the redirects in its panel: the cluster, or else the sidebar group,
-/// that it gives the plugin, which the resource's own declaration can't name.
-#[derive(Default)]
-pub struct Placement {
-    pub(crate) cluster: Option<ClusterInfo>,
-    pub(crate) group: Option<Label>,
-}
-
-impl ResourceConfiguration for Placement {
-    fn cluster(&self) -> Option<ClusterInfo> {
-        self.cluster
-    }
-
-    fn navigation_group(&self) -> Option<Label> {
-        self.group.clone()
-    }
-}
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
 /// and those that the editors add, such as the old feed's.

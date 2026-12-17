@@ -110,11 +110,10 @@ type Config struct {
 // Console, where editors find the links that readers fail to reach. Its
 // setters hold what the application decides in code for one panel.
 type Plugin[U User] struct {
-	posts   halogen.PanelResource[U]
-	links   PostLinks
-	cluster *halogen.Cluster
-	group   i18n.Label
-	panel   string
+	posts     halogen.PanelResource[U]
+	links     PostLinks
+	placement halogen.Placement
+	panel     string
 }
 
 // New returns the plugin over posts, the application's resource of the
@@ -127,7 +126,7 @@ func New[U User](posts halogen.PanelResource[U], links PostLinks) *Plugin[U] {
 // cluster, under its path and in its sub-navigation, and the link to Search
 // Console under the cluster's sidebar group.
 func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
-	p.cluster, p.group = cluster, cluster.GroupLabel()
+	p.placement.Cluster(cluster)
 
 	return p
 }
@@ -136,7 +135,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // Console under the application's sidebar group labeled label, words or a
 // catalog's label. Without it or Cluster, they lead the sidebar.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
-	p.cluster, p.group = nil, i18n.LabelOf(label)
+	p.placement.NavigationGroup(label)
 
 	return p
 }
@@ -186,17 +185,11 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		OpenURLInNewTab().
 		Icon(schema.IconSearchCheck).
 		VisibleFor(Create[U])
-	if p.group.Key() != "" {
-		searchConsole.Group(p.group)
+	if group := p.placement.SidebarGroup(); group.Key() != "" {
+		searchConsole.Group(group)
 	}
-	switch {
-	case p.cluster != nil:
-		resource.Cluster(p.cluster)
-		page.Cluster(p.cluster)
-	case p.group.Key() != "":
-		resource.NavigationGroup(p.group)
-		page.NavigationGroup(p.group)
-	}
+	resource.Placement(&p.placement)
+	page.Placement(&p.placement)
 	panel.
 		Resources(resource).
 		// Only the application reads its posts' titles, so the list gets
