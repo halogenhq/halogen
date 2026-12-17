@@ -67,7 +67,7 @@ describe('leaveField', () => {
 
 describe('fieldReader', () => {
     it("answers the same object until the field's value, state, error or patch changes", () => {
-        const shown = { values: { title: 'a' }, states: new Map(), errors: {}, patches: {} };
+        const shown = { fields: [], values: { title: 'a' }, states: new Map(), errors: {}, patches: {}, locale: null };
         let form = shown as unknown as FormSnapshot;
         const getField = fieldReader(() => form);
         const first = getField('title');
