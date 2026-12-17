@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use super::{AnyPanel, LOGIN_PAGE, Panel, root};
+use super::{AnyPanel, LOGIN_PAGE, Panel, any_panel, root};
 use crate::PanelUser;
 use crate::auth::PanelLogin;
 use crate::boot::short_name;
@@ -33,7 +33,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             on_boot,
             ..
         } = self;
-        let panel = Arc::make_mut(&mut any);
+        let panel = any_panel::changed(&mut any);
         let mut bound = std::mem::take(&mut panel.bound);
         if !plugins.is_empty() {
             bound.push("its plugins".to_owned());
@@ -61,6 +61,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             registered_plugins: Vec::new(),
             on_boot: Vec::new(),
         }
+    }
+
+    pub(crate) fn shared(&self) -> &Arc<AnyPanel<U>> {
+        &self.any
     }
 
     pub(crate) fn erased(&self) -> Arc<AnyPanel<U>> {

@@ -202,37 +202,22 @@ type childList struct {
 }
 
 // writeChildren writes the items of the has-many repeaters, and the record of each has-one's layout, as the related
-// records of record, once it is written itself, and returns a change for each field whose records changed, those of
-// writePreceding among them.
+// records of record, once it is written itself, and returns a change for each field whose records changed, those that
+// writePreceding wrote among them.
 func (r *resource) writeChildren(ctx context.Context, record any, written written, created bool) ([]FieldChange, error) {
 	var changes []FieldChange
 	for _, list := range written.children {
-		children := list.input.Children
-		if !children.Precedes() {
-			var before any
-			if !created {
-				before = record
-			}
-			change, err := itemsValue{list.input}.write(ctx, r, relatedWrite{record: record, before: before, sent: list.items, written: written})
-			if err != nil {
-				return nil, err
-			}
-			if change != nil {
-				changes = append(changes, *change)
-			}
-			continue
+		var before any
+		if !created {
+			before = record
 		}
-		if !list.wrote {
-			continue
-		}
-		if err := loadChildren(ctx, []bind.Input{list.input}, record, false); err != nil {
-			return nil, err
-		}
-		current, err := storedItems(children, record)
+		change, err := relatedValueOf(list.input).write(ctx, r, relatedWrite{record: record, before: before, sent: list, written: written})
 		if err != nil {
 			return nil, err
 		}
-		changes = append(changes, FieldChange{Field: list.input.Field.Column, Old: list.old, New: current})
+		if change != nil {
+			changes = append(changes, *change)
+		}
 	}
 
 	return changes, nil

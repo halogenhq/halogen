@@ -17,7 +17,7 @@ use super::{
 use crate::form::{FormSpec, UploadTarget};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
-use crate::resource::exposed::{ActionTarget, ExposedAction};
+use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
 use crate::{PanelId, Width};

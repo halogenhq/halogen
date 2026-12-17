@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::finders::key_value;
 use super::model::ModelFacts;
 use super::related::missing_rule;
-use super::related_values::{RelatedValue, RelatedWrite, Taken};
+use super::related_values::{PrecedingWrite, RelatedValue, RelatedWrite, Taken};
 use super::writer::{ChildAccess, Writer};
 use super::writes::EditForm;
 use crate::RecordAbility;
@@ -365,22 +365,9 @@ pub(crate) fn item_keys(edit: &EditForm<'_>, input: &Map<String, Value>) -> Item
     }
 }
 
-// The items that the input writes through each layout over a `#[belongs_to]` relation, in the form's order, whose
-// records the save writes before its own: `None` for any other, and for a layout that it doesn't write.
-pub(crate) fn take_preceding(edit: &EditForm<'_>, form: &mut FormInput, keys: &ItemKeys) -> Vec<Option<Children>> {
-    edit.writes
-        .children
-        .iter()
-        .map(|fact| {
-            let field = edit.form.has_many(fact.name).filter(|_| fact.precedes())?;
-            Children::take(form, fact.name, field, keys)
-        })
-        .collect()
-}
-
 // The items of a has-many repeater, or the record of a layout over a `#[has_one]` relation, which the save writes once
-// the record is written. A version check locks them until the save's transaction ends, so that no other save changes
-// or deletes them before it writes its items.
+// the record is written, or over a `#[belongs_to]` relation, which it writes before. A version check locks them until
+// the save's transaction ends, so that no other save changes or deletes them before it writes its items.
 impl RelatedValue for ChildFact {
     fn name(&self) -> &'static str {
         self.name
@@ -429,32 +416,55 @@ impl RelatedValue for ChildFact {
             }))
         })
     }
-}
 
-// Adds the record of each of the form's layouts over a `#[belongs_to]` relation to `json`, the JSON of `record`, as the
-// edit page shows it when `format`, else as it is stored, locked until the save's transaction ends when `lock`.
-pub(crate) async fn add_preceding(
-    edit: &EditForm<'_>,
-    record: &ErasedRecord<'_>,
-    json: &mut Value,
-    lock: bool,
-    format: bool,
-) -> laravel::Result<()> {
-    let mut children = Map::new();
-    for fact in edit.writes.children.iter().filter(|fact| fact.precedes()) {
-        if let Some(field) = edit.form.has_many(fact.name) {
-            children.insert(fact.name.to_owned(), load_children(fact, record, field, lock).await?);
-        }
+    fn precedes(&self) -> bool {
+        ChildFact::precedes(self)
     }
-    let children = if format {
-        edit.form.format_states(Value::Object(children))?
-    } else {
-        Value::Object(children)
-    };
-    if let (Value::Object(json), Value::Object(children)) = (json, children) {
-        json.extend(children);
+
+    // A record that the layout creates gives the record its foreign key.
+    fn write_before<'a>(
+        &'a self,
+        write: PrecedingWrite<'a>,
+        form: &'a mut FormInput,
+        taken: Taken,
+    ) -> BoxFuture<'a, Option<FieldChange>> {
+        Box::pin(async move {
+            let items = *taken
+                .downcast::<Children>()
+                .map_err(|_| laravel::Error::msg("a layout takes its record's values"))?;
+            let Some(field) = write.edit.form.has_many(self.name) else {
+                return Ok(None);
+            };
+            let (stored, old) = match write.record {
+                Some(record) => (
+                    self.load_one(record, field, false).await?,
+                    load_children(self, record, field, false).await?,
+                ),
+                None => (None, Value::Null),
+            };
+            let creates = stored.is_none();
+            let Some(item) = items.pair_one(stored, field.key()) else {
+                return Ok(None);
+            };
+            let checked = write.checked.map(|checked| checked.list(self.name));
+            let mut policy = write.writer.child_policy(self.path)?;
+            let (related, wrote) = write_item(write.writer, self, None, item, field, &mut *policy, checked).await?;
+            let change = if wrote {
+                Some(FieldChange {
+                    field: self.name.to_owned(),
+                    old,
+                    new: self.item(&related, field).await?,
+                })
+            } else {
+                None
+            };
+            if creates {
+                let foreign = write.edit.model.foreign_key(self.name).map(|foreign| foreign.name);
+                form.relate(self.name, foreign.zip(Some(self.key_of(&related, field)?)), related);
+            }
+            Ok(change)
+        })
     }
-    Ok(())
 }
 
 // The related records of the repeater that `field` describes, which `parent` has, as its items, each with those of the

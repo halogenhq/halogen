@@ -345,13 +345,13 @@ fn tenant_names<'a>(tenants: &[Membership], ids: impl Iterator<Item = &'a str>) 
     names
 }
 
-pub(crate) fn own_prop<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> inertia::Prop {
-    let (panel, user) = (Arc::new(panel.clone()), user.clone());
+pub(crate) fn own_prop<U: PanelUser>(panel: &Arc<AnyPanel<U>>, user: &U) -> inertia::Prop {
+    let (panel, user) = (Arc::clone(panel), user.clone());
     inertia::lazy(async move || state(&panel, &user, Place::Own).await)
 }
 
 pub(crate) fn record_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &ReadRecord,
@@ -362,7 +362,7 @@ pub(crate) fn record_props<U: PanelUser>(
     {
         return props;
     }
-    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
     let (owner, key) = (owner.clone(), key.to_owned());
     props.with(
         "aiAccess",

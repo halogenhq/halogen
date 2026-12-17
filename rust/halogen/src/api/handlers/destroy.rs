@@ -1,12 +1,12 @@
-use laravel::http::{NoContent, StatusCode};
+use laravel::http::NoContent;
 use laravel::prelude::*;
 
 use super::{Call, Place, RouteParams};
 use crate::PanelUser;
-use crate::action::version_text;
 use crate::ai::Operation;
 use crate::api::etag::IfMatch;
 use crate::panel::AnyPanel;
+use crate::records::ResourceError;
 
 // The delete checks `If-Match`'s version again on the record it locks, unless it is `*`.
 pub(crate) async fn destroy<U: PanelUser>(
@@ -22,13 +22,13 @@ pub(crate) async fn destroy<U: PanelUser>(
         .is_some_and(|header| IfMatch::parse(header) == IfMatch::Any);
     let version = match call.precondition(&request, key).await? {
         Some(precondition) if !precondition.holds() => return call.stale(key).await,
-        Some(precondition) if !is_any => Some(version_text(&precondition.current)),
+        Some(precondition) if !is_any => Some(precondition.current),
         _ => None,
     };
-    match call.exposed().delete(key, version.as_deref()).await {
+    match call.records().delete(key, version.as_ref()).await {
         Ok(()) => Ok(NoContent.into_response()),
         // A save changed the record between the precondition's read and the delete's lock.
-        Err(error) if error.status() == StatusCode::CONFLICT => call.stale(key).await,
-        Err(error) => Err(error),
+        Err(ResourceError::Stale(_) | ResourceError::Refused(_)) => call.stale(key).await,
+        Err(error) => Err(error.into()),
     }
 }

@@ -355,7 +355,8 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 // Beats is a staff member's beats: the sections they cover, each with
 // whether they lead its editors and since when they cover it, which the
 // beat's join row holds. An editor attaches a section from the title's
-// sections, saying both as it does, and detaches one, keeping the section
+// sections, saying both as it does, changes both in a beat's edit modal
+// beside the section's own fields, and detaches one, keeping the section
 // itself.
 func Beats() *halogen.RelationManager[models.User, models.Category, models.User] {
 	return panels.NewRelationManager(func(u *models.User) *[]models.Category { return &u.Categories }).
@@ -385,7 +386,7 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 		// opens. Two under different parents may share a name, so the
 		// sections' own table tells them apart by their slug.
 		HeaderActions(action.NewAttachAction().Preload().PickFromTable()).
-		RecordActions(action.NewDetachAction()).
+		RecordActions(action.NewEditAction(), action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())
 }
 
