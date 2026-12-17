@@ -1019,6 +1019,22 @@ describe('the toolbar', () => {
     ];
 
     // U1: the search and the toolbar's buttons share one row, and the View button holds the rest.
+    it('takes no room when it has nothing to show, as a list with no search, filters or sort', async () => {
+        const row = () => document.querySelector<HTMLElement>('div.min-h-control.items-center.gap-2')!;
+        await act(async () => {
+            renderTable();
+            await vi.dynamicImportSettled();
+        });
+        expect(row().classList).toContain('hidden');
+        cleanup();
+        await act(async () => {
+            renderTable(undefined, { searchable: true } as Partial<Resource['table']>);
+            await vi.dynamicImportSettled();
+        });
+        expect(row().classList).not.toContain('hidden');
+        expect(screen.getByRole('textbox', { name: t('table.search') })).toBeTruthy();
+    });
+
     it('keeps the search and a View button on one row, the View holding the sort, the group and the columns', async () => {
         renderTable(undefined, {
             searchable: true,

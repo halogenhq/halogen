@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A list's toolbar with nothing to show, no search, filters, sort or actions, takes no room above the table, where it left a gap of its height.
 - A compared stat's sparkline takes its comparison's color, as the comparison does, unless the stat sets `chart_color` in Rust or `ChartColor` in Go. It took the stat's color, which could draw a rise in green over a fall.
 - On a phone, a list's header widgets wait behind a button named by their headings, and a dashboard's filters behind its Filters button, so that the records and the widgets start on the first screen.
 - A date filter labels its From and Until above their inputs, as a form filter's ends are, and keeps them on one row down to 16rem. Their placeholders named them, which typing hid.
