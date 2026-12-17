@@ -37,8 +37,24 @@ type Importer struct {
 	Disk    string
 	// Read reads a file into its rows, the header's first, past the
 	// import's header offset and without its blank rows, or refuses it
-	// with an *ImportRefusal.
-	Read func(data []byte) ([][]string, error)
+	// with an *ImportRefusal. A workbook takes the panel's reader, and is
+	// unreadable without one.
+	Read func(data []byte, workbooks WorkbookReader) ([][]string, error)
+}
+
+// ImportLimits are what a file that an import reads holds at most: its
+// rows, a row's cells and a cell's bytes, and the bytes that a workbook's
+// files unpack to.
+type ImportLimits struct {
+	Rows, Columns, CellBytes int
+	Unpacked                 int64
+}
+
+// WorkbookReader reads the first sheet of an Excel workbook into its rows of
+// text, without its blank rows, or refuses it with an *ImportRefusal at the
+// first of limits that it breaks. Package imports/xlsx supplies one.
+type WorkbookReader interface {
+	ReadWorkbook(data []byte, limits ImportLimits) ([][]string, error)
 }
 
 // With returns the import that reads options, the input that its dialog

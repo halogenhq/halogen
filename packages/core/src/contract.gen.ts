@@ -8667,7 +8667,8 @@ export type TernaryFilter = FilterBase & {
 export type TrashedFilter = FilterBase & {};
 /**
  * A filter of the records whose column holds the chosen option, or one of the chosen options, or
- * that relate the chosen record, `filter[name]=value` or `filter[name][]=value`.
+ * that relate the chosen record, or that the server's query keeps for them, `filter[name]=value` or
+ * `filter[name][]=value`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectFilter".
@@ -8710,6 +8711,12 @@ export type SelectFilter = FilterBase & {
      * The belongs-to relationship whose related record the filter chooses.
      */
     relationship?: FilterRelationship;
+    /**
+     * Whether the server finds the options as the user types, from the filter-options endpoint's
+     * `?search=`, and labels the chosen ones from its `?values[]=`, rather than the filter holding
+     * them.
+     */
+    searchResults?: boolean;
     /**
      * Whether the user types to narrow the options.
      */
@@ -8815,6 +8822,11 @@ export type CustomColumn = ColumnBase & {
      * The record's attribute whose value shows below each cell's, smaller and muted.
      */
     description?: string;
+    /**
+     * Whether the value is one that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds it, and then hands the component.
+     */
+    lazy?: boolean;
     /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
@@ -9712,6 +9724,27 @@ export type TextInputType = 'email' | 'number' | 'password';
  * via the `definition` "TextSize".
  */
 export type TextSize = 'xs' | 'sm' | 'md' | 'lg';
+/**
+ * How the renderer writes a value that a number or a timestamp gives, in the reader's locale and a
+ * moment in their time zone, so that no server words it.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "ValueFormat".
+ */
+export type ValueFormat =
+    | {
+          /**
+           * How the moment shows.
+           */
+          format: DateFormat;
+          type: 'moment';
+      }
+    | {
+          type: 'bytes';
+      }
+    | {
+          type: 'duration';
+      };
 /**
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Version".
@@ -12255,6 +12288,22 @@ export interface Notification {
     title: string;
 }
 /**
+ * A value with how the renderer writes it, in the reader's locale and a moment in their time zone.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FormattedValue".
+ */
+export interface FormattedValue {
+    /**
+     * How the renderer writes the value.
+     */
+    format: ValueFormat;
+    /**
+     * A timestamp under `moment`, a count of bytes under `bytes` and of seconds under `duration`.
+     */
+    value: number | string;
+}
+/**
  * A column that an import writes, which the dialog maps to a column of the file.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13047,6 +13096,13 @@ export interface Stat {
      */
     descriptionIcon?: Icon;
     /**
+     * The values that the renderer writes in place of `:name` in the description, by name, as `:newest`
+     * in "Newest :newest". A `:name` that no value has stays as it is.
+     */
+    descriptionValues?: {
+        [k: string]: FormattedValue;
+    };
+    /**
      * The icon beside the label.
      */
     icon?: Icon;
@@ -13064,9 +13120,15 @@ export interface Stat {
     url?: string;
     /**
      * A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
-     * which the renderer formats in the page's locale; any other text shows as it is.
+     * which the renderer formats in the page's locale; under `valueFormat` the timestamp or the count
+     * that it writes; any other text shows as it is.
      */
     value: number | string | null;
+    /**
+     * How the renderer writes `value`, a moment, a size or a length of time. A stat has it or
+     * `numeric`, never both.
+     */
+    valueFormat?: ValueFormat;
 }
 /**
  * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the

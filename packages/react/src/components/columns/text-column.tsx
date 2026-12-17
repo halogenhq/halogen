@@ -19,13 +19,12 @@ import { CopyIcon } from 'lucide-react';
 import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
 import { forValue } from '@/components/columns/color';
-import { isBlank, Placeholder } from '@/components/columns/placeholder';
+import { isBlank, LazyPlaceholder, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -78,15 +77,7 @@ export function TextColumnCell({
     const [expanded, setExpanded] = useState(false);
     const wrap = link ?? ((content: ReactNode) => content);
     if (column.dateTooltip === 'since') use(RecordsContext);
-    // A lazy column's value arrives after the row, once the table shows.
-    if (awaitsLazyState(column, record)) {
-        return (
-            <span className="inline-flex">
-                <Skeleton aria-hidden className="h-4 w-16" />
-                <span className="sr-only">{t('table.lazy_value', { label: column.label })}</span>
-            </span>
-        );
-    }
+    if (awaitsLazyState(column, record)) return <LazyPlaceholder label={column.label} />;
     const state = isBlank(value) ? column.default : value;
     if (isBlank(state)) return wrap(<Placeholder text={column.placeholder} />);
     const own = cellState(record, column.name);

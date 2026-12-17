@@ -11,32 +11,35 @@ prerequisites:
   - resources
 ---
 
-Give the staff who restock the shop a list of the products that are running out, the lowest stock first. A lens is another list of a [resource](index.md), with its own table, query and URL. The rest is the resource's: its records, their pages and actions, and the policy.
+Give the staff who restock the shop a list of the products that are running out, the lowest stock first. A lens is another list of a [resource](index.md)'s records at `{resource}/lenses/{name}`, with its own table, query and URL. Everything else stays the resource's: its records' pages and actions, its policy and its scope.
 
 ## Declare a lens
 
-Return the resource's lenses from `lenses`. Each has a name in kebab case, a table and, when it lists only some of the records, a query:
+`ResourceHooks::lenses` returns the resource's lenses, each built with `Lens::new` from a name in kebab case. A lens needs a table, and a query when it lists only some of the records:
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lenses.rs#resources/lenses/1]{meta='title="src/admin/resources/products.rs"'}
 
-The **Low stock** lens lists the active products below 10 units, with their SKU, category and stock.
+The **Low stock** lens lists the active products below 10 units, with their SKU, category and stock, the lowest stock first.
 
 | Method | Takes | Does |
 |---|---|---|
-| `table` | `Table<M> -> Table<M>` | Builds the columns, filters, [tabs](../tables/tabs.md), groups, default sort and everything else that the resource's `table` may have, except `reorderable` |
-| `query_with` | `Builder<M>` and `&U`, the panel's user | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from this query |
-| `label` | Words, or a key of a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) | Replaces the label that the name gives, such as **Low stock** |
+| `Lens::new` | `&'static str` | Names the lens, which gives its path segment and its label, **Low stock** for `low-stock` |
+| `table` | `FnOnce(Table<M>) -> Table<M>` | Builds the columns, filters, [tabs](../tables/tabs.md), groups, default sort and everything else that the resource's `table` takes but `reorderable` |
+| `query_with` | `Fn(Builder<M>, &U) -> Builder<M>`, with the panel's user | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from it |
+| `label` | Words, or a key of a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) | Replaces the label that the name gives |
 | `icon` | `Icon` | Puts an icon before the label in the sub-navigation |
 
 Give the order to the table's `default_sort`, which a user can change, rather than to the query. An editable column saves through the resource's form, so the form needs that field.
 
-The boot refuses a lens without a column, and one whose name isn't in kebab case, repeats another lens or a tab of the list, or takes one of a record's own routes, such as `edit`. A [nested resource](nested-resources.md) has no lenses, since its list is a page of its parent record: give its table a tab. A resource over a [record store](record-stores.md) has none either.
+The panel refuses to boot a lens without a column, with an empty label, or with `reorderable`, since its records are only some of those that the order holds. It refuses a name that isn't in kebab case, repeats another lens's, takes one of a record's own routes, such as `edit`, or is a tab's of the list: a client reads a tab and a lens by name.
+
+A [nested resource](nested-resources.md) has no lenses, since its list is a page of its parent record. `lenses` on one doesn't compile, so give its table a tab. A resource over a [record store](record-stores.md) has none either, as `StoreHooks` has no `lenses`.
 
 ## Open a lens
 
-`/admin/products/lenses/low-stock` is the lens's address. The products list links to it: a resource with lenses shows a sub-navigation with the list first, then each lens in the order of `lenses`. In a [cluster](../panels/clusters.md), the lenses follow the resource in the cluster's sub-navigation.
+`/admin/products/lenses/low-stock` is the lens's address. A resource with lenses shows a sub-navigation on its list: the list first, then each lens in the order that `lenses` returns them. In a [cluster](../panels/clusters.md), the lenses follow the resource in the cluster's sub-navigation.
 
-The lens's label is the page's heading, under a breadcrumb back to the list. A lens has the list's header actions and none of its [widgets](widgets.md). The URL keeps the search, sort, filters and page, as the list's does, and each lens keeps its own [saved views](../tables/saved-views.md), column layout and remembered query.
+The lens's label is the page's heading, under a breadcrumb back to the list. A lens has the list's header actions and none of its [widgets](widgets.md). Its URL keeps the search, sort, filters and page, as the list's does, and each lens keeps its own [saved views](../tables/saved-views.md), column layout and remembered query.
 
 ## Choose between a lens, a tab and a saved view
 
@@ -49,7 +52,7 @@ The lens's label is the page's heading, under a breadcrumb back to the list. A l
 
 ## Keep the resource's access
 
-Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](scoping.md) and the tenant let the user reach, so it never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../users-and-access/guest-access.md) who may read the list don't reach its lenses.
+Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](scoping.md) and the tenant let the user reach, so a lens never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../users-and-access/guest-access.md) who may read the list don't reach its lenses.
 
 A column that `visible_for` hides in the resource's `table` stays out of its lenses too, with the filters, the groups and the `export` columns over it. A lens that declares the column itself decides for itself, so give it the same `visible_for`.
 
@@ -66,11 +69,11 @@ curl 'https://shop.example.com/admin/api/products?read=low-stock' \
   --header "Authorization: Bearer $SHOP_API_TOKEN"
 ```
 
-The lens's own filters, sorts and groups apply to the request. An MCP client finds them in the `reads` of `describe-resources`. A field that the resource keeps out of a client stays out of its lenses too.
+The lens's own filters, sorts and groups apply to the request, and a name that is neither a tab nor a lens answers `422`. An MCP client finds each lens among the `reads` of `describe-resources`, beside the tabs. A field that the resource keeps out of a client stays out of its lenses too.
 
 ## Test a lens
 
-`lens` sends a test's list requests to the lens. Check a record on each side of the query's limit:
+`lens` sends a test's list requests to the lens: the list, its cells, filters, bulk actions, exports and views. Check a record on each side of the query's limit:
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/lenses.rs#resources/lenses/2]{meta='title="tests/products.rs"'}
 

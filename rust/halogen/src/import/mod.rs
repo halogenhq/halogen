@@ -44,7 +44,9 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, RECORD_LOCK_SECONDS};
+pub use workflow::{
+    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, RECORD_LOCK_SECONDS, is_run,
+};
 pub(crate) use workflow::{ImportedRow, cancel, import_run, in_turn, list_key, record_lock};
 
 use crate::action::Input;

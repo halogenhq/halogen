@@ -8,8 +8,12 @@ import (
 	"sync"
 	"time"
 
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
+
+	"demo/models"
 )
 
 // The zones that a user picks from, sorted: those of the zone.tab table that
@@ -81,4 +85,21 @@ func timeZoneLabels(_ context.Context, zones []string) ([]schema.SelectOption, e
 
 func timeZoneOption(zone string) schema.SelectOption {
 	return schema.SelectOption{Value: zone, Label: strings.ReplaceAll(zone, "_", " ")}
+}
+
+// The zone of a colleague who sets none, the panel's.
+const newsroomZone = "Asia/Ho_Chi_Minh"
+
+// inTimeZones keeps the staff who read the panel in one of zones: those who
+// set it, and for the newsroom's own, those who set none.
+func inTimeZones(query *model.Builder[models.User], _ *models.User, zones []string) *model.Builder[models.User] {
+	if !slices.Contains(zones, newsroomZone) {
+		return query.WhereIn("timezone", zones)
+	}
+
+	return query.WhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {
+		return q.WhereIn("timezone", zones).OrWhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {
+			return q.WhereNull("timezone")
+		})
+	})
 }

@@ -53,7 +53,11 @@ impl<U> AnyPanel<U> {
     }
 
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
-        let message = self.localization.translator.plural_message(&i18n::locale(), key, count);
+        let counted = u64::try_from(count).unwrap_or(u64::MAX);
+        let message = self
+            .localization
+            .translator
+            .plural_message(&i18n::locale(), key, counted);
         i18n::replace(message, &[("count", &count)])
     }
 

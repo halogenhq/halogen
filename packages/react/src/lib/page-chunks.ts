@@ -4,6 +4,8 @@ import { isHalogenPage } from '@/lib/pages';
 
 // What only some of the panel's pages draw, each part from a chunk of its own.
 export const chunks = {
+    // A stat writes its moments, sizes and lengths of time with code that no other part of a page needs.
+    statsOverview: () => import('@/components/widgets/stats-overview'),
     // Recharts brings its weight to it.
     chart: () => import('@/components/widgets/chart'),
     tableWidget: () => import('@/components/widgets/table'),
@@ -85,6 +87,7 @@ function startLocales(part: Localized | undefined) {
 }
 
 function startWidgets(widgets: Widget[]) {
+    if (widgets.some((widget) => widget.component === 'StatsOverviewWidget')) void chunks.statsOverview();
     if (widgets.some((widget) => widget.component === 'ChartWidget')) void chunks.chart();
     if (widgets.some((widget) => widget.component === 'TableWidget')) void chunks.tableWidget();
 }

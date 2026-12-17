@@ -21,13 +21,13 @@ import (
 var separators = []rune{',', ';', '\t', '|'}
 
 // A file is UTF-8, UTF-16 after its byte order mark, or else Windows-1252.
-func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
+func readCSV(data []byte, headerOffset int, limits bind.ImportLimits) ([][]string, error) {
 	text, err := decode(data)
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	separator := separatorOf(text, headerOffset)
-	if err := check(text, separator, limits.columns); err != nil {
+	if err := check(text, separator, limits.Columns); err != nil {
 		return nil, err
 	}
 	reader := csv.NewReader(strings.NewReader(text))
@@ -43,11 +43,11 @@ func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 			return nil, err
 		}
 		switch {
-		case slices.ContainsFunc(row, func(cell string) bool { return len(cell) > limits.cellBytes }):
+		case slices.ContainsFunc(row, func(cell string) bool { return len(cell) > limits.CellBytes }):
 			return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(rows) + 1}
 		case strings.TrimSpace(strings.Join(row, "")) == "":
 			continue
-		case len(rows) >= limits.rows:
+		case len(rows) >= limits.Rows:
 			return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
 		}
 		rows = append(rows, row)

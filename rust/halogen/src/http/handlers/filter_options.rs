@@ -12,8 +12,8 @@ use crate::schema::SelectOption;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
-// Only for a user who may `view_any` the resource's records and the related model's, whose query scope the options keep
-// to.
+// Only for a user who may `view_any` the resource's records, and for a relationship's filter the related model's, whose
+// query scope the options keep to.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -25,21 +25,9 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let table = table_schema(&**resource, Some(&user)).await?;
-    let relationship = table
-        .filters
-        .iter()
-        .find(|candidate| candidate.name == filter)
-        .and_then(|filter| filter.props.get("relationship"));
-    let (Some(Value::String(key)), Some(Value::String(title))) = (
-        relationship.and_then(|relationship| relationship.get("name")),
-        relationship.and_then(|relationship| relationship.get("titleAttribute")),
-    ) else {
+    let Some(shown) = table.filters.iter().find(|candidate| candidate.name == filter) else {
         return Err(laravel::abort(404));
     };
-    let Some(related) = panel.related(&user, &**resource, key).await? else {
-        return Err(laravel::abort(403));
-    };
-    let title = interned(title);
     let mut search = None;
     let mut values = Vec::new();
     for (name, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
@@ -50,6 +38,24 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
             _ => {}
         }
     }
+    if shown.props.get("searchResults") == Some(&Value::Bool(true)) {
+        let found = resource
+            .reads()
+            .filter_search_results(&filter, search.as_deref().unwrap_or_default(), values)
+            .await?;
+        return found.map(Json).ok_or_else(|| laravel::abort(404));
+    }
+    let relationship = shown.props.get("relationship");
+    let (Some(Value::String(key)), Some(Value::String(title))) = (
+        relationship.and_then(|relationship| relationship.get("name")),
+        relationship.and_then(|relationship| relationship.get("titleAttribute")),
+    ) else {
+        return Err(laravel::abort(404));
+    };
+    let Some(related) = panel.related(&user, &**resource, key).await? else {
+        return Err(laravel::abort(403));
+    };
+    let title = interned(title);
     let mut options = resource
         .reads()
         .relationship_filter_options(key)

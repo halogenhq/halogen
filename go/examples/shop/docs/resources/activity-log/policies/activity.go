@@ -14,16 +14,12 @@ import (
 // ViewPanel lets the whole team into the admin panel.
 var ViewPanel = shop.ViewPanel
 
-//#region resources/activity-log/2
-
 // ViewActivity lets an admin open the Activity page.
 func ViewActivity() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleAdmin)
 	}
 }
-
-//#endregion resources/activity-log/2
 
 //#region resources/activity-log/3
 

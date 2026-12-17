@@ -238,7 +238,13 @@ type RelatedLoader[M, V any] interface {
 func NewRelatedTextColumn[M, V any](name string, value RelatedLoader[M, V]) *TextColumn {
 	c := NewComputedTextColumn(name, func(context.Context, *M) *V { return nil }).Lazy()
 	c.computed = reflect.TypeFor[V]()
-	c.load = func(ctx context.Context, records []any) ([]any, error) {
+	c.load = loadRelated(value)
+
+	return c
+}
+
+func loadRelated[M, V any](value RelatedLoader[M, V]) func(ctx context.Context, records []any) ([]any, error) {
+	return func(ctx context.Context, records []any) ([]any, error) {
 		typed := make([]*M, len(records))
 		for at, record := range records {
 			typed[at] = rows.As[M](record)
@@ -256,8 +262,6 @@ func NewRelatedTextColumn[M, V any](name string, value RelatedLoader[M, V]) *Tex
 
 		return values, nil
 	}
-
-	return c
 }
 
 // NewJoinRowTextColumn returns a column of a relation manager's table that

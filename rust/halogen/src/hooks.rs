@@ -668,11 +668,15 @@ pub trait RelationManagerHooks: ModelResource + Sized {
     message = "`{Self}` isn't a resource over a record store",
     label = "no `impl halogen::StoreHooks` for this type",
     note = "add `#[halogen::resource(store = .., policy = ..)]` to an `impl halogen::StoreHooks for {Self}` block \
-            with `fn form` and `fn table`"
+            with `fn table`"
 )]
 pub trait StoreHooks: StoreResource {
-    /// The create and edit form, built on `form`.
-    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+    /// The create and edit form, built on `form`. None by default, for a resource whose store only
+    /// lists and finds its records, `without_create_page` and `without_edit_page`: the panel fails to
+    /// boot when a create or an edit page has no field.
+    fn form(form: Form<Self::Model>) -> Form<Self::Model> {
+        form
+    }
 
     /// The list's table, built on `table`.
     fn table(table: Table<Self::Model>) -> Table<Self::Model>;

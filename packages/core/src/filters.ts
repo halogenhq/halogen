@@ -157,8 +157,9 @@ export function toList(value: FilterValue | undefined): string[] {
     return Array.isArray(value) ? value : [];
 }
 
-// The page doesn't carry the options of such a filter, or only the first choices of a `searchable` one.
+// The page doesn't carry the options of such a filter, or only the first choices of a `searchable` relationship's.
 export function searchesServer(filter: SelectFilter): boolean {
+    if (filter.searchResults === true) return true;
     return filter.relationship !== undefined && (filter.options === undefined || filter.searchable === true);
 }
 

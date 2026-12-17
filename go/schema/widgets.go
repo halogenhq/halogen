@@ -155,6 +155,10 @@ type Stat struct {
 	DescriptionColor Color `json:"descriptionColor,omitzero"`
 	// DescriptionIcon is the icon beside the description.
 	DescriptionIcon Icon `json:"descriptionIcon,omitzero"`
+	// DescriptionValues is the values that the renderer writes in place of `:name` in the
+	// description, by name, as `:newest` in "Newest :newest". A `:name` that no value has stays as
+	// it is.
+	DescriptionValues map[string]FormattedValue `json:"descriptionValues,omitzero"`
 	// Icon is the icon beside the label.
 	Icon Icon `json:"icon,omitzero"`
 	// Label is what the stat counts.
@@ -164,10 +168,47 @@ type Stat struct {
 	// URL is the page that the stat leads to, such as the list of the records it counts.
 	URL *string `json:"url,omitzero"`
 	// Value is a number, or under `numeric` the text of an exact one, as a sum of a decimal column
-	// arrives, which the renderer formats in the page's locale; any other text shows as it is. It
-	// may be null.
+	// arrives, which the renderer formats in the page's locale; under `valueFormat` the timestamp or
+	// the count that it writes; any other text shows as it is. It may be null.
+	Value jsontext.Value `json:"value"`
+	// ValueFormat is how the renderer writes `value`, a moment, a size or a length of time. A stat
+	// has it or `numeric`, never both.
+	ValueFormat *ValueFormat `json:"valueFormat,omitzero"`
+}
+
+// FormattedValue is a value with how the renderer writes it, in the reader's locale and a moment
+// in their time zone.
+type FormattedValue struct {
+	// Format is how the renderer writes the value.
+	Format ValueFormat `json:"format"`
+	// Value is a timestamp under `moment`, a count of bytes under `bytes` and of seconds under
+	// `duration`.
 	Value jsontext.Value `json:"value"`
 }
+
+// ValueFormat is how the renderer writes a value that a number or a timestamp gives, in the
+// reader's locale and a moment in their time zone, so that no server words it.
+//
+// Its branches share one struct, told apart by type.
+type ValueFormat struct {
+	Type ValueFormatType `json:"type"`
+	// Format is how a moment shows.
+	Format DateFormat `json:"format,omitzero"`
+}
+
+// ValueFormatType is the kind of a [ValueFormat].
+type ValueFormatType string
+
+// The values of ValueFormatType.
+const (
+	// A moment, an RFC 3339 timestamp, as `format` writes it, as in "3 hours ago".
+	ValueFormatTypeMoment ValueFormatType = "moment"
+	// A size, a count of bytes, in the largest unit of 1,000 that keeps it at one or more, as in
+	// "1.2 GB".
+	ValueFormatTypeBytes ValueFormatType = "bytes"
+	// A length of time, a count of seconds, in its two largest units, as in "2 hr, 5 min".
+	ValueFormatTypeDuration ValueFormatType = "duration"
+)
 
 // StatComparison is how a stat's value, an aggregate over the last `days`, compares with the same
 // aggregate over the `days` before them, which the renderer words as "+12% vs the previous 30 days".
