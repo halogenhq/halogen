@@ -21,8 +21,11 @@ use std::fmt::Display;
 ///
 /// A variant passes for a label wherever a builder takes one, and resolves in the request's locale
 /// as the panel renders it, or else in `en`; its `Display` and [`message`](Catalog::message) do the
-/// same in the application's own code. [`Panel::catalog`](crate::Panel::catalog) registers the
-/// catalog, so that the panel fails to boot when one of its locales lacks a key's message.
+/// same in the application's own code. A counted message has a form for each of the locale's CLDR
+/// plural categories under the key, as `meetups.held.one` and `meetups.held.other`, which
+/// [`message_count`](Catalog::message_count) picks. [`Panel::catalog`](crate::Panel::catalog)
+/// registers the catalog, so that the panel fails to boot when one of its locales lacks a key's
+/// message, or a counted message its `other` form.
 pub trait Catalog: Copy + Send + Sync + 'static {
     /// Every key of the catalog.
     const KEYS: &'static [Self];
@@ -45,6 +48,22 @@ pub trait Catalog: Copy + Send + Sync + 'static {
     /// `replacements` gives `name`, as Halogen's own messages are.
     fn message_with(self, replacements: &[(&str, &dyn Display)]) -> String {
         super::replace(Self::messages().message(&super::locale(), self.key()), replacements)
+    }
+
+    /// The key's message for `count` in the request's locale, in the form that the locale's CLDR plural rules
+    /// give the count, as the renderer's `Intl.PluralRules` does: `key.one`, `key.few` or `key.other` in
+    /// the catalog, its `other` form when it has none of the count's, and `en`'s when the locale has
+    /// none, with `:count` and each `:name` of `replacements` replaced.
+    ///
+    /// ```ignore
+    /// // "checks.failed.one": ":count check failed.", "checks.failed.other": ":count checks failed."
+    /// Health::ChecksFailed.message_count(3, &[])
+    /// ```
+    fn message_count(self, count: u64, replacements: &[(&str, &dyn Display)]) -> String {
+        let message = Self::messages().plural_message(&super::locale(), self.key(), count);
+        let mut values: Vec<(&str, &dyn Display)> = vec![("count", &count)];
+        values.extend_from_slice(replacements);
+        super::replace(message, &values)
     }
 }
 
@@ -78,6 +97,19 @@ impl Messages {
             .map_or(key, String::as_str)
     }
 
+    fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: u64) -> &'a str {
+        let Ok(locales) = &self.0 else {
+            return key;
+        };
+        [locale, super::FALLBACK]
+            .into_iter()
+            .find_map(|locale| {
+                let tag = self.find(locale)?;
+                super::counted(&locales[tag], tag, key, count)
+            })
+            .map_or(key, String::as_str)
+    }
+
     fn find(&self, locale: &str) -> Option<&str> {
         self.0
             .as_ref()
@@ -108,7 +140,7 @@ pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
         };
         let missing: Vec<_> = keys
             .iter()
-            .filter(|key| !catalogs[tag].contains_key(**key))
+            .filter(|key| !super::has_message(&catalogs[tag], key))
             .map(|key| format!("`{key}`"))
             .collect();
         if !missing.is_empty() {
@@ -121,7 +153,7 @@ pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
     for (tag, catalog) in catalogs {
         let unknown: Vec<_> = catalog
             .keys()
-            .filter(|key| !keys.contains(&key.as_str()))
+            .filter(|key| !keys.contains(&key.as_str()) && !super::is_form_of(key, |base| keys.contains(&base)))
             .map(|key| format!("`{key}`"))
             .collect();
         if !unknown.is_empty() {
@@ -226,18 +258,28 @@ pub(crate) mod tests {
     pub(crate) enum Forge {
         Calendar,
         MeetupsThisWeek,
+        MeetupsHeld,
     }
 
     impl Catalog for Forge {
-        const KEYS: &'static [Self] = &[Self::Calendar, Self::MeetupsThisWeek];
+        const KEYS: &'static [Self] = &[Self::Calendar, Self::MeetupsThisWeek, Self::MeetupsHeld];
         const LOCALES: &'static [(&'static str, &'static str)] = &[
             (
                 "en",
-                r#"{ "calendar": "Calendar", "meetups.this_week": ":count meetups this week" }"#,
+                r#"{
+                    "calendar": "Calendar",
+                    "meetups.this_week": ":count meetups this week",
+                    "meetups.held.one": ":count meetup at :venue",
+                    "meetups.held.other": ":count meetups at :venue"
+                }"#,
             ),
             (
                 "vi",
-                r#"{ "calendar": "Lịch", "meetups.this_week": ":count buổi gặp tuần này" }"#,
+                r#"{
+                    "calendar": "Lịch",
+                    "meetups.this_week": ":count buổi gặp tuần này",
+                    "meetups.held.other": ":count buổi gặp tại :venue"
+                }"#,
             ),
         ];
 
@@ -245,6 +287,7 @@ pub(crate) mod tests {
             match self {
                 Self::Calendar => "calendar",
                 Self::MeetupsThisWeek => "meetups.this_week",
+                Self::MeetupsHeld => "meetups.held",
             }
         }
 
@@ -306,6 +349,28 @@ pub(crate) mod tests {
         );
         assert_eq!(Label::from(Forge::Calendar).text(), "Calendar");
         assert_eq!(Label::from("Starts").text(), "Starts");
+    }
+
+    #[test]
+    fn a_counted_message_takes_the_form_of_its_count() {
+        assert_eq!(
+            Forge::MeetupsHeld.message_count(1, &[("venue", &"Hub")]),
+            "1 meetup at Hub"
+        );
+        assert_eq!(
+            Forge::MeetupsHeld.message_count(12, &[("venue", &"Hub")]),
+            "12 meetups at Hub"
+        );
+        let messages = Forge::messages();
+        assert_eq!(
+            messages.plural_message("vi", "meetups.held", 1),
+            ":count buổi gặp tại :venue",
+            "a language without a plural has its `other` form alone"
+        );
+        assert_eq!(
+            messages.plural_message("fr", "meetups.held", 1),
+            ":count meetup at :venue"
+        );
     }
 
     #[test]

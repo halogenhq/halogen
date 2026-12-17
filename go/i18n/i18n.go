@@ -7,8 +7,8 @@
 // resources.created, to messages, such as "Created.". A message names its
 // values as :name, and one that depends on a count has a form for each of
 // the locale's CLDR plural categories, under key.one, key.other and so on,
-// which the renderer picks with Intl.PluralRules. The server's own counted
-// messages have one and other forms alone.
+// which the renderer picks with Intl.PluralRules and the server with the
+// same rules, and which falls back to its other form.
 //
 // Halogen ships the en catalog, which every other locale falls back to key by
 // key. A panel adds a locale, or rewords some of Halogen's messages, with

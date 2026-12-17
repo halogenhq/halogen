@@ -42,6 +42,35 @@ func TestAnApplicationsKeyReadsInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+func TestACountedMessageTakesTheFormOfItsCount(t *testing.T) {
+	const held forge = "meetups.held"
+	catalog := i18n.NewCatalog("forge", held).
+		Messages("en", []byte(`{"meetups.held.one": ":count meetup at :venue", "meetups.held.other": ":count meetups at :venue"}`)).
+		Messages("vi", []byte(`{"meetups.held.other": ":count buổi gặp tại :venue"}`))
+	if problems := catalog.Problems([]string{"en", "vi"}); len(problems) > 0 {
+		t.Fatalf("a counted message's forms are its key's: %v", problems)
+	}
+	hub := map[string]string{"venue": "Hub"}
+	en, vi, fr := context.Background(), i18n.WithLocale(context.Background(), "vi"), i18n.WithLocale(context.Background(), "fr")
+	for _, c := range []struct {
+		ctx   context.Context
+		count int
+		want  string
+	}{
+		{en, 1, "1 meetup at Hub"},
+		{en, 12, "12 meetups at Hub"},
+		{vi, 1, "1 buổi gặp tại Hub"},
+		{fr, 1, "1 meetup at Hub"},
+	} {
+		if got := catalog.MessageCount(c.ctx, held, c.count, hub); got != c.want {
+			t.Errorf("%d reads %q, not %q", c.count, got, c.want)
+		}
+	}
+	if problems := i18n.NewCatalog("forge", held).Messages("en", []byte(`{"meetups.held.one": "one"}`)).Problems([]string{"en"}); len(problems) != 1 || !strings.Contains(problems[0].Error(), `lack "meetups.held"`) {
+		t.Errorf("a counted message without its other form: %v", problems)
+	}
+}
+
 func TestALabelIsNamedByItsKeyInEveryLocale(t *testing.T) {
 	label := forgeCatalog().Label(forgeCalendar)
 	if got := label.Key(); got != "calendar" {
