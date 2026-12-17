@@ -6,6 +6,7 @@ import {
     type CustomFilter,
     type CustomLayout,
     type FieldOptions,
+    type FieldUpload,
     type FilterValue,
     type HalogenLayoutDetail,
     type ResourceRecord,
@@ -17,10 +18,11 @@ import {
 // reads and renders again as one is set, into its light DOM. `runElements` registers them, and a renderer may load this
 // module in its own tests or in a page of its E2E as `@halogenhq/conformance/elements`. Importing it defines them.
 
-// The panel's label names the input through `controlId`. `options` is kept for `runElements` to search through.
+// The panel's label names the input through `controlId`. `options` and `upload` are kept for `runElements` to call.
 class ConformanceField extends HTMLElement {
     #input = Object.assign(document.createElement('input'), { type: 'text' });
     #options?: FieldOptions;
+    #upload?: FieldUpload;
 
     constructor() {
         super();
@@ -56,6 +58,14 @@ class ConformanceField extends HTMLElement {
 
     get options(): FieldOptions | undefined {
         return this.#options;
+    }
+
+    set upload(upload: FieldUpload) {
+        this.#upload = upload;
+    }
+
+    get upload(): FieldUpload | undefined {
+        return this.#upload;
     }
 
     connectedCallback() {

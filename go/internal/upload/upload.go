@@ -29,14 +29,14 @@ import (
 )
 
 // FieldAt returns the field at path among inputs, a form's or a
-// modal's, that takes uploads, such as cover, a repeater item's
-// speakers.headshot or a builder block's sections.sponsor.logo, which the
-// user on ctx may write on operation's page: a 404 when path names no such
-// field, and a 403 when the user may not change it, or the list that holds
-// it.
+// modal's, that takes uploads, a file field or a related value's with its
+// rules, such as cover, a repeater item's speakers.headshot or a builder
+// block's sections.sponsor.logo, which the user on ctx may write on
+// operation's page: a 404 when path names no such field, and a 403 when the
+// user may not change it, or the list that holds it.
 func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation schema.Operation) (bind.Input, error) {
 	owner, field, ok := locateField(inputs, path, operation)
-	if !ok || field.Upload == nil {
+	if _, takes := field.UploadRules(); !ok || !takes {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	access, err := bind.ResolveAccess(ctx, inputs)
@@ -532,7 +532,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 	}
 	ids, ok := fileIDs(input, value, base)
 	if !ok {
-		s.invalid.Add(key, fmt.Sprintf("The selected %s is invalid.", attribute))
+		s.invalid.Add(key, rejected(attribute))
 		return value, nil, nil
 	}
 	binding := s.target.Binding(path)
@@ -592,22 +592,16 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 
 // A token that the save takes twice is stored once.
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
-	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
-	token, ok := files.Read(s.ctx, id)
-	if !ok || token.Binding != binding || !s.holds(token) || token.Expires < s.now {
-		return "", rejected, nil
+	token, ok := s.token(id, binding)
+	if !ok {
+		return "", rejected(attribute), nil
 	}
 	for _, other := range s.pending {
 		if other.token.Disk == token.Disk && other.token.Path == token.Path {
 			return other.destination, "", nil
 		}
 	}
-	waiting := files.Storage{Disk: token.Disk}
-	exists, err := waiting.Use(s.ctx).Exists(s.ctx, token.Path)
-	if err != nil || !exists {
-		return "", rejected, err
-	}
-	problem, err := upload.Rules.Problem(s.ctx, waiting.Use(s.ctx), token.Path, attribute)
+	problem, err := waits(s.ctx, token, upload.Rules, attribute)
 	if err != nil || problem != "" {
 		return "", problem, err
 	}
@@ -616,6 +610,48 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, id: id, token: token, destination: destination})
 
 	return destination, "", nil
+}
+
+// Waiting returns the upload that id, a token, names for the field at path
+// of target's form, when a save in session may take it as it takes a file
+// field's: the session uploaded it for that field within its day, and it
+// waits still and passes rules. Otherwise it returns the message that
+// refuses it, which names the field attribute.
+func Waiting(ctx context.Context, session string, target files.Target, path, id string, rules files.Rules, attribute string) (files.Token, string, error) {
+	token, ok := newSettling(ctx, session, target).token(id, target.Binding(path))
+	if !ok {
+		return files.Token{}, rejected(attribute), nil
+	}
+	problem, err := waits(ctx, token, rules, attribute)
+	if err != nil || problem != "" {
+		return files.Token{}, problem, err
+	}
+
+	return token, "", nil
+}
+
+func (s *settling) token(id, binding string) (files.Token, bool) {
+	token, ok := files.Read(s.ctx, id)
+
+	return token, ok && token.Binding == binding && s.holds(token) && token.Expires >= s.now
+}
+
+// The rules may have changed since the upload.
+func waits(ctx context.Context, token files.Token, rules files.Rules, attribute string) (string, error) {
+	disk := files.Storage{Disk: token.Disk}.Use(ctx)
+	exists, err := disk.Exists(ctx, token.Path)
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return rejected(attribute), nil
+	}
+
+	return rules.Problem(ctx, disk, token.Path, attribute)
+}
+
+func rejected(attribute string) string {
+	return fmt.Sprintf("The selected %s is invalid.", attribute)
 }
 
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
