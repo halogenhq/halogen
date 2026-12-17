@@ -976,7 +976,6 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Invalid`](ResourceError::Invalid) for a field that the user can't fill, hidden, locked or kept
     /// from AI, for an item that the form doesn't hold, and for a value that the field's rules refuse. A
     /// key that the user may not edit fails as [`update`](Self::update) does.
-    #[expect(dead_code, reason = "the run's `suggest-edits` tool, T56.6's, calls it")]
     pub(crate) async fn check_suggestions(
         &self,
         key: Option<&str>,
