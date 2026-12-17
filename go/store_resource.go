@@ -41,9 +41,9 @@ type StoreResource[R any, U auth.Authenticatable] struct {
 // TableSource does. Its ToolbarActions run on the records that the list
 // selects, which the store finds one at a time, but an Atomic one, since a
 // store has no transaction, and its actions that RequiresVersion compare
-// the store's version with no row to lock. An Undoable action and a
-// selection of every matching record read a model's table, which the
-// resource refuses at boot.
+// the store's version with no row to lock. An Undoable action's undo puts the
+// record back through the store's Update. A store has no query to select
+// every matching record by.
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *StoreResource[R, U] {
 	r := For[U]().NewResource[R]()
 	r.engine.records = storeOf(store, func(probe *bind.Probe, p *R) (bind.Field, error) { return probe.Resolve(key(p)) })

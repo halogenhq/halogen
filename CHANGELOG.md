@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
 - `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors. In Rust, `halogen::export::ExportRequest` has an `options` field: end a literal of it with `..Default::default()`.
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
+- Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
+- Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
 
 ### Changed
 
@@ -31,10 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the HTTP API counts a call against an action's rate limit once its input is valid, answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
 - `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
+- In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 
 ### Fixed
 
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.
+- In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
 - In Rust, a list that follows the host's events with `live_on_channel` still does once a plugin extends its resource with `Panel::resources_with`.
 - In Rust, the HTTP API's OpenAPI document describes a table's columns that `visible_for` shows to some users alone, and the MCP server's `list-records` gives their values their labels. Both left them out.
 - The `Default` of `halogen::schema::Fieldset` has the border that a fieldset has unless its schema says otherwise. A literal that ended with `..Default::default()` lost it.
@@ -47,11 +51,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
+- In Go, an entry's `VisibleFunc` on the View page reads the relationships that the infolist shows, as in Rust. It ran before they loaded.
 
 ### Security
 
-- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. Its docs say which answers ask it.
-- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`.
+- In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
+- In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
 
 ## [0.4.1] - 2026-12-17
 

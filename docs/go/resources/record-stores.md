@@ -66,7 +66,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 its policy leaves out Update: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-A store's writes share no database transaction of the panel's. The list's toolbar holds only the bulk actions you give it, and each runs on one record at a time, which the store finds. An `Atomic` or `Undoable` action fails at boot, as does a table control the source can't serve, such as a sort by a column outside `Sortable`, tabs or groups.
+A store's writes share no database transaction of the panel's. The list's toolbar holds only the bulk actions you give it, and each runs on one record at a time, which the store finds. An `Undoable` action's undo puts the record's fields back through the store's `Update`, so the boot refuses one over a store without it. An `Atomic` action fails at boot, as does a table control the source can't serve, such as a sort by a column outside `Sortable`, tabs or groups.
 
 Remove the page or the control the store can't serve, or implement its method and declare the capability.
 

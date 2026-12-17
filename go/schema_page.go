@@ -68,7 +68,7 @@ type schemaPage struct {
 	ownAccess    users.Ability
 	submitAccess users.Check
 	navigation   pageNavigation
-	form         func() (bind.Form, error)
+	form         func(submits bool) (bind.Form, error)
 	// input returns a copy of data for a submit to fill, or empty data for nil.
 	input        func(data any) any
 	mount        func(ctx context.Context) (any, error)
@@ -90,6 +90,7 @@ type schemaPage struct {
 	bootErr      error
 	declared     schema.Form
 	inputs       []bind.Input
+	stepHooks    []bind.StepHook
 	entries      []bind.Entry
 	adjustments  []bind.Adjustment
 	boundHeader  []bind.ActionItem
@@ -249,8 +250,11 @@ func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
 // Form sets the page's form, which build returns over p, a probe of the
 // data whose fields its components point to.
 func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
-	pg.engine.form = func() (bind.Form, error) {
+	pg.engine.form = func(submits bool) (bind.Form, error) {
 		probe, p := bind.NewProbe[D]()
+		if submits {
+			probe.AllowStepHooks()
+		}
 
 		return build(p).BindForm(probe)
 	}
@@ -359,10 +363,11 @@ func (pg *schemaPage) boot() error {
 	var bound bind.Form
 	if pg.form != nil {
 		var err error
-		if bound, err = pg.form(); err != nil {
+		// A record page has no route for what its form sends.
+		if bound, err = pg.form(pg.submit != nil && pg.record == nil); err != nil {
 			problems = append(problems, fmt.Errorf("%s's form: %w", pg.place(pg.slug), err))
 		}
-		pg.declared, pg.inputs, pg.adjustments, pg.entries = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries
+		pg.declared, pg.inputs, pg.adjustments, pg.entries, pg.stepHooks = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries, bound.StepHooks
 	}
 	if pg.table != nil && pg.table.problem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
@@ -643,7 +648,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	}
 	err = validate.Fill(r, "", pg.inputs, operation, input, stored)
 	if _, ok := precognitionOf(r); ok {
-		return prepared(r, err)
+		return prepared(r, pg.inputs, pg.stepHooks, operation, err)
 	}
 	if err != nil {
 		return web.Fail(err)

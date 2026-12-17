@@ -32,7 +32,7 @@ pub(crate) fn lens_items<U: PanelUser>(
         SubNavigationItem {
             label: lens.label(),
             icon: lens.icon,
-            url: panel.url(&format!("/{path}")),
+            url: panel.link(&format!("/{path}")),
             is_active: active == Some(&*path),
         }
     })

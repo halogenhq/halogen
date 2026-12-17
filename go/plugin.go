@@ -79,7 +79,10 @@ type anyPlugin interface {
 //
 // The plugin's pages, handlers and jobs then read the configuration with
 // laravel.ServicesOf, and its value with PluginOf. An error stops the
-// application's startup, naming the panel and the plugin.
+// application's startup, naming the panel and the plugin. A problem that app
+// itself finds, such as a services type that another package has, names the
+// panel alone, unless Install registers through app.Packages, with a package
+// of the plugin's own.
 type PluginInstaller interface {
 	Install(app *laravel.Registrar) error
 }

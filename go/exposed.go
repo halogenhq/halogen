@@ -326,21 +326,28 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	shown := make([]schema.ResourceRecord, 0, len(listed.rows))
-	for i, row := range listed.rows {
-		if e.exposure().Represent == nil || i >= len(listed.records) {
-			shown = append(shown, e.shaped(row))
-			continue
-		}
+	shown := listed.rows
+	if e.exposure().Represent != nil {
 		// A record that the user may list but not view is left out of the page.
-		represented, err := e.represented(r, listed.records[i])
-		if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
-			continue
+		var viewed []any
+		for _, record := range listed.records {
+			err := e.authorizeView(r, record)
+			if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			viewed = append(viewed, record)
 		}
+		represented, err := e.represented(r, viewed, true)
 		if err != nil {
 			return nil, err
 		}
-		shown = append(shown, e.shaped(represented))
+		shown = append(represented, shown[min(len(listed.records), len(shown)):]...)
+	}
+	for i, row := range shown {
+		shown[i] = e.shaped(row)
 	}
 	listed.page.Page["data"], err = json.Marshal(shown)
 
@@ -378,10 +385,18 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err := e.authorizeView(r, record); err != nil {
 		return exposedRecord{}, err
 	}
+	// What the record shows loads only the related records that the user reaches, and its version covers them all.
+	version, err := e.resource.formVersion(r, record)
+	if err != nil {
+		return exposedRecord{}, err
+	}
 	var attributes schema.ResourceRecord
 	var view schema.RecordView
 	if e.exposure().Represent != nil {
-		attributes, err = e.represented(r, record)
+		var represented []schema.ResourceRecord
+		if represented, err = e.represented(r, []any{record}, false); err == nil {
+			attributes = represented[0]
+		}
 	} else if view, err = e.pages().recordViewOf(r, record); err == nil {
 		attributes, err = e.uncomputed(r, record, view.Record)
 	}
@@ -394,34 +409,18 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
-	version, err := e.resource.formVersion(r, record)
-	if err != nil {
-		return exposedRecord{}, err
-	}
 	etag, err := httpapi.ETag(routeKey, version)
 
 	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, err
 }
 
-// The host's value holds the record whole, so what the user may not see of the record in the panel is taken out of it,
-// which a record that the user may not view is refused.
-func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord, error) {
-	if err := e.authorizeView(r, record); err != nil {
-		return nil, err
-	}
-	var represented schema.ResourceRecord
-	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
-		return nil, err
-	}
-	whole, err := wire.Record(record)
-	if err != nil {
-		return nil, err
-	}
-	for _, infolist := range e.resource.infolists() {
-		if infolist == nil {
-			continue
-		}
-		if err := bind.HideRefused(infolist.Entries, record, whole, represented, false); err != nil {
+// represented is what the host builds from each of records, which the user may view. It holds the record whole, so what
+// the user may not see of the record in the panel is taken out of it. A listed record lacks the related records that find
+// loads.
+func (e exposed) represented(r *web.Request, records []any, listed bool) ([]schema.ResourceRecord, error) {
+	represented := make([]schema.ResourceRecord, len(records))
+	for i, record := range records {
+		if err := remarshal(e.exposure().Represent(record), &represented[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -429,10 +428,51 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err != nil {
 		return nil, err
 	}
-	if access, err = e.resource.onRecord(r, access, record); err != nil {
-		return nil, err
+	var asked []bind.Entry
+	if infolist := e.resource.entries.infolist; infolist != nil {
+		asked = infolist.Entries
 	}
-	access.Hide(represented)
+	for _, list := range e.resource.everyList() {
+		expansion := list.list.Expansion
+		switch {
+		case expansion == nil:
+		case list.lens == nil:
+			asked = slices.Concat(asked, expansion.Entries)
+		default:
+			// Its VisibleFunc may read what the lens's query alone loads.
+			access = access.Hiding(bind.Refusable(expansion.Entries))
+		}
+	}
+	// The load below keeps the related records that the user reaches alone, which would hide one that the policy refuses.
+	accesses := make([]bind.Access, len(records))
+	for i, record := range records {
+		if accesses[i], err = e.resource.onRecord(r, access, record); err != nil {
+			return nil, err
+		}
+	}
+	// The host's function reads the record as the list or the View page loaded it, so what a VisibleFunc reads loads
+	// after it.
+	lacking := make([]bool, len(records))
+	if readRecord(asked) {
+		if lacking, err = e.resource.loadViewed(r, records, listed); err != nil {
+			return nil, err
+		}
+	}
+	refusable := bind.Refusable(asked)
+	for i, record := range records {
+		if lacking[i] {
+			accesses[i].Hiding(refusable).Hide(represented[i])
+			continue
+		}
+		whole, err := wire.Record(record)
+		if err != nil {
+			return nil, err
+		}
+		if err := bind.HideRefused(asked, record, whole, represented[i], false); err != nil {
+			return nil, err
+		}
+		accesses[i].Hide(represented[i])
+	}
 
 	return represented, nil
 }

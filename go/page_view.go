@@ -87,7 +87,7 @@ func (r *resource) recordEntries(ctx context.Context, record any, operation sche
 	if operation == schema.OperationView && r.entries.infolist != nil {
 		all = r.entries.infolist.Entries
 	}
-	hidden, err := hiddenEntries(ctx, all, record)
+	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
 		return shown, err
 	}
@@ -168,7 +168,7 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 		return schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}, nil
 	}
 	all := r.entries.infolist.Entries
-	hidden, err := hiddenEntries(ctx, all, record)
+	hidden, err := r.refusedEntries(ctx, all, record)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}
@@ -180,33 +180,125 @@ func (r *resource) lazyEntries(ctx context.Context, record any, section string) 
 func (r *resource) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
-	var relations []bind.Relation
-	var aggregates []bind.Aggregate
 	for _, entry := range all {
-		if entry.Lazy != section || hidden[entry.Name] || entry.IsHiddenOn(operation) {
-			continue
-		}
-		shown = append(shown, entry)
-		if entry.Aggregate != nil {
-			aggregates = append(aggregates, *entry.Aggregate)
-		}
-		for _, relation := range entry.Relations {
-			if !slices.ContainsFunc(relations, func(loaded bind.Relation) bool { return loaded.Name == relation.Name }) {
-				relations = append(relations, relation)
-			}
+		if entry.Lazy == section && !hidden[entry.Name] && !entry.IsHiddenOn(operation) {
+			shown = append(shown, entry)
 		}
 	}
 	if len(shown) == 0 {
 		return states, nil
 	}
-	if err := r.loadRelations(ctx, record, relations); err != nil {
-		return states, err
-	}
-	if err := r.entryAggregates(ctx, record, aggregates); err != nil {
-		return states, err
+	if !readRecord(all) {
+		if err := r.loadEntries(ctx, []any{record}, shown); err != nil {
+			return states, err
+		}
 	}
 
 	return entryStates(ctx, record, shown)
+}
+
+// Whether a VisibleFunc of entries reads the record, so that what they show of its relationships loads first.
+func readRecord(entries []bind.Entry) bool {
+	return slices.ContainsFunc(entries, func(entry bind.Entry) bool { return entry.VisibleOn != nil })
+}
+
+// refusedEntries is hiddenEntries on the View page, where a VisibleFunc reads the relationships and the aggregates that
+// the infolist shows, whichever of its entries the user sees.
+func (r *resource) refusedEntries(ctx context.Context, all []bind.Entry, record any) (map[string]bool, error) {
+	if readRecord(all) {
+		if err := r.loadEntries(ctx, []any{record}, all); err != nil {
+			return nil, err
+		}
+	}
+
+	return hiddenEntries(ctx, all, record)
+}
+
+// loadViewed loads into records what a VisibleFunc reads of a record on the View page: what the infolist shows, and for
+// listed ones the related records that find loads for the form. It answers which records lack a relationship that the
+// infolist shows: the user may not list the related resource, or the record names one that they don't reach.
+func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) ([]bool, error) {
+	if listed && r.records == nil {
+		if err := r.loadLinks(ctx, records); err != nil {
+			return nil, err
+		}
+		if err := loadListedChildren(ctx, r.inputs, records); err != nil {
+			return nil, err
+		}
+	}
+	lacking := make([]bool, len(records))
+	if r.entries.infolist == nil {
+		return lacking, nil
+	}
+	entries := r.entries.infolist.Entries
+	if err := r.loadEntries(ctx, records, entries); err != nil {
+		return nil, err
+	}
+	for _, relation := range relationsOf(entries) {
+		_, allowed, err := listedResource(ctx, relation)
+		if err != nil {
+			return nil, err
+		}
+		for i, record := range records {
+			if lacking[i] = lacking[i] || !allowed; lacking[i] || relation.Kind != "belongs_to" {
+				continue
+			}
+			if !reflect.ValueOf(record).Elem().FieldByIndex(relation.Index).IsZero() {
+				continue
+			}
+			key, err := model.RouteKey(record, relation.ForeignKey)
+			if err != nil {
+				return nil, err
+			}
+			lacking[i] = !reflect.ValueOf(key).IsZero()
+		}
+	}
+
+	return lacking, nil
+}
+
+// loadEntries loads the relationships and the aggregates that entries show into records, each in one query.
+func (r *resource) loadEntries(ctx context.Context, records []any, entries []bind.Entry) error {
+	var aggregates []bind.Aggregate
+	for _, entry := range entries {
+		if entry.Aggregate != nil {
+			aggregates = append(aggregates, *entry.Aggregate)
+		}
+	}
+	if err := r.loadRelations(ctx, records, relationsOf(entries)); err != nil {
+		return err
+	}
+
+	return r.entryAggregates(ctx, records, aggregates)
+}
+
+func relationsOf(entries []bind.Entry) []bind.Relation {
+	var relations []bind.Relation
+	for _, entry := range entries {
+		for _, relation := range entry.Relations {
+			if !slices.ContainsFunc(relations, func(known bind.Relation) bool { return known.Name == relation.Name }) {
+				relations = append(relations, relation)
+			}
+		}
+	}
+
+	return relations
+}
+
+// listedResource is the panel's resource of relation's records, nil for a model without one, and whether the user may
+// list them.
+func listedResource(ctx context.Context, relation bind.Relation) (*resource, bool, error) {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return nil, true, nil
+	}
+	related, ok := panel.resourceOf(modelOf(relation.Related))
+	if !ok {
+		return nil, true, nil
+	}
+	allowed, err := isAllowed(related.authorizeViewAny(ctx))
+
+	return related, allowed, err
 }
 
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
@@ -252,46 +344,52 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 }
 
 // Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.
-func (r *resource) loadRelations(ctx context.Context, stored any, relations []bind.Relation) error {
-	panel, _ := ctx.Value(panelKey{}).(*panel)
+func (r *resource) loadRelations(ctx context.Context, records []any, relations []bind.Relation) error {
 	var loaded, denied []bind.Relation
 	scoped := map[string]*resource{}
 	for _, relation := range relations {
-		if panel != nil {
-			if related, ok := panel.resourceOf(modelOf(relation.Related)); ok {
-				allowed, err := isAllowed(related.authorizeViewAny(ctx))
-				if err != nil {
-					return err
-				}
-				if !allowed {
-					denied = append(denied, relation)
-					continue
-				}
-				scoped[relation.Name] = related
-			}
+		related, allowed, err := listedResource(ctx, relation)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			denied = append(denied, relation)
+			continue
+		}
+		if related != nil {
+			scoped[relation.Name] = related
 		}
 		loaded = append(loaded, relation)
 	}
-	if len(loaded) > 0 {
+	if len(loaded) > 0 && len(records) > 0 {
 		names := make([]string, len(loaded))
 		for i, relation := range loaded {
 			names[i] = relation.Name
 		}
-		if err := r.model.LoadMissing(ctx, stored, names...); err != nil {
+		if err := r.model.LoadMissing(ctx, records, names...); err != nil {
 			return err
 		}
 	}
-	record := reflect.ValueOf(stored).Elem()
+	fields := func(relation bind.Relation) []reflect.Value {
+		held := make([]reflect.Value, len(records))
+		for i, record := range records {
+			held[i] = reflect.ValueOf(record).Elem().FieldByIndex(relation.Index)
+		}
+
+		return held
+	}
 	for _, relation := range loaded {
 		if related, ok := scoped[relation.Name]; ok {
-			if err := keepReached(ctx, related, record.FieldByIndex(relation.Index)); err != nil {
+			if err := keepReached(ctx, related, fields(relation)); err != nil {
 				return err
 			}
 		}
 	}
 	// The resource's own query may have loaded them.
 	for _, relation := range denied {
-		record.FieldByIndex(relation.Index).SetZero()
+		for _, field := range fields(relation) {
+			field.SetZero()
+		}
 	}
 
 	return nil
@@ -313,40 +411,55 @@ func modelOf(element reflect.Type) reflect.Type {
 	return element
 }
 
-func keepReached(ctx context.Context, related *resource, field reflect.Value) error {
-	var items []reflect.Value
-	switch {
-	case field.Kind() == reflect.Slice:
-		for i := range field.Len() {
-			items = append(items, field.Index(i))
+// keepReached leaves in fields, each a relationship of one record, the related records that the user reaches.
+func keepReached(ctx context.Context, related *resource, fields []reflect.Value) error {
+	itemsOf := func(field reflect.Value) []reflect.Value {
+		var items []reflect.Value
+		switch {
+		case field.Kind() == reflect.Slice:
+			for i := range field.Len() {
+				items = append(items, field.Index(i))
+			}
+		case !field.IsZero():
+			items = []reflect.Value{field}
 		}
-	case !field.IsZero():
-		items = []reflect.Value{field}
+
+		return items
 	}
-	if len(items) == 0 {
+	var records []any
+	for _, field := range fields {
+		for _, item := range itemsOf(field) {
+			records = append(records, item.Interface())
+		}
+	}
+	if len(records) == 0 {
 		return nil
-	}
-	records := make([]any, len(items))
-	for i, item := range items {
-		records[i] = item.Interface()
 	}
 	reached, err := related.reached(ctx, records)
 	if err != nil {
 		return err
 	}
-	if field.Kind() != reflect.Slice {
-		if !reached[0] {
-			field.SetZero()
+	for _, field := range fields {
+		items := itemsOf(field)
+		own := reached[:len(items)]
+		reached = reached[len(items):]
+		if field.Kind() != reflect.Slice {
+			if len(own) > 0 && !own[0] {
+				field.SetZero()
+			}
+			continue
 		}
-		return nil
-	}
-	kept := reflect.MakeSlice(field.Type(), 0, len(items))
-	for i, item := range items {
-		if reached[i] {
-			kept = reflect.Append(kept, item)
+		if len(items) == 0 {
+			continue
 		}
+		kept := reflect.MakeSlice(field.Type(), 0, len(items))
+		for i, item := range items {
+			if own[i] {
+				kept = reflect.Append(kept, item)
+			}
+		}
+		field.Set(kept)
 	}
-	field.Set(kept)
 
 	return nil
 }

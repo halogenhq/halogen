@@ -237,7 +237,7 @@ impl PageAnswer {
         if resource.identity().lens().is_some() {
             self.resource.breadcrumbs.push(schema::Breadcrumb {
                 title: resource.navigation().navigation_label(),
-                url: Some(panel.url(&format!("/{}", resource.identity().slug()))),
+                url: Some(panel.link(&format!("/{}", resource.identity().slug()))),
             });
         }
         self.live = Some(PageLive {

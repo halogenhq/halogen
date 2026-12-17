@@ -32,7 +32,7 @@ const ANALYST: User = {
 };
 const READER: User = User::new(3, "Chi");
 
-const INSIGHTS: &str = "http://localhost/admin/insights";
+const INSIGHTS: &str = "/admin/insights";
 
 struct Insights;
 

@@ -325,6 +325,8 @@ type panelAssets struct {
 	stylesheetHashes [][]string
 	theme            string
 	version          string
+	// The host's files, each with the hash that it had at the boot.
+	hostFiles []string
 }
 
 func (p *panel) loadedModules() []*AssetModule {
@@ -361,6 +363,7 @@ func (p *panel) registerAssets(app *laravel.Registrar) error {
 			served = append(served, assets.PublicFile{URL: path})
 		}
 	}
+	loaded.hostFiles = slices.Clone(p.extensions.links)
 	parts := append([]string{read.Hash()}, p.extensions.links...)
 	themes, err := p.registerThemes(app)
 	if err != nil {
@@ -374,6 +377,7 @@ func (p *panel) registerAssets(app *laravel.Registrar) error {
 		}
 		hash := bundle.ContentHash(content)
 		loaded.theme = p.look.theme + "?id=" + hash
+		loaded.hostFiles = append(loaded.hostFiles, loaded.theme)
 		parts = append(parts, hash)
 		served = append(served, assets.PublicFile{URL: p.look.theme})
 	}
@@ -381,12 +385,16 @@ func (p *panel) registerAssets(app *laravel.Registrar) error {
 		if err := module.read(public); err != nil {
 			return fmt.Errorf("halogen: the %s panel: %w", p.id, err)
 		}
+		hashes := module.stylesheetHashes(public)
 		if module.isEmbedded() {
 			module.serve(app)
 		} else {
 			served = append(served, module.publicFiles()...)
+			loaded.hostFiles = append(loaded.hostFiles, module.url+"?id="+module.loaded.Hash)
+			for i, path := range module.stylesheets {
+				loaded.hostFiles = append(loaded.hostFiles, path+"?id="+hashes[i])
+			}
 		}
-		hashes := module.stylesheetHashes(public)
 		loaded.stylesheetHashes = append(loaded.stylesheetHashes, hashes)
 		parts = append(parts, module.loaded.Version)
 		parts = append(parts, hashes...)
@@ -400,6 +408,19 @@ func (p *panel) registerAssets(app *laravel.Registrar) error {
 	assets.ServePublic(app, served)
 
 	return nil
+}
+
+// In debug mode a build may have rewritten one of the host's files since the boot, which an open page then loads with its
+// next visit.
+func (p *panel) currentVersion(ctx context.Context) string {
+	version := p.version
+	for _, file := range p.assets.hostFiles {
+		if current := assets.CurrentURL(ctx, file); current != file {
+			version = bundle.ContentHash([]byte(version + "," + current))
+		}
+	}
+
+	return version
 }
 
 func (a *panelAssets) moduleURLs(ctx context.Context) []string {

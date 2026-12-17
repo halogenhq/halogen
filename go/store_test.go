@@ -144,10 +144,30 @@ func (star) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Resu
 	return nil, nil
 }
 
-type unstar struct{ star }
+// feature writes the clipping's note through its store.
+type feature struct{ store editableClippings }
 
-func (unstar) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+func (feature) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
 	return d.Undoable()
+}
+
+func (feature) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (f feature) Handle(_ context.Context, c *clipping, _ *staffer, _ struct{}) (*action.Result, error) {
+	c.Note = "Front page"
+	f.store.save(*c)
+
+	return action.Success("Featured."), nil
+}
+
+// save writes the clipping under a version of its own.
+func (c editableClippings) save(record clipping) {
+	for i, row := range c.rows {
+		if row.Name == record.Name {
+			c.rows[i] = record
+		}
+	}
+	c.versions[record.Name] += "+"
 }
 
 // Its run writes every clipping or none.
@@ -161,17 +181,15 @@ func (archiveClippings) Authorize(context.Context, *staffer, *clipping) error { 
 
 func (archiveClippings) Handle(context.Context, *clipping, *staffer, struct{}) error { return nil }
 
-func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T) {
-	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
-	err := hooks(clippingResource(store).WithoutViewPage().WithoutCreatePage().
-		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
-		ToolbarActions(action.NewBulkAction(archiveClippings{})).
-		EditHeaderActions()).Boot()
+func TestAStoreResourceRefusesAnUndoWithoutUpdateAndAnAtomicBulkAction(t *testing.T) {
+	err := hooks(clippingResource(foundClippings{}).WithoutViewPage().WithoutCreatePage().WithoutEditPage().
+		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(feature{})).
+		ToolbarActions(action.NewBulkAction(archiveClippings{}))).Boot()
 	if err == nil {
 		t.Fatal("the resource booted")
 	}
 	for _, want := range []string{
-		"its store's records have no model's table, whose row its unstar action reads to undo its run: remove its Undoable",
+		"it has an Undoable action, which its store halogen_test.foundClippings can't serve: the store has no Update method, of StoreUpdater",
 		"its store has no transaction, which its archive-clippings bulk action's Atomic writes every record or none in: remove its Atomic",
 	} {
 		if !strings.Contains(err.Error(), want) {
@@ -180,6 +198,41 @@ func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T
 	}
 	if strings.Contains(err.Error(), "its star action") {
 		t.Errorf("the boot refuses an action that RequiresVersion:\n%s", err)
+	}
+}
+
+func TestAnUndoPutsAStoresRecordBackUnlessItChangedSince(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7"},
+	}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutViewPage().
+			RecordActions(action.NewRecordAction(feature{store}), action.NewEditAction()).EditHeaderActions())
+	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).Client
+	const list, page = "/admin/clippings", "/admin/clippings/hanoi.png"
+	run := func() string {
+		halogentest.CallAction(member.From(list).WithoutRedirects(), page, "feature", nil).AssertFound()
+		if store.rows[0].Note != "Front page" {
+			t.Fatalf("the action left the note %q", store.rows[0].Note)
+		}
+
+		return halogentest.UndoURL(t, member.Get(list).AssertOK())
+	}
+
+	undo := run()
+	member.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
+	halogentest.AssertNotified(t, member.Get(list).AssertOK(), schema.StatusSuccess, "Undone.")
+	if store.rows[0].Note != "Old Quarter" {
+		t.Errorf("the undo left the note %q", store.rows[0].Note)
+	}
+
+	undo = run()
+	store.save(clipping{Name: "hanoi.png", Note: "Cover story"})
+	member.From(list).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
+	if store.rows[0].Note != "Cover story" {
+		t.Errorf("the undo took back a later note: %q", store.rows[0].Note)
 	}
 }
 
