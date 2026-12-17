@@ -6,11 +6,10 @@
 //! reads and writes, within the panel's [rate limits](crate::ai::Mcp::rate_limit) and in a
 //! `halogen.mcp` span that names the tool and the resource.
 
-mod confirmation;
-mod context;
-mod server;
-mod tasks;
-mod tools;
+pub(crate) mod confirmation;
+pub(crate) mod context;
+pub(crate) mod server;
+pub(crate) mod tasks;
 mod transport;
 
 pub(crate) use self::transport::serve;

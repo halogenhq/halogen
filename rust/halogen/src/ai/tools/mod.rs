@@ -21,9 +21,9 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::context::Round;
-use super::server::{Caller, McpServer};
-use crate::ai::{self, Decision, Operation, ResourceScope, Scope, Tool};
+use super::{Decision, Operation, ResourceScope, Scope, Tool};
+use crate::mcp::context::Round;
+use crate::mcp::server::{Caller, McpServer};
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
 use crate::tenancy::{Identified, TenantOwnership};
@@ -67,7 +67,7 @@ impl Tool {
     }
 }
 
-pub(super) async fn listed<U: PanelUser>(
+pub(crate) async fn listed<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
 ) -> laravel::Result<Vec<rmcp::model::Tool>> {
@@ -130,13 +130,13 @@ async fn can<U: PanelUser>(
     operation: Operation<'_>,
 ) -> laravel::Result<Decision> {
     let exposure = Interface::Ai.exposure(resource);
-    ai::can(&caller.ai.user, &caller.ai.grant, resource, exposure, operation, None).await
+    super::can(&caller.ai.user, &caller.ai.grant, resource, exposure, operation, None).await
 }
 
-pub(super) struct Call<'a, U> {
-    pub(super) panel: &'a AnyPanel<U>,
-    pub(super) caller: &'a Caller<U>,
-    pub(super) round: &'a Round,
+pub(crate) struct Call<'a, U> {
+    pub(crate) panel: &'a AnyPanel<U>,
+    pub(crate) caller: &'a Caller<U>,
+    pub(crate) round: &'a Round,
 }
 
 impl<U: PanelUser> Call<'_, U> {
@@ -213,7 +213,7 @@ fn has_every_action<U>(caller: &Caller<U>) -> bool {
     caller.ai.grant.scopes().any(|scope| *scope == every)
 }
 
-#[tool_router(vis = "pub(super)")]
+#[tool_router(vis = "pub(crate)")]
 impl<U: PanelUser> McpServer<U> {
     #[tool(name = "describe-resources", title = "Describe resources",
         description = "Describes the admin panel's resources that you may reach, or the one you name: what each holds, its \
@@ -358,14 +358,14 @@ fn payload<T: Serialize>(value: T) -> Value {
 }
 
 #[derive(Debug)]
-pub(super) struct Answer {
-    pub(super) about: String,
-    pub(super) value: Value,
+pub(crate) struct Answer {
+    pub(crate) about: String,
+    pub(crate) value: Value,
 }
 
 impl Answer {
     // A fresh ULID names the text's boundary, so that the data can't close it.
-    pub(super) fn into_result(self) -> CallToolResult {
+    pub(crate) fn into_result(self) -> CallToolResult {
         let mut result = CallToolResult::structured(self.value.clone());
         result.content = vec![ContentBlock::text(untrusted(&self.about, &self.value))];
         result
@@ -382,7 +382,7 @@ fn untrusted(about: &str, value: &Value) -> String {
 }
 
 #[derive(Debug)]
-pub(super) enum Failure {
+pub(crate) enum Failure {
     Tool(ToolError),
     InputRequired(Box<InputRequiredResult>),
     StepUp(ResourceScope),
@@ -427,16 +427,16 @@ impl From<ToolError> for Failure {
 
 /// A tool execution error: its code, its message, and what else the model needs to correct itself.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct ToolError {
+pub(crate) struct ToolError {
     #[serde(rename = "error")]
-    pub(super) code: &'static str,
+    pub(crate) code: &'static str,
     message: String,
     #[serde(flatten)]
     details: Map<String, Value>,
 }
 
 impl ToolError {
-    pub(super) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -455,12 +455,12 @@ impl ToolError {
             .with("fields", Value::Object(fields))
     }
 
-    pub(super) fn with(mut self, name: &str, value: Value) -> Self {
+    pub(crate) fn with(mut self, name: &str, value: Value) -> Self {
         self.details.insert(name.to_owned(), value);
         self
     }
 
-    pub(super) fn into_result(self) -> CallToolResult {
+    pub(crate) fn into_result(self) -> CallToolResult {
         let has_details = !self.details.is_empty();
         let message = self.message.clone();
         let value = json!(Payload::<()>::Error(self));
