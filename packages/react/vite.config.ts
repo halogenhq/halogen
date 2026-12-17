@@ -178,6 +178,7 @@ export default defineConfig({
         license: { fileName: 'licenses.md' },
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
+        sourcemap: true,
         rolldownOptions: {
             preserveEntrySignatures: 'strict',
             input: {
