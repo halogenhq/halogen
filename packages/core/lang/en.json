@@ -1104,6 +1104,8 @@
     "ai.proposals.record": ":action :record?",
     "ai.proposals.records.one": ":action :count :label: :records?",
     "ai.proposals.records.other": ":action :count :label: :records?",
+    "ai.errors.stale.one": ":records changed since it was read, so nothing ran, and the other records are as they were. Ask again for a proposal on the records as they are now.",
+    "ai.errors.stale.other": ":records changed since they were read, so nothing ran, and the other records are as they were. Ask again for a proposal on the records as they are now.",
     "assistant.title": "Assistant",
     "assistant.open": "Open the assistant",
     "assistant.ask": "Ask the assistant",
