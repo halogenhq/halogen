@@ -129,6 +129,10 @@ pub struct SelectFilter {
     /// Whether the user can search the choices.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// Whether the server finds the choices as the user types, and labels the chosen ones, through
+    /// the filter-options endpoint.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub search_results: bool,
     /// Whether a searchable relationship filter loads its first related records with the page.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub preload: bool,
@@ -500,6 +504,14 @@ mod tests {
             (&json!(true), &json!("Nobody"), &json!("3"))
         );
         assert!(author.get("options").is_none() && author.get("multiple").is_none());
+        let topics = round_trip(BuiltinFilter::SelectFilter(SelectFilter {
+            filter: base("topics", "Topics"),
+            multiple: true,
+            search_results: true,
+            ..SelectFilter::default()
+        }));
+        assert_eq!(topics["searchResults"], json!(true));
+        assert!(author.get("searchResults").is_none());
     }
 
     #[test]

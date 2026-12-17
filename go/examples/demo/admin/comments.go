@@ -63,7 +63,7 @@ func Comments() *Resource[models.Comment] {
 			return api.NewReadAccess().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
 		}).
 		// A comment reads with its post, which its title names.
-		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
 			return query.With("post")
 		}).
 		RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
@@ -127,7 +127,7 @@ func Comments() *Resource[models.Comment] {
 
 // A reader's name alone doesn't tell one comment from another. A comment read without its post, as a save leaves it, goes
 // by its reader's name.
-func commentTitle(comment *models.Comment) string {
+func commentTitle(_ context.Context, comment *models.Comment) string {
 	if comment.Post == nil {
 		return comment.AuthorName
 	}

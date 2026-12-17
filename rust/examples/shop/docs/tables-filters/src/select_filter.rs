@@ -124,6 +124,67 @@ pub mod query {
     }
 }
 
+pub mod of_a_query {
+    use halogen::table::{SelectFilter, Table};
+    use laravel::db::Builder;
+
+    use crate::models::{Customer, Order, User};
+
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.filters((
+            //#region tables/select-filter/customer-country
+            SelectFilter::query("customer_country")
+                .label("Customer’s country")
+                .multiple()
+                .search_results_with(countries_matching)
+                .option_labels_with(country_labels)
+                .query_with(
+                    |query: Builder<Order>, _user: &User, countries: &[String]| {
+                        let customers = Customer::query()
+                            .filter(Customer::country.is_in(countries.to_vec()))
+                            .select_column(Customer::id);
+                        query.filter(Order::customer_id.is_in(customers))
+                    },
+                ),
+            //#endregion tables/select-filter/customer-country
+        ))
+    }
+
+    //#region tables/select-filter/countries
+    /// The first 50 countries that customers live in whose name holds `search`.
+    async fn countries_matching(
+        search: String,
+    ) -> laravel::Result<Vec<(String, String)>> {
+        let countries: Vec<String> = Customer::query()
+            .filter(Customer::country.contains(&search))
+            .distinct()
+            .order_by(Customer::country)
+            .limit(50)
+            .pluck(Customer::country)
+            .await?;
+        Ok(countries
+            .into_iter()
+            .map(|country| (country.clone(), country))
+            .collect())
+    }
+
+    /// The countries of `countries` that a customer lives in.
+    async fn country_labels(
+        countries: Vec<String>,
+    ) -> laravel::Result<Vec<(String, String)>> {
+        let known: Vec<String> = Customer::query()
+            .filter(Customer::country.is_in(countries))
+            .distinct()
+            .pluck(Customer::country)
+            .await?;
+        Ok(known
+            .into_iter()
+            .map(|country| (country.clone(), country))
+            .collect())
+    }
+    //#endregion tables/select-filter/countries
+}
+
 pub mod option_label {
     use crate::models::{Customer, Order};
     use halogen::table::{SelectFilter, Table};

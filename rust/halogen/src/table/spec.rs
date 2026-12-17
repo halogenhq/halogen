@@ -113,6 +113,27 @@ pub trait FilterSpec: Send + Sync + 'static {
         None
     }
 
+    /// What keeps the filter from working, for `owner`'s boot check. None by default.
+    fn problems(&self, owner: &str) -> Vec<String> {
+        let _ = owner;
+        Vec::new()
+    }
+
+    /// The options that the filter finds on the server for `search`, as the user types. None for a
+    /// filter whose options the page holds, which is the default.
+    fn search_results(&self, search: String) -> Option<BoxFuture<'static, Vec<schema::SelectOption>>> {
+        let _ = search;
+        None
+    }
+
+    /// The options of `values`, with their labels, among those that a filter finds on the server,
+    /// leaving out the values that it doesn't offer. None for a filter whose options the page holds,
+    /// which is the default.
+    fn option_labels(&self, values: Vec<String>) -> Option<BoxFuture<'static, Vec<schema::SelectOption>>> {
+        let _ = values;
+        None
+    }
+
     /// The JSON Schema 2020-12 of the filter's value, which a client that lists the records without
     /// the panel's pages, such as an MCP client, sends as JSON, and [`FilterValue::from_json`]
     /// reads: any text by default, and `false`, which no value passes, for a value that JSON Schema

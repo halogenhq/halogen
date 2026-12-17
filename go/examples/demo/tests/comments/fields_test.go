@@ -67,7 +67,7 @@ func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client 
 // They belong to the title whose ID is 1.
 func forgeSections(r *Resource[models.Category]) *Resource[models.Category] {
 	return r.Policy(open[models.Category]()).
-		QueryFunc(func(query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
 			return query.WhereEq("publication_id", 1)
 		})
 }
@@ -192,7 +192,7 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 			Update: func(*meetup) auth.Ability[models.User] { return everyone() },
 			Delete: func(*meetup) auth.Ability[models.User] { return everyone() },
 		}).
-		QueryFunc(func(query *model.Builder[meetup], _ *models.User) *model.Builder[meetup] {
+		QueryFunc(func(_ context.Context, query *model.Builder[meetup], _ *models.User) *model.Builder[meetup] {
 			return query.WhereEq("online", false)
 		}).
 		Table(func(m *meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
@@ -215,12 +215,12 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
-		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Slug)).
-				SearchFunc(func(query *model.Builder[models.Post], _ *models.User, search string) *model.Builder[models.Post] {
+				SearchFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User, search string) *model.Builder[models.Post] {
 					return query.WhereEq("slug", search)
 				}).
 				DefaultSortBy(table.NewNamedSort("shortest_title", table.SortDirectionAsc).
@@ -364,14 +364,14 @@ func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
-		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
 		}).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Searchable(table.NewRelatedSearch(&p.User, "email")).
 				Filters(table.NewRelationshipSelectFilter(&p.User, "name").
-					QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 						return query.WhereEq("role", models.RoleAuthor)
 					}))
 		})
@@ -418,16 +418,16 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 		Policy(policy).
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
-		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
 			return query.WhereEq("status", models.CommentStatusApproved).OrWhere("status", "=", models.CommentStatusSpam)
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(table.NewTextColumn(&c.AuthorName)).
-				SearchFunc(func(query *model.Builder[models.Comment], _ *models.User, search string) *model.Builder[models.Comment] {
+				SearchFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User, search string) *model.Builder[models.Comment] {
 					return query.WhereEq("author_name", search).OrWhere("author_email", "=", search)
 				}).
 				Tabs(table.NewTab("all"), table.NewTab("flagged").
-					QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
 						return query.WhereEq("status", models.CommentStatusSpam).OrWhere("ip_address", "=", flagged)
 					}))
 		})

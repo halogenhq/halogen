@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/core",
-    "version": "0.4.1",
+    "version": "0.5.0-dev.0",
     "description": "Framework-free frontend code for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
     "keywords": [
         "admin-panel",
@@ -72,6 +72,11 @@
             "@halogenhq/source": "./src/chart.ts",
             "types": "./dist/chart.d.ts",
             "import": "./dist/chart.js"
+        },
+        "./formatted-value": {
+            "@halogenhq/source": "./src/formatted-value.ts",
+            "types": "./dist/formatted-value.d.ts",
+            "import": "./dist/formatted-value.js"
         },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",

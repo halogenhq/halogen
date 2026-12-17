@@ -522,12 +522,29 @@ impl Run<'_> {
             ..
         } = *self.settings;
         let started = Instant::now();
-        let first = request(0).await?;
-        let (response, statements) = self.planner.capture(async { first.await }).await?;
+        let capture = self.planner.start().await?;
+        let mut sent = 0;
+        let captured = async {
+            if capture.reconnected() {
+                check(&request(sent).await?.await, answer)?;
+                then().await?;
+                sent += 1;
+            }
+            request(sent).await
+        }
+        .await;
+        let captured = match captured {
+            Ok(captured) => captured,
+            Err(error) => {
+                capture.stop().await?;
+                return Err(error);
+            }
+        };
+        sent += 1;
+        let (response, statements) = capture.run(async { captured.await }).await?;
         check(&response, answer)?;
         then().await?;
         // A capture that closed the connections leaves the pools cold, which only a quick request's samples would show.
-        let mut sent = 1;
         if self.planner.reconnects() && started.elapsed() < Duration::from_secs_f64(case_seconds) {
             check(&request(sent).await?.await, answer)?;
             then().await?;

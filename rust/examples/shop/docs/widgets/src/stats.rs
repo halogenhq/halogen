@@ -121,6 +121,19 @@ pub mod supplied_values {
     }
 }
 
+pub mod formatted_values {
+    use halogen::widgets::{Formatted, Stat};
+    use laravel::time::ToSpan;
+    pub fn stats() -> [Stat; 2] {
+        //#region widgets/stats/formatted-values
+        [
+            Stat::new("Product images", Formatted::bytes(1_250_000_000)),
+            Stat::new("Time to ship", Formatted::duration(31.hours())),
+        ]
+        //#endregion widgets/stats/formatted-values
+    }
+}
+
 pub mod counts {
     use crate::models::{Customer, User};
     use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
@@ -253,6 +266,18 @@ pub mod descriptions {
         //#region widgets/stats/11
         Stat::new("Returns", 4).description("Last 30 days")
         //#endregion widgets/stats/11
+    }
+}
+
+pub mod description_values {
+    use halogen::widgets::{Formatted, Stat};
+    use laravel::time::Timestamp;
+    pub fn stat(placed_at: Timestamp) -> Stat {
+        //#region widgets/stats/description-values
+        Stat::new("Orders today", 18)
+            .description("The last one :placed")
+            .description_value("placed", Formatted::since(placed_at))
+        //#endregion widgets/stats/description-values
     }
 }
 

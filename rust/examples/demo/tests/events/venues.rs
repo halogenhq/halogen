@@ -530,6 +530,11 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .assert_halogen_partial_reload()
         .equals("widget:venue-activity.stats.0.label", "Meetups held")
         .equals("widget:venue-activity.stats.0.value", 2)
+        .equals("widget:venue-activity.stats.0.description", "The last one :last")
+        .equals(
+            "widget:venue-activity.stats.0.descriptionValues.last.format",
+            json!({ "type": "moment", "format": "since" }),
+        )
         .equals("widget:venue-activity.stats.1.label", "Seats reserved")
         .equals("widget:venue-activity.stats.1.value", 15);
     Ok(())
