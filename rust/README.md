@@ -11,8 +11,8 @@ The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
 ```
 
 Add the plugin to the panel, in `src/admin/mod.rs`. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
