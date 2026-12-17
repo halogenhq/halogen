@@ -175,6 +175,10 @@ func TestTheLastBackupOfADestinationStays(t *testing.T) {
 		if exists, err := storage.Use("backups").Exists(client.Context(), "shop/"+name); err != nil || exists != want {
 			t.Errorf("%s is there: %t, %v", name, exists, err)
 		}
+		key := strings.TrimPrefix(record(name), "/admin/backups/")
+		if exists, err := (backup.Backups[user]{}).Exists(client.Context(), key); err != nil || exists != want {
+			t.Errorf("the store holds %s: %t, %v", name, exists, err)
+		}
 	}
 }
 

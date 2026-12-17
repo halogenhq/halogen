@@ -126,6 +126,17 @@ func (Backups[U]) Find(ctx context.Context, key string, _ *U) (*Backup, error) {
 	return withID(backupsOf(statuses), key), nil
 }
 
+// Exists reports whether an archive's ID is key. Whoever may list the
+// backups finds every one, so one that Find doesn't give is gone.
+func (Backups[U]) Exists(ctx context.Context, key string) (bool, error) {
+	statuses, err := destinations(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return withID(backupsOf(statuses), key) != nil, nil
+}
+
 func withID(backups []Backup, id string) *Backup {
 	for i := range backups {
 		if backups[i].ID == id {

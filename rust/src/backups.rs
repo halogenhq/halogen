@@ -115,11 +115,16 @@ impl<U: BackupUser> TableSource<U> for Backups {
 }
 
 impl<U: BackupUser> RecordStore<U> for Backups {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete, Capability::Exists];
 
     async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<Backup>> {
         let backups = backups(destinations().await?)?;
         Ok(backups.into_iter().find(|backup| backup.id == key))
+    }
+
+    // Whoever may list the backups finds every one, so one that `find` doesn't give is gone.
+    async fn exists(&self, key: &str) -> laravel::Result<bool> {
+        Ok(backups(destinations().await?)?.iter().any(|backup| backup.id == key))
     }
 
     // The disks say which archive is the newest now, whatever the list showed.

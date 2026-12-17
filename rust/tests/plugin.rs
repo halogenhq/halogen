@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::path::PathBuf;
 
 use halogen::action::DeleteAction;
+use halogen::store::RecordStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, Panel, any_user};
@@ -194,6 +195,9 @@ async fn the_last_backup_of_a_destination_stays(app: Application) -> laravel::Re
     let disk = laravel::storage::disk("backups")?;
     assert!(!disk.exists(&format!("shop/{OLD}")).await?);
     assert!(disk.exists(&format!("shop/{NEW}")).await?);
+    let store = halogen_backup::Backups;
+    assert!(!RecordStore::<FixtureUser>::exists(&store, &key(OLD)).await?);
+    assert!(RecordStore::<FixtureUser>::exists(&store, &key(NEW)).await?);
     Ok(())
 }
 
