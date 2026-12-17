@@ -787,7 +787,15 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
 }
 
+// refused tells the stream and the model a call's error. A policy's refusal is a security event, with the assistant's
+// origin.
 func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.ContentPart {
+	if refusal.code == "forbidden" {
+		dispatch(x.r, AuthorizationDenied{
+			Panel: x.panel.path, Actor: x.panel.users.Current(x.r).AuthIdentifier(), Origin: OriginOf(x.r),
+			Method: http.MethodPost, Path: x.panel.basePath() + "/assistant/conversations/" + x.conversation,
+		})
+	}
 	x.emit(runEvent{Event: "failure", ToolCallID: call.ID, ErrorText: refusal.message})
 	encoded, _ := refusal.json()
 
