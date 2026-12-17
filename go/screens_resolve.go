@@ -12,24 +12,24 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+	"golang.org/x/text/language"
+	printing "golang.org/x/text/message"
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
 
-// A screen's limits, which its contract sets too.
-const (
-	maxScreenParts = 12
-	maxScreenStats = 6
-	maxScreenTitle = 120
-)
+// The most characters of a saved screen's title, which its contract sets too.
+const maxScreenTitle = 120
 
 var screenFunctions = map[schema.ScreenAggregate]rows.Function{
 	schema.ScreenAggregateCount: rows.FunctionCount,
@@ -70,12 +70,9 @@ func (p *panel) screenToolbox(r *web.Request, credential string) *toolbox {
 // the part names, its query and its columns. A part's data answers at base, a slash and the part's index. It answers
 // every fault, by its path, in the parts' order, and a screen's own before them.
 func (b *toolbox) resolveScreen(r *web.Request, screen schema.Screen, base string) ([]resolvedPart, validation.Errors) {
-	var faults validation.Errors
-	if count := utf8.RuneCountInString(screen.Title); count == 0 || count > maxScreenTitle {
-		faults.Add("title", fmt.Sprintf("A screen's title has 1 to %d characters.", maxScreenTitle))
-	}
-	if len(screen.Parts) == 0 || len(screen.Parts) > maxScreenParts {
-		faults.Add("parts", fmt.Sprintf("A screen has 1 to %d parts.", maxScreenParts))
+	// A screen past its contract reads nothing, since a span of millions of days would hold as many buckets.
+	faults := contractFaults(r, contract.DefinitionScreen, screen, "screen")
+	if len(faults) > 0 {
 		return nil, faults
 	}
 	parts := make([]resolvedPart, len(screen.Parts))
@@ -93,6 +90,102 @@ func (b *toolbox) resolveScreen(r *web.Request, screen schema.Screen, base strin
 	}
 
 	return parts, faults
+}
+
+// contractFaults are the places where value, a screen or one of its parts, isn't what the contract's definition
+// describes, each in the words of its keyword's bound. A part's own place is its type's branch: the others refuse its
+// type alone. The value itself is at root.
+func contractFaults(r *web.Request, definition string, value any, root string) validation.Errors {
+	var faults validation.Errors
+	encoded, err := json.Marshal(value)
+	var invalid *jsonschema.ValidationError
+	if err == nil {
+		invalid, err = contract.Check(definition, encoded)
+	}
+	if err != nil {
+		r.Report(err)
+		faults.Add(root, "The screen couldn't be checked.")
+
+		return faults
+	}
+	var collect func(invalid *jsonschema.ValidationError)
+	collect = func(invalid *jsonschema.ValidationError) {
+		causes := invalid.Causes
+		if _, ok := invalid.ErrorKind.(*kind.OneOf); ok {
+			causes = slices.DeleteFunc(slices.Clone(causes), refusesType)
+			if len(causes) == 0 {
+				faults.Add(faultPath(append(slices.Clone(invalid.InstanceLocation), "type"), root), "A part is a table, stats, a chart, a record, a widget or a text.")
+				return
+			}
+		}
+		if len(causes) == 0 {
+			faults.Add(faultPath(invalid.InstanceLocation, root), faultMessage(invalid.ErrorKind))
+		}
+		for _, cause := range causes {
+			collect(cause)
+		}
+	}
+	if invalid != nil {
+		collect(invalid)
+	}
+
+	return faults
+}
+
+// refusesType reports whether a branch of a part's union refuses the part's type, which makes it another type's.
+func refusesType(branch *jsonschema.ValidationError) bool {
+	if _, ok := branch.ErrorKind.(*kind.Const); ok && len(branch.InstanceLocation) > 0 && branch.InstanceLocation[len(branch.InstanceLocation)-1] == "type" {
+		return true
+	}
+
+	return slices.ContainsFunc(branch.Causes, refusesType)
+}
+
+// faultPath writes a place as the faults do, parts[1].stats[0].days, and the value's own as root.
+func faultPath(location []string, root string) string {
+	var path strings.Builder
+	for _, token := range location {
+		if _, err := strconv.Atoi(token); err == nil {
+			fmt.Fprintf(&path, "[%s]", token)
+			continue
+		}
+		if path.Len() > 0 {
+			path.WriteByte('.')
+		}
+		path.WriteString(token)
+	}
+	if path.Len() == 0 {
+		return root
+	}
+
+	return path.String()
+}
+
+// faultMessage words a fault by its keyword and its bound, and any other in the validator's words, which name no
+// value of the screen's.
+func faultMessage(fault jsonschema.ErrorKind) string {
+	counted := func(n int, noun string) string {
+		if n == 1 {
+			return "1 " + noun
+		}
+		return fmt.Sprintf("%d %ss", n, noun)
+	}
+	switch fault := fault.(type) {
+	case *kind.Maximum:
+		return "At most " + fault.Want.RatString() + "."
+	case *kind.Minimum:
+		return "At least " + fault.Want.RatString() + "."
+	case *kind.MaxLength:
+		return "At most " + counted(fault.Want, "character") + "."
+	case *kind.MinLength:
+		return "At least " + counted(fault.Want, "character") + "."
+	case *kind.MaxItems:
+		return "At most " + counted(fault.Want, "item") + "."
+	case *kind.MinItems:
+		return "At least " + counted(fault.Want, "item") + "."
+	}
+
+	return fault.LocalizedString(printing.NewPrinter(language.English))
 }
 
 func joinPath(at, field string) string {
@@ -116,6 +209,9 @@ func prefixed(invalid *validation.Errors, at string, faults validation.Errors) {
 }
 
 func (b *toolbox) resolvePart(r *web.Request, part schema.ScreenPart) resolvedPart {
+	if faults := contractFaults(r, contract.DefinitionScreenPart, part, ""); len(faults) > 0 {
+		return resolvedPart{faults: faults}
+	}
 	switch {
 	case part.Text != nil:
 		return resolvedPart{view: schema.ScreenPartView{Type: schema.ScreenPartKindText, Text: &part.Text.Text, Width: part.Text.Width}}
@@ -285,10 +381,6 @@ func partRequest(r *web.Request, own url.Values) *web.Request {
 
 func (b *toolbox) resolveStats(r *web.Request, part schema.ScreenStats) resolvedPart {
 	resolved := resolvedPart{view: schema.ScreenPartView{Type: schema.ScreenPartKindStats, Heading: part.Heading, Width: part.Width}}
-	if len(part.Stats) == 0 || len(part.Stats) > maxScreenStats {
-		resolved.faults.Add("stats", fmt.Sprintf("A row of stats has 1 to %d figures.", maxScreenStats))
-		return resolved
-	}
 	figures := make([]func(r *web.Request) (schema.Stat, error), len(part.Stats))
 	for j, stat := range part.Stats {
 		at := fmt.Sprintf("stats[%d]", j)

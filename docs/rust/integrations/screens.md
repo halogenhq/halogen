@@ -49,6 +49,8 @@ Each part is read again, as the viewer, every time the screen opens. It passes t
 
 So when an admin shares a screen of the orders, a member of staff who reads only some orders sees their figures over those alone.
 
+The words stay the owner's. A screen's title, description, headings, labels and text are what the model wrote for the user who saved it, and no viewer's reading changes them. So the header of another user's screen names its owner and the day it was saved, as "Written by Ada, saved Dec 17, 2026. The figures show what you may see."
+
 A part that names something gone, or closed to the viewer, shows "This part isn't available to you." in its place, and the other parts show. The words say nothing of what the part named. The assistant gets that fault with its path, such as `parts[1].date`.
 
 ## Share, pin and copy a screen
