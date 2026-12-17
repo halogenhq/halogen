@@ -1,0 +1,32 @@
+name: compatibility
+
+# The plugin directory's check, apart from the other workflows, whose results it leaves alone: an application on each
+# Halogen release that an edition allows boots the plugin, which passes its conformance check on each renderer.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    with:
+      edition: rust
+      package: halogen-backup
+      plugin: halogen_backup::BackupPlugin
+
+  go:
+    uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases
+    with:
+      edition: go
+      package: github.com/halogenhq/halogen-backup/go
+      plugin: backup.New[backup.CheckUser]

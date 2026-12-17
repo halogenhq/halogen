@@ -1,0 +1,138 @@
+//! The Backup plugin of Halogen panels, over [`spatie-laravel-backup`](spatie_backup): a card for
+//! each destination that says what is wrong with it, the archives on all of them, and a button that
+//! makes a backup on the queue and follows it to its end.
+//!
+//! The application's user says who sees the backups, who makes and deletes them and who downloads
+//! one, through [`BackupUser`]:
+//!
+//! ```ignore
+//! use halogen_backup::{BackupPlugin, BackupUser};
+//!
+//! impl BackupUser for User {
+//!     fn can_view_backups(&self) -> bool {
+//!         self.is_staff
+//!     }
+//!
+//!     fn can_manage_backups(&self) -> bool {
+//!         self.is_staff
+//!     }
+//!
+//!     fn can_download_backups(&self) -> bool {
+//!         self.is_owner
+//!     }
+//! }
+//!
+//! Panel::new(AdminPolicy::view_panel).plugin::<BackupPlugin>()
+//! ```
+//!
+//! The plugin brings the crate's service provider, with its commands and its settings, so the
+//! application doesn't list it. The panel and its workers share the default cache store, which keeps
+//! the run and its lock.
+
+mod backups;
+mod destinations;
+mod placement;
+mod policy;
+mod runs;
+mod widgets;
+
+use halogen::cluster::ClusterInfo;
+use halogen::i18n::Label;
+use halogen::testing::FixtureUser;
+use halogen::{Cluster, Panel, PanelId, Plugin};
+use laravel::container::Registrar;
+use laravel::foundation::{Providers, ServiceProvider};
+pub use spatie_backup;
+
+pub use self::backups::{BackUpNow, Backup, BackupResource, Backups, DownloadBackup};
+pub use self::placement::Placement;
+pub use self::policy::{BackupPolicy, BackupUser};
+pub use self::runs::{MakeBackup, Run, RunState};
+pub use self::widgets::{DestinationCards, LastRun};
+
+/// The application's backups on a page of the panel.
+#[derive(Clone, Default)]
+pub struct BackupPlugin {
+    cluster: Option<ClusterInfo>,
+    navigation_group: Option<Label>,
+    queue: Option<String>,
+}
+
+impl BackupPlugin {
+    /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
+    pub fn cluster<C: Cluster>(mut self) -> Self {
+        self.cluster = Some(ClusterInfo::of::<C>());
+        self
+    }
+
+    /// Files the page under the application's sidebar `group`.
+    pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+        self.navigation_group = Some(group.into());
+        self
+    }
+
+    /// Makes the backups on `queue`, where a long one holds up no other job.
+    pub fn queue(mut self, queue: impl Into<String>) -> Self {
+        self.queue = Some(queue.into());
+        self
+    }
+
+    fn placement(&self) -> Placement {
+        Placement {
+            cluster: self.cluster,
+            group: self.cluster.is_none().then(|| self.navigation_group.clone()).flatten(),
+        }
+    }
+}
+
+impl<U: BackupUser, P: PanelId> Plugin<U, P> for BackupPlugin {
+    const ID: &'static str = "backup";
+    const SCHEMA: u32 = 1;
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
+    type Config = ();
+
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(spatie_backup::service_provider());
+        providers.add(BackupServiceProvider {
+            queue: self.queue.clone(),
+        });
+    }
+
+    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        panel.configured_resource(BackupResource::<U>::with_configuration(self.placement()))
+    }
+}
+
+pub(crate) struct Queue(pub(crate) Option<String>);
+
+struct BackupServiceProvider {
+    queue: Option<String>,
+}
+
+impl ServiceProvider for BackupServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.instance(Backups);
+        app.instance(Queue(self.queue.clone()));
+        let events = app.events();
+        events.listen(runs::on_success);
+        events.listen(runs::on_failure);
+        events.listen(runs::on_cleanup);
+        events.listen(runs::on_healthy);
+        events.listen(runs::on_unhealthy);
+    }
+}
+
+/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's own tests.
+impl BackupUser for FixtureUser {
+    fn can_view_backups(&self) -> bool {
+        true
+    }
+
+    fn can_manage_backups(&self) -> bool {
+        self.id == 1
+    }
+
+    fn can_download_backups(&self) -> bool {
+        self.id == 1
+    }
+}
