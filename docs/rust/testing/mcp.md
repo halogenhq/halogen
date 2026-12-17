@@ -15,7 +15,7 @@ Call the [MCP endpoint](../integrations/mcp-server.md) through the panel's middl
 
 ## Create an access token
 
-`app.halogen().mcp(&user)` issues a read-only token on first use. Set `scopes` and `only::<R>()` to change its grant. To check issuance itself, create the token explicitly and pass it to the client.
+`app.halogen().mcp(&user)` issues a read-only token on first use. Set `scopes`, `only::<R>()` and `only_tenants([&tenant])` to change its grant. To check issuance itself, create the token explicitly and pass it to the client.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/mcp.rs#testing/mcp/1]{meta='title="tests/mcp.rs"'}
 

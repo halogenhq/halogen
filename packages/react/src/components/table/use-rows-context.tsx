@@ -10,13 +10,13 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { actionUrl, actionsOf } from '@halogenhq/core/action-run';
 import { ROW_PROPS, type Selection } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { actionsOf, menusOf } from '@/components/actions/action-group-menu';
+import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import {
-    actionUrl,
     isShown,
     recordActionRun,
     RowActions,

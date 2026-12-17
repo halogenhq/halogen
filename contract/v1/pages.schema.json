@@ -390,6 +390,13 @@
                         "type": "string"
                     },
                     "type": "array"
+                },
+                "tenants": {
+                    "description": "The names of the tenants that the credential works in, or none for wherever its user works. A\ntenant that the user left is its key.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -436,6 +443,25 @@
                     "description": "Run the resource's actions."
                 }
             ]
+        },
+        "AiTenantOption": {
+            "additionalProperties": false,
+            "description": "A tenant of the user's that a credential may be limited to.",
+            "properties": {
+                "label": {
+                    "description": "The tenant's name, such as `The Forge`.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The tenant's key, which the answer names.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "value",
+                "label"
+            ],
+            "type": "object"
         },
         "AppAuthenticationSecret": {
             "additionalProperties": false,
@@ -1871,6 +1897,13 @@
                         "type": "string"
                     },
                     "type": "array"
+                },
+                "tenants": {
+                    "description": "The user's tenants, which the token works in all of, and in those that the user joins later,\nunless the user picks some. None in a panel without tenants.",
+                    "items": {
+                        "$ref": "#/$defs/AiTenantOption"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -1883,7 +1916,7 @@
             "type": "object"
         },
         "OauthAuthorizeProps": {
-            "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources that the user may narrow them to, before\nAllow or Deny.",
+            "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources and the tenants that the user may narrow\nthem to, before Allow or Deny.",
             "type": "object",
             "allOf": [
                 {
@@ -1929,8 +1962,22 @@
                             },
                             "type": "array"
                         },
+                        "selectedTenants": {
+                            "description": "The keys of the tenants that the user limited the client to before, which the page starts\nwith, or none for a client that works wherever the user does.",
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "tenantOptions": {
+                            "description": "The user's tenants, which the client works in all of, and in those that the user joins later,\nunless the user picks some. None in a panel without tenants.",
+                            "items": {
+                                "$ref": "#/$defs/AiTenantOption"
+                            },
+                            "type": "array"
+                        },
                         "url": {
-                            "description": "Where the answer posts, as `{ request, allow, scopes, resources }`.",
+                            "description": "Where the answer posts, as `{ request, allow, scopes, resources, tenants }`.",
                             "type": "string"
                         }
                     },

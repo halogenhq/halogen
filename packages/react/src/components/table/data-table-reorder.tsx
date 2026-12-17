@@ -1,6 +1,7 @@
 import {
     afterVisits,
     colorClass,
+    keepPageOnRefusal,
     recordTitle,
     resourceCacheTag,
     withRecordOrder,
@@ -19,7 +20,7 @@ import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
-import { keepPageOnRefusal } from '@/lib/writes';
+import { toast } from '@/lib/toast';
 
 type Records = { data: ResourceRecord[] };
 
@@ -96,7 +97,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                         props.records
                             ? { records: withRecordOrder(props.records as Records, keyName, keys) }
                             : undefined,
-                    onHttpException: keepPageOnRefusal(t),
+                    onHttpException: keepPageOnRefusal(t, toast),
                 },
             ),
         );

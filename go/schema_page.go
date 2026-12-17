@@ -718,8 +718,9 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// A save that carries the version that the page showed compares it with
-	// the current one, a record's locked until the save ends.
+	// A record page's save holds its record locked until it ends, and asks
+	// about it again there. A save that carries the version that the page
+	// showed compares it with the current one.
 	sent, versioned := "", false
 	if pg.record != nil || pg.version != nil {
 		if sent, versioned, err = versionIn(values); err != nil {
@@ -730,10 +731,11 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		return pg.failed(p, r, err)
 	}
 	var notification *Notification
+	locks := pg.record != nil
 	submit := func(r *web.Request) error {
-		if versioned {
+		if versioned || locks {
 			var err error
-			if r, err = pg.keepsVersion(r, sent); err != nil {
+			if r, err = pg.keepsVersion(r, sent, versioned); err != nil {
 				return err
 			}
 		}
@@ -754,7 +756,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		settled.Settle(r, err)
 		return err
 	}
-	if p.databaseTransactions || versioned && (pg.record == nil || isRecordInDatabase(r)) {
+	if p.databaseTransactions || versioned && pg.record == nil || locks && isRecordInDatabase(r) {
 		err = db.Transaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
@@ -793,9 +795,9 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 // What a form's record carries its version under, as a resource's does.
 const versionKey = "version"
 
-func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, error) {
+func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) (*web.Request, error) {
 	if pg.record != nil {
-		return pg.record.lock(r, sent)
+		return pg.record.lock(r, sent, versioned)
 	}
 	version, err := pg.version(r)
 	if err != nil || version == "" || version == sent {
