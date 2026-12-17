@@ -713,7 +713,7 @@ impl<U: PanelUser> Assisted<U> {
 // What a message shares, by reference, for the model.
 fn describe(shared: &SharedContext) -> String {
     match shared {
-        SharedContext::Record(record) => format!("the record {} of `{}`", record.key, record.resource),
+        SharedContext::Record(record) => format!("a record of `{}`", record.resource),
         SharedContext::List(list) => format!("the list of `{}` as they see it", list.resource),
         SharedContext::Selection(selection) => format!("records that they selected in `{}`", selection.resource),
         SharedContext::Form(form) => format!("the form of `{}` that they are editing", form.resource),
