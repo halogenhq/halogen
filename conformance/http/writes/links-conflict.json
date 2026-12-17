@@ -1,0 +1,87 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A save that changes only a post's tags moves its version. An editor and an admin open one post in its writer's Posts tab. The editor's save adds a tag and nothing else, so the admin's, from the version that both read, writes nothing and goes back with the tags as they are.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "posts" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "record": { "id": 5, "tags": ["5"], "version": { "$capture": "read" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit?relation=posts",
+                "json": {
+                    "title": "TypeScript 6 in practice",
+                    "stage": "pitch",
+                    "category_id": 1,
+                    "tags": ["1", "5"],
+                    "version": "{read}"
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/edit?relation=posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "persona": "admin",
+                "query": { "relation": "posts" }
+            },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "persona": "admin",
+                "inertia": true,
+                "from": "/admin/forge/staff/3/edit?relation=posts",
+                "json": {
+                    "title": "TypeScript 6 in practice",
+                    "stage": "pitch",
+                    "category_id": 1,
+                    "tags": ["2", "5"],
+                    "version": "{read}"
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/staff/3/edit?relation=posts" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/edit",
+                "persona": "admin",
+                "query": { "relation": "posts" },
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "conflict": { "version": "$any", "theirs": { "tags": ["1", "5"], "$etc": true } } },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "record": { "tags": ["1", "5"], "$etc": true }, "$etc": true } }
+        }
+    ]
+}
