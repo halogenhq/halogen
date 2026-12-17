@@ -18,6 +18,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/tracing"
@@ -477,6 +478,8 @@ func (x *run) heartbeat(ctx context.Context) {
 func (x *run) keepAlive(ctx context.Context) (stop func()) {
 	ticker := time.NewTicker(runHeartbeat)
 	done := make(chan struct{})
+	// The goroutine writes beside the run, in the run's transaction when there is one.
+	touching := db.Concurrent(ctx)
 	go func() {
 		defer ticker.Stop()
 		for {
@@ -486,7 +489,7 @@ func (x *run) keepAlive(ctx context.Context) (stop func()) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if running, err := x.panel.ai.conversations.Touch(ctx, x.answerID); err == nil && !running {
+				if running, err := x.panel.ai.conversations.Touch(touching, x.answerID); err == nil && !running {
 					x.cancel()
 				}
 			}
