@@ -448,8 +448,11 @@ async fn a_customer_whom_the_user_may_not_view_is_left_out(
     app.halogen()
         .store::<OrderResource>(new_order("40501"))
         .acting_as(&staff)
+        .from("/admin/orders/create")
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/admin/orders/create");
+    app.assert_database_missing("orders", json!({ "number": "40501" }))
+        .await;
     Ok(())
 }
 
