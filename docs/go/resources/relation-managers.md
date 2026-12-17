@@ -1,6 +1,6 @@
 ---
 title: Manage related records
-description: Manage a record's orders, products or other related records in a table on its Edit and View pages.
+description: Manage a record's orders, products or other related records in a table on its Edit and View pages, with modals, attach, join rows and actions.
 type: how-to
 related:
   - resources/record-pages
@@ -30,7 +30,7 @@ The command writes `admin/customer_orders.go`, whose `CustomerOrders` returns th
 
 ::include[../../../go/examples/shop/docs/resources/relation-managers/admin/customers.go#resources/relation-managers/3]{meta='title="admin/customers.go"'}
 
-The resource refuses a manager of another model's relation, and the panel refuses to boot without a resource of the related model:
+A resource refuses a manager of another model's relation when the panel registers. The panel needs a resource of the related model, whose policy and scope bound the manager's records, or `Register` fails:
 
 ```text
 halogen: the admin panel's customers resource's orders relation manager: the panel has no resource of Order, whose policy and scope bound the manager's records: register one
@@ -42,11 +42,11 @@ On Edit, users create, edit and delete orders in modals. The server fills the cu
 
 | Setter | Takes | Default |
 |---|---|---|
-| `HeaderActions` | `action.NewCreateAction`, `NewAttachAction`, `NewAssociateAction`, `NewExportAction`, `NewImportAction` | Create, with Export and Import when the manager has them |
+| `HeaderActions` | `action.NewCreateAction`, `NewAttachAction`, `NewAssociateAction`, `NewExportAction`, `NewImportAction` | Create |
 | `RecordActions` | Your record actions, `action.NewEditAction`, `NewDeleteAction`, `NewViewAction`, `NewDetachAction`, `NewDissociateAction` | Edit and Delete |
 | `ToolbarActions` | Your bulk actions, `action.NewDetachBulkAction`, `NewDissociateBulkAction` | None |
 
-The header creates, attaches or associates records. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
+The header creates, attaches or associates records. Until `HeaderActions` replaces it, it also shows **Export** and **Import** when the manager's `Export` and `Import` declare them. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
 
 ## Attach existing records
 
@@ -65,9 +65,9 @@ Give the join table a unique index on its two keys, unless the picker allows dup
 | Picker setter | Effect |
 |---|---|
 | `Preload` | Fetch the choices as the modal opens |
-| `SearchColumns` | Match the columns that the user types into |
+| `SearchColumns` | Match the named columns, in place of `RecordTitleAttribute` |
 | `QueryFunc` | Narrow the related query further, for the user |
-| `AllowDuplicates` | Allow a pair to be linked more than once |
+| `AllowDuplicates` | Offer the records that the owner has already, for a join table without a unique index |
 | `PickFromTable` | Add the related resource's table to the picker |
 | `SlideOver`, `ModalWidth` | Set the presentation |
 
@@ -75,15 +75,23 @@ To compare, filter and sort products while picking, give the picker the product 
 
 ::include[../../../go/examples/shop/docs/resources/relation-managers/admin/suppliers.go#resources/relation-managers/6]{meta='title="admin/suppliers.go"'}
 
-Only `AttachAction` and `AssociateAction` have a picker, and only `AttachAction` takes `AllowDuplicates`, so a picker setter elsewhere doesn't compile.
+Only `AttachAction` and `AssociateAction` have a picker, and only `AttachAction` takes `AllowDuplicates`, so a picker setter elsewhere doesn't compile. `Register` refuses a header that holds an action twice.
 
-## Show the join row's columns
+## Show and edit the join row [#show-the-join-rows-columns]
 
-`table.NewJoinRowIconColumn` draws the preferred flag, and `table.NewJoinRowTextColumn` adds a days suffix to the lead time. Each takes a function over the join row's struct, as `RecordTitleAttribute` takes one over the related model. These columns keep the usual formatters, and the manager reads each page's join rows with one more query. A product that no join row links shows `null`.
+`table.NewJoinRowIconColumn` draws the preferred flag, and `table.NewJoinRowTextColumn` adds a days suffix to the lead time. Each takes a function over the join row's struct, as `RecordTitleAttribute` takes one over the related model. These columns keep the usual formatters, and the manager reads each page's join rows with one more query. Join columns don't sort or search.
 
-`JoinRowForm` lays out its fields over a `*Supply`. **Attach** shows them below its picker, validates them, and writes what they hold into the join row of each product that it links. The edit and View modals show them in a group below the product's own fields, which the form holds under `join_row`, so one save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's fields, and the product's version covers it, so two saves of one link ask which to keep. Without the form, the link takes the columns' defaults, and the boot refuses a field of the manager's own form named `join_row`.
+`JoinRowForm` lays out the link's values over a `*Supply`. **Attach** shows its fields below the picker, validates them, and writes what they hold into the join row of each product that it links. A column that no field writes keeps its default. The edit and View modals show the fields in a group below the product's own, which the form holds under `join_row`. One save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's own fields. The product's version covers the join row too, so two saves of one link ask which to keep.
 
-Join columns don't sort or search. The boot refuses a join row of another struct than the manager's, a column name that the product has too, a join column in a resource's own table and a `JoinRowForm` without **Attach** in the header. The modal uploads no file, runs no `AfterStateUpdated` and serves no options, so the boot refuses those fields too, and a `Unique` rule, which a join row can't take:
+`Register` refuses:
+
+- A `JoinRowForm` without **Attach** in the header, or over a relation that isn't `belongs_to_many`.
+- A join column over another struct than the `JoinRowForm`'s, or whose name the product has too.
+- A join column in a resource's own table.
+- A field of the manager's form named `join_row`.
+- A file field and an `AfterStateUpdated`, since the attach modal uploads no file and sends no state.
+- A relationship select, and a select that loads its options from the server. Give it `Options` instead.
+- A `Unique` rule, which a join row can't take:
 
 ```text
 its JoinRowForm checks lead_time_days with Unique, which a join row can't take: give the join table a unique index
@@ -91,7 +99,7 @@ its JoinRowForm checks lead_time_days with Unique, which a join row can't take: 
 
 ## Associate through a foreign key
 
-For a `has_many` field such as `Customer.Orders`, whose orders hold `customer_id`, use `action.NewAssociateAction`. Name another column with the tag's `foreign_key`. `action.NewDissociateAction` clears the link and needs a pointer field for the key, or the boot says `it can't dissociate a record: its foreign key customer_id holds no NULL`. Both check the related resource's `Update` on the order.
+For a `has_many` field such as `Customer.Orders`, whose orders hold `customer_id`, use `action.NewAssociateAction`. Name another column with the tag's `foreign_key`. `action.NewDissociateAction` clears the link. Both check the related resource's `Update` on the order. Dissociating writes `NULL`, so the key needs a pointer field, or `Register` says `it can't dissociate a record: its foreign key customer_id holds no NULL`.
 
 ## Run application actions
 
@@ -111,21 +119,23 @@ Both links take the related resource's slug. A nested resource needs a parent in
 
 ## Arrange and count managers
 
-One manager shows as a section, and several as tabs that the `relation` query parameter selects. `halogen.NewRelationGroup` shares a tab, and the resource's `CombineRelationManagersWithFormTabs` puts the record's form first. An `Eager` manager loads with the page, and the others when they show.
+One manager shows as a section, and several as tabs that the `relation` query parameter selects, as in `?relation=orders`. `halogen.NewRelationGroup` gathers managers in one tab, and the resource's `CombineRelationManagersWithFormTabs` puts the record's form first, in the same row of tabs. A manager loads its table when its tab first shows. `Eager` sends it with the page.
 
 `BadgeFunc` counts a customer's orders on the tab and leaves out zero.
 
 ::include[../../../go/examples/shop/docs/resources/relation-managers/badge/orders.go#resources/relation-managers/8]{meta='title="admin/customer_orders.go"'}
 
-The badge reads outside the related resource's scope, so apply any further scope to the count yourself. `VisibleFunc` hides the tab from an owner, and a hidden manager answers `404`.
+The badge reads the owner's records itself, outside the related resource's scope, so apply any further scope to the count yourself. `VisibleFunc` hides the tab from an owner, and a hidden manager's endpoints answer `404`.
 
 ## Choose declarations and placement
 
-`Title` gives the tab's text, the relation's name in title case by default. `RecordTitleAttribute` names the column that identifies one related record, which **Attach** and **Associate** show and search. `Icon` sets the tab's icon.
+`Title` gives the tab's text, the relation's name in title case by default, and `Icon` its icon. `RecordTitleAttribute` names the column that identifies one related record, which **Attach** and **Associate** show and search. `Register` refuses either action without it.
 
-`ModelLabel` and `PluralModelLabel` on the manager's table change the words for one record and several, such as the Create action's **New order**. Words give the plural too; a catalog's label needs both.
+`ModelLabel` and `PluralModelLabel` on the manager's table change the words for one record and several, as the modal's heading and the Create action's label read them. Words give the plural too, and a catalog's label needs both.
 
-The manager holds its own form, rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. The related resource's hooks don't run on its writes. A relationship select in its form searches its options and opens the table of `TableSelect`. The boot refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
+The manager holds its own rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. These run on the manager's writes, and the related resource's own hooks don't.
+
+A relationship select in the manager's form searches its options and opens the table of `TableSelect`. `Register` refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 

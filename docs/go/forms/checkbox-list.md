@@ -1,6 +1,6 @@
 ---
 title: CheckboxList
-description: CheckboxList presents multiple selections as a visible list of checkboxes.
+description: CheckboxList shows every option as a checkbox and writes the checked values as a list, or syncs a belongs-to-many relationship.
 type: reference
 related:
   - forms/form-state
@@ -12,22 +12,22 @@ prerequisites:
 filament: CheckboxList
 ---
 
-`CheckboxList` lets users choose several values without opening a menu.
+`CheckboxList` is a field that shows every option as a checkbox and writes the checked options' values as a list.
 
 ## Usage
 
-`form.NewCheckboxList` takes a pointer to a field of the model that the resource's form function receives:
+`form.NewCheckboxList` takes a pointer to a field of the probe that the resource's form function receives. The customers resource offers the newsletters in two columns. `EnumOptions` lists every newsletter, `Descriptions` puts a line under each, and `BulkToggleable` lets the user check or clear them all at once.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/1]{meta='title="admin/customers.go"'}
 
-**Binds to:** a list field, such as a `db.JSON[[]Newsletter]` or a pointer to one for a nullable column, or a belongs-to-many relationship through `form.NewBelongsToManyCheckboxList`.
+**Binds to:** a list field, such as a `db.JSON[[]Newsletter]` or a pointer to one for a nullable column, whose items are text, numbers or a type defined over one. [`form.NewBelongsToManyCheckboxList`](#checkboxlistbelongs_to_many) binds to a belongs-to-many relationship instead. The create page starts with no box checked.
 
-**Checked at boot:** a list field, and options from `Options` or `EnumOptions`. The server refuses a value outside the options with **The selected newsletters is invalid.** A request that checks more than 500 options fails before any other rule reads them.
+**Checked at boot:** a list field, and options from `Options` or `EnumOptions`. The server checks each checked value against the options.
 
 <details>
 <summary>Boot error</summary>
 
-`laravel.New` returns, for Shop with a checkbox list of the newsletters over a customer's country:
+For Shop with a checkbox list of the newsletters over a customer's country, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country checkbox list chooses several values, which its column, of type string, can't hold: use a list column, such as a db.JSON[[]string]
@@ -39,39 +39,41 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `Options` | `schema.SelectOption` values, from `form.Option` | Offer options in the order given. |
-| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offer each value, labelled by its `Label` method. |
-| [Initial value](#default) | `Default` | `...string` | Start Create with these values checked. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Compute the Create value for the request. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Place a line of text under the labels of the options of its keys. |
-| [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Show matching options disabled. |
-| [Minimum count](#min_items) | `MinItems` | `int` | Require at least the count of checked options when any is checked. |
-| [Maximum count](#max_items) | `MaxItems` | `int` | Refuse more checked options than the count. |
-| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Cap how many values a request may carry. |
-| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Remove the processing cap. |
-| [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or `schema.Responsive[int]` | Lay the options out in fixed or responsive columns. |
-| [Column filling order](#grid_direction) | `GridDirection` | `schema.GridDirection` | Fill down columns rather than across rows. |
-| [Search input](#searchable) | `Searchable` | None | Filter the options by label. |
-| [Selecting all choices](#bulk_toggleable) | `BulkToggleable` | None | Check or clear every enabled option. |
-| [Many-to-many records](#checkboxlistbelongs_to_many) | `form.NewBelongsToManyCheckboxList` | A relationship, a title column | Sync the checked related records when the record saves. |
+| [Declared choices](#options-1) | `Options` | `...schema.SelectOption`, from `form.Option` | Offers the options in the order given. |
+| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value, labelled by its `Label` method. |
+| [Initial value](#default) | `Default` | `...string` | Starts the create page with these boxes checked. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the checked values out for the request. |
+| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Puts a line of text under the labels of those options. |
+| [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Shows matching options disabled and refuses them. |
+| [Minimum count](#min_items) | `MinItems` | `int` | Requires at least that many checked options when any is checked. |
+| [Maximum count](#max_items) | `MaxItems` | `int` | Refuses more checked options than the count. |
+| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Caps how many values a request may carry, 500 by default. |
+| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Removes the cap. |
+| [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or `schema.Responsive[int]` | Lays the options out in columns. |
+| [Column filling order](#grid_direction) | `GridDirection` | `schema.GridDirection` | Fills the columns across or down. |
+| [Search input](#searchable) | `Searchable` | None | Filters the options by label. |
+| [Selecting all choices](#bulk_toggleable) | `BulkToggleable` | None | Checks or clears every enabled option. |
+| [Many-to-many records](#checkboxlistbelongs_to_many) | `form.NewBelongsToManyCheckboxList` | A pointer to a relationship, a title column | Checks related records and syncs their join rows. |
 
-[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. [Validation rules](validation-rules.md) lists the list rules and their messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `Required`. [Validation rules](validation-rules.md#lists-and-choices) lists the rules of a list and their messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Options and values
 
-`Options` and `EnumOptions` each add to the list of options. An option's label describes the choice, and its value is the text that the list column's items decode from.
+`Options` and `EnumOptions` each add to the list of options. An option's label is what the user reads, and its value is the text that the column's items decode from.
 
 ### Declared choices [#options-1]
 
-`Options` offers options in the order given, each from `form.Option(value, label)`. Two options with one value, or a value that the column's items can't hold, stop the boot.
+`Options` takes options from `form.Option(value, label)`, shown in the order given. Two options limit the newsletters to new arrivals and offers, in the shop's own words.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/3]{meta='title="admin/customers.go"'}
+
+The boot stops on a list with no options, two options with one value and a value that the column's items can't hold, such as text in a list of numbers.
 
 [`CheckboxList.Options` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.Options)
 
 ### Enum choices [#enum_options]
 
-`EnumOptions` offers the values it takes, in their order, each labelled by its `Label` method, as `form.Labeled` describes. An option's value is the value's text, as `fmt.Sprint` writes it, so a string type's constants store their own text. Shop's `models.Newsletters` lists the type's constants:
+`EnumOptions` offers the values it takes, in their order, each labelled by its `Label` method, as `form.Labeled` describes. An option's value is the value's text, as `fmt.Sprint` writes it, so a string type's constants store their own text, such as `back_in_stock`. Shop's `models.Newsletters` lists the type's constants.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/4]{meta='title="admin/customers.go"'}
 
@@ -79,7 +81,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Initial value [#default]
 
-`Default` sets the values that the Create page starts checked, which a create also writes when the request leaves the field out. The Edit page shows the stored values. A value that the column can't hold stops the boot.
+`Default` sets the values that the create page starts checked, and a create that leaves the field out writes them. The edit page shows the stored values. This form starts with new arrivals and stock alerts checked. A value that the column can't hold stops the boot.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/5]{meta='title="admin/customers.go"'}
 
@@ -87,17 +89,17 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` computes the Create value for each request from its context, where `auth.User[models.User](ctx)` reads the signed-in user. Its result type, `V`, must be one that the field's column takes, which the boot checks. A field with both `Default` and `DefaultFunc` stops the boot.
+`DefaultFunc` works the create page's values out for each request, whose user `auth.User[models.User](ctx)` reads. Its result type, `V`, must be one that the field's column takes, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
 
 [`CheckboxList.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.DefaultFunc)
 
 ## Describing and disabling options
 
-A description explains an option. A disabled option stays visible, and the server refuses it when a request checks it.
+A description explains an option. A disabled option stays in sight, and the server refuses it.
 
 ### Option descriptions [#descriptions]
 
-`Descriptions` places a line of text under the label of the option of each of its keys. A key that is no option's value stops the boot.
+`Descriptions` puts a line of text under the label of the option of each of its keys. Shop's `models.NewsletterDescriptions` gives one for each newsletter. A key that is no option's value stops the boot with `the newsletters field's description for "weekly" matches none of its options`.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/6]{meta='title="admin/customers.go"'}
 
@@ -105,7 +107,7 @@ A description explains an option. A disabled option stays visible, and the serve
 
 ### Unavailable choices [#disabled_options_with]
 
-`DisabledOptionsFunc` shows the options whose values the function reports without letting the user check them. The function receives each option's value as text, and the server refuses those values too.
+`DisabledOptionsFunc` receives each option's value as text and disables the options it reports. Stock alerts stay in sight, since the store sets them up from a customer's wishlist. The server refuses that value too.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/7]{meta='title="admin/customers.go"'}
 
@@ -113,17 +115,19 @@ A description explains an option. A disabled option stays visible, and the serve
 
 ## Counting
 
-The count rules validate the checked values. The processing cap bounds a request's work before any rule reads them.
+The counts bound what the user checks. The processing limit bounds what the server reads.
+
+The server refuses a value outside the options with **The selected newsletters is invalid.** An empty list passes, so add `Required` when the user must check at least one box.
 
 ### Minimum count [#min_items]
 
-`MinItems` requires at least the count of checked options when any is checked. Add `Required` when an empty list must fail.
+`MinItems` requires at least that many checked options once any is checked.
 
 [`CheckboxList.MinItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.MinItems)
 
 ### Maximum count [#max_items]
 
-`MaxItems` refuses a list longer than the count, and the control stops offering more options once the user reaches it.
+`MaxItems` refuses a longer list. This field takes two newsletters at most. Once two are checked, the control disables the other boxes.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/8]{meta='title="admin/customers.go"'}
 
@@ -131,23 +135,23 @@ The count rules validate the checked values. The processing cap bounds a request
 
 ### Processing limit [#max_items_for_processing]
 
-`MaxItemsForProcessing` caps how many values a request may carry, 500 by default, apart from the count rules. A longer list fails with **The newsletters field has more than 500 items.**, in the field's own words.
+`MaxItemsForProcessing` caps how many values a request may carry, 500 by default. A longer list fails validation with **The newsletters field has more than 500 items.**, before the field's other rules read the values.
 
 [`CheckboxList.MaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.MaxItemsForProcessing)
 
 ### Unbounded processing [#without_max_items_for_processing]
 
-`WithoutMaxItemsForProcessing` removes the cap. Keep a finite cap when a request must bound its work per value.
+`WithoutMaxItemsForProcessing` removes the cap. Keep one where a request must bound its work.
 
 [`CheckboxList.WithoutMaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.WithoutMaxItemsForProcessing)
 
 ## Layout
 
-Choose how the options fill the space that the field takes. Responsive columns follow the width of the field's container.
+The space and the search fit the number of options.
 
 ### Option columns [#columns]
 
-`Columns` lays the options out in as many of its columns as the container fits, each at least 14rem wide. `ResponsiveColumns` takes a `schema.Responsive[int]`, whose counts hold from container sizes up:
+`Columns` lays the options out in as many of its columns as the container fits at 14rem each. `ResponsiveColumns` takes a `schema.Responsive[int]`, whose counts hold from container sizes up. This one starts in one column and switches to three from `schema.ContainerSizeMD`.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/9]{meta='title="admin/customers.go"'}
 
@@ -155,35 +159,37 @@ Choose how the options fill the space that the field takes. Responsive columns f
 
 ### Column filling order [#grid_direction]
 
-The options fill across rows. `GridDirection` with `schema.GridDirectionColumn` fills them down columns instead, column by column.
+The options fill the columns across, row by row. `GridDirection` with `schema.GridDirectionColumn` fills them down, column by column.
 
 [`CheckboxList.GridDirection` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.GridDirection)
 
 ### Search input [#searchable]
 
-`Searchable` adds a search input above the options, which then shows only those whose label holds what the user types.
+`Searchable` adds a search input above the options, which then shows those whose label holds what the user types, whatever the case. A search that matches none shows **No options match.**
 
 [`CheckboxList.Searchable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.Searchable)
 
 ### Selecting all choices [#bulk_toggleable]
 
-`BulkToggleable` offers a control that checks or clears every enabled option. A search limits it to the matching options, and a maximum count removes it.
+`BulkToggleable` adds **Select all**, which checks every enabled option that the search shows, and **Deselect all** once they are all checked. A field with `MaxItems` doesn't offer it.
 
 [`CheckboxList.BulkToggleable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.BulkToggleable)
 
 ## Many-to-many records [#checkboxlistbelongs_to_many]
 
-`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records within the scope of the related model's resource in the panel. When the record saves, it syncs the relationship's join rows to the checked records in the save's transaction, so a save that fails links nothing. The boot refuses `Options` and `DisabledOptionsFunc` on such a list.
+`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records by title, within the scope of the related model's resource in the panel. A save syncs the relationship's join rows to the checked records in the save's transaction, as a [`form.NewBelongsToManySelect`](relationship-select.md#selectbelongs_to_many) does. A checked record that the user can't see stays in the list.
+
+The product form below shows the tags in three columns under a search input.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
 
-To search beyond those 50 records, use a [`form.NewBelongsToManySelect`](select.md), which searches on the server.
+The search filters the loaded records in the browser. A belongs-to-many select searches the database past those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list, a relationship of another kind and a title column that the related model lacks.
 
 [`form.NewBelongsToManyCheckboxList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewBelongsToManyCheckboxList)
 
 ## Testing
 
-Submit the options a user checks, then read the record to check what was saved, and submit a value outside the options to see it refused. A create goes to the new record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
+This test creates a customer as a staff member, with the offers newsletter checked. The create goes on to the new record's edit page, which `AssertRedirectContains` checks. The test then reads the customer and checks that the list holds that newsletter alone. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/tests/customers_test.go#forms/checkbox-list/11]{meta='title="tests/customers_test.go"'}
 
@@ -191,5 +197,6 @@ Submit the options a user checks, then read the record to check what was saved, 
 
 - How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
+- Reference: [Relationship selects](relationship-select.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)

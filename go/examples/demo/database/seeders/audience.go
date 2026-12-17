@@ -10,6 +10,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	settings "github.com/halogenhq/halogen-settings/go"
+
+	"demo/admin"
 	"demo/models"
 )
 
@@ -164,16 +167,12 @@ func audience(ctx context.Context) error {
 		}
 	}
 
-	settings := models.Setting{
-		SiteName:                 "The Forge",
-		Tagline:                  new("Software, written well."),
-		ContactEmail:             "newsroom@example.com",
-		CommentsEnabledByDefault: new(true),
-		StructuredData: new(`{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
-			`"name":"The Forge","url":"https://theforge.example"}`),
-	}
+	publication := admin.Settings{}.Defaults()
+	publication.Tagline = new("Software, written well.")
+	publication.StructuredData = new(`{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
+		`"name":"The Forge","url":"https://theforge.example"}`)
 
-	return model.Create(ctx, &settings)
+	return settings.Save(ctx, &publication)
 }
 
 func leadWith(ctx context.Context, created *models.Issue, is issue) error {

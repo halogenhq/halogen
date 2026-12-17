@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
+import {
+    type CustomColumn,
+    type CustomColumnProps,
+    type ImageColumn,
+    type ResourceRecord,
+    type TextColumn,
+} from '@halogenhq/core';
+import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
 import { ColorColumnCell } from '@/components/columns/color-column';
+import { ColumnCell } from '@/components/columns/column-cell';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { SelectColumnCell } from '@/components/columns/select-column';
@@ -184,6 +192,31 @@ describe('TextColumnCell', () => {
                 timeZone: 'America/New_York',
             }),
         );
+    });
+});
+
+registerHalogenComponent('ReadingTime', () =>
+    Promise.resolve({ default: ({ value }: CustomColumnProps<null, number>) => <span>{`${value} min`}</span> }),
+);
+
+describe('a host’s column', () => {
+    const column: CustomColumn = {
+        ...base,
+        component: 'ReadingTime',
+        custom: 'column',
+        props: null,
+        name: 'reading_time',
+        label: 'Reading time',
+        lazy: true,
+    };
+
+    it('holds a lazy column’s place until its row holds the value, then hands the component the value', async () => {
+        const { container } = render(<ColumnCell column={column} value={undefined} record={{ id: 1 }} />);
+        expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+        expect(container.textContent).toBe('Loading Reading time…');
+        cleanup();
+        render(<ColumnCell column={column} value={7} record={{ id: 1, reading_time: 7 }} />);
+        expect(await screen.findByText('7 min')).toBeTruthy();
     });
 });
 

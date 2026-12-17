@@ -1,6 +1,7 @@
 use halogen::action::{FormAction, PageAction, PageActionGroup, PageActions};
 use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen_settings::{Group, Store};
 use laravel::auth::Access;
 use laravel::cache;
 use laravel::db;
@@ -13,25 +14,46 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
-use crate::models::{Post, Publication, Role, Setting, User};
+use crate::models::{Post, Publication, Role, User};
 use crate::policies::AdminPolicy;
 use crate::{invitations, jobs};
 
-/// What the Settings page edits of the publication's settings.
+/// The publication's settings, a group of the Settings plugin, which its Settings page edits and the
+/// website reads.
 #[derive(Input, Serialize, Deserialize)]
 pub struct Settings {
     pub site_name: String,
     pub tagline: Option<String>,
+    /// Where readers write to the newsroom, and the sender of the magazine's mail.
     pub contact_email: String,
+    /// Whether a new post opens for comments.
     pub comments_enabled_by_default: bool,
+    /// The publisher's JSON-LD, which the website embeds in every post.
     pub structured_data: Option<String>,
 }
 
-/// The publication's settings: a singular resource, which the page reads in `mount` and writes in
-/// `submit`, with the tools that keep the website and its staff working in its header, and a test of
-/// the mail beside the address it goes out from.
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            site_name: "The Forge".to_owned(),
+            tagline: None,
+            contact_email: "newsroom@example.com".to_owned(),
+            comments_enabled_by_default: true,
+            structured_data: None,
+        }
+    }
+}
+
+impl Group for Settings {
+    const NAME: &'static str = "publication";
+}
+
+/// The publication's settings, which every title shares, over the Settings plugin's store, with the
+/// tools that keep the website and its staff working in its header, and a test of the mail beside the
+/// address it goes out from.
 #[halogen::page(
     policy = AdminPolicy::view_settings,
+    store = Store<Settings>,
     navigation_icon = Icon::Settings,
     navigation_sort = 1,
     cluster = WebsiteCluster
@@ -63,27 +85,6 @@ impl halogen::Page for SettingsPage {
         ))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<Option<Settings>> {
-        let setting = Setting::current().await?;
-        Ok(Some(Settings {
-            site_name: setting.site_name,
-            tagline: setting.tagline,
-            contact_email: setting.contact_email,
-            comments_enabled_by_default: setting.comments_enabled_by_default,
-            structured_data: setting.structured_data,
-        }))
-    }
-
-    // Two editors may have the settings open at once, and a save waits for the one before it.
-    async fn version(_user: &User) -> laravel::Result<Option<String>> {
-        let setting = Setting::query()
-            .order_by(Setting::id.asc())
-            .lock_for_update()
-            .first_or_fail()
-            .await?;
-        Ok(Some(setting.updated_at.to_string()))
-    }
-
     // The upkeep of the website and its staff, which the settings' editors reach for less often than the form.
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
         actions.group(
@@ -100,19 +101,6 @@ impl halogen::Page for SettingsPage {
 
     async fn authorize_submit(user: &User) -> laravel::Result<Access> {
         Ok(editors(user))
-    }
-
-    async fn submit(_user: &User, settings: Settings) -> laravel::Result<ActionResult> {
-        Setting::current()
-            .await?
-            .update()
-            .site_name(settings.site_name)
-            .tagline(settings.tagline)
-            .contact_email(settings.contact_email)
-            .comments_enabled_by_default(settings.comments_enabled_by_default)
-            .structured_data(settings.structured_data)
-            .await?;
-        Ok(ActionResult::none())
     }
 }
 

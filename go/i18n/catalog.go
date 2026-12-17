@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"halogenhq.dev/halogen/internal/localize"
@@ -29,8 +30,11 @@ import (
 //
 //	var forge = i18n.NewCatalog("forge", ForgeCalendar, ForgeStartsAt).Messages("en", forgeEn)
 //
-// Panel.Catalog registers it, so that the panel fails to boot when one of its
-// locales lacks a key's message.
+// A counted message has a form for each of the locale's CLDR plural
+// categories under the key, as meetups.held.one and meetups.held.other,
+// which MessageCount picks. Panel.Catalog registers the catalog, so that the
+// panel fails to boot when one of its locales lacks a key's message, or a
+// counted message its other form.
 type Catalog[K ~string] struct {
 	name     string
 	keys     []K
@@ -40,9 +44,12 @@ type Catalog[K ~string] struct {
 
 // AnyCatalog is a catalog of any key type, as a panel registers it.
 type AnyCatalog interface {
+	// Name returns the catalog's name.
+	Name() string
 	// Problems returns what keeps a panel whose locales are locales from
-	// booting with the catalog.
-	Problems(locales []string) []error
+	// booting with the catalog, beside the translations that the panel's host
+	// gives it by locale.
+	Problems(locales []string, translations map[string]map[string]string) []error
 }
 
 // NewCatalog returns the catalog named name of keys, which Messages fills
@@ -75,8 +82,8 @@ func (c *Catalog[K]) Messages(locale string, catalog []byte) *Catalog[K] {
 // request's, or else in en, or else the key itself.
 func (c *Catalog[K]) Message(ctx context.Context, key K) string {
 	for _, locale := range []string{Locale(ctx), English} {
-		if tag, ok := c.find(locale); ok {
-			if message, ok := c.messages[tag][string(key)]; ok {
+		for _, messages := range c.messagesIn(ctx, locale) {
+			if message, ok := messages[string(key)]; ok {
 				return message
 			}
 		}
@@ -85,28 +92,85 @@ func (c *Catalog[K]) Message(ctx context.Context, key K) string {
 	return string(key)
 }
 
+// The messages of the catalog in locale: those that the panel of ctx gives
+// it, then its own.
+func (c *Catalog[K]) messagesIn(ctx context.Context, locale string) []map[string]string {
+	var messages []map[string]string
+	if translated := localize.Translated(ctx, c.name, locale); translated != nil {
+		messages = append(messages, translated)
+	}
+	if tag, ok := c.find(locale); ok {
+		messages = append(messages, c.messages[tag])
+	}
+
+	return messages
+}
+
 // MessageWith returns key's Message with each :name replaced by its value
 // in replace, as Halogen's own messages are.
 func (c *Catalog[K]) MessageWith(ctx context.Context, key K, replace map[string]string) string {
 	return localize.Replace(c.Message(ctx, key), replace)
 }
 
+// MessageCount returns key's message for count in the locale of ctx, in the
+// form that the locale's CLDR plural rules give count, as the renderer's
+// Intl.PluralRules does: key.one, key.few or key.other in the catalog, its
+// other form when it has none of the count's, and en's when the locale has
+// none, with :count and each :name of replace replaced:
+//
+//	// "checks.failed.one": ":count check failed.", "checks.failed.other": ":count checks failed."
+//	health.MessageCount(ctx, ChecksFailed, 3, nil)
+func (c *Catalog[K]) MessageCount(ctx context.Context, key K, count int, replace map[string]string) string {
+	values := maps.Clone(replace)
+	if values == nil {
+		values = map[string]string{}
+	}
+	values["count"] = strconv.Itoa(count)
+
+	return localize.Replace(c.counted(ctx, key, count), values)
+}
+
+func (c *Catalog[K]) counted(ctx context.Context, key K, count int) string {
+	for _, locale := range []string{Locale(ctx), English} {
+		for _, messages := range c.messagesIn(ctx, locale) {
+			if form, ok := localize.Counted(messages, locale, string(key), count); ok {
+				return form
+			}
+		}
+	}
+
+	return string(key)
+}
+
 // Problems returns what keeps a panel whose locales are locales from booting
-// with the catalog: a locale's JSON that isn't an object of messages, a
-// locale of the panel that has no messages in the catalog or lacks the
-// message of a key, and a message whose key the catalog doesn't declare, as
-// a misspelt key's.
-func (c *Catalog[K]) Problems(locales []string) []error {
+// with the catalog, beside translations, the messages that the panel's host
+// gives it by locale: a locale's JSON that isn't an object of messages, a
+// locale of the panel that neither holds, a key whose message, or a counted
+// message's other form, both lack in a locale, and a message whose key the
+// catalog doesn't declare, as a misspelt key's.
+func (c *Catalog[K]) Problems(locales []string, translations map[string]map[string]string) []error {
 	problems := slices.Clone(c.problems)
+	translated := func(locale string) (map[string]string, bool) {
+		for tag, messages := range translations {
+			if strings.EqualFold(tag, locale) {
+				return messages, true
+			}
+		}
+		return nil, false
+	}
 	for _, locale := range locales {
-		tag, ok := c.find(locale)
-		if !ok {
-			problems = append(problems, fmt.Errorf("the %s catalog has no %s messages, a locale of the panel: add them with Messages(%q, ...)", c.name, locale, locale))
+		tag, own := c.find(locale)
+		added, ok := translated(locale)
+		if !own && !ok {
+			problems = append(problems, fmt.Errorf("the %s catalog has no %s messages, a locale of the panel: add them with Messages(%q, ...), or with the panel's CatalogTranslations", c.name, locale, locale))
 			continue
+		}
+		if !own {
+			tag = locale
 		}
 		var missing []string
 		for _, key := range c.keys {
-			if _, ok := c.messages[tag][string(key)]; !ok {
+			if !localize.HasMessage(c.messages[tag], string(key)) && !localize.HasMessage(added, string(key)) {
 				missing = append(missing, fmt.Sprintf("%q", key))
 			}
 		}
@@ -114,19 +178,32 @@ func (c *Catalog[K]) Problems(locales []string) []error {
 			problems = append(problems, fmt.Errorf("the %s catalog's %s messages lack %s", c.name, tag, strings.Join(missing, ", ")))
 		}
 	}
-	for _, tag := range slices.Sorted(maps.Keys(c.messages)) {
+	declared := func(key string) bool { return slices.Contains(c.keys, K(key)) }
+	undeclared := func(what string, messages map[string]string) {
 		var unknown []string
-		for _, key := range slices.Sorted(maps.Keys(c.messages[tag])) {
-			if !slices.Contains(c.keys, K(key)) {
+		for _, key := range slices.Sorted(maps.Keys(messages)) {
+			if !declared(key) && !localize.IsPluralForm(key, declared) {
 				unknown = append(unknown, fmt.Sprintf("%q", key))
 			}
 		}
 		if len(unknown) > 0 {
-			problems = append(problems, fmt.Errorf("the %s catalog's %s messages name keys that it doesn't declare: %s", c.name, tag, strings.Join(unknown, ", ")))
+			problems = append(problems, fmt.Errorf("%s name keys that it doesn't declare: %s", what, strings.Join(unknown, ", ")))
 		}
+	}
+	for _, tag := range slices.Sorted(maps.Keys(c.messages)) {
+		undeclared(fmt.Sprintf("the %s catalog's %s messages", c.name, tag), c.messages[tag])
+	}
+	for _, tag := range slices.Sorted(maps.Keys(translations)) {
+		undeclared(fmt.Sprintf("the panel's %s translations of the %s catalog", tag, c.name), translations[tag])
 	}
 
 	return problems
+}
+
+// Name returns the catalog's name, its namespace, which the panel's
+// CatalogTranslations name it by.
+func (c *Catalog[K]) Name() string {
+	return c.name
 }
 
 func (c *Catalog[K]) find(locale string) (string, bool) {
@@ -145,6 +222,20 @@ func (c *Catalog[K]) find(locale string) (string, bool) {
 //	form.NewTextInput(&p.Title).Label(forge.Label(ForgeTitle))
 func (c *Catalog[K]) Label(key K) Label {
 	return Label{key: string(key), catalog: c, message: func(ctx context.Context) string { return c.Message(ctx, key) }}
+}
+
+// LabelCount returns key's counted message as a Label, as MessageCount words
+// it in the locale of each request that shows it:
+//
+//	form.NewSection("Checks").Description(health.LabelCount(ChecksFailed, failed, nil))
+func (c *Catalog[K]) LabelCount(key K, count int, replace map[string]string) Label {
+	return Label{key: string(key), catalog: c, message: func(ctx context.Context) string { return c.MessageCount(ctx, key, count, replace) }}
+}
+
+// LabelWith returns key's message with the values of its placeholders as a
+// Label, as MessageWith words it in the locale of each request that shows it.
+func (c *Catalog[K]) LabelWith(key K, replace map[string]string) Label {
+	return Label{key: string(key), catalog: c, message: func(ctx context.Context) string { return c.MessageWith(ctx, key, replace) }}
 }
 
 // Label is a catalog's message that a builder shows, in the request's

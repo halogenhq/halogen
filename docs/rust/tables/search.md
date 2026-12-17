@@ -13,15 +13,15 @@ prerequisites:
 filament: searchable
 ---
 
-Let staff find an order by its number or its customer's name, and search other targets of the [resource's table](index.md) without giving each one a visible column.
+Let staff find an order by its number or its customer's name, and search other columns of the [resource's table](index.md) without giving each one a visible column.
 
 ## Make a column searchable
 
-In `OrderResource::table`, `TextColumn::searchable` adds the order's number and the related customer's name to the search box, and `Table::searchable` adds the order's ID and shipping country. The dollar total stays out of the search.
+In `OrderResource::table`, `TextColumn::searchable` adds the order's number and the related customer's name to the search box. `Table::searchable` adds the order's ID and shipping country, which no column shows. The dollar total stays out of the search.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list’s search box."'}
 
-A searchable text column holds a `String` or an `Option<String>`, and any other type doesn't compile. A table's own target of another type, such as the ID, matches a term that parses as that type and equals the value.
+A searchable text column holds a `String` or an `Option<String>`, and `searchable` on any other type doesn't compile. `Table::searchable` takes columns of any type: one that isn't text, such as the ID, matches a term that decodes as its type and equals its value, so `263` finds order 263 and `abc` finds none.
 
 The server cuts the input to 1,000 characters and splits it into words and quoted phrases. Every term must match somewhere: one may match the customer and another the order's number. Past 50 terms, the server searches for the input as one piece.
 
@@ -33,7 +33,7 @@ For a phrase that must occur whole in the notes, `Table::without_split_search_te
 
 ## Word the box and pace the search
 
-The default placeholder names the search's targets, such as **Search Number or Customer**. `Table::search_placeholder` takes words or a catalog's key. This `table` names the two targets, and `search_debounce` shortens the pause after the last keystroke from 500 ms to 250 ms with a `std::time::Duration`.
+The default placeholder names the search's columns, as **Search Number or Customer**. `Table::search_placeholder` takes words or a catalog's key. This `table` names its two columns in its own words, and `search_debounce` shortens the pause after the last keystroke from 500 ms to 250 ms. It takes a length of time, a `std::time::Duration` or a `Span`, and a negative one counts as zero.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/3]{meta='preview="Orders 10263, 10264 and 10265 beside their customer names under a Search by order number or customer box."'}
 
@@ -66,7 +66,7 @@ These columns of `Table<Customer>` each take `searchable_individually()`, which 
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/6]{meta='preview="Customers’ emails and phones under the list’s search box and two boxes of their own, Search Email and Search Phone."'}
 
-The URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user receives and that takes its own search. A computed column names the stored values to search with `searchable_by`.
+The URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user sees and that has its own search. A computed column names the stored columns to search with `searchable_by`.
 
 ## Search a related record's column
 
@@ -74,19 +74,19 @@ The URL carries each column's terms under a key such as `search_columns[email]`,
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/7]
 
-Write `Order::customer` itself in the resource's `table` method, whose path the macro reads to name the target **Customer email**. Without that name, the builder panics with `a table can't search a related record's column without its relation's name`. A column of another model doesn't compile.
+Write the pair in the `table` method of a `#[halogen::resource]`, whose macro reads the relation's path to name the target **Customer email**. Elsewhere the builder has no name for it, and panics with `a table can't search a related record's column without its relation's name`. A column of another model doesn't compile.
 
-A foreign key's search reads up to 1,000 related keys, and past them it filters through a subquery. Other relations filter through a subquery from the start.
+Through a `#[belongs_to]` relation, a term reads up to 1,000 matching keys of the related records, and the foreign key's index finds the orders. Past 1,000, and through any other relation, a subquery finds them.
 
 ## Choose a search mode
 
-`Table::search_mode` takes a `SearchMode`, `Contains` by default, which matches substrings. The other modes change how the model's text columns match. A related record's column keeps matching substrings, and a target of another type keeps matching its value.
+`Table::search_mode` takes a `SearchMode`, `Contains` by default, which matches substrings. The other modes change how the model's own text columns match. A related record's column keeps matching substrings, and a column of another type keeps matching its value.
 
 A [browser table](client-side.md) and a [`search_with` closure](#search-through-a-closure-of-yours) search in `Contains` alone, and the panel refuses to boot with another mode.
 
 ### Trigram matching [#trigram]
 
-`SearchMode::Trigram` searches substrings through an index on PostgreSQL. This customer table searches the email.
+`SearchMode::Trigram` matches substrings through an index on PostgreSQL. This customer table searches the email.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/8]
 
@@ -98,7 +98,7 @@ A column with `without_search_folding()` can't use that folded index. Other data
 
 ### Full-text matching [#fulltext]
 
-For words and phrases in products' names and descriptions, `SearchMode::FullText` lists the most relevant records first, until the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. Each column's own box keeps matching substrings.
+For words and phrases in products' names and descriptions, `SearchMode::FullText` lists the most relevant records first, until the user chooses a sort. A record found only through a column outside the index, such as a related record's name, follows them in the table's default sort. Each column's own box keeps matching substrings.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/10]
 
@@ -108,11 +108,11 @@ Index the same columns in the same order, with the index that the migration choo
 
 | Database | Search |
 |---|---|
-| PostgreSQL | `websearch_to_tsquery` in the language that `search_language` names, `english` by default, which matches the index's |
+| PostgreSQL | `websearch_to_tsquery` in the configuration that `search_language` names, `english` by default, which matches the index's |
 | MySQL, MariaDB | `MATCH ... AGAINST` in boolean mode, over the words that InnoDB's index holds by default: three to 84 characters and no stop word |
 | SQLite | The `products_fts` table, whose triggers keep it current and whose rebuild includes the existing products |
 
-InnoDB's index leaves out `go`, and both halves of `1.92`. A search term with no word in the index matches the records whose indexed columns contain its text, and the other terms still read the index. A stop word counts only when the search has nothing else.
+InnoDB's index leaves out `go`, and both halves of `1.92`. A term with no word in the index matches the records whose indexed columns contain its text, and the other terms still read the index. A stop word counts only when the search has nothing else.
 
 Relevance can't page by a cursor. A full-text table with `cursor_paginate()` or `infinite_scroll()` fails the boot:
 
@@ -132,7 +132,7 @@ When `visible_for` withholds an indexed column from a user, the schema reports `
 
 ### Search-engine matching [#engine]
 
-`Table::search_engine` hands the search to the model's search engine. It takes the query that `#[model(searchable)]` gives the model, as `search_engine(Product::search)`, and sets `SearchMode::Engine`. It comes with Halogen's `search` feature, which enables laravel-rust's own.
+`Table::search_engine` hands the search to the model's search engine and sets `SearchMode::Engine`. It takes the query that `#[model(searchable)]` gives the model, as `search_engine(Product::search)`, and comes with Halogen's `search` feature, which enables laravel-rust's own.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -140,11 +140,9 @@ halogen = { version = "0.4", features = ["search"] }
 laravel-rust = { version = "0.4", features = ["database-postgres"] }
 ```
 
-Keep a searchable column on the table, which shows the box.
+Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past 1,000, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the user may search each text field of its index.
 
-The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the user may search each text field of its index.
-
-The engine matches a word in each field that the model marks for its text, as `#[search]` does, whether or not a searchable column shows it. What it finds could then tell the value of a column that the user doesn't see:
+The engine matches a word in each field that the model marks as text, with `#[search]`, `#[search(prefix)]` or `#[search(full_text)]`, whether or not a searchable column shows it. What it finds could then tell the value of a column that the user doesn't see:
 
 - When `visible_for` withholds such a column from a user, the schema reports `Contains` to them.
 - Their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record.
@@ -177,7 +175,7 @@ Order numbers are unique, and the seed numbers its orders from `10001` to `10320
 
 ### The search box doesn't show
 
-Check what the user can see. The list needs a searchable column, a table's search target or a `search_with` closure, and a column that a policy hides gives that user no target.
+Check what the user can see. The list needs a searchable column, a table's search column or a `search_with` closure, and a column that a policy withholds gives that user nothing to search.
 
 ### "pho" doesn't find "Phở" on SQLite
 
@@ -193,7 +191,7 @@ Check who sees each indexed column. Withholding one makes those users' search ma
 
 ### An engine search misses a typo for some users
 
-Check who sees the column of each marked field. A user from whom the table withholds one searches substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's `#[search]` and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
+Check who sees the column of each marked field. A user from whom the table withholds one searches substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's text mark and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
 
 ## See also
 

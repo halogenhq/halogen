@@ -1,6 +1,6 @@
 ---
 title: TernaryFilter
-description: Filter boolean values, nullable columns or a query closure's condition with yes, no and unrestricted choices.
+description: Filter a boolean column, a nullable column or a closure's condition with yes, no and unrestricted choices.
 type: reference
 related:
   - tables/filter-basics
@@ -12,17 +12,17 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` lets users choose yes, no or either for a boolean, a nullable value or a condition that a closure applies, such as one on related records.
+`TernaryFilter` offers three choices: the records for which a condition holds, those for which it doesn't, and every record.
 
 ## Usage
 
-In `OrderResource`, use `Order::shipped_at` to tell whether an order has shipped. Give each choice a label that describes the orders it keeps.
+In `OrderResource`, `TernaryFilter::new(Order::shipped_at)` tells the shipped orders from those still waiting. Each choice gets a label that describes the orders it keeps.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/1]{meta='title="src/admin/resources/orders.rs"'}
 
-**Binds to:** `bool` and `Option<bool>` compare the stored boolean. Other `Option<T>` columns test whether a value exists.
+**Binds to:** a `bool` or `Option<bool>` column, which the filter compares with `true` or `false`, or any other `Option<T>` column, whose yes keeps the records with a value and no those with `NULL`.
 
-**Compiles only on:** a column that satisfies `Ternary`. A required SKU has neither a boolean value nor a null state.
+**Compiles only on:** a column whose type implements `Ternary`. A required SKU is a `String`, which has neither a boolean value nor a null state.
 
 <details>
 <summary>A <code>TernaryFilter</code> on a text column</summary>
@@ -42,41 +42,43 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 
 </details>
 
+The query string carries the choice: `filter[shipped_at]=1` or `true` for yes, and `0` or `false` for no. Any other value leaves the filter blank. The label, `name` and `always_visible` work as on every filter, which [Filter basics](filter-basics.md) covers.
+
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Names the unrestricted choice. |
-| [Yes label](#true_label) | `true_label` | `impl Into<Label>` | Names the positive answer. |
-| [No label](#false_label) | `false_label` | `impl Into<Label>` | Names the negative answer. |
-| [Default value](#default) | `default` | `bool` | Selects an initial answer. |
-| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` and `query_with` | a name, then `Fn(M::Query, &U, Option<bool>) -> M::Query` | Narrows the query for each answer. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Names the choice that keeps every record, **All** by default. |
+| [Yes label](#true_label) | `true_label` | `impl Into<Label>` | Names the yes choice, **Yes** by default. |
+| [No label](#false_label) | `false_label` | `impl Into<Label>` | Names the no choice, **No** by default. |
+| [Default value](#default) | `default` | `bool` | Opens the list on one answer. |
+| [Query condition](#ternaryfilterquery) | `TernaryFilter::query`, then `query_with` | A name, then `Fn(M::Query, &U, Option<bool>) -> M::Query` | Decides each answer in a closure. |
 
-A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). See [Filter basics](filter-basics.md) for query names and visibility.
+A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
 
 ## Choices
 
 ### Empty value text [#placeholder]
 
-`TernaryFilter::placeholder` changes **All** to **Shipped or not**. Both orders with a shipment time and orders without one can match.
+`TernaryFilter::placeholder` renames the choice that keeps every record. In the usage sample, **All** becomes **Shipped or not**, which keeps the orders with a shipment time and those without one.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
 
 ### Yes label [#true_label]
 
-`true_label` changes **Yes** to **Shipped** for orders with a shipment time.
+`true_label` renames **Yes**. Here **Shipped** keeps the orders whose `shipped_at` holds a time.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
 
 ### No label [#false_label]
 
-`false_label` changes **No** to **Not shipped yet** for orders whose shipment time is null.
+`false_label` renames **No**. Here **Not shipped yet** keeps the orders whose `shipped_at` is null.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
 
 ### Default value [#default]
 
-Use `TernaryFilter::default` with a boolean when the URL sets no table filters. In the products filter tuple, `true` starts the list on products featured on the home page.
+`default(true)` selects yes, and `default(false)` selects no, while the query string sets none of the table's filters, as when the list first opens. Once the URL sets a filter, the URL decides. In the products' filter tuple, this filter opens the list on the products that the home page features.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/3]
 
@@ -84,35 +86,39 @@ Use `TernaryFilter::default` with a boolean when the URL sets no table filters. 
 
 ## Query condition [#ternaryfilterquery]
 
-For a question that no column answers, such as whether a customer has ordered, `TernaryFilter::query("has_orders")` names a filter on no column, and `query_with` gives its condition. The closure receives the customer resource's scoped `Builder<Customer>`, the panel's `&User` and the choice.
+No column says whether a customer has ordered. `TernaryFilter::query("has_orders")` names a filter of no column, whose key is `filter[has_orders]`, and `query_with` gives its condition. The closure receives the customer resource's scoped `Builder<Customer>`, the panel's `&User` and the choice.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
 
-`Some(true)` requires at least one order and `Some(false)` none. While the filter is blank, the closure runs with `None`, which here returns the query as it is. An invalid choice in the URL leaves the filter blank.
+The choice is `Some(true)` for yes and `Some(false)` for no. While the filter is blank, or the URL holds a value that is neither, the closure still runs, with `None`. This one returns the query unchanged for `None`.
 
 On a filter of a column, `query_with` replaces the column's condition, as Filament's `queries` does.
 
-A `TernaryFilter::query` without `query_with` would keep every record, so the panel refuses to boot.
+A `TernaryFilter::query` without `query_with` would keep every record, so the panel refuses to boot:
 
 ```text
 CustomerResource's `has_orders` filter keeps every record: give it its query with `query_with`
 ```
 
-A guest's list runs no filter closure, and this one runs while the filter is blank too, so a list with a `query_with` ternary filter shows a guest no record.
+The boot also refuses a closure whose user type isn't the panel's.
+
+:::warning
+A guest's list runs no filter closure and keeps no record for one. Since a `query_with` ternary filter runs while it's blank too, a list open to guests that has one shows them no record.
+:::
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query_with)
 
 ## Testing
 
-With `has_orders` on the registered `CustomerResource`, use `filter_named` for **Never ordered**. This staff request should include the customer without orders and exclude the buyer.
+`filter_named("has_orders", false)` chooses **Never ordered** on the registered `CustomerResource`. The staff request should list the customer without orders and leave out the buyer.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/ternary_filter.rs#tables/ternary-filter/6]{meta='title="tests/customers.rs"'}
 
-Use `filter` for column questions. Check both answers and the unrestricted list, including a null value for an optional boolean. [Test tables](../testing/tables.md) covers the helpers.
+A filter of a column takes `filter`, as `filter(Order::shipped_at, true)`. Test both answers and the unrestricted list. For an `Option<bool>` column, add a record whose value is `NULL`, which neither answer keeps. [Test tables](../testing/tables.md) covers the helpers.
 
 ## See also
 
 - How-to: [Lay out filters](filter-layout.md)
-- Reference: [Filter basics](filter-basics.md)
+- Reference: [QueryFilter](query-filter.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

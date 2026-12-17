@@ -123,6 +123,10 @@ impl ClusterInfo {
         (self.navigation_label)()
     }
 
+    pub(crate) fn navigation_group(&self) -> Option<Label> {
+        (self.navigation_group)()
+    }
+
     pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
             title: (self.breadcrumb)().text(),
@@ -199,7 +203,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
         Some(Navigation {
             label: self.info.navigation_label(),
             icon: self.info.navigation_icon,
-            group: (self.info.navigation_group)(),
+            group: self.info.navigation_group(),
             sort: self.info.navigation_sort,
             parent: None,
             active_icon: None,
@@ -486,6 +490,19 @@ pub(crate) async fn page_props<U: PanelUser>(
     Ok(member_props(panel, user, cluster, path)
         .await?
         .with("breadcrumbs", cluster.breadcrumbs(panel, title)))
+}
+
+// A member of a cluster shows in the cluster's sub-navigation, so a navigation group has no place.
+pub(crate) fn group_problem<U: 'static>(page: &dyn AnyPage<U>, kind: &str, name: &str) -> Option<String> {
+    let cluster = page.cluster()?;
+    let group = page.navigation()?.group?;
+    Some(format!(
+        "the {kind} `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
+         cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group \
+         to the cluster instead",
+        cluster.name(),
+        group.text()
+    ))
 }
 
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
