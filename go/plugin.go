@@ -25,8 +25,6 @@
 package settings
 
 import (
-	"strconv"
-
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 
@@ -60,12 +58,3 @@ func (*Plugin[U]) Install(app *laravel.Registrar) error {
 
 // Register adds nothing to the panel, whose pages name their stores.
 func (*Plugin[U]) Register(*halogen.Panel[U]) {}
-
-// CheckUser is the user whom the plugin directory's check signs in.
-type CheckUser struct{ ID int64 }
-
-// AuthIdentifier returns the user's ID.
-func (u CheckUser) AuthIdentifier() string { return strconv.FormatInt(u.ID, 10) }
-
-// AuthPassword returns no password.
-func (CheckUser) AuthPassword() string { return "" }

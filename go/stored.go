@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -36,48 +37,58 @@ func query(name, tenant string) *db.Query {
 	return db.Table(table).Where("name", "=", name).Where("tenant", "=", tenant)
 }
 
-func read(ctx context.Context, name, tenant string, locked bool) (*stored, error) {
+// read returns the group's row, or an empty one when it has none.
+func read(ctx context.Context, name, tenant string, locked bool) (stored, bool, error) {
 	rows := query(name, tenant)
 	if locked {
 		rows = rows.LockForUpdate()
 	}
 	found, err := rows.Limit(1).Get[stored](ctx)
 	if err != nil || len(found) == 0 {
-		return nil, err
+		return stored{Payload: "{}"}, false, err
 	}
 
-	return &found[0], nil
+	return found[0], true, nil
 }
 
-func cached(ctx context.Context, name, tenant string) (stored, error) {
+// load returns the group as the cache keeps it, which a missing entry fills
+// from the row.
+func load[S Group](ctx context.Context, tenant string) (*S, error) {
+	name := groupName[S]()
 	memo := cache.Memo()
 	key := cacheKey(name, tenant)
-	if group, ok, err := memo.Get[stored](ctx, key); err != nil || ok {
-		return group, err
-	}
-	found, err := read(ctx, name, tenant, false)
-	if err != nil {
-		return stored{}, err
-	}
-	group := stored{Payload: "{}"}
-	if found != nil {
-		group = *found
-	}
-	// Add keeps what a save put after this read began, where Put would bring
-	// the old values back.
-	if _, err := memo.Add(ctx, key, group, kept); err != nil {
-		return stored{}, err
-	}
-
-	return group, nil
-}
-
-func load[S Group](ctx context.Context, tenant string) (*S, error) {
-	group := defaults[S]()
-	row, err := cached(ctx, group.Group(), tenant)
+	row, ok, err := memo.Get[stored](ctx, key)
 	if err != nil {
 		return nil, err
 	}
+	if !ok {
+		if row, _, err = read(ctx, name, tenant, false); err != nil {
+			return nil, err
+		}
+		// Add keeps what a save put after this read began, where Put would bring
+		// the old values back.
+		if _, err := memo.Add(ctx, key, row, kept); err != nil {
+			return nil, err
+		}
+	}
+
+	return decode[S](ctx, row)
+}
+
+// mount returns the group as its row holds it, whatever the cache keeps.
+func mount[S Group](ctx context.Context, tenant string) (*S, error) {
+	row, _, err := read(ctx, groupName[S](), tenant, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return decode[S](ctx, row)
+}
+
+// decode lays the row's values over the group's defaults, which keep each
+// field that the row lacks at any depth, and decrypts its secrets.
+func decode[S Group](ctx context.Context, row stored) (*S, error) {
+	group := defaults[S]()
 	if err := json.Unmarshal([]byte(row.Payload), &group, opening(ctx)); err != nil {
 		return nil, err
 	}
@@ -97,16 +108,13 @@ func save[S Group](ctx context.Context, tenant string, group *S) error {
 	}
 	var saved stored
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		current, err := read(ctx, name, tenant, true)
+		current, found, err := read(ctx, name, tenant, true)
 		if err != nil {
 			return err
 		}
 		payload := map[string]jsontext.Value{}
-		if current != nil {
-			if err := json.Unmarshal([]byte(current.Payload), &payload); err != nil {
-				return err
-			}
-			saved.Revision = current.Revision
+		if err := json.Unmarshal([]byte(current.Payload), &payload); err != nil {
+			return err
 		}
 		// The stored values that the struct doesn't declare stay, so a release
 		// that is rolled back finds them.
@@ -115,9 +123,9 @@ func save[S Group](ctx context.Context, tenant string, group *S) error {
 		if err != nil {
 			return err
 		}
-		saved = stored{Payload: string(text), Revision: saved.Revision + 1}
+		saved = stored{Payload: string(text), Revision: current.Revision + 1}
 		now := date.Now(ctx)
-		if current != nil {
+		if found {
 			_, err = query(name, tenant).Update(ctx, db.Values{"payload": saved.Payload, "revision": saved.Revision, "updated_at": now})
 
 			return err
@@ -132,29 +140,35 @@ func save[S Group](ctx context.Context, tenant string, group *S) error {
 	}
 
 	return db.AfterCommit(ctx, func(ctx context.Context) error {
-		return cache.Memo().Put(ctx, cacheKey(name, tenant), saved, kept)
+		// The save has committed, and a page reads the row, so a cache that
+		// refuses the group is reported rather than failing the save.
+		if err := cache.Memo().Put(ctx, cacheKey(name, tenant), saved, kept); err != nil {
+			laravel.Report(ctx, err)
+		}
+
+		return nil
 	})
 }
 
 // version returns the group's revision, read with its row locked, which the
 // first read inserts so that a save has a row to lock too.
 func version(ctx context.Context, name, tenant string) (string, error) {
-	found, err := read(ctx, name, tenant, true)
+	row, found, err := read(ctx, name, tenant, true)
 	if err != nil {
 		return "", err
 	}
-	if found == nil {
+	if !found {
 		now := date.Now(ctx)
 		values := db.Values{"name": name, "tenant": tenant, "payload": "{}", "revision": 0, "created_at": now, "updated_at": now}
 		if _, err := db.Table(table).InsertOrIgnore(ctx, values); err != nil {
 			return "", err
 		}
-		if found, err = read(ctx, name, tenant, true); err != nil || found == nil {
-			return "0", err
+		if row, _, err = read(ctx, name, tenant, true); err != nil {
+			return "", err
 		}
 	}
 
-	return strconv.FormatInt(found.Revision, 10), nil
+	return strconv.FormatInt(row.Revision, 10), nil
 }
 
 // sealing encrypts each form.Secret with the application's key.
