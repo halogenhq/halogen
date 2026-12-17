@@ -263,7 +263,8 @@ type Fieldset struct {
 // is at `customer.email`.
 type LayoutRelationship struct {
 	// Key is the name of the related record's key, such as `id`, under which the values of a record
-	// that exists hold it. A save writes no other record than the one that the values name.
+	// that exists hold it. A save writes no other record than the one that the values name. It is
+	// empty for a relation manager's join row, which the owner record and the related record name.
 	Key string `json:"key"`
 	// Label is what the panel calls the record where it names the form's fields, as in a conflict
 	// of two saves.
