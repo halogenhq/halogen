@@ -59,12 +59,20 @@ type keptOutOf struct {
 // within narrows the resource's table on the request by what the exposure keeps out, so that no search, filter, sort,
 // group or summary reaches it.
 func (e exposed) within(r *web.Request) *web.Request {
-	kept := e.exposure().KeptOut
-	if kept == nil {
+	if e.exposure().KeptOut == nil {
 		return r
 	}
 
-	return r.WithContext(context.WithValue(r.Context(), keptOutKey{}, keptOutOf{e.resource.labels.Slug, kept}))
+	return r.WithContext(e.narrowed(r.Context()))
+}
+
+func (e exposed) narrowed(ctx context.Context) context.Context {
+	kept := e.exposure().KeptOut
+	if kept == nil {
+		return ctx
+	}
+
+	return context.WithValue(ctx, keptOutKey{}, keptOutOf{e.resource.labels.Slug, kept})
 }
 
 func (r *resource) keptOut(ctx context.Context) *bind.KeptOut {
@@ -88,8 +96,8 @@ func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 // uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
 // a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
 // page starts with it before any hook, or what an entry shows of the record's relationships. The record's own value may
-// be more than the page shows: a computed entry may mask the column that has its name, and another part of the panel
-// may hide the name, so it leaves both out, of a list's items too.
+// be more than the page shows, so it leaves out what the page doesn't: a column that a computed entry of its name may
+// mask, a name that another part of the panel hides and what a VisibleFunc refuses, in a list's items too.
 func (e exposed) uncomputed(ctx context.Context, record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if e.exposure().KeptOut == nil {
 		return values, nil
@@ -110,6 +118,8 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 	if infolist := e.resource.entries.infolist; infolist != nil {
 		shown = infolist.Entries
 	}
+	// What an entry shows of a relationship is the page's own value.
+	drawn := func(entry bind.Entry) bool { return len(entry.Relations) > 0 || entry.Aggregate != nil }
 	kept := schema.ResourceRecord{}
 	for name := range values {
 		if value, ok := own[name]; ok {
@@ -118,9 +128,12 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 			kept[name] = value
 		}
 	}
+	if err := bind.HideRefused(slices.DeleteFunc(slices.Clone(shown), drawn), record, whole, kept, true); err != nil {
+		return nil, err
+	}
 	access.Hiding(bind.Masks(shown)).Hide(kept)
 	for _, entry := range shown {
-		if value, ok := values[entry.Name]; ok && (len(entry.Relations) > 0 || entry.Aggregate != nil) {
+		if value, ok := values[entry.Name]; ok && drawn(entry) {
 			kept[entry.Name] = value
 		}
 	}
@@ -248,10 +261,18 @@ func exposedPageSize(offered []int, asked string) int {
 	return slices.Max(fitting)
 }
 
-// page answers a page of the records as the list's paginator writes it, with the groups beside it for a grouped list
-// and the summaries for a program that asked.
-func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
-	r = e.within(r)
+// exposedList is a page of the records as a program's query asks for it, before an interface shapes its rows.
+type exposedList struct {
+	// The list's paginator as it writes it, with the groups beside it for a grouped list and the summaries for a program
+	// that asked.
+	page *schema.RecordPage
+	// Each row with the record that it shows, which a store's page may lack.
+	rows    []schema.ResourceRecord
+	records []any
+}
+
+// list reads a page of the list that the query names, through the table that within narrowed r to.
+func (e exposed) list(r *web.Request) (*exposedList, error) {
 	list, asked := e.listFor(r.URL.Query())
 	seen, err := list.resource.tableFor(r)
 	if err != nil {
@@ -265,31 +286,11 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	if err != nil {
 		return nil, err
 	}
-	page := &schema.RecordPage{}
-	if err := remarshal(listing.Records, &page.Page); err != nil {
+	listed := &exposedList{page: &schema.RecordPage{}, records: listing.Rows}
+	if err := remarshal(listing.Records, &listed.page.Page); err != nil {
 		return nil, err
 	}
-	var rows []schema.ResourceRecord
-	if err := json.Unmarshal(page.Page["data"], &rows); err != nil {
-		return nil, err
-	}
-	shown := make([]schema.ResourceRecord, 0, len(rows))
-	for i, row := range rows {
-		if e.exposure().Represent == nil || i >= len(listing.Rows) {
-			shown = append(shown, e.shaped(row))
-			continue
-		}
-		// A record that the user may list but not view is left out of the page.
-		represented, err := e.represented(r, listing.Rows[i])
-		if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		shown = append(shown, e.shaped(represented))
-	}
-	if page.Page["data"], err = json.Marshal(shown); err != nil {
+	if err := json.Unmarshal(listed.page.Page["data"], &listed.rows); err != nil {
 		return nil, err
 	}
 	if query.Group != nil {
@@ -298,7 +299,7 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 			return nil, err
 		}
 		if of, ok := groups.Value(); ok {
-			page.Groups = append([]schema.RecordGroup{}, of...)
+			listed.page.Groups = append([]schema.RecordGroup{}, of...)
 		}
 	}
 	if summaries {
@@ -311,11 +312,39 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 			return nil, err
 		}
 		if len(all) > 0 {
-			page.Summaries = &schema.TableSummaries{All: all, Page: ofPage}
+			listed.page.Summaries = &schema.TableSummaries{All: all, Page: ofPage}
 		}
 	}
 
-	return page, nil
+	return listed, nil
+}
+
+// page answers a page of the records as the list's paginator writes it.
+func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
+	r = e.within(r)
+	listed, err := e.list(r)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]schema.ResourceRecord, 0, len(listed.rows))
+	for i, row := range listed.rows {
+		if e.exposure().Represent == nil || i >= len(listed.records) {
+			shown = append(shown, e.shaped(row))
+			continue
+		}
+		// A record that the user may list but not view is left out of the page.
+		represented, err := e.represented(r, listed.records[i])
+		if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		shown = append(shown, e.shaped(represented))
+	}
+	listed.page.Page["data"], err = json.Marshal(shown)
+
+	return listed.page, err
 }
 
 func remarshal(value, into any) error {
@@ -327,11 +356,16 @@ func remarshal(value, into any) error {
 	return json.Unmarshal(encoded, into)
 }
 
-// exposedRecord is a record as a program reads it, with its entity tag over the version that its edit page carries.
+// exposedRecord is a record as a program reads it, with the version that its edit page carries and the entity tag over
+// it.
 type exposedRecord struct {
 	key        string
 	attributes schema.ResourceRecord
+	version    schema.RecordVersion
 	etag       string
+	record     any
+	// The resource as the user sees it on the record, the zero value for a record that the host represents.
+	shown schema.Resource
 }
 
 // read answers the record as its View page shows it, or as the exposure's representation builds it.
@@ -345,13 +379,11 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		return exposedRecord{}, err
 	}
 	var attributes schema.ResourceRecord
+	var view schema.RecordView
 	if e.exposure().Represent != nil {
 		attributes, err = e.represented(r, record)
-	} else {
-		var view schema.RecordView
-		if view, err = e.pages().recordViewOf(r, record); err == nil {
-			attributes, err = e.uncomputed(r, record, view.Record)
-		}
+	} else if view, err = e.pages().recordViewOf(r, record); err == nil {
+		attributes, err = e.uncomputed(r, record, view.Record)
 	}
 	if err != nil {
 		return exposedRecord{}, err
@@ -368,10 +400,10 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	}
 	etag, err := httpapi.ETag(routeKey, version)
 
-	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), etag: etag}, err
+	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), version: version, etag: etag, record: record, shown: view.Resource}, err
 }
 
-// The host's value holds the record whole, so the names that the user may not see in the panel are taken out of it,
+// The host's value holds the record whole, so what the user may not see of the record in the panel is taken out of it,
 // which a record that the user may not view is refused.
 func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord, error) {
 	if err := e.authorizeView(r, record); err != nil {
@@ -380,6 +412,18 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	var represented schema.ResourceRecord
 	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
 		return nil, err
+	}
+	whole, err := wire.Record(record)
+	if err != nil {
+		return nil, err
+	}
+	for _, infolist := range e.resource.infolists() {
+		if infolist == nil {
+			continue
+		}
+		if err := bind.HideRefused(infolist.Entries, record, whole, represented, false); err != nil {
+			return nil, err
+		}
 	}
 	access, err := e.resource.hidingAccess(r)
 	if err != nil {
@@ -457,39 +501,41 @@ func programRequest(ctx context.Context, r *web.Request, method string, body any
 	return builtRequest(request), nil
 }
 
-// create writes a record through the create page's path, and answers its route key.
-func (e exposed) create(r *web.Request) (string, error) {
+// uncreatable says why a program can't create a record.
+func uncreatable(requires []string) string {
+	return fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))
+}
+
+// create writes a record through the create page's path, and answers it.
+func (e exposed) create(r *web.Request) (any, error) {
 	r = e.within(r)
 	write, requires, err := e.writeSchema(r, schema.OperationCreate)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(requires) > 0 {
-		return "", &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))}}}}
+		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{uncreatable(requires)}}}}
 	}
 	values, err := e.writeBody(r, write.properties)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	pg := e.pages()
 	writes, err := pg.writes(r, nil, "")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	written, err := programRequest(r.Context(), r, http.MethodPost, values, nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var record any
 	err = pg.transaction(written, func(written *web.Request) error {
 		record, err = writes.store(written)
 		return err
 	})
-	if err != nil {
-		return "", err
-	}
 
-	return e.resource.routeKeyOf(record)
+	return record, err
 }
 
 // update saves the fields that the program sent alone, as a section of the edit page saves, over version, which the
@@ -523,20 +569,39 @@ func (e exposed) update(r *web.Request, record any, version string) error {
 // errStale is a write whose record changed since the version that the program read.
 var errStale = errors.New("halogen: the record changed since its version was read")
 
-// delete runs the Delete action's write on the record, locked and compared with version unless it is empty.
-func (e exposed) delete(r *web.Request, record any, version string) error {
+// The built-in Delete, which the boot found where the access opens deletes.
+func (e exposed) deleteAction() (*bind.Action, bool) {
+	pg := e.pages()
+	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+		for _, action := range bind.Actions(pg.placed(place)) {
+			if action.Builtin == bind.BuiltinDelete && action.Kind == bind.ActionRecord {
+				return action, true
+			}
+		}
+	}
+
+	return nil, false
+}
+
+// readyDelete checks the delete of the record as its page checks it, and answers what runs it: the Delete action's write,
+// on the record locked and compared with version unless it is empty.
+func (e exposed) readyDelete(r *web.Request, record any, version string) (func() error, error) {
 	pg := e.pages()
 	if err := pg.refuseReadOnly(r, "delete", runRecord); err != nil {
-		return err
+		return nil, err
+	}
+	action, ok := e.deleteAction()
+	if !ok {
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return nil, err
 	}
 	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if action, ok := pg.recordAction("delete"); ok && action.Builtin == bind.BuiltinDelete {
-		r = replacingWrite(r, replacedWrite{delete: action.Delete})
-	}
-
+	r = replacingWrite(r, replacedWrite{delete: action.Delete})
 	locked := func(tx *web.Request) error {
 		if version != "" {
 			current, err := e.resource.lockRecord(tx, record)
@@ -554,10 +619,21 @@ func (e exposed) delete(r *web.Request, record any, version string) error {
 		}
 		return pg.deleteLocked(tx, writes, record)
 	}
-	// A store's record has no row to lock.
-	if e.resource.isStored() {
-		return locked(r)
+
+	return func() error {
+		// A store's record has no row to lock.
+		if e.resource.isStored() {
+			return locked(r)
+		}
+		return db.Transaction(r, func(ctx context.Context) error { return locked(r.WithContext(ctx)) })
+	}, nil
+}
+
+func (e exposed) delete(r *web.Request, record any, version string) error {
+	run, err := e.readyDelete(r, record, version)
+	if err != nil {
+		return err
 	}
 
-	return db.Transaction(r, func(ctx context.Context) error { return locked(r.WithContext(ctx)) })
+	return run()
 }

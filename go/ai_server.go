@@ -31,9 +31,9 @@ const (
 type caller struct {
 	user  auth.Authenticatable
 	grant ai.Grant
-	// The key of the credential's limits. A client keeps its own across the tokens that it refreshes.
+	// What a confirmation and a task are bound to. A client keeps its own across the tokens that it refreshes.
 	credential string
-	// The name of the access token's client, and the token's ID.
+	// The client's name, its OAuth registration's or its access token's, and the token's ID.
 	client, token string
 }
 
@@ -118,21 +118,6 @@ func (p *panel) showProtectedResource(r *web.Request) *web.Response {
 	return oauth.Document(oauth.ProtectedResourceMetadata(p.mcpURL(r), p.brandName, issuers...))
 }
 
-func (p *panel) callMCP(r *web.Request) *web.Response {
-	caller, refusal, err := p.authenticateClient(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if refusal != nil {
-		return refusal
-	}
-	if _, err := p.actingAs(r, caller.user); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.Abort(http.StatusNotImplemented)
-}
-
 // It returns who the client acts as, or the answer that refuses it.
 func (p *panel) authenticateClient(r *web.Request) (*caller, *web.Response, error) {
 	resource := p.mcpURL(r)
@@ -182,6 +167,10 @@ func (p *panel) callerOf(ctx context.Context, bearer, audience string) (*caller,
 		}
 		if token != nil && token.Resource == audience {
 			id, found.grant, found.credential = token.User, token.Grant, "oauth:"+token.Client
+			found.token = token.ID
+			if found.client, err = p.clientName(ctx, id, token.Client); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if id == "" {
@@ -194,6 +183,21 @@ func (p *panel) callerOf(ctx context.Context, bearer, audience string) (*caller,
 	found.user = user
 
 	return found, nil
+}
+
+// The name that the client registered, or its ID once its registration is gone.
+func (p *panel) clientName(ctx context.Context, user, id string) (string, error) {
+	connections, err := p.ai.oauth.Connections(ctx, user)
+	if err != nil {
+		return "", err
+	}
+	for _, connection := range connections {
+		if connection.ID == id {
+			return connection.Name, nil
+		}
+	}
+
+	return id, nil
 }
 
 func (p *panel) unauthenticated(ctx context.Context, failure string) *web.Response {

@@ -86,7 +86,7 @@ A [queued action](../actions/queued-actions.md) becomes a task for a client that
 
 ## Limit the rate
 
-A credential makes 120 tool calls a minute, of which 30 may write or run an action. A user's credentials share the same limits. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.
+A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Each user of a shared OAuth client has limits of their own. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 

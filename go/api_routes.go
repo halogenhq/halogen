@@ -22,7 +22,7 @@ const (
 	apiPath = "/api"
 	// RFC 9728, section 3.1: the well-known path precedes the resource's own.
 	protectedResourcePath = "/.well-known/oauth-protected-resource"
-	// The limit per address, which the limits per credential and per user narrow once the credential is read (D49).
+	// The limit per address, which the limits per user narrow once the credential is read (D49).
 	apiPerAddress = 600
 )
 
@@ -93,7 +93,7 @@ func (p *panel) apiChallenge(r *web.Request, failure, detail string) *web.Respon
 }
 
 // Only a personal access token reaches the API: the panel's OAuth tokens are issued for its MCP server alone (RFC 8707).
-// The panel's ability, the tenant and the limits per credential and per user come before any handler, and each refusal
+// The panel's ability, the tenant and the limits per user come before any handler, and each refusal
 // that the panel or a policy answers is a security event.
 func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	bearer := r.BearerToken()

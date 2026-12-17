@@ -196,7 +196,7 @@ func TestAnAPITokenOpensNoPanelThatDeniesItsUser(t *testing.T) {
 	halogentest.NewAPI(t, client, "desk", "/desk/api", tests.Staff(t, ctx, models.RoleEditor)).OpenAPI().AssertOK()
 }
 
-// The limits count each token's calls, and its writes apart, before any
+// The limits count each user's calls, and their writes apart, before any
 // handler, with Retry-After on the call over them.
 func TestTheAPIsLimitsCountCallsAndWritesApart(t *testing.T) {
 	client := tests.NewOf(t, withDesk())

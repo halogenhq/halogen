@@ -1,6 +1,6 @@
 // Package stdio serves the tools of package devmcp over the Model Context
 // Protocol, with the official SDK. Only halogen:mcp imports it, under its
-// build tag, so that no other build of an application holds the SDK.
+// build tag, so that a production build holds none of those tools.
 package stdio
 
 import (

@@ -14,7 +14,8 @@ import (
 // columns that the user may not see included, rather than the route key,
 // the record title attribute and the columns that the page shows. It suits
 // a custom component that reads more of the record than the page declares,
-// and halogen:doctor reports it.
+// and halogen:doctor reports it. The HTTP API and the MCP server send whole
+// rows of it too, without what their access keeps out.
 func (r *Resource[M, U]) WithoutProjection() *Resource[M, U] {
 	r.engine.wholeRecords = true
 

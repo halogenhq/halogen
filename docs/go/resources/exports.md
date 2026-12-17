@@ -41,7 +41,7 @@ Give the file a layout of its own with the columns of `export.New`. This list di
 | `Label` | Header text or a catalog's label |
 | `Prefix`, `Suffix`, `Separator`, `Limit` | Affixes for nonempty cells, list separator and length limit |
 
-The file follows declaration order, whatever order users check the columns in. Inaccessible columns stay out. Use `WithoutDefaultSelection()` to start with nothing checked.
+The file follows declaration order, whatever order users check the columns in. A column that the table's `VisibleFor` hides from the user stays out. Every other column that you list here reaches whoever may export, even if the form or the View page hides its field from them. Use `WithoutDefaultSelection()` to start with nothing checked.
 
 Formula-like text gets a leading quote. Keep `WithoutFormulaInjectionProtection()` for trusted values.
 

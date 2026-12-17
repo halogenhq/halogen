@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -31,8 +32,8 @@ import (
 )
 
 // What VisibleFor and VisibleFunc hide of a record, on each way that it leaves the server: the View page, a row's
-// expansion, an action's modal, the timeline and the HTTP API. The Forge hides nothing of its meetups, so the
-// resources are these tests', on a panel of their own at /feed.
+// expansion, an action's modal, the timeline, the HTTP API and the MCP server. The Forge hides nothing of its meetups,
+// so the resources are these tests', on a panel of their own at /feed.
 
 // The admins alone see what these resources hide.
 var adminsAlone = policies.ViewFee
@@ -47,8 +48,30 @@ func feed(t *testing.T, resources ...halogen.PanelResource[models.User]) *larave
 			AccessTokens(admin.AccessTokens).
 			ActivityLog(admin.Activity).
 			Resources(resources...).
-			API(api.New()))
+			API(api.New()).
+			MCP(mcp.New()))
 	}))
+}
+
+// agent is the role's AI client, on the panel's MCP server.
+func agent(t *testing.T, client *laraveltest.Client, role models.Role) *halogentest.MCP {
+	t.Helper()
+
+	return halogentest.NewMCP(t, client, "feed", "/feed/mcp", tests.Staff(t, client.Context(), role))
+}
+
+// reads is the record of key as the role's script and as their AI client read it.
+func reads(t *testing.T, client *laraveltest.Client, role models.Role, resource string, key int64) map[string]map[string]any {
+	t.Helper()
+	script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role))
+
+	return map[string]map[string]any{
+		"script": script.Get(resource, key).AssertOK().JSON[map[string]any](),
+		"AI client": agent(t, client, role).Tool("get-record", map[string]any{"resource": resource, "key": key}).AssertOK().
+			Structured[struct {
+			Attributes map[string]any `json:"attributes"`
+		}]().Attributes,
+	}
 }
 
 func hiding(slug string) *halogen.Resource[models.Meetup, models.User] {
@@ -167,6 +190,12 @@ func TestARepeatableEntryHidesAFieldOfItsItemsOnEveryWayOut(t *testing.T) {
 			"the HTTP API's record": script.Get("line-ups", meetup.ID).AssertOK().JSON[struct {
 				Speakers []schema.EntryStates `json:"speakers"`
 			}]().Speakers,
+			"the MCP server's record": agent(t, client, role).Tool("get-record", map[string]any{"resource": "line-ups", "key": meetup.ID}).AssertOK().
+				Structured[struct {
+				Attributes struct {
+					Speakers []schema.EntryStates `json:"speakers"`
+				} `json:"attributes"`
+			}]().Attributes.Speakers,
 		} {
 			values := make([]any, len(speakers))
 			for i, speaker := range speakers {
@@ -279,9 +308,9 @@ func fieldsOfASpeaker(t *testing.T, read map[string]any) []string {
 // A resource without an infolist shows its form on the View page. A program that some field is kept from reads the
 // record again, from the model.
 func TestAProgramReadsNoFieldThatTheFormHidesFromItsUser(t *testing.T) {
-	for name, access := range map[string]func(m *models.Meetup) *api.Access{
-		"the whole resource":         func(*models.Meetup) *api.Access { return api.NewReadAccess() },
-		"a resource without a field": func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+	for name, without := range map[string]func(m *models.Meetup) []any{
+		"the whole resource":         func(*models.Meetup) []any { return nil },
+		"a resource without a field": func(m *models.Meetup) []any { return []any{&m.ReservedSeats} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := feed(t, hiding("bookings").
@@ -291,14 +320,15 @@ func TestAProgramReadsNoFieldThatTheFormHidesFromItsUser(t *testing.T) {
 							return []form.Component{form.NewTextInput(&s.Name), form.NewTextInput(&s.Email).VisibleFor(adminsAlone)}
 						}))
 				}).
-				API(access))
+				API(func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(without(m)...) }).
+				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(without(m)...) }))
 			meetup := lineUp(t, client)
 			for role, sees := range map[models.Role]bool{models.RoleAdmin: true, models.RoleEditor: false} {
-				read := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).
-					Get("bookings", meetup.ID).AssertOK().JSON[map[string]any]()
-				_, price := read["price"]
-				if email := slices.Contains(fieldsOfASpeaker(t, read), "email"); price != sees || email != sees {
-					t.Errorf("the %s's script reads the price: %v, and a speaker's email: %v", role, price, email)
+				for program, read := range reads(t, client, role, "bookings", meetup.ID) {
+					_, price := read["price"]
+					if email := slices.Contains(fieldsOfASpeaker(t, read), "email"); price != sees || email != sees {
+						t.Errorf("the %s's %s reads the price: %v, and a speaker's email: %v", role, program, price, email)
+					}
 				}
 			}
 		})
@@ -310,11 +340,11 @@ func TestAProgramReadsNoFieldThatTheFormHidesFromItsUser(t *testing.T) {
 func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 	masked := func(*models.Meetup) string { return "On request" }
 	for name, test := range map[string]struct {
-		access func(m *models.Meetup) *api.Access
-		want   any
+		without func(m *models.Meetup) []any
+		want    any
 	}{
-		"the whole resource":         {func(*models.Meetup) *api.Access { return api.NewReadAccess() }, "On request"},
-		"a resource without a field": {func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.Capacity) }, nil},
+		"the whole resource":         {func(*models.Meetup) []any { return nil }, "On request"},
+		"a resource without a field": {func(m *models.Meetup) []any { return []any{&m.Capacity} }, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := feed(t, hiding("tickets").
@@ -334,17 +364,135 @@ func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 						}),
 					)
 				}).
-				API(test.access))
+				API(func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(test.without(m)...) }).
+				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(test.without(m)...) }))
 			meetup := lineUp(t, client)
 			for _, role := range []models.Role{models.RoleAdmin, models.RoleEditor} {
-				response := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).
-					Get("tickets", meetup.ID).AssertOK()
-				read := response.JSON[map[string]any]()
-				if read["title"] != meetup.Title || read["price"] != test.want || read["reserved_seats"] != test.want {
-					t.Errorf("the %s's script reads %v", role, read)
+				for program, read := range reads(t, client, role, "tickets", meetup.ID) {
+					if read["title"] != meetup.Title || read["price"] != test.want || read["reserved_seats"] != test.want {
+						t.Errorf("the %s's %s reads %v", role, program, read)
+					}
+					speakers, err := json.Marshal(read["speakers"])
+					if err != nil || !strings.Contains(string(speakers), "Lan Phan") || strings.Contains(string(speakers), "lan.phan@example.net") {
+						t.Errorf("the %s's %s reads the speakers %s: %v", role, program, speakers, err)
+					}
 				}
-				if !strings.Contains(response.Body, "Lan Phan") || strings.Contains(response.Body, "lan.phan@example.net") {
-					t.Errorf("the %s's script reads the speakers %v", role, read["speakers"])
+			}
+		})
+	}
+}
+
+// A relationship leads an AI client to the related record, so the venue stays out with the field that holds its key.
+func TestAnAIClientFollowsNoRelationshipThatThePanelHidesFromItsUser(t *testing.T) {
+	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
+		Policy(Policy[models.Venue]{
+			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
+		}).
+		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name)) }).
+		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
+	client := feed(t, venues, hiding("rooms").
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(form.NewTextInput(&m.Title), form.NewTextInput(&m.VenueID))
+		}).
+		Infolist(func(m *models.Meetup) *entries.Infolist {
+			return entries.New(entries.NewTextEntry(&m.Title), entries.NewTextEntry(&m.VenueID).VisibleFor(adminsAlone))
+		}))
+	meetup := lineUp(t, client)
+	loft := models.Venue{Name: "The rooftop loft", City: "Hanoi", Address: "1 Tràng Tiền", CountryCode: "VN", Capacity: 40}
+	if err := model.Create(client.Context(), &loft); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), meetup, db.Values{"venue_id": loft.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	for role, want := range map[models.Role][]string{models.RoleAdmin: {"venue_id of venues " + itoa(loft.ID)}, models.RoleEditor: nil} {
+		read := agent(t, client, role).Tool("get-record", map[string]any{"resource": "rooms", "key": meetup.ID}).AssertOK().
+			Structured[struct {
+			Related []struct {
+				Field    string `json:"field"`
+				Resource string `json:"resource"`
+				Key      string `json:"key"`
+			} `json:"related"`
+		}]()
+		var related []string
+		for _, of := range read.Related {
+			related = append(related, of.Field+" of "+of.Resource+" "+of.Key)
+		}
+		if !slices.Equal(related, want) {
+			t.Errorf("the %s's AI client follows %v, not %v", role, related, want)
+		}
+	}
+}
+
+// The View page shows the capacity of a meetup with a price, a speaker's topic for a keynote, and their email
+// masked.
+func TestAProgramReadsNoMoreThanAVisibleFuncShows(t *testing.T) {
+	for name, test := range map[string]struct {
+		access  func(m *models.Meetup) *api.Access
+		clients []string
+		second  []string
+		refused []string
+	}{
+		"a resource without a field": {
+			func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+			[]string{"script", "AI client"},
+			[]string{"github", "headshot", "keynote", "minutes", "name"},
+			[]string{"id", "speakers", "title"},
+		},
+		"a representation": {
+			func(*models.Meetup) *api.Access {
+				return api.NewReadAccess().Representation(func(m *models.Meetup) evening {
+					return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
+				})
+			},
+			[]string{"script"},
+			[]string{"email", "github", "headshot", "keynote", "minutes", "name"},
+			[]string{"id", "keywords", "price", "reserved_seats", "speakers", "title"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := feed(t, hiding("evenings").
+				Infolist(func(m *models.Meetup) *entries.Infolist {
+					return entries.New(
+						entries.NewTextEntry(&m.Title),
+						entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Price != nil }),
+						entries.NewRepeatableEntry(&m.Speakers).Schema(func(s *models.Speaker) []form.Component {
+							return []form.Component{
+								entries.NewTextEntry(&s.Name),
+								entries.NewTextEntry(&s.Topic).VisibleFunc(func(s *models.Speaker) bool { return s.Keynote }),
+								entries.NewComputedTextEntry("email", func(*models.Speaker) string { return "On request" }),
+							}
+						}),
+					)
+				}).
+				API(test.access).
+				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) }))
+			meetup := lineUp(t, client)
+			priced := reads(t, client, models.RoleAdmin, "evenings", meetup.ID)
+			for _, program := range test.clients {
+				read := priced[program]
+				if read["capacity"] != 80.0 {
+					t.Errorf("the %s reads the capacity of a meetup with a price as %v", program, read["capacity"])
+				}
+				speakers, _ := read["speakers"].([]any)
+				if len(speakers) != 2 {
+					t.Fatalf("the %s reads the speakers %v", program, read["speakers"])
+				}
+				keynote, _ := speakers[0].(map[string]any)
+				talk, _ := speakers[1].(map[string]any)
+				if fields := slices.Sorted(maps.Keys(talk)); keynote["topic"] != "Shipping Rust" || !slices.Equal(fields, test.second) {
+					t.Errorf("the %s reads the keynote %v, and %v of the talk, not %v", program, keynote, fields, test.second)
+				}
+			}
+
+			if err := model.Update(client.Context(), meetup, db.Values{"price": nil}); err != nil {
+				t.Fatal(err)
+			}
+			free := reads(t, client, models.RoleAdmin, "evenings", meetup.ID)
+			for _, program := range test.clients {
+				if fields := slices.Sorted(maps.Keys(free[program])); !slices.Equal(fields, test.refused) {
+					t.Errorf("the %s reads %v of a free meetup, not %v", program, fields, test.refused)
 				}
 			}
 		})
@@ -429,11 +577,23 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 			}).
 			Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	}
-	for name, access := range map[string]func(m *models.Meetup) *api.Access{
-		"the whole resource":         func(*models.Meetup) *api.Access { return api.NewReadAccess() },
-		"a resource without a field": func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
-		"a representation": func(*models.Meetup) *api.Access {
-			return api.NewReadAccess().Representation(func(m *models.Meetup) hosted { return hosted{m.ID, m.Title, m.Venue} })
+	for name, access := range map[string]struct {
+		api func(m *models.Meetup) *api.Access
+		mcp func(m *models.Meetup) *mcp.Access
+	}{
+		"the whole resource": {
+			func(*models.Meetup) *api.Access { return api.NewReadAccess() },
+			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
+		},
+		"a resource without a field": {
+			func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+			func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+		},
+		"a representation": {
+			func(*models.Meetup) *api.Access {
+				return api.NewReadAccess().Representation(func(m *models.Meetup) hosted { return hosted{m.ID, m.Title, m.Venue} })
+			},
+			func(*models.Meetup) *mcp.Access { return mcp.NewReadAccess() },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -450,7 +610,7 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 						}
 					}))
 				}).
-				API(access))
+				API(access.api).MCP(access.mcp))
 			venue := hall(t, client, "The Barn")
 			meetup := lineUp(t, client)
 			if err := model.Update(client.Context(), meetup, db.Values{"venue_id": venue.ID}); err != nil {
@@ -473,10 +633,15 @@ func TestEveryWayOutHidesAFieldOfTheRelatedRecordThatALayoutEdits(t *testing.T) 
 				if !changed["venue.name"] || changed["venue.phone"] != sees {
 					t.Errorf("the %s's timeline shows changes of %v", role, changed)
 				}
-				script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, client.Context(), role)).Get("gatherings", meetup.ID).AssertOK()
-				for place, body := range map[string]string{"the View page": view.Body, "the timeline": timeline.Body, "the HTTP API": script.Body} {
+				for place, body := range map[string]string{"the View page": view.Body, "the timeline": timeline.Body} {
 					if !strings.Contains(body, "The Old Barn") || strings.Contains(body, phone) != sees {
 						t.Errorf("%s shows the %s %s", place, role, body)
+					}
+				}
+				for program, read := range reads(t, client, role, "gatherings", meetup.ID) {
+					venue, _ := read["venue"].(map[string]any)
+					if _, ok := venue["phone"]; venue["name"] != "The Old Barn" || ok != sees {
+						t.Errorf("the %s's %s reads the venue %v", role, program, venue)
 					}
 				}
 			}

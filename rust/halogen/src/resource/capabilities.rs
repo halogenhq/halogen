@@ -67,7 +67,9 @@ use crate::widgets::WidgetConfiguration;
 ///
 /// The pages receive a projection of each record rather than the whole model: the list its route
 /// key, its title and its columns, and the edit and View pages its route key, its title and the
-/// form's fields, or the infolist's entries.
+/// form's fields, or the infolist's entries. `#[halogen::resource(.., without_projection)]` sends
+/// them whole records, and the clients of the HTTP API and the MCP server whole rows, without what
+/// their access keeps out.
 ///
 /// A relation manager bound to its owner record is a resource of the related records too (see
 /// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
