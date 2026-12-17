@@ -427,28 +427,41 @@ func (e exposed) represented(r *web.Request, records []any, listed bool) ([]sche
 	if err != nil {
 		return nil, err
 	}
-	var infolists []*bind.Infolist
-	for _, infolist := range e.resource.infolists() {
-		if infolist != nil {
-			infolists = append(infolists, infolist)
+	var asked []bind.Entry
+	if infolist := e.resource.entries.infolist; infolist != nil {
+		asked = infolist.Entries
+	}
+	for _, list := range e.resource.everyList() {
+		expansion := list.list.Expansion
+		switch {
+		case expansion == nil:
+		case list.lens == nil:
+			asked = slices.Concat(asked, expansion.Entries)
+		default:
+			// Its VisibleFunc may read what the lens's query alone loads.
+			access = access.Hiding(bind.Refusable(expansion.Entries))
 		}
 	}
 	// The host's function reads the record as the list or the View page loaded it, so what a VisibleFunc reads loads
 	// after it.
-	if slices.ContainsFunc(infolists, func(infolist *bind.Infolist) bool { return readRecord(infolist.Entries) }) {
-		if err := e.resource.loadViewed(r, records, listed); err != nil {
+	lacking := make([]bool, len(records))
+	if readRecord(asked) {
+		if lacking, err = e.resource.loadViewed(r, records, listed); err != nil {
 			return nil, err
 		}
 	}
+	refusable := access.Hiding(bind.Refusable(asked))
 	for i, record := range records {
+		if lacking[i] {
+			refusable.Hide(represented[i])
+			continue
+		}
 		whole, err := wire.Record(record)
 		if err != nil {
 			return nil, err
 		}
-		for _, infolist := range infolists {
-			if err := bind.HideRefused(infolist.Entries, record, whole, represented[i], false); err != nil {
-				return nil, err
-			}
+		if err := bind.HideRefused(asked, record, whole, represented[i], false); err != nil {
+			return nil, err
 		}
 		access.Hide(represented[i])
 	}

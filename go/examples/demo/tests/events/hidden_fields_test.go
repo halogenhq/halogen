@@ -568,6 +568,98 @@ func TestAVisibleFuncReadsTheRelationshipsOfOneRecordAndOfAList(t *testing.T) {
 	}
 }
 
+// The View page shows the reading time of a post that an editor wrote. A moderator may list no staff, and the desk's
+// panel lists the editors alone, so their posts' writers are missing where the rule reads them. A lens's query loads the
+// writer whom its expansion's rule for the fee reads, which no other read of the post does.
+func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T) {
+	type article struct {
+		ID          int64  `json:"id"`
+		Title       string `json:"title"`
+		ReadingTime *int32 `json:"reading_time"`
+		Fee         *int64 `json:"fee"`
+	}
+	byAnEditor := func(p *models.Post) bool { return p.User.Role == models.RoleEditor }
+	for name, test := range map[string]struct {
+		reader models.Role
+		desk   bool
+		shown  bool
+	}{
+		"an editor":                      {models.RoleEditor, false, true},
+		"a moderator":                    {models.RoleModerator, false, false},
+		"an editor who lists no writers": {models.RoleEditor, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			staff := panels.NewResource[models.User]().Slug("staff").WithoutCreatePage().WithoutEditPage().
+				Policy(Policy[models.User]{
+					ViewAny: policies.ViewAnyStaff, View: policies.ViewStaffMember, Create: policies.InviteStaff, Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+				}).
+				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
+			if test.desk {
+				staff.QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+					return query.WhereEq("role", models.RoleEditor)
+				})
+			}
+			titles := func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title).Searchable()) }
+			client := feed(t, staff, panels.NewResource[models.Post]().WithoutCreatePage().WithoutEditPage().
+				Policy(Policy[models.Post]{
+					ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+				}).
+				Table(titles).
+				Lenses(panels.NewLens[models.Post]("by-editors").
+					Table(func(p *models.Post) *table.Table {
+						return titles(p).Expand(entries.New(entries.NewTextEntry(&p.Fee).VisibleFunc(byAnEditor)))
+					}).
+					QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+						return query.With("user")
+					})).
+				Infolist(func(p *models.Post) *entries.Infolist {
+					return entries.New(entries.NewRelationshipTextEntry(&p.User, "name"), entries.NewTextEntry(&p.ReadingTime).VisibleFunc(byAnEditor))
+				}).
+				API(func(*models.Post) *api.Access {
+					return api.NewReadAccess().Representation(func(p *models.Post) article { return article{p.ID, p.Title, p.ReadingTime, p.Fee} })
+				}))
+			ctx := client.Context()
+			want := map[int64][]string{}
+			for writer, shown := range map[models.Role]bool{models.RoleEditor: test.shown, models.RoleContributor: false} {
+				title := "Reading aloud, by the " + string(writer)
+				post := models.Post{
+					PublicationID: 1, UserID: tests.Staff(t, ctx, writer).ID, Title: title, Slug: models.Slug(title),
+					Stage: models.StageInReview, Content: new("<p>Begin small.</p>"), ReadingTime: new(int32(4)), Fee: new(int64(1500000)),
+				}
+				if err := model.Create(ctx, &post); err != nil {
+					t.Fatal(err)
+				}
+				want[post.ID] = []string{"id", "title"}
+				if shown {
+					want[post.ID] = []string{"id", "reading_time", "title"}
+				}
+			}
+
+			script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, test.reader))
+			for _, path := range []string{"/posts?search=Reading+aloud", "/posts?search=Reading+aloud&read=by-editors"} {
+				listed := script.Request(http.MethodGet, path, nil).AssertOK().JSON[struct {
+					Data []map[string]any `json:"data"`
+				}]().Data
+				if len(listed) != len(want) {
+					t.Fatalf("%s lists %v", path, listed)
+				}
+				for _, read := range listed {
+					id, _ := read["id"].(float64)
+					if fields := slices.Sorted(maps.Keys(read)); !slices.Equal(fields, want[int64(id)]) {
+						t.Errorf("%s shows %v of the post %v, not %v", path, fields, id, want[int64(id)])
+					}
+				}
+			}
+			for id, fields := range want {
+				read := script.Get("posts", id).AssertOK().JSON[map[string]any]()
+				if shown := slices.Sorted(maps.Keys(read)); !slices.Equal(shown, fields) {
+					t.Errorf("the post %d shows %v, not %v", id, shown, fields)
+				}
+			}
+		})
+	}
+}
+
 // The board may read a post and not edit it. Its form has no rule for the fee, which the View page shows to the admins
 // alone, and its slug stands beside an entry of the same name that the admins alone see.
 func TestAnEntryThatHidesAFieldTakesItOutOfTheTimelineAndARepresentation(t *testing.T) {

@@ -215,41 +215,89 @@ func (r *resource) refusedEntries(ctx context.Context, all []bind.Entry, record 
 }
 
 // loadViewed loads into records what a VisibleFunc reads of a record on the View page: what the infolist shows, and for
-// listed ones the related records that find loads for the form.
-func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) error {
+// listed ones the related records that find loads for the form. It answers which records lack a relationship that the
+// infolist shows: the user may not list the related resource, or the record names one that they don't reach.
+func (r *resource) loadViewed(ctx context.Context, records []any, listed bool) ([]bool, error) {
 	if listed && r.records == nil {
 		for _, record := range records {
 			if err := r.loadRelated(ctx, record); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
+	lacking := make([]bool, len(records))
 	if r.entries.infolist == nil {
-		return nil
+		return lacking, nil
+	}
+	entries := r.entries.infolist.Entries
+	if err := r.loadEntries(ctx, records, entries); err != nil {
+		return nil, err
+	}
+	for _, relation := range relationsOf(entries) {
+		_, allowed, err := listedResource(ctx, relation)
+		if err != nil {
+			return nil, err
+		}
+		for i, record := range records {
+			if lacking[i] = lacking[i] || !allowed; lacking[i] || relation.Kind != "belongs_to" {
+				continue
+			}
+			if !reflect.ValueOf(record).Elem().FieldByIndex(relation.Index).IsZero() {
+				continue
+			}
+			key, err := model.RouteKey(record, relation.ForeignKey)
+			if err != nil {
+				return nil, err
+			}
+			lacking[i] = !reflect.ValueOf(key).IsZero()
+		}
 	}
 
-	return r.loadEntries(ctx, records, r.entries.infolist.Entries)
+	return lacking, nil
 }
 
 // loadEntries loads the relationships and the aggregates that entries show into records, each in one query.
 func (r *resource) loadEntries(ctx context.Context, records []any, entries []bind.Entry) error {
-	var relations []bind.Relation
 	var aggregates []bind.Aggregate
 	for _, entry := range entries {
 		if entry.Aggregate != nil {
 			aggregates = append(aggregates, *entry.Aggregate)
 		}
-		for _, relation := range entry.Relations {
-			if !slices.ContainsFunc(relations, func(loaded bind.Relation) bool { return loaded.Name == relation.Name }) {
-				relations = append(relations, relation)
-			}
-		}
 	}
-	if err := r.loadRelations(ctx, records, relations); err != nil {
+	if err := r.loadRelations(ctx, records, relationsOf(entries)); err != nil {
 		return err
 	}
 
 	return r.entryAggregates(ctx, records, aggregates)
+}
+
+func relationsOf(entries []bind.Entry) []bind.Relation {
+	var relations []bind.Relation
+	for _, entry := range entries {
+		for _, relation := range entry.Relations {
+			if !slices.ContainsFunc(relations, func(known bind.Relation) bool { return known.Name == relation.Name }) {
+				relations = append(relations, relation)
+			}
+		}
+	}
+
+	return relations
+}
+
+// listedResource is the panel's resource of relation's records, nil for a model without one, and whether the user may
+// list them.
+func listedResource(ctx context.Context, relation bind.Relation) (*resource, bool, error) {
+	panel, _ := ctx.Value(panelKey{}).(*panel)
+	if panel == nil {
+		return nil, true, nil
+	}
+	related, ok := panel.resourceOf(modelOf(relation.Related))
+	if !ok {
+		return nil, true, nil
+	}
+	allowed, err := isAllowed(related.authorizeViewAny(ctx))
+
+	return related, allowed, err
 }
 
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
@@ -296,22 +344,19 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 
 // Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.
 func (r *resource) loadRelations(ctx context.Context, records []any, relations []bind.Relation) error {
-	panel, _ := ctx.Value(panelKey{}).(*panel)
 	var loaded, denied []bind.Relation
 	scoped := map[string]*resource{}
 	for _, relation := range relations {
-		if panel != nil {
-			if related, ok := panel.resourceOf(modelOf(relation.Related)); ok {
-				allowed, err := isAllowed(related.authorizeViewAny(ctx))
-				if err != nil {
-					return err
-				}
-				if !allowed {
-					denied = append(denied, relation)
-					continue
-				}
-				scoped[relation.Name] = related
-			}
+		related, allowed, err := listedResource(ctx, relation)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			denied = append(denied, relation)
+			continue
+		}
+		if related != nil {
+			scoped[relation.Name] = related
 		}
 		loaded = append(loaded, relation)
 	}
