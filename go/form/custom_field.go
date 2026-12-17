@@ -3,6 +3,7 @@ package form
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -18,10 +19,11 @@ import (
 type CustomField struct {
 	field[*CustomField]
 
-	component string
-	hostProps any
-	related   bind.RelatedValue
-	search    RelatedSearcher
+	component       string
+	hostProps       any
+	related         bind.RelatedValue
+	search          RelatedSearcher
+	relatedProblems func() []string
 }
 
 // NewCustomField returns a field of the column of field, a pointer to a
@@ -56,6 +58,15 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	resolved, err := c.resolve(probe)
 	if err != nil {
 		return schema.Component{}, nil, err
+	}
+	if c.relatedProblems != nil {
+		var problems []error
+		for _, problem := range c.relatedProblems() {
+			problems = append(problems, fmt.Errorf("the %s field: %s", resolved.field.Column, problem))
+		}
+		if err := errors.Join(problems...); err != nil {
+			return schema.Component{}, nil, err
+		}
 	}
 	props := c.hostProps
 	if props == nil {

@@ -40,6 +40,10 @@ type RelatedSearcher interface {
 	Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error)
 }
 
+// A RelatedValue may also have a Problems() []string method, which says what
+// it can't work with, such as a model whose key isn't an integer, and which
+// the panel's Register returns with the resource and the field.
+
 // Save is what a [RelatedValue] writes its value for. The context carries the
 // user who saves.
 type Save struct {
@@ -65,6 +69,9 @@ func NewRelatedCustomField[M, V any](field *V, component string, value RelatedVa
 	c.related = relatedOf[M, V]{value}
 	if searcher, ok := value.(RelatedSearcher); ok {
 		c.search = searcher
+	}
+	if checked, ok := value.(interface{ Problems() []string }); ok {
+		c.relatedProblems = checked.Problems
 	}
 
 	return c
