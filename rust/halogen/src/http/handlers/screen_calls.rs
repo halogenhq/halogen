@@ -53,9 +53,11 @@ pub(crate) async fn part<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,
-    Params(Segments((conversation, call, part))): Params<Segments<(String, String, usize)>>,
+    Params(Segments((conversation, call, part))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<ScreenPartData>> {
+    // A route's parameters are text, so the part's index is read here.
+    let part: usize = part.parse().map_err(|_| laravel::abort(404))?;
     let screen = called(&panel, &user, &session, &conversation, &call).await?;
     let grant = Grant::new(Scope::ALL);
     let toolbox = Toolbox {
