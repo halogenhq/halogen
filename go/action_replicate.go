@@ -1,11 +1,8 @@
 package halogen
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
-	"net/http"
 	"slices"
 
 	"go.laravel.com/web"
@@ -35,8 +32,8 @@ func (pg *resourcePages) replicate(r *web.Request, trace trace, action *bind.Act
 	return pg.savedRedirect(r, created, true, true)
 }
 
-func (r *resource) replicate(req *web.Request, action *bind.Action, record any) (any, error) {
-	if err := r.authorizeCreate(req); err != nil {
+func (r *resource) replicate(ctx context.Context, action *bind.Action, record any) (any, error) {
+	if err := r.authorizeCreate(ctx); err != nil {
 		return nil, err
 	}
 	copied := r.model.Copy(record)
@@ -68,16 +65,6 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 			values[input.Field.Column] = value
 		}
 	}
-	body, err := json.Marshal(values)
-	if err != nil {
-		return nil, err
-	}
-	request, err := http.NewRequestWithContext(context.WithValue(req.Context(), formlessKey{}, true), http.MethodPost, req.URL.Path, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
 
-	return r.store(builtRequest(request))
+	return r.store(ctx, write{kind: writeReplica, values: values})
 }

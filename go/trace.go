@@ -1,6 +1,8 @@
 package halogen
 
 import (
+	"context"
+
 	"go.laravel.com/tracing"
 	"go.laravel.com/web"
 )
@@ -14,8 +16,12 @@ func newTrace(resource *resource, action string) trace {
 	return trace{resource: resource.Labels().Slug, action: action}
 }
 
+func (t trace) span(ctx context.Context, stage string) (context.Context, tracing.Span) {
+	return tracing.Start(ctx, "halogen."+stage, "halogen.resource", t.resource, "halogen.action", t.action)
+}
+
 func (t trace) start(r *web.Request, stage string) (*web.Request, tracing.Span) {
-	ctx, span := tracing.Start(r.Context(), "halogen."+stage, "halogen.resource", t.resource, "halogen.action", t.action)
+	ctx, span := t.span(r.Context(), stage)
 
 	return r.WithContext(ctx), span
 }

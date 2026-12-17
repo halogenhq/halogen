@@ -5,6 +5,7 @@
 package validate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -15,7 +16,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -25,34 +25,84 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// Values returns the input that the request's body holds, by field, as the
+// JSON that the body has, so that a number keeps every digit.
+func Values(r *web.Request) (map[string]jsontext.Value, error) {
+	input, err := r.Bind[map[string]any]()
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[string]jsontext.Value, len(input))
+	if r.IsJSON() && len(input) > 0 && r.JSONInto(&values) == nil {
+		return values, nil
+	}
+	// A form, or a body that another copy of the request has read.
+	clear(values)
+	for name, value := range input {
+		if values[name], err = json.Marshal(value); err != nil {
+			return nil, err
+		}
+	}
+
+	return values, nil
+}
+
 // Input returns the modal input I that the request's body holds, or its
 // member named member, once [Check] passes it as a create of the fields of
 // inputs, whose probe is an I. Each field that it writes reaches I through
 // its wire type and its Dehydrate.
 func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error) {
 	var input I
-	err := Fill(r, member, inputs, schema.OperationCreate, &input, nil)
+	values, err := valuesOf(r, member)
+	if err != nil {
+		return input, err
+	}
+	_, err = Fill(r, values, inputs, schema.OperationCreate, &input, nil)
 
 	return input, err
 }
 
-// Fill writes the input that the request's body holds into target, a pointer
-// to it, as Input does, for operation's page. On a create, a field that the input
-// leaves out takes its default; on an edit, as a schema page's form with
-// the data that its mount gave, it keeps target's value, as does a field
-// that the user may not see or change. stored is that data, nil on a create.
-func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) error {
-	_, err := FillWritten(r, member, inputs, operation, target, stored)
+// Cleaned returns the input of a form of inputs that the request's body, or
+// its member named member, holds, with each text as its field cleans it.
+func Cleaned(r *web.Request, member string, inputs []bind.Input, operation schema.Operation) (map[string]any, error) {
+	values, err := valuesOf(r, member)
+	if err != nil {
+		return nil, err
+	}
+	_, input, err := Form{Inputs: inputs, Operation: operation, Values: values}.sent(r)
 
-	return err
+	return input, err
 }
 
-// FillWritten fills target as Fill does, and returns the inputs that it
-// wrote: those that the body holds, and on a create those that took their
-// default.
-func FillWritten(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) ([]bind.Input, error) {
-	form := Form{Inputs: inputs, Operation: operation, Member: member, Stored: stored}
-	checked, err := Check(r, form)
+// A member that is no object fails as an empty one does, on what its form requires.
+func valuesOf(r *web.Request, member string) (map[string]jsontext.Value, error) {
+	values, err := Values(r)
+	if err != nil || member == "" {
+		return values, err
+	}
+	held := values[member]
+	if held.Kind() != '{' {
+		return nil, nil
+	}
+	var own map[string]jsontext.Value
+	err = json.Unmarshal(held, &own)
+
+	return own, err
+}
+
+// Fill writes values, the input of a form that writes no resource's record,
+// into target, a pointer to it, for operation's page, and returns the inputs
+// that it wrote: those that values holds, and on a create those that took
+// their default. On an edit, as a schema page's form with the data that its
+// mount gave, a field that values leaves out keeps target's value, as does a
+// field that the user may not see or change. stored is that data, nil on a
+// create. A Precognition request validates what it asks alone.
+func Fill(ctx context.Context, values map[string]jsontext.Value, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) ([]bind.Input, error) {
+	form := Form{Inputs: inputs, Operation: operation, Values: values, Stored: stored}
+	if asked, ok := PrecognitionOf(ctx); ok {
+		form.Asked = &asked
+	}
+	checked, err := Check(ctx, form)
 	if err != nil {
 		return nil, err
 	}
@@ -76,9 +126,8 @@ func FillWritten(r *web.Request, member string, inputs []bind.Input, operation s
 type Form struct {
 	Inputs    []bind.Input
 	Operation schema.Operation
-	// Member names the member of the body that holds the input, or nothing
-	// when the body is the input.
-	Member string
+	// Values is the input by field, as JSON.
+	Values map[string]jsontext.Value
 	// Stored is the record that an edit changes, or the data that a page's
 	// form shows, and nil on a create.
 	Stored schema.ResourceRecord
@@ -88,14 +137,17 @@ type Form struct {
 	// Rules, when set, gives a field's rules over the record, beside its
 	// own and in place of those that the context gives.
 	Rules func(field bind.Input) ([]validation.Rule, error)
-	// Whole makes a create write a field that the body leaves out too.
+	// Whole makes a create write a field that Values leaves out too.
 	Whole bool
-	// Formless is whether no form sent the body, so that nobody filled an
-	// extra input that it leaves out.
+	// Formless is whether no form sent Values, so that nobody filled an
+	// extra input that they leave out.
 	Formless bool
-	// EveryChoice checks the choices that the body leaves out too, since a
+	// EveryChoice checks the choices that Values leaves out too, since a
 	// change of one field can invalidate a choice that depends on it.
 	EveryChoice bool
+	// Asked is what a Precognition request asks to validate, or nil for a
+	// write.
+	Asked *Precognition
 }
 
 // Checked is an input that passed its form's rules.
@@ -109,32 +161,27 @@ type Checked struct {
 	Validated, Written []int
 }
 
-// Check validates the input that the request's body holds. Each field
-// cleans its value first. A field that the user may not see or change, that
-// an expression hides or disables, or that the form doesn't write, submits
-// nothing: it is neither validated nor written, whatever the body holds. On
-// a create, a field that the body leaves out takes its default, and the
-// expressions read an edit's from the stored record. Once the rules of the
-// fields and of their items pass, each choice is checked against the options
-// that the server finds. A failure is the framework's 422, with each field's
-// errors under its name.
-//
-// Under [WithPrecognition], only the fields that the request names are
-// validated.
-func Check(r *web.Request, form Form) (Checked, error) {
-	asked, _ := PrecognitionOf(r)
-	clean(r, form.Inputs, form.Operation, form.Member)
-	sent, err := r.Bind[map[string]any]()
+// Check validates the form's values. Each field cleans its value first. A
+// field that the user may not see or change, that an expression hides or
+// disables, or that the form doesn't write, submits nothing: it is neither
+// validated nor written, whatever the values hold. On a create, a field that
+// they leave out takes its default, and the expressions read an edit's from
+// the stored record. Once the rules of the fields and of their items pass,
+// each choice is checked against the options that the server finds. A failure
+// is the framework's 422, with each field's errors under its name.
+func Check(ctx context.Context, form Form) (Checked, error) {
+	asked := Precognition{}
+	if form.Asked != nil {
+		asked = *form.Asked
+	}
+	body, sent, err := form.sent(ctx)
 	if err != nil {
 		return Checked{}, err
-	}
-	if form.Member != "" {
-		sent, _ = sent[form.Member].(map[string]any)
 	}
 	if err := ItemsForProcessing(form.Inputs, sent); err != nil {
 		return Checked{}, err
 	}
-	access, err := bind.ResolveAccess(r, form.Inputs)
+	access, err := bind.ResolveAccess(ctx, form.Inputs)
 	if err != nil {
 		return Checked{}, err
 	}
@@ -143,16 +190,16 @@ func Check(r *web.Request, form Form) (Checked, error) {
 			return Checked{}, err
 		}
 	}
-	defaults, values, err := form.startValues(r, sent)
+	defaults, values, err := form.startValues(ctx, sent)
 	if err != nil {
 		return Checked{}, err
 	}
 	states, unsettled, settled := bind.ResolveStates(form.Inputs, values, form.Operation, access)
 	if !settled {
-		return Checked{}, form.unsettled(r, unsettled, asked)
+		return Checked{}, form.unsettled(ctx, unsettled, asked)
 	}
 
-	checked, failed := form.bound(r, sent, states, defaults, asked)
+	checked, failed := form.bound(ctx, body, sent, states, defaults, asked)
 	// The binder reports a value of the wrong type whatever the rules, and
 	// binds every field, which the rules of the named fields may read.
 	if err := asked.FailuresOf(failed); err != nil {
@@ -162,7 +209,7 @@ func Check(r *web.Request, form Form) (Checked, error) {
 	if form.Operation == schema.OperationCreate {
 		chosen = values
 	}
-	submitted, err := Submitted(r, form.Inputs, chosen, states, form.Operation)
+	submitted, err := Submitted(ctx, form.Inputs, chosen, states, form.Operation)
 	if err != nil {
 		return Checked{}, err
 	}
@@ -170,7 +217,7 @@ func Check(r *web.Request, form Form) (Checked, error) {
 	if !form.EveryChoice {
 		choices = form.Fields(checked.Validated)
 	}
-	if err := asked.FailuresOf(Choices(r, choices, submitted, form.Stored)); err != nil {
+	if err := asked.FailuresOf(Choices(ctx, choices, submitted, form.Stored)); err != nil {
 		return Checked{}, err
 	}
 	// Binding sets every field of the wire, so the defaults go in after.
@@ -198,9 +245,32 @@ func (f Form) Fields(at []int) []bind.Input {
 	return fields
 }
 
-// bound runs the rules of the fields that states leaves and asked names over the input that the body of r holds, but for
-// those that start with a default.
-func (f Form) bound(r *web.Request, sent map[string]any, states bind.States, defaults map[int]jsontext.Value, asked Precognition) (Checked, error) {
+// sent returns the values as their fields clean them, as JSON and decoded.
+func (f Form) sent(ctx context.Context) (map[string]jsontext.Value, map[string]any, error) {
+	body, sent := make(map[string]jsontext.Value, len(f.Values)), make(map[string]any, len(f.Values))
+	maps.Copy(body, f.Values)
+	for name, encoded := range f.Values {
+		var value any
+		if len(encoded) > 0 {
+			if err := json.Unmarshal(encoded, &value); err != nil {
+				return nil, nil, err
+			}
+		}
+		sent[name] = value
+	}
+	for _, name := range clean(ctx, f.Inputs, sent, f.Operation) {
+		var err error
+		if body[name], err = json.Marshal(sent[name]); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return body, sent, nil
+}
+
+// bound runs the rules of the fields that states leaves and asked names over body, the JSON of sent, but for those that
+// start with a default.
+func (f Form) bound(ctx context.Context, body any, sent map[string]any, states bind.States, defaults map[int]jsontext.Value, asked Precognition) (Checked, error) {
 	checked := Checked{Sent: sent, Wire: Wire(f.Inputs, f.Operation)}
 	var rules []validation.FieldRules
 	for i, field := range f.Inputs {
@@ -213,17 +283,22 @@ func (f Form) bound(r *web.Request, sent map[string]any, states bind.States, def
 		if _, ok := defaults[i]; ok {
 			continue
 		}
-		own, err := f.rules(r, field, states.IsRequired(column))
+		own, err := f.rules(ctx, field, states.IsRequired(column))
 		if err != nil {
 			return Checked{}, err
 		}
-		rules = append(rules, Field{Ptr: checked.Wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(r)), Label: field.AttributeIn(r)})
+		rules = append(rules, Field{Ptr: checked.Wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
 		if (isSent || f.Whole && f.Operation == schema.OperationCreate) && field.Dehydrates(value) {
 			checked.Written = append(checked.Written, i)
 		}
 	}
 
-	return checked, items(r, f.Inputs, checked.Validated, checked.Wire, f.Operation, check(r, f.Member, checked.Wire, sent, rules))
+	r, err := requestOf(ctx, body)
+	if err != nil {
+		return Checked{}, err
+	}
+
+	return checked, items(ctx, f.Inputs, checked.Validated, checked.Wire, f.Operation, r.ValidateInto(checked.Wire.Interface(), rules...))
 }
 
 func (f Form) rules(ctx context.Context, field bind.Input, required bool) ([]validation.Rule, error) {
@@ -353,85 +428,61 @@ func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) 
 	return field.Exists, nil
 }
 
-func check(r *web.Request, member string, wire reflect.Value, submitted map[string]any, rules []validation.FieldRules) error {
-	if member == "" {
-		// The framework ends a Precognition request whose rules pass, before
-		// its items, its choices and its step's hook are checked.
-		if err := r.ValidateInto(wire.Interface(), rules...); !passed(err) {
-			return err
-		}
-		return nil
-	}
-	// The member is bound and validated on its own, so that a rule over
-	// another field reads the member's field, not the body's.
-	body := reflect.New(reflect.StructOf([]reflect.StructField{{
-		Name: "Member",
-		Type: wire.Elem().Type(),
-		Tag:  reflect.StructTag(`json:"` + member + `"`),
-	}}))
-	if err := r.BindInto(body.Interface()); err != nil {
-		return withoutMember(err, member)
-	}
-	wire.Elem().Set(body.Elem().Field(0))
-	if submitted == nil {
-		submitted = map[string]any{}
-	}
-	failed, err := validation.Validator{}.Validate(r.Context(), validation.Input{Target: wire.Interface(), Data: submitted, Fields: rules})
+// requestOf returns a request whose body is the JSON of input, since the framework binds and validates nothing else.
+func requestOf(ctx context.Context, input any) (*web.Request, error) {
+	body, err := json.Marshal(input)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(failed) > 0 {
-		return &web.InputError{Fields: failed}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
 	}
+	request.Header.Set("Content-Type", "application/json")
+	r := web.NewRequest(request)
+	// The request that brought the input passed the application's own limits.
+	r.SetLimits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit, Fields: web.NoLimit, Files: web.NoLimit})
 
-	return nil
+	// The context of web.NewRequest carries a bare kernel's services, which would shadow the application's.
+	return r.WithContext(ctx), nil
 }
 
-// The error of a check that passed has no name, but web.Fail answers it with 204.
-func passed(err error) bool {
-	return err != nil && web.Fail(err).Status == http.StatusNoContent
-}
-
-func withoutMember(err error, member string) error {
-	invalid, ok := errors.AsType[*web.InputError](err)
-	if !ok {
-		return err
-	}
-	fields := make(validation.Errors, len(invalid.Fields))
-	for i, field := range invalid.Fields {
-		field.Field = strings.TrimPrefix(field.Field, member+".")
-		fields[i] = field
-	}
-
-	return &web.InputError{Fields: fields, Bag: invalid.Bag}
-}
-
-// clean has r clean the values of the fields that operation's page writes, as each field cleans its text, before
-// anything reads them: a field's value, or each item of a list's, as a tags input's.
-func clean(r *web.Request, inputs []bind.Input, operation schema.Operation, member string) {
-	cleaners := map[string]func(context.Context, any) any{}
+// clean puts in values each value as its field cleans it, before anything reads them, and returns the fields that it
+// changed. A list's texts, such as tags, are cleaned one by one.
+func clean(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) []string {
+	var changed []string
 	for _, input := range inputs {
-		if input.Clean != nil && input.Writes(operation) {
-			cleaners[input.Field.Column] = input.Clean
+		column := input.Field.Column
+		value, sent := values[column]
+		if !sent || input.Clean == nil || !input.Writes(operation) {
+			continue
+		}
+		if cleaned := cleanEach(ctx, value, input.Clean); !reflect.DeepEqual(cleaned, value) {
+			values[column] = cleaned
+			changed = append(changed, column)
 		}
 	}
-	if len(cleaners) == 0 {
-		return
-	}
-	r.Transform(func(key string, value any) any {
-		if member != "" {
-			var ok bool
-			if key, ok = strings.CutPrefix(key, member+"."); !ok {
-				return value
-			}
-		}
-		column, _, _ := strings.Cut(key, ".")
-		if cleaner, ok := cleaners[column]; ok {
-			return cleaner(r, value)
-		}
 
-		return value
-	})
+	return changed
+}
+
+func cleanEach(ctx context.Context, value any, clean func(context.Context, any) any) any {
+	switch value := value.(type) {
+	case []any:
+		cleaned := make([]any, len(value))
+		for i, item := range value {
+			cleaned[i] = cleanEach(ctx, item, clean)
+		}
+		return cleaned
+	case map[string]any:
+		cleaned := make(map[string]any, len(value))
+		for name, item := range value {
+			cleaned[name] = cleanEach(ctx, item, clean)
+		}
+		return cleaned
+	}
+
+	return clean(ctx, value)
 }
 
 // Wire returns a scratch value that a request's input binds to: a struct of
