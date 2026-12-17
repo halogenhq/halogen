@@ -809,6 +809,19 @@ fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, Value>)
                 captured.insert(name.clone(), actual.clone());
             }
         }
+        // From the item that each of `$contains` matches.
+        (Value::Object(want), Value::Array(actual)) => {
+            for item in want.get("$contains").and_then(Value::as_array).into_iter().flatten() {
+                let found = actual.iter().find(|actual| {
+                    let mut problems = Vec::new();
+                    matches(item, actual, "", &mut problems);
+                    problems.is_empty()
+                });
+                if let Some(found) = found {
+                    capture(item, found, captured);
+                }
+            }
+        }
         (Value::Object(want), Value::Object(actual)) => {
             for (key, want) in want {
                 capture(want, actual.get(key).unwrap_or(&Value::Null), captured);
@@ -921,6 +934,15 @@ mod tests {
             [r#"props holds no {"name":"b","$etc":true}"#]
         );
         assert_eq!(problems(want, json!({})).len(), 1);
+    }
+
+    #[test]
+    fn a_capture_in_contains_takes_the_item_that_matches() {
+        let want = json!({ "$contains": [{ "id": { "$capture": "shared" }, "shared": true, "$etc": true }] });
+        let actual = json!([{ "id": "a", "shared": false }, { "id": "b", "shared": true }]);
+        let mut captured = BTreeMap::new();
+        capture(&want, &actual, &mut captured);
+        assert_eq!(captured, BTreeMap::from([("shared".to_owned(), json!("b"))]));
     }
 
     #[test]
