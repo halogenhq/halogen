@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { offerContext, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Composer } from '@/components/assistant/composer';
+import { Message } from '@/components/assistant/message';
+import { ProposalCard } from '@/components/assistant/proposal-card';
+import { english } from '@/test/catalog';
+
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: vi.fn(),
+}));
+
+beforeEach(() => {
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts',
+        component: 'Halogen/Resources/Index',
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: { id: 1 } } },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(cleanup);
+
+function composer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
+    const handlers = { onSend: vi.fn(), onStop: vi.fn(), onRetry: vi.fn() };
+    render(<Composer status={undefined} reading={false} {...handlers} {...props} />);
+    return { ...handlers, box: screen.getByRole('textbox', { name: 'Message' }) };
+}
+
+describe('the composer', () => {
+    it('sends with Enter, but breaks the line with Shift and waits while an input method composes', () => {
+        const { onSend, box } = composer();
+        fireEvent.change(box, { target: { value: 'What waits for review?' } });
+        fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+        fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+        expect(onSend).not.toHaveBeenCalled();
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(onSend).toHaveBeenCalledExactlyOnceWith('What waits for review?', []);
+        expect((box as HTMLTextAreaElement).value).toBe('');
+    });
+
+    it("shares the page's own reference until the user takes it off, and a selection once the user turns it on", () => {
+        const withdraw = [
+            offerContext({
+                type: 'list',
+                label: 'Posts',
+                read: () => ({ type: 'list', resource: 'posts', query: '' }),
+            }),
+            offerContext({
+                type: 'selection',
+                label: '2 posts',
+                read: () => ({ type: 'selection', resource: 'posts', selection: { keys: ['1', '2'] } }),
+            }),
+        ];
+        const { onSend, box } = composer();
+        const chips = screen.getByRole('group', { name: 'Shared with the message' });
+        expect(chips.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: '2 posts' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+        fireEvent.change(box, { target: { value: 'Publish them' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        expect(onSend.mock.lastCall![1]).toEqual([
+            { type: 'selection', resource: 'posts', selection: { keys: ['1', '2'] } },
+        ]);
+        withdraw.forEach((stop) => stop());
+    });
+
+    it('offers Stop while the answer comes, and says when a refused message may go again', () => {
+        const working = composer({ reading: true, status: 'running' });
+        fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+        expect(working.onStop).toHaveBeenCalledOnce();
+        expect(screen.getByRole('status').textContent).toBe('Working…');
+        cleanup();
+
+        composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
+        expect(screen.getByRole('status').textContent).toBe(
+            'You have sent 10 messages in a minute. Try again in 42 seconds.',
+        );
+    });
+
+    it('sends nothing past the length that the server takes, and says by how much', () => {
+        const { onSend, box } = composer();
+        fireEvent.change(box, { target: { value: 'x'.repeat(10_002) } });
+        expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByText('2 characters too many')).toBeTruthy();
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it('gives the focus back to the page with Escape', () => {
+        const heading = document.createElement('h1');
+        heading.id = 'halogen-content';
+        heading.tabIndex = -1;
+        document.body.append(heading);
+        const { box } = composer();
+        box.focus();
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(document.activeElement).toBe(heading);
+        heading.remove();
+    });
+});
+
+const proposal = (id: string, title: string): ToolMessagePart => ({
+    type: 'dynamic-tool',
+    toolCallId: `t-${id}`,
+    toolName: 'run-action',
+    input: {},
+    state: 'approval-requested',
+    approval: {
+        id,
+        descriptor: {
+            label: 'Publish',
+            expiresAt: '2026-12-17T09:00:00Z',
+            records: [{ title }],
+            changes: [{ field: 'stage', label: 'Stage', old: 'ready', new: 'published' }],
+        },
+    },
+});
+
+describe('a proposal', () => {
+    it("shows the server's words, a field from its old value to the new one, and answers all at once or each", () => {
+        const onAnswer = vi.fn();
+        render(
+            <ProposalCard
+                calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                onAnswer={onAnswer}
+            />,
+        );
+        const card = screen.getByRole('region', { name: 'Waiting for your answer' });
+        expect(card.textContent).toContain('Rust in production');
+        expect(card.textContent).toContain('ready → published');
+        fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
+        expect(onAnswer).toHaveBeenLastCalledWith([
+            { id: 'a1', approved: true },
+            { id: 'a2', approved: true },
+        ]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Decline' })[1]);
+        expect(onAnswer).toHaveBeenLastCalledWith([{ id: 'a2', approved: false }]);
+    });
+});
+
+describe('a message', () => {
+    it("draws the assistant's Markdown with links within the panel alone, and a line for each call", () => {
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'list-records',
+                    input: { resource: 'posts' },
+                    state: 'output-available',
+                    output: { summary: 'Listed 2 posts' },
+                },
+                {
+                    type: 'text',
+                    text: '**Two** wait: [one](/admin/posts/1) and [another](https://evil.example)',
+                    state: 'done',
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        expect(screen.getByRole('heading', { name: 'Assistant' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Listed 2 posts/ })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
+        expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
+        expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+});
