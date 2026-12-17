@@ -12,18 +12,17 @@ const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const posts = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const comments = (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true }));
-/** The link of the row of the post whose slug is `slug`, in its title cell. */
-const rowLink = (page: Page, slug: string) =>
-    records(posts(page))
-        .filter({ has: page.getByRole('cell', { name: slug, exact: true }) })
-        .getByRole('link')
-        .first();
+/** The link of the row of the post titled `title`, which its title cell holds and names. */
+const rowLink = (page: Page, title: string) =>
+    records(posts(page)).getByRole('link', { name: title, exact: true }).first();
 
-// The first two posts' slugs, which tell their rows apart.
-async function firstSlugs(page: Page) {
-    const column = await columnIndex(posts(page), 'Slug');
+// The first two posts' titles, without the excerpt under each, which tell their rows apart in the seed.
+async function firstTitles(page: Page) {
+    const column = await columnIndex(posts(page), 'Title');
     const rows = (await records(posts(page)).all()).slice(0, 2);
-    return Promise.all(rows.map((row) => row.getByRole('cell').nth(column).innerText()));
+    return Promise.all(
+        rows.map(async (row) => (await row.getByRole('cell').nth(column).innerText()).split('\n')[0].trim()),
+    );
 }
 
 /** Waits for a prefetch of a post's edit page, or `null` when none starts within `timeout`. */
@@ -98,7 +97,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
     await page.goto('/admin/forge/posts');
     await records(posts(page)).first().waitFor();
-    const [first, second] = await firstSlugs(page);
+    const [first, second] = await firstTitles(page);
     const hovered = prefetchOfAnEditPage(page, 1000);
     await rowLink(page, first).hover();
     expect(await hovered, 'hovering a row prefetches nothing').toBeNull();

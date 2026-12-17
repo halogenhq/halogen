@@ -149,6 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The command palette matches the panel's pages and actions by the starts of their words, folded as the global search folds them, and lists what a search finds before what it creates. Letters scattered across a label matched before, so "react" put Create comment ahead of the posts about React. `startsWords` in `@halogenhq/core` holds the rule.
+- A list draws its rows of summaries only while a column that summarizes shows. With that column hidden, the rows held their headings alone, which also widened the first column.
 - A select that searches the options of another field says which field to fill first while that field is empty, as "Choose Lead type first", where it showed an empty box.
 - The sidebar opens the group of the current page, whatever the browser kept, until the user closes it on that page.
 - Each end of a date range's or a date filter's range names its calendar button by its own field, as "Choose a date for From". The start's was named by the range.
