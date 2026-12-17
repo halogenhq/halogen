@@ -43,14 +43,23 @@ type ScreenChanges struct {
 	Screen         jsontext.Value
 }
 
+// The screen is the text of a JSON column, which a jsontext.Value can't
+// scan.
 type screenRow struct {
 	ID        string
 	UserID    string
 	Title     string
-	Screen    jsontext.Value
+	Screen    db.JSON[jsontext.Value]
 	Shared    bool
 	Pinned    bool
 	UpdatedAt time.Time
+}
+
+func (row screenRow) saved() SavedScreen {
+	return SavedScreen{
+		ID: row.ID, UserID: row.UserID, Title: row.Title, Screen: row.Screen.V, Shared: row.Shared, Pinned: row.Pinned,
+		UpdatedAt: row.UpdatedAt,
+	}
 }
 
 // HasTable reports whether the database on ctx has the table.
@@ -74,7 +83,7 @@ func (s *Screens) List(ctx context.Context, user, place string) ([]SavedScreen, 
 	}
 	screens := make([]SavedScreen, len(rows))
 	for i, row := range rows {
-		screens[i] = SavedScreen(row)
+		screens[i] = row.saved()
 	}
 
 	return screens, nil
@@ -88,7 +97,7 @@ func (s *Screens) Find(ctx context.Context, user, place, id string) (SavedScreen
 		return SavedScreen{}, false, err
 	}
 
-	return SavedScreen(rows[0]), true, nil
+	return rows[0].saved(), true, nil
 }
 
 // Save keeps screen as user's in place, titled title, unshared and
