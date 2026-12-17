@@ -1,0 +1,5 @@
+{
+    "description": "The limits that every wire of both editions holds to, which each edition's provider tests compare with its own. A request goes `attempts` times at most, the first included, and only before its first event. A stream that writes nothing for `idleSeconds` fails the step, since a model may think for minutes before it answers.",
+    "attempts": 3,
+    "idleSeconds": 300
+}
