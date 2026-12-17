@@ -8,9 +8,10 @@ use laravel::auth::Authenticatable;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use super::{ActivityReach, PAGE_SAVED};
+use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
@@ -60,6 +61,7 @@ pub(crate) async fn table<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<TableSpec> {
     let resources = listed(panel, user).await?;
+    let pages = listed_pages(panel, user).await?;
     let mut actors = Vec::new();
     for actor in store.actors(&panel.path).await? {
         let attributes = serde_json::to_value(&actor)?;
@@ -106,10 +108,15 @@ pub(crate) async fn table<U: PanelUser>(
                 .searchable(),
             SelectFilter::new(ActivityRow::resource)
                 .label(trans("activity.column.resource"))
-                .options(resources.iter().map(|resource| {
-                    let schema = resource.schema().declared();
-                    (resource.identity().slug().to_owned(), schema.navigation_label)
-                }))
+                .options(
+                    resources
+                        .iter()
+                        .map(|resource| {
+                            let schema = resource.schema().declared();
+                            (resource.identity().slug().to_owned(), schema.navigation_label)
+                        })
+                        .chain(pages.iter().map(|page| (page.slug().to_owned(), page.title()))),
+                )
                 .multiple(),
             SelectFilter::new(ActivityRow::event)
                 .label(trans("activity.column.event"))
@@ -128,6 +135,19 @@ async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::
     for resource in &panel.resources {
         if resource.activity_log().is_some() && resource.authorization().can_view_any(Some(user)).await? {
             listed.push(resource);
+        }
+    }
+    Ok(listed)
+}
+
+async fn listed_pages<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Vec<&'a Arc<dyn AnyPage<U>>>> {
+    let mut listed = Vec::new();
+    for page in &panel.pages {
+        if page.has_activity_log() && page.can_access(user).await? {
+            listed.push(page);
         }
     }
     Ok(listed)
@@ -231,11 +251,13 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
 
     async fn records(&self, asked: &SourceQuery, user: &U) -> laravel::Result<SourcePage<ActivityRow>> {
         let resources = listed(&self.panel, user).await?;
+        let pages = listed_pages(&self.panel, user).await?;
         let mut query = ActivityQuery {
             panel: self.panel.path.to_string(),
             resources: resources
                 .iter()
                 .map(|resource| resource.identity().slug().to_owned())
+                .chain(pages.iter().map(|page| page.slug().to_owned()))
                 .collect(),
             without_record: true,
             record_key: asked.search.clone(),
@@ -258,7 +280,26 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             let is_last = (chunk.len() as u64) < CHUNK;
             query.before = chunk.last().map(|entry| entry.id.clone());
             let reach = reach(&resources, user, &chunk).await?;
-            for (entry, reach) in chunk.into_iter().zip(reach) {
+            for (mut entry, reach) in chunk.into_iter().zip(reach) {
+                let page = entry
+                    .resource
+                    .as_deref()
+                    .filter(|_| entry.event == PAGE_SAVED)
+                    .and_then(|slug| pages.iter().find(|page| page.slug() == slug));
+                if let Some(page) = page {
+                    // The page may hold its tenant's own settings.
+                    if !is_under(&entry, tenant.as_deref()) {
+                        continue;
+                    }
+                    // The profile page shows its viewer their own account alone.
+                    let is_own = entry
+                        .actor
+                        .as_ref()
+                        .is_some_and(|actor| actor.auth_id() == user.auth_id());
+                    if self.panel.is_profile(page.page_type()) && !is_own {
+                        entry.changes.clear();
+                    }
+                }
                 let url = match (&entry.resource, reach) {
                     (_, Some(ActivityReach::Hidden)) => continue,
                     (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
@@ -279,7 +320,13 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     skipped += 1;
                     continue;
                 }
+                if let Some(page) = page
+                    && !narrowings.contains_key(page.slug())
+                {
+                    narrowings.insert(page.slug().to_owned(), page.narrowing(user).await?);
+                }
                 let narrowing = match entry.resource.as_deref().filter(|_| entry.record_key.is_some()) {
+                    None => page.and_then(|page| narrowings.get(page.slug())),
                     Some(slug) => match resources.iter().find(|resource| resource.identity().slug() == slug) {
                         Some(resource) => {
                             if !narrowings.contains_key(slug) {
@@ -290,7 +337,6 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                         }
                         None => None,
                     },
-                    None => None,
                 };
                 rows.push(row(&self.panel, entry, narrowing, url)?);
                 if rows.len() as u64 >= asked.per_page {

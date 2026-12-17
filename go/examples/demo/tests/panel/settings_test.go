@@ -57,6 +57,41 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	editor.PatchJSON("/admin/forge/website/settings", map[string]any{"site_name": "", "contact_email": "newsroom"}).AssertUnprocessable()
 }
 
+func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	const page = "/admin/forge/website/settings"
+	settings := func(siteName string, version any) map[string]any {
+		return map[string]any{
+			"site_name": siteName, "tagline": nil, "contact_email": "newsroom@example.com",
+			"comments_enabled_by_default": true, "structured_data": nil, "version": version,
+		}
+	}
+	saved := func() string {
+		setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return setting.SiteName
+	}
+	editor := tests.As(t, client, models.RoleEditor)
+	opened := editor.Get(page).AssertOK().Prop[string]("record.version")
+
+	client.Travel(time.Minute)
+	editor.WithoutRedirects().PatchJSON(page, settings("The Anvil", opened)).AssertRedirect(page)
+	late := editor.From(page).PatchJSON(page, settings("The Kiln", opened)).AssertOK()
+	conflict := late.Flash[schema.Conflict]("conflict")
+	if theirs := string(conflict.Theirs["site_name"]); theirs != `"The Anvil"` || saved() != "The Anvil" {
+		t.Fatalf("the late save brought %s and left %s", theirs, saved())
+	}
+
+	// The merged save carries the version that the conflict brought.
+	editor.WithoutRedirects().PatchJSON(page, settings("The Kiln", conflict.Version.String())).AssertRedirect(page)
+	if name := saved(); name != "The Kiln" {
+		t.Errorf("the merged save left %s", name)
+	}
+}
+
 func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

@@ -152,7 +152,7 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Actio
 	var result *bind.Result
 	var ran []int
 	if len(allowed) > 0 {
-		err = pg.runTransaction(r, requiresVersion(action), func(tx *web.Request) error {
+		err = pg.runTransaction(r, action, requiresVersion(action), func(tx *web.Request) error {
 			var records []any
 			var snapshots []actionSnapshot
 			for _, i := range allowed {

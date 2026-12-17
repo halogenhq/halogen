@@ -673,7 +673,7 @@ func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, re
 	}
 	r = mp.collectUndo(r, action)
 	var result *bind.Result
-	err = mp.runTransaction(r, mp.lockForRun(action), func(r *web.Request) error {
+	err = mp.runTransaction(r, action, mp.lockForRun(action), func(r *web.Request) error {
 		current, err := mp.current(r, action, record, r.URL.Query())
 		if err != nil {
 			return err

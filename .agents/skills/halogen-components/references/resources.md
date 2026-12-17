@@ -52,7 +52,7 @@ A new argument gets its field, its exclusions with a message that says what to w
 ## Pages
 
 - **`PanelPage`** gives the user type, `SLUG`, `CLUSTER`, the title, the navigation's label, group, icon, sort and parent, and whether the sidebar shows the page. Labels are functions that return a `Label`, since a label can't be a constant.
-- **A schema page** is a form over a `Data` struct that derives `halogen::Input`, with `mount`, `submit`, header actions, widgets and an optional table. `submit` in the `impl` sets `HAS_SUBMIT`.
+- **A schema page** is a form over a `Data` struct that derives `halogen::Input`, with `mount`, `submit`, `version`, header actions, widgets and an optional table. `submit` in the `impl` sets `HAS_SUBMIT`. A save that changes a field dispatches `PageSaved`, whose entry in the activity log each reader sees as the page would show it to them.
 - **A record page** lives at `{panel}/{resource}/{key}/{slug}`. Reading needs the record's `view` and the page's `authorize`. Saving and uploading need `authorize_submit` too.
 - **A custom page** names its `COMPONENT`, its `Props` and its `Query`, which is `()` or `Query<T>`. Its `PageHandler`s answer `POST {panel}/{slug}/{NAME}` as JSON, in the panel's transaction, after the page's policy and their own.
 - **`record_sub_navigation`** lists a record's pages: View, Edit, its record pages, a relation manager on a page of its own, a nested resource's list. The renderer shows those that the user may open.

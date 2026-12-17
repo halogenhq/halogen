@@ -432,11 +432,8 @@ fn run<'a, P: PanelPage>(
     Box::pin(async move {
         let (page, actions) = panel.find_page_actions::<P>()?;
         page.authorize(user).await?.authorize()?;
-        crate::page::transaction(
-            panel.writes.database_transactions,
-            Box::pin(actions.run(user, page.slug(), name, input)),
-        )
-        .await
+        let transactions = panel.writes.database_transactions;
+        actions.run(user, page.slug(), name, input, transactions).await
     })
 }
 

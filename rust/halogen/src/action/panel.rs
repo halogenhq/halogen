@@ -77,6 +77,7 @@ pub(crate) struct AnyPanelAction<U> {
     form: Option<FormSpec>,
     runner: Box<dyn Runner<U>>,
     destructive: bool,
+    without_database_transactions: bool,
 }
 
 impl<U: PanelUser> AnyPanelAction<U> {
@@ -114,6 +115,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
             form: definition.form,
             runner: Box::new(Typed::<A, U>(PhantomData)),
             destructive: definition.destructive,
+            without_database_transactions: definition.without_database_transactions,
         }
     }
 
@@ -182,7 +184,8 @@ impl<U: PanelUser> AnyPanelAction<U> {
         user: &U,
         input: Map<String, Value>,
     ) -> laravel::Result<ActionResult> {
-        crate::page::transaction(panel.writes.database_transactions, Box::pin(self.run(user, input))).await
+        let transactions = panel.writes.database_transactions && !self.without_database_transactions;
+        crate::page::transaction(transactions, Box::pin(self.run(user, input))).await
     }
 
     fn is_visible(&self) -> bool {

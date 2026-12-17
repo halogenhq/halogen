@@ -224,6 +224,51 @@ pub mod add_actions_widgets_header {
     //#endregion pages/schema-pages/6
 }
 
+pub mod check_settings_version {
+    use halogen::form::{Form, TextInput};
+    use halogen::{ActionResult, Input};
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Setting, User};
+    use crate::policies::AdminPolicy;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+    }
+
+    #[halogen::page(policy = AdminPolicy::view_panel)]
+    impl halogen::Page for SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((TextInput::new(StoreSettings::store_name).required(),))
+        }
+
+        //#region pages/schema-pages/settings-version
+        async fn version(_user: &User) -> laravel::Result<Option<String>> {
+            let setting = Setting::query().lock_for_update().first().await?;
+            Ok(setting.map(|setting| setting.updated_at.to_string()))
+        }
+        //#endregion pages/schema-pages/settings-version
+
+        async fn mount(_user: &User) -> laravel::Result<Option<StoreSettings>> {
+            let store_name = Setting::current().await?.store_name;
+            Ok(Some(StoreSettings { store_name }))
+        }
+
+        async fn submit(
+            _user: &User,
+            settings: StoreSettings,
+        ) -> laravel::Result<ActionResult> {
+            Setting::current()
+                .await?
+                .update()
+                .store_name(settings.store_name)
+                .await?;
+            Ok(ActionResult::none())
+        }
+    }
+}
+
 pub mod word_heading_button_user {
     use halogen::form::{Form, Section, TextInput};
     use halogen::{Icon, Input};

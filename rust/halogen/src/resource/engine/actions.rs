@@ -88,6 +88,8 @@ trait RecordRun: Send + Sync {
 
     fn requires_version(&self) -> bool;
 
+    fn leaves_transactions(&self) -> bool;
+
     fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()>;
 
     // What `DeleteAction::delete_with` deletes the record with, in place of the action's run.
@@ -137,6 +139,10 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
 
     fn requires_version(&self) -> bool {
         self.action.requires_version()
+    }
+
+    fn leaves_transactions(&self) -> bool {
+        self.action.leaves_transactions()
     }
 
     fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()> {
@@ -296,6 +302,7 @@ async fn run_locked(
         let keys = selected_keys(engine, input.remove(field)).await?;
         input.insert(field.to_owned(), Value::Array(keys));
     }
+    let database_transactions = database_transactions && !run.leaves_transactions();
     transaction(engine.model(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         authorize(engine, run, trace, &record).await?;
@@ -392,6 +399,8 @@ trait BulkRuns: Send + Sync {
     fn is_atomic(&self) -> bool;
 
     fn is_all_records(&self) -> bool;
+
+    fn leaves_transactions(&self) -> bool;
 
     fn outcome(&self, keys: &[String]) -> BulkOutcome;
 
@@ -531,6 +540,10 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
         self.is_all_records()
     }
 
+    fn leaves_transactions(&self) -> bool {
+        self.leaves_transactions()
+    }
+
     fn outcome(&self, keys: &[String]) -> BulkOutcome {
         self.outcome(keys)
     }
@@ -656,6 +669,7 @@ fn run_on_keys<'a>(
         // An atomic run and a collection's run take the records that the action allows together, in one transaction,
         // once the selection is read.
         let together = run.is_atomic() || run.is_all_records();
+        let database_transactions = database_transactions && !run.leaves_transactions();
         let mut allowed = Vec::new();
         let budget = run.time_budget().await?;
         let written_by = &run.written_by()?;

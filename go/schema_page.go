@@ -3,6 +3,7 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -72,7 +73,9 @@ type schemaPage struct {
 	// input returns a copy of data for a submit to fill, or empty data for nil.
 	input        func(data any) any
 	mount        func(ctx context.Context) (any, error)
+	version      func(ctx context.Context) (string, error)
 	submit       func(ctx context.Context, data any) (*Notification, error)
+	unlogged     bool
 	redirect     func(ctx context.Context, data any) (string, error)
 	subscription *bool
 	// The record page that shows the page for a record, whose version its form keeps to.
@@ -277,6 +280,39 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 	return pg
 }
 
+// VersionFunc checks each save against the version of what MountFunc gives,
+// such as its row's updated_at, which the form sends back. When another save
+// changed it since the page opened, the save writes nothing, and the form
+// merges the other save's values with the user's, asking where both changed a
+// field, as an edit page's does. A page without one, or whose version is
+// empty, takes every save.
+//
+//	VersionFunc(func(ctx context.Context, _ *models.User) (string, error) {
+//		settings, err := model.Query[models.Setting]().LockForUpdate().First(ctx)
+//		if err != nil {
+//			return "", err
+//		}
+//		return settings.UpdatedAt.Format(time.RFC3339Nano), nil
+//	})
+//
+// The page reads it before MountFunc, so a save between the two is a conflict
+// rather than lost. A save that carries a version reads it again in a database
+// transaction, whatever the panel's DatabaseTransactions, so that
+// LockForUpdate keeps another save waiting until this one ends.
+func (pg *Page[D, U]) VersionFunc(version func(ctx context.Context, user *U) (string, error)) *Page[D, U] {
+	pg.engine.version = func(ctx context.Context) (string, error) { return version(ctx, auth.User[U](ctx)) }
+
+	return pg
+}
+
+// WithoutActivityLog leaves the page's saves out of the panel's activity log,
+// which otherwise records each with the fields that it changed.
+func (pg *Page[D, U]) WithoutActivityLog() *Page[D, U] {
+	pg.engine.unlogged = true
+
+	return pg
+}
+
 // SubmitFunc makes the page submit its form to submit, with the data that
 // the fields' rules validated, which returns the toast that the page then
 // shows, or nil for the panel's "Saved.". A page without one shows its
@@ -372,6 +408,15 @@ func (pg *schemaPage) boot() error {
 	if pg.table != nil && pg.table.problem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
 	}
+	if pg.submit == nil && pg.version != nil {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
+	}
+	if pg.submit == nil && pg.unlogged {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog", pg.place(pg.slug)))
+	}
+	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
+		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
+	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
 
@@ -457,15 +502,24 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
-	data, err := pg.mounted(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	var denial *string
 	if pg.submit != nil {
+		var err error
 		if denial, err = pg.submitDenial(r); err != nil {
 			return web.Fail(err)
 		}
+	}
+	// Before the mount, so that a save between the two is a conflict rather than lost.
+	var version string
+	if pg.version != nil && denial == nil {
+		var err error
+		if version, err = pg.version(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+	data, err := pg.mounted(r)
+	if err != nil {
+		return web.Fail(err)
 	}
 	access, err := bind.ResolveAccess(r, pg.inputs)
 	if err != nil {
@@ -540,7 +594,12 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 			if err != nil {
 				return web.Fail(err)
 			}
-			if record["version"], err = json.Marshal(version); err != nil {
+			if record[versionKey], err = json.Marshal(version); err != nil {
+				return web.Fail(err)
+			}
+		}
+		if version != "" && page.Submit != nil {
+			if record[versionKey], err = json.Marshal(version); err != nil {
 				return web.Fail(err)
 			}
 		}
@@ -653,10 +712,10 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// A record page's save that carries the version that the page showed
-	// compares it with its record's, locked until the save ends.
+	// A save that carries the version that the page showed compares it with
+	// the current one, a record's locked until the save ends.
 	sent, versioned := "", false
-	if pg.record != nil {
+	if pg.record != nil || pg.version != nil {
 		if sent, versioned, err = sentVersion(r); err != nil {
 			return web.Fail(err)
 		}
@@ -672,7 +731,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	submit := func(r *web.Request) error {
 		if versioned {
 			var err error
-			if r, err = pg.record.lock(r, sent); err != nil {
+			if r, err = pg.keepsVersion(r, sent); err != nil {
 				return err
 			}
 		}
@@ -683,11 +742,17 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		}
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
-		notification, err = pg.submit(r, input)
+		var changes []FieldChange
+		if changes, err = pg.changes(stored, input); err == nil {
+			notification, err = pg.submit(r, input)
+		}
+		if err == nil && len(changes) > 0 {
+			err = dispatchWrite(r, PageSaved{Panel: panelOf(r), Page: pg.path(), Actor: auth.ID(r), Changes: changes})
+		}
 		settled.Settle(r, err)
 		return err
 	}
-	if p.databaseTransactions || versioned && isRecordInDatabase(r) {
+	if p.databaseTransactions || versioned && (pg.record == nil || isRecordInDatabase(r)) {
 		err = db.Transaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
@@ -721,6 +786,84 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	}
 
 	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
+}
+
+// What a form's record carries its version under, as a resource's does.
+const versionKey = "version"
+
+func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, error) {
+	if pg.record != nil {
+		return pg.record.lock(r, sent)
+	}
+	version, err := pg.version(r)
+	if err != nil || version == "" || version == sent {
+		return r, err
+	}
+	data, err := pg.mounted(r)
+	if err != nil || data == nil {
+		return r, err
+	}
+	access, err := bind.ResolveAccess(r, pg.inputs)
+	if err != nil {
+		return nil, err
+	}
+	theirs, err := pg.recordOf(data, access)
+	if err != nil {
+		return nil, err
+	}
+
+	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
+}
+
+// What a save changes of stored, which is nil on a page without a mount. A record page's save has no event of its own.
+func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldChange, error) {
+	if pg.record != nil {
+		return nil, nil
+	}
+	submitted, err := wire.Record(input)
+	if err != nil {
+		return nil, err
+	}
+	var changes []FieldChange
+	for _, field := range pg.inputs {
+		if field.CurrentPassword {
+			continue
+		}
+		name := field.Field.Column
+		old, next := filledValue(stored[name], field.Password), filledValue(submitted[name], field.Password)
+		if sameJSON(old, next) {
+			continue
+		}
+		if holdsPassword(field) {
+			old, next = redactedValue(old), redactedValue(next)
+		}
+		changes = append(changes, FieldChange{Field: name, Old: old, New: next})
+	}
+
+	return changes, nil
+}
+
+// A password left blank is none.
+func filledValue(value jsontext.Value, isPassword bool) jsontext.Value {
+	if value == nil || isPassword && string(value) == `""` {
+		return jsontext.Value("null")
+	}
+
+	return value
+}
+
+func redactedValue(value jsontext.Value) jsontext.Value {
+	if string(value) == "null" {
+		return value
+	}
+
+	return masked
+}
+
+func holdsPassword(input bind.Input) bool {
+	return input.Password || input.Items != nil && slices.ContainsFunc(input.Items.Kinds, func(kind bind.ItemKind) bool {
+		return slices.ContainsFunc(kind.Inputs, holdsPassword)
+	})
 }
 
 func (pg *schemaPage) failed(p *panel, r *web.Request, err error) *web.Response {

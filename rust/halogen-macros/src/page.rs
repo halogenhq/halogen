@@ -31,6 +31,7 @@ struct Args {
     max_content_width: Option<Expr>,
     cluster: Option<Path>,
     discussions: bool,
+    without_activity_log: bool,
     requires_tenant_subscription: Option<LitBool>,
 }
 
@@ -46,6 +47,7 @@ struct PageArgs {
     max_content_width: Option<PreservedStrExpr>,
     cluster: Option<Path>,
     discussions: Flag,
+    without_activity_log: Flag,
     requires_tenant_subscription: Option<LitBool>,
     #[darling(flatten)]
     navigation: Navigation<()>,
@@ -63,11 +65,13 @@ impl Args {
             max_content_width,
             cluster,
             discussions,
+            without_activity_log,
             requires_tenant_subscription,
             navigation,
         } = crate::args::parse(tokens)?;
         let (navigation, ()) = navigation.split()?;
         let discussions = discussions.is_present();
+        let without_activity_log = without_activity_log.is_present();
         if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
             return Err(syn::Error::new_spanned(
                 slug,
@@ -81,6 +85,12 @@ impl Args {
                     Span::call_site(),
                     "a record page takes no `discussions`: its record's discussion is the resource's, which \
                      `#[halogen::resource(.., discussions)]` gives",
+                ));
+            }
+            (Some(_), true) if without_activity_log => {
+                return Err(syn::Error::new(
+                    Span::call_site(),
+                    "a record page takes no `without_activity_log`: the activity log records a schema page's saves alone",
                 ));
             }
             (Some(_), true) if requires_tenant_subscription.is_some() => {
@@ -148,6 +158,7 @@ impl Args {
             max_content_width: crate::args::expr(max_content_width),
             cluster,
             discussions,
+            without_activity_log,
             requires_tenant_subscription,
         })
     }
@@ -394,6 +405,11 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
             const HAS_DISCUSSIONS: bool = true;
         )
     });
+    let without_activity_log = args.without_activity_log.then(|| {
+        quote!(
+            const HAS_ACTIVITY_LOG: bool = false;
+        )
+    });
     let policy = args
         .policy
         .as_ref()
@@ -427,6 +443,7 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
         #common
         #requires_tenant_subscription
         #discussions
+        #without_activity_log
         #authorize
     }
 }

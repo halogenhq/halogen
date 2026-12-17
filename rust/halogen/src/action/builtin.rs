@@ -4,7 +4,7 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
-use super::definition::ForUser;
+use super::definition::{ActionSpec, ForUser};
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
@@ -404,6 +404,16 @@ unlink_actions! {
 }
 
 // The renderer would show it as the built-in.
+// `replicates` tells the one built-in whose name an application's own action may take.
+pub(super) fn assert_own_transaction(name: &str, definition: &ActionSpec, replicates: bool) {
+    let is_builtin = replicates || BuiltinActionName::ALL.iter().any(|builtin| builtin.as_str() == name);
+    assert!(
+        !(is_builtin && definition.without_database_transactions),
+        "the built-in action `{name}` writes as its resource does: remove its `without_database_transactions`, and set \
+         `database_transactions = false` on the resource",
+    );
+}
+
 pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
     let builtins = [
         TypeId::of::<EditAction>(),

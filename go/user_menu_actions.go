@@ -119,7 +119,7 @@ func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle stri
 		return web.Fail(err)
 	}
 	var result *bind.Result
-	err = pages.transaction(r, func(r *web.Request) error {
+	err = pages.runTransaction(r, action, false, func(r *web.Request) error {
 		result, err = action.Handle(r, nil, input)
 		return err
 	})

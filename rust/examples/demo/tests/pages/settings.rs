@@ -20,7 +20,8 @@ use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use serde_json::json;
+use laravel::time::ToSpan;
+use serde_json::{Value, json};
 
 use crate::support::{forge, names, staff};
 
@@ -94,6 +95,53 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
         .assert_header("precognition", "true");
     app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
         .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    publication().await?;
+    let editor = staff(Role::Editor).await?;
+    let url = app.halogen().tenant(&forge).page_url::<SettingsPage>();
+    let open = || {
+        app.halogen()
+            .tenant(&forge)
+            .page::<SettingsPage>()
+            .acting_as_past_challenge(&editor)
+    };
+    let save = |site_name: &str, version: &Value| {
+        app.patch(&url)
+            .json(json!({
+                "site_name": site_name,
+                "tagline": null,
+                "contact_email": "desk@example.com",
+                "comments_enabled_by_default": true,
+                "structured_data": null,
+                "version": version,
+            }))
+            .submitted_from(&url)
+            .acting_as_past_challenge(&editor)
+    };
+    let opened = open().await.assert_halogen().prop("record.version").cloned();
+    let opened = opened.expect("the page's record has a version");
+
+    app.travel(1.minute());
+    save("The Anvil", &opened).await.assert_redirect_to(&url);
+    save("The Kiln", &opened)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.site_name", "The Anvil")
+        .missing_flash("toasts");
+    assert_eq!(Setting::current().await?.site_name, "The Anvil");
+
+    // The merged save carries the version that the conflict brought.
+    let current = open().await.assert_halogen().prop("record.version").cloned();
+    save("The Kiln", &current.expect("the page's record has a version"))
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(Setting::current().await?.site_name, "The Kiln");
     Ok(())
 }
 
