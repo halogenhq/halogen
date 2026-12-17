@@ -93,16 +93,20 @@ laravel make:halogen-theme Soft --crate --vendor acme --repository https://githu
 
 The vendor gives the crate and its asset namespace the name `acme-halogen-soft-theme`. Without `--vendor`, the crate is `halogen-soft-theme` and its ID `soft-theme`.
 
-| File | Contents |
+The theme is a repository with [a plugin's layout](../plugins/publish.md#lay-out-the-crate), and the paths on this page start at its root.
+
+| Path | Contents |
 |---|---|
-| `Cargo.toml` | The crate's metadata, `keywords = ["halogen", "halogen-theme"]`, and `include` with `dist/` |
-| `src/lib.rs` | The type and its `impl Theme` |
-| `dist/theme.css` | The stylesheet, a starting override of `--radius` |
-| `tests/theme.rs` | The conformance check, and a test that a panel serves and links the theme |
+| `ui/src/theme.css` | The stylesheet, a starting override of `--radius` |
+| `ui/package.json`, `ui/README.md` | The npm package of the same stylesheet, at the crate's version |
+| `rust/Cargo.toml` | The crate's metadata, `keywords = ["halogen", "halogen-theme"]`, and `include` with `dist/` |
+| `rust/src/lib.rs` | The type and its `impl Theme` |
+| `rust/dist/` | A copy of `ui/src/`, which the crate embeds |
+| `rust/tests/theme.rs` | The conformance check, and a test that a panel serves and links the theme |
+| `rust/README.md`, `rust/LICENSE` | The install section, the compatibility table and the license |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the changelog and the MIT license |
 | `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
-| `package.json` | The npm package of the same stylesheet, at the crate's version |
-| `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE` | The install section, the compatibility table, the changelog and both licences |
-| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
+| `.github/` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
 
 The command prints the `cargo add --dev` line that brings the renderer for the tests, and the `theme_preset` call for the application where you try the theme.
 
@@ -110,7 +114,7 @@ The command prints the `cargo add --dev` line that brings the renderer for the t
 
 `Theme` takes an ID, the version of the theme contract and the embedded files. `Soft` also defaults to the compact density and brings a violet primary.
 
-::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="packages/acme-halogen-soft-theme/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="rust/src/lib.rs"'}
 
 | Item | Holds |
 |---|---|
@@ -126,7 +130,7 @@ The command prints the `cargo add --dev` line that brings the renderer for the t
 
 Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row height on its density. The media query leaves touch screens their taller rows.
 
-```css {title="packages/acme-halogen-soft-theme/dist/theme.css"}
+```css {title="ui/src/theme.css"}
 :root {
     --radius: 0.75rem;
 }
@@ -142,7 +146,14 @@ Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row 
 }
 ```
 
-Put a font or an image in `dist/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
+Put a font or an image in `ui/src/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
+
+Copy the files into the crate after each change, and commit both. CI fails when they differ.
+
+```shell
+cd ui
+npm run build
+```
 
 :::note[Coming from Filament]
 Filament applications compile a theme with Vite and select it with `viteTheme`. A Halogen theme crate contains the finished stylesheet and fonts, which the panel serves.
@@ -152,7 +163,7 @@ Filament applications compile a theme with Vite and select it with `viteTheme`. 
 
 `assert_theme_conforms` checks the theme over a renderer's stylesheet, here React's.
 
-::include[../../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="packages/acme-halogen-soft-theme/tests/theme.rs"'}
+::include[../../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="rust/tests/theme.rs"'}
 
 It reports every broken rule together:
 
@@ -167,23 +178,30 @@ The contrast check resolves the tokens, with the theme's `colors()`, in light an
 
 ### Lint the colors
 
-The generated `styles` job runs [stylelint](https://stylelint.io) on `dist`. It refuses a literal color anywhere but in a custom property's value, since a literal ignores the dark appearance and the panel's brand colors. Run it before you push.
+The `styles` job of the generated `ui.yml` runs [stylelint](https://stylelint.io) on `ui/src`. It refuses a literal color anywhere but in a custom property's value, since a literal ignores the dark appearance and the panel's brand colors. Run it before you push, at the repository's root.
 
 ```shell
-npx stylelint@18.2.0 'dist/**/*.css'
+npx stylelint@18.2.0 'ui/src/**/*.css'
 ```
 
 [Keep literal colors in tokens](../../shared/themes.md#keep-literal-colors-in-tokens) shows what to write instead.
 
 ## Publish the crate and its npm package
 
-Keep the crate in a repository of its own. The generated CI runs the conformance test, the lint and Clippy, and checks that both packages carry `dist/theme.css` at one version.
+Keep the theme in a repository of its own. The generated CI runs the conformance test, the lint and Clippy, and checks that the crate and the npm package both carry the stylesheet.
 
-Publish the first version of each package with a token, then configure trusted publishing on crates.io and npm. From then on, a tag such as `v0.1.0` publishes both.
+Publish the first version of each package by hand, then configure `release.yml` as its trusted publisher on crates.io and npm. Tag every version, the first one included.
 
-The npm package is for applications that [compile their own stylesheet](../../shared/themes.md#add-a-preset-to-the-build). It exports the crate's CSS as `acme-halogen-soft-theme/theme.css`.
+```shell
+git tag v0.1.0
+git push origin v0.1.0
+```
 
-A move to the next version of the theme contract is a breaking release of the theme. Name the Halogen minors that each release runs on in the README's compatibility table.
+The release stops unless `CHANGELOG.md` has a section of the version and both manifests are at it. Then it publishes each package whose registry doesn't have the version.
+
+The npm package is for applications that [compile their own stylesheet](../../shared/themes.md#add-a-preset-to-the-build). It exports the theme's CSS as `acme-halogen-soft-theme/theme.css`.
+
+A move to the next version of the theme contract is a breaking release of the theme. Name the Halogen minors that each release runs on in the compatibility table of the crate's README.
 
 ## See also
 

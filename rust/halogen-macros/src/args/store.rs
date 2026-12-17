@@ -8,7 +8,7 @@ use super::{Labels, Navigation, check_labels, expr, navigation_structure, read};
 pub(crate) struct StoreArgs {
     pub store: Path,
     pub policy: Path,
-    pub user: Path,
+    pub user: Option<Path>,
     pub slug: Option<LitStr>,
     pub model_label: Option<Expr>,
     pub plural_model_label: Option<Expr>,
@@ -128,7 +128,7 @@ impl StoreArgs {
         Ok(Self {
             store,
             policy,
-            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            user,
             slug,
             model_label,
             plural_model_label,

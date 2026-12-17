@@ -20,7 +20,8 @@ type WriteEvent interface {
 type SecurityEvent interface {
 	AccountEvent | AIEvent | halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut |
 		halogen.PasswordResetRequested | halogen.PasswordReset |
-		halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted
+		halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
+		halogen.ImportEnded
 }
 
 // AssertWriteEvent fails t unless the panel dispatched a write event of type

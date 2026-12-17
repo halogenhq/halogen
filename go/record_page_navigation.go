@@ -148,7 +148,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 		var err error
 		switch {
 		case sub.key == "view":
-			allowed, err = can(schema.RecordAbilityView)
+			allowed, err = isAllowed(pg.authorizeViewPage(r, record))
 			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.view.breadcrumb", nil), Icon: schema.IconEye, URL: base}
 		case sub.key == "edit":
 			allowed, err = can(schema.RecordAbilityUpdate)

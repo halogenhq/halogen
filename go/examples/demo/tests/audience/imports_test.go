@@ -1,6 +1,7 @@
 package audience
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/cache"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
@@ -24,6 +26,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -390,6 +393,10 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 		t.Errorf("the import told its end %d times", finished)
 	}
 
+	if ends, want := importEnds(t, ctx), []string{"import_failed 0 0", "import_failed 0 0", "import_finished 1 0"}; !slices.Equal(ends, want) {
+		t.Errorf("the activity log tells of the ends %q, not %q", ends, want)
+	}
+
 	// Once the import is done, its notification has nothing left to try.
 	moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "This import can't be resumed")
 }
@@ -419,7 +426,61 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 
 	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)
 	linh.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
+	if ends := importEnds(t, client.Context()); !slices.Equal(ends, []string{"import_cancelled 0 0"}) {
+		t.Errorf("the activity log tells of the ends %q, not of the cancelled import", ends)
+	}
 	halogentest.Import(linh.From(list), list, "meetup.csv", sheet, nil).AssertRedirect(list)
+}
+
+// importEnds are the activity log's entries of how the imports ended, each
+// with the rows that it wrote and refused.
+func importEnds(t *testing.T, ctx context.Context) []string {
+	t.Helper()
+	entries, err := db.Table("activity_log").WhereIn("event", []any{"import_finished", "import_failed", "import_cancelled"}).OrderBy("id").Get[activitylog.Entry](ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := make([]string, len(entries))
+	for i, entry := range entries {
+		ends[i] = entry.Event
+		for _, change := range entry.Changes.V {
+			ends[i] += " " + string(change.New)
+		}
+	}
+
+	return ends
+}
+
+func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	linh := tests.As(t, client, models.RoleAdmin)
+	list := "/admin/forge/subscribers"
+	halogentest.Import(linh.From(list), list, "meetup.csv", []byte("Email,First name\r\nmai.tran@example.com,Mai\r\nnot an address,Bao\r\n"), nil).
+		AssertRedirect(list)
+
+	// The admin cancels the next one while a worker has its chunk, which tells of the end once it has stopped.
+	queue := queuetest.New(client)
+	halogentest.Import(linh.From(list), list, "meetup.csv", []byte("Email,First name\r\nan.ho@example.com,An\r\n"), nil).AssertRedirect(list)
+	runs, err := workflow.Runs(ctx, workflow.Filter{Limit: 1})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("the import started %v: %v", runs, err)
+	}
+	if err := workflow.From(ctx).Advance(ctx, runs[0].ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	followed := linh.Get(list).Prop[[]schema.QueuedRun]("queuedRuns")
+	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + followed[len(followed)-1].ID).AssertRedirect(list)
+	if ends, want := importEnds(t, ctx), []string{"import_finished 1 1"}; !slices.Equal(ends, want) {
+		t.Errorf("before the chunk stopped, the activity log tells of the ends %q, not %q", ends, want)
+	}
+	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+
+	if ends, want := importEnds(t, ctx), []string{"import_finished 1 1", "import_cancelled 0 0"}; !slices.Equal(ends, want) {
+		t.Errorf("the activity log tells of the ends %q, not %q", ends, want)
+	}
 }
 
 // stoppedImport imports a sheet of one reader as member, whom it moves to

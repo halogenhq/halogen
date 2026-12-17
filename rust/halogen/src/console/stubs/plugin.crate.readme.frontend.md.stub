@@ -1,6 +1,0 @@
-The asset module's source is `resources/js/{{ kebab }}.ts`, which Vite builds into `dist/` with the renderer's configuration, `vite.config.ts`. Rebuild it after each change, and commit `dist/`, which the crate publishes and CI checks against its sources:
-
-```shell
-npm install
-npm run build
-```

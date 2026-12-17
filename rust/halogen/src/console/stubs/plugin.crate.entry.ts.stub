@@ -1,3 +1,0 @@
-// The {{ title }} plugin's asset module for {{ renderer_name }}, which `npm run build` bundles into `dist/{{ module }}`: it registers
-// each component that the plugin renders with `registerHalogenComponent` from `@halogenhq/core/registry`.
-export {};

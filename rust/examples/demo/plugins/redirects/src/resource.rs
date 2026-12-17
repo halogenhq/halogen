@@ -67,8 +67,8 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
     }
 
     /// Newest first, which puts the links of the posts renamed last on top. A path tells case and
-    /// accents apart, so the links are searched and sorted as written. A kept link shows its post's
-    /// key, since a column can't read the title of another resource's record.
+    /// accents apart, so the links are searched and sorted as written. The plugin adds the column of
+    /// the post that kept the link, whose title the application reads.
     fn table(table: Table<Redirect>) -> Table<Redirect> {
         table
             .columns((
@@ -87,9 +87,6 @@ impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
                     .badge()
                     .labels(RedirectStatus::options())
                     .colors([(RedirectStatus::Found, Color::Warning)]),
-                TextColumn::new(Redirect::post_id)
-                    .label("Post")
-                    .placeholder("Added by an editor"),
                 TextColumn::new(Redirect::created_at).label("Kept").since().sortable(),
             ))
             .default_sort(Redirect::created_at, SortDirection::Desc)

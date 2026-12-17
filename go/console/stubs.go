@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"go.laravel.com/config"
 	"go.laravel.com/console"
@@ -40,17 +41,16 @@ func (s *Stubs) Flags(flags *flag.FlagSet) {
 // --force, every template.
 func (s *Stubs) Run(ctx context.Context, c *console.Console) error {
 	base := config.From(ctx).App.BasePath
-	names, err := fs.Glob(stubs, "stubs/*.stub")
-	if err != nil {
-		return err
-	}
 	files := map[string][]byte{}
-	for _, name := range names {
-		data, err := stubs.ReadFile(name)
-		if err != nil {
+	if err := fs.WalkDir(stubs, "stubs", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
 			return err
 		}
-		files[filepath.Base(name)] = data
+		files[strings.TrimPrefix(path, "stubs/")], err = stubs.ReadFile(path)
+
+		return err
+	}); err != nil {
+		return err
 	}
 	for _, panel := range panelsOf(ctx) {
 		renderer := panel.Info().Renderer

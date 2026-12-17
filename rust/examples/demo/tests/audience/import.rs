@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use app::admin::resources::SubscriberResource;
-use app::models::{Publication, Role, Subscriber, SubscriberStatus, User};
+use app::models::{ActivityEntry, Publication, Role, Subscriber, SubscriberStatus, User};
 use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
 use halogen::testing::ImportMapping;
@@ -271,6 +271,7 @@ async fn each_chunk_of_a_sheet_tells_the_open_lists_of_its_readers_in_one_event(
 async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
+    let disk = storage::fake("local")?;
     // The queue holds the run's first batch, so the run waits.
     let _queue = queue::fake();
 
@@ -317,6 +318,9 @@ async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Appl
         0,
         "a cancelled run writes no reader"
     );
+    assert_eq!(ends().await?, [("import_cancelled".to_owned(), rows(0, 0))]);
+    let files: Vec<String> = disk.all_files("halogen-files").try_collect().await?;
+    assert!(files.is_empty(), "the cancelled import left {files:?}");
     Ok(())
 }
 
@@ -383,12 +387,12 @@ async fn stop(app: &Application, run: &TestRun, moderator: &mut User) -> laravel
     Ok(())
 }
 
-/// The run of a sheet of one reader that `moderator` imported and that stopped, and the path that tries it again.
-async fn stopped_import(
+/// The run of a sheet of one reader that `moderator` imported, and which waits for its first batch.
+async fn started_import(
     app: &Application,
     forge: &Publication,
-    moderator: &mut User,
-) -> laravel::Result<(TestRun, String)> {
+    moderator: &User,
+) -> laravel::Result<(TestRun, QueuedImport)> {
     let user = moderator.clone();
     let resource = SubscriberResource::default();
     let importer = resource
@@ -409,9 +413,68 @@ async fn stopped_import(
         .claim(import.batch_token(0))
         .with_step("dispatch batch 0", BATCH)
         .await;
+    Ok((run, import))
+}
+
+/// The run of such a sheet that stopped, and the path that tries it again.
+async fn stopped_import(
+    app: &Application,
+    forge: &Publication,
+    moderator: &mut User,
+) -> laravel::Result<(TestRun, String)> {
+    let (run, import) = started_import(app, forge, moderator).await?;
     app.travel(11.minutes());
     stop(app, &run, moderator).await?;
     Ok((run, format!("/admin/forge/subscribers/imports/retry/{}", import.id())))
+}
+
+/// The entries of the activity log that tell how the imports ended, with the rows written and refused.
+async fn ends() -> laravel::Result<Vec<(String, Vec<serde_json::Value>)>> {
+    let entries = ActivityEntry::query().order_by(ActivityEntry::id).get().await?;
+    let ends = entries
+        .into_iter()
+        .filter(|entry| entry.event.starts_with("import_") && entry.event != "import_started");
+    Ok(ends
+        .map(|entry| {
+            let rows = entry.changes.iter().map(|change| change.new.clone()).collect();
+            (entry.event, rows)
+        })
+        .collect())
+}
+
+fn rows(written: u64, refused: u64) -> Vec<serde_json::Value> {
+    vec![written.into(), refused.into()]
+}
+
+#[laravel::test]
+async fn the_activity_log_tells_how_an_import_ended(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut moderator = staff(Role::Moderator).await?;
+    let _notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .import::<SubscriberResource>(
+            "Email,First name\r\nan.ho@example.com,An\r\nnot an address,Bao\r\n",
+            ImportMapping::new(),
+        )
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    stopped_import(&app, &forge, &mut moderator).await?;
+    let (run, import) = started_import(&app, &forge, &moderator).await?;
+    laravel::workflow::cancel(run.id()).await?;
+    import.tell_cancelled::<User>(run.id()).await?;
+
+    assert_eq!(
+        ends().await?,
+        [
+            ("import_finished".to_owned(), rows(1, 1)),
+            ("import_failed".to_owned(), rows(0, 0)),
+            ("import_cancelled".to_owned(), rows(0, 0)),
+        ]
+    );
+    Ok(())
 }
 
 /// A moderator's sheet stopped, and the one that they imported since still runs. The first stays among their runs until
