@@ -3,6 +3,8 @@
 //! over its store reads the row, whatever the cache keeps, and merges a save that another overtook. The
 //! tests run on SQLite, or on the database that `DATABASE_URL` names.
 
+use std::collections::BTreeMap;
+
 use halogen::form::{Form, Secret, TextInput};
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
@@ -64,11 +66,14 @@ impl Default for Webhook {
     }
 }
 
-/// A group that holds its secrets under an `Option` and in a list of nested groups.
+/// A group that holds its secrets under an `Option`, in a list of nested groups, in a map and in a plain
+/// serde struct.
 #[derive(Debug, Clone, Default, PartialEq, Input, Serialize, Deserialize)]
 pub struct Vault {
     fallback_key: Option<Secret>,
     endpoints: Vec<Endpoint>,
+    signing: BTreeMap<String, Secret>,
+    provider: Provider,
 }
 
 impl Group for Vault {
@@ -79,6 +84,12 @@ impl Group for Vault {
 pub struct Endpoint {
     url: String,
     secret: Secret,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Provider {
+    name: String,
+    token: Secret,
 }
 
 /// The tenant of the panel with teams.
@@ -236,23 +247,35 @@ async fn a_group_is_typed_and_its_secrets_are_encrypted_in_the_table_and_the_cac
 }
 
 #[laravel::test(app = create)]
-async fn a_secret_under_an_option_or_in_a_list_is_encrypted_too(_app: Application) -> laravel::Result<()> {
+async fn a_secret_at_any_depth_of_the_group_is_encrypted_too(_app: Application) -> laravel::Result<()> {
     let vault = Vault {
         fallback_key: Some(Secret::new("sk_live_fallback")),
         endpoints: vec![Endpoint {
             url: "https://example.com/hook".to_owned(),
             secret: Secret::new("whsec_endpoint"),
         }],
+        signing: BTreeMap::from([("stripe".to_owned(), Secret::new("whsec_signing"))]),
+        provider: Provider {
+            name: "adyen".to_owned(),
+            token: Secret::new("sk_live_provider"),
+        },
     };
     vault.save().await?;
     assert_eq!(Vault::load().await?, vault);
 
     let row = stored(Vault::NAME, "").await?;
-    assert!(row.contains("https://example.com/hook"), "{row}");
     assert!(
-        !row.contains("sk_live_fallback") && !row.contains("whsec_endpoint"),
+        row.contains("https://example.com/hook") && row.contains("adyen"),
         "{row}"
     );
+    for secret in [
+        "sk_live_fallback",
+        "whsec_endpoint",
+        "whsec_signing",
+        "sk_live_provider",
+    ] {
+        assert!(!row.contains(secret), "{secret} in the clear: {row}");
+    }
     Ok(())
 }
 
