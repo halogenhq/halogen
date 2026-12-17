@@ -546,7 +546,10 @@ impl<U: PanelUser> Toolbox<'_, U> {
         .flatten()
         .flat_map(crate::schema::ActionItem::actions)
         .find(|action| action.name == name)
-        .map(|action| action.label.clone())
+        .map(|action| match crate::action::builtin_label_key(name) {
+            Some(key) => self.panel.trans(key, &[]),
+            None => action.label.clone(),
+        })
     }
 
     /// The page of the record `key` of the resource `slug` that the user may open.
