@@ -514,18 +514,16 @@ pub fn matching_keys<'a>(
     limit: u64,
 ) -> BoxFuture<'a, Vec<String>> {
     Box::pin(async move {
-        let (model, slug) = (engine.model(), engine.slug());
-        let trace = Trace::new(slug, "index");
+        let model = engine.model();
+        let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
         let query = client_query(&table, validate_filters(&table, query).await?);
         let (matching, _) = filtered(&*engine, &table, &query).await?;
-        let records = without_keys(model, matching, &except, table.selection_limit())
+        let keys = without_keys(model, matching, &except, table.selection_limit())
             .order_by(model.key_column().order(Direction::Asc))
-            .limit(limit)
-            .get();
-        let records = trace.query(records).await?;
-        records.iter(slug).map(|record| model.route_key_of(&record)).collect()
+            .limit(limit);
+        trace.query(model.route_keys_of(keys)).await
     })
 }
 

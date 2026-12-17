@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role, Stage, Tag, User};
+use halogen::action::DeleteBulkAction;
 use halogen::table::SortDirection;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
@@ -404,5 +405,41 @@ async fn a_posts_own_pages_load_it_for_no_heading_since_the_subheading_names_the
         .await
         .assert_halogen()
         .missing("heading");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_selection_of_every_match_reads_the_posts_keys_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut posts = Vec::new();
+    for _ in 0..4 {
+        posts.push(create!(Post::factory() { user: &editor }).recycle(&forge).await?.id);
+    }
+    let kept = posts.swap_remove(1);
+    app.halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
+
+    let log = Log::start();
+    app.halogen()
+        .tenant(&forge)
+        .call_bulk_action_on_matching_except::<PostResource, DeleteBulkAction>([kept], ())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    let selected: Vec<String> = log
+        .take()
+        .into_iter()
+        .filter(|sql| sql.starts_with("select") && names(sql, "posts") && sql.contains("order by posts.id"))
+        .collect();
+    assert!(
+        matches!(&selected[..], [sql] if sql.starts_with("select posts.id from posts") && !names(sql, "title")),
+        "one query reads the selection's keys: {selected:#?}"
+    );
+    assert_eq!(Post::query().pluck(Post::id).await?, [kept]);
     Ok(())
 }
