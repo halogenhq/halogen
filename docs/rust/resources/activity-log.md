@@ -45,6 +45,18 @@ The [origin](../reference/events.md#write-events) tells readers how the actor ma
 
 `#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, exports, imports and timeline out, and `#[halogen::page(.., without_activity_log)]` a page's saves. Record the application's work outside the panel yourself.
 
+## Keep a secret out of the log [#keep-a-secret-out]
+
+The log stores what each changed field held, so a secret in a plain text field is in the log for everyone who can read the table. Settings pages often hold one, such as a payment gateway's key.
+
+| To keep out | Do |
+|---|---|
+| The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |
+| The value of a schema page's field | Make the field a `password()` input. A repeater with one in its items is redacted whole. |
+| Everything about a resource or a page | Add `without_activity_log` to its declaration. |
+
+Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from `activity_log`, and replace the secret.
+
 ## Authorize record history
 
 The timeline loads 20 entries once it comes into view and more as it scrolls. To keep it to admins, add `view_activity` to the order policy beside its other methods.

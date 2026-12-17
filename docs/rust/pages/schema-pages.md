@@ -55,7 +55,7 @@ When another save came first, the late one writes nothing. The form takes the ot
 
 A save that carries a version runs in a transaction, whatever the panel's setting, and reads `version` again inside it. `lock_for_update` keeps another save waiting until this one ends. The form sends the version under the name `version`, so no field of the page can have that name.
 
-With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret a `password` input, whose value the log never stores.
+With an [activity log](../resources/activity-log.md), each save that changes a field leaves an entry on the Activity page, which `without_activity_log` on the declaration turns off. Make a field that holds a secret, such as an API key, a `password` input, so the log [never stores its value](../resources/activity-log.md#keep-a-secret-out).
 
 ## Choose related records and check unique values
 
