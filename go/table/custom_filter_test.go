@@ -113,7 +113,9 @@ func TestACustomColumnsAndFiltersPropsReadACatalogsLabelsInEachRequest(t *testin
 			table.NewCustomColumn(&s.Title, "TagsCell").Props(props),
 			table.NewCustomColumn(&s.Status, "PlainCell").Props(map[string]int{"max": 5}),
 		).Filters(table.NewCustomFilter[near]("near", "TagsFilter").Props(props).
-			QueryFunc(func(query *model.Builder[story], _ *staff, _ *near) *model.Builder[story] { return query }))
+			QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *near) *model.Builder[story] {
+				return query
+			}))
 	})
 	if err != nil {
 		t.Fatal(err)
