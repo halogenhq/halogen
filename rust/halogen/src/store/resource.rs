@@ -37,6 +37,7 @@ use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
+use crate::resource::pages::action_page;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
     ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
@@ -1928,6 +1929,11 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let erased = ErasedRecord::new(self.slug(), &record);
             actions.modal(user, &erased, &to_json(&record)?, action, input).await
         })
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        let parts = self.parts();
+        action_page(parts.action_lists(), &parts.toolbar_actions, on, action)
     }
 
     fn action_form<'a>(&'a self, user: &'a R::User, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {

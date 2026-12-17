@@ -2,6 +2,7 @@ package comments
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -170,19 +171,21 @@ func TestAReadersEmailReachesNoAIClient(t *testing.T) {
 	read.AssertStructured(map[string]any{"title": "Quill Reader"})
 }
 
-func TestAClientWithoutFormElicitationIsRefusedTheDelete(t *testing.T) {
+func TestAClientWithoutFormElicitationDeletesNothingItself(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	comment := commented(t, ctx, publicPost(t, ctx, "Async closures", nil), "Quill Reader", models.CommentStatusPending)
 
-	// The trash takes a deleted comment back from its toast, so the panel has
-	// no modal that asks first, which a client that opens URLs alone could
-	// send the moderator to.
-	for _, capabilities := range []map[string]any{{}, {"elicitation": map[string]any{"url": map[string]any{}}}} {
-		agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead, ai.ScopeDelete).Capabilities(capabilities).
-			Tool("delete-record", map[string]any{"resource": "comments", "key": comment.ID}).
-			AssertToolError("confirmation_unavailable")
-	}
+	arguments := map[string]any{"resource": "comments", "key": comment.ID}
+	mcp := agentOf(t, client, models.RoleModerator).Scopes(ai.ScopeRead, ai.ScopeDelete).Capabilities(map[string]any{})
+	mcp.Tool("delete-record", arguments).AssertToolError("confirmation_unavailable")
+	// The queue's own delete asks nothing, since its toast takes the comment
+	// back from the trash, but the link of a client that opens URLs alone has
+	// the panel ask.
+	mcp.Capabilities(map[string]any{"elicitation": map[string]any{"url": map[string]any{}}})
+	asked := mcp.Tool("delete-record", arguments)
+	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/comments?action=delete&record=%d", comment.ID))
+	mcp.Accept(asked).AssertToolError("confirm_in_panel")
 	if isTrashed(client, comment) {
 		t.Error("the comment is deleted")
 	}

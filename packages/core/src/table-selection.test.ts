@@ -31,6 +31,15 @@ function list(options: Partial<SelectionOptions> = {}) {
 }
 
 describe('createSelection', () => {
+    it('selects the records of a link in place of the others, on whatever page they are', () => {
+        const { selection, keys } = list({ versions: { '1': 3, '2': 5 } });
+        selection.selectAll();
+        selection.selectOnly(['2', '9'], { '2': '4' });
+        expect(keys()).toEqual(['2', '9']);
+        expect(selection.getSnapshot().allMatching).toBe(false);
+        expect(selection.versions()).toEqual({ '2': '4' });
+    });
+
     it('selects and deselects rows, and tells which of the page are', () => {
         const { selection, keys } = list();
         const listener = vi.fn();
