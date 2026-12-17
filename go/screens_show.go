@@ -182,17 +182,25 @@ func (p *panel) callScreenURL(r *web.Request, conversation, call string) string 
 	return p.base(r) + "/assistant/conversations/" + conversation + "/calls/" + call + "/screen"
 }
 
-// callScreen is the screen that a call of the user's conversation composed, as it called show-screen.
+// callScreen is the screen that a call of the user's conversation that the request names composed, as it called
+// show-screen.
 func (p *panel) callScreen(r *web.Request) (schema.Screen, string, error) {
 	conversation, err := p.ownConversation(r)
 	if err != nil {
 		return schema.Screen{}, "", err
 	}
-	messages, err := p.ai.conversations.Messages(r, conversation.ID)
+	screen, err := p.calledScreen(r, conversation.ID, r.PathValue("call"))
+
+	return screen, conversation.ID, err
+}
+
+// calledScreen is the screen that the call called of the conversation conversation composed, which the caller found
+// as the user's, or a 404.
+func (p *panel) calledScreen(r *web.Request, conversation, called string) (schema.Screen, error) {
+	messages, err := p.ai.conversations.Messages(r, conversation)
 	if err != nil {
-		return schema.Screen{}, "", err
+		return schema.Screen{}, err
 	}
-	called := r.PathValue("call")
 	for _, message := range messages {
 		var steps runSteps
 		if len(message.Steps) == 0 || json.Unmarshal(message.Steps, &steps) != nil {
@@ -202,13 +210,13 @@ func (p *panel) callScreen(r *web.Request) (schema.Screen, string, error) {
 			for _, content := range step.Content {
 				if call, ok := content.(assistant.ToolCall); ok && call.ID == called && call.Name == showScreen {
 					var screen schema.Screen
-					return screen, conversation.ID, json.Unmarshal(call.Arguments, &screen)
+					return screen, json.Unmarshal(call.Arguments, &screen)
 				}
 			}
 		}
 	}
 
-	return schema.Screen{}, "", web.Errorf(http.StatusNotFound, "Not Found")
+	return schema.Screen{}, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
 // showCallScreen answers a call's screen as a page, as the user sees it now.
