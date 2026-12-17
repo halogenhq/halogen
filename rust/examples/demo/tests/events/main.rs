@@ -9,6 +9,7 @@ mod agenda_pages;
 mod api;
 mod description;
 mod form;
+mod hidden_fields;
 mod list;
 mod mcp;
 mod photos;

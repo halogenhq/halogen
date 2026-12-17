@@ -24,7 +24,7 @@ var All = []laravel.Seeder{
 }
 
 func database(ctx context.Context) error {
-	for _, seed := range []func(context.Context) error{staff, publications, newsroom, events, audience} {
+	for _, seed := range []func(context.Context) error{staff, publications, newsroom, events, audience, health} {
 		if err := seed(ctx); err != nil {
 			return err
 		}

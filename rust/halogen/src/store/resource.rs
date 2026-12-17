@@ -7,10 +7,9 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
-use laravel::pagination::Paginator;
 use laravel::validation::{Rule, Rules};
 use schemars::Schema;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{
     Capability, RecordStore, StoreAdditions, StoreRegistration, StoreUse, Stored, WrittenHooks, record_key,
@@ -41,15 +40,14 @@ use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
     ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
     SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, decode_key, edit_attributes,
-    exposed_schema, index_attributes, registration_slug, version_token,
+    exposed_schema, registration_slug, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
-use crate::table::columns::image_column::resolve_image_urls;
-use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec};
+use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec, records_of};
 use crate::trace::Trace;
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage, SubNavigationPage};
@@ -692,9 +690,6 @@ impl<R: StoreResource> StoreParts<R> {
         let mut schema = self.schema();
         // The columns that the user may see, those with a visibility check included, as the page shows them.
         schema.table = self.table_schema(&table);
-        let shown = index_attributes(&schema);
-        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
-        let mut rows = Vec::with_capacity(page.rows.len());
         let mut index = IndexRecords {
             records: Value::Null,
             can: BTreeMap::new(),
@@ -713,12 +708,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         for record in &page.rows {
             let key = record_key(record)?;
-            let mut row = attributes_of(record, &shown, Map::new())?;
             let erased = ErasedRecord::new(&self.labels.slug, record);
-            row.extend(table.computed_states(&erased, LazyStates::Inline));
-            if let Some(title) = R::hooks().record_title {
-                row.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(record)));
-            }
             match table.record_url_of(&erased) {
                 RecordUrl::Page => {}
                 RecordUrl::Url(url) => {
@@ -756,28 +746,17 @@ impl<R: StoreResource> StoreParts<R> {
                 index.record_versions.insert(key.clone(), version);
             }
             index.can.insert(key, can);
-            rows.push(row);
         }
-        let full = rows.len() as u64 >= asked.per_page;
-        let mut records = match page.total {
-            Some(total) => serde_json::to_value(Paginator::new(rows, total, asked.per_page, asked.page))?,
-            // laravel-rust's `SimplePaginator` has no public constructor, so its JSON is written here.
-            None => {
-                let from = (!rows.is_empty()).then(|| asked.offset() + 1);
-                let to = from.map(|from| from + rows.len() as u64 - 1);
-                json!({
-                    "current_page": asked.page,
-                    "data": rows,
-                    "from": from,
-                    "to": to,
-                    "per_page": asked.per_page,
-                    "next_page_url": full.then(|| format!("?page={}", asked.page + 1)),
-                    "prev_page_url": (asked.page > 1).then(|| format!("?page={}", asked.page - 1)),
-                })
-            }
-        };
-        resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
-        table.render_values(&mut records);
+        let records = records_of(
+            &table,
+            &schema,
+            &page,
+            &asked,
+            "page",
+            &index.can,
+            R::hooks().record_title,
+        )
+        .await?;
         index.record_icon_nodes = table.record_icon_nodes(&records, &index.record_actions);
         index.records = records;
         Ok(index)
@@ -1103,9 +1082,18 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 impl<R: StoreResource> ResourceSchema<R::User> for R {
     // A store's columns hold what their closures read, whose types it doesn't name.
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
-        let mut columns = self.parts().table().iter_columns();
-        let is_computed = columns.any(|column| column.name() == name && column.is_computed());
+        let parts = self.parts();
+        let mut columns = parts.table().iter_columns();
+        let entries = parts.declaration.infolist.iter().flat_map(InfolistSpec::all_entries);
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed())
+            || entries.into_iter().any(|shown| shown.entry.computes(name));
         (!is_computed).then(json_schema::any)
+    }
+
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        let parts = self.parts();
+        let infolists = parts.declaration.infolist.iter().chain(parts.table().expansion());
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
     }
 
     fn declared(&self) -> schema::Resource {

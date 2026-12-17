@@ -43,6 +43,14 @@ type Entry struct {
 	// Aggregate, when set, is the aggregate of related records that it
 	// shows, which the page computes with the record.
 	Aggregate *Aggregate
+	// Items are the entries of each item of the list that it repeats.
+	Items []Entry
+}
+
+// IsComputed reports whether a function computes the entry's state, whatever
+// column has its name.
+func (e Entry) IsComputed() bool {
+	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil
 }
 
 // IsHiddenOn reports whether the page of operation leaves the entry out.
@@ -89,6 +97,23 @@ func (p *Probe) TakeEntries() []Entry {
 	p.entries = nil
 
 	return entries
+}
+
+// Masks returns the access that hides the names that entries compute, and
+// those of the items that they repeat. The record's own value of such a name
+// may be what its function masks.
+func Masks(entries []Entry) Access {
+	names := Access{hidden: map[string]bool{}, items: map[string]Access{}}
+	for _, entry := range entries {
+		if entry.IsComputed() {
+			names.hidden[entry.Name] = true
+		}
+		if items := Masks(entry.Items); items.isRestricted() {
+			names.items[entry.Name] = names.items[entry.Name].Hiding(items)
+		}
+	}
+
+	return names
 }
 
 // InfolistAccess is what one user may see of an infolist on every record, as
