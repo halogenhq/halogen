@@ -16,7 +16,7 @@ import (
 var filters = []string{"DateFilter", "QueryBuilder", "QueryFilter", "SelectFilter", "TernaryFilter", "TrashedFilter"}
 
 func TestEveryFilterOfTheCorpusReadsAndWritesAsItsBuiltinAndOpensAsItself(t *testing.T) {
-	files := jsonFiles(t, filepath.Join(conformance, "corpus", "v1"))
+	files := jsonFiles(t, filepath.Join(suites, "corpus", "v1"))
 	seen := map[string]bool{}
 	var failures []string
 	for _, file := range slices.Sorted(maps.Keys(files)) {

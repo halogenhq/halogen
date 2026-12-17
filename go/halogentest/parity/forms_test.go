@@ -7,13 +7,13 @@ import (
 	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/text-input.json":       textInput,
 		"v1/textarea.json":         textarea,
 		"v1/toggle.json":           toggle,
@@ -36,15 +36,15 @@ func formOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
 	return bound.Schema
 }
 
-func textInput(t testing.TB) []halogentest.Parts {
-	withErrors := halogentest.Parts{Form: new(formOf(t, func(p *post) *form.Form {
+func textInput(t testing.TB) []conformance.Parts {
+	withErrors := conformance.Parts{Form: new(formOf(t, func(p *post) *form.Form {
 		return form.New(
 			form.NewTextInput(&p.Title).Required().HelperText("Shown in lists and feeds."),
 			form.NewTextInput(&p.Slug),
 		)
 	}))}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).
 				Required().
@@ -110,8 +110,8 @@ func textInput(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func textarea(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func textarea(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextarea(&p.Excerpt).Rows(3).MaxLength(300),
@@ -121,8 +121,8 @@ func textarea(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func toggle(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func toggle(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewToggle(&p.Published).
@@ -137,8 +137,8 @@ func toggle(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func checkbox(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func checkbox(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewCheckbox(&p.Published).Default(true),
@@ -149,8 +149,8 @@ func checkbox(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func dateTimePicker(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func dateTimePicker(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewDateTimePicker(&p.PublishedAt).Timezone("Europe/Paris").WithoutSeconds().PrefixIcon("calendar"),
@@ -164,16 +164,16 @@ func dateTimePicker(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func hidden(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func hidden(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewHidden(&p.AuthorID).Default(3), form.NewTextInput(&p.Title))
 		}))},
 	}
 }
 
-func fieldState(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func fieldState(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title),

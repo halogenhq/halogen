@@ -19,10 +19,12 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
-const conformance = "../../conformance"
+const suites = "../../conformance"
 
 func roundTrip[T any](value jsontext.Value) error {
 	var read T
@@ -117,7 +119,7 @@ func differ(at string, read, written any, differences *[]string) {
 	}
 }
 
-func partReader(part halogentest.CorpusPart) (func(jsontext.Value) error, error) {
+func partReader(part conformance.CorpusPart) (func(jsontext.Value) error, error) {
 	if part.Prop != "" {
 		read, ok := map[string]func(string, jsontext.Value) error{
 			"PagesShowProps":      propRoundTrip[schema.PagesShowProps],
@@ -141,7 +143,7 @@ func partReader(part halogentest.CorpusPart) (func(jsontext.Value) error, error)
 		"schema.schema.json#/$defs/Operation":       roundTrip[schema.Operation],
 		"schema.schema.json#/$defs/Widget":          roundTrip[schema.Widget],
 		"records.schema.json#/$defs/ResourceRecord": roundTrip[schema.ResourceRecord],
-		halogentest.DefinitionValidationErrors:      roundTrip[schema.ValidationErrors],
+		contract.DefinitionValidationErrors:         roundTrip[schema.ValidationErrors],
 	}[part.Definition]
 	if !ok {
 		return nil, fmt.Errorf("%s has no Go type", part.Definition)
@@ -169,7 +171,7 @@ func jsonFiles(t *testing.T, directory string) map[string][]byte {
 }
 
 func TestEveryCorpusCaseIsWhatTheContractDescribesAndWhatTheTypesReadAndWrite(t *testing.T) {
-	files := jsonFiles(t, filepath.Join(conformance, "corpus", "v1"))
+	files := jsonFiles(t, filepath.Join(suites, "corpus", "v1"))
 	var failures []string
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		var corpus struct {
@@ -184,7 +186,7 @@ func TestEveryCorpusCaseIsWhatTheContractDescribesAndWhatTheTypesReadAndWrite(t 
 			}
 			_ = json.Unmarshal(value, &named)
 			name := file + ": " + named.Name
-			parts, err := halogentest.CorpusParts(value)
+			parts, err := conformance.CorpusParts(value)
 			if err != nil {
 				failures = append(failures, fmt.Sprintf("%s: %v", name, err))
 				continue
@@ -238,7 +240,7 @@ func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 }
 
 func TestEveryPresenceCaseKeepsAbsentNullAndAValueApart(t *testing.T) {
-	files := jsonFiles(t, filepath.Join(conformance, "contract", "v1"))
+	files := jsonFiles(t, filepath.Join(suites, "contract", "v1"))
 	var failures []string
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		var presence struct {

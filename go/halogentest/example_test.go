@@ -133,15 +133,6 @@ func ExampleReadCSV() {
 	// Output: [[Title Status] [Rust in 2027 Draft]]
 }
 
-// A case is named by its path, and acts as one of the seed's personas.
-func ExampleReadHTTPCases() {
-	t := new(testing.T) // the test's
-	cases := halogentest.ReadHTTPCases(t, "../../conformance/http")
-
-	fmt.Println(cases.Case(t, "smoke/orders").Persona())
-	// Output: admin
-}
-
 // The assertions on a list chain, and take a record's route key.
 func ExampleReadList() {
 	t := exampleT{new(testing.T)} // the test's

@@ -32,7 +32,7 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, with a constant for each built-in icon, tested against the copy of the contract that the package embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/console` | `halogen:install`, `halogen:doctor`, `halogen:stubs`, `halogen:prune` and the `make:halogen-*` generators, with their stubs |
-| `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the boot checks of a panel and a resource, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
+| `go/halogentest` | The test kit: the contract's checks, the boot checks of a panel and a resource, the action calls and their assertions, and the write and security events' assertions. `conformance/` runs what tests Halogen itself, the HTTP cases, the development server's and builder parity, whose declarations are in `parity/` |
 | `go/examples/demo` | The Forge in Go: its domain and seed, the HTTP cases' runner with its `known-missing.json`, and the Redirects plugin, a module of its own in `plugins/redirects` |
 | `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test, which compares each previewed sample with `conformance/previews` |
 | `go/tools` | The tools module: golangci-lint and govulncheck at pinned versions |

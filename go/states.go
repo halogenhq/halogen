@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -309,7 +310,7 @@ func modalOptions(run web.Handler) web.Handler {
 
 // Whether the request asks about an action's input alone and runs nothing.
 func asksOnly(ctx context.Context) bool {
-	_, precognitive := precognitionOf(ctx)
+	_, precognitive := validate.PrecognitionOf(ctx)
 
 	return precognitive || modalQuestionOf(ctx) != ""
 }
@@ -322,7 +323,7 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	case modalOptionsQuestion:
 		return pg.panel.formOptions(r, action.Inputs)
 	}
-	if _, ok := precognitionOf(r); !ok {
+	if _, ok := validate.PrecognitionOf(r); !ok {
 		return nil
 	}
 	_, err := pg.prepare(r, action)

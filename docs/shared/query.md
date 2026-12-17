@@ -38,6 +38,19 @@ No filter parameter allows the table's default filters. `filter[]=` explicitly c
 
 Tables embedded in a page namespace their state. An items relation manager uses `items[search]` and `items[filter][status]`; a schema page's table uses `table[...]`.
 
+## Links to actions
+
+A page's URL can open the modal of an action that the page shows. The user confirms before anything runs, also where the action's own button asks nothing.
+
+| Parameter | Example | Opens |
+|---|---|---|
+| `action`, `record` | `action=mark-as-shipped&record=42` | The action of a row or of the record page's header, on that record |
+| `action`, `records[]` | `action=mark-selected-as-shipped&records[]=42&records[]=43` | The toolbar's bulk action, on those records, which the list selects |
+| `action` | `action=sync-prices` | The action of the page's header or of the toolbar that runs on no record |
+| `version`, `versions[key]` | `version=7`, `versions[42]=7` | Beside a record, the version that the run sends for an action that requires one |
+
+The server checks the action when the modal opens on a record, and again when it runs.
+
 ## Returned state
 
 Every `TableQuery` contains `search`, `searchColumns`, `sort`, `group`, `page`, `cursor`, `perPage`, `filters` and `tab`. Nullable scalar props stay present even when unused. `filters` holds the filters' values alone, by filter name. `tab` names the open tab: the one the URL asks for, or else the table's default tab or its first, and `null` for a table without tabs.

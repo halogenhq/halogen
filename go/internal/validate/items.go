@@ -50,20 +50,15 @@ func ItemsForProcessing(inputs []bind.Input, values map[string]any) error {
 	return nil
 }
 
-// Items validates the items of the lists among inputs that wire, the
-// request's input bound to Wire(inputs, operation), holds, of the inputs at
-// validated alone. Each item passes the rules of its form's fields over its
-// own values, which also decide its expressions, and takes the place of its
-// values in the list as a [bind.Item], which the list's Dehydrate writes. A
-// list's errors join failed, the failure of the input's own rules, in which
-// a member of a field's value fails under the field, as a struct's own Rules
-// do: an item's under its path, such as speakers.1.name, or a block's under
-// its data, as sections.2.data.title; an item that isn't an object, or a
-// block of no type the list declares, under its path; and a list over a type
-// of block's most under the list. A distinct field's value that an earlier
-// item holds fails on the later item. An item of a related record carries
-// its key, and leaves out the fields that the user may not write.
-func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Value, operation schema.Operation, failed error) error {
+// items validates the items of the lists among inputs that wire, the input bound to Wire(inputs, operation), holds, of the
+// inputs at validated alone. Each item passes the rules of its form's fields over its own values, which also decide its
+// expressions, and takes the place of its values in the list as a [bind.Item], which the list's Dehydrate writes. A list's
+// errors join failed, the failure of the input's own rules: an item's under its path, such as speakers.1.name, or a
+// block's under its data, as sections.2.data.title; an item that isn't an object, or a block of no type the list declares,
+// under its path; and a list over a type of block's most under the list. A distinct field's value that an earlier item
+// holds fails on the later item. An item of a related record carries its key, and leaves out the fields that the user may
+// not write.
+func items(ctx context.Context, inputs []bind.Input, validated []int, wire reflect.Value, operation schema.Operation, failed error) error {
 	var invalid validation.Errors
 	bag := ""
 	if failed != nil {
@@ -81,11 +76,11 @@ func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Va
 		var listed validation.Errors
 		var err error
 		if field.Items.One {
-			listed, err = validateRelated(r, field, wire.Elem().Field(i), operation)
+			listed, err = validateRelated(ctx, field, wire.Elem().Field(i), operation)
 		} else {
 			// A list that failed to bind binds as none.
 			list, _ := wire.Elem().Field(i).Interface().([]any)
-			listed, err = validateList(r, field, list, operation)
+			listed, err = validateList(ctx, field, list, operation)
 		}
 		if err != nil {
 			return err
@@ -126,20 +121,19 @@ func onFields(inputs []bind.Input, failed validation.Errors) validation.Errors {
 
 // The values of a related record's layout fail under the layout's name, as customer.email. None are as empty ones, so
 // that what the record requires fails there too.
-func validateRelated(r *web.Request, field bind.Input, value reflect.Value, operation schema.Operation) (validation.Errors, error) {
+func validateRelated(ctx context.Context, field bind.Input, value reflect.Value, operation schema.Operation) (validation.Errors, error) {
 	var invalid validation.Errors
 	column := field.Field.Column
 	values, ok := value.Interface().(map[string]any)
 	if !ok && !value.IsNil() {
-		invalid.Add(column, fmt.Sprintf("The %s field is invalid.", field.AttributeIn(r)))
+		invalid.Add(column, fmt.Sprintf("The %s field is invalid.", field.AttributeIn(ctx)))
 		return invalid, nil
 	}
-	access, err := itemAccess(r, field)
+	access, err := itemAccess(ctx, field)
 	if err != nil {
 		return nil, err
 	}
-	within := r.WithContext(context.WithValue(r.Context(), itemsPathKey{}, column))
-	item, failed, err := validateItem(within, &field.Items.Kinds[0], values, operation, access)
+	item, failed, err := validateItem(context.WithValue(ctx, itemsPathKey{}, column), &field.Items.Kinds[0], values, operation, access)
 	if err != nil {
 		return nil, err
 	}
@@ -154,15 +148,15 @@ func validateRelated(r *web.Request, field bind.Input, value reflect.Value, oper
 	return invalid, nil
 }
 
-func validateList(r *web.Request, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {
+func validateList(ctx context.Context, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {
 	column, items := field.Field.Column, field.Items
-	attribute := field.AttributeIn(r)
-	access, err := itemAccess(r, field)
+	attribute := field.AttributeIn(ctx)
+	access, err := itemAccess(ctx, field)
 	if err != nil {
 		return nil, err
 	}
 	within := column
-	if outer := ItemsPath(r); outer != "" {
+	if outer := ItemsPath(ctx); outer != "" {
 		within = outer + "." + column
 	}
 	var invalid validation.Errors
@@ -197,7 +191,7 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 		if items.Blocks {
 			in += "." + kind.Block
 		}
-		item, failed, err := validateItem(r.WithContext(context.WithValue(r.Context(), itemsPathKey{}, in)), kind, values, operation, access)
+		item, failed, err := validateItem(context.WithValue(ctx, itemsPathKey{}, in), kind, values, operation, access)
 		if err != nil {
 			return nil, err
 		}
@@ -220,10 +214,10 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 			if kind.MaxItems == 1 {
 				blocks = "block"
 			}
-			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label.Message(r), blocks))
+			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label.Message(ctx), blocks))
 		}
 	}
-	for _, failure := range distinct(r, column, items, list) {
+	for _, failure := range distinct(ctx, column, items, list) {
 		invalid.Add(failure.Field, failure.Messages[0])
 	}
 
@@ -251,41 +245,15 @@ func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
 }
 
 // Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
-func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
-	values = cleaned(r, kind.Inputs, values, operation)
+func validateItem(ctx context.Context, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
+	values = cleaned(ctx, kind.Inputs, values, operation)
 	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, access)
-	body, err := json.Marshal(values)
+	r, err := bodyOf(ctx, values)
 	if err != nil {
 		return bind.Item{}, nil, err
 	}
-	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, r.URL.Path, bytes.NewReader(body))
-	if err != nil {
-		return bind.Item{}, nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	own := web.NewRequest(request)
-
-	wire := Wire(kind.Inputs, operation)
-	item := bind.Item{Kind: kind, Wire: wire}
-	var rules []validation.FieldRules
-	var validated []int
-	for i, field := range kind.Inputs {
-		column := field.Field.Column
-		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
-			continue
-		}
-		validated = append(validated, i)
-		spec, err := fieldRules(r, field, wire.Elem().Field(i), operation, states.IsRequired(column))
-		if err != nil {
-			return bind.Item{}, nil, err
-		}
-		rules = append(rules, spec)
-		if value, sent := values[column]; sent && field.Dehydrates(value) {
-			item.Written = append(item.Written, i)
-		}
-	}
-	failed := own.ValidateInto(wire.Interface(), rules...)
-	failed = Items(own, kind.Inputs, validated, wire, operation, failed)
+	checked, failed := Form{Inputs: kind.Inputs, Operation: operation}.bound(r, values, states, nil, Precognition{})
+	item := bind.Item{Kind: kind, Wire: checked.Wire, Written: checked.Written}
 	if failed == nil {
 		return item, nil, nil
 	}
@@ -295,6 +263,22 @@ func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, op
 	}
 
 	return item, invalid.Fields, nil
+}
+
+// The framework binds a request's body alone.
+func bodyOf(ctx context.Context, values map[string]any) (*web.Request, error) {
+	body, err := json.Marshal(values)
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+
+	// The context of web.NewRequest carries a bare kernel's services, which would shadow the application's.
+	return web.NewRequest(request).WithContext(ctx), nil
 }
 
 func cleaned(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) map[string]any {

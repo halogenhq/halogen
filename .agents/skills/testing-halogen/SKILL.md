@@ -105,7 +105,7 @@ A presence file gives a `ref`, a valid `document`, and a case for a field that i
 Each file of `conformance/corpus/v1/` holds the cases that every language's builders must produce. The file's name is the declaration's key:
 
 - **Rust:** `rust/halogen/tests/parity/declarations.rs` gives a `Built` for each case of the file, with the part that the builders made: a form, an infolist, a table, a resource, a dashboard or the widgets' data. `main.rs` compares the parts.
-- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in `halogentest.Declarations`, as a function that returns `[]halogentest.Parts`.
+- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in `conformance.Declarations`, as a function that returns `[]conformance.Parts`.
 
 Two files in `conformance/parity/` say what differs:
 
@@ -122,7 +122,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
-- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, `{"$capture": "token"}` in `json` or for a header any text, which later steps send as `{token}` in their path, headers and JSON body, a `null` header is absent, and everything else matches exactly.
+- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, `{"$capture": "token"}` a header's text, or a text or a number in `json`, which later steps send as `{token}` in their path, headers and JSON body (`"{token}"` alone in a body is the value itself), a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
@@ -130,7 +130,7 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Runner | How |
 |---|---|
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
-| Go | `halogentest.ReadHTTPCases(t, dir)`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `halogentest.ActAsFirst` |
+| Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 
 - The Forge runs every area but `smoke/`, which each Shop runs.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.

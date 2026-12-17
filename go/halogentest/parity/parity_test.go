@@ -15,15 +15,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 )
 
-var conformance = filepath.Join("..", "..", "..", "conformance")
+var suites = filepath.Join("..", "..", "..", "conformance")
 
 func TestEveryFileOfTheCorpusIsBuiltOrKnownMissing(t *testing.T) {
-	halogentest.ReadParity(t, conformance).AssertCoverage(t, declarations)
+	conformance.ReadParity(t, suites).AssertCoverage(t, declarations)
 }
 
 func TestTheBuildersBuildEveryCaseOfTheCorpus(t *testing.T) {
-	halogentest.ReadParity(t, conformance).AssertBuilds(t, declarations)
+	conformance.ReadParity(t, suites).AssertBuilds(t, declarations)
 }

@@ -329,6 +329,32 @@ func TestAPagesSaveTellsTheFieldsThatItChangedWithoutTheirSecrets(t *testing.T) 
 	}
 }
 
+type emailChange struct {
+	Email           string `json:"email"`
+	CurrentPassword string `json:"current_password"`
+}
+
+func TestAPageChecksNoCurrentPasswordThatItsFormDoesntSubmit(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	page := halogen.NewPage[emailChange]("Email", everyone).
+		Form(func(c *emailChange) *form.Form {
+			return form.New(
+				form.NewTextInput(&c.Email),
+				form.NewTextInput(&c.CurrentPassword).Password().CurrentPassword().VisibleWhen(form.Field(&c.Email).Filled()),
+			)
+		}).
+		SubmitFunc(func(context.Context, *staffer, emailChange) (*halogen.Notification, error) { return nil, nil })
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page)}})
+	save := func(email string) *webtest.Response {
+		return client.Client.NewBrowser().
+			WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) }).
+			WithoutRedirects().PatchJSON("/admin/email", map[string]any{"email": email, "current_password": "wrong"})
+	}
+
+	save("ana@example.com").AssertUnprocessable().AssertInvalid("current_password")
+	save("").AssertRedirect("/admin/email")
+}
+
 func TestAPagesVersionAndItsActivityLogNeedASave(t *testing.T) {
 	version := func(context.Context, *user) (string, error) { return "1", nil }
 	readOnly := halogen.NewPage[gatewaySettings]("Gateway", everyone).VersionFunc(version).WithoutActivityLog()

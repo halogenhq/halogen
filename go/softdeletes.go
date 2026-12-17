@@ -161,14 +161,14 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err := r.authorizeForceDelete(ctx, record); err != nil {
 		return err
 	}
-	key, err := r.recordKeyOf(record)
+	deleted, err := r.deletedEvent(ctx, record)
 	if err != nil {
 		return err
 	}
 	if err = r.model.Delete(ctx, record); err != nil {
 		return err
 	}
-	return r.dispatchDeleted(ctx, record, key)
+	return dispatchWrite(ctx, deleted)
 }
 
 func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {

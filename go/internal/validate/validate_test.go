@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,6 +107,40 @@ func TestABulkRunsModalIsValidatedAsItsInputWithTheErrorsUnderItsFields(t *testi
 	}
 }
 
+func TestAPagesFormValidatesAsTheRecordsDoes(t *testing.T) {
+	stored := schema.ResourceRecord{"title": jsontext.Value(`"Rust"`), "reviewed": jsontext.Value("true"), "reviewer": jsontext.Value(`"Ana"`)}
+	ana := "Ana"
+	save := func(r *web.Request) (pitch, []string) {
+		saved := pitch{Title: "Rust", Reviewed: true, Reviewer: &ana}
+		err := validate.Fill(r, "", pitches(t), schema.OperationEdit, &saved, stored)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		if err != nil && !ok {
+			t.Fatal(err)
+		}
+		var failed []string
+		if ok {
+			for _, field := range invalid.Fields {
+				failed = append(failed, field.Field)
+			}
+		}
+		return saved, failed
+	}
+
+	// The form shows the reviewer of a pitch that the save leaves reviewed, and requires one.
+	if _, failed := save(run(`{"title":"","reviewer":null}`)); !slices.Equal(failed, []string{"title", "reviewer"}) {
+		t.Errorf("a save without its title and its reviewer fails on %v", failed)
+	}
+	if saved, failed := save(run(`{"title":"Rust 2026","reviewer":"Linh"}`)); failed != nil || saved.Title != "Rust 2026" || *saved.Reviewer != "Linh" || !saved.Reviewed {
+		t.Errorf("the save leaves %+v, failing on %v", saved, failed)
+	}
+
+	r := run(`{"title":"","reviewer":null}`)
+	asked := validate.WithPrecognition(r.Context(), validate.Precognition{Only: []string{"reviewer"}, Named: true})
+	if _, failed := save(r.WithContext(asked)); !slices.Equal(failed, []string{"reviewer"}) {
+		t.Errorf("a check of the reviewer alone fails on %v", failed)
+	}
+}
+
 type writer struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -193,6 +228,34 @@ func TestAWriteChecksAMorphsKeyAgainstTheTypeThatItLeavesTheRecordWith(t *testin
 		invalid, ok := errors.AsType[*web.InputError](err)
 		if test.valid && err != nil || !test.valid && (!ok || invalid.Fields[0].Field != "lead_id") {
 			t.Errorf("%s answers %v", name, err)
+		}
+	}
+}
+
+func TestAPrecognitiveRequestKeepsTheErrorsOfTheFieldsThatItNames(t *testing.T) {
+	var invalid validation.Errors
+	for _, path := range []string{"name", "members", "members.0.name", "members.1.name", "members.1.tags.0"} {
+		invalid.Add(path, "It is invalid.")
+	}
+	for only, kept := range map[string][]string{
+		"name":           {"name"},
+		"members":        {"members", "members.0.name", "members.1.name", "members.1.tags.0"},
+		"members.1.name": {"members.1.name"},
+		"members.1.tags": {"members.1.tags.0"},
+		"members.10":     nil,
+	} {
+		request := validate.Precognition{Only: []string{only}, Named: true}
+		var got []string
+		if err, ok := errors.AsType[*web.InputError](request.FailuresOf(&web.InputError{Fields: invalid})); ok {
+			for _, field := range err.Fields {
+				got = append(got, field.Field)
+			}
+		}
+		if !slices.Equal(got, kept) {
+			t.Errorf("a request that names %s keeps %v, not %v", only, got, kept)
+		}
+		if column, _, _ := strings.Cut(only, "."); !request.Validates(column) {
+			t.Errorf("a request that names %s runs none of %s's rules", only, column)
 		}
 	}
 }

@@ -7,13 +7,14 @@ name: release
 # 1. `prepare` with the version, once CHANGELOG.md's section for it is on main and the build workflow has committed the
 #    copies of what merged last, which the `copies` job checks: `craft prepare` checks that section, writes the version
 #    into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose push runs ci.yml with
-#    the full matrix and the `copies` and `pack` jobs below.
+#    the full matrix and the `copies`, `pack` and `module` jobs below.
 # 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
 #    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
-#    published crates once the release commit's `ci` and `pack` checks have passed, then publishes each crate whose
-#    version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's tarballs,
-#    tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and deletes it,
-#    and the job titles the release X.Y.Z.
+#    published crates once the release commit's `ci`, `pack` and `module` checks have passed, then publishes each crate
+#    whose version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's
+#    tarballs, tags the commit vX.Y.Z, writes the GitHub release from the changelog, tags the commit go/vX.Y.Z for the
+#    Go module, merges the branch into main and deletes it. The job titles the release X.Y.Z and asks Go's proxy for the
+#    module. Its tag is the last target, since the proxy keeps a version for good once anyone has asked for it.
 #
 # Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
 # App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
@@ -33,6 +34,8 @@ name: release
 #   login, from the `npm-packages` artifact of the release branch's run (`gh run download <run> -n npm-packages`).
 # - If GitHub has no release vX.Y.Z, run `craft publish X.Y.Z --target 'github[product]'` on release/X.Y.Z, with a
 #   GITHUB_TOKEN that may write the repository's contents.
+# - If GitHub has no tag go/vX.Y.Z, push one at the same commit, `git push origin 'vX.Y.Z^{commit}:refs/tags/go/vX.Y.Z'`.
+#   Never move a `v` or `go/v` tag: a bad version of the module takes a `retract` in the next release's go.mod.
 # - If the release is still named after its changelog heading, run `gh release edit vX.Y.Z --title X.Y.Z`.
 # - Merge release/X.Y.Z into main with `git merge --no-ff`, push main and delete the release branch.
 
@@ -148,6 +151,52 @@ jobs:
           path: '*.tgz'
           if-no-files-found: error
 
+  # The Go module as the proxy will serve it: the pushed commit, read through halogenhq.dev's go-import tag.
+  module:
+    needs: copies
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # Read from GitHub, with no proxy that would keep the commit.
+      GOPRIVATE: halogenhq.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+        with:
+          cache: ''
+      - name: Check that go.mod is tidy and requires releases alone
+        working-directory: go
+        run: |
+          go mod tidy -diff
+          go mod edit -json | jq --exit-status '.Replace == null and .Exclude == null
+            and any(.Require[]; .Path == "go.laravel.com" and (.Version | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))'
+      - name: Check what the module's zip holds
+        working-directory: ${{ runner.temp }}
+        run: |
+          go mod download -json "halogenhq.dev/halogen@$GITHUB_SHA" > module.json
+          jq --exit-status --arg sha "$GITHUB_SHA" '.Origin.Hash == $sha and .Origin.Subdir == "go"' module.json
+          zip=$(jq --raw-output .Zip module.json)
+          unzip -Z1 "$zip" | sed 's|^[^@]*@[^/]*/||' > files.txt
+          grep --line-regexp LICENSE files.txt
+          grep --line-regexp README.md files.txt
+          if grep -E '^(examples|tools)/' files.txt; then exit 1; fi
+          size=$(stat --format %s "$zip")
+          echo "$(wc -l < files.txt) files, $size bytes"
+          [ "$size" -lt 15000000 ]
+      # A package that builds only inside the repository fails here.
+      - name: Vet the module from an application of its own
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir application && cd application
+          go mod init application
+          go get -t "halogenhq.dev/halogen/...@$GITHUB_SHA"
+          go vet halogenhq.dev/halogen/...
+
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'publish'
     runs-on: ubuntu-latest
@@ -165,13 +214,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # Craft's status check reads only the first page of a commit's check runs, which the full matrix outgrows, so the
-      # job checks the release commit's `ci` and `pack` by name and runs Craft with --no-status-check.
-      - name: Check that the release commit passed ci and pack
+      # job checks the release commit's `ci`, `pack` and `module` by name and runs Craft with --no-status-check.
+      - name: Check that the release commit passed ci, pack and module
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git rev-parse HEAD)
-          for check in ci pack; do
+          for check in ci pack module; do
             conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '.check_runs[0].conclusion')
             if [ "$conclusion" != success ]; then
               echo "::error::$check on $sha is ${conclusion:-missing}"
@@ -230,3 +279,14 @@ jobs:
           npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check
           # Craft names the release after its changelog heading, `[X.Y.Z] - date`, and has no option for the title.
           gh release edit "v$VERSION" --title "$VERSION"
+      # pkg.go.dev lists a version once the proxy has it. The release is out by now, so a slow proxy fails nothing.
+      - name: Ask Go's proxy for the module
+        env:
+          GOPROXY: https://proxy.golang.org
+          VERSION: ${{ inputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            go list -m "halogenhq.dev/halogen@v$VERSION" && exit
+            sleep $((attempt * 15))
+          done
+          echo "::warning::proxy.golang.org doesn't serve halogenhq.dev/halogen v$VERSION yet. Run the go list of this step later."

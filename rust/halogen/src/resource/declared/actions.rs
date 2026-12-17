@@ -13,9 +13,10 @@ use crate::macro_support::{
 use crate::notification::NotificationAction;
 use crate::relation_manager::needs_update;
 use crate::resource::engine::finders::find;
+use crate::resource::pages::action_page;
 use crate::resource::writes::database_transactions;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAuthorization as _, RunsOn};
-use crate::{PanelUser, Resource, schema};
+use crate::{PanelUser, Resource, ResourcePage, schema};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
     // The actions of a record's pages and rows, among which `name` is.
@@ -224,6 +225,21 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             let transactions = self.database_transactions().await;
             run_bulk(engine, user, bulk_action, selected, transactions).await
         })
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        if self.related_resource().is_some() {
+            return None;
+        }
+        let parts = &self.parts;
+        let lists = [
+            &parts.record_actions,
+            &parts.index_actions,
+            &parts.create_actions,
+            &parts.edit_actions,
+            &parts.view_actions,
+        ];
+        action_page(lists, &parts.toolbar_actions, on, action)
     }
 
     fn undo_offer<'a>(&'a self, user: &'a U, key: &'a str, undo: &'a str) -> BoxFuture<'a, Option<NotificationAction>> {

@@ -8,13 +8,13 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/filter-layouts.json": filterLayouts,
 		"v1/filter-forms.json":   filterForms,
 		"v1/table-layout.json":   tableLayout,
@@ -30,7 +30,7 @@ func init() {
 
 var statuses = []schema.SelectOption{{Value: "draft", Label: "Draft"}, {Value: "published", Label: "Published"}}
 
-func filterLayouts(t testing.TB) []halogentest.Parts {
+func filterLayouts(t testing.TB) []conformance.Parts {
 	filtered := func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title)).Filters(
 			table.NewSelectFilter(&p.Status).Options(statuses...).Multiple(),
@@ -38,7 +38,7 @@ func filterLayouts(t testing.TB) []halogentest.Parts {
 		)
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return filtered(p).FiltersLayout(schema.FiltersLayoutAboveContent).FiltersFormColumns(3)
 		}))},
@@ -53,12 +53,12 @@ type readingTime struct {
 	Max *int64 `json:"max"`
 }
 
-func filterForms(t testing.TB) []halogentest.Parts {
+func filterForms(t testing.TB) []conformance.Parts {
 	status := func(p *post) *table.SelectFilter {
 		return table.NewSelectFilter(&p.Status).Options(statuses...).AlwaysVisible()
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Filters(
@@ -97,12 +97,12 @@ func filterForms(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func tableLayout(t testing.TB) []halogentest.Parts {
+func tableLayout(t testing.TB) []conformance.Parts {
 	toggled := func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Status).Toggleable())
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return toggled(p).Selectable().Density(schema.TableDensityComfortable).WithoutQueryPersistence()
 		}))},
@@ -122,7 +122,7 @@ func placedOf(t testing.TB, build func(p *post) *table.Table, place func(r *Reso
 	return shown
 }
 
-func tableChrome(t testing.TB) []halogentest.Parts {
+func tableChrome(t testing.TB) []conformance.Parts {
 	positioned := func(position schema.RecordActionsPosition) func(p *post) *table.Table {
 		return func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Status)).RecordActionsPosition(position)
@@ -132,13 +132,13 @@ func tableChrome(t testing.TB) []halogentest.Parts {
 		return r.RecordActions(action.NewEditAction()).ToolbarActions(action.NewDeleteBulkAction())
 	}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(placedOf(t, positioned(schema.RecordActionsPositionBeforeCells), place))},
 		{Resource: new(placedOf(t, positioned(schema.RecordActionsPositionBeforeColumns), place))},
 	}
 }
 
-func tableCards(t testing.TB) []halogentest.Parts {
+func tableCards(t testing.TB) []conformance.Parts {
 	cards := func(p *post) *table.Table {
 		return table.New().
 			ColumnsLayout(
@@ -150,13 +150,13 @@ func tableCards(t testing.TB) []halogentest.Parts {
 			).
 			ContentGrid(2)
 	}
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, cards))},
 		{Resource: new(listOf(t, cards))},
 	}
 }
 
-func tableOptions(t testing.TB) []halogentest.Parts {
+func tableOptions(t testing.TB) []conformance.Parts {
 	grouped := func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title)).
 			ColumnGroup(table.NewColumnGroup("Publishing",
@@ -168,7 +168,7 @@ func tableOptions(t testing.TB) []halogentest.Parts {
 			Striped().
 			ColumnBorders()
 	}
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(placedOf(t, grouped, func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions(action.NewRecordAction(Archive{})).ToolbarActions()
 		}))},
@@ -181,37 +181,37 @@ func tableOptions(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func savedViews(t testing.TB) []halogentest.Parts {
-	listed := halogentest.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+func savedViews(t testing.TB) []conformance.Parts {
+	listed := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Status).Sortable())
 	}))}
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		listed,
 	}
 }
 
-func reordering(t testing.TB) []halogentest.Parts {
+func reordering(t testing.TB) []conformance.Parts {
 	build := func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title)).WithoutPagination().DefaultSort(&p.Position, table.SortDirectionAsc).Reorderable(&p.Position)
 	}
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Resource: new(listOf(t, build))},
 		{Resource: new(listOf(t, build))},
 	}
 }
 
-func tableQuery(t testing.TB) []halogentest.Parts {
+func tableQuery(t testing.TB) []conformance.Parts {
 	grouped := func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title).Sortable(), table.NewTextColumn(&p.Status).Sortable()).Groups(table.NewGroup(&p.Status).Label("Status").Collapsible())
 	}
-	sorted := halogentest.Parts{Resource: new(listOf(t, grouped))}
-	collapsed := halogentest.Parts{Resource: new(listOf(t, grouped))}
-	tabs := halogentest.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+	sorted := conformance.Parts{Resource: new(listOf(t, grouped))}
+	collapsed := conformance.Parts{Resource: new(listOf(t, grouped))}
+	tabs := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title)).Tabs(table.NewTab("all").Label("All"),
 			table.NewTab("drafts").Label("Drafts").Filter(&p.Status, "draft").BadgeCount().BadgeColor(schema.ColorWarning)).DefaultTab("drafts")
 	}))}
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		sorted,
 		collapsed,
 		tabs,
@@ -221,16 +221,16 @@ func tableQuery(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func summaries(t testing.TB) []halogentest.Parts {
-	footer := halogentest.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+func summaries(t testing.TB) []conformance.Parts {
+	footer := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title),
 			table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewSum().Label("Total fees"), table.NewAverage()),
 			table.NewTextColumn(&p.ReadingTime).Numeric(0).Suffix(" min").Summarize(table.NewRange()))
 	}))}
-	grouped := halogentest.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+	grouped := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewSum())).Groups(table.NewGroup(&p.Status).Label("Status"))
 	}))}
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		footer,
 		grouped,
 	}

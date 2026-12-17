@@ -3,12 +3,13 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde_json::Value;
 
+use crate::action::{ActionsSpec, BulkActionsSpec};
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::resource::{PageAnswer, PageForm, RunsOn, SavedRecord, TableAnswer, TableQuery, key_segment};
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
-use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource, ResourcePage};
 
 // The list shows what its records hold rather than what the query string said.
 pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
@@ -67,6 +68,31 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
         }
     });
     query
+}
+
+// Where the pages show the action named `name`, of `lists`: the rows', then those of the headers of the list, the create,
+// the edit and the View page.
+pub(crate) fn action_page<'a, U: Send + Sync + 'static>(
+    lists: [&ActionsSpec<U>; 5],
+    toolbar: &BulkActionsSpec<U>,
+    on: RunsOn<'a>,
+    name: &str,
+) -> Option<ResourcePage<'a, str>> {
+    let [rows, index, create, edit, view] = lists;
+    match on {
+        RunsOn::Record(key) => [
+            (rows, ResourcePage::Index),
+            (edit, ResourcePage::Edit(key)),
+            (view, ResourcePage::View(key)),
+        ]
+        .into_iter()
+        .find_map(|(actions, page)| actions.find(name).is_ok().then_some(page)),
+        RunsOn::NoRecord if index.find_record_less(name).is_ok() || toolbar.find_record_less(name).is_ok() => {
+            Some(ResourcePage::Index)
+        }
+        RunsOn::NoRecord => create.find_record_less(name).is_ok().then_some(ResourcePage::Create),
+        RunsOn::Selection => toolbar.find(name).is_ok().then_some(ResourcePage::Index),
+    }
 }
 
 pub(crate) fn summarizes(table: &schema::Table) -> bool {
