@@ -25,6 +25,8 @@ export function ProposalCard({
             {calls.map((call) => {
                 const proposal = call.approval?.descriptor;
                 if (!proposal) return null;
+                // The approval runs on every record that the proposal froze, so the card counts those it doesn't name.
+                const unnamed = (proposal.count ?? 0) - proposal.records.length;
                 return (
                     <div key={call.toolCallId} className="flex flex-col gap-2">
                         <p className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}>
@@ -43,6 +45,11 @@ export function ProposalCard({
                                         )}
                                     </li>
                                 ))}
+                                {unnamed > 0 && (
+                                    <li className="text-muted-foreground">
+                                        {t('assistant.proposal.more', { count: unnamed })}
+                                    </li>
+                                )}
                             </ul>
                         )}
                         {proposal.changes && proposal.changes.length > 0 && (
