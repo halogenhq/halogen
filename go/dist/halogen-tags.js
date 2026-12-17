@@ -1,4 +1,4 @@
-// The Tags plugin's asset module, which the plugin embeds and the panel serves at `/vendor/halogen-tags/`. A plain ES
+// The Tags plugin's asset module, which the plugin embeds and the panel serves at `/vendor/tags/`. A plain ES
 // module that imports no framework, so that the field runs on whatever renderer draws the panel.
 import { registerHalogenElement } from '@halogenhq/core/registry';
 

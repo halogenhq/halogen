@@ -105,7 +105,7 @@ func (p *Plugin[U]) Owner[M any]() *Plugin[U] {
 }
 
 // ID returns the plugin's ID, unique among a panel's plugins.
-func (*Plugin[U]) ID() string { return "halogen-tags" }
+func (*Plugin[U]) ID() string { return "tags" }
 
 // Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
@@ -125,7 +125,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 
 // Register adds the module that draws the field, and the pages.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "halogen-tags", bundle, "halogen-tags.js").
+	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "tags", bundle, "halogen-tags.js").
 		Components(component).
 		Stylesheets("halogen-tags.css").
 		Schema(1))

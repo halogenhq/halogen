@@ -143,12 +143,12 @@ func newMeetup(t *testing.T, ctx context.Context, title string, carried ...spati
 func key(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestThePluginConforms(t *testing.T) {
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "halogen-tags", os.DirFS("dist"))
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "halogen-tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "tags", os.DirFS("dist"))
 	checked := halogen.NewPanel("admin", func() auth.Ability[tags.CheckUser] {
 		return func(context.Context, *tags.CheckUser) error { return nil }
 	}).Renderer(react.New()).Plugins(tags.New[tags.CheckUser]())
-	halogentest.AssertPluginConforms(t, checked, "halogen-tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, checked, "tags", os.DirFS("dist"))
 }
 
 func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {

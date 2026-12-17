@@ -53,7 +53,7 @@ use self::types::SharedTypes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// The element of the field, which the panel serves at `/vendor/halogen-tags/`.
+/// The element of the field, which the panel serves at `/vendor/tags/`.
 const BUNDLE: Embedded = laravel::embed!("dist");
 
 /// What the plugin asks of the application's user, as `impl TagsUser for User`. A field's tags follow the field's own
@@ -150,7 +150,7 @@ impl TagsPlugin {
 }
 
 impl<U: TagsUser, P: PanelId> Plugin<U, P> for TagsPlugin {
-    const ID: &'static str = "halogen-tags";
+    const ID: &'static str = "tags";
     const SCHEMA: u32 = 1;
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     type Config = ();
@@ -165,7 +165,7 @@ impl<U: TagsUser, P: PanelId> Plugin<U, P> for TagsPlugin {
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let panel = panel.asset_module(
-            AssetModule::embedded(CustomElements, "halogen-tags", BUNDLE, "halogen-tags.js")
+            AssetModule::embedded(CustomElements, "tags", BUNDLE, "halogen-tags.js")
                 .components([<SpatieTagsInput as halogen::custom::CustomField>::COMPONENT])
                 .stylesheets(["halogen-tags.css"])
                 .schema(1),
