@@ -1503,6 +1503,15 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .json(input.into_values())
     }
 
+    /// Updates the related record whose route key is `key` from `input`, as JSON, which needn't be what the form
+    /// sends: the values of the manager's join row under `join_row`, as the Edit modal holds them.
+    #[track_caller]
+    pub fn update_raw(&self, key: impl Display, input: impl Serialize) -> TestRequest {
+        self.app
+            .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
+            .json(input)
+    }
+
     /// Fetches the View modal's record, whose route key is `key`, which the rows' `ViewAction` opens.
     #[track_caller]
     pub fn view(&self, key: impl Display) -> TestRequest {

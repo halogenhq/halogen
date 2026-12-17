@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/action"
@@ -641,6 +642,43 @@ func (m *relationManager) joinColumnProblems(columns []bind.JoinRowColumn) []err
 	return problems
 }
 
+// joinRowField is the name under which a manager's form holds the fields of its join row, which no field of the form
+// may take.
+const joinRowField = "join_row"
+
+// addJoinRow gives the form of inner, the manager's resource, the fields of the join row, in a group that its edit and
+// View modals show beside the related record's own, so that the fields' rules and access decide what reaches it.
+func (m *relationManager) addJoinRow(inner *resource) error {
+	if m.joinRow == nil || m.joinFields.Inputs == nil {
+		return nil
+	}
+	if slices.ContainsFunc(inner.inputs, func(input bind.Input) bool { return input.Field.Column == joinRowField }) {
+		return fmt.Errorf("its form has the field %s, under which it edits the join row: rename the field", joinRowField)
+	}
+	label := m.joinRow.Name()
+	inner.inputs = append(inner.inputs, bind.Input{
+		Field:     bind.Field{Column: joinRowField, Type: reflect.TypeFor[any]()},
+		Label:     label,
+		Attribute: str.LowerFirst(label),
+		HiddenOn:  []schema.Operation{schema.OperationCreate},
+		Unwritten: []schema.Operation{schema.OperationCreate},
+		Items:     &bind.Items{One: true, Kinds: []bind.ItemKind{{Inputs: m.joinFields.Inputs}}},
+		Wire:      reflect.TypeFor[any](),
+		JoinRow:   true,
+	})
+	group, err := schema.ComponentOf(schema.BuiltinComponent{Group: &schema.Group{
+		Visibility:   schema.Visibility{HiddenOn: []schema.Operation{schema.OperationCreate}},
+		Children:     m.joinFields.Schema.Components,
+		Relationship: &schema.LayoutRelationship{Name: joinRowField, Label: label},
+	}})
+	if err != nil {
+		return err
+	}
+	inner.declared.Form.Components = append(inner.declared.Form.Components, group)
+
+	return nil
+}
+
 // The join rows that link owner to the records whose keys are keys, each a row, by the key's text.
 func (m *relationManager) readJoinRows(ctx context.Context, owner any, row reflect.Type, keys []any) (map[string]reflect.Value, error) {
 	relation := m.resolved
@@ -831,7 +869,7 @@ func (m *relationManager) boot(related *resource) error {
 	if err := inner.boot(); err != nil {
 		return err
 	}
-	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem()}, m.joinColumnProblems(inner.list.JoinRows)...)
+	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem(), m.addJoinRow(&inner)}, m.joinColumnProblems(inner.list.JoinRows)...)
 	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
 		// A download's one-time link is a route of the resource's own rows.
 		if action.Downloads {
@@ -900,6 +938,10 @@ func (m *relationManager) binding(owner any) *relationBinding {
 		binding.joinRows = func(ctx context.Context, row reflect.Type, keys []any) (map[string]reflect.Value, error) {
 			return m.readJoinRows(ctx, owner, row, keys)
 		}
+		binding.joinRow = m.joinRow
+		binding.updateJoined = func(ctx context.Context, key any, values db.Values) error {
+			return m.owner.UpdateJoinRow(ctx, owner, name, key, values)
+		}
 	}
 
 	return binding
@@ -917,6 +959,9 @@ type relationBinding struct {
 	// An attach with the values of the join row's columns, and the join rows of the records whose keys are keys.
 	attachJoined func(ctx context.Context, key any, values db.Values) error
 	joinRows     func(ctx context.Context, row reflect.Type, keys []any) (map[string]reflect.Value, error)
+	// The join row that the manager's form edits beside each record, nil for a relation without one, and its update.
+	joinRow      reflect.Type
+	updateJoined func(ctx context.Context, key any, values db.Values) error
 	// Its export's and import's routes and files name it.
 	at origin
 }
