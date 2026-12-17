@@ -880,7 +880,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 let label = self.resource().identity().model_label();
                 let message = self.panel.trans("actions.changed_since_opened", &[("label", &label)]);
                 let stale = StaleRecord::new(message, Some(conflict.version));
-                Err(ResourceError::Stale(stale.holding(conflict.theirs)))
+                Err(ResourceError::Stale(Box::new(stale.holding(conflict.theirs))))
             }
         }
     }

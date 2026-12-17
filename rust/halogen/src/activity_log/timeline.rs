@@ -21,7 +21,7 @@ use crate::resource::ErasedRecord;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
-use crate::{PanelUser, RecordAbility, Resource};
+use crate::{PanelUser, Resource};
 
 pub(crate) const WRITES: [(&str, ActivityKind, &str); 4] = [
     ("created", ActivityKind::Created, "activity.event.created"),
@@ -83,13 +83,10 @@ pub(crate) async fn record_props<U: PanelUser>(
     let Some(key) = owner.reading(Some(user), subject).await? else {
         return Ok(props);
     };
-    let viewable = resource
-        .authorization()
-        .access(user, owner.record(), RecordAbility::View);
-    let opened = match owner.reading(Some(user), viewable).await?.allowed() {
-        true => opened_pages(&**resource, user, owner.record()).await?,
-        false => Vec::new(),
-    };
+    // The View page shows the record, which its user may view, and its sub-navigation asked about the pages already.
+    let opened = owner
+        .reading(Some(user), opened_pages(&**resource, user, owner.record()))
+        .await?;
     let url = match &log.page {
         Some(ability) if ability.check(user).await?.allowed() => {
             let query = ActivityUrl::<U>::new()
