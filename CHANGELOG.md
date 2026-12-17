@@ -4,10 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Fixed
-
-- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
-- `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
+## [0.4.1] - 2026-12-17
 
 ### Security
 
@@ -20,6 +17,16 @@ An answer can lose a field that it had in 0.4.0, its key included, for a user fr
 - In Rust, what one part of the panel hides from the user, the form, the table, a row's expansion or the View page, leaves a `representation` and a record's timeline though another part shows it. That is stricter than 0.4.0, which kept such a field.
 - In Rust, a record read through an access with `without_fields` leaves out a column whose name an entry or a table's column computes, such as a masked value, for every user, and so do the items of a list whose `RepeatableEntry` computes a field's name. It sent the column's and the item's own.
 - In Rust, the MCP server's `get-record` leaves out of `related` the record of a relationship field that the panel hides from the user.
+- In Go, a resource's `Representation` for the HTTP API leaves out a field that only an entry's `VisibleFor` hides from the user, in the form, on the View page or in a row's expansion. It answered the field, where a field or a column's `VisibleFor` took it out.
+- In Go, the HTTP API leaves out a field that `VisibleFor` hides from the user in the items of a repeater, a builder or a repeatable entry, from a `Representation` and from a record of a resource `WithoutFields`. It answered the items whole, where the panel's pages leave the field out.
+- In Go, a record that the HTTP API reads from a resource `WithoutFields` leaves out a column that a computed entry of its name masks or that another part of the panel hides, in the items of a list too. It answered the column's own value.
+- In Go, an action's modal starts without the item fields that `VisibleFor` hides from the user in a repeater.
+- In Go, the activity timeline leaves out the old and new values of a name that the table, the form, the View page or a row's expansion hides from its reader. It went by the form's fields alone.
+
+### Fixed
+
+- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
+- `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
 
 ## [0.4.0] - 2026-12-17
 
