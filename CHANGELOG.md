@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
+
 ### Fixed
 
 - A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
