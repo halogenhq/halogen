@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
-use app::models::{Comment, CommentStatus, Post, Role, User};
+use app::models::{Comment, CommentStatus, Post, Role, User, Venue};
 use halogen::ai::Tool;
 use halogen::assistant::Assistant;
 use halogen::events::{AuthorizationDenied, Origin};
@@ -12,6 +12,7 @@ use halogen::testing::{Reply, assert_security_event};
 use laravel::event;
 use laravel::foundation::Providers;
 use laravel::http::Method;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 use tracing::field::{Field, Visit};
@@ -279,6 +280,33 @@ async fn a_shared_form_s_fee_never_reaches_the_provider(app: Application) -> lar
         .assert_tool_called("get-shared-context");
     provider.assert_sent(|step| step.contains("Freelance rates in 2027"));
     provider.assert_not_prompted("7771234");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_shared_form_of_a_resource_closed_to_ai_never_reaches_the_provider(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let venue = create!(Venue::factory() { name: "The Forge Loft" }).await?;
+    let provider = app.fake_assistant().script([
+        Reply::call("get-shared-context", json!({})),
+        Reply::text("I can't read that form."),
+    ]);
+
+    // The venues open nothing to AI, so what the admin types into a venue's form stays with the panel.
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&admin)
+        .share_form::<app::admin::resources::VenueResource>(
+            Some(&venue.id),
+            json!({ "name": "Rooftop 4417", "capacity": 61_803 }),
+        )
+        .send("Is this name clear?")
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called("get-shared-context");
+    provider.assert_not_prompted("Rooftop 4417");
+    provider.assert_not_prompted("61803");
     Ok(())
 }
 

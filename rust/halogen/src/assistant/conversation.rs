@@ -302,6 +302,31 @@ impl<U: PanelUser> Assisted<U> {
         Err(laravel::abort(404))
     }
 
+    /// The screen that the call `call` of `show-screen` showed the user, as the model wrote it. An earlier answer's
+    /// results are emptied, but its calls stay, so the screen of any answer stays: a call that was refused or declined
+    /// shows none.
+    pub(crate) async fn shown_screen(&self, id: &str, call: &str) -> laravel::Result<Map<String, Value>> {
+        let row = self.conversation(id).await?;
+        for message in self.store.messages(&row.id, SHOWN).await? {
+            let steps = Steps::read(&message.steps);
+            let made = steps
+                .messages
+                .iter()
+                .flat_map(Message::tool_calls)
+                .find(|made| made.id == call && made.name == crate::screens::show::NAME);
+            let shown = steps
+                .messages
+                .iter()
+                .flat_map(Message::tool_results)
+                .chain(steps.results.iter())
+                .any(|result| result.id == call && !result.failed && !result.denied);
+            if let (Some(made), true) = (made, shown) {
+                return Ok(made.arguments.as_object().cloned().unwrap_or_default());
+            }
+        }
+        Err(laravel::abort(404))
+    }
+
     /// A message: a first one opens a conversation. It answers with the stream of its run.
     pub(crate) async fn send(&self, id: Option<&str>, body: Map<String, Value>) -> laravel::Result<Response> {
         let row = match id {
@@ -688,7 +713,7 @@ impl<U: PanelUser> Assisted<U> {
 // What a message shares, by reference, for the model.
 fn describe(shared: &SharedContext) -> String {
     match shared {
-        SharedContext::Record(record) => format!("the record {} of `{}`", record.key, record.resource),
+        SharedContext::Record(record) => format!("a record of `{}`", record.resource),
         SharedContext::List(list) => format!("the list of `{}` as they see it", list.resource),
         SharedContext::Selection(selection) => format!("records that they selected in `{}`", selection.resource),
         SharedContext::Form(form) => format!("the form of `{}` that they are editing", form.resource),
