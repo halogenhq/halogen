@@ -41,6 +41,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let result = FormActionRunner::new(resource.schema().form_actions(), &fields, &access, operation)
         .run(&user, owner.as_ref(), &action, &scope, run.state)
         .await?;
+    // What it sets reaches the record with the save, so its run's event has no changes.
+    resource
+        .actions()
+        .ran_without_changes(&user, &action, owner.as_ref(), false)
+        .await?;
     Ok(Json(result))
 }
 
@@ -73,8 +78,9 @@ pub(crate) mod pages {
 
     use crate::Panel;
     use crate::action::form_action::FormActionRunner;
+    use crate::action::run::ran_on_page;
     use crate::form::FieldAccess;
-    use crate::page::{Page, Registered};
+    use crate::page::{AnyPage, Page, Registered};
     use crate::schema::{FormActionResult, Operation, RecordActionState};
 
     #[derive(Deserialize, Validate)]
@@ -100,6 +106,7 @@ pub(crate) mod pages {
         let result = FormActionRunner::new(page.form().actions().collect(), &fields, &access, operation)
             .run(&user, None, &action, &format!("page:{}", P::SLUG), run.state)
             .await?;
+        ran_on_page(&user, page.slug(), &action).await?;
         Ok(Json(result))
     }
 

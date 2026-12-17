@@ -2,9 +2,11 @@ package halogen
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"reflect"
@@ -16,9 +18,69 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/schema"
 )
+
+// toolbox is the panel's tools for AI, each a door into the panel's own reads, writes and actions for the user that its
+// caller acts as, whoever calls it. A closed resource and a record outside the user's scope are "not found" alike, so
+// that neither is revealed.
+type toolbox struct {
+	panel  *panel
+	caller *caller
+	// The actions of the panel and of its pages that the caller opens.
+	actions []bind.ActionRef
+}
+
+// approval reports whether the user said yes to a call. A tool asks past the resource's gates, so that a call that they
+// refuse doesn't use the yes up.
+type approval func(r *web.Request) (bool, error)
+
+// toolReply is what a tool gives its caller: an answer as JSON, with what it is about in words, or a proposal.
+type toolReply struct {
+	about string
+	value jsontext.Value
+	// queued is a run that goes on in the queue. The answer is for a caller that can't follow it.
+	queued *ranAction
+	// proposal is a call that waits for the user's yes. It is checked, and nothing ran.
+	proposal *proposal
+}
+
+// proposal is what the user is asked to approve, with the URL of the panel's own modal for it, or "".
+type proposal struct{ message, page string }
+
+// answered is the reply of a tool that did what it was asked.
+func answered(about string, value any) (toolReply, error) {
+	encoded, err := json.Marshal(value, json.Deterministic(true))
+
+	return toolReply{about: about, value: encoded}, err
+}
+
+func (b *toolbox) call(r *web.Request, tool aiTool, arguments jsontext.Value, approved approval) (toolReply, error) {
+	switch tool.name {
+	case describeResources:
+		return withArguments(r, tool, arguments, b.describeResources)
+	case listRecords:
+		return withArguments(r, tool, arguments, b.listRecords)
+	case getRecord:
+		return withArguments(r, tool, arguments, b.getRecord)
+	case searchRecords:
+		return withArguments(r, tool, arguments, b.searchRecords)
+	case createRecord:
+		return withArguments(r, tool, arguments, b.createRecord)
+	case updateRecord:
+		return withArguments(r, tool, arguments, b.updateRecord)
+	case deleteRecord:
+		return withArguments(r, tool, arguments, func(r *web.Request, asked deleteArguments) (toolReply, error) {
+			return b.deleteRecord(r, asked, approved)
+		})
+	case runAction:
+		return withArguments(r, tool, arguments, func(r *web.Request, asked runArguments) (toolReply, error) {
+			return b.runAction(r, asked, approved)
+		})
+	}
+
+	return toolReply{}, fmt.Errorf("halogen: the panel lists the tool %s, which nothing runs", tool.name)
+}
 
 // The tools' names on the wire.
 const (
@@ -32,8 +94,8 @@ const (
 	runAction         = "run-action"
 )
 
-// mcpTool is a tool as every panel lists it, before a resource or a credential narrows it.
-type mcpTool struct {
+// aiTool is a tool as every panel lists it, before a resource or a credential narrows it.
+type aiTool struct {
 	name, title, description string
 	// What the tool asks of a resource. A run asks for the action that it names.
 	kind bind.OperationKind
@@ -43,7 +105,7 @@ type mcpTool struct {
 }
 
 // The tools, in the order that a listing has them.
-var mcpTools = []mcpTool{
+var aiTools = []aiTool{
 	{
 		name: describeResources, title: "Describe resources", kind: bind.OperationDescribe,
 		description: "Describes the admin panel's resources that you may reach, or the one you name: what each holds, its fields with the JSON Schema of their values and their options, the filters, sorts and search of its list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that apply to it. Call it before you list, read or write a resource's records.",
@@ -96,7 +158,7 @@ var mcpTools = []mcpTool{
 // The longest words that a client searches with, as the panel's own search takes.
 const longestSearch = 1000
 
-func (t mcpTool) writes() bool {
+func (t aiTool) writes() bool {
 	return !slices.Contains([]bind.OperationKind{bind.OperationDescribe, bind.OperationList, bind.OperationRead, bind.OperationSearch}, t.kind)
 }
 
@@ -106,8 +168,8 @@ type toolSchemas struct {
 	arguments     *jsonschema.Resolved
 }
 
-// schemasOf infers a tool's schemas once, as the first client asks, so that a panel without an MCP server spends
-// nothing on them. One output schema covers what a tool answers and its errors.
+// schemasOf infers a tool's schemas once, as the first client asks, so that a panel without AI spends nothing on
+// them. One output schema covers what a tool answers and its errors.
 func schemasOf[A any](adjust func(takes map[string]*jsonschema.Schema), answers ...reflect.Type) func() (toolSchemas, error) {
 	return sync.OnceValues(func() (toolSchemas, error) {
 		var schemas toolSchemas
@@ -163,11 +225,19 @@ func inferredSchema(t reflect.Type) (*jsonschema.Schema, error) {
 	return jsonschema.ForType(t, &jsonschema.ForOptions{TypeSchemas: own})
 }
 
-// definition is the tool as a client reaches it: with the slugs of the resources that it applies to.
-func (t mcpTool) definition(slugs []any, destructive bool) (mcpwire.Tool, error) {
+// toolDefinition is a tool as a model reads it, with the JSON Schemas of what it takes and answers.
+type toolDefinition struct {
+	Name, Title, Description string
+	Input, Output            map[string]any
+	// ReadOnly, Destructive and Idempotent are hints, by which nobody is authorized.
+	ReadOnly, Destructive, Idempotent bool
+}
+
+// definition is the tool as a caller reaches it: with the slugs of the resources that it applies to.
+func (t aiTool) definition(slugs []any, destructive bool) (toolDefinition, error) {
 	schemas, err := t.schemas()
 	if err != nil {
-		return mcpwire.Tool{}, err
+		return toolDefinition{}, err
 	}
 	input := maps.Clone(schemas.input)
 	if properties, ok := input["properties"].(map[string]any); ok && properties["resource"] != nil {
@@ -185,14 +255,14 @@ func (t mcpTool) definition(slugs []any, destructive bool) (mcpwire.Tool, error)
 		}
 	}
 
-	return mcpwire.Tool{
+	return toolDefinition{
 		Name: t.name, Title: t.title, Description: t.description, Input: input, Output: schemas.output,
 		ReadOnly: !t.writes(), Destructive: t.name == deleteRecord || t.name == runAction && destructive, Idempotent: t.idempotent,
 	}, nil
 }
 
 // read checks the arguments of a call against the tool's JSON Schema, then reads them into the tool's own type.
-func (t mcpTool) read(arguments jsontext.Value, into any) error {
+func (t aiTool) read(arguments jsontext.Value, into any) error {
 	schemas, err := t.schemas()
 	if err != nil {
 		return err
@@ -218,13 +288,13 @@ func invalidArguments(problem string) error {
 	return newToolError("invalid", "The arguments aren't valid: %s", problem)
 }
 
-func withArguments[A any](r *web.Request, tool mcpTool, call mcpwire.Call, run func(r *web.Request, arguments A, call mcpwire.Call) (mcpwire.Result, error)) (mcpwire.Result, error) {
+func withArguments[A any](r *web.Request, tool aiTool, sent jsontext.Value, run func(r *web.Request, arguments A) (toolReply, error)) (toolReply, error) {
 	var arguments A
-	if err := tool.read(call.Arguments, &arguments); err != nil {
-		return mcpwire.Result{}, err
+	if err := tool.read(sent, &arguments); err != nil {
+		return toolReply{}, err
 	}
 
-	return run(r, arguments, call)
+	return run(r, arguments)
 }
 
 // recordKey is a record's key, or its version, as a client sends it: text or an integer.
@@ -254,16 +324,16 @@ func keyTexts(keys []recordKey) []string {
 	return texts
 }
 
-// listed is the tools that the caller reaches, each with the resources that it applies to.
-func (s *mcpServer) listed(r *web.Request) ([]mcpwire.Tool, error) {
+// definitions are the tools that the caller reaches, each with the resources that it applies to.
+func (b *toolbox) definitions(r *web.Request) ([]toolDefinition, error) {
 	slugs := map[string][]any{}
-	opened, err := s.panelActions(r)
+	opened, err := b.panelActions(r)
 	if err != nil {
 		return nil, err
 	}
 	destructive := slices.ContainsFunc(opened, func(run panelRun) bool { return confirmsRun(run.action) })
-	for _, res := range s.reachable(r) {
-		reach, err := s.reach(r, res)
+	for _, res := range b.reachable(r) {
+		reach, err := b.reach(r, res)
 		if err != nil {
 			return nil, err
 		}
@@ -274,8 +344,8 @@ func (s *mcpServer) listed(r *web.Request) ([]mcpwire.Tool, error) {
 			}
 		}
 	}
-	listed := []mcpwire.Tool{}
-	for _, tool := range mcpTools {
+	listed := []toolDefinition{}
+	for _, tool := range aiTools {
 		if len(slugs[tool.name]) == 0 && (tool.name != runAction || len(opened) == 0) {
 			continue
 		}
@@ -289,25 +359,94 @@ func (s *mcpServer) listed(r *web.Request) ([]mcpwire.Tool, error) {
 	return listed, nil
 }
 
+// Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
+func (b *toolbox) reachable(ctx context.Context) []*resource {
+	_, hasTenant := tenantOf(ctx)
+	if b.panel.tenancy == nil || hasTenant {
+		return b.panel.resources
+	}
+
+	return slices.DeleteFunc(slices.Clone(b.panel.resources), func(resource *resource) bool { return !resource.shared })
+}
+
+func (b *toolbox) can(r *web.Request, res *resource, kind bind.OperationKind, action string) (bool, error) {
+	decided, err := can(r, b.caller, res, through(bind.InterfaceAI, kind, action), nil)
+
+	return decided.kind == allowed, err
+}
+
+// One answer for a resource that doesn't exist and for one that is closed to AI clients, so that neither is revealed.
+func unknownResource(slug string) error {
+	return newToolError("not_found", "No resource `%s` is open to you: describe-resources lists those that are.", slug)
+}
+
+// decidedOn is the refusal of a verdict, or nil.
+func decidedOn(decided verdict, slug string) error {
+	switch decided.kind {
+	case closed:
+		return unknownResource(slug)
+	case insufficientScope:
+		return &missingScope{decided.scope}
+	case denied:
+		return decided.denial
+	}
+
+	return nil
+}
+
+// target is the resource of a call, under its parent's record for a nested one, which is refused without it rather than
+// read as every parent's.
+func (b *toolbox) target(r *web.Request, slug string, parent *recordKey, kind bind.OperationKind, action string) (exposed, error) {
+	resources := b.reachable(r)
+	index := slices.IndexFunc(resources, func(resource *resource) bool { return resource.labels.Slug == slug })
+	if index < 0 {
+		return exposed{}, unknownResource(slug)
+	}
+	res := resources[index]
+	operation := through(bind.InterfaceAI, kind, action)
+	if !res.exposures[bind.InterfaceAI].Allows(operation.Operation) {
+		return exposed{}, unknownResource(slug)
+	}
+	owner := res.parent()
+	switch {
+	case owner == nil && parent != nil:
+		return exposed{}, newToolError("invalid", "`%s` isn't nested under another resource's records: send no `parent`.", slug)
+	case owner != nil && parent == nil:
+		return exposed{}, newToolError("invalid", "`%s` holds the records of one `%s` record at a time: name its key in `parent`.", slug, owner.labels.Slug)
+	case owner != nil:
+		bound, err := res.nestUnder(r, b.panel.base(r), string(*parent))
+		if err != nil {
+			return exposed{}, err
+		}
+		res = bound
+	}
+	decided, err := can(r, b.caller, res, operation, nil)
+	if err == nil {
+		err = decidedOn(decided, slug)
+	}
+
+	return exposed{panel: b.panel, resource: res, at: bind.InterfaceAI}, err
+}
+
 // toolReach is what the caller reaches of a resource: the tools that apply to it, and its actions.
 type toolReach struct {
 	tools   []string
 	actions []reachedAction
 }
 
-func (s *mcpServer) reach(r *web.Request, res *resource) (toolReach, error) {
+func (b *toolbox) reach(r *web.Request, res *resource) (toolReach, error) {
 	var reached toolReach
 	var err error
-	if reached.actions, err = s.actionsOf(r, res); err != nil {
+	if reached.actions, err = b.actionsOf(r, res); err != nil {
 		return toolReach{}, err
 	}
-	for _, tool := range mcpTools {
+	for _, tool := range aiTools {
 		applies := len(reached.actions) > 0
-		if tool.name == searchRecords && !s.isSearched(res) {
+		if tool.name == searchRecords && !b.isSearched(res) {
 			continue
 		}
 		if tool.name != runAction {
-			if applies, err = s.can(r, res, tool.kind, ""); err != nil {
+			if applies, err = b.can(r, res, tool.kind, ""); err != nil {
 				return toolReach{}, err
 			}
 		}

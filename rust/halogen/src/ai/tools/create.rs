@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, Key};
+use super::{Answer, Key, Refusal, Toolbox};
 use crate::PanelUser;
 use crate::ai::Operation;
 
@@ -17,14 +17,14 @@ pub(super) struct Arguments {
     values: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments {
         resource: slug,
         parent,
         values,
     } = arguments;
-    let resource = call.resource(&slug, parent, Operation::Create).await?;
-    let saved = call.exposed(&*resource).create(values).await?;
+    let resource = toolbox.resource(&slug, parent, Operation::Create).await?;
+    let saved = toolbox.exposed(&*resource).create(values).await?;
     Ok(Answer {
         about: format!("the record that was created in `{slug}`"),
         value: super::payload(super::Saved {

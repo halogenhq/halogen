@@ -45,7 +45,7 @@ The record and record action events carry these fields:
 
 `ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `Key` and no `Changes`. `ResourceActionRan` has `Resource`. `PageActionRan` has `Page` in place of `Resource`, as `PageSaved` does, and it's empty for the home dashboard. `PanelActionRan` has neither.
 
-Each of the three follows the action's `Handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request fire none. A [form action](../forms/form-actions.md) fires no event: the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
+Each of the three follows the action's `Handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request fire none. A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes: the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`, as does a page's `Password` field. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 
