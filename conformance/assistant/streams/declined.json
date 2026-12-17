@@ -65,7 +65,7 @@
         },
         {
             "event": "text",
-            "id": "text-2",
+            "id": "text-1",
             "delta": "I'll leave them as they are."
         },
         {
@@ -145,16 +145,16 @@
         },
         {
             "type": "text-start",
-            "id": "text-2"
+            "id": "text-1"
         },
         {
             "type": "text-delta",
-            "id": "text-2",
+            "id": "text-1",
             "delta": "I'll leave them as they are."
         },
         {
             "type": "text-end",
-            "id": "text-2"
+            "id": "text-1"
         },
         {
             "type": "finish-step"

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -17,7 +16,7 @@ import (
 )
 
 func TestAnOrderShipsOnceTheStaffMemberApproves(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(withAssistant))
+	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order, func(o *models.Order) { o.Number = "87202" })
 	halogentest.FakeAssistant(t, client).Script(

@@ -72,6 +72,10 @@ impl MessageState {
     /// The row's state: a `running` row that nothing wrote for 30 seconds is interrupted, as when its
     /// server ended.
     pub(crate) fn of(row: &MessageRow) -> Self {
+        Self::at(row, laravel::now().timestamp())
+    }
+
+    fn at(row: &MessageRow, now: laravel::time::Timestamp) -> Self {
         let stored = [
             Self::Running,
             Self::AwaitingApproval,
@@ -83,7 +87,7 @@ impl MessageState {
         .into_iter()
         .find(|state| state.stored() == row.status)
         .unwrap_or(Self::Completed);
-        if stored == Self::Running && is_silent(&row.updated_at) {
+        if stored == Self::Running && is_silent(&row.updated_at, now) {
             return Self::Interrupted;
         }
         stored
@@ -101,12 +105,12 @@ impl MessageState {
     }
 }
 
-fn is_silent(updated_at: &str) -> bool {
+fn is_silent(updated_at: &str, now: laravel::time::Timestamp) -> bool {
     let Ok(updated_at) = updated_at.parse::<laravel::time::Timestamp>() else {
         return false;
     };
     let silence = laravel::time::SignedDuration::try_from(SILENCE).unwrap_or_default();
-    laravel::now().timestamp().duration_since(updated_at) > silence
+    now.duration_since(updated_at) > silence
 }
 
 /// What the panel says of a message beside its parts.
@@ -248,7 +252,7 @@ impl<U: PanelUser> Assisted<U> {
     /// Renames one of the user's conversations.
     pub(crate) async fn rename(&self, id: &str, body: Map<String, Value>) -> laravel::Result<Conversation> {
         self.conversation(id).await?;
-        let write: crate::schema::ConversationWrite = read(body)?;
+        let write: crate::schema::ConversationWrite = read(blank("title", body))?;
         let title = write.title.trim();
         if title.is_empty() || title.chars().count() > RENAMED_LENGTH {
             let message = self.panel.trans("assistant.errors.title", &[("max", &RENAMED_LENGTH)]);
@@ -304,7 +308,7 @@ impl<U: PanelUser> Assisted<U> {
             Some(id) => Some(self.conversation(id).await?),
             None => None,
         };
-        let write: ConversationMessageWrite = read(body)?;
+        let write: ConversationMessageWrite = read(blank("text", body))?;
         let text = write.text.trim().to_owned();
         self.check(&text, &write.context)?;
         let assistant = self.assistant();
@@ -712,6 +716,15 @@ fn shown(conversation: &str, row: &MessageRow) -> ConversationMessage {
     }
 }
 
+// The framework reads a blank string as `null`, which leaves the field blank, the field's own error rather than the
+// body's.
+fn blank(field: &str, mut body: Map<String, Value>) -> Map<String, Value> {
+    if let Some(value @ Value::Null) = body.get_mut(field) {
+        *value = Value::String(String::new());
+    }
+    body
+}
+
 // A body as a contract's type: a shape that it isn't is a `422`.
 fn read<T: DeserializeOwned>(body: Map<String, Value>) -> laravel::Result<T> {
     serde_json::from_value(Value::Object(body))
@@ -765,18 +778,17 @@ mod tests {
 
     #[test]
     fn a_running_answer_that_nothing_wrote_for_30_seconds_reads_as_interrupted() {
-        let now = laravel::now().timestamp();
+        let now: laravel::time::Timestamp = "2026-12-17T09:30:31Z".parse().unwrap();
         assert_eq!(
-            MessageState::of(&row("running", &now.to_string())),
+            MessageState::at(&row("running", "2026-12-17T09:30:01Z"), now),
             MessageState::Running
         );
-        let silent = now.checked_sub(laravel::time::SignedDuration::from_secs(31)).unwrap();
         assert_eq!(
-            MessageState::of(&row("running", &silent.to_string())),
+            MessageState::at(&row("running", "2026-12-17T09:30:00Z"), now),
             MessageState::Interrupted
         );
         assert_eq!(
-            MessageState::of(&row("awaiting_approval", &silent.to_string())),
+            MessageState::at(&row("awaiting_approval", "2026-12-17T09:30:00Z"), now),
             MessageState::AwaitingApproval
         );
     }
