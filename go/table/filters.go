@@ -110,10 +110,10 @@ func NewQueryTernaryFilter(name string) *TernaryFilter {
 // true for yes and false for no.
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, value bool) *model.Builder[M]) *TernaryFilter {
+func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, value bool) *model.Builder[M]) *TernaryFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows, value bool) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), value))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), value))
 	}
 
 	return f
@@ -354,10 +354,10 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 // guest, who is offered none, no record:
 //
 //	table.NewRelationshipSelectFilter(&p.Author, "name").
-//		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+//		QueryFunc(func(ctx context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 //			return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 //		})
-func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
+func (f *SelectFilter) QueryFunc[R, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
 	f.narrowed = reflect.TypeFor[R]()
 	f.narrow = nil
 	if narrowed := bind.NarrowedFor(narrow); narrowed != nil {

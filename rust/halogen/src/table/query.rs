@@ -652,21 +652,64 @@ impl TableSpec {
         options.chain(filters).chain(tabs).chain(search).chain(lens).collect()
     }
 
+    // A custom filter's value goes when its input refuses it, and a filter whose options the server finds keeps
+    // the values that its labels name.
     pub(crate) async fn validate_filters(
         &self,
         mut filters: std::collections::BTreeMap<String, FilterValue>,
     ) -> laravel::Result<std::collections::BTreeMap<String, FilterValue>> {
         for filter in &self.filters {
-            let (Some(input), name) = (filter.input(), filter.filter().name()) else {
+            let name = filter.filter().name();
+            let Some(value) = filters.get(name) else {
                 continue;
             };
-            if let Some(value) = filters.get(name)
-                && !input.is_valid(value).await?
-            {
-                filters.remove(name);
+            if let Some(input) = filter.input() {
+                if !input.is_valid(value).await? {
+                    filters.remove(name);
+                }
+                continue;
             }
+            let (chosen, is_one) = (value.values().to_vec(), value.as_str().is_some());
+            let Some(labelled) = filter.option_labels(chosen.clone()) else {
+                continue;
+            };
+            let offered: Vec<String> = labelled.await?.into_iter().map(|option| option.value).collect();
+            let mut kept: Vec<String> = chosen.into_iter().filter(|value| offered.contains(value)).collect();
+            if kept.is_empty() {
+                filters.remove(name);
+                continue;
+            }
+            let value = if is_one {
+                FilterValue::One(kept.swap_remove(0))
+            } else {
+                FilterValue::Many(kept)
+            };
+            filters.insert(name.to_owned(), value);
         }
         Ok(filters)
+    }
+
+    /// The options that the shown filter `name` finds on the server: those of `values` with their
+    /// labels, when there are some, or else those that it finds for `search`. None when no such filter
+    /// finds its options there.
+    pub async fn filter_search_results(
+        &self,
+        name: &str,
+        search: &str,
+        values: Vec<String>,
+    ) -> laravel::Result<Option<Vec<schema::SelectOption>>> {
+        let Some(filter) = self.filter_named(name) else {
+            return Ok(None);
+        };
+        let found = if values.is_empty() {
+            filter.search_results(search.to_owned())
+        } else {
+            filter.option_labels(values)
+        };
+        match found {
+            Some(found) => Ok(Some(found.await?)),
+            None => Ok(None),
+        }
     }
 
     /// The chips of the custom filters that `filters`, a query's validated filters' values, set, by

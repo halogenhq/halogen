@@ -53,7 +53,7 @@ func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, 
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
 	label := newsroomCatalog.Label(newsroomArchive)
 	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
-		QueryFunc(func(q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
+		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {
 				q = q.WhereEq("user_id", u.ID)
 			}

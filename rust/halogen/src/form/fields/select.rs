@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use crate::Icon;
 use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
-    RuleKind, field, item_fields, located,
+    RuleKind, SchemaError, field, item_fields, located,
 };
 use crate::i18n::Label;
 use crate::model_column::{Boolean, Marker, ModelColumn};
@@ -48,6 +48,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    descriptions: BTreeMap<String, String>,
+    icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
     boolean: bool,
     searchable: bool,
@@ -355,33 +357,39 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Shows text under the labels of some options, as `(value, text)` pairs, such as
     /// `[(Visibility::Members, "Only signed-in members can read it.")]`, or an enum's
-    /// `Visibility::descriptions()` through [`HasDescription`](crate::HasDescription).
+    /// `Visibility::descriptions()` through [`HasDescription`](crate::HasDescription), before or after
+    /// the options. The panel fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string or a number.
     #[track_caller]
     pub fn descriptions<O: Serialize, D: Into<String>>(
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
         for (value, text) in descriptions {
-            self.spec.option_mut(value, "a description").description = Some(text.into());
+            let value = self.spec.option_value(value, "a description");
+            self.spec.descriptions.insert(value, text.into());
         }
+        self.spec.settle_details();
         self
     }
 
     /// Shows an icon before the labels of some options, as `(value, icon)` pairs, or an enum's
-    /// `Visibility::icons()` through [`HasIcon`](crate::HasIcon).
+    /// `Visibility::icons()` through [`HasIcon`](crate::HasIcon), before or after the options. The
+    /// panel fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string or a number.
     #[track_caller]
     pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
         for (value, icon) in icons {
-            self.spec.option_mut(value, "an icon").icon = Some(icon);
+            let value = self.spec.option_value(value, "an icon");
+            self.spec.icons.insert(value, icon);
         }
+        self.spec.settle_details();
         self
     }
 
@@ -497,6 +505,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
                 field,
                 options: Vec::new(),
                 option_groups: Vec::new(),
+                descriptions: BTreeMap::new(),
+                icons: BTreeMap::new(),
                 disabled: None,
                 boolean: false,
                 searchable: false,
@@ -706,14 +716,41 @@ impl<M, V, R> Select<M, V, R> {
 
 impl SelectSpec {
     #[track_caller]
-    fn option_mut<O: Serialize>(&mut self, value: O, what: &str) -> &mut SelectOption {
+    fn option_value<O: Serialize>(&self, value: O, what: &str) -> String {
         let name = self.field.name();
-        let value = serde_json::to_value(value).ok().and_then(as_text);
+        serde_json::to_value(value)
+            .ok()
+            .and_then(as_text)
+            .unwrap_or_else(|| panic!("{what} of the `{name}` select is for a value that isn't a string or a number"))
+    }
+
+    fn settle_details(&mut self) {
+        let values: Vec<String> = self.fixed_options().map(|option| option.value.clone()).collect();
+        let details = [
+            ("a description", self.descriptions.keys().collect()),
+            ("an icon", self.icons.keys().collect()),
+        ];
+        let problem = unmatched_option(&self.field, &values, details);
+        self.field.set_option_problem(problem);
+    }
+
+    fn fixed_options(&self) -> impl Iterator<Item = &SelectOption> {
         self.options
-            .iter_mut()
-            .chain(self.option_groups.iter_mut().flat_map(|group| &mut group.options))
-            .find(|option| Some(&option.value) == value.as_ref())
-            .unwrap_or_else(|| panic!("{what} of the `{name}` select isn't for one of its options"))
+            .iter()
+            .chain(self.option_groups.iter().flat_map(|group| &group.options))
+    }
+
+    fn detailed(&self, options: &[SelectOption]) -> Vec<SelectOption> {
+        let mut options = options.to_vec();
+        for option in &mut options {
+            if let Some(description) = self.descriptions.get(&option.value) {
+                option.description = Some(description.clone());
+            }
+            if let Some(icon) = self.icons.get(&option.value) {
+                option.icon = Some(*icon);
+            }
+        }
+        options
     }
 
     #[track_caller]
@@ -738,11 +775,7 @@ impl SelectSpec {
         if self.boolean {
             vec!["true".into(), "false".into()]
         } else {
-            self.options
-                .iter()
-                .chain(self.option_groups.iter().flat_map(|group| &group.options))
-                .map(|option| option.value.clone())
-                .collect()
+            self.fixed_options().map(|option| option.value.clone()).collect()
         }
     }
 
@@ -756,12 +789,9 @@ impl SelectSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let options = self
-            .options
-            .iter()
-            .chain(self.option_groups.iter().flat_map(|group| &group.options));
-        let allowed = labelled(values, options);
+        let allowed = labelled(values, self.fixed_options());
         self.field.rules_mut().one_of_options(allowed, self.multiple);
+        self.settle_details();
     }
 
     fn to_builtin(&self) -> schema::Select {
@@ -774,8 +804,15 @@ impl SelectSpec {
             table_select: false,
             field: self.field.base(),
             nullable: self.field.is_nullable(),
-            options: self.options.clone(),
-            option_groups: self.option_groups.clone(),
+            options: self.detailed(&self.options),
+            option_groups: self
+                .option_groups
+                .iter()
+                .map(|group| OptionGroup {
+                    label: group.label.clone(),
+                    options: self.detailed(&group.options),
+                })
+                .collect(),
             disabled_options: self.disabled_values(),
             boolean: self.boolean,
             searchable: self.searchable,
@@ -1260,6 +1297,23 @@ pub(super) fn as_text(value: Value) -> Option<String> {
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     }
+}
+
+// The first value among `details`, such as ("a description", the values that `descriptions` named), that
+// no option holds, for the form's check at boot.
+pub(super) fn unmatched_option<'a>(
+    field: &Field,
+    values: &[String],
+    details: impl IntoIterator<Item = (&'static str, Vec<&'a String>)>,
+) -> Option<SchemaError> {
+    details.into_iter().find_map(|(detail, named)| {
+        let value = named.into_iter().find(|value| !values.contains(value))?;
+        Some(SchemaError::UnmatchedOption {
+            field: [field.name()],
+            detail,
+            value: value.clone(),
+        })
+    })
 }
 
 pub(super) fn labelled<'a>(
@@ -1919,9 +1973,23 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "an icon of the `status` select isn't for one of its options")]
+    fn details_before_the_options_reach_them() {
+        let select = Select::<Post, _>::new(STATUS)
+            .icons([(Status::Published, Icon::Globe)])
+            .options([(Status::Published, "Published"), (Status::Draft, "Draft")]);
+        assert_eq!(schema(select)["options"][0]["icon"], "globe");
+    }
+
+    #[test]
     fn an_icon_is_for_an_option() {
-        let _ = Select::<Post, _>::new(STATUS).icons([(Status::Draft, Icon::Globe)]);
+        let form = Form::<Post>::new().components((Select::<Post, _>::new(STATUS)
+            .options([(Status::Published, "Published")])
+            .icons([(Status::Draft, Icon::Globe)]),));
+        let error = form.spec.check(&[]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`status` gives an icon to `draft`, which none of its options holds: add the option, or drop the value"
+        );
     }
 
     #[test]

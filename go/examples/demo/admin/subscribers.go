@@ -106,7 +106,7 @@ func Subscribers() *Resource[models.Subscriber] {
 			return entries.New(
 				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
-				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) []string {
+				entries.NewComputedTextEntry("editions", func(_ context.Context, s *models.Subscriber) []string {
 					names := make([]string, len(s.Interests.V))
 					for i, key := range s.Interests.V {
 						names[i] = edition(key)
@@ -123,7 +123,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				// the address alone, and by name apart from it.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
 				// It sorts by the first name, which every reader has.
-				table.NewComputedTextColumn("name", func(s *models.Subscriber) string {
+				table.NewComputedTextColumn("name", func(_ context.Context, s *models.Subscriber) string {
 					if s.LastName == nil {
 						return s.FirstName
 					}

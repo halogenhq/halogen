@@ -323,6 +323,9 @@ impl<R: StoreResource> StoreParts<R> {
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
         problems.extend(self.exposure_problems());
         problems.extend(self.page_problems());
+        if let Err(error) = self.declaration.form.check(&[]) {
+            problems.push(format!("{name}: {error}"));
+        }
         for field in self.declaration.form.fields() {
             if field.is_unique() {
                 problems.push(format!(
@@ -1340,6 +1343,15 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
         Box::pin(self.parts().form().dependent_options(field, parent))
+    }
+
+    fn filter_search_results<'a>(
+        &'a self,
+        filter: &'a str,
+        search: &'a str,
+        values: Vec<String>,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        Box::pin(self.parts().table().filter_search_results(filter, search, values))
     }
 
     /// A store's records are no model's related records, so they are no relationship's options.

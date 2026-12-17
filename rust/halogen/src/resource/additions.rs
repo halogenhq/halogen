@@ -1026,6 +1026,15 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().relationship_filter_options(relation)
     }
 
+    fn filter_search_results<'a>(
+        &'a self,
+        filter: &'a str,
+        search: &'a str,
+        values: Vec<String>,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        self.inner.reads().filter_search_results(filter, search, values)
+    }
+
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
         self.inner.reads().relationship_column_options(column)
     }

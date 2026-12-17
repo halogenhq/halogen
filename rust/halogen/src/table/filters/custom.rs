@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
 use crate::custom::HostProps;
-use crate::form::{FieldAccess, Form, FormSpec, Operation};
+use crate::form::{FieldAccess, Form, FormSpec, Operation, SchemaError};
 use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom};
@@ -110,6 +110,10 @@ impl FilterInput {
             Some(input) => indicators(&input).iter().map(Indicator::to_schema).collect(),
             None => Vec::new(),
         }));
+    }
+
+    pub(crate) fn form_problem(&self) -> Option<SchemaError> {
+        self.form.as_ref()?.check(&[]).err()
     }
 
     pub(super) fn form_schema(&self) -> Option<schema::Form> {

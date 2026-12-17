@@ -83,15 +83,15 @@ func (f *QueryFilter) Default() *QueryFilter {
 // QueryFunc sets the filter's query: what narrow returns from the list's
 // query for the user while the filter is on:
 //
-//	f.QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 //		return query.WhereEq("user_id", user.ID)
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *QueryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *QueryFilter {
+func (f *QueryFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *QueryFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx)))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx)))
 	}
 
 	return f
@@ -173,7 +173,7 @@ func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 // QueryFunc sets the filter's query: what narrow returns from the list's
 // query for the user and the input that the form's rules validated:
 //
-//	f.QueryFunc(func(query *model.Builder[models.Post], user *models.User, input *ReadingTime) *model.Builder[models.Post] {
+//	f.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User, input *ReadingTime) *model.Builder[models.Post] {
 //		if input.Min != nil {
 //			query = query.WhereGe("reading_time", *input.Min)
 //		}
@@ -181,10 +181,10 @@ func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 //	})
 //
 // The resource checks M and U against its own when the panel registers.
-func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, input *I) *model.Builder[M]) *FormQueryFilter[I] {
+func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, input *I) *model.Builder[M]) *FormQueryFilter[I] {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
-		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), input))
+		return rows.Of(narrow(ctx, rows.Builder[M](query), auth.User[U](ctx), input))
 	}
 
 	return f

@@ -32,7 +32,7 @@ const lensesSegment = "lenses"
 //			return table.New(table.NewTextColumn(&p.Name), table.NewTextColumn(&p.Stock)).
 //				DefaultSort(&p.Stock, table.SortDirectionAsc)
 //		}).
-//		QueryFunc(func(query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+//		QueryFunc(func(ctx context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
 //			return query.Where("stock", "<", 10)
 //		})
 //
@@ -92,7 +92,7 @@ func (l *Lens[M, U]) Table[T TableSchema](build func(p *M) T) *Lens[M, U] {
 // user reaches through the resource. Everything that the list reads starts
 // from it: its rows, tabs, summaries, selections and exports. Give the order
 // to the table's DefaultSort or DefaultSortBy.
-func (l *Lens[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Lens[M, U] {
+func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Lens[M, U] {
 	l.engine.query = bind.NarrowedFor(narrow)
 
 	return l

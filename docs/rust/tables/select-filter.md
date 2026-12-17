@@ -1,10 +1,11 @@
 ---
 title: SelectFilter
-description: Filter rows by a set of values or a related record.
+description: Filter rows by a set of values, a related record, or choices that a query of your own keeps.
 type: reference
 related:
   - tables/filter-basics
   - tables/ternary-filter
+  - tables/query-filter
   - forms/relationship-select
   - testing/tables
 prerequisites:
@@ -12,7 +13,7 @@ prerequisites:
 filament: SelectFilter
 ---
 
-Use `SelectFilter` to restrict a list by a model column. For a belongs-to relation, offer records from the related resource and match their keys.
+Use `SelectFilter` to restrict a list by a model column. For a belongs-to relation, offer records from the related resource and match their keys. When no column holds the choice, a filter of a query keeps the records that your own query keeps for it.
 
 ## Usage
 
@@ -20,7 +21,7 @@ In `ProductResource`, let staff pick several statuses and one category. Import `
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
-**Binds to:** a model column with a serializable form input, or a relation with a searchable text title.
+**Binds to:** a model column with a serializable form input, a relation with a searchable text title, or no column for a filter of a query.
 
 **Compiles only on:** the table model's columns and relations. `enum_options` requires `HasOptions`. A relationship title must belong to its target model.
 
@@ -59,6 +60,9 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 | [Initial related choices](#preload) | `preload` | None | Includes the first choices with the page. |
 | [Related choice scope](#query_with) | `query_with` | `Fn(Builder<R>, &User) -> Builder<R>` | Restricts which records can match. |
 | [Related choice labels](#option_label_with) | `option_label_with` | `Fn(&R) -> impl Into<String>` | Builds display text for each record. |
+| [Choices of a query](#selectfilterquery) | `SelectFilter::query`, `query_with` | a name, then `Fn(Builder<M>, &User, &[String]) -> Builder<M>` | Keeps the records that the query keeps for the chosen values. |
+| [Choices found on the server](#search_results_with) | `search_results_with` | `async Fn(String) -> Result<pairs>` | Finds the choices as the user types. |
+| [Labels of found choices](#option_labels_with) | `option_labels_with` | `async Fn(Vec<String>) -> Result<pairs>` | Labels the chosen values, and keeps those it offers. |
 
 For names, labels and visibility, see [Filter basics](filter-basics.md).
 
@@ -106,7 +110,7 @@ A filter with `options`, or over a relationship, panics on `options_with`, so th
 
 ### Empty choice [#empty_option]
 
-Call `empty_option()` to let users find categories without a parent. The filter sends `__empty` in the URL and matches records missing the value or relation.
+Call `empty_option()` to let users find categories without a parent. The filter sends `__empty` in the URL and matches records missing the value or relation. A filter of a query has none, since its query decides what each value keeps, and the call panics with ``the `{name}` select filter of a query has no empty option``.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/5]
 
@@ -168,17 +172,57 @@ On orders, `option_label_with` receives a `&Customer`. Append the email to disti
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label_with)
 
+## Choices of a query [#selectfilterquery]
+
+`SelectFilter::query` names a filter that reads `filter[name]` and constrains no column. Its `query_with` receives the list's query, the panel's user and the chosen values, and returns the narrowed query. On orders, **Customer’s country** keeps the orders of customers who live in one of the chosen countries, which no column of an order holds:
+
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/customer-country]{meta='title="src/admin/resources/orders.rs"'}
+
+The values arrive as text, in the order the user chose them, one of them for a filter that isn't `multiple`. Only the values that the filter offers reach `query_with`: those of `options`, or those that `option_labels_with` labels. A list whose chosen values are all outside them ignores the filter, so a hand-written URL can't reach past the choices.
+
+The choices come from `options`, or from a search on the server. `empty_option` panics on a filter of a query, and `enum_options` isn't available on one. The panel refuses to boot one that misses its query or its choices:
+
+```text
+OrderResource's `customer_country` filter keeps every record: give it its query with `query_with`
+OrderResource's `customer_country` filter offers no option: give it its `options`, or find them with `search_results_with`
+```
+
+A guest's list runs no query of a filter, so it reaches no record while the filter is on.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.query)
+
+### Choices found on the server [#search_results_with]
+
+`search_results_with` takes the search text and returns the matching choices as `(value, label)` pairs, such as the first 50 countries that customers live in. Before the user types, the text is empty, so the function gives the first choices. The page asks `{list}/filters/{name}/options?search=` for them, which answers only a user who may list the records.
+
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/countries]{meta='title="src/admin/resources/orders.rs"'}
+
+A filter whose choices the server finds holds no `options`, and a call of `options` after `search_results_with` panics with ``the `{name}` filter finds its options with `search_results_with` ``, as the reverse order does with ``the options of the `{name}` filter are already set``.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.search_results_with)
+
+### Labels of found choices [#option_labels_with]
+
+`option_labels_with` takes the chosen values and returns the pair of each one that the filter offers, leaving the others out. The list labels its chips with it, through `{list}/filters/{name}/options?values[]=`, and filters by the values that it labels alone. Without it the panel refuses to boot:
+
+```text
+OrderResource's `customer_country` filter finds its options with `search_results_with` and labels none of the chosen ones: add `option_labels_with`
+```
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_labels_with)
+
 ## Testing
 
 The [table test](../testing/tables.md) creates a draft and an active product in one category. As staff, it combines `filter` on the typed status with `filter_relationship` on the category ID. It checks the count and both slugs.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/select_filter.rs#tables/select-filter/10]{meta='title="tests/products.rs"'}
 
-Also check a key outside the allowed choices to verify that the filter respects the user's scope.
+Also check a key outside the allowed choices to verify that the filter respects the user's scope. A filter of a query takes its values by name, as `filter[customer_country][]=Vietnam` does in the URL.
 
 ## See also
 
 - How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
+- Reference: [QueryFilter](query-filter.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

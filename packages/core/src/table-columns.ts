@@ -1,5 +1,5 @@
 import { isBuiltinColumn } from './components';
-import type { BuiltinColumn, Column, CustomColumn, TextColumn } from './contract.gen';
+import type { BuiltinColumn, Column, CustomColumn } from './contract.gen';
 
 const EDITABLE = [
     'ToggleColumn',
@@ -20,7 +20,7 @@ export function isCustomColumn(column: Column): column is CustomColumn {
 }
 
 // A column whose values may arrive after the rows: a text column or a host's.
-export type LazyColumn = TextColumn | CustomColumn;
+export type LazyColumn = Extract<BuiltinColumn, { component: 'TextColumn' }> | CustomColumn;
 
 // The list's page asks for a lazy column's values once its table shows.
 export function isLazyColumn(column: Column): column is LazyColumn & { lazy: true } {

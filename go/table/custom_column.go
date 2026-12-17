@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -58,7 +59,7 @@ func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoade
 	c := &CustomColumn{component: component}
 	c.column = newColumn(c, nil)
 	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
-	c.state = func(any) any { return nil }
+	c.state = func(context.Context, any) any { return nil }
 	c.load = loadRelated(value)
 
 	return c

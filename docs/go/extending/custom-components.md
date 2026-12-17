@@ -132,7 +132,7 @@ Use a [custom filter](../tables/filter-basics.md) to keep products between two s
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_slider.go#extending/custom-components/11]{meta='title="admin/products.go"'}
 
-The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The function takes a `*model.Builder[models.Product]`, the user and the decoded `*StockBounds`, and both endpoints count. `IndicatorsFunc` gives the user a removable range indicator. Without it the indicator uses the filter label.
+The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The function takes the request's context, a `*model.Builder[models.Product]`, the user and the decoded `*StockBounds`, and both endpoints count. `IndicatorsFunc` gives the user a removable range indicator. Without it the indicator uses the filter label.
 
 If the input can't decode, for example `filter[stock][min]=ten`, the list omits the stock condition and its indicator. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `QueryFunc` would keep every record, so the panel refuses to boot.
 

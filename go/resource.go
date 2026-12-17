@@ -173,7 +173,7 @@ type resource struct {
 	records       *recordStore
 	heading       func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
 	recordHeading func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
-	titleFunc     func(record any) string
+	titleFunc     func(ctx context.Context, record any) string
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
@@ -328,14 +328,15 @@ func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
 
 // QueryFunc sets the resource's scope: the query that every read and write
 // of its records keeps to, which narrow returns from the resource's query
-// for user, such as the posts that a writer wrote:
+// for the request on ctx and its user, such as the posts that a writer
+// wrote:
 //
-//	resource.QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//	resource.QueryFunc(func(ctx context.Context, query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 //		return query.Where("author_id", "=", user.ID)
 //	})
 //
 // A record outside the scope is a 404, as if it didn't exist.
-func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
+func (r *Resource[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
 	r.engine.query = bind.NarrowedFor(narrow)
 
 	return r
@@ -463,15 +464,16 @@ func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resou
 	return r
 }
 
-// RecordTitleFunc words each record's title from what it holds, for a
-// resource whose title isn't one attribute, such as a comment's "Comment by
-// Ada on Rust 2027", in place of its RecordTitleAttribute: the title of its
+// RecordTitleFunc words each record's title from what it holds and the
+// request on ctx, such as its locale, for a resource whose title isn't one
+// attribute, such as a comment's "Comment by Ada on Rust 2027", in place of
+// its RecordTitleAttribute: the title of its
 // edit and View pages, its breadcrumbs and browser tab, the confirmations
 // and toasts that name it, and its global search results. The list and the
 // record pages send it with each record. A relation manager's records keep
 // their own resource's titles.
-func (r *Resource[M, U]) RecordTitleFunc(title func(record *M) string) *Resource[M, U] {
-	r.engine.titleFunc = valueOver(title)
+func (r *Resource[M, U]) RecordTitleFunc(title func(ctx context.Context, record *M) string) *Resource[M, U] {
+	r.engine.titleFunc = valueIn(title)
 
 	return r
 }
@@ -716,9 +718,9 @@ func (r *resource) savedPage(record any, created bool) (RedirectPage, bool) {
 	return hook(record), true
 }
 
-func (r *resource) recordTitle(record any) (string, error) {
+func (r *resource) recordTitle(ctx context.Context, record any) (string, error) {
 	if r.titleFunc != nil {
-		return r.titleFunc(record), nil
+		return r.titleFunc(ctx, record), nil
 	}
 
 	return r.columnTitle(record)
@@ -964,7 +966,8 @@ func (r *resource) boot() error {
 	declared := *r
 	r.booted = true
 	problems := r.bootProblems()
-	if len(problems) == 0 {
+	// The problems may hold nil, of the checks that found none.
+	if errors.Join(problems...) == nil {
 		problems = r.bootLenses(declared)
 	}
 	r.bootErr = errors.Join(problems...)
@@ -1449,7 +1452,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.Map(bind.BlankRow), simple.Items()
 	case r.list.Cursor:
-		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
+		cursor, err := r.cursorPage(req, listing, page, query)
 		if err != nil {
 			return recordList{}, err
 		}
@@ -1475,7 +1478,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
-	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle, joined: joined}.write(paginator, items)
+	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle, joined: joined}.write(req, paginator, items)
 
 	return recordList{Records: records, scroll: scroll, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
@@ -1617,7 +1620,7 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	if err := r.itemsForProcessing(attributes); err != nil {
 		return nil, err
 	}
-	if err := r.addTitle(attributes, record); err != nil {
+	if err := r.addTitle(ctx, attributes, record); err != nil {
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
@@ -1681,11 +1684,11 @@ func (r *resource) itemsForProcessing(attributes schema.ResourceRecord) error {
 	return validate.ItemsForProcessing(r.inputs, lists)
 }
 
-func (r *resource) addTitle(attributes schema.ResourceRecord, record any) error {
+func (r *resource) addTitle(ctx context.Context, attributes schema.ResourceRecord, record any) error {
 	if r.titleFunc == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(r.titleFunc(record))
+	encoded, err := json.Marshal(r.titleFunc(ctx, record))
 	attributes[schema.RecordTitle] = encoded
 
 	return err

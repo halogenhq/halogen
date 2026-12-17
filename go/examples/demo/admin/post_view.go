@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
@@ -92,7 +94,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 	)
 }
 
-func words(post *models.Post) any {
+func words(_ context.Context, post *models.Post) any {
 	return wordCount(post)
 }
 

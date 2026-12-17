@@ -120,7 +120,7 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `HeaderWidgets`, `FooterWidgets` | `halogen.WidgetItem` values |
 | `NavigationBadgeFunc` | `func(ctx, user *U) (*schema.NavigationBadge, error)` |
 | `ParentNavigationBadgeFunc` | `func(ctx, user *U, parent *P) (*schema.NavigationBadge, error)`, for a nested resource |
-| `RecordTitleFunc` | `func(record *M) string` |
+| `RecordTitleFunc` | `func(ctx context.Context, record *M) string` |
 | `PageHeadingFunc` | `func(ctx, halogen.RecordLessPage, *U) (schema.PageHeading, error)` |
 | `RecordHeadingFunc` | `func(ctx, schema.Operation, *U, record *M) (schema.PageHeading, error)` |
 
@@ -165,7 +165,7 @@ Each setter takes the place's `action.Item` values, and a list that you set repl
 | Setter | Takes |
 |---|---|
 | `ModifyGlobalSearchQueryFunc` | `func(*model.Builder[M], string) *model.Builder[M]`, over the scoped query |
-| `GlobalSearchResultTitleFunc` | `func(*M) string` |
+| `GlobalSearchResultTitleFunc` | `func(context.Context, *M) string` |
 | `GlobalSearchResultDetailsFunc` | `func(ctx, *M) []halogen.GlobalSearchDetail` |
 | `GlobalSearchResultURLFunc` | `func(*M) string` |
 | `GlobalSearchResultActionsFunc` | `func(ctx, *M) ([]halogen.GlobalSearchAction, error)` |

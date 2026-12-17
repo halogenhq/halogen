@@ -105,7 +105,7 @@ func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 // model's query, within its resource's scope in the panel, for the user, as
 // [Select.QueryFunc] does. A record whose parent the query leaves out leaves
 // the tree with it.
-func (t *TreeSelect) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
+func (t *TreeSelect) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
 	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.ChoicesNarrowedFor(narrow)}
 
 	return t

@@ -15,17 +15,22 @@ use crate::options::{EnumColumn, enum_options};
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, SelectOption};
+use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// The value of the choice that [`empty_option`](SelectFilter::empty_option) adds, which
 /// keeps the records without a value, as Filament names it.
 pub const EMPTY_OPTION: &str = "__empty";
 
+type SearchFn = dyn Fn(String) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+type LabelsFn = dyn Fn(Vec<String>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+
 /// Filters on a column equal to the chosen value. It takes the columns that a form's `Select` can
 /// write, of type `V`, and decodes the query-string value as the column's type, so that
 /// `filter[views]=3` compares `views` with the number 3. A [`relationship`](Self::relationship)
 /// filter keeps the records that a relation relates to the chosen record of the related model `R`
-/// instead.
+/// instead, and a [`query`](Self::query) filter, of [`ByQuery`], those that its own query keeps for
+/// the chosen values.
 ///
 /// ```ignore
 /// SelectFilter::new(Post::status).enum_options().multiple()
@@ -35,6 +40,11 @@ pub struct SelectFilter<M, V = (), R = ()> {
     spec: SelectFilterSpec,
     model: Marker<(M, V, R)>,
 }
+
+/// What a [`SelectFilter::query`] filters by: no column, but the query that its
+/// [`query_with`](SelectFilter::query_with) makes of the chosen values.
+#[derive(Debug)]
+pub struct ByQuery;
 
 struct SelectFilterSpec {
     filter: Filter,
@@ -46,6 +56,8 @@ struct SelectFilterSpec {
     options: Vec<String>,
     relationship: Option<RecordOptions>,
     loader: Option<OptionsLoader>,
+    search: Option<Arc<SearchFn>>,
+    labels: Option<Arc<LabelsFn>>,
 }
 
 type LoadOptions = dyn Fn(ErasedUser<'_>) -> Option<BoxFuture<'static, Vec<SelectOption>>> + Send + Sync;
@@ -114,6 +126,132 @@ impl<M> SelectFilter<M> {
         });
         select
     }
+
+    /// A filter of options on no column, which reads `filter[name]` and keeps the records that its
+    /// [`query_with`](SelectFilter::query_with) keeps for the chosen values, as
+    /// [`TernaryFilter::query`](crate::table::TernaryFilter::query) does for a yes or a no. Its options
+    /// are fixed with [`options`](SelectFilter::options), or found on the server as the user types with
+    /// [`search_results_with`](SelectFilter::search_results_with):
+    ///
+    /// ```ignore
+    /// SelectFilter::query("time_zone")
+    ///     .multiple()
+    ///     .search_results_with(time_zones_matching)
+    ///     .option_labels_with(time_zone_labels)
+    ///     .query_with(|query, _user: &User, zones: &[String]| query.filter(User::timezone.is_in(zones.to_vec())))
+    /// ```
+    ///
+    /// The panel refuses at boot a filter of a query without `query_with`, or without options.
+    pub fn query(name: &'static str) -> SelectFilter<M, ByQuery> {
+        SelectFilter::with_filter(
+            Filter::query(name),
+            |value| Some(Value::String(value.to_owned())),
+            || json_schema::schema(json!({ "type": "string" })),
+        )
+    }
+}
+
+impl<M: HasQuery> SelectFilter<M, ByQuery> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user and the chosen
+    /// values: those that the filter offers, in the order they were chosen, one for a filter that
+    /// isn't [`multiple`](Self::multiple). A value that it doesn't offer, as one that
+    /// [`option_labels_with`](Self::option_labels_with) doesn't label, never reaches `query`, and the
+    /// list ignores a filter that keeps none.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, &[String]) -> M::Query + Send + Sync + 'static,
+    {
+        self.spec.filter.set_closure(QueryClosure::new(
+            move |builder: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Value(value) => query(builder, user, value.values()),
+                _ => builder,
+            },
+        ));
+        self
+    }
+}
+
+impl<M> SelectFilter<M, ByQuery> {
+    /// Finds the options on the server as the user types: `search` takes the search text, empty
+    /// before the user types, and returns the options that match it as `(value, label)` pairs, as
+    /// [`options`](Self::options) takes them, such as the first 50 time zones whose name holds it. The
+    /// page asks the table's filter-options endpoint for them.
+    ///
+    /// The filter labels its chosen values with
+    /// [`option_labels_with`](Self::option_labels_with), which the list needs for its chips and to
+    /// keep the values that it offers, so the panel fails to boot without it.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn search_results_with<F, Fut, I, O, L>(mut self, search: F) -> Self
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.filter.name();
+        assert!(
+            self.spec.options.is_empty() && self.spec.loader.is_none(),
+            "the options of the `{name}` filter are already set"
+        );
+        self.spec.search = Some(Arc::new(move |text: String| {
+            let found = search(text);
+            Box::pin(async move { found_options(name, found.await?) })
+        }));
+        self.spec.schema.search_results = true;
+        self
+    }
+
+    /// Labels the chosen values of a filter whose options
+    /// [`search_results_with`](Self::search_results_with) finds: `labels` takes the values, as the
+    /// query string holds them, and returns the option of each that the filter offers as
+    /// `(value, label)` pairs, leaving out any other, as in
+    /// `option_labels_with(|zones: Vec<String>| async move { Ok(zones.into_iter().filter(is_zone).map(..)) })`.
+    ///
+    /// The list labels its chips with it, and filters by the values that it labels alone.
+    pub fn option_labels_with<F, Fut, I, O, L>(mut self, labels: F) -> Self
+    where
+        F: Fn(Vec<String>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.filter.name();
+        self.spec.labels = Some(Arc::new(move |values: Vec<String>| {
+            let found = labels(values);
+            Box::pin(async move { found_options(name, found.await?) })
+        }));
+        self
+    }
+}
+
+// What a closure of the application's gives as options, each value as the query string holds it.
+fn found_options<O: Serialize, L: Into<String>>(
+    name: &str,
+    found: impl IntoIterator<Item = (O, L)>,
+) -> laravel::Result<Vec<SelectOption>> {
+    found
+        .into_iter()
+        .map(|(value, label)| {
+            let value = serde_json::to_value(value)
+                .ok()
+                .as_ref()
+                .and_then(option_text)
+                .ok_or_else(|| {
+                    laravel::abort_with(
+                        500,
+                        format!("an option of the `{name}` filter must serialize to text or a number"),
+                    )
+                })?;
+            Ok(SelectOption::new(value, label))
+        })
+        .collect()
 }
 
 impl<M, V: EnumColumn, R> SelectFilter<M, V, R> {
@@ -166,6 +304,8 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 options: Vec::new(),
                 relationship: None,
                 loader: None,
+                search: None,
+                labels: None,
             },
             model: PhantomData,
         }
@@ -177,14 +317,19 @@ impl<M, V, R> SelectFilter<M, V, R> {
     ///
     /// # Panics
     ///
-    /// When a value isn't text or a number, or isn't one of the column's, so that the panel fails
-    /// to boot.
+    /// When a value isn't text or a number, or isn't one of the column's, or when
+    /// [`search_results_with`](SelectFilter::search_results_with) finds the options, so that the panel
+    /// fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.filter.name();
         assert!(
             self.spec.loader.is_none(),
             "the `{name}` filter's options are already set with `options_with`"
+        );
+        assert!(
+            self.spec.search.is_none(),
+            "the `{name}` filter finds its options with `search_results_with`"
         );
         let mut labels = Map::new();
         self.spec.options.clear();
@@ -233,7 +378,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
             "the `{name}` filter offers the related records, which `options_with` can't replace"
         );
         assert!(
-            self.spec.options.is_empty(),
+            self.spec.options.is_empty() && self.spec.search.is_none(),
             "the `{name}` filter's options are already set"
         );
         let load = move |user: ErasedUser<'_>| -> Option<BoxFuture<'static, Vec<SelectOption>>> {
@@ -306,12 +451,18 @@ impl<M, V, R> SelectFilter<M, V, R> {
     ///
     /// # Panics
     ///
-    /// When the filter is [`multiple`](Self::multiple).
+    /// When the filter is [`multiple`](Self::multiple), or is a [`query`](SelectFilter::query)
+    /// filter, whose `query_with` decides what each value keeps.
     #[track_caller]
     pub fn empty_option(mut self) -> Self {
         assert!(
             !self.spec.schema.multiple,
             "a `multiple` select filter can't have an empty option"
+        );
+        assert!(
+            !self.spec.filter.is_query(),
+            "the `{}` select filter of a query has no empty option: its `query_with` decides what each value keeps",
+            self.spec.filter.name()
         );
         self.spec.schema.empty_option = true;
         self
@@ -383,8 +534,17 @@ impl FilterSpec for SelectFilterSpec {
     /// One value keeps the records equal to it, and a list those equal to one of its values. The
     /// values that aren't options, or don't decode as the column's type, are ignored. The empty
     /// option keeps the records without a value. A relationship filter keeps the records whose
-    /// relation relates the record of one of the keys, or with the empty option, relates none.
+    /// relation relates the record of one of the keys, or with the empty option, relates none. A
+    /// filter of a query keeps those that its closure keeps for the values that are options.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        if self.filter.is_query() {
+            let is_option = |value: &&String| self.options.is_empty() || self.options.contains(value);
+            let values: Vec<String> = value.values().iter().filter(is_option).cloned().collect();
+            if values.is_empty() {
+                return None;
+            }
+            return self.filter.queried(Argument::Value(FilterValue::Many(values)));
+        }
         let column = self.filter.column()?;
         let is_relationship = self.relationship.is_some();
         if self.schema.empty_option && value.as_str() == Some(EMPTY_OPTION) {
@@ -417,6 +577,38 @@ impl FilterSpec for SelectFilterSpec {
 
     fn options_user(&self) -> Option<(TypeId, &'static str)> {
         self.loader.as_ref().map(|loader| (loader.user, loader.user_type))
+    }
+
+    fn problems(&self, owner: &str) -> Vec<String> {
+        let name = self.filter.name();
+        let mut problems = Vec::new();
+        match (&self.search, &self.labels) {
+            (Some(_), None) => problems.push(format!(
+                "{owner}'s `{name}` filter finds its options with `search_results_with` and labels none of the \
+                 chosen ones: add `option_labels_with`"
+            )),
+            (None, Some(_)) => problems.push(format!(
+                "{owner}'s `{name}` filter labels with `option_labels_with` the options that it finds as the user \
+                 types: add `search_results_with`, or drop `option_labels_with` and give it its `options`"
+            )),
+            _ => {}
+        }
+        if self.filter.is_query() && self.options.is_empty() && self.search.is_none() {
+            problems.push(format!(
+                "{owner}'s `{name}` filter offers no option: give it its `options`, or find them with \
+                 `search_results_with`"
+            ));
+        }
+        problems
+    }
+
+    fn search_results(&self, search: String) -> Option<BoxFuture<'static, Vec<SelectOption>>> {
+        self.search.as_ref().map(|found| found(search))
+    }
+
+    fn option_labels(&self, values: Vec<String>) -> Option<BoxFuture<'static, Vec<SelectOption>>> {
+        self.search.as_ref()?;
+        self.labels.as_ref().map(|labels| labels(values))
     }
 
     /// One of the options, each the column's value that it filters by, titled by its label, or with
@@ -757,6 +949,114 @@ mod tests {
     #[should_panic(expected = "the option `low` of the `views` filter isn't a value of its column")]
     fn an_option_is_a_value_of_its_column() {
         let _ = SelectFilter::<Post>::new(Post::VIEWS).options([("low", "Low")]);
+    }
+
+    fn zones() -> SelectFilter<Post, ByQuery> {
+        SelectFilter::<Post>::query("time_zone")
+            .multiple()
+            .search_results_with(|search: String| async move {
+                Ok(["Asia/Ho_Chi_Minh", "Europe/Berlin"]
+                    .into_iter()
+                    .filter(move |zone| zone.to_lowercase().contains(&search.to_lowercase()))
+                    .map(|zone| (zone, zone.replace('_', " "))))
+            })
+            .option_labels_with(|zones: Vec<String>| async move {
+                Ok(zones
+                    .into_iter()
+                    .filter(|zone| ["Asia/Ho_Chi_Minh", "Europe/Berlin"].contains(&zone.as_str()))
+                    .map(|zone| (zone.clone(), zone.replace('_', " "))))
+            })
+            .query_with(|mut query, user: &String, zones: &[String]| {
+                query.push(format!("{user} in {}", zones.join(", ")));
+                query
+            })
+    }
+
+    #[tokio::test]
+    async fn a_filter_of_a_query_finds_its_options_and_keeps_what_its_closure_keeps() {
+        let filter = zones();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
+        assert_eq!(
+            schema,
+            json!({
+                "component": "SelectFilter",
+                "name": "time_zone",
+                "label": "Time zone",
+                "multiple": true,
+                "searchResults": true,
+            })
+        );
+        assert!(filter.spec.problems("Staff").is_empty());
+        let found = filter.spec.search_results("berl".to_owned()).unwrap().await.unwrap();
+        assert_eq!(found, [SelectOption::new("Europe/Berlin", "Europe/Berlin")]);
+        let labelled = filter
+            .spec
+            .option_labels(vec!["Asia/Ho_Chi_Minh".to_owned(), "Mars/Olympus".to_owned()])
+            .unwrap()
+            .await
+            .unwrap();
+        assert_eq!(labelled, [SelectOption::new("Asia/Ho_Chi_Minh", "Asia/Ho Chi Minh")]);
+        let Some(Constraint::Query(callback)) = filter.spec.constraint(&["Asia/Ho_Chi_Minh", "Europe/Berlin"].into())
+        else {
+            panic!("the filter runs its closure");
+        };
+        assert_eq!(
+            callback.queried(&"ann".to_owned()),
+            ["ann in Asia/Ho_Chi_Minh, Europe/Berlin"]
+        );
+    }
+
+    #[test]
+    fn a_filter_of_a_query_keeps_to_its_fixed_options() {
+        let filter = SelectFilter::<Post>::query("length")
+            .options([("short", "Short"), ("long", "Long")])
+            .query_with(|mut query, _: &String, lengths: &[String]| {
+                query.extend(lengths.iter().cloned());
+                query
+            });
+        let Some(Constraint::Query(callback)) = filter.spec.constraint(&["long", "epic"].into()) else {
+            panic!("the filter runs its closure");
+        };
+        assert_eq!(callback.queried(&"ann".to_owned()), ["long"]);
+        assert_eq!(filter.spec.constraint(&"epic".into()), None);
+        assert!(filter.spec.search_results(String::new()).is_none());
+        assert!(filter.spec.option_labels(vec!["long".to_owned()]).is_none());
+    }
+
+    #[test]
+    fn a_filter_that_finds_its_options_labels_them_and_a_query_offers_some() {
+        let unlabelled = SelectFilter::<Post>::query("time_zone")
+            .search_results_with(|_: String| async { Ok([("UTC", "UTC")]) })
+            .query_with(|query, _: &String, _: &[String]| query);
+        assert_eq!(
+            unlabelled.spec.problems("Staff"),
+            [
+                "Staff's `time_zone` filter finds its options with `search_results_with` and labels none of the chosen \
+              ones: add `option_labels_with`"
+            ]
+        );
+        let empty = SelectFilter::<Post>::query("time_zone").query_with(|query, _: &String, _: &[String]| query);
+        assert_eq!(
+            empty.spec.problems("Staff"),
+            [
+                "Staff's `time_zone` filter offers no option: give it its `options`, or find them with \
+              `search_results_with`"
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "has no empty option")]
+    fn a_filter_of_a_query_has_no_empty_option() {
+        let _ = SelectFilter::<Post>::query("time_zone").empty_option();
+    }
+
+    #[test]
+    #[should_panic(expected = "finds its options with `search_results_with`")]
+    fn found_options_arent_fixed_too() {
+        let _ = SelectFilter::<Post>::query("time_zone")
+            .search_results_with(|_: String| async { Ok([("UTC", "UTC")]) })
+            .options([("UTC", "UTC")]);
     }
 
     #[test]

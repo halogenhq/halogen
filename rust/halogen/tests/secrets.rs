@@ -275,3 +275,68 @@ async fn a_modal_and_mcp_never_see_the_key(app: Application) {
     assert!(!text.contains(STORED), "{text}");
     assert!(text.contains(r#""writeOnly":true"#), "{text}");
 }
+
+/// A gateway's webhook, signed with a key of its own.
+#[derive(Debug, Input, Serialize, Deserialize)]
+pub struct Webhook {
+    url: String,
+    signing_key: Secret,
+}
+
+/// Where old payouts are archived, a plain value that no form field writes.
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Archive {
+    bucket: String,
+    access_key: Secret,
+}
+
+/// A shop's payments, with a secret at each depth that an input's member can hold one.
+#[derive(Debug, Input, Serialize, Deserialize)]
+pub struct Payments {
+    gateway: Gateway,
+    fallback_key: Option<Secret>,
+    webhooks: laravel::db::Json<Vec<Webhook>>,
+    keys_by_region: std::collections::BTreeMap<String, Secret>,
+    archive: Archive,
+}
+
+// The paths whose schema is `writeOnly`, as a store walks them to find the secrets it encrypts.
+fn write_only(schema: &serde_json::Value, path: &str, found: &mut Vec<String>) {
+    if schema["writeOnly"] == json!(true) {
+        found.push(path.to_owned());
+    }
+    for (name, property) in schema["properties"].as_object().into_iter().flatten() {
+        write_only(property, &format!("{path}.{name}"), found);
+    }
+    for branch in schema["anyOf"].as_array().into_iter().flatten() {
+        write_only(branch, path, found);
+    }
+    if schema["items"].is_object() {
+        write_only(&schema["items"], &format!("{path}[]"), found);
+    }
+    if schema["additionalProperties"].is_object() {
+        write_only(&schema["additionalProperties"], &format!("{path}{{}}"), found);
+    }
+}
+
+#[test]
+fn a_secret_is_write_only_at_any_depth_of_an_input() {
+    let schema = <Payments as halogen::action::Input>::json_schema();
+    let mut found = Vec::new();
+    write_only(schema.as_value(), "", &mut found);
+    found.sort();
+    found.dedup();
+    assert_eq!(
+        found,
+        [
+            ".archive.access_key",
+            ".fallback_key",
+            ".gateway.key",
+            ".keys_by_region{}",
+            ".webhooks[].signing_key",
+        ],
+        "{schema:?}"
+    );
+    let text = schema.as_value().to_string();
+    assert!(!text.contains("$ref") && !text.contains("$schema"), "{text}");
+}

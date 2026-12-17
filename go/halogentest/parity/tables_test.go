@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"maps"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func textColumn(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Tags).List().LimitList(1),
 				table.NewTextColumn(&p.Slug).Icon("link").Copyable().Tooltip("The post's URL").Color(schema.ColorPrimary).Limit(20),
 				table.NewTextColumn(&p.Status).Default("draft").Prefix("Status: "),
-				table.NewComputedTextColumn("words", func(*post) any { return 1200 }).Label("Words").Numeric(0),
+				table.NewComputedTextColumn("words", func(context.Context, *post) any { return 1200 }).Label("Words").Numeric(0),
 			)
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {
@@ -133,6 +134,20 @@ func filters(t testing.TB) []conformance.Parts {
 						EmptyOption().
 						EmptyOptionLabel("Nobody"),
 					table.NewTernaryFilter(&p.Featured).Default(true),
+				).
+				FiltersLayout(schema.FiltersLayoutDropdown)
+		}))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			rust := func(context.Context, string) ([]schema.SelectOption, error) {
+				return []schema.SelectOption{form.Option("rust", "Rust")}, nil
+			}
+			return table.New(table.NewTextColumn(&p.Title)).
+				Filters(
+					table.NewQuerySelectFilter("topics").
+						Placeholder("Any topic").
+						Multiple().
+						SearchResultsFunc(rust).
+						OptionLabelsFunc(func(ctx context.Context, _ []string) ([]schema.SelectOption, error) { return rust(ctx, "") }),
 				).
 				FiltersLayout(schema.FiltersLayoutDropdown)
 		}))},

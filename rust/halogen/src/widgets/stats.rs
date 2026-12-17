@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -8,7 +9,7 @@ use crate::ModelResource;
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::model_column::ModelColumn;
-use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
+use crate::schema::{self, Color, ColumnSpan, DateFormat, Icon, Responsive, StatComparison};
 use crate::table::FilterValue;
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
@@ -56,19 +57,105 @@ impl WidgetContent for StatsOverviewWidget {
     }
 }
 
-/// A figure of a [`StatsOverviewWidget`]: its label and value, which a number or text gives. The
-/// renderer formats a number in the page's locale. [`Stat::of`] computes the value from a query's
-/// rows, as `Stat::of(Order::query()).sum(Order::total)`. It serializes as the page receives it.
+/// A figure of a [`StatsOverviewWidget`]: its label and value, which a number, a text or a
+/// [`Formatted`] value gives. The renderer writes a number, a moment, a size and a length of time
+/// in the reader's locale, and a moment in their time zone. [`Stat::of`] computes the value from a
+/// query's rows, as `Stat::of(Order::query()).sum(Order::total)`. It serializes as the page
+/// receives it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Stat(schema::Stat);
 
+/// What a [`Stat`] shows: a number, a text, or a [`Formatted`] value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatValue {
+    value: Value,
+    format: Option<schema::ValueFormat>,
+}
+
+impl<V: Into<Value>> From<V> for StatValue {
+    fn from(value: V) -> Self {
+        Self {
+            value: value.into(),
+            format: None,
+        }
+    }
+}
+
+impl From<Formatted> for StatValue {
+    fn from(formatted: Formatted) -> Self {
+        Self {
+            value: formatted.0.value,
+            format: Some(formatted.0.format),
+        }
+    }
+}
+
+/// A value that the renderer writes in the reader's locale, and a moment in their time zone, so
+/// that no server words it: a [`Stat`]'s value, as `Stat::new("Newest backup",
+/// Formatted::since(newest))`, or a value of its description, through
+/// [`description_value`](Stat::description_value).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Formatted(schema::FormattedValue);
+
+impl Formatted {
+    /// The date of `at`, as in "Mar 4, 2026".
+    pub fn date(at: impl Into<Timestamp>) -> Self {
+        Self::moment(at.into(), DateFormat::DateOnly)
+    }
+
+    /// The date and the time of `at`, as in "Mar 4, 2026, 2:30 PM".
+    pub fn date_time(at: impl Into<Timestamp>) -> Self {
+        Self::moment(at.into(), DateFormat::DateAndTime)
+    }
+
+    /// The time of `at`, as in "2:30 PM".
+    pub fn time(at: impl Into<Timestamp>) -> Self {
+        Self::moment(at.into(), DateFormat::TimeOnly)
+    }
+
+    /// How long ago `at` was, or how far ahead it is, as in "3 hours ago".
+    pub fn since(at: impl Into<Timestamp>) -> Self {
+        Self::moment(at.into(), DateFormat::Since)
+    }
+
+    /// A size of `bytes`, in the largest unit of 1,000 that keeps it at one or more, as in "1.2 GB".
+    pub fn bytes(bytes: u64) -> Self {
+        Self(schema::FormattedValue {
+            value: bytes.into(),
+            format: schema::ValueFormat::Bytes,
+        })
+    }
+
+    /// A length of time, such as a `std::time::Duration` or `90.seconds()` with
+    /// `laravel::time::ToSpan` imported, in its two largest units, as in "1 min, 30 sec".
+    pub fn duration(length: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let length = crate::time::exact(length);
+        Self(schema::FormattedValue {
+            value: match length.subsec_nanos() {
+                0 => length.as_secs().into(),
+                _ => length.as_secs_f64().into(),
+            },
+            format: schema::ValueFormat::Duration,
+        })
+    }
+
+    fn moment(at: Timestamp, format: DateFormat) -> Self {
+        Self(schema::FormattedValue {
+            value: at.to_string().into(),
+            format: schema::ValueFormat::Moment { format },
+        })
+    }
+}
+
 impl Stat {
-    /// A stat that shows `value` under `label`.
-    pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
+    /// A stat that shows `value` under `label`: a number, a text, or a [`Formatted`] value.
+    pub fn new(label: impl Into<String>, value: impl Into<StatValue>) -> Self {
+        let StatValue { value, format } = value.into();
         Self(schema::Stat {
             label: label.into(),
-            value: value.into(),
+            value,
+            value_format: format,
             ..schema::Stat::default()
         })
     }
@@ -99,12 +186,20 @@ impl Stat {
         self
     }
 
+    /// Writes `value` in place of `:name` in the description, in the reader's locale and a moment in
+    /// their time zone, as `:newest` in "Newest :newest". A catalog's message keeps a `:name` that
+    /// its own replacements don't give.
+    pub fn description_value(mut self, name: &str, value: Formatted) -> Self {
+        self.0.description_values.insert(name.to_owned(), value.0);
+        self
+    }
+
     /// Shows the value as an amount of money in `currency`, an ISO 4217 code such as `"VND"`, in the
     /// page's formatting locale, as in "₫1,250,000" or "1.250.000 ₫".
     ///
     /// # Panics
     ///
-    /// When `currency` isn't three ASCII letters.
+    /// When `currency` isn't three ASCII letters, or the value is [`Formatted`].
     #[track_caller]
     pub fn money(mut self, currency: &str) -> Self {
         assert!(
@@ -112,7 +207,7 @@ impl Stat {
             "the currency of the `{}` stat is an ISO 4217 code, such as \"EUR\", not {currency:?}",
             self.0.label,
         );
-        self.0.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self.number_format("money").currency = Some(currency.to_ascii_uppercase());
         self
     }
 
@@ -121,14 +216,24 @@ impl Stat {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`.
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, or the value is [`Formatted`].
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self {
         if let Some(problem) = crate::i18n::tag_problem(locale) {
             panic!("the locale of the `{}` stat: {problem}", self.0.label);
         }
-        self.0.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        self.number_format("locale").locale = Some(locale.to_owned());
         self
+    }
+
+    #[track_caller]
+    fn number_format(&mut self, setter: &str) -> &mut schema::NumberFormat {
+        assert!(
+            self.0.value_format.is_none(),
+            "the `{}` stat's value is a moment, a size or a length of time, which `{setter}` doesn't write: drop it",
+            self.0.label,
+        );
+        self.0.numeric.get_or_insert_default()
     }
 
     /// The color of the description and of the sparkline, unless
@@ -404,5 +509,40 @@ mod tests {
     #[should_panic(expected = "the currency of the `Fees` stat is an ISO 4217 code")]
     fn a_stats_currency_is_an_iso_code() {
         let _ = Stat::new("Fees", 0).money("dong");
+    }
+
+    #[test]
+    fn a_stat_sends_a_moment_a_size_and_a_length_of_time_for_the_renderer_to_write() {
+        let at: Timestamp = "2026-12-17T09:30:00Z".parse().unwrap();
+        let newest = Stat::new("Newest backup", Formatted::since(at))
+            .description("Takes :size, in :took")
+            .description_value("size", Formatted::bytes(1_250_000_000))
+            .description_value("took", Formatted::duration(std::time::Duration::from_secs(125)));
+        assert_eq!(
+            serde_json::to_value(newest).unwrap(),
+            json!({
+                "label": "Newest backup",
+                "value": "2026-12-17T09:30:00Z",
+                "valueFormat": { "type": "moment", "format": "since" },
+                "description": "Takes :size, in :took",
+                "descriptionValues": {
+                    "size": { "value": 1_250_000_000, "format": { "type": "bytes" } },
+                    "took": { "value": 125, "format": { "type": "duration" } },
+                },
+            })
+        );
+        let ends = Stat::new("Ends at", Formatted::time(at));
+        assert_eq!(
+            serde_json::to_value(ends).unwrap()["valueFormat"],
+            json!({ "type": "moment", "format": "time" })
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `Size` stat's value is a moment, a size or a length of time, which `money` doesn't write"
+    )]
+    fn a_formatted_stat_takes_no_number_format() {
+        let _ = Stat::new("Size", Formatted::bytes(12)).money("USD");
     }
 }

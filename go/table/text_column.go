@@ -150,18 +150,19 @@ func NewAvgTextColumn[R any](relation *R, column string) *TextColumn {
 }
 
 // NewComputedTextColumn returns a column named name that shows what state
-// computes from each record, which the list sorts by the columns that
-// SortableBy names and searches through those that SearchableBy names:
+// computes from each record for the request on ctx, which the list sorts by
+// the columns that SortableBy names and searches through those that
+// SearchableBy names:
 //
-//	table.NewComputedTextColumn("words", func(p *models.Post) int { return wordCount(p.Content) })
+//	table.NewComputedTextColumn("words", func(_ context.Context, p *models.Post) int { return wordCount(p.Content) })
 //
 // Its setters are checked against V, as a column's are against its field's
 // type, so a V of any takes no date, list or text format. A value that
 // doesn't encode as JSON shows nothing.
-func NewComputedTextColumn[M, V any](name string, state func(record *M) V) *TextColumn {
+func NewComputedTextColumn[M, V any](name string, state func(ctx context.Context, record *M) V) *TextColumn {
 	c := newTextColumn(nil)
 	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
-	c.state = func(record any) any { return state(rows.As[M](record)) }
+	c.state = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
 
 	return c
 }
@@ -181,7 +182,7 @@ func NewComputedTextColumn[M, V any](name string, state func(record *M) V) *Text
 // service. A relation manager's and a table widget's rows, which carry their
 // lazy values with them, show none. The list can't sort or search it.
 func NewLoadedTextColumn[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextColumn {
-	c := NewComputedTextColumn(name, func(*M) *V { return nil }).Lazy()
+	c := NewComputedTextColumn(name, func(context.Context, *M) *V { return nil }).Lazy()
 	c.computed = reflect.TypeFor[V]()
 	c.load = func(ctx context.Context, records []any) ([]any, error) {
 		keys := make([]K, len(records))
@@ -216,7 +217,7 @@ type RelatedLoader[M, V any] interface {
 // Load for the page, such as a type of tags that the plugin keeps in rows of
 // its own. The column is [TextColumn.Lazy], as [NewLoadedTextColumn]'s is.
 func NewRelatedTextColumn[M, V any](name string, value RelatedLoader[M, V]) *TextColumn {
-	c := NewComputedTextColumn(name, func(*M) *V { return nil }).Lazy()
+	c := NewComputedTextColumn(name, func(context.Context, *M) *V { return nil }).Lazy()
 	c.computed = reflect.TypeFor[V]()
 	c.load = loadRelated(value)
 

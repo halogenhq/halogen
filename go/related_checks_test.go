@@ -24,7 +24,7 @@ type namedTopics struct {
 }
 
 func (n namedTopics) Check(ctx context.Context, _ *workshop, topics []topic, check *form.Check) error {
-	*n.checkedFor = append(*n.checkedFor, fmt.Sprintf("%d creates %t", auth.User[user](ctx).ID, check.Creates))
+	*n.checkedFor = append(*n.checkedFor, fmt.Sprintf("%d creates %t", auth.User[staffer](ctx).ID, check.Creates))
 	var invalid validation.Errors
 	for i, topic := range topics {
 		if topic.Name == "" {
@@ -40,7 +40,7 @@ func (n namedTopics) Check(ctx context.Context, _ *workshop, topics []topic, che
 
 func TestARelatedValueChecksItsValueBesideTheFieldsRulesAsTheUserTypes(t *testing.T) {
 	var checkedFor []string
-	workshops := panels.NewResource[workshop]().Policy(open[workshop]()).
+	workshops := halogen.For[staffer]().NewResource[workshop]().Policy(workshopPolicy()).
 		Form(func(w *workshop) *form.Form {
 			return form.New(
 				form.NewTextInput(&w.Title).Required(),
@@ -48,12 +48,12 @@ func TestARelatedValueChecksItsValueBesideTheFieldsRulesAsTheUserTypes(t *testin
 			)
 		}).
 		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
-	panel := halogen.NewPanel("admin", everyone).
+	panel := halogen.NewPanel("admin", staffersOnly).
 		Renderer(halogentest.NewFixtureRenderer()).
-		AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").Components("TopicsInput")).
+		AssetModules(testModule(halogen.CustomElements{}).Components("TopicsInput")).
 		Resources(workshops)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
-	editor := client.ActingAs(&user{ID: 1}).WithPrecognition()
+	editor := client.ActingAs(&staffer{ID: 1}).WithPrecognition()
 	unnamed := map[string]any{"title": "Systems", "topics": []any{map[string]any{"id": 1, "name": "Rust"}, map[string]any{"id": 2, "name": ""}}}
 
 	editor.PostJSON("/admin/workshops", unnamed).AssertUnprocessable().AssertInvalidMessage("topics.1", "Name the topic.")

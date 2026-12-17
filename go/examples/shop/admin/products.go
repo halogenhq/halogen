@@ -1,9 +1,12 @@
 package admin
 
 import (
+	"context"
+
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -25,7 +28,8 @@ const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M
 // narrow one that keeps its status and its place in the catalog in view.
 // The whole team reads it on its View page: what the store shows, what it
 // costs the shop, which only the admins receive, and what search engines
-// read of it, which loads once its section shows.
+// read of it, which loads once its section shows. AI clients read the catalog
+// and edit a product, such as its reorder point.
 func Products() *Resource[models.Product] {
 	return panels.NewResource[models.Product]().
 		Policy(Policy[models.Product]{
@@ -224,9 +228,10 @@ func Products() *Resource[models.Product] {
 				table.NewQueryFilter("low_stock").
 					Label("Low stock").
 					Toggle().
-					QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
 						return query.WhereLt("stock", 10)
 					}),
 			)
-		})
+		}).
+		AI(func(*models.Product) *ai.Access { return ai.NewReadAccess().Update() })
 }

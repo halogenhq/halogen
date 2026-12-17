@@ -60,7 +60,7 @@ type entry[C any] struct {
 	name      string
 	model     reflect.Type
 	computed  reflect.Type
-	compute   func(record any) any
+	compute   func(ctx context.Context, record any) any
 	// Reads a loaded entry's value of the record from another service.
 	load func(ctx context.Context, record any) (any, error)
 
@@ -125,10 +125,10 @@ func ofLoaded[M any, K comparable, V, C any](e *entry[C], self C, binder bind.En
 	}
 }
 
-func ofComputed[M, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, state func(record *M) V) {
+func ofComputed[M, V, C any](e *entry[C], self C, binder bind.EntryBinder, name string, state func(ctx context.Context, record *M) V) {
 	e.self, e.carrier, e.source, e.name = self, form.BindEntry(binder), sourceComputed, name
 	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
-	e.compute = func(record any) any { return state(rows.As[M](record)) }
+	e.compute = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
 }
 
 // Label sets the label, words or a catalog's key, which defaults to the
@@ -391,7 +391,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 			if load != nil {
 				return load(ctx, record)
 			}
-			return compute(record), nil
+			return compute(ctx, record), nil
 		}
 	}
 	if e.source != sourceComputed {

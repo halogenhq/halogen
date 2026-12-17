@@ -11,6 +11,8 @@ impl FormSpec {
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
     /// - Each field's `regex` pattern compiles.
+    /// - What a choice field gives its options, such as a description or an icon, is for one of them,
+    ///   and toggle buttons that hide their labels give each option an icon and a tooltip.
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
@@ -45,6 +47,9 @@ impl FormSpec {
             return Err(SchemaError::ExpressionCycle(cycle));
         }
         for field in &fields {
+            if let Some(problem) = field.option_problem() {
+                return Err(problem.clone());
+            }
             if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
                 return Err(SchemaError::InvalidRegex {
                     field: [field.name()],
@@ -144,6 +149,24 @@ pub enum SchemaError {
         /// The field.
         field: [&'static str; 1],
     },
+    /// The field gives a description, an icon, a color or a tooltip to a value that none of its
+    /// options holds.
+    UnmatchedOption {
+        /// The field.
+        field: [&'static str; 1],
+        /// What it gives, as "a description".
+        detail: &'static str,
+        /// The value.
+        value: String,
+    },
+    /// The toggle buttons hide their labels, and the option has no icon or no tooltip to show
+    /// instead.
+    HiddenButtonLabel {
+        /// The field.
+        field: [&'static str; 1],
+        /// The option's value.
+        value: String,
+    },
 }
 
 impl SchemaError {
@@ -157,7 +180,9 @@ impl SchemaError {
             | Self::DistinctOutsideList { field }
             | Self::UntranslatableColumn { field }
             | Self::UntranslatedColumn { field }
-            | Self::UniqueTranslations { field } => field,
+            | Self::UniqueTranslations { field }
+            | Self::UnmatchedOption { field, .. }
+            | Self::HiddenButtonLabel { field, .. } => field,
         }
     }
 }
@@ -226,6 +251,17 @@ impl fmt::Display for SchemaError {
                 f,
                 "`{}` is translatable, and `unique()` can't compare a value across its locales: drop it, and check \
                  the locale that must be unique with a `rule` over its JSON path",
+                field[0]
+            ),
+            Self::UnmatchedOption { field, detail, value } => write!(
+                f,
+                "`{}` gives {detail} to `{value}`, which none of its options holds: add the option, or drop the value",
+                field[0]
+            ),
+            Self::HiddenButtonLabel { field, value } => write!(
+                f,
+                "`{}` hides its buttons' labels, and its option `{value}` has no icon or no tooltip to show instead: \
+                 give it both with `icons` and `tooltips`",
                 field[0]
             ),
         }

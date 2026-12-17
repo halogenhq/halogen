@@ -324,6 +324,12 @@ func childValues(children *bind.Children, path string, item bind.Item, values re
 }
 
 func positionOf(t reflect.Type, place int) (reflect.Value, bool) {
+	if t.Kind() == reflect.Pointer {
+		position, ok := positionOf(t.Elem(), place)
+		filled := reflect.New(t.Elem())
+		filled.Elem().Set(position)
+		return filled, ok
+	}
 	position := reflect.New(t).Elem()
 	if position.CanUint() {
 		if position.OverflowUint(uint64(place)) {

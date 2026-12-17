@@ -43,7 +43,9 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 		table.NewExistsIconColumn(&n.Stories),
 		table.NewSumTextColumn(&n.Stories, "words"),
 		table.NewAvgTextColumn(&n.Stories, "words"),
-		table.NewComputedTextColumn("shout", func(n *newsroom) any { return strings.ToUpper(n.Name) }).SortableBy(&n.Name),
+		table.NewComputedTextColumn("shout", func(ctx context.Context, n *newsroom) any {
+			return strings.ToUpper(n.Name) + ctx.Value(mark{}).(string)
+		}).SortableBy(&n.Name),
 	).BindTable(probe, "name")
 	if err != nil {
 		t.Fatal(err)
@@ -76,18 +78,21 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := bound.Row(writer, record, row); err != nil {
+	// The column reads the request that the row is written for.
+	if err := bound.Row(context.WithValue(t.Context(), mark{}, "!"), writer, record, row); err != nil {
 		t.Fatal(err)
 	}
 	got, err := json.Marshal(row, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"name":"Desk","shout":"DESK","stories_avg_words":null,"stories_exists":true,"stories_sum_words":0,"writer__name":null}`
+	want := `{"name":"Desk","shout":"DESK!","stories_avg_words":null,"stories_exists":true,"stories_sum_words":0,"writer__name":null}`
 	if string(got) != want {
 		t.Errorf("the row is\n%s\nnot\n%s", got, want)
 	}
 }
+
+type mark struct{}
 
 func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 	probe, n := bind.NewProbe[newsroom]()
@@ -95,8 +100,8 @@ func TestRelationshipColumnsRefuseWhatTheListCantDo(t *testing.T) {
 		"a sorted sum":            table.New(table.NewSumTextColumn(&n.Stories, "words").Sortable()),
 		"a searched existence":    table.New(table.NewExistsIconColumn(&n.Stories).Searchable()),
 		"a missing column":        table.New(table.NewRelationshipTextColumn(&n.Writer, "email")),
-		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(*newsroom) any { return "" }).Sortable()),
-		"a computed of another":   table.New(table.NewComputedTextColumn("shout", func(*story) any { return "" })),
+		"an unsortable computed":  table.New(table.NewComputedTextColumn("shout", func(context.Context, *newsroom) any { return "" }).Sortable()),
+		"a computed of another":   table.New(table.NewComputedTextColumn("shout", func(context.Context, *story) any { return "" })),
 		"a related under cursors": table.New(table.NewRelationshipTextColumn(&n.Writer, "name").Sortable()).CursorPaginate(),
 	} {
 		if _, err := build.BindTable(probe, ""); err == nil {
@@ -178,11 +183,13 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
 			table.NewQueryFilter("mine").Label("My stories").Toggle().
-				QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }),
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }),
 			table.NewFormQueryFilter("words", func(i *span) *form.Form {
 				return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1), form.NewTextInput(&i.Max).Integer())
 			}).
-				QueryFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }).
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
+					return query
+				}).
 				IndicatorsFunc(func(i *span) []*table.Indicator {
 					var chips []*table.Indicator
 					if i.Min != nil {
@@ -194,7 +201,9 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 					return chips
 				}),
 			table.NewQueryTernaryFilter("long").
-				QueryFunc(func(query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] { return query }),
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ bool) *model.Builder[story] {
+					return query
+				}),
 		)
 	})
 	if err != nil {
@@ -264,7 +273,7 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 					form.NewSeparatedTagsInput(&i.Topics, ","),
 				)
 			}).
-				QueryFunc(func(query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
 					got = *i
 					return query
 				}),
@@ -307,7 +316,7 @@ func TestAFormQueryFilterRefusesAFormThatRunsOnTheServer(t *testing.T) {
 	withAction := func(i *span) *form.Form {
 		return form.New(form.NewTextInput(&i.Min).Integer().SuffixAction(action.NewFormAction(widen{})))
 	}
-	byInput := func(q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }
+	byInput := func(_ context.Context, q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }
 	if _, err := table.New().Filters(table.NewFormQueryFilter("words", withAction).QueryFunc(byInput)).BindTable(probe, ""); err == nil {
 		t.Error("a form's server action binds")
 	}
@@ -319,7 +328,7 @@ func TestAFormQueryFilterRefusesAFormThatRunsOnTheServer(t *testing.T) {
 func TestAFilterMayTakeTheNameTab(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).
-			Filters(table.NewQueryFilter("tab").QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query })).
+			Filters(table.NewQueryFilter("tab").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query })).
 			Tabs(table.NewTab("all"))
 	})
 	if err != nil {
@@ -329,7 +338,7 @@ func TestAFilterMayTakeTheNameTab(t *testing.T) {
 		t.Errorf("the table filters by %s and opens %s", bound.Filters[0].Name, bound.Tabs[0].Name)
 	}
 	probe, _ := bind.NewProbe[story]()
-	narrow := func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	narrow := func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
 	twice := table.New().Filters(table.NewQueryFilter("words").QueryFunc(narrow), table.NewQueryFilter("words").QueryFunc(narrow))
 	if _, err := twice.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "the table has two filters named words: keep one") {
 		t.Errorf("two filters of one name bind with %v", err)
@@ -341,7 +350,7 @@ func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 		return table.New(table.NewTextColumn(&s.Title)).Tabs(
 			table.NewTab("needs_review").Filter(&s.Status, "review").Constraint(&s.WriterID, table.IsNull()),
 			table.NewTab("long").Constraint(&s.Words, table.IsAtLeast(1000)).Constraint(&s.Status, table.IsOneOf("draft", "review")),
-			table.NewTab("recent").QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }).BadgeCount(),
+			table.NewTab("recent").QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff) *model.Builder[story] { return query }).BadgeCount(),
 		)
 	})
 	if err != nil {
@@ -413,7 +422,9 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 				return form.New(form.NewTextInput(&i.Min).Label(catalog.Label("at_least")).Integer())
 			}).
 				Label(catalog.Label("words")).
-				QueryFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }),
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] {
+					return query
+				}),
 		).Tabs(
 			table.NewTab("all"),
 			table.NewTab("long").Label(catalog.Label("long")).Constraint(&s.Words, table.IsAtLeast(1000)),

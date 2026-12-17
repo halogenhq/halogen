@@ -132,6 +132,15 @@ pub fn key<T: Tenant>() -> laravel::Result<<T as HasKey>::Key> {
         .ok_or_else(|| laravel::Error::msg("the request's tenant has no key of its model's type"))
 }
 
+/// The identity of the tenant that the request's URL named, or of the request that dispatched the job,
+/// whatever its model: the model's name and the tenant's key, as `Publication:3`, by which a
+/// credential's grant names it. A plugin that doesn't know the application's tenant model keeps its own
+/// rows apart by it, such as a type of tags for each tenant. `None` where no tenant was identified, as
+/// outside a panel's request or under a panel without tenants.
+pub fn id() -> Option<String> {
+    Identified::current().map(|tenant| tenant.id())
+}
+
 /// The absolute URL of `tenant`'s home in the request's panel, `{panel}/{tenant}`, such as where a
 /// page that registers a tenant leads once it saved it.
 ///

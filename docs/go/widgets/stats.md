@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: Display scoped counts and aggregates with comparisons, sparklines, formatting and links to the measured records.
+description: Display scoped counts, aggregates, moments, sizes and lengths of time with comparisons, sparklines and links to the measured records.
 type: reference
 related:
   - widgets/write-a-widget
@@ -11,7 +11,7 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`widgets.StatsOverview` arranges labelled figures as cards with optional comparisons, descriptions and sparklines.
+`widgets.StatsOverview` arranges labelled figures as cards, each with an optional comparison, description and sparkline.
 
 ## Usage
 
@@ -19,11 +19,11 @@ Build the aggregates in the widget's `Content` method, over scoped queries:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
 
-A widget is a type, usually an empty struct, whose `Content` method builds its content for the request, as [Write a widget](write-a-widget.md) describes. Its name on the page is the type's name in kebab case, `shop-overview`. A computed card reads in one shape: `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the card, and the aggregate, `Count`, `Sum`, `Avg`, `Min` or `Max`, ends the chain, runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
+A widget is a type, usually an empty struct, whose `Content` method builds its content for the request, as [Write a widget](write-a-widget.md) describes. Its name on the page is the type's name in kebab case, `shop-overview`. A computed card reads in one shape: `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the card, and the aggregate, `Count`, `Sum`, `Avg`, `Min` or `Max`, ends the chain, runs its queries and gives a `*widgets.Stat`, whose methods set how the card looks. The browser writes numbers, moments, sizes and lengths of time in the page's locale and time zone, text that you give stays text, and a missing value shows as a dash.
 
-**Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number or a string that you give `widgets.NewStat`.
+**Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number, a string or a `widgets.Formatted` value that you give `widgets.NewStat`.
 
-**Compiles only on:** a `widgets.Summable` column for sums, averages, minima and maxima: one of Go's number types or a `numeric.Decimal` of `go.laravel.com/numeric`, or a pointer to one for a nullable column. A period comparison needs a `widgets.Moment` column: a `time.Time` or a `date.Date` of `go.laravel.com/date`, or a pointer to either.
+**Compiles only on:** a `widgets.Summable` column for sums, averages, minima and maxima: one of Go's number types or a `numeric.Decimal` of `go.laravel.com/numeric`, or a pointer to one for a nullable column. A period comparison takes a `widgets.Moment` column: a `time.Time` or a `date.Date` of `go.laravel.com/date`, or a pointer to either.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -42,19 +42,21 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 |---|---|---|---|
 | [Cards](#cards) | `widgets.NewStatsOverview` | `...*widgets.Stat` | Sets the cards and their order. |
 | [Empty content](#empty-content) | `EmptyState` | `*widgets.EmptyState` | Replaces an overview without stats. |
-| [Supplied values](#supplied-values) | `widgets.NewStat` | label, number or text | Shows your application's data. |
+| [Supplied values](#supplied-values) | `widgets.NewStat` | A label, and a number, a text or a `widgets.Formatted` | Shows your application's data. |
+| [Moments, sizes and lengths of time](#formatted-values) | `widgets.Since`, `Date`, `DateTime`, `Time`, `Bytes`, `Duration` | A `time.Time`, a count of bytes or a `time.Duration` | Writes it in the reader's locale and time zone. |
 | [Counts](#counts) | `Count` | `ctx` | Counts records. |
 | [Numeric aggregates](#numeric-aggregates) | `Sum`, `Avg`, `Min`, `Max` | `ctx`, `func(m *M) *V` | Computes a value over a column. |
 | [Record scope](#record-scope) | `widgets.NewStatAggregate`, `Context.Scope` | `*model.Builder[M]` | Chooses the records, those that the user may list. |
-| [Labels](#labels) | `Label` | text | Replaces the aggregate's label. |
+| [Labels](#labels) | `Label` | Text | Replaces the aggregate's label. |
 | [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, days | Compares two consecutive periods. |
-| [Money](#money) | `Money` | currency code | Formats the value as an amount. |
-| [Locale](#locale) | `Locale` | language tag | Overrides the value's formatting. |
+| [Money](#money) | `Money` | A currency code | Formats the value as an amount. |
+| [Locale](#locale) | `Locale` | A language tag | Writes the number in another locale. |
 | [Icons](#icons) | `Icon` | `schema.Icon` | Adds an icon beside the label. |
-| [Descriptions](#descriptions) | `Description`, `DescriptionIcon` | text; `schema.Icon` | Adds supporting text and its icon. |
+| [Descriptions](#descriptions) | `Description`, `DescriptionIcon` | Text; `schema.Icon` | Adds supporting text and its icon. |
+| [Values in a description](#description-values) | `DescriptionValue` | A name and a `widgets.Formatted` | Writes a moment, a size or a length of time in the description. |
 | [Sparklines](#sparklines) | `Chart` | `...float64` | Plots a sequence under the value. |
 | [Colors](#colors) | `Color`, `DescriptionColor`, `ChartColor` | `schema.Color` | Colors the description and the sparkline. |
-| [Links](#links) | `URL`; `widgets.NewListURL` | URL; resource | Makes the card lead to a page. |
+| [Links](#links) | `URL`; `widgets.NewListURL` | A URL; a resource | Makes the card lead to a page. |
 
 The setters of a widget's place, its span, its loading and who sees it belong to `widgets.Item`, which `widgets.New` returns, in the [widgets package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Item).
 
@@ -84,7 +86,28 @@ An overview without stats shows its `EmptyState`, or nothing when it has none. `
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/4]{meta='title="admin/widgets/stats.go"'}
 
-The value is any of Go's number types or a string. An integer past 2^53 travels as text, so the browser keeps every digit, and a float that is no number, such as `math.NaN()`, shows as a missing value. [Stat constructor](https://pkg.go.dev/halogenhq.dev/halogen/widgets#NewStat).
+The value is any of Go's number types, a string or a [`widgets.Formatted`](#formatted-values) value. An integer past 2^53 travels as text, so the browser keeps every digit, and a float that is no number, such as `math.NaN()`, shows as a missing value. [Stat constructor](https://pkg.go.dev/halogenhq.dev/halogen/widgets#NewStat).
+
+### Moments, sizes and lengths of time [#formatted-values]
+
+A `widgets.Formatted` value carries how to write it, and the user's browser writes it in their locale and a moment in their time zone, so no server words it:
+
+| Function | Takes | Shows |
+|---|---|---|
+| `widgets.Since` | `time.Time` | How long ago, or how far ahead, as in "3 hours ago" |
+| `widgets.Date`, `DateTime`, `Time` | `time.Time` | The date, the date and time, or the time, as a text column does |
+| `widgets.Bytes` | `int64` | The largest unit of 1,000 that keeps it at one or more, as in "1.3 GB" |
+| `widgets.Duration` | `time.Duration` | Its largest unit and the one below it, as in "1 day, 7 hr" |
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/formatted-values]{meta='title="admin/widgets/stats.go"'}
+
+A `Formatted` value takes no `Money` or `Locale`, which format a number, and either fails the overview:
+
+```text
+the Product images stat's value is a moment, a size or a length of time, which Money doesn't write: drop it
+```
+
+[Formatted API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Formatted).
 
 ### Counts
 
@@ -154,7 +177,7 @@ the currency of the Shipping, this month stat is an ISO 4217 code, such as "EUR"
 
 ### Locale
 
-`Locale` takes a BCP 47 tag such as `vi-VN`, which formats the value in place of the page's locale. The comparison keeps the page's locale. A tag of another shape, such as `vi_VN`, fails the overview:
+`Locale` takes a BCP 47 tag such as `vi-VN`, which writes the number in place of the page's locale. The comparison keeps the page's locale. A tag of another shape, such as `vi_VN`, fails the overview:
 
 ```text
 the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
@@ -174,11 +197,19 @@ the locale of the Revenue stat: "vi_VN" isn't a BCP 47 language tag, such as "vi
 
 ### Descriptions
 
-`Description` adds supporting text under the value, and `DescriptionIcon` draws an icon beside it when there is one:
+`Description` adds supporting text under the value, words or a catalog's label in the request's locale, and `DescriptionIcon` draws an icon beside it when there is one:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/11]{meta='title="admin/widgets/stats.go"'}
 
 [Description API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.Description).
+
+### Values in a description [#description-values]
+
+`DescriptionValue` gives a `:name` of the description its [`widgets.Formatted`](#formatted-values) value, which the browser writes in place, as `:placed` here. A catalog's message keeps a `:name` that its own replacements don't give, so the description can come from your catalog. A `:name` without a value shows as it is:
+
+::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/description-values]{meta='title="admin/widgets/stats.go"'}
+
+[Description value API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Stat.DescriptionValue).
 
 ### Sparklines
 
@@ -220,7 +251,7 @@ halogen: a URL of the panel is in the panel of the request it serves, and the co
 
 ::include[../../../go/examples/shop/docs/widgets/stats/tests/dashboard_test.go#widgets/stats/16]{meta='title="tests/dashboard_test.go"'}
 
-Also check the values with known records and verify [visibility](../testing/pages-and-widgets.md) for each audience.
+Also check the values with known records, and each audience's [visibility](../testing/pages-and-widgets.md).
 
 ## See also
 

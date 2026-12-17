@@ -114,7 +114,7 @@ func (r *resource) filterOptions(ctx context.Context, filter string, query optio
 			continue
 		}
 		if len(query.Values) > 0 {
-			return bound.OptionLabels(ctx, query.Related.scoped(ctx), query.Values)
+			return bound.OptionLabels(ctx, boundQuery(ctx, query).Base, query.Values)
 		}
 		return bound.Options(ctx, boundQuery(ctx, query))
 	}
@@ -445,11 +445,12 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	query := optionsQueryOf(r)
-	resource, err := pg.related(r, related)
-	if err != nil {
-		return web.Fail(err)
+	// A filter whose own function finds its options chooses no related record.
+	if related != nil {
+		if query.Related, err = pg.related(r, related); err != nil {
+			return web.Fail(err)
+		}
 	}
-	query.Related = resource
 	found, err := pg.resource.filterOptions(r, filter, query)
 	if err != nil {
 		return web.Fail(err)

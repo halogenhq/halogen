@@ -34,7 +34,7 @@ func OrderItems(orders *Resource[models.Order]) *Resource[models.OrderItem] {
 		ModifyGlobalSearchQueryFunc(func(query *model.Builder[models.OrderItem], _ string) *model.Builder[models.OrderItem] {
 			return query.With("product")
 		}).
-		GlobalSearchResultTitleFunc(func(i *models.OrderItem) string { return i.Product.Name }).
+		GlobalSearchResultTitleFunc(func(_ context.Context, i *models.OrderItem) string { return i.Product.Name }).
 		GlobalSearchResultDetailsFunc(func(_ context.Context, i *models.OrderItem) []halogen.GlobalSearchDetail {
 			return []halogen.GlobalSearchDetail{{Label: "Order", Value: "#" + i.Order.Number}}
 		}).
