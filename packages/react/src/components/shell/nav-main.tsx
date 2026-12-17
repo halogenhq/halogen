@@ -128,6 +128,8 @@ export function NavIcon({ link }: { link: NavLink }) {
     return link.icon ? <Icon name={link.icon} /> : <FileTextIcon />;
 }
 
+const pathOf = (url: string) => url.split('?')[0];
+
 // The browser keeps the open groups by label across visits and reloads (D22).
 function useGroupState(path: string): [(group: NavigationGroup) => boolean, (label: string, open: boolean) => void] {
     const key = `halogen:${path}:navigation-groups`;
@@ -155,6 +157,19 @@ export function NavMain() {
     const { collapsed } = useShellSidebar();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
+    const here = pathOf(usePage().url);
+    // The group of the current page shows it, whatever the browser kept, until the user closes the group on that page.
+    const [closedOn, setClosedOn] = useState<string | null>(null);
+    const changeOpen = useCallback(
+        (label: string, open: boolean) => {
+            if (!open) setClosedOn(here);
+            setOpen(label, open);
+        },
+        [here, setOpen],
+    );
+    const current = grouped.find((group) =>
+        group.items.some((item) => matches(item.activePattern, here) || hasActiveChild(item, here)),
+    );
 
     return (
         <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
@@ -175,8 +190,8 @@ export function NavMain() {
                         path={path}
                         links={group.items.map(link)}
                         collapsed={collapsed}
-                        open={collapsed || isOpen(group)}
-                        onOpenChange={setOpen}
+                        open={collapsed || isOpen(group) || (group === current && closedOn !== here)}
+                        onOpenChange={changeOpen}
                     />
                 ),
             )}
