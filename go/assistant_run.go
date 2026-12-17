@@ -60,6 +60,10 @@ type runSteps struct {
 	// user.
 	Shared []schema.SharedContext `json:"shared,omitzero"`
 	Events []runEvent             `json:"events"`
+	// Stepped and Called count the answer's steps and calls, which an approval goes on from, so that the run's limits
+	// hold across its approvals.
+	Stepped int `json:"stepped,omitzero"`
+	Called  int `json:"called,omitzero"`
 }
 
 // frozenProposal is a write that waits for the user, as the run asked it.
@@ -90,8 +94,6 @@ type run struct {
 	live         *liveRun
 	written      time.Time
 	cancel       context.CancelFunc
-	calls        int
-	stepped      int
 }
 
 // liveRuns are this process's runs, whose events a stream of the same
@@ -478,7 +480,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 	// A run's spans name the provider, the model, the tools and the counts, and never a message's text.
 	ctx, span := tracing.Start(ctx, "halogen.assistant.run", "halogen.provider", providerName(x.provider))
 	defer func() {
-		span.SetAttributes(attribute.Int("halogen.steps", x.stepped), attribute.Int("halogen.calls", x.calls),
+		span.SetAttributes(attribute.Int("halogen.steps", x.steps.Stepped), attribute.Int("halogen.calls", x.steps.Called),
 			attribute.Int64("halogen.input_tokens", x.spent.InputTokens), attribute.Int64("halogen.output_tokens", x.spent.OutputTokens))
 		span.End()
 	}()
@@ -499,7 +501,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 		definitions[i] = assistant.ToolDefinition{Name: tool.Name, Description: tool.Description, Parameters: parameters}
 	}
 	definitions = append(definitions, x.ownTools()...)
-	for range x.panel.ai.assistant.MaxSteps {
+	for x.steps.Stepped < x.panel.ai.assistant.MaxSteps {
 		if err := x.panel.withinBudget(x.r); err != nil {
 			return x.failWith(ctx, x.panel.trans(x.r, "assistant.errors.budget", nil))
 		}
@@ -554,8 +556,8 @@ func (x *run) fail(ctx context.Context, err error) error {
 // step calls the model once, then the tools that it called. It reports
 // whether the model called nothing, and whether a write waits for the user.
 func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done, proposed bool, err error) {
-	x.stepped++
-	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.stepped)
+	x.steps.Stepped++
+	ctx, span := tracing.Start(ctx, "halogen.assistant.step", "halogen.step", x.steps.Stepped)
 	var response assistant.StepResponse
 	defer func() {
 		names := make([]string, len(response.ToolCalls))
@@ -598,7 +600,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 	if response.Text != "" {
 		answered.Content = append(answered.Content, assistant.TextPart{Text: response.Text})
 	}
-	calls := response.ToolCalls[:min(len(response.ToolCalls), maxCallsOfStep, max(0, maxCallsOfRun-x.calls))]
+	calls := response.ToolCalls[:min(len(response.ToolCalls), maxCallsOfStep, max(0, maxCallsOfRun-x.steps.Called))]
 	for _, call := range calls {
 		answered.Content = append(answered.Content, call)
 	}
@@ -607,7 +609,7 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		x.emit(runEvent{Event: "step-end"})
 		return true, false, nil
 	}
-	x.calls += len(calls)
+	x.steps.Called += len(calls)
 	results, proposed := x.callTools(ctx, calls)
 	x.steps.Messages = append(x.steps.Messages, assistant.Message{Role: assistant.RoleTool, Content: results})
 	x.emit(runEvent{Event: "step-end"})
