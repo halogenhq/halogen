@@ -169,7 +169,10 @@ func (p *panel) pruneConversations(ctx context.Context) error {
 	if p.ai.assistant == nil || p.ai.conversations == nil {
 		return nil
 	}
-	_, err := p.ai.conversations.Prune(ctx, p.path, p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention))
+	if _, err := p.ai.conversations.Prune(ctx, p.path, p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention)); err != nil {
+		return err
+	}
 
-	return err
+	// A day's budget reads a day at most, in any time zone.
+	return p.ai.conversations.PruneSpent(ctx, date.Now(ctx).Add(-48*time.Hour))
 }

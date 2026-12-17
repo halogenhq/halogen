@@ -338,7 +338,8 @@ func TestInstallTurnsTheAssistantOnWithAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertHolds(t, string(source), "func createConversationsTables(ctx context.Context) error",
-		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Unique("conversation_id", "position")`)
+		`table.ForeignID("user_id").Constrained().CascadeOnDelete()`, `table.Unique("conversation_id", "position")`,
+		`schema.Create(ctx, "halogen_conversation_tokens"`, `table.Index("user_id", "created_at")`)
 
 	client.Command("halogen:install --renderer example.com/renderer --assistant").AssertSuccessful().
 		AssertErrorOutputContains("The halogen_conversations tables have their migration at `database/migrations/")

@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
 - A text entry of values that another service holds, such as where a carrier has an order: `TextEntry::loaded` in Rust and `entries.NewLoadedTextEntry` in Go. It takes the loaded column's key and function, so one function serves both, and the View page, the HTTP API and the MCP server load it with the record. A form refuses one, at compile time in Rust and at boot in Go.
 - A custom field that offers options, such as a plugin's tags, finds them through its `options` prop, `@halogenhq/core`'s `FieldOptions`, in a component or a custom element: `options.search(text)` and `options.labels(values)` ask the field's options route, which the related value's `search` and `labels` answer in Rust and `Search` and `Labels` in Go. The route keeps a select's gates, and `runElements` and `runPluginElements` check the prop.
 - A plugin's field that keeps its value in rows of its own, such as a media collection or a type of tags: `RelatedValue` with `CustomField::related`, `TextColumn::related` and `TextEntry::related` in Rust, and `form.RelatedValue` with `form.NewRelatedCustomField`, `table.NewRelatedTextColumn` and `entries.NewRelatedTextEntry` in Go. The field's rules, visibility and conditions gate the value as they do a column's, its save runs in the record's transaction, the edit page's version covers it, a field may search its options, and the boot refuses an import of it, a name that a column has, or a resource over a record store.
@@ -65,6 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - The panel's OAuth server issues tokens for its HTTP API too, and for each tenant's MCP server and API: a client asks for one URL with `resource` (RFC 8707), and its token works there alone. The consent page names the server, and each tenant's MCP URL has its own protected resource metadata. The API's metadata names the authorization server.
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
+- A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
+- A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
 - `halogen:install --assistant` also writes the `Screen` model and the `halogen_screens` table, which `.screens::<Screen>()` keeps.
 - `TestPanel::resolve_screen` resolves a screen of the assistant's `show-screen` for a user, with no conversation and no provider, and `ScreenResolution` asserts its faults, as Go's `halogentest.ResolveScreen`.
 - Rust: `Partition::of` takes a column whose type has options, or a `bool`, and has a group for each value, in their order, `0` for a value that no row holds. Rows without a value count under "Other", the message `widgets.chart.other`.
@@ -73,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Breaking:** Rust: `ExposedAction` has `fields`, its modal's fields as the user sees them, which name an action's input on the assistant's card.
 - **Breaking:** Rust: `Panel::oauth` turns the OAuth server on alone, for the MCP server and the HTTP API, and `Panel::dynamic_client_registration` lets clients register. `Mcp::oauth` and `Mcp::dynamic_client_registration` are gone.
 - **Breaking:** a consent belongs to one server, the MCP server or the HTTP API: `halogen_oauth_consents` takes a `resource` column, and its unique key covers it. Rust's `OauthConsent` takes `resource`, and `OauthStore::consent` takes the server's URL. The 0.5 upgrade guides give the migration.
 - **Breaking:** `AiClientItem` in the contract lists what a connected client may do at each server in `servers`, in place of its `grant` and `issuer`.

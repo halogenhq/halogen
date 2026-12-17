@@ -15,7 +15,13 @@ The assistant answers your team's questions beside any page of the panel, from t
 
 ## Turn the assistant on
 
-Run `laravel halogen:install --assistant`, add the migrations that it prints to `migrations.All`, and migrate. They hold the conversations' tables, `halogen_conversations` and `halogen_conversation_messages`, beside the screens'. A conversation's title and messages are encrypted at rest, and only their owner reads them.
+Run `laravel halogen:install --assistant`, add the migrations that it prints to `migrations.All`, and migrate. They create the screens' table and three tables for the conversations:
+
+- `halogen_conversations` holds each conversation's title and place.
+- `halogen_conversation_messages` holds its messages.
+- `halogen_conversation_tokens` holds the tokens that each step of an answer spent, which the daily budget sums.
+
+A conversation's title and messages are encrypted at rest, and only their owner reads them.
 
 ::include[../../../go/examples/shop/admin/conversations.go#integrations/assistant/conversation-model]{meta='title="admin/conversations.go"'}
 
@@ -47,9 +53,15 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 ## Approve its writes
 
-A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several.
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The card shows:
 
-- **Approve** runs the call as the model wrote it, under the policies, the record's version and the action's checks of that moment. A record that changed since fails the call, which changes nothing.
+- the action's label and the records that it writes, by title;
+- each change of a create or an update, from its old value to its new one;
+- the values that an action runs with, under its modal's labels and in its modal's order.
+
+A secret field, such as a password input, shows the value that the write puts in it, and never the one that it replaces.
+
+- **Approve** runs the call on the records that its card names, under the policies, the record's version and the action's checks of that moment. A record that changed since the card fails the call, which changes nothing, and so does a delete of a record that changed since.
 - **Decline** sends the user's reason to the model, and nothing runs.
 - A card lapses after an hour, and a message sent in place of an answer declines it.
 
@@ -72,9 +84,11 @@ The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, 
 | `RateLimit` | 10 messages a minute, per user | The message answers `429` with `Retry-After` |
 | `DailyTokenBudget` | 1,000,000 tokens a day, per user | The message answers `429` until the next day, and a run ends before its next step |
 | `MaxSteps` | 10 calls of the model per answer | The answer ends with what it wrote |
-| Calls of the tools | 8 a step, 20 an answer | The calls past them fail, and the model reads why |
+| Calls of the tools | 8 a step, 20 an answer | The calls past them don't run and don't show, and the model reads why |
 | An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
 | `Retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
+
+The budget sums the tokens that the provider reports for each step, in `halogen_conversation_tokens`. A user who deletes a conversation keeps what its steps spent on that day's budget. `halogen:prune` deletes the steps' tokens after two days, since no day's budget reads them again.
 
 `WithoutDailyTokenBudget` lifts the budget, as a host that bills its provider by other means may.
 

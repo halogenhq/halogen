@@ -151,3 +151,14 @@ func lowOnStock(threshold int) *model.Builder[models.Product] {
 }
 
 //#endregion plugins/build/reorder-low-on-stock
+
+// ReorderPointModule returns the plugin's module alone, which draws a
+// product's reorder point, for a panel of the docs' samples that lists Shop's
+// products without the plugin. It is served under a namespace of its own, so
+// that it runs beside Shop's own panel, whose plugin serves the module under
+// stock-alerts.
+func ReorderPointModule() *halogen.AssetModule {
+	return halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "reorder-point", stockAlertsBundle, "stock-alerts.js").
+		Components("StockAlertsReorderPoint").
+		Schema(1)
+}

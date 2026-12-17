@@ -72,7 +72,7 @@ This one wraps the Anthropic provider and logs each step's tokens:
 
 ::include[../../../rust/examples/shop/docs/integrations/src/providers.rs#integrations/providers/metered-provider]{meta='title="src/admin/assistant.rs"'}
 
-A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It fails before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors must never show the key.
+A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It fails before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors must never show the key. A call's arguments that aren't JSON don't end the step: the call carries their text as a JSON string, and the model reads what was wrong with it.
 
 ## How the requests go
 
@@ -80,9 +80,9 @@ Each wire sends one streamed request for each step, through the framework's [HTT
 
 - **Anthropic** sends `anthropic-version: 2026-10-21` and the key as a bearer token. The instructions and the request carry `cache_control`, so a conversation reads its earlier steps from the prompt cache. A step's thinking blocks go back unchanged with its tool results, and a step that sets no limit writes 64,000 tokens at most.
 - **OpenAI** sends `store: false`, so OpenAI keeps no conversation. The instructions are the first developer message, and a step's reasoning items go back with its tool results. No tool is strict, since the server checks every argument against its JSON Schema.
-- **A compatible endpoint** gets the instructions as the first system message, and asks for the tokens' count in the stream's last chunk.
+- **A compatible endpoint** gets the instructions as the first system message, and asks for the tokens' count in the stream's last chunk. A call's pieces join by their `index`, and an endpoint that sends none, as Gemini does, sends each call whole.
 
-A request that a `429`, a `5xx` or a lost connection fails before its first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. A stream that writes nothing for five minutes fails the step, since a model may think for minutes before it answers. The log gets the provider's own message, with `[redacted]` in place of the key.
+A request that a `429`, a `5xx` or a lost connection fails before its first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. A stream that writes nothing for five minutes fails the step, since a model may think for minutes before it answers, and so does an event that isn't JSON or holds more than 1 MiB. The log gets the provider's own message, with `[redacted]` in place of the key.
 
 ## See also
 

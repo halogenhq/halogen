@@ -288,8 +288,9 @@ func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolved
 			resolved.faults = append(resolved.faults, input.Fields...)
 		}
 	}
-	if part.PerPage != nil && !slices.Contains(seen.list.PageSizes, *part.PerPage) {
-		resolved.faults.Add("per_page", fmt.Sprintf("These records come in pages of %s.", sizes(seen.list.PageSizes)))
+	if part.PerPage != nil {
+		// A size that the list doesn't offer comes as the largest that it offers below it, as a program's read does.
+		query.Set("per_page", strconv.Itoa(exposedPageSize(seen.list.PageSizes, strconv.Itoa(*part.PerPage))))
 	}
 	for j, name := range part.Columns {
 		if !shows(seen.settings.Columns, name) {
@@ -337,21 +338,6 @@ func shows(columns []schema.Column, name string) bool {
 		var named string
 		return json.Unmarshal(column.Props["name"], &named) == nil && named == name
 	})
-}
-
-func sizes(offered []int) string {
-	texts := make([]string, len(offered))
-	for i, size := range offered {
-		texts[i] = strconv.Itoa(size)
-	}
-	switch len(texts) {
-	case 0:
-		return "the list's size"
-	case 1:
-		return texts[0]
-	}
-
-	return strings.Join(texts[:len(texts)-1], ", ") + " or " + texts[len(texts)-1]
 }
 
 // partRequest is r with the part's own query over what the browser asks for: the browser pages, sorts and searches

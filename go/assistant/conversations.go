@@ -13,19 +13,23 @@ import (
 )
 
 // Conversations keeps the users' conversations with a panel's assistant in
-// two tables of the application's database, which halogen:install
-// --assistant writes. Each query filters by the owner and the place, and the
-// texts are encrypted with the application's key.
+// tables of the application's database, which halogen:install --assistant
+// writes, beside the tokens that each user's steps spent. Each query filters
+// by the owner and the place, and the texts are encrypted with the
+// application's key.
 type Conversations struct {
-	conversations, messages string
+	conversations, messages, tokens string
 }
 
 // NewConversations returns the conversations kept in table, such as
-// halogen_conversations, and their messages in the table of the same name
-// whose last word is singular and followed by _messages, such as
-// halogen_conversation_messages.
+// halogen_conversations. Their messages and the tokens that their steps spent
+// are in the tables of the same name whose last word is singular and followed
+// by _messages and _tokens, such as halogen_conversation_messages and
+// halogen_conversation_tokens.
 func NewConversations(table string) *Conversations {
-	return &Conversations{conversations: table, messages: strings.TrimSuffix(table, "s") + "_messages"}
+	one := strings.TrimSuffix(table, "s")
+
+	return &Conversations{conversations: table, messages: one + "_messages", tokens: one + "_tokens"}
 }
 
 // Conversation is a user's conversation in one place: a panel, or a
@@ -274,12 +278,15 @@ func now(ctx context.Context) time.Time {
 type Opened struct {
 	ConversationID, MessageID, AnswerID string
 	CreatedAt                           time.Time
+	// Position is the answer's place in the conversation, after the user's
+	// message.
+	Position int
 }
 
 // Open starts user's conversation in place, titled title, with the user's
 // message of parts and the answer that runs.
 func (c *Conversations) Open(ctx context.Context, user, place, title string, parts jsontext.Value) (Opened, error) {
-	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
+	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx), Position: 1}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := db.Table(c.conversations).Insert(ctx, db.Values{
 			"id": opened.ConversationID, "user_id": user, "panel": place, "title": crypt.NewEncrypted(title),
@@ -288,7 +295,7 @@ func (c *Conversations) Open(ctx context.Context, user, place, title string, par
 			return err
 		}
 
-		return c.insertMessages(ctx, opened, 0, parts)
+		return c.insertMessages(ctx, opened, parts)
 	})
 
 	return opened, err
@@ -336,7 +343,9 @@ func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.
 			next = max(next, position+1)
 		}
 
-		return true, c.insertMessages(ctx, opened, next, parts)
+		opened.Position = next + 1
+
+		return true, c.insertMessages(ctx, opened, parts)
 	})
 
 	return opened, admitted, err
@@ -358,11 +367,11 @@ func (c *Conversations) takeOver(ctx context.Context, id string, opened Opened) 
 		Update(ctx, db.Values{"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "updated_at": opened.CreatedAt})
 }
 
-func (c *Conversations) insertMessages(ctx context.Context, opened Opened, position int, parts jsontext.Value) error {
+func (c *Conversations) insertMessages(ctx context.Context, opened Opened, parts jsontext.Value) error {
 	empty := crypt.NewEncrypted(jsontext.Value("[]"))
 	for _, message := range []db.Values{
-		{"id": opened.MessageID, "position": position, "role": "user", "status": "completed", "parts": crypt.NewEncrypted(parts)},
-		{"id": opened.AnswerID, "position": position + 1, "role": "assistant", "status": "running", "parts": empty},
+		{"id": opened.MessageID, "position": opened.Position - 1, "role": "user", "status": "completed", "parts": crypt.NewEncrypted(parts)},
+		{"id": opened.AnswerID, "position": opened.Position, "role": "assistant", "status": "running", "parts": empty},
 	} {
 		message["conversation_id"], message["steps"] = opened.ConversationID, crypt.NewEncrypted(jsontext.Value("{}"))
 		message["input_tokens"], message["output_tokens"] = int64(0), int64(0)
@@ -396,6 +405,14 @@ type Written struct {
 // false when it no longer runs, as after Stop.
 func (c *Conversations) Write(ctx context.Context, id string, written Written) (bool, error) {
 	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, written.values(ctx))
+
+	return changed > 0, err
+}
+
+// Touch marks the answer id as alive while its run waits, and reports false
+// when it no longer runs, as after Stop.
+func (c *Conversations) Touch(ctx context.Context, id string) (bool, error) {
+	changed, err := db.Table(c.messages).WhereEq("id", id).WhereEq("status", "running").Update(ctx, db.Values{"updated_at": now(ctx)})
 
 	return changed > 0, err
 }
@@ -459,21 +476,23 @@ func (c *Conversations) Resume(ctx context.Context, conversation, id string) (bo
 	})
 }
 
-// TokensSince returns the tokens of user's answers since since, in every
-// place.
-func (c *Conversations) TokensSince(ctx context.Context, user string, since time.Time) (int64, error) {
-	ids, err := db.Table(c.conversations).WhereEq("user_id", user).Pluck[string](ctx, "id")
-	if err != nil || len(ids) == 0 {
-		return 0, err
-	}
-	rows, err := db.Table(c.messages).WhereIn("conversation_id", ids).Where("updated_at", ">=", since).
-		Get[struct{ InputTokens, OutputTokens int64 }](ctx)
-	var total int64
-	for _, row := range rows {
-		total += row.InputTokens + row.OutputTokens
-	}
+// Spend keeps the tokens that a step of user's read and wrote, which no
+// deletion of a conversation takes back.
+func (c *Conversations) Spend(ctx context.Context, user string, tokens int64) error {
+	return db.Table(c.tokens).Insert(ctx, db.Values{"user_id": user, "tokens": tokens, "created_at": now(ctx)})
+}
 
-	return total, err
+// TokensSince returns the tokens of user's steps since since, in every place.
+func (c *Conversations) TokensSince(ctx context.Context, user string, since time.Time) (int64, error) {
+	return db.Table(c.tokens).WhereEq("user_id", user).Where("created_at", ">=", since).Sum[int64](ctx, "tokens")
+}
+
+// PruneSpent forgets the tokens spent before before, which no day's budget
+// reads any more.
+func (c *Conversations) PruneSpent(ctx context.Context, before time.Time) error {
+	_, err := db.Table(c.tokens).Where("created_at", "<", before).Delete(ctx)
+
+	return err
 }
 
 func (w Written) values(ctx context.Context) db.Values {

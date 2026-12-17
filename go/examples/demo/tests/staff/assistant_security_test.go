@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
@@ -116,14 +117,17 @@ func TestTheAssistantIsOffWhileAnAdminActsAsSomeoneElse(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	admin, editor := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleEditor)
+	// A page offers the assistant only with a provider.
+	halogentest.FakeAssistant(t, client)
+	tests.AsUser(client, editor).Get(forgeAssistant + "/posts").AssertOK().Prop[map[string]any]("panel.assistant")
 
+	// The impersonation's session replaces the client's, so it comes last.
 	impersonated := halogentest.ImpersonatedBy(client.WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, editor)
 	}), "/admin", admin, editor)
 	impersonated.Get(forgeAssistant + "/assistant/conversations").AssertStatus(http.StatusNotFound)
 	// Nor does a page offer it.
 	impersonated.Get(forgeAssistant + "/posts").AssertOK().AssertPropMissing("panel.assistant")
-	tests.AsUser(client, editor).Get(forgeAssistant + "/posts").AssertOK().Prop[map[string]any]("panel.assistant")
 }
 
 func TestARunThatNeverEndsStopsAtItsStepsLimit(t *testing.T) {
@@ -323,5 +327,94 @@ func TestAMessageSentInsteadOfAnAnswerDeclinesTheProposal(t *testing.T) {
 	staff.Approve(asked).AssertHTTPStatus(http.StatusConflict)
 	if name, err := db.Table("comments").WhereEq("id", comment).Value[string](ctx, "author_name"); err != nil || name == "Renamed" {
 		t.Errorf("the declined proposal renamed the author %q: %v", name, err)
+	}
+}
+
+func TestAnApprovalRunsOnTheKeysThatItsCardNamed(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	of := func(status models.CommentStatus) int64 {
+		id, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", status).OrderBy("id").Value[int64](ctx, "id")
+		if err != nil {
+			t.Fatalf("The Forge has no %s comment: %v", status, err)
+		}
+		return id
+	}
+	approved, pending := of(models.CommentStatusApproved), of(models.CommentStatusPending)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{approved, pending}}),
+		halogentest.TextReply("Approved."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
+	asked := staff.Send("Approve these two").AssertStatus(schema.MessageStatusAwaitingApproval)
+	// The approved comment, which the card left out, waits again before the moderator answers.
+	if _, err := db.Table("comments").WhereEq("id", approved).Update(ctx, db.Values{"status": models.CommentStatusPending}); err != nil {
+		t.Fatal(err)
+	}
+
+	staff.Approve(asked).AssertText("Approved.")
+
+	if status, err := db.Table("comments").WhereEq("id", approved).Value[string](ctx, "status"); err != nil || status != string(models.CommentStatusPending) {
+		t.Errorf("the approval ran on a comment that its card didn't name, now %q: %v", status, err)
+	}
+}
+
+func TestAnApprovedDeleteOfARecordChangedSinceDeletesNothing(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
+		halogentest.TextReply("It changed."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
+	if _, err := db.Table("comments").WhereEq("id", comment).Update(ctx, db.Values{"author_name": "Changed since", "updated_at": time.Now().Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+
+	staff.Approve(asked).AssertToolError("delete-record", "")
+
+	if !commentExists(t, ctx, comment) {
+		t.Error("the approved delete deleted a comment that changed since its card")
+	}
+}
+
+func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: editor.ID, Title: "Zig at work", Stage: models.StageDraft}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	read := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Tool("get-record", map[string]any{"resource": "posts", "key": post.ID}).AssertOK()
+	version := read.Structured[struct {
+		Version jsontext.Value `json:"version"`
+	}]().Version
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{
+			"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": version,
+			"input": map[string]any{"published_at": "2027-01-04T09:00:00Z"},
+		}),
+		halogentest.TextReply("Planned."),
+	)
+
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Publish it on Monday morning").
+		AssertStatus(schema.MessageStatusAwaitingApproval).AssertProposed("run-action", "Zig at work")
+	for _, part := range asked.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil {
+			continue
+		}
+		input := part.Tool.Approval.Descriptor.Input
+		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Publish at" ||
+			string(input[0].Value) != `"2027-01-04T09:00:00Z"` || input[0].Component == nil {
+			t.Errorf("the card shows the input %+v", input)
+		}
 	}
 }

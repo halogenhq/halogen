@@ -64,8 +64,9 @@ func (r Reply) Usage(input, output int64) Reply {
 	return r
 }
 
-// Held is the reply kept open after its words until the fake's Release, as
-// a slow model does, so that a test stops the run or follows it meanwhile.
+// Held is the reply kept open after its words and its usage until the fake's
+// Release, as a slow model does, so that a test stops the run or follows it
+// meanwhile.
 func (r Reply) Held() Reply {
 	r.held = true
 
@@ -80,7 +81,6 @@ type AssistantFake struct {
 	mu       sync.Mutex
 	replies  []Reply
 	sent     []assistant.StepRequest
-	calls    int
 	released chan struct{}
 }
 
@@ -156,8 +156,8 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 
 				return
 			}
-			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call-%d", f.calls), Name: call.Tool, Arguments: arguments}
-			f.calls++
+			// Each step numbers its calls from 0 again, as some endpoints do, so that a test never leans on the provider's IDs.
+			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments}
 		}
 		f.mu.Unlock()
 		if reply.failure != "" {
@@ -169,6 +169,9 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 			return
 		}
 		if reply.held {
+			if reply.usage != (assistant.Usage{}) && !yield(reply.usage, nil) {
+				return
+			}
 			select {
 			case <-f.released:
 			case <-ctx.Done():

@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"net/http"
 	"strings"
@@ -254,18 +255,21 @@ func arguments(call ToolCall) string {
 	return string(compact)
 }
 
-// parsedArguments returns the arguments that the model wrote, the empty
-// object for none.
-func parsedArguments(text string) (jsontext.Value, error) {
+// parsedArguments returns the arguments that the model wrote: the empty
+// object for none, and the text as a JSON string when it isn't JSON, which
+// the run answers as a mistake that the model can correct.
+func parsedArguments(text string) jsontext.Value {
 	value := jsontext.Value(strings.TrimSpace(text))
 	if len(value) == 0 {
-		return jsontext.Value("{}"), nil
+		return jsontext.Value("{}")
 	}
-	if err := value.Compact(); err != nil {
-		return nil, errors.New("a tool call's arguments aren't JSON")
+	if value.Compact() != nil {
+		quoted, _ := json.Marshal(text)
+
+		return quoted
 	}
 
-	return value, nil
+	return value
 }
 
 // A failure before the first event is sent again, twice at most, after a
@@ -276,6 +280,49 @@ var waits = []time.Duration{time.Second, 2 * time.Second}
 // model may think long before its first event, and a Retry-After longer
 // than it isn't waited for.
 const idleTimeout = 5 * time.Minute
+
+// eventBytes is the most of one event, from its first line to the line break
+// that ends its last.
+const eventBytes = 1 << 20
+
+// limitedEvents is a body that fails once an event passes eventBytes, before
+// the parser holds it whole: Events holds an event to no size, and caps only
+// a line.
+type limitedEvents struct {
+	body                io.Reader
+	size                int
+	inLine, afterReturn bool
+}
+
+func (l *limitedEvents) Read(p []byte) (int, error) {
+	n, err := l.body.Read(p)
+	for i, b := range p[:n] {
+		switch {
+		case b == '\n' && l.afterReturn:
+			l.afterReturn = false
+			// The \n of a \r\n belongs to the line that the \r ended, if any.
+			if l.size > 0 {
+				l.size++
+			}
+		case b == '\n' || b == '\r':
+			l.afterReturn = b == '\r'
+			if l.inLine {
+				l.size++
+			} else {
+				l.size = 0
+			}
+			l.inLine = false
+		default:
+			l.afterReturn, l.inLine = false, true
+			l.size++
+		}
+		if l.size > eventBytes {
+			return i, fmt.Errorf("the stream sent an event of more than %d bytes", eventBytes)
+		}
+	}
+
+	return n, err
+}
 
 // wire is one request of a provider's: where it goes, what it sends, and the
 // key that no error may show.
@@ -309,7 +356,7 @@ func (w wire) stream(ctx context.Context, d decoder) iter.Seq2[StepEvent, error]
 			return
 		}
 		defer func() { _ = res.Body.Close() }()
-		for event, err := range httpclient.Events(res.Body) {
+		for event, err := range httpclient.Events(&limitedEvents{body: res.Body}) {
 			if err != nil {
 				yield(nil, w.failure(err))
 

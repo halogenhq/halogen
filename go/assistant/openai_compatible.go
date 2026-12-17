@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"iter"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 
@@ -77,7 +76,7 @@ func (o *OpenAICompatible) StreamStep(ctx context.Context, request StepRequest) 
 	}
 	w := wire{provider: "openai-compatible", url: strings.TrimRight(o.baseURL, "/") + "/chat/completions", key: o.apiKey, body: body, headers: headers}
 
-	return w.stream(ctx, &chatStream{calls: map[int]*chatCall{}})
+	return w.stream(ctx, &chatStream{})
 }
 
 func chatMessages(messages []Message) []any {
@@ -122,16 +121,9 @@ func chatMessages(messages []Message) []any {
 type chatChunk struct {
 	Choices []struct {
 		Delta struct {
-			Content   string `json:"content"`
-			Refusal   string `json:"refusal"`
-			ToolCalls []struct {
-				Index    int    `json:"index"`
-				ID       string `json:"id"`
-				Function struct {
-					Name      string `json:"name"`
-					Arguments string `json:"arguments"`
-				} `json:"function"`
-			} `json:"tool_calls"`
+			Content   string          `json:"content"`
+			Refusal   string          `json:"refusal"`
+			ToolCalls []chatCallDelta `json:"tool_calls"`
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
@@ -150,15 +142,25 @@ type chatChunk struct {
 	} `json:"error"`
 }
 
+type chatCallDelta struct {
+	Index    *int   `json:"index"`
+	ID       string `json:"id"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
 type chatCall struct {
+	index     *int
 	id, name  string
 	arguments strings.Builder
 }
 
 type chatStream struct {
-	// calls are the tool calls whose arguments arrive, by their index, until
-	// the finish reason sends them.
-	calls   map[int]*chatCall
+	// calls are the tool calls whose arguments arrive, in the order they
+	// started, until the finish reason sends them.
+	calls   []*chatCall
 	text    strings.Builder
 	refused bool
 	reason  FinishReason
@@ -168,9 +170,7 @@ type chatStream struct {
 
 func (s *chatStream) decode(event httpclient.Event) ([]StepEvent, bool, error) {
 	if event.Data == "[DONE]" {
-		events, err := s.finish()
-
-		return events, true, err
+		return s.finish(), true, nil
 	}
 	var chunk chatChunk
 	if err := json.Unmarshal([]byte(event.Data), &chunk); err != nil {
@@ -189,21 +189,11 @@ func (s *chatStream) decode(event httpclient.Event) ([]StepEvent, bool, error) {
 		}
 		s.refused = s.refused || choice.Delta.Refusal != ""
 		for _, delta := range choice.Delta.ToolCalls {
-			call := s.calls[delta.Index]
-			if call == nil {
-				call = &chatCall{}
-				s.calls[delta.Index] = call
-			}
-			call.id, call.name = cmp.Or(delta.ID, call.id), cmp.Or(delta.Function.Name, call.name)
-			call.arguments.WriteString(delta.Function.Arguments)
+			s.delta(delta)
 		}
 		if choice.FinishReason != "" {
 			s.reason = openAIReason(choice.FinishReason)
-			calls, err := s.pending()
-			if err != nil {
-				return events, false, err
-			}
-			events = append(events, calls...)
+			events = append(events, s.pending()...)
 		}
 	}
 	if usage := chunk.Usage; usage != nil {
@@ -217,34 +207,53 @@ func (s *chatStream) decode(event httpclient.Event) ([]StepEvent, bool, error) {
 	return events, false, nil
 }
 
-// pending sends the calls whose arguments arrived, in their order.
-func (s *chatStream) pending() ([]StepEvent, error) {
-	var events []StepEvent
-	for _, index := range slices.Sorted(maps.Keys(s.calls)) {
-		call := s.calls[index]
-		arguments, err := parsedArguments(call.arguments.String())
-		if err != nil {
-			return events, err
+// delta adds a delta to its call. OpenAI gives each delta the index of its
+// call, which some endpoints leave out, sending each call whole. A delta goes
+// on with the call of its index, or the last call without one, unless it
+// carries another call's ID, or names a tool without an index or that call's
+// ID.
+func (s *chatStream) delta(delta chatCallDelta) {
+	var open *chatCall
+	for _, call := range slices.Backward(s.calls) {
+		if delta.Index == nil || call.index != nil && *call.index == *delta.Index {
+			open = call
+
+			break
 		}
-		done := ToolCall{ID: call.id, Name: call.name, Arguments: arguments}
+	}
+	if open != nil {
+		another := delta.ID != "" && open.id != "" && delta.ID != open.id
+		starts := delta.Index == nil && delta.Function.Name != "" && (delta.ID == "" || delta.ID != open.id)
+		if another || starts {
+			open = nil
+		}
+	}
+	if open == nil {
+		open = &chatCall{index: delta.Index}
+		s.calls = append(s.calls, open)
+	}
+	open.id, open.name = cmp.Or(open.id, delta.ID), cmp.Or(delta.Function.Name, open.name)
+	open.arguments.WriteString(delta.Function.Arguments)
+}
+
+// pending sends the calls whose arguments arrived, in the order they started.
+func (s *chatStream) pending() []StepEvent {
+	var events []StepEvent
+	for _, call := range s.calls {
+		done := ToolCall{ID: call.id, Name: call.name, Arguments: parsedArguments(call.arguments.String())}
 		s.sent = append(s.sent, done)
 		events = append(events, done)
 	}
-	clear(s.calls)
+	s.calls = nil
 
-	return events, nil
+	return events
 }
 
 // finish ends the step at [DONE], after the calls that no finish reason sent.
-func (s *chatStream) finish() ([]StepEvent, error) {
-	events, err := s.pending()
-	if err != nil {
-		return events, err
-	}
-
-	return append(events, StepResponse{
+func (s *chatStream) finish() []StepEvent {
+	return append(s.pending(), StepResponse{
 		Text: s.text.String(), ToolCalls: s.sent, FinishReason: finishedWith(s.sent, s.refused, cmp.Or(s.reason, FinishReasonUnknown)), Usage: s.used,
-	}), nil
+	})
 }
 
 func (s *chatStream) ended() ([]StepEvent, error) {

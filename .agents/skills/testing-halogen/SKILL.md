@@ -158,7 +158,7 @@ A change to what a run streams starts with its case. A chunk that the wire lacks
 A directory of `conformance/assistant/providers/` holds one wire's cases: `anthropic` for the Messages API, `openai` for the Responses API and `openai-compatible` for Chat Completions. A case builds the provider from `provider`'s settings, gives it `request`, and expects it to send `sends` once for each of `answers`, which the edition's HTTP fake gives in order. The provider then gives `events`, and fails with `error` when the case has one.
 
 - **Rust** runs them in `assistant::providers`' tests, and **Go** in `TestEachWireAnswersItsCases` of `go/assistant`.
-- **`limits.json`** holds the attempts and the idle time that both editions' constants must equal.
+- **`limits.json`** holds the attempts, the idle time and the largest event that both editions' constants must equal. An answer's event takes `padding` to pass the last.
 - **A key** never shows in an error, a log or `Debug`: each wire's `key-hidden.json` holds it.
 
 Write a case from the provider's documented wire, never from what an edition sent.

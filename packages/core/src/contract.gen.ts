@@ -491,6 +491,10 @@ export interface Proposal {
      */
     expiresAt: string;
     /**
+     * The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.
+     */
+    input?: ProposalInput[];
+    /**
      * What it does, such as `Publish`.
      */
     label: string;
@@ -498,6 +502,30 @@ export interface Proposal {
      * The records that it writes, up to ten of them by title.
      */
     records: ProposalRecord[];
+}
+/**
+ * A value that an action runs with, as the model wrote it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ProposalInput".
+ */
+export interface ProposalInput {
+    /**
+     * The modal's field, which formats the value as the modal would.
+     */
+    component?: Component;
+    /**
+     * The field's name.
+     */
+    field: string;
+    /**
+     * The field's label.
+     */
+    label: string;
+    /**
+     * The value.
+     */
+    value: unknown;
 }
 /**
  * A record that a proposal writes.
@@ -4992,7 +5020,7 @@ export interface ActivityChange {
      */
     label: string;
     /**
-     * Whether the model keeps the value secret, so that the change shows that it changed alone.
+     * Whether the value is secret: the activity log shows that it changed alone, and a proposal the value that it writes, with `old` null.
      */
     masked?: boolean;
     /**
@@ -9877,6 +9905,11 @@ export type CustomField = FieldBase & {
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;
+    /**
+     * The checks of the files that the field uploads through the panel's upload route, with the `upload`
+     * that the renderer hands its component. None for a field that uploads none.
+     */
+    upload?: CustomFieldUpload;
 };
 /**
  * An entry that a component of the host's asset module renders, as `CustomField` is a field.
@@ -11999,6 +12032,32 @@ export interface BuilderBlock {
      * The block's type, which each item stores beside its data.
      */
     name: string;
+}
+/**
+ * What a host's field takes of each file that it uploads. The value names an upload by the token that
+ * the route answers, and the field's own code takes the file as the record saves.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "CustomFieldUpload".
+ */
+export interface CustomFieldUpload {
+    /**
+     * The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that
+     * the file picker offers. The server checks each upload's content against them.
+     */
+    acceptedFileTypes?: string[];
+    /**
+     * Whether the files are images.
+     */
+    image?: boolean;
+    /**
+     * The largest file the field takes, in kilobytes of 1,024 bytes.
+     */
+    maxSize?: number;
+    /**
+     * The smallest file the field takes, in kilobytes of 1,024 bytes.
+     */
+    minSize?: number;
 }
 /**
  * A component that a plugin's renderer package registers under its `component`, with its own props: the extension point of the component union. Its name is none of the built-ins', and it has no `custom` key, which a host's field, entry or layout has.

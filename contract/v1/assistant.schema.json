@@ -524,6 +524,13 @@
                     "description": "When it lapses, in RFC 3339.",
                     "type": "string"
                 },
+                "input": {
+                    "description": "The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.",
+                    "items": {
+                        "$ref": "#/$defs/ProposalInput"
+                    },
+                    "type": "array"
+                },
                 "label": {
                     "description": "What it does, such as `Publish`.",
                     "type": "string"
@@ -540,6 +547,34 @@
                 "label",
                 "records",
                 "expiresAt"
+            ],
+            "type": "object"
+        },
+        "ProposalInput": {
+            "additionalProperties": false,
+            "description": "A value that an action runs with, as the model wrote it.",
+            "properties": {
+                "component": {
+                    "$ref": "./schema.schema.json#/$defs/Component",
+                    "description": "The modal's field, which formats the value as the modal would."
+                },
+                "field": {
+                    "description": "The field's name.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The field's label.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The value.",
+                    "tsType": "unknown"
+                }
+            },
+            "required": [
+                "field",
+                "label",
+                "value"
             ],
             "type": "object"
         },

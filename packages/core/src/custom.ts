@@ -27,7 +27,16 @@ type WithProps<C, P> = Omit<C, 'props'> & { props: P };
 export type CustomFieldProps<P = unknown, V = FormDataConvertible> = Omit<
     FieldProps<WithProps<CustomField, P>>,
     'value' | 'onChange'
-> & { value: V | null; onChange: (value: V | null) => void; options: FieldOptions };
+> & { value: V | null; onChange: (value: V | null) => void; options: FieldOptions; upload: FieldUpload };
+
+// What a field that takes files, such as a plugin's media, sends each through: the panel's upload route checks the
+// file against the field's `upload`, keeps it for the save, and answers the token that the value holds in the file's
+// place. It rejects for a field that takes none, and with the rule's message for a file that breaks one, which
+// `uploadError` of `@halogenhq/core/upload` reads. A save waits for the uploads that are on their way.
+export type FieldUpload = (
+    file: File,
+    options?: { signal?: AbortSignal; onProgress?: (progress: number) => void },
+) => Promise<string>;
 
 // The options that the server answers for a field that offers them, such as a plugin's tags, as a select's: `search`
 // finds a page of those that match, and `labels` gives those of the values that the form holds outside it. Both reject

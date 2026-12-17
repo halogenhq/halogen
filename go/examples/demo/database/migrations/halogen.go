@@ -220,7 +220,7 @@ func createConversationsTables(ctx context.Context) error {
 		return err
 	}
 
-	return schema.Create(ctx, "halogen_conversation_messages", func(table *schema.Blueprint) {
+	if err := schema.Create(ctx, "halogen_conversation_messages", func(table *schema.Blueprint) {
 		table.ULID("id").Primary()
 		table.ForeignULID("conversation_id").References("halogen_conversations").CascadeOnDelete()
 		table.Integer("position")
@@ -233,6 +233,18 @@ func createConversationsTables(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("conversation_id", "position")
+	}); err != nil {
+		return err
+	}
+
+	// The tokens that each step spent, which a day's budget sums, and which a deleted conversation keeps.
+	return schema.Create(ctx, "halogen_conversation_tokens", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.BigInteger("tokens")
+		table.Timestamp("created_at")
+
+		table.Index("user_id", "created_at")
 	})
 }
 

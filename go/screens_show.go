@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -181,16 +182,12 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 	value, _ := json.Marshal(answer)
-	if x.steps.Calls == nil {
-		x.steps.Calls = map[string]jsontext.Value{}
-	}
-	x.steps.Calls[call.ID] = value
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}
 }
 
 func (p *panel) callScreenURL(r *web.Request, conversation, call string) string {
-	return p.base(r) + "/assistant/conversations/" + conversation + "/calls/" + call + "/screen"
+	return p.base(r) + "/assistant/conversations/" + url.PathEscape(conversation) + "/calls/" + url.PathEscape(call) + "/screen"
 }
 
 // callScreen is the screen that a call of the user's conversation that the request names composed, as it called

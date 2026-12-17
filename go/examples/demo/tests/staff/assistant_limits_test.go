@@ -2,10 +2,13 @@ package staff_test
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/halogentest"
@@ -65,18 +68,33 @@ func TestAUserSendsTenMessagesAMinuteAtMost(t *testing.T) {
 
 func TestASpentBudgetRefusesTheNextMessageUntilTomorrow(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	editor := tests.Staff(t, ctx, models.RoleEditor)
-	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted."))
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted.").Usage(600_000, 400_000))
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
-	answer := staff.Send("Remember the deadline.")
-	if _, err := db.Table("halogen_conversation_messages").WhereEq("conversation_id", answer.Message.Metadata.ConversationID).
-		Update(ctx, db.Values{"input_tokens": 1_000_000}); err != nil {
-		t.Fatal(err)
-	}
+	staff.Send("Remember the deadline.").AssertStatus(schema.MessageStatusCompleted)
+	// A deleted conversation keeps what its steps spent.
+	staff.RequestTo(http.MethodDelete, "/"+staff.Conversation(), nil).AssertNoContent()
 
-	if over := staff.Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
+	if over := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
 		t.Errorf("a message past the day's budget answered %d, not 429", over.HTTPStatus)
+	}
+}
+
+func TestAStoppedAnswerStillCountsAgainstTheBudget(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client)
+	provider.Script(halogentest.TextReply("Still thinking.").Usage(600_000, 400_000).Held())
+	t.Cleanup(provider.Release)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- staff.Send("Read every post") }()
+	id := runningConversation(t, client, editor)
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(id).Stop().AssertNoContent()
+	<-answered
+
+	if over := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("And another thing"); over.HTTPStatus != http.StatusTooManyRequests {
+		t.Errorf("a message past the budget that a stopped answer spent answered %d, not 429", over.HTTPStatus)
 	}
 }
 
@@ -92,6 +110,135 @@ func TestSuggestionsWithoutASharedFormAreAToolErrorAndTheRunEnds(t *testing.T) {
 		AssertToolError("suggest-edits", "The message shares no form").
 		AssertText("There's no form.").
 		AssertStatus(schema.MessageStatusCompleted)
+}
+
+// runningConversation is the ID of user's conversation once its answer runs. It reads the row, since a request waits
+// for the app's background work, which holds the run.
+func runningConversation(t *testing.T, client *laraveltest.Client, user *models.User) string {
+	t.Helper()
+	ctx := db.Concurrent(client.Context())
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		running, err := db.Table("halogen_conversations").WhereEq("user_id", user.ID).WhereNotNull("running_message_id").Pluck[string](ctx, "id")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(running) > 0 {
+			return running[0]
+		}
+	}
+	t.Fatal("the run never started")
+
+	return ""
+}
+
+// A run that waits for its provider learns of a stop from its row each second, not from the provider's next word.
+func TestAStopEndsARunThatWaitsForItsProvider(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Still thinking.").Held())
+	t.Cleanup(provider.Release)
+	answered := make(chan *halogentest.AssistantAnswer, 1)
+	go func() { answered <- halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Think it over") }()
+	conversation := runningConversation(t, client, editor)
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).InConversation(conversation).Stop().AssertNoContent()
+
+	select {
+	case answer := <-answered:
+		if answer.HTTPStatus != http.StatusOK {
+			t.Errorf("the stopped run's stream answered %d", answer.HTTPStatus)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the run kept waiting for its provider after the stop")
+	}
+}
+
+func TestAStepMakesEightCallsAndTheModelReadsThatTheNinthIsTooMany(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	calls := make([]halogentest.Call, 9)
+	for i := range calls {
+		calls[i] = halogentest.Call{Tool: "list-records", Input: map[string]any{"resource": "posts"}}
+	}
+	provider := halogentest.FakeAssistant(t, client).Script(halogentest.CallsReply(calls...), halogentest.TextReply("Enough."))
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Look everywhere").
+		AssertStatus(schema.MessageStatusCompleted)
+
+	shown := 0
+	for _, part := range answer.Message.Parts {
+		if part.Tool != nil {
+			shown++
+		}
+	}
+	if shown != 8 {
+		t.Errorf("the user sees %d calls, not the 8 that ran", shown)
+	}
+	provider.AssertSent(func(step assistant.StepRequest) bool { return halogentest.StepContains(step, "8 calls at most") })
+}
+
+// The fake provider numbers each step's calls from 0 again: the panel names each call itself, and gives the provider
+// its own IDs back.
+func TestAProvidersRepeatedIDsNameNoCallOfThePanel(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallsReply(
+			halogentest.Call{Tool: "list-records", Input: map[string]any{"resource": "comments"}},
+			halogentest.Call{Tool: "get-record", Input: map[string]any{"resource": "comments", "key": comment}},
+		),
+		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
+		halogentest.CallReply("drop-tables", map[string]any{}),
+		halogentest.CallReply("list-records", "comments"),
+		halogentest.TextReply("Done."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Clear out that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	done := staff.Approve(asked).
+		AssertStatus(schema.MessageStatusCompleted).
+		AssertToolCalled("delete-record").
+		AssertToolError("list-records", "must be a JSON object").
+		AssertText("Done.")
+
+	var named []string
+	for _, part := range done.Message.Parts {
+		if part.Tool != nil {
+			named = append(named, part.Tool.ToolCallID)
+		}
+	}
+	if want := []string{"call-1-0", "call-1-1", "call-1-2", "call-1-3", "call-1-4"}; !slices.Equal(named, want) {
+		t.Errorf("the panel named the calls %q, not %q", named, want)
+	}
+	for _, call := range named {
+		staff.RequestTo(http.MethodGet, "/"+staff.Conversation()+"/calls/"+call, nil).AssertOK()
+	}
+	staff.RequestTo(http.MethodGet, "/"+staff.Conversation()+"/calls/call_0", nil).AssertStatus(http.StatusNotFound)
+
+	sent := provider.Sent()
+	var ids []string
+	var last, refused string
+	for _, message := range sent[len(sent)-1].Messages {
+		for _, part := range message.Content {
+			switch part := part.(type) {
+			case assistant.ToolCall:
+				ids, last = append(ids, part.ID), string(part.Arguments)
+			case assistant.ToolResult:
+				if part.Name == "drop-tables" {
+					refused = part.Output
+				}
+			}
+		}
+	}
+	if want := []string{"call_0", "call_1", "call_0", "call_0", "call_0"}; !slices.Equal(ids, want) {
+		t.Errorf("the provider read its calls as %q, not its own %q", ids, want)
+	}
+	if last != "{}" {
+		t.Errorf("arguments that aren't an object went back as %s, not {}", last)
+	}
+	if !strings.Contains(refused, "not_found") {
+		t.Errorf("an unknown tool answered %s, not not_found", refused)
+	}
 }
 
 // An approval goes on from the answer's steps, so that approving doesn't give the model ten more.

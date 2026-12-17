@@ -63,7 +63,7 @@
                     "type": "string"
                 },
                 "masked": {
-                    "description": "Whether the model keeps the value secret, so that the change shows that it changed alone.",
+                    "description": "Whether the value is secret: the activity log shows that it changed alone, and a proposal the value that it writes, with `old` null.",
                     "type": "boolean"
                 },
                 "new": {
