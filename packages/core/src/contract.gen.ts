@@ -4077,7 +4077,7 @@ export interface ActivityEntry {
      */
     recordUrl?: string;
     /**
-     * The slug of the record's resource, or of the page whose form was saved, when the entry has one.
+     * The slug of the resource or of the page that the entry happened on, when it has one: a record's resource, a saved page, or the resource or page whose action ran on no record.
      */
     resource?: string;
     /**

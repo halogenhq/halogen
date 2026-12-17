@@ -605,7 +605,11 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	return (&resourcePages{panel: panel}).answerAlone(r, action, "dashboards/"+d.slug+"|"+action.Schema.Name, files.PageActionTarget(d.slug, r.PathValue("action")), false)
+	place := onPage(strings.TrimPrefix(d.path(), "/"), action, r.PathValue("action"))
+	place.scope, place.target = "dashboards/"+d.slug+"|"+action.Schema.Name, files.PageActionTarget(d.slug, r.PathValue("action"))
+	place.transacts = false
+
+	return (&resourcePages{panel: panel}).answerAlone(r, action, place)
 }
 
 func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {

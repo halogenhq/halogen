@@ -1,6 +1,6 @@
 ---
 title: Keep an activity log
-description: Record panel writes, actions and security events, then show authorized field changes in record timelines and a searchable Activity page.
+description: Record panel writes, action runs and security events, then show authorized field changes in record timelines and a searchable Activity page.
 type: how-to
 related:
   - concepts/writes
@@ -11,17 +11,17 @@ prerequisites:
   - concepts/writes
 ---
 
-Show who changed an order, which fields changed and where the request came from: in a timeline on the record's [View page](view-page.md), and on the Activity page, a searchable history across resources.
+Show who changed an order, which fields changed and where the request came from: in a timeline on the record's [View page](view-page.md), and on the Activity page, a searchable history across resources and pages.
 
 ## Define log storage
 
-Run `halogen:install --activity-log`, which writes the migration and the model. The model derives `halogen::ActivityLogStore` after its `#[model(..)]`, which implements `halogen::store::ActivityLogStore` and checks its columns at compile time, with a nullable `user_id` of the user's key type. The actors are `crate::models::User`. When the panel's users are another model, name it with `#[activity_log(user = Member)]`.
+Run `halogen:install --activity-log`, which writes the migration and the model. The model derives `halogen::ActivityLogStore` after its `#[model(..)]`. The derive implements `halogen::store::ActivityLogStore` and checks the columns at compile time, with a nullable `user_id` of the user's key type. The actors are `crate::models::User`. When the panel's users are another model, name it with `#[activity_log(user = Member)]`.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/1]{meta='title="src/models/activity_entry.rs"'}
 
 `ActivityEntry` maps to `activity_log`. Each entry names its panel and its event, and may carry the slug of a resource or a page, a record's key, a bulk run's batch and a tenant. The migration indexes the timelines, the actors and the batches.
 
-Deleting a user leaves its entries' actor null. The nullable JSON origin stays empty for the panel's own page writes, and the changes column holds a list of `FieldChange` values.
+Deleting a user leaves its entries' actor null. The nullable JSON origin stays empty for the panel's own pages, and the changes column holds a list of `FieldChange` values.
 
 ## Register storage and access
 
@@ -33,17 +33,29 @@ Panels at different paths may share the table, and each reads the entries of its
 
 ## Understand recorded events
 
-A create and a delete each write an entry, and an update writes one only when its data changes. An action records its ID, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
+A create and a delete each write an entry, and an update writes one only when its data changes. A record action records its name, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
 
 A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record. A `password` field's value is redacted.
 
-Inside a [write transaction](../concepts/writes.md), the entry rolls back with the record. Otherwise Halogen records it when it dispatches the event after the write.
+An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
+
+| Where the action shows | The entry's resource |
+|---|---|
+| A resource's header or toolbar, as `CancelStaleOrders` on the orders list | The resource's slug, `orders` |
+| The header of a schema page, a custom page or a dashboard other than the home one | The page's slug under its cluster's |
+| The user menu, the tenant menu, a multi-factor provider, the home dashboard's header, or a `PanelAction` that `Panel::action` adds | None |
+
+A refused run, a failed one and a Precognition request write nothing. A form action such as `UseCustomerCountry` writes no entry of its own: the country it fills reaches the order with the save, which has its entry.
+
+Inside a [write transaction](../concepts/writes.md), the entry rolls back with the write. Otherwise Halogen records it as it dispatches the [write event](../reference/events.md#write-events).
 
 The log also keeps the logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor. An import's end gives the rows written and refused. A failed login has none and goes to the security log alone.
 
 The [origin](../reference/events.md#write-events) tells readers how the actor made the change: an [MCP](../integrations/mcp-server.md) entry reads “Olivia Martin via Claude”, and [API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) entries read “via the API” and “via the assistant”. Client tokens stay private.
 
-`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, exports, imports and timeline out, and `#[halogen::page(.., without_activity_log)]` a page's saves. Record the application's work outside the panel yourself.
+### Leave a resource or a page out
+
+`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, action runs, exports, imports and timeline out. `#[halogen::page(.., without_activity_log)]` leaves a schema page's saves and its header actions' runs out. The boot refuses the flag on a page that has neither a `submit` nor header actions. Its problem names the page's type, then says `` has no `submit` and no header actions, so the activity log records nothing of it: remove its `without_activity_log` ``. Custom pages and dashboards have no such setting, and the log keeps their header actions' runs. Record the application's work outside the panel yourself.
 
 ## Keep a secret out of the log [#keep-a-secret-out]
 
@@ -67,11 +79,25 @@ Without that ability, the timeline follows View access. Each read applies the re
 
 ## Expose the Activity page
 
-The page's ability guards its navigation item and its route. A record's entries also need list access, the record's visibility and its scope, while anyone admitted to Activity reads the security entries that have no record.
+The page's ability guards its navigation item and its route. Each entry then shows to the readers that its place allows.
 
-A page's entries show to the readers who may open the page, with the fields that it shows them, and under tenants in the tenant that the save ran under. What someone changed on their [profile](../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
+| Entry | Shows to |
+|---|---|
+| A record's | Readers who may list the resource, see the record and reach it in their scope |
+| A deleted record's | Readers who may list the resource |
+| A resource's without a record, such as an action's run or an export's download | Readers who may list the resource |
+| A page's save or header action's run | Readers who may open the page, with the fields that it shows them |
+| One of no resource and no page, such as a login or a run from the user menu | Everyone admitted to Activity |
 
-Filter by actor, resource, event or date, and search by a record's key. Pages hold 25 entries, or 50 or 100 by choice. Halogen checks the records in chunks without a total, so a deeper page reads the entries before it.
+Under tenants, a record that exists shows wherever its scope and policy allow. Every other entry shows only under the tenant that wrote it. An entry of no resource and no page written under no tenant, such as a login, shows under each.
+
+A [record store](record-stores.md#declare-capabilities)'s `find` answers alike for a deleted record and for one outside the reader's reach. The log asks the store's `exists` about such a record. A store that doesn't declare `Exists` keeps its entries hidden, since the record may be another user's.
+
+What someone changed on their [profile](../users-and-access/profile.md) shows to them alone. The other readers see that the profile was saved.
+
+An action's entry reads with the action's label and has the kind `action`. When the panel has no action of that name, the entry reads with the name in words.
+
+Filter by actor, resource or page, event or date, and search by a record's key. Pages hold 25 entries, or 50 or 100 by choice. Halogen checks the records in chunks without a total, so a deeper page reads the entries before it.
 
 Activity follows the other items of the unlabelled group, and `NavigationItem::activity()` moves it to the third place in Sales.
 

@@ -10,18 +10,21 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Use `halogen::events` to observe [panel writes](../concepts/writes.md) and access decisions. Direct model writes use Laravel for Rust's model events. For token and client events, see [scoped access](../integrations/access.md#follow-token-and-client-events).
+Use `halogen::events` to observe [panel writes](../concepts/writes.md), action runs and access decisions. Direct model writes use Laravel for Rust's model events. For token and client events, see [scoped access](../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
-| Event | What the changes describe |
+| Event | Dispatched for |
 |---|---|
-| `RecordCreated` | The initial form values. Each prior value is null. |
-| `RecordUpdated` | Fields changed by a save. An unchanged save emits no update. |
-| `RecordDeleted` | Values before deletion or trashing. Each resulting value is null. |
-| `ActionRan` | Form columns changed by a record action. |
-| `BulkActionRan` | One record in a bulk run. Skipped records and rolled-back writes leave no committed event. |
-| `PageSaved` | Fields of a [schema page](../pages/schema-pages.md) that a save changed from what its `mount` gave. An unchanged save emits none. |
+| `RecordCreated` | A create. Its changes hold the initial form values, each from null. |
+| `RecordUpdated` | A save that changes a field, with the fields it changed. An unchanged save dispatches none. |
+| `RecordDeleted` | A delete or a move to the trash, with the values before it, each to null. |
+| `ActionRan` | A record action's run, with the form's columns that it changed. |
+| `BulkActionRan` | A bulk run on one record, with its changes. A skipped record and a rolled-back write leave no committed event. |
+| `PageSaved` | A save of a [schema page](../pages/schema-pages.md) that changes a field from what its `mount` gave, with those fields. An unchanged save dispatches none. |
+| `ResourceActionRan` | A resource action's run on no record, from one of the resource's headers or its toolbar. |
+| `PageActionRan` | A header action's run on a schema page, a [custom page](../pages/custom-pages.md) or a [dashboard](../widgets/dashboards.md). |
+| `PanelActionRan` | A run of the panel's own action: the user menu's, the tenant menu's, a multi-factor provider's, or a `PanelAction` that `Panel::action` adds. |
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -30,10 +33,14 @@ Use `halogen::events` to observe [panel writes](../concepts/writes.md) and acces
 | `key` | `Value` | Primary key, even when the URL uses a slug or number |
 | `actor` | `Value` | User's key |
 | `origin` | `Origin` | Interface through which the user acted |
-| `action` | `String` | Wire name such as `mark-as-shipped`, on the two action events only |
+| `action` | `String` | Wire name such as `mark-as-shipped`, on the five action events only |
 | `changes` | `Vec<FieldChange>` | Changed fields with their values before and after the write |
 
 `PageSaved` has `page`, the page's slug under its cluster's, such as `website/settings`, in place of `resource` and `key`. Its `password` fields are redacted, and the user's current password isn't among them.
+
+`ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `key` and no `changes`. `ResourceActionRan` has `resource`. `PageActionRan` has `page` in place of `resource`, as `PageSaved` does, and it's empty for the home dashboard. `PanelActionRan` has neither.
+
+Each of the three follows the action's `handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request dispatch none. A [form action](../forms/form-actions.md) dispatches no event: the value it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no changes, since the panel can't compare what it wrote.
 
 Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values appear as `[redacted]` unless null. Many-to-many changes use related keys as strings.
 
@@ -106,7 +113,7 @@ Start with `halogen.{panel}.{resource}`. Strip outer slashes from the panel path
 
 ## Testing events
 
-Install an event fake before the request and match the expected payload with `assert_write_event` or `assert_security_event`. Use the broadcast fake with `assert_record_broadcast` for delivery. Run a separate test with listeners active to verify that a sold-out product loses its featured flag.
+Install an event fake before the request and match the expected payload with `assert_write_event` or `assert_security_event`. `assert_write_event` takes each write event, the three runs on no record among them. Use the broadcast fake with `assert_record_broadcast` for delivery. Run a separate test with listeners active to verify that a sold-out product loses its featured flag.
 
 ## See also
 

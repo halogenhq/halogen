@@ -51,6 +51,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 - A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
 - An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
+- The activity log keeps each run of an action on no record: a resource's, a page's header action and the panel's own, such as the user menu's. The panel dispatches `ResourceActionRan`, `PageActionRan` and `PanelActionRan` for them, and the Activity page shows each to whom may list the resource or open the page.
+- A record store tells a record that is gone from one that the user may not see: `Capability::Exists` with `RecordStore::exists` in Rust, `StoreExister` in Go. The Activity page then shows the entries of a record that is gone, its deletion among them, as a model's.
 
 ### Changed
 
@@ -82,6 +84,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
+- `without_activity_log` on a schema page leaves its header actions' runs out of the activity log beside its saves, and the boot refuses it only on a page with neither.
+- Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
 
 ### Fixed
 
@@ -119,6 +123,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 - Rust: a row of an import that creates a record writes the columns of its file and those that the import fills, as Go does. It also wrote the default of a disabled or read-only field whose column the file left out.
+- Rust: an action that `Panel::resources_with` adds to a resource dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan`, as in Go, so the activity log and the open lists learn of its run.
 
 ## [0.4.1] - 2026-12-17
 

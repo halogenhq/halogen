@@ -66,6 +66,10 @@ pub enum Capability {
     Update,
     /// It deletes a record, which the delete actions run.
     Delete,
+    /// It tells a record that is gone from one that the user may not see, which
+    /// [`find`](RecordStore::find) answers alike. The activity log asks it, so that the entries of a
+    /// record that is gone, its deletion among them, show.
+    Exists,
 }
 
 impl Capability {
@@ -76,6 +80,7 @@ impl Capability {
             Self::Create => "create",
             Self::Update => "update",
             Self::Delete => "delete",
+            Self::Exists => "exists",
         }
     }
 }
@@ -132,6 +137,12 @@ pub trait RecordStore<U>: TableSource<U> {
     fn delete(&self, key: &str, user: &U) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (key, user);
         async { Err(unsupported::<U, Self>(Capability::Delete)) }
+    }
+
+    /// Whether the store holds a record whose key is `key`, whoever may see it.
+    fn exists(&self, key: &str) -> impl Future<Output = laravel::Result<bool>> + Send {
+        let _ = key;
+        async { Err(unsupported::<U, Self>(Capability::Exists)) }
     }
 }
 
