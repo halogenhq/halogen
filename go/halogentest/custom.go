@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"halogenhq.dev/halogen/internal/contract"
 )
 
 // AssertCustomProps checks that the props that props, parts of a page such
@@ -100,7 +101,7 @@ func violations(compiled *jsonschema.Schema, props any, owner string) []string {
 		return nil
 	}
 	var found []string
-	collect(invalid.BasicOutput(), &found)
+	contract.Collect(invalid.BasicOutput(), &found)
 	for i, problem := range found {
 		found[i] = "- " + owner + strings.TrimPrefix(problem, " ")
 	}

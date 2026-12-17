@@ -5,17 +5,17 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/rich-editor-collaborative.json": richEditorCollaborative,
 	})
 }
 
-func richEditorCollaborative(t testing.TB) []halogentest.Parts {
+func richEditorCollaborative(t testing.TB) []conformance.Parts {
 	collaborative := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewRichEditor(&r.Content).
 			ToolbarButtons(
@@ -25,7 +25,7 @@ func richEditorCollaborative(t testing.TB) []halogentest.Parts {
 			Collaborative())
 	})
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Form: new(collaborative)},
 	}
 }

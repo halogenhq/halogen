@@ -7,7 +7,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -15,8 +15,8 @@ func init() {
 	declarations["v1/one-time-code-input.json"] = oneTimeCodeInput
 }
 
-func oneTimeCodeInput(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func oneTimeCodeInput(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewOneTimeCodeInput(&p.Slug).Required().SubmitOnCompletion(),

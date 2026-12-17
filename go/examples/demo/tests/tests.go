@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 
 	"demo/bootstrap"
 	"demo/database/seeders"
@@ -94,7 +95,7 @@ func Staff(t testing.TB, ctx context.Context, role models.Role) *models.User {
 func As(t testing.TB, client *laraveltest.Client, role models.Role) *webtest.Client {
 	t.Helper()
 
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), string(role))
+	return conformance.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), string(role))
 }
 
 // AsUser returns a browser that sends its requests as user, past their

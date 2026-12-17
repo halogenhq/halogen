@@ -5,20 +5,20 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/editable-columns.json":           editableColumns,
 		"v1/select-column-relationship.json": relatedSelectColumn,
 	})
 }
 
-func editableColumns(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func editableColumns(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title),
@@ -43,8 +43,8 @@ func editableColumns(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func relatedSelectColumn(t testing.TB) []halogentest.Parts {
-	return []halogentest.Parts{
+func relatedSelectColumn(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title), table.NewSelectColumn(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").SearchableOptions())
 		}))},

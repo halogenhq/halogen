@@ -35,7 +35,7 @@ func components(value any, found func(name string, object map[string]any)) {
 }
 
 func TestEveryLayoutOfTheCorpusReadsAndWritesAsItsBuiltin(t *testing.T) {
-	files := jsonFiles(t, filepath.Join(conformance, "corpus", "v1"))
+	files := jsonFiles(t, filepath.Join(suites, "corpus", "v1"))
 	seen := map[string]bool{}
 	var failures []string
 	for _, file := range slices.Sorted(maps.Keys(files)) {

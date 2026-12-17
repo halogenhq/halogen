@@ -14,8 +14,7 @@ import (
 	"testing"
 
 	"go.laravel.com/laraveltest"
-
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 
 	"demo/models"
 	"demo/tests"
@@ -25,11 +24,11 @@ import (
 var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 
 func TestTheForgeAnswersEveryCase(t *testing.T) {
-	all := halogentest.ReadHTTPCases(t, cases)
+	all := conformance.ReadHTTPCases(t, cases)
 	forge := slices.DeleteFunc(all.Names(), func(name string) bool { return strings.HasPrefix(name, "smoke/") })
-	missing := halogentest.ReadKnownMissing(t, "known-missing.json")
-	all.RunEach(t, forge, missing, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+	missing := conformance.ReadKnownMissing(t, "known-missing.json")
+	all.RunEach(t, forge, missing, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {
 		client := tests.New(t, laraveltest.Env(env))
-		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+		return client, conformance.ActAsFirst[models.User](t, client.Context(), "role")
 	})
 }
