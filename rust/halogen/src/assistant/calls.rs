@@ -583,7 +583,15 @@ impl<U: PanelUser> Calls<'_, U> {
                         self.read(Tool::ListRecords, arguments).await
                     }
                 },
-                SharedContext::Form(form) => json!({ "values": form.values }),
+                SharedContext::Form(form) => match self.toolbox().shared_form(form).await {
+                    Ok(values) => values,
+                    Err(Refusal::Tool(error)) => error.into_value(),
+                    Err(Refusal::StepUp(_)) => ToolError::new("forbidden", "The user may not read this.").into_value(),
+                    Err(Refusal::Internal(error)) => {
+                        laravel::report(error);
+                        ToolError::new("failed", "The form couldn't be read.").into_value()
+                    }
+                },
                 SharedContext::Screen(_) => {
                     ToolError::new("unsupported", "A shared screen can't be read in this conversation.").into_value()
                 }
