@@ -1,15 +1,12 @@
 import {
-    addressInLocale,
     recordKey,
     recordUrl,
-    startingLocale,
     type ActionView,
     type EntryAction,
-    type FormLocales,
     type Infolist,
     type RecordView as View,
 } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -21,7 +18,7 @@ import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
 
 // Only an infolist with translatable entries shows it.
-const ContentLocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'ContentLocaleSwitcher');
+const InfolistLocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'InfolistLocaleSwitcher');
 
 // The record's page holds every entry in a card, and a modal holds them itself.
 type Place = { fillsPage?: boolean };
@@ -65,7 +62,11 @@ function RecordInfolist({
             );
     return (
         <>
-            {infolist.locales && fillsPage && <InfolistLocales locales={infolist.locales} />}
+            {infolist.locales && fillsPage && (
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
+                    <InfolistLocaleSwitcher locales={infolist.locales} />
+                </Suspense>
+            )}
             <InfolistRenderer
                 infolist={infolist}
                 record={record}
@@ -77,27 +78,6 @@ function RecordInfolist({
             />
             {runner.modal}
         </>
-    );
-}
-
-// The server reads the translatable entries in the page's `?locale=`, so a switch visits the page in another.
-function InfolistLocales({ locales }: { locales: FormLocales }) {
-    const { url } = usePage();
-    const shown = startingLocale(locales, url) ?? locales.active;
-    return (
-        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
-            <ContentLocaleSwitcher
-                locales={locales.available}
-                value={shown}
-                onChange={(locale) =>
-                    router.visit(addressInLocale(url, locale), {
-                        preserveScroll: true,
-                        preserveState: true,
-                        replace: true,
-                    })
-                }
-            />
-        </Suspense>
     );
 }
 
