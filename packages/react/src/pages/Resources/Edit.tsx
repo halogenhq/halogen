@@ -9,17 +9,21 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { HeaderActions } from '@/components/actions/header-actions';
-import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
+import { Suspense } from '@/components/suspense';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import type { PageLayout } from '@/types';
+
+const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton');
 
 type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 
@@ -103,7 +107,13 @@ Edit.layout = (props: Props & SharedProps): PageLayout => {
                         actions={headerActions}
                         states={actionStates}
                         choice="none"
-                        controls={discussion && <DiscussionButton discussion={discussion} />}
+                        controls={
+                            discussion && (
+                                <Suspense fallback={null}>
+                                    <DiscussionButton discussion={discussion} />
+                                </Suspense>
+                            )
+                        }
                     />
                 ),
             },
