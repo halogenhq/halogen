@@ -2,6 +2,7 @@
 package posts
 
 import (
+	"encoding/json/v2"
 	"html/template"
 	"net/http"
 
@@ -9,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
+
+	settings "github.com/halogenhq/halogen-settings/go"
 
 	"demo/admin"
 	"demo/models"
@@ -20,6 +23,10 @@ type page struct {
 	Author      string
 	Publication string
 	Content     template.HTML
+	// StructuredData is the publisher's JSON-LD, which the template writes
+	// into its script element as JSON, with <, > and & escaped, so that no
+	// value of the editors' closes the element.
+	StructuredData any
 }
 
 // Preview shows a post as the website will, before it's published, GET
@@ -44,8 +51,9 @@ func Preview(r *web.Request) *web.Response {
 
 // Show shows a public post of a title on the website, GET
 // /read/{publication}/{post:slug}, under the title's slug and the post's,
-// which the newsletter's stories link to. A draft, a members' or private
-// post, one scheduled for later and one past its last day are not found.
+// which the newsletter's stories link to, with the publisher's JSON-LD from
+// the publication's settings. A draft, a members' or private post, one
+// scheduled for later and one past its last day are not found.
 func Show(r *web.Request) *web.Response {
 	publication, err := model.FromRoute[models.Publication](r)
 	if err != nil {
@@ -67,6 +75,28 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	publisher, err := settings.Load[admin.Settings](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	// PostHTML sanitizes the content.
-	return web.View("posts.show", page{Title: post.Title, Excerpt: post.Excerpt, Author: author.Name, Publication: publication.Name, Content: template.HTML(content)})
+	return web.View("posts.show", page{
+		Title: post.Title, Excerpt: post.Excerpt, Author: author.Name, Publication: publication.Name, Content: template.HTML(content),
+		StructuredData: structuredData(publisher.StructuredData),
+	})
+}
+
+// structuredData returns the publisher's JSON-LD as a value, or nil for none.
+// Settings refuse JSON that doesn't parse, so none shows when it doesn't.
+func structuredData(stored *string) any {
+	if stored == nil {
+		return nil
+	}
+	var data any
+	if err := json.Unmarshal([]byte(*stored), &data); err != nil {
+		return nil
+	}
+
+	return data
 }

@@ -35,9 +35,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             None => Ok(None),
         }
     };
-    let form = built("form", quote!(::halogen::form::Form), true)?
-        .map(|form| quote!(::halogen::macro_support::FormSpec::from(#form)))
-        .expect("`form` is required");
+    // A resource without a create or edit page leaves `form` out, and takes the trait's empty one.
+    let form = quote!(::halogen::macro_support::FormSpec::from(
+        <Self as ::halogen::StoreHooks>::form(::halogen::form::Form::new())
+    ));
     let table = built("table", quote!(::halogen::table::Table), true)?
         .map(|table| quote!(::halogen::macro_support::TableSpec::from(#table)))
         .expect("`table` is required");

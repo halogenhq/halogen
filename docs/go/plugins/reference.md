@@ -66,6 +66,12 @@ A setter takes what the application decides in code, such as a sidebar group, a 
 
 A plugin's resources and pages are values that the plugin configures before it adds them, with setters such as a page's `NavigationGroup`, `Slug` and `NavigationSort`. A plugin's own setters pass the application's choices on to them.
 
+### The plugin's place in the panel [#placement]
+
+[`halogen.Placement`](https://pkg.go.dev/halogenhq.dev/halogen#Placement) holds where the application files the plugin's resources and pages: one of its clusters with `Cluster`, or a sidebar group with `NavigationGroup`. Keep one in the plugin's value, starting from the plugin's own group, and let the plugin's `Cluster` and `NavigationGroup` setters pass the application's choice to it.
+
+In `Register`, a resource, a store resource, a custom page or a schema page takes it with its `Placement` setter. In a cluster, their items go to the cluster's sub-navigation and take no group. A link that the plugin adds to the sidebar beside them takes `SidebarGroup()`: the cluster's own group in a cluster, or else the placement's.
+
 ## Reading the plugin [#reading-the-plugin]
 
 A plugin's page, handler and render hook read the value that the request's panel listed with `halogen.PluginOf[P](ctx)`, as Filament's `Plugin::get()` does. A job reads the value of the panel whose request dispatched it, since the job carries that panel's ID. Anywhere else, such as in a command, `PluginOf` reads the value of the first of the application's panels that registered with the plugin:
@@ -77,6 +83,8 @@ It fails when the panel of the request or the job lacks the plugin, or elsewhere
 ```text
 halogen: no panel of the application has a plugin of type *plugins.CatalogLinks
 ```
+
+`halogen.UserNameOf(ctx, user)` names a user as the same panel's user menu does: what the application gives [`UserNameFunc`](../panels/configuration.md#navigation-and-appearance), or else the user's `name` attribute, their login or their key. Store it with what the user did, such as who started a backup, since the plugin can't read the application's model.
 
 ## Settings [#config]
 
@@ -264,6 +272,10 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 ## Actions that call a service
 
 A panel may run every action in a transaction, and a plugin can't tell which application does. An action that calls a service, such as a backup's storage or a health check's probe, takes [`WithoutDatabaseTransactions`](../actions/write-an-action.md#call-a-service) in its definition. The transaction would hold a connection and its locks for the length of the call, and on PostgreSQL a query that fails would fail each query after it. Test the action on a panel with `DatabaseTransactions()`, as well as on one without.
+
+## A panel's imports among the runs [#import-runs]
+
+A queued import runs as a workflow, among the application's own runs that `workflow.Runs` lists. `imports.IsRun(run.Attributes)` tells an import's run by its labels. Its retry is the import's **Try again**, which checks whose import it is and that its [files are kept](../deployment/workers.md), so a plugin that lists the runs offers neither a retry nor a cancel of one.
 
 ## What the boot checks
 

@@ -167,23 +167,3 @@ type Leadable interface{ leadable() }
 
 func (*Post) leadable()   {}
 func (*Meetup) leadable() {}
-
-// Setting is the publication's settings: the one row that the Settings page
-// edits.
-type Setting struct {
-	model.Model
-
-	ID       int64   `json:"id"`
-	SiteName string  `json:"site_name"`
-	Tagline  *string `json:"tagline"`
-	// ContactEmail is where readers write to the newsroom, and the sender of
-	// the magazine's mail.
-	ContactEmail string `json:"contact_email"`
-	// CommentsEnabledByDefault is whether a new post opens for comments.
-	CommentsEnabledByDefault *bool `json:"comments_enabled_by_default" db:",default"`
-	// StructuredData is the publisher's JSON-LD, which the website embeds in
-	// every page.
-	StructuredData *string   `json:"structured_data"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-}

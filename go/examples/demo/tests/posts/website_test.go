@@ -7,12 +7,16 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
+	settings "github.com/halogenhq/halogen-settings/go"
+
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
 
 // The website reads a post outside the panels, at its title's slug and its
-// own, from its publication time through its last day.
+// own, from its publication time through its last day, with the publisher's
+// JSON-LD from the publication's settings.
 
 func TestTheWebsiteShowsAPublicPostUnderItsTitlesSlugAndItsOwn(t *testing.T) {
 	client := tests.New(t)
@@ -68,4 +72,34 @@ func TestTheWebsiteShowsAPublicPostUnderItsTitlesSlugAndItsOwn(t *testing.T) {
 
 	// Any other address is a 404, outside the panels as inside them.
 	guest.Get("/forge/posts/" + public.Slug).AssertNotFound()
+}
+
+func TestAPublicPostCarriesThePublishersJSONLDWhichNoValueBreaksOutOf(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	author := tests.Staff(t, ctx, models.RoleAuthor)
+	post := models.Post{
+		PublicationID: forge.ID, UserID: author.ID, Title: "Async Rust in production",
+		Published: true, PublishedAt: new(date.Now(ctx).Add(-time.Hour)), Visibility: models.VisibilityPublic,
+	}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	publication := admin.Settings{}.Defaults()
+	if err := settings.Save(ctx, &publication); err != nil {
+		t.Fatal(err)
+	}
+	guest := client.NewBrowser()
+	guest.Get("/read/forge/async-rust-in-production").AssertOK().AssertDontSee("application/ld+json")
+
+	publication.StructuredData = new(`{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
+		`"name":"The Forge</script><script>alert(1)</script>"}`)
+	if err := settings.Save(ctx, &publication); err != nil {
+		t.Fatal(err)
+	}
+	guest.Get("/read/forge/async-rust-in-production").AssertOK().
+		AssertSee(`<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
+			`"name":"The Forge\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e"}</script>`).
+		AssertDontSee("<script>alert(1)")
 }

@@ -35,7 +35,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000011_create_agenda_items_table", Run: createAgendaItemsTable},
 	{Name: "0001_01_01_000012_create_subscribers_table", Run: createSubscribersTable},
 	{Name: "0001_01_01_000013_create_issues_table", Run: createIssuesTable},
-	{Name: "0001_01_01_000014_create_settings_table", Run: createSettingsTable},
 	{Name: "0001_01_01_000015_create_activity_log_table", Run: createActivityLogTable},
 	{Name: "0001_01_01_000016_create_notifications_table", Run: createNotificationsTable},
 	{Name: "0001_01_01_000018_create_unaccent_extension", Run: createUnaccentExtension},

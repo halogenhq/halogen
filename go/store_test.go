@@ -115,6 +115,19 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 	}
 }
 
+func TestAStoreResourceWithoutAFormBootsWithoutThePagesThatFillOne(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
+		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }, Update: func(*clipping) auth.Ability[user] { return everyone() }}).
+		WithoutCreatePage().WithoutViewPage().
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })))
+	if want := "it has an Edit page, whose form has no field: give the resource a Form, or leave the page out with WithoutEditPage"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if strings.Contains(message, "a Create page, whose form") {
+		t.Errorf("the boot error names the Create page that the resource leaves out:\n%s", message)
+	}
+}
+
 func TestAStoreResourcesAccessOpensOnlyWhatItRuns(t *testing.T) {
 	message := boot(t, scripted().Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
 		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }}).

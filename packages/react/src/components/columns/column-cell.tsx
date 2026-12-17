@@ -6,14 +6,14 @@ import {
     type CustomColumnProps,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { isCustomColumn } from '@halogenhq/core/table';
+import { awaitsLazyState, isCustomColumn } from '@halogenhq/core/table';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
-import { isBlank } from '@/components/columns/placeholder';
+import { isBlank, LazyPlaceholder } from '@/components/columns/placeholder';
 import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell, valueText } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
 import { Tip } from '@/components/patterns/tip';
@@ -77,6 +77,7 @@ function HostColumnCell({
     value,
     record,
 }: Omit<ColumnCellProps<CustomColumn>, 'write'> & { link?: RowLinkWrapper }) {
+    if (awaitsLazyState(column, record)) return <LazyPlaceholder label={column.label} />;
     const own = cellState(record, column.name);
     const tooltip = own?.tooltip ?? column.tooltip;
     const description = own?.description ?? (column.description ? record[column.description] : undefined);

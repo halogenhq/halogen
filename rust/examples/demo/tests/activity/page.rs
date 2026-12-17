@@ -6,7 +6,7 @@ use app::admin::actions::{Approve, ApproveSelected};
 use app::admin::pages::SettingsPage;
 use app::admin::profile::ProfilePage;
 use app::admin::resources::{CommentResource, PostResource, StaffResource, SubscriberResource};
-use app::models::{Post, Role, Setting, Subscriber, User};
+use app::models::{Post, Role, Subscriber, User};
 use halogen::action::DeleteAction;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
@@ -337,7 +337,6 @@ async fn changes_of(app: &Application, member: &User, page: &str) -> Option<Vec<
 async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel::Result<()> {
     let [forge, anvil] = [forge().await?, anvil().await?];
     let staff = Masthead::hire().await?;
-    Setting::factory().create().await?;
     let settings = app.halogen().tenant(&forge).page_url::<SettingsPage>();
     app.patch(&settings)
         .json(json!({

@@ -406,6 +406,14 @@ impl RecordStore<User> for ReadOnlyLibrary {
     }
 }
 
+/// The images with the Edit page that the library serves, and no form to fill it.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "formless", without_create_page)]
+impl halogen::StoreHooks for FormlessImageResource {
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+}
+
 #[halogen::resource(store = ReadOnlyLibrary, policy = ImagePolicy, user = User, without_create_page)]
 impl halogen::StoreHooks for ReadOnlyImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
@@ -752,6 +760,22 @@ fn a_store_that_writes_its_record_alone_refuses_a_related_field() {
         ),
         "{report}"
     );
+}
+
+#[test]
+fn a_resource_without_a_form_boots_without_the_pages_that_fill_one() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<FormlessImageResource>();
+    let report = boot_report(&panel);
+    assert!(
+        report.contains(
+            "FormlessImageResource has an Edit page, whose form has no field: give the resource `fn form`, or leave \
+             the page out with `without_edit_page`"
+        ),
+        "{report}"
+    );
+    assert!(!report.contains("a Create page, whose form"), "{report}");
 }
 
 #[test]

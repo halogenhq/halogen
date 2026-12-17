@@ -96,6 +96,8 @@ semver = { version = "1.0.28", features = ["serde"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 # Checks a formatting locale as the Unicode BCP 47 locale identifier that `Intl` reads, before it reaches the renderer.
 icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
+# Picks a counted message's form by the locale's CLDR plural rules, as `Intl.PluralRules` does in the renderer.
+icu_plurals = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 # `Panel::ssr`: turns off the host's Inertia server for a panel without it, which `laravel::inertia` has no name for, on
 # laravel-rust's version.
 inertia-laravel-rust = { version = "0.1.2", default-features = false, features = ["ssr"] }
