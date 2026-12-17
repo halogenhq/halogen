@@ -13,17 +13,17 @@ prerequisites:
 filament: TextEntry
 ---
 
-`TextEntry` displays a read-only value from a model column, a calculation, a related record, an aggregate or another service.
+`TextEntry` shows a read-only value: a model column's, a related record's, an aggregate of related records, a value computed from the record or one that another service holds.
 
 ## Usage
 
-Use this `Infolist<Order>` builder in the order resource. It gives the order number a full row, shows the status as a badge and reads the customer name through `Order::customer`. The placement time has an absolute tooltip and the notes take up to four lines.
+This `Infolist<Order>` builder sits in the order resource. The order number heads the page on a full row, and the status shows as a badge. The customer's name comes through `Order::customer`. The placement time shows how long ago it was, with the exact time in a tooltip, and the notes take up to four lines.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
 
-**Binds to:** scalar and list columns, related columns, aggregates, serializable results of `TextEntry::computed` and the values that `TextEntry::loaded` reads.
+**Binds to:** a scalar or list column of the model, a column of a related record, an aggregate of related records, the serializable result of `TextEntry::computed`, the values that `TextEntry::loaded` reads, and a [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) that a form field keeps in rows of its own, through `TextEntry::related::<R>`.
 
-**Compiles only on:** the value types each formatter supports. Date methods require `DateTime`, number methods require `Numeric` and rich text requires `Text`. The order number is a string even when it contains only digits.
+**Compiles only on:** the value types that each formatter takes. The date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one. `numeric`, `money` and `locale` take a number. `separator`, `markdown`, `html` and the attachment setters take text. The list setters take a list column, a computed list or a relationship. The order number is a `String` even when it holds only digits.
 
 <details>
 <summary>Why the order number can't display a date and time</summary>
@@ -40,56 +40,56 @@ error[E0277]: a date component can't show a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Prefix](#prefix) | `prefix` | `impl Into<Label>` | Puts text before a value. |
-| [Suffix](#suffix) | `suffix` | `impl Into<Label>` | Adds a unit or other trailing text. |
-| [Visible value limit](#limit) | `limit` | `u32` | Shortens by character count. |
-| [Word limit](#words) | `words` | `u32` | Stops at a word boundary. |
-| [Line limit](#line_clamp) | `line_clamp` | `u8` | Caps the displayed lines. |
-| [Single line](#without_wrap) | `without_wrap` | None | Clips at the available width. |
-| [Size](#size) | `size` | `TextSize` | Chooses the text size. |
-| [Weight](#weight) | `weight` | `FontWeight` | Chooses the font weight. |
-| [Font family](#font_family) | `font_family` | `FontFamily` | Selects a theme font. |
-| [Icon](#icon) | `icon` | `Icon` | Adds a symbol. |
-| [Icon color](#icon_color) | `icon_color` | `Color` | Sets the symbol's tone. |
-| [Icon position](#icon_position) | `icon_position` | `IconPosition` | Places the symbol relative to the value. |
-| [Clipboard copying](#copyable) | `copyable` | None | Lets users copy the value. |
-| [Badges](#badge) | `badge` | None | Shows a badge for each item. |
-| [Fallback color](#color) | `color` | `Color` | Chooses a default tone. |
-| [Value colors](#colors) | `colors` | pairs of a value and a `Color` | Maps individual values to tones. |
-| [Value labels](#labels) | `labels` | pairs of a value and a label | Names stored values. |
-| [Calendar date](#date) | `date` | None | Shows the date alone. |
-| [Date and time](#date_time) | `date_time` | None | Includes both date and clock. |
-| [Clock time](#time) | `time` | None | Shows the clock alone. |
-| [Relative time](#since) | `since` | None | Describes elapsed or remaining time. |
-| [Date detail](#date_style) | `date_style` | `DateStyle` | Chooses calendar detail. |
-| [Time detail](#time_style) | `time_style` | `DateStyle` | Chooses clock detail. |
-| [Calendar date tooltip](#date_tooltip) | `date_tooltip` | None | Gives the date on hover or focus. |
-| [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | None | Gives an absolute timestamp. |
-| [Clock time tooltip](#time_tooltip) | `time_tooltip` | None | Gives the clock time. |
-| [Relative time tooltip](#since_tooltip) | `since_tooltip` | None | Shows elapsed or remaining time. |
-| [Time zone](#timezone) | `timezone` | an IANA zone | Displays a timestamp in a named zone. |
-| [Decimal places](#numeric) | `numeric` | `u8` | Fixes the number of fractional digits. |
-| [Currency](#money) | `money` | an ISO 4217 code | Shows an amount in a currency. |
-| [Formatting locale](#locale) | `locale` | a BCP 47 tag | Chooses the number conventions. |
-| [Lines of values](#list) | `list` | None | Starts each item on a line. |
-| [Bullet points](#bulleted) | `bulleted` | None | Adds a bullet to each line. |
-| [Visible item limit](#limit_list) | `limit_list` | `u32` | Counts items beyond the visible subset. |
-| [List expansion](#expandable_limited_list) | `expandable_limited_list` | None | Reveals or collapses remaining items. |
-| [Text separator](#separator) | `separator` | `impl Into<String>` | Splits a string into display items. |
-| [Markdown](#markdown) | `markdown` | None | Converts Markdown to safe HTML. |
-| [HTML](#html) | `html` | None | Displays sanitized HTML. |
-| [Attachments disk](#file_attachments_disk) | `file_attachments_disk` | a disk's name | Resolves image paths in rich text. |
-| [Attachments visibility](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Chooses public or signed image links. |
+| [Prefix](#prefix) | `prefix` | `impl Into<Label>` | Puts text before the value. |
+| [Suffix](#suffix) | `suffix` | `impl Into<Label>` | Puts a unit or other text after the value. |
+| [Visible value limit](#limit) | `limit` | `u32` | Cuts the text after a number of characters. |
+| [Word limit](#words) | `words` | `u32` | Cuts the text after a number of words. |
+| [Line limit](#line_clamp) | `line_clamp` | `u8` | Caps the lines that the text wraps onto. |
+| [Single line](#without_wrap) | `without_wrap` | Nothing | Keeps the text on one line. |
+| [Size](#size) | `size` | `TextSize` | Sets the text size. |
+| [Weight](#weight) | `weight` | `FontWeight` | Sets the font weight. |
+| [Font family](#font_family) | `font_family` | `FontFamily` | Sets one of the theme's fonts. |
+| [Icon](#icon) | `icon` | `Icon` | Adds an icon. |
+| [Icon color](#icon_color) | `icon_color` | `Color` | Colors the icon. |
+| [Icon position](#icon_position) | `icon_position` | `IconPosition` | Puts the icon before or after the value. |
+| [Clipboard copying](#copyable) | `copyable` | Nothing | Adds a button that copies the value. |
+| [Badges](#badge) | `badge` | Nothing | Shows each item as a badge. |
+| [Fallback color](#color) | `color` | `Color` | Colors the values without a color of their own. |
+| [Value colors](#colors) | `colors` | `(value, Color)` pairs | Colors each value. |
+| [Value labels](#labels) | `labels` | `(value, label)` pairs | Shows a label for each stored value. |
+| [Calendar date](#date) | `date` | Nothing | Shows the date alone. |
+| [Date and time](#date_time) | `date_time` | Nothing | Shows the date and the time. |
+| [Clock time](#time) | `time` | Nothing | Shows the time alone. |
+| [Relative time](#since) | `since` | Nothing | Shows how long ago, or how far ahead. |
+| [Date detail](#date_style) | `date_style` | `DateStyle` | Sets the length of the date. |
+| [Time detail](#time_style) | `time_style` | `DateStyle` | Sets the length of the time. |
+| [Calendar date tooltip](#date_tooltip) | `date_tooltip` | Nothing | Gives the date on hover or focus. |
+| [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | Nothing | Gives the date and time on hover or focus. |
+| [Clock time tooltip](#time_tooltip) | `time_tooltip` | Nothing | Gives the time on hover or focus. |
+| [Relative time tooltip](#since_tooltip) | `since_tooltip` | Nothing | Gives how long ago on hover or focus. |
+| [Time zone](#timezone) | `timezone` | An IANA zone | Shows a timestamp in a named zone. |
+| [Decimal places](#numeric) | `numeric` | `u8` | Fixes the digits after the decimal separator. |
+| [Currency](#money) | `money` | An ISO 4217 code | Shows the number as an amount. |
+| [Formatting locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |
+| [Lines of values](#list) | `list` | Nothing | Starts each item on a line of its own. |
+| [Bullet points](#bulleted) | `bulleted` | Nothing | Shows the items as bullet points. |
+| [Visible item limit](#limit_list) | `limit_list` | `u32` | Shows the first items and counts the rest. |
+| [List expansion](#expandable_limited_list) | `expandable_limited_list` | Nothing | Lets the user show and hide the rest. |
+| [Text separator](#separator) | `separator` | `impl Into<String>` | Splits text into items. |
+| [Markdown](#markdown) | `markdown` | Nothing | Renders Markdown as sanitized HTML. |
+| [HTML](#html) | `html` | Nothing | Renders sanitized HTML. |
+| [Attachments disk](#file_attachments_disk) | `file_attachments_disk` | A disk's name | Shows the HTML's images from a disk. |
+| [Attachments visibility](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Chooses public or signed image URLs. |
 
-Use [entry options](entry-basics.md) for labels, grid position, access, links and actions.
+[Entry basics](entry-basics.md) covers the label, the placeholder, the grid, access, links and actions.
 
 ## Text
 
-Place individual entries in the tuple you pass to `infolist.components`. Each formatter changes the presentation while preserving the model value. A prefix and a suffix take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Pass the entries to `infolist.components` as a tuple. A formatter changes how the value shows, and the record's value stays as it is. A prefix and a suffix take words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Prefix
 
-`TextEntry::prefix` puts a number sign before an order number. The stored number remains the route key without that sign.
+`prefix` puts a number sign before the order number. The stored number stays the route key, without the sign.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/4]{meta='title="src/admin/resources/orders.rs" preview="A Number entry showing the first order as #10263, with the # prefix before the stored number."'}
 
@@ -97,7 +97,7 @@ Place individual entries in the tuple you pass to `infolist.components`. Each fo
 
 ### Suffix
 
-Include the leading space in `suffix(" units")` to separate the unit from the whole-number stock count in the product infolist.
+`suffix(" units")` follows the product's stock count, a whole number. The leading space sets the unit apart from the count.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A Stock entry showing 25 units for the headphones, the unit suffix after the count."'}
 
@@ -105,7 +105,7 @@ Include the leading space in `suffix(" units")` to separate the unit from the wh
 
 ### Visible value limit [#limit]
 
-This product infolist uses `limit(10)` to cut a name after ten characters. Hover over the shortened name to read the full text.
+`limit(10)` cuts the product's name after ten characters and adds an ellipsis. The whole name shows on hover. A limit of zero panics.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wirel followed by an ellipsis."'}
 
@@ -113,7 +113,7 @@ This product infolist uses `limit(10)` to cut a name after ten characters. Hover
 
 ### Word limit [#words]
 
-Use `words` when a character limit would cut through a word. This version shows the first two words and keeps the full product name in the tooltip.
+`words` cuts at a word's end, where a character limit would cut through a word. This entry shows the first two words, and the whole name on hover. A limit of zero panics.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless followed by an ellipsis."'}
 
@@ -121,7 +121,7 @@ Use `words` when a character limit would cut through a word. This version shows 
 
 ### Line limit [#line_clamp]
 
-`line_clamp` lets text wrap up to a line count. This order infolist gives the notes one column and one visible line. The browser still receives the complete notes.
+`line_clamp` lets the text wrap onto a number of lines, one or more, and clips the rest. These notes take one column and one line. The browser still receives all of the notes.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A Notes entry shows the first line of the delivery instructions and clips the rest."'}
 
@@ -129,13 +129,13 @@ Use `words` when a character limit would cut through a word. This version shows 
 
 ### Single line [#without_wrap]
 
-Entries wrap by default. `without_wrap()` keeps the value on a single line and clips it at the edge of the entry.
+An entry wraps its text. `without_wrap()` keeps the value on one line and clips it at the entry's edge.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.without_wrap)
 
 ### Size
 
-Import `TextSize` and `FontWeight` from `halogen::table`. The default size is small. Use `TextSize::Large` for a product name that serves as a heading.
+Text is small unless `size` sets another. `TextSize::Large` suits a product name that heads the page. Import `TextSize` and `FontWeight` from `halogen::table`.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="A Name entry showing Aria Wireless Headphones in large, semibold type."'}
 
@@ -143,13 +143,13 @@ Import `TextSize` and `FontWeight` from `halogen::table`. The default size is sm
 
 ### Weight
 
-`weight` controls emphasis independently of size. The product name above uses `FontWeight::SemiBold`.
+`weight` sets the emphasis apart from the size. The product name above uses `FontWeight::SemiBold`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.weight)
 
 ### Font family [#font_family]
 
-Import `halogen::table::FontFamily`. A monospaced SKU makes individual characters easier to compare. The theme supplies the font and `copyable` adds a clipboard button.
+`font_family` picks one of the theme's fonts, from `halogen::table::FontFamily`. A monospaced SKU makes its characters easier to compare, and `copyable` adds a button that copies it.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/10]{meta='title="src/admin/resources/products.rs" preview="An SKU entry showing AUD-1001 in a monospace font, with a copy button beside it."'}
 
@@ -157,7 +157,7 @@ Import `halogen::table::FontFamily`. A monospaced SKU makes individual character
 
 ### Icon
 
-Import `halogen::Icon` and add a map pin to the shipping country in the order infolist. For an icon provided by your asset module, use `Icon::custom`.
+`icon` takes an [icon](../panels/icons.md) from `halogen::Icon`, here a map pin before the shipping country. `Icon::custom` names an icon that your asset module provides.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."'}
 
@@ -165,7 +165,7 @@ Import `halogen::Icon` and add a map pin to the shipping country in the order in
 
 ### Icon color [#icon_color]
 
-With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Success` independently of the text. The default icon uses the muted text color.
+The icon takes the muted text color. `icon_color(Color::Success)` colors the pin and leaves the text as it is.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin precedes United States in Shipping country."'}
 
@@ -173,7 +173,7 @@ With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Succe
 
 ### Icon position [#icon_position]
 
-The pin comes before the value by default. Import `halogen::schema::IconPosition` in the orders module. Use `IconPosition::After` to move the pin after the country.
+The icon comes before the value. `IconPosition::After`, from `halogen::schema`, moves the pin after the country.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/13]{meta='title="src/admin/resources/orders.rs" preview="A map pin follows United States in Shipping country."'}
 
@@ -181,7 +181,7 @@ The pin comes before the value by default. Import `halogen::schema::IconPosition
 
 ### Clipboard copying [#copyable]
 
-`copyable()` gives the reader a named button beside the value, as on the [SKU](#font_family). The panel confirms a successful copy.
+`copyable()` puts a button beside the value, as on the [SKU](#font_family), which screen readers announce as **Copy** and the entry's label. It copies the stored value, a list's items separated by commas, and the panel confirms the copy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.copyable)
 
@@ -189,7 +189,7 @@ The pin comes before the value by default. Import `halogen::schema::IconPosition
 
 ### Badges [#badge]
 
-Use `badge()` to distinguish a status from the surrounding text. Badges start gray. In the order infolist, `HasOptions` and `HasColor` supply the status labels and palette.
+`badge()` sets a status apart from the text around it, one badge for each item of a list. A badge is gray unless `color` or `colors` gives it a color. Here `HasOptions` and `HasColor` give each order status its label and its color.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Status entry showing the first order’s status as a Shipped badge in its status colour."'}
 
@@ -197,7 +197,7 @@ Use `badge()` to distinguish a status from the surrounding text. Badges start gr
 
 ### Fallback color [#color]
 
-Set `color` to cover values without a matching color in the map. This `Infolist<Product>` uses `halogen::Color::Success` for every product name.
+`color` colors the values that `colors` doesn't name, and every value when there is no `colors`. This `Infolist<Product>` shows each product name in `Color::Success`.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless Headphones in green."'}
 
@@ -205,23 +205,23 @@ Set `color` to cover values without a matching color in the map. This `Infolist<
 
 ### Value colors [#colors]
 
-Pass pairs of typed values and `Color` tokens to `colors`. A later pair replaces an earlier color for the same key. `OrderStatus::colors()` lets the list and View page share a palette.
+`colors` takes pairs of a typed value and a `Color`. A later pair replaces an earlier one for the same value. `OrderStatus::colors()` gives the list's column and the View page one palette.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.colors)
 
 ### Value labels [#labels]
 
-Pass value and label pairs to `labels` or reuse an enum's `options()`. Unmapped values display as stored. The last label for a key wins. A key that can't serialize to JSON fails boot for both mappings.
+`labels` takes pairs of a typed value and its label, or an enum's `options()`. A value without a pair shows as stored, and a later pair replaces an earlier one. A value that doesn't serialize to JSON panics, in a label's pair or a color's.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.labels)
 
 ## Dates and times
 
-The request's locale controls formatting. For timestamps, the viewer's [time zone](../panels/time-zones.md) also determines which day and time the entry shows.
+The request's locale writes a date. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows. A timestamp without a date setter shows its date and time.
 
 ### Calendar date [#date]
 
-This order infolist uses `date()` to show the day the customer placed the order and omit the clock.
+`date()` shows the day that the customer placed the order, without the time.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/16]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows Nov 14, 2026 without a clock time."'}
 
@@ -229,7 +229,7 @@ This order infolist uses `date()` to show the day the customer placed the order 
 
 ### Date and time [#date_time]
 
-Use `date_time()` when the exact shipment time matters. In the order components, give an absent `shipped_at` a placeholder.
+`date_time()` suits a moment whose time matters, such as the shipment's. A placeholder covers an order whose `shipped_at` is `None`.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/17]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at entry showing the first order’s shipment as Nov 15, 2026, 4:05 PM."'}
 
@@ -237,7 +237,7 @@ Use `date_time()` when the exact shipment time matters. In the order components,
 
 ### Clock time [#time]
 
-`time()` keeps only the clock portion of `Order::placed_at`. The locale determines how to write the hour.
+`time()` keeps only the time of `Order::placed_at`. The locale decides how to write the hour.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
 
@@ -245,13 +245,13 @@ Use `date_time()` when the exact shipment time matters. In the order components,
 
 ### Relative time [#since]
 
-`since()` describes the distance from the time the page renders, such as **3 days ago**. Hover for the absolute date and time.
+`since()` shows the distance from the moment the page renders, such as **3 days ago**. The date and time show on hover.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.since)
 
 ### Date detail [#date_style]
 
-Import `DateStyle` from `halogen::table`. Choose `Short`, `Medium`, `Long` or `Full`. The default date style is `Medium`. This order infolist requests a long date with the month spelled out.
+`date_style` sets the length of the date of `date()` and `date_time()`: `DateStyle::Short`, `Medium`, `Long` or `Full`, from `halogen::table`. It is `Medium` unless set. This entry spells out the month.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/19]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows November 14, 2026 with the month spelled out."'}
 
@@ -259,7 +259,7 @@ Import `DateStyle` from `halogen::table`. Choose `Short`, `Medium`, `Long` or `F
 
 ### Time detail [#time_style]
 
-`time_style` controls the clock in `time()` and `date_time()`. The default `Short` omits seconds. This version requests `DateStyle::Medium` to include them.
+`time_style` sets the length of the time of `time()` and `date_time()`. It is `DateStyle::Short` unless set, which leaves out seconds, and `DateStyle::Medium` shows them.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30:00 AM, including seconds."'}
 
@@ -267,13 +267,13 @@ Import `DateStyle` from `halogen::table`. Choose `Short`, `Medium`, `Long` or `F
 
 ### Calendar date tooltip [#date_tooltip]
 
-Use `date_tooltip()` to show the calendar date on hover or focus without changing the main value.
+`date_tooltip()` shows the date on hover or focus, and leaves the value as it is. An entry has one date tooltip, so a later tooltip setter replaces it.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.date_tooltip)
 
 ### Date and time tooltip [#date_time_tooltip]
 
-Pair `date_time_tooltip()` with a relative placement time so the user can check the exact date and time.
+`date_time_tooltip()` beside a relative placement time lets the user check the exact date and time.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/21]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -281,23 +281,23 @@ Pair `date_time_tooltip()` with a relative placement time so the user can check 
 
 ### Clock time tooltip [#time_tooltip]
 
-Use `time_tooltip()` beside a calendar date when the time of day is secondary.
+`time_tooltip()` beside a calendar date gives the time of day, when it matters less than the day.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time_tooltip)
 
 ### Relative time tooltip [#since_tooltip]
 
-Pair `since_tooltip()` with an absolute timestamp to show elapsed time on hover or focus.
+`since_tooltip()` beside an exact timestamp gives how long ago it was.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.since_tooltip)
 
 ### Time zone [#timezone]
 
-Use an IANA zone to show a shipment in warehouse time. This order entry uses `America/Chicago` regardless of the viewer's zone.
+`timezone` takes an IANA zone, which shows a timestamp in that zone whatever the viewer's. This entry shows the shipment in the warehouse's time, `America/Chicago`.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."'}
 
-An unknown zone fails when you build the entry. Calendar dates and wall times describe no instant to shift, so the builder rejects a zone on those columns.
+A zone outside the IANA database panics. A calendar date or a wall time describes no instant to shift, so a zone on a `civil::Date` or `civil::DateTime` column panics too:
 
 ```text
 the `<entry>` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`
@@ -309,7 +309,7 @@ the `<entry>` entry holds a date or a wall time, which no time zone shifts, so i
 
 ### Decimal places [#numeric]
 
-Use `numeric` for a fixed number of decimal places. This product infolist shows two fractional digits for the price and uses the formatting locale's separators.
+`numeric` fixes the digits after the decimal separator, with the formatting locale's separators. The price shows two.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="Price shows 249.00 without a currency symbol."'}
 
@@ -317,7 +317,7 @@ Use `numeric` for a fixed number of decimal places. This product infolist shows 
 
 ### Currency [#money]
 
-Pass `money` an ISO 4217 code. The builder uppercases the code and rejects anything other than three ASCII letters. Currency conventions set the precision unless you specify `numeric` too.
+`money` takes an ISO 4217 code in either case, which it uppercases. Any other text than three ASCII letters panics. The currency sets the decimal places unless `numeric` sets others.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/25]{meta='title="src/admin/resources/orders.rs" preview="A Total entry showing the first order’s total as $378.00."'}
 
@@ -325,7 +325,7 @@ Pass `money` an ISO 4217 code. The builder uppercases the code and rejects anyth
 
 ### Formatting locale [#locale]
 
-This order infolist fixes the total's formatting to US English. `locale` takes a BCP 47 tag and fails at build time for malformed tags. The entry's label still follows the panel language.
+`locale` takes a BCP 47 tag, which writes the number in place of the page's formatting locale. This entry writes the total as US English does. A malformed tag, such as `en_US`, panics. The entry's label still follows the panel's language.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -333,11 +333,11 @@ This order infolist fixes the total's formatting to US English. `locale` takes a
 
 ## Lists
 
-A stored or computed list can use lines or bullets. A relationship to several records can use the same presentation.
+A list column, a computed list and a relationship to many records show their items separated by commas. The list setters show them on lines, as bullets or as badges.
 
 ### Lines of values [#list]
 
-Customer tags normally appear separated by commas. This `Infolist<Customer>` uses `list()` to give each tag its own line.
+`list()` gives each of the customer's tags a line of its own.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags lists wholesale and vip on separate lines."'}
 
@@ -345,7 +345,7 @@ Customer tags normally appear separated by commas. This `Infolist<Customer>` use
 
 ### Bullet points [#bulleted]
 
-Use `bulleted()` on the same column for a marker at the start of each line.
+`bulleted()` on the same column starts each line with a bullet.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/28]{meta='title="src/admin/resources/customers.rs" preview="Tags shows wholesale and vip as two bullet points."'}
 
@@ -353,7 +353,7 @@ Use `bulleted()` on the same column for a marker at the start of each line.
 
 ### Visible item limit [#limit_list]
 
-In the customer resource's `infolist`, show the first five order numbers as badges. `limit_list` counts the remaining items. The response still includes every number.
+`limit_list` shows the first items and counts the rest, as in "and 2 more". In the customer resource's `infolist`, the first five order numbers show as badges. The page still receives every number. A limit of zero panics.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/29]{meta='title="src/admin/resources/customers.rs" preview="An Orders entry with five order-number badges from #10263 to #10087 and a Show 2 more button."'}
 
@@ -361,13 +361,13 @@ In the customer resource's `infolist`, show the first five order numbers as badg
 
 ### List expansion [#expandable_limited_list]
 
-Add `expandable_limited_list()` alongside `limit_list` to let users reveal and collapse those remaining badges without another request.
+`expandable_limited_list()` beside `limit_list` turns the count into a **Show 2 more** button, which shows the rest and hides them again without another request.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.expandable_limited_list)
 
 ### Text separator [#separator]
 
-Use `separator` when the product stores keywords in one string. The renderer splits at commas, trims each item and drops empty items. The component below shows the keywords as badges.
+A product keeps its keywords in one string. `separator(",")` splits it at each comma, trims each item and drops the empty ones, and the list setters and `badge` then apply to the items.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."'}
 
@@ -375,11 +375,11 @@ Use `separator` when the product stores keywords in one string. The renderer spl
 
 ## Markdown and HTML
 
-The server sanitizes rich text before sending the entry state. The rich editor's allow-list keeps supported formatting and removes executable markup. [Content Security Policy](../deployment/csp.md) covers the browser's rules.
+The server sanitizes rich text before it sends the entry's state. The rich editor's allow-list keeps the formatting that the editor writes and drops anything that runs, so a `<script>` never reaches the page. [Content Security Policy](../deployment/csp.md) covers the browser's own rules.
 
 ### Markdown
 
-This order infolist gives notes the full grid width. `markdown()` converts their text to HTML before sanitization.
+`markdown()` turns the notes into HTML before the sanitizer runs. The notes take the grid's full width.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -387,7 +387,7 @@ This order infolist gives notes the full grid width. `markdown()` converts their
 
 ### HTML
 
-For a product description stored as HTML, use `html()` directly. This full-width entry shows **Not written yet** when there's no description.
+`html()` shows HTML that the record stores, such as a product's description, sanitized. This full-width entry shows **Not written yet** for a product without one.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/32]{meta='title="src/admin/resources/products.rs" preview="A Description entry showing the headphones’ formatted text: a paragraph with bold active noise cancelling and a two-item bullet list."'}
 
@@ -395,27 +395,31 @@ For a product description stored as HTML, use `html()` directly. This full-width
 
 ### Attachments disk [#file_attachments_disk]
 
-A [RichEditor](../forms/rich-editor.md) stores an attached image's path in the `data-id` of its `<img>`. Set `file_attachments_disk` beside `html()` to the disk the editor uses. The View page resolves that path into `src`. Images without `data-id` keep their existing `src`.
+A [RichEditor](../forms/rich-editor.md) stores the path of an attached image in the `data-id` of its `<img>`. `file_attachments_disk`, beside `html()`, names the disk that the editor uses, and the View page puts each path's URL in the image's `src`. An image without a `data-id` keeps its `src`.
 
-The `public` disk produces public URLs. Other disks default to signed URLs lasting 30 minutes.
+The `public` disk gives public URLs, and any other disk signed URLs that last 30 minutes. Markdown and plain text hold no editor's images, so an entry without `html()` fails the boot:
+
+```text
+the `description` entry's `file_attachments_disk` and `file_attachments_visibility` read the images of HTML, which it doesn't render: add `html()`, or drop them
+```
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.file_attachments_disk)
 
 ### Attachments visibility [#file_attachments_visibility]
 
-Pass `FileVisibility::Public` or `FileVisibility::Private` to `file_attachments_visibility` to match the editor's URL setting. With visibility alone, the entry reads from the application's default disk.
+`file_attachments_visibility` takes `FileVisibility::Public` or `FileVisibility::Private`, as the editor's URL setting does. With a visibility and no disk, the entry reads the images from the application's default disk. It needs `html()` too.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.file_attachments_visibility)
 
 ## Relationship values [#textentryrelationship]
 
-In the product resource's `infolist`, write both the relation and column as paths. The resource macro uses them to name this entry `category__name`.
+`TextEntry::relationship` takes a relation of the model and a column of the related model. Write both as paths in the resource's `infolist`, where the resource macro reads them and names the entry `category__name`.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."'}
 
-Each relation loads in a batch. A registered related resource supplies its scope and `view_any` check. A denial shows the placeholder. A relation to many records supplies a list.
+The View page loads each relation with the record, in one query. A registered resource of the related model applies its [scope](../resources/scoping.md) and its `view_any`, and a user whom it denies sees the placeholder. A relation to many records gives a list of the column's values.
 
-Keep relationship entries out of forms and unbound modal infolists. Without the relation path in the resource method, Halogen can't name the entry.
+A relationship entry shows on the View page alone, so a `Form` doesn't compile with one. Outside the `infolist()` of a `#[halogen::resource]`, such as in an action's modal, Halogen can't name the entry and panics:
 
 ```text
 an infolist can't name the relationship entry of `name`: write its relation as a path, as in `TextEntry::relationship(Post::user, User::name)`, in the `infolist()` of a `#[halogen::resource]`
@@ -425,11 +429,11 @@ an infolist can't name the relationship entry of `name`: write its relation as a
 
 ## Computed values [#textentrycomputed]
 
-Give `TextEntry::computed` a name distinct from form fields and a typed callback over the record. The return type determines the formatters. This product entry subtracts cost from price when a cost exists. It protects the margin with the same ability as the cost.
+`TextEntry::computed` takes a name and a function of the record, whose result serializes. The name also gives the default label, so keep it apart from the form's fields. The result's type decides the formatters. This entry subtracts the product's cost from its price when it has a cost, and shows only to users who may see the cost.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs"'}
 
-Use stored attributes in the callback. For information held by other records, use a relationship or an aggregate.
+The function reads the record's own attributes and runs no query. For what other records hold, use a relationship or an aggregate.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.computed)
 
@@ -439,30 +443,30 @@ A computed entry reads only the record. For a value that another service holds, 
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs"'}
 
-The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user whom the entry is hidden from causes no call.
+The name, `delivery`, also gives the default label. The View page calls the function with the record's key alone and waits for its answer, and so does a read of the record through the [HTTP API](../integrations/http-api.md) or the [MCP server](../integrations/mcp-server.md). In a [lazy section](entry-basics.md#sectionlazy), the entry loads once its section shows. A user from whom the entry is hidden causes no call.
 
-An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
+An order that the map leaves out shows the placeholder. An error from the function fails the request, so return an empty map when the page should show without the carrier's answer.
 
-The map's value type decides the formatters, as a computed entry's return type does. The key implements `Serialize` and `DeserializeOwned` too, as a `String` or an integer does. A form never loads the value, so a `Form<Order>` doesn't compile with a loaded entry.
+The map's value type decides the formatters, as a computed entry's result does. The key implements `Serialize` and `DeserializeOwned`, as a `String` or an integer does. A form never loads the value, so a `Form<Order>` doesn't compile with a loaded entry.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.loaded)
 
 ## Aggregates
 
-In `OrderResource::infolist`, use `Order::items` to count lines, sum quantities, average unit prices and check for any items. A line with three units contributes one to the line count and three to the unit count.
+`TextEntry::count`, `sum`, `avg` and `exists` take a relation of the model, and `sum` and `avg` a numeric column of the related model too. In `OrderResource::infolist`, these entries count the order's lines, sum their quantities, average their unit prices and check for any line. A line of three units adds one to the line count and three to the unit count.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs"'}
 
 | Method | Result |
 |---|---|
-| `count` | `i64` record count |
-| `sum` | The column's numeric type, zero for no records |
-| `avg` | `Option<f64>`, with a placeholder when no value contributes |
-| `exists` | `bool` indicating whether any record matches |
+| `count` | An `i64`, how many related records |
+| `sum` | The column's numeric type, `0` for no records |
+| `avg` | An `Option<f64>`, the placeholder when no value counts |
+| `exists` | A `bool`, whether any related record exists |
 
-The View query calculates each aggregate with a subquery without loading every item. A [lazy section](entry-basics.md#sectionlazy) runs it with that section's query. A related resource that soft-deletes records excludes trashed rows.
+The View page's query computes each aggregate with a subquery and loads no related record. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. A registered resource of the related model applies its scope, which leaves out the records that it soft deletes, and a user whom its `view_any` denies sees the placeholder.
 
-As with [table aggregates](../tables/text-column.md), the macro derives names such as `items_count` and `items_sum_quantity`. Write the relation and any value column as paths inside the resource method. Forms can't load aggregates. An unbound declaration fails boot.
+As with [table aggregates](../tables/text-column.md), the macro names the entries after the relation and the column, such as `items_count` and `items_sum_quantity`. Write the relation and the column as paths in the resource's `infolist`. A `Form` doesn't compile with an aggregate entry, and one outside the resource's `infolist()` panics:
 
 ```text
 an infolist can't name an aggregate entry of a relation: write its relation as a path, as in `TextEntry::count(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
@@ -472,7 +476,7 @@ an infolist can't name an aggregate entry of a relation: write its relation as a
 
 ## Testing
 
-The [View test](../testing/resources.md) creates a product, opens its slug as an admin and checks the name before formatting. Use the entry name for related, aggregate and computed state too. Compare decimals as strings and timestamps in RFC 3339 form.
+The [View test](../testing/resources.md) creates a product, opens it by its slug as an admin and checks the name's state, the value before any formatter. A column names its entry. `EntryName::relationship(Product::category, Category::name)` names a relationship entry, and `EntryName::computed("margin")` a computed one. Compare a decimal as a string and a timestamp in RFC 3339 form.
 
 ::include[../../../rust/examples/shop/docs/infolists/tests/samples/text_entry.rs#infolists/text-entry/38]{meta='title="tests/product_view.rs"'}
 
