@@ -8,7 +8,7 @@ import type { Browser, Page } from '@playwright/test';
 import { catalog } from './backend';
 import { appCode, expect, records, SECRETS, signIn, test, toast } from './support';
 
-const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
 
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
