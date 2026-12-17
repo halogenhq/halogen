@@ -1,0 +1,30 @@
+[package]
+name = "halogen-health"
+version = "0.1.0"
+description = "The application's health checks on a page of a Halogen panel, over spatie-laravel-health."
+readme = "README.md"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/halogenhq/halogen-health"
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+# What the crate publishes. `cargo package --list` shows it.
+include = ["/src", "/README.md", "/LICENSE"]
+
+[dependencies]
+halogen = { version = "0.4.0", default-features = false }
+laravel-rust = { version = "0.4.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+spatie-laravel-health = "0.1.7"
+
+[dev-dependencies]
+halogen = { version = "0.4.0", default-features = false, features = ["contract-checks"] }
+halogen-react = "0.4.0"
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so the API docs build with SQLite's.
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]

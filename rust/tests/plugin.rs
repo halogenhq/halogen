@@ -1,0 +1,182 @@
+//! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
+//! shows the checks' results and the runs before them, runs the checks, and keeps both from a user
+//! who can't see them. The tests run on SQLite, or on the database that `DATABASE_URL` names.
+
+use halogen::testing::prelude::*;
+use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
+use halogen::widgets::Widgets;
+use halogen::{Admin, Dashboard, Panel, PanelPage, Status, any_user};
+use halogen_health::spatie_health::checks::{DebugModeCheck, UsedDiskSpaceCheck};
+use halogen_health::spatie_health::{Check, CheckResult, Context, RegisteredCheck, Result};
+use halogen_health::{Health, HealthChecks, HealthPage, HealthPolicy, HealthSummary, HealthUser, RunHealthChecks};
+use halogen_react::React;
+use laravel::Application;
+use laravel::auth::Authenticatable;
+use laravel::hash::PasswordHash;
+use laravel::testing::prelude::*;
+use serde::Serialize;
+
+/// A check that always finds the same.
+struct Finds(fn() -> CheckResult);
+
+impl Check for Finds {
+    fn default_name(&self) -> &'static str {
+        "Finds"
+    }
+
+    fn run(&self, _context: &Context<'_>) -> Result<CheckResult> {
+        Ok((self.0)())
+    }
+}
+
+fn health() -> Health {
+    Health::new(|health| {
+        health.checks([
+            RegisteredCheck::new(Finds(|| CheckResult::make().ok("").short_summary("3 ms")))
+                .name("database")
+                .label("Database"),
+            RegisteredCheck::new(Finds(|| {
+                CheckResult::make()
+                    .warning("The disk is almost full (82% used).")
+                    .short_summary("82%")
+            }))
+            .name("disk")
+            .label("Disk space"),
+        ])?;
+        Ok(())
+    })
+}
+
+/// The panel's home, where the plugin's summary shows.
+struct Home;
+
+impl PanelPage for Home {
+    type User = FixtureUser;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Home {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<FixtureUser>) -> Widgets<FixtureUser> {
+        widgets
+    }
+}
+
+fn create() -> Application {
+    let panel = Panel::new(any_user::<FixtureUser>)
+        .renderer::<React>()
+        .dashboard::<Home>()
+        .plugin_with(health());
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
+    match std::env::var("DATABASE_URL") {
+        Ok(url) => app.with_env("DATABASE_URL", url),
+        Err(_) => app,
+    }
+    .create()
+}
+
+fn ada() -> FixtureUser {
+    FixtureUser::new(1, "Ada")
+}
+
+#[test]
+fn the_plugin_conforms() {
+    assert_plugin_conforms::<FixtureUser, React>(Health::default());
+    let as_the_readme = Health::new(|health| {
+        health.checks([
+            DebugModeCheck::new().registered(),
+            UsedDiskSpaceCheck::new().registered().label("Disk space"),
+        ])?;
+        Ok(())
+    })
+    .navigation_group("Administration");
+    assert_plugin_conforms::<FixtureUser, React>(as_the_readme);
+}
+
+#[laravel::test(app = create)]
+async fn the_page_is_empty_before_the_first_run(app: Application) {
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ada())
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.assert_widget_visible::<HealthChecks<FixtureUser>>()
+        .assert_page_action_visible::<RunHealthChecks>();
+    let checks = page.widget_data::<HealthChecks<FixtureUser>>().await;
+    assert!(checks.stats.is_empty());
+}
+
+#[laravel::test(app = create)]
+async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Application) {
+    let ada = ada();
+    app.halogen()
+        .call_page_action::<HealthPage<FixtureUser>, RunHealthChecks>(())
+        .acting_as(&ada)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "1 check needs attention.");
+
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let checks = page.widget_data::<HealthChecks<FixtureUser>>().await;
+    let cards: Vec<_> = checks
+        .stats
+        .iter()
+        .map(|stat| (stat.label.as_str(), stat.value.clone()))
+        .collect();
+    assert_eq!(cards, [("Database", "3 ms".into()), ("Disk space", "82%".into())]);
+    page.equals("table.records.total", 1)
+        .equals("table.records.data.0.problems", "Disk space");
+
+    let home = app.get("/admin").acting_as(&ada).await.assert_ok().assert_halogen();
+    let summary = home.widget_data::<HealthSummary<FixtureUser, Admin>>().await;
+    assert_eq!(summary.stats[0].label, "Checks that need attention");
+    assert_eq!(summary.stats[0].value, 1);
+    assert!(
+        summary.stats[0]
+            .url
+            .as_deref()
+            .is_some_and(|url| url.ends_with("/admin/health"))
+    );
+}
+
+/// Someone on the staff, whom the application lets into the panel and not to its health.
+#[derive(Clone, Serialize)]
+struct Staff {
+    id: i64,
+}
+
+impl Authenticatable for Staff {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl HealthUser for Staff {
+    fn can_view_health(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_user_who_cant_see_the_results_cant_run_the_checks() {
+    let staff = Staff { id: 2 };
+    assert!(!HealthPolicy::view(&staff).allowed());
+    assert!(!HealthPolicy::run(&staff).allowed());
+}
