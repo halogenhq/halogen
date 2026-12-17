@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The identity of the request's tenant whatever its model, `Publication:3`, which a plugin keeps its own rows apart by: `halogen::tenancy::id()` in Rust and `tenancy.ID(ctx)` in Go.
 - A text entry of values that another service holds, such as where a carrier has an order: `TextEntry::loaded` in Rust and `entries.NewLoadedTextEntry` in Go. It takes the loaded column's key and function, so one function serves both, and the View page, the HTTP API and the MCP server load it with the record. A form refuses one, at compile time in Rust and at boot in Go.
 - A custom field that offers options, such as a plugin's tags, finds them through its `options` prop, `@halogenhq/core`'s `FieldOptions`, in a component or a custom element: `options.search(text)` and `options.labels(values)` ask the field's options route, which the related value's `search` and `labels` answer in Rust and `Search` and `Labels` in Go. The route keeps a select's gates, and `runElements` and `runPluginElements` check the prop.
 - A plugin's field that keeps its value in rows of its own, such as a media collection or a type of tags: `RelatedValue` with `CustomField::related`, `TextColumn::related` and `TextEntry::related` in Rust, and `form.RelatedValue` with `form.NewRelatedCustomField`, `table.NewRelatedTextColumn` and `entries.NewRelatedTextEntry` in Go. The field's rules, visibility and conditions gate the value as they do a column's, its save runs in the record's transaction, the edit page's version covers it, a field may search its options, and the boot refuses an import of it, a name that a column has, or a resource over a record store.
@@ -68,6 +69,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
 - A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
+- A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
+- Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
 
 ### Changed
 
@@ -118,6 +121,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
 - Go: the save of a schema page or a record page validates as a resource's does, as in Rust. An expression reads the page's own value of a field that the save leaves out, where it read none, and a current password is checked only where the form submits it. An action's modal checks its choices once its rules pass.
@@ -157,6 +161,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
+- In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
+- Rust: a repeatable entry's `table` and `schema`, and a choice field's `descriptions`, `icons`, `colors` and `tooltips` and its options, take either order, as in Go. A table with another number of columns than the schema's components, a detail for no option, and toggle buttons that hide a label with no icon or tooltip fail the boot with the others. `table` before `schema` panicked, and so did a detail before its options.
+- Rust: a store resource's form and a filter's form take the form's check at boot, and a custom block's form as it loads, as a resource's form does. An expression cycle or an invalid `regex` there went unreported.
 
 ## [0.4.1] - 2026-12-17
 

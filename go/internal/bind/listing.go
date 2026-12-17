@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/pagination"
 
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
@@ -96,10 +98,61 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 	return terms
 }
 
-// Ordered returns the listing's query in its order, for a cursor's page,
-// which no full-text search ranks and no related column orders.
+// Ordered returns the listing's query in its order, which no full-text
+// search ranks. An order that reads a related column reads it through a
+// join that only a select of the keys adds.
 func (l Listing) Ordered() rows.Rows {
 	return ordered(l.matching, l.order)
+}
+
+// CursorPage returns the page of the listing's records past page's cursor.
+// An order that reads a related column pages the records' keys through its
+// join, as a page by number does, and then reads their records from loaded.
+func (l Listing) CursorPage(ctx context.Context, page pagination.Page) (*pagination.CursorPaginator[any], error) {
+	keys, joins := joined(l.matching.Select(TableOf(l.matching.Model())+"."+l.key), l.order)
+	if !joins {
+		return l.Ordered().CursorPaginate(ctx, page)
+	}
+	for _, term := range l.order {
+		if term.column == "" {
+			return nil, fmt.Errorf("halogen: a cursor pages by columns alone, and the list's order reads %s", term.sql)
+		}
+		direction := db.Asc
+		if term.descending {
+			direction = db.Desc
+		}
+		keys = keys.OrderByDirection(term.column, direction)
+	}
+	found, err := keys.CursorPaginate[cursorKey](ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	read := make([]any, len(found.Items()))
+	for i, key := range found.Items() {
+		read[i] = key.value
+	}
+	records := []any{}
+	if len(read) > 0 {
+		if records, err = l.loaded.Reorder().WhereIn(l.key, read).InOrderOf(l.key, read...).Get(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	return pagination.NewCursor(records, page, found.PreviousCursor(), found.NextCursor()), nil
+}
+
+// A cursorKey is a record's key as its column holds it. The framework checks
+// each value of a cursor against a row that scans whole, and a scanner takes
+// them all.
+type cursorKey struct{ value any }
+
+func (k *cursorKey) Scan(value any) error {
+	if text, ok := value.([]byte); ok {
+		value = string(text)
+	}
+	k.value = value
+
+	return nil
 }
 
 // Matching returns the listing's query in no order, for a read of some of its
