@@ -488,7 +488,7 @@ fn renderer_of(html: &str) -> Option<&str> {
 }
 
 impl Request {
-    fn path(&self, renderer: Option<&str>, captured: &BTreeMap<String, String>) -> Result<String, &'static str> {
+    fn path(&self, renderer: Option<&str>, captured: &BTreeMap<String, Value>) -> Result<String, &'static str> {
         let path = filled(&self.path, captured);
         match renderer {
             Some(renderer) => Ok(path.replace("{renderer}", renderer)),
@@ -505,7 +505,7 @@ impl Request {
         mut path: String,
         previous: &[TestResponse],
         last: &LastPage,
-        captured: &BTreeMap<String, String>,
+        captured: &BTreeMap<String, Value>,
         at: &str,
     ) -> TestRequest {
         if !self.query.is_empty() {
@@ -654,7 +654,7 @@ impl Expected {
         app: &Application,
         request: &Request,
         response: &TestResponse,
-        captured: &mut BTreeMap<String, String>,
+        captured: &mut BTreeMap<String, Value>,
     ) -> (Vec<String>, Option<LastPage>) {
         let mut problems = Vec::new();
         let status = response.status().as_u16();
@@ -731,16 +731,23 @@ impl Expected {
     }
 }
 
-/// `text` with each captured text in place of its name, as in `Bearer {token}`.
-fn filled(text: &str, captured: &BTreeMap<String, String>) -> String {
+/// `text` with each captured value in place of its name, as in `Bearer {token}`.
+fn filled(text: &str, captured: &BTreeMap<String, Value>) -> String {
     captured.iter().fold(text.to_owned(), |text, (name, kept)| {
-        text.replace(&format!("{{{name}}}"), kept)
+        let kept = kept.as_str().map_or_else(|| kept.to_string(), str::to_owned);
+        text.replace(&format!("{{{name}}}"), &kept)
     })
 }
 
-fn filled_in(value: &Value, captured: &BTreeMap<String, String>) -> Value {
+fn filled_in(value: &Value, captured: &BTreeMap<String, Value>) -> Value {
     match value {
-        Value::String(text) => Value::String(filled(text, captured)),
+        Value::String(text) => {
+            let name = text.strip_prefix('{').and_then(|text| text.strip_suffix('}'));
+            match name.and_then(|name| captured.get(name)) {
+                Some(kept) => kept.clone(),
+                None => Value::String(filled(text, captured)),
+            }
+        }
         Value::Array(items) => items.iter().map(|item| filled_in(item, captured)).collect(),
         Value::Object(members) => members
             .iter()
@@ -750,12 +757,12 @@ fn filled_in(value: &Value, captured: &BTreeMap<String, String>) -> Value {
     }
 }
 
-/// Keeps the texts that `want` names with `$capture`.
-fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, String>) {
+/// Keeps the texts and the numbers that `want` names with `$capture`.
+fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, Value>) {
     match (want, actual) {
-        (Value::Object(want), Value::String(text)) => {
+        (Value::Object(want), Value::String(_) | Value::Number(_)) => {
             if let Some(Value::String(name)) = want.get("$capture") {
-                captured.insert(name.clone(), text.clone());
+                captured.insert(name.clone(), actual.clone());
             }
         }
         (Value::Object(want), Value::Object(actual)) => {
@@ -775,7 +782,7 @@ fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, String>
 pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}
-        (Value::Object(want), Value::String(_)) if want.contains_key("$capture") => {}
+        (Value::Object(want), Value::String(_) | Value::Number(_)) if want.contains_key("$capture") => {}
         (Value::Object(want), Value::Array(actual)) if want.contains_key("$contains") => {
             for item in want["$contains"].as_array().into_iter().flatten() {
                 let holds = actual.iter().any(|actual| {
@@ -853,10 +860,10 @@ mod tests {
         let want = json!({ "plainText": { "$capture": "token" }, "$etc": true });
         let actual = json!({ "plainText": "halogen_1", "token": {} });
         assert!(problems(want.clone(), actual.clone()).is_empty());
-        assert_eq!(problems(want.clone(), json!({ "plainText": 1 })).len(), 1);
+        assert_eq!(problems(want.clone(), json!({ "plainText": {} })).len(), 1);
         let mut captured = BTreeMap::new();
         capture(&want, &actual, &mut captured);
-        assert_eq!(captured, BTreeMap::from([("token".to_owned(), "halogen_1".to_owned())]));
+        assert_eq!(captured, BTreeMap::from([("token".to_owned(), json!("halogen_1"))]));
         assert_eq!(
             filled("Bearer {token}, {other}", &captured),
             "Bearer halogen_1, {other}"
@@ -864,6 +871,20 @@ mod tests {
         assert_eq!(
             filled_in(&json!({ "state": ["{token}", 1, null] }), &captured),
             json!({ "state": ["halogen_1", 1, null] })
+        );
+    }
+
+    #[test]
+    fn a_captured_number_stays_one_in_a_later_body() {
+        let want = json!({ "version": { "$capture": "read" } });
+        let actual = json!({ "version": 3 });
+        assert!(problems(want.clone(), actual.clone()).is_empty());
+        let mut captured = BTreeMap::new();
+        capture(&want, &actual, &mut captured);
+        assert_eq!(filled("/posts/{read}", &captured), "/posts/3");
+        assert_eq!(
+            filled_in(&json!({ "version": "{read}", "note": "at {read}" }), &captured),
+            json!({ "version": 3, "note": "at 3" })
         );
     }
 
