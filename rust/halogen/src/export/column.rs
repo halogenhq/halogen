@@ -912,8 +912,15 @@ mod tests {
         assert_eq!(offered, [true, false, true]);
     }
 
-    #[laravel::test]
-    async fn a_translatable_column_writes_a_column_for_each_content_locale() {
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    // The content locales are the request's, which the panel's middleware gives it.
+    #[laravel::test(app = application)]
+    async fn a_translatable_column_writes_a_column_for_each_content_locale(_app: laravel::Application) {
         let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| translatable::ContentLocaleSpec {
             code: code.into(),
             label: label.into(),
