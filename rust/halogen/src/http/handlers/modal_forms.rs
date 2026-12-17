@@ -188,6 +188,7 @@ pub(crate) mod relation_manager_bulk_actions {
 // What the options that the dialog of an export or an import asks for ask the server.
 pub(crate) mod transfer_options {
     use super::*;
+    use crate::dialog_options::OptionsForm;
     use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;
 
@@ -203,7 +204,7 @@ pub(crate) mod transfer_options {
         const ABILITY: ResourceAbility = ResourceAbility::Export;
 
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
-            resource.exports()?.options_form()
+            resource.exports()?.options_form().map(OptionsForm::form)
         }
     }
 
@@ -213,7 +214,7 @@ pub(crate) mod transfer_options {
         const ABILITY: ResourceAbility = ResourceAbility::Import;
 
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
-            resource.imports()?.importer()?.options_form()
+            resource.imports()?.importer()?.options_form().map(OptionsForm::form)
         }
     }
 

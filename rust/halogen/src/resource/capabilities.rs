@@ -25,6 +25,7 @@ use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ResourceDeclaration;
+use crate::dialog_options::OptionsForm;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
@@ -1086,7 +1087,7 @@ pub trait ResourceExports<U>: Send + Sync + Sealed {
     fn export_chunk<'a>(&'a self, user: &'a U, export: &'a QueuedExport, chunk: u64) -> BoxFuture<'a, ()>;
 
     /// The form of the options that the export's dialog asks for, if any.
-    fn options_form(&self) -> Option<&FormSpec>;
+    fn options_form(&self) -> Option<&OptionsForm>;
 
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;

@@ -7,6 +7,7 @@ use super::Policy;
 use crate::action::actions::ActionsSpec;
 use crate::action::bulk::BulkActionsSpec;
 use crate::cluster::ClusterInfo;
+use crate::dialog_options::OptionsForm;
 use crate::entries::infolist::InfolistSpec;
 use crate::export::ExportSpec;
 use crate::form::FormSpec;
@@ -109,6 +110,7 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
             BuiltinActionName::Import => self.import.as_ref()?.options_form(),
             _ => None,
         }
+        .map(OptionsForm::form)
     }
 }
 

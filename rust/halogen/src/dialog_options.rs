@@ -14,8 +14,9 @@ use crate::form::{Form, FormComponent, FormSpec, IntoComponents};
 // The options that a user chose, as their input.
 pub(crate) type Options = Arc<dyn Any + Send + Sync>;
 
+/// The form of the options that a dialog asks for, and the input that their values make.
 #[derive(Clone)]
-pub(crate) struct OptionsForm {
+pub struct OptionsForm {
     form: Arc<FormSpec>,
     input: TypeId,
     decode: fn(Map<String, Value>) -> laravel::Result<Options>,
@@ -39,9 +40,19 @@ impl OptionsForm {
         &self.form
     }
 
-    // Of the values that `choose` found valid.
     pub(crate) fn decode(&self, values: &Map<String, Value>) -> laravel::Result<Options> {
         (self.decode)(values.clone())
+    }
+
+    async fn valid<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+        values: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        let values = validated(Some(&self.form), user, values).await?;
+        // A value that its field's type can't hold fails here, rather than in a job.
+        self.decode(&values)?;
+        Ok(values)
     }
 }
 
@@ -54,14 +65,14 @@ impl fmt::Debug for OptionsForm {
 // The values of `form` that `user` chose, once they are valid. The dialog shows the form beside fields of its own, so an
 // error goes under `options.{field}`.
 pub(crate) async fn choose<U: Send + Sync + 'static>(
-    form: Option<&FormSpec>,
+    form: Option<&OptionsForm>,
     user: &U,
     values: Option<Map<String, Value>>,
 ) -> laravel::Result<Map<String, Value>> {
     let Some(form) = form else {
         return Ok(Map::new());
     };
-    let values = validated(Some(form), user, values.unwrap_or_default()).await;
+    let values = form.valid(user, values.unwrap_or_default()).await;
     values.map_err(|error| match error.downcast_ref::<InvalidInput>() {
         Some(invalid) => {
             let mut errors = InvalidInput::new();

@@ -51,7 +51,7 @@ pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
 use crate::action::Input;
 use crate::dialog_options::OptionsForm;
-use crate::form::{FormComponent, FormSpec, IntoComponents};
+use crate::form::{FormComponent, IntoComponents};
 use crate::model_column::RelationKey;
 use crate::resource::engine::records::Records;
 use crate::resource::engine::viewer::Viewer;
@@ -330,9 +330,8 @@ impl ExportSpec {
         self.is_queued || self.formats.iter().any(|format| !format.is_streamed())
     }
 
-    /// The form of the options that the dialog asks for, if any.
-    pub fn options_form(&self) -> Option<&FormSpec> {
-        self.options.as_ref().map(OptionsForm::form)
+    pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
+        self.options.as_ref()
     }
 
     // Every column that the export may write from `table`, the table that the user sees, with the options that they
@@ -359,7 +358,7 @@ impl ExportSpec {
                 .iter()
                 .filter_map(|format| Some((format.id().to_owned(), format.label()?.text())))
                 .collect(),
-            options: self.options_form().map(|form| form.to_schema().components),
+            options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
 

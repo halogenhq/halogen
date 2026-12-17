@@ -480,7 +480,7 @@ impl Importer {
                 .collect(),
             max_rows: self.max_rows,
             header_offset: self.header_offset as u64,
-            options: self.options_form().map(|form| form.to_schema().components),
+            options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
 
@@ -496,9 +496,8 @@ impl Importer {
             .collect()
     }
 
-    /// The form of the options that the dialog asks for, if any.
-    pub fn options_form(&self) -> Option<&FormSpec> {
-        self.options.as_ref().map(OptionsForm::form)
+    pub(crate) fn options_form(&self) -> Option<&OptionsForm> {
+        self.options.as_ref()
     }
 
     // The options among the valid `values`, if the import asks for any.

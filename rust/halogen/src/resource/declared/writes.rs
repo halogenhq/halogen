@@ -5,6 +5,7 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceExports, ResourceImports, ResourceWrites};
+use crate::dialog_options::OptionsForm;
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, ExportSpec, QueuedExport};
 use crate::form::FormSpec;
@@ -142,7 +143,7 @@ impl<U: PanelUser> ResourceExports<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn options_form(&self) -> Option<&FormSpec> {
+    fn options_form(&self) -> Option<&OptionsForm> {
         self.parts.export.as_ref().and_then(ExportSpec::options_form)
     }
 
