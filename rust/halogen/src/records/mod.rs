@@ -146,6 +146,10 @@ pub struct ListedRecord {
     pub title: Option<String>,
     /// The values of the columns that the user sees, by name.
     pub attributes: Map<String, Value>,
+    /// The record's version, where an action that requires versions may run on it: the version that
+    /// its run sends back, as the list's own selection does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<Value>,
 }
 
 /// A record as its View page shows it to the user.
@@ -407,6 +411,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
                 });
                 ListedRecord {
+                    version: index.record_versions.get(&key).cloned(),
                     key,
                     title: title.as_ref().and_then(text),
                     attributes: shaped(row, &kept_out, &labels),
