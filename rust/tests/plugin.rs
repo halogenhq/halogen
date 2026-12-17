@@ -1,200 +1,45 @@
 //! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
-//! shows the checks' results and the runs before them, runs the checks, keeps both from a user who
-//! can't see them, and registers laravel-health beside another Spatie package. The tests run on
-//! SQLite, or on the database that `DATABASE_URL` names.
+//! shows the checks' results, the runs before them and the sidebar's count, runs the checks within its
+//! rate limit, says when a run is paused or fails, keeps the results from a user who can't see them and
+//! the run from one who can't run them, and registers laravel-health beside another Spatie package. The
+//! tests run on SQLite, or on the database that `DATABASE_URL` names.
 
 use std::sync::Arc;
 
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
+use halogen::testing::{assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
 use halogen::{Admin, Dashboard, Panel, PanelPage, Plugin, Status, any_user};
 use halogen_health::spatie_health::checks::{DatabaseCheck, DebugModeCheck, LaravelDatabase, UsedDiskSpaceCheck};
 use halogen_health::spatie_health::config::HealthConfig;
-use halogen_health::spatie_health::{Check, CheckResult, Context, RegisteredCheck, Result};
-use halogen_health::{Health, HealthChecks, HealthPage, HealthPolicy, HealthSummary, HealthUser, RunHealthChecks};
+use halogen_health::spatie_health::integration::{HealthFactory, run};
+use halogen_health::spatie_health::stores::ResultStore;
+use halogen_health::spatie_health::{
+    Check, CheckResult, Context, Error, RegisteredCheck, Result, RunOptions, Snapshot,
+};
+use halogen_health::{CheckUser, Health, HealthChecks, HealthPage, HealthSummary, HealthUser, RunHealthChecks};
 use halogen_react::React;
 use laravel::Application;
 use laravel::auth::Authenticatable;
 use laravel::db;
 use laravel::foundation::Providers;
 use laravel::hash::PasswordHash;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde::Serialize;
+use serde_json::{Value, json};
 use spatie_package_tools::Package;
 
-/// A check that always finds the same.
-struct Finds(fn() -> CheckResult);
-
-impl Check for Finds {
-    fn default_name(&self) -> &'static str {
-        "Finds"
-    }
-
-    fn run(&self, _context: &Context<'_>) -> Result<CheckResult> {
-        Ok((self.0)())
-    }
-}
-
-fn health() -> Health {
-    Health::new(|health| {
-        health.checks([
-            RegisteredCheck::new(Finds(|| CheckResult::make().ok("").short_summary("3 ms")))
-                .name("database")
-                .label("Database"),
-            // A query of its own, from the thread that runs the checks.
-            DatabaseCheck::new(Arc::new(LaravelDatabase))
-                .registered()
-                .name("connection")
-                .label("Connection"),
-            RegisteredCheck::new(Finds(|| {
-                CheckResult::make()
-                    .warning("The disk is almost full (82% used).")
-                    .short_summary("82%")
-            }))
-            .name("disk")
-            .label("Disk space"),
-        ])?;
-        Ok(())
-    })
-}
-
-/// The panel's home, where the plugin's summary shows.
-struct Home;
-
-impl PanelPage for Home {
-    type User = FixtureUser;
-    const SLUG: &'static str = "";
-}
-
-impl Dashboard for Home {
-    type Filters = ();
-
-    fn widgets(widgets: Widgets<FixtureUser>) -> Widgets<FixtureUser> {
-        widgets
-    }
-}
-
-fn panel() -> Panel<FixtureUser> {
-    Panel::new(any_user::<FixtureUser>)
-        .renderer::<React>()
-        .dashboard::<Home>()
-        .plugin_with(health())
-}
-
-fn create() -> Application {
-    application(panel())
-}
-
-/// The application whose panel runs each action in a transaction, which the checks can't join.
-fn create_with_transactions() -> Application {
-    application(panel().database_transactions())
-}
-
-fn application(panel: Panel<FixtureUser>) -> Application {
-    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
-    match std::env::var("DATABASE_URL") {
-        Ok(url) => app.with_env("DATABASE_URL", url),
-        Err(_) => app,
-    }
-    .create()
-}
-
-fn ada() -> FixtureUser {
-    FixtureUser::new(1, "Ada")
-}
-
-#[test]
-fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, React>(Health::default());
-    let as_the_readme = Health::new(|health| {
-        health.checks([
-            DebugModeCheck::new().registered(),
-            UsedDiskSpaceCheck::new().registered().label("Disk space"),
-        ])?;
-        Ok(())
-    })
-    .navigation_group("Administration");
-    assert_plugin_conforms::<FixtureUser, React>(as_the_readme);
-}
-
-#[laravel::test(app = create)]
-async fn the_page_is_empty_before_the_first_run(app: Application) {
-    let page = app
-        .get("/admin/health")
-        .acting_as(&ada())
-        .await
-        .assert_ok()
-        .assert_halogen();
-    page.assert_widget_visible::<HealthChecks<FixtureUser>>()
-        .assert_page_action_visible::<RunHealthChecks>();
-    let checks = page.widget_data::<HealthChecks<FixtureUser>>().await;
-    assert!(checks.stats.is_empty());
-}
-
-#[laravel::test(app = create)]
-async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Application) {
-    runs_the_checks(app).await;
-}
-
-#[laravel::test(app = create_with_transactions)]
-async fn the_checks_run_on_a_panel_with_transactions(app: Application) {
-    runs_the_checks(app).await;
-}
-
-async fn runs_the_checks(app: Application) {
-    let ada = ada();
-    app.halogen()
-        .call_page_action::<HealthPage<FixtureUser>, RunHealthChecks>(())
-        .acting_as(&ada)
-        .from("/admin/health")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Warning, "1 check needs attention.");
-
-    let page = app
-        .get("/admin/health")
-        .acting_as(&ada)
-        .await
-        .assert_ok()
-        .assert_halogen();
-    let checks = page.widget_data::<HealthChecks<FixtureUser>>().await;
-    let cards: Vec<_> = checks
-        .stats
-        .iter()
-        .map(|stat| (stat.label.as_str(), stat.value.clone()))
-        .collect();
-    assert_eq!(
-        cards,
-        [
-            ("Database", "3 ms".into()),
-            ("Connection", "ok".into()),
-            ("Disk space", "82%".into())
-        ]
-    );
-    page.equals("table.records.total", 1)
-        .equals("table.records.data.0.problems", "Disk space");
-
-    let home = app.get("/admin").acting_as(&ada).await.assert_ok().assert_halogen();
-    let summary = home.widget_data::<HealthSummary<FixtureUser, Admin>>().await;
-    assert_eq!(summary.stats[0].label, "Checks that need attention");
-    assert_eq!(summary.stats[0].value, 1);
-    assert!(
-        summary.stats[0]
-            .url
-            .as_deref()
-            .is_some_and(|url| url.ends_with("/admin/health"))
-    );
-}
-
-/// Someone on the staff, whom the application lets into the panel and not to its health.
-#[derive(Clone, Serialize)]
-struct Staff {
+/// Someone whom the application lets into the panel, and whom it lets see the results and run the
+/// checks, or not.
+#[derive(Clone, Debug, Serialize)]
+struct Member {
     id: i64,
+    sees: bool,
+    runs: bool,
 }
 
-impl Authenticatable for Staff {
+impl Authenticatable for Member {
     type Id = i64;
 
     fn auth_id(&self) -> i64 {
@@ -210,17 +55,318 @@ impl Authenticatable for Staff {
     }
 }
 
-impl HealthUser for Staff {
+impl HealthUser for Member {
     fn can_view_health(&self) -> bool {
-        false
+        self.sees
+    }
+
+    fn can_run_health_checks(&self) -> bool {
+        self.runs
     }
 }
 
+const ADMIN: Member = Member {
+    id: 1,
+    sees: true,
+    runs: true,
+};
+const VIEWER: Member = Member {
+    id: 2,
+    sees: true,
+    runs: false,
+};
+const STAFF: Member = Member {
+    id: 3,
+    sees: false,
+    runs: false,
+};
+
+/// A check that always finds the same.
+struct Finds(fn() -> CheckResult);
+
+impl Check for Finds {
+    fn default_name(&self) -> &'static str {
+        "Finds"
+    }
+
+    fn run(&self, _context: &Context<'_>) -> Result<CheckResult> {
+        Ok((self.0)())
+    }
+}
+
+/// A store that refuses every run, as a full disk or a lost connection would.
+struct Refuses;
+
+impl ResultStore for Refuses {
+    fn save(&mut self, _snapshot: &Snapshot) -> Result<()> {
+        Err(Error::Invalid("the store refuses the run".to_owned()))
+    }
+
+    fn latest(&self) -> Result<Option<Snapshot>> {
+        Ok(None)
+    }
+}
+
+fn checks(health: &mut halogen_health::spatie_health::Health) -> Result<()> {
+    health.checks([
+        RegisteredCheck::new(Finds(|| CheckResult::make().ok("").short_summary("3 ms")))
+            .name("database")
+            .label("Database"),
+        // A query of its own, from the thread that runs the checks.
+        DatabaseCheck::new(Arc::new(LaravelDatabase))
+            .registered()
+            .name("connection")
+            .label("Connection"),
+        RegisteredCheck::new(Finds(|| {
+            CheckResult::make()
+                .warning("The disk is almost full (82% used).")
+                .short_summary("82%")
+        }))
+        .name("disk")
+        .label("Disk space"),
+    ])?;
+    Ok(())
+}
+
+/// The panel's home, where the plugin's summary shows.
+struct Home;
+
+impl PanelPage for Home {
+    type User = Member;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Home {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<Member>) -> Widgets<Member> {
+        widgets
+    }
+}
+
+fn panel(health: Health) -> Panel<Member> {
+    Panel::new(any_user::<Member>)
+        .renderer::<React>()
+        .dashboard::<Home>()
+        .plugin_with(health)
+}
+
+fn create() -> Application {
+    application(panel(Health::new(checks)))
+}
+
+/// The application whose panel runs each action in a transaction, which the checks can't join.
+fn create_with_transactions() -> Application {
+    application(panel(Health::new(checks)).database_transactions())
+}
+
+fn create_with_a_store_that_refuses() -> Application {
+    application(panel(Health::new(|health| {
+        checks(health)?;
+        health.stores.push(Box::new(Refuses));
+        Ok(())
+    })))
+}
+
+fn application(panel: Panel<Member>) -> Application {
+    let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_env("HEALTH_NOTIFICATIONS_ENABLED", "false");
+    match std::env::var("DATABASE_URL") {
+        Ok(url) => app.with_env("DATABASE_URL", url),
+        Err(_) => app,
+    }
+    .create()
+}
+
+fn run_checks(app: &Application, member: &Member) -> TestRequest {
+    app.halogen()
+        .call_page_action::<HealthPage<Member>, RunHealthChecks>(())
+        .acting_as(member)
+        .from("/admin/health")
+}
+
+async fn runs() -> u64 {
+    db::table("health_history").count().await.expect("the runs")
+}
+
 #[test]
-fn a_user_who_cant_see_the_results_cant_run_the_checks() {
-    let staff = Staff { id: 2 };
-    assert!(!HealthPolicy::view(&staff).allowed());
-    assert!(!HealthPolicy::run(&staff).allowed());
+fn the_plugin_conforms() {
+    assert_plugin_conforms::<CheckUser, React>(Health::default());
+    let as_the_readme = Health::new(|health| {
+        health.checks([
+            DebugModeCheck::new().registered(),
+            UsedDiskSpaceCheck::new().registered().label("Disk space"),
+        ])?;
+        Ok(())
+    })
+    .navigation_group("Administration");
+    assert_plugin_conforms::<CheckUser, React>(as_the_readme);
+}
+
+#[laravel::test(app = create)]
+async fn the_page_is_empty_before_the_first_run(app: Application) {
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.assert_widget_visible::<HealthChecks<Member>>()
+        .assert_page_action_visible::<RunHealthChecks>();
+    let checks = page.widget_data::<HealthChecks<Member>>().await;
+    assert!(checks.stats.is_empty());
+    page.reload_only(&["navigationBadges"])
+        .await
+        .equals("navigationBadges", json!({}));
+}
+
+#[laravel::test(app = create)]
+async fn running_the_checks_shows_their_results_and_keeps_the_run(app: Application) {
+    runs_the_checks(app).await;
+}
+
+#[laravel::test(app = create_with_transactions)]
+async fn the_checks_run_on_a_panel_with_transactions(app: Application) {
+    runs_the_checks(app).await;
+}
+
+async fn runs_the_checks(app: Application) {
+    run_checks(&app, &ADMIN)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "1 check needs attention.");
+
+    let page = app
+        .get("/admin/health")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let checks = page.widget_data::<HealthChecks<Member>>().await;
+    let cards: Vec<_> = checks
+        .stats
+        .iter()
+        .map(|stat| (stat.label.as_str(), stat.value.clone()))
+        .collect();
+    assert_eq!(
+        cards,
+        [
+            ("Database", "3 ms".into()),
+            ("Connection", "ok".into()),
+            ("Disk space", "82%".into())
+        ]
+    );
+    page.equals("table.records.total", 1)
+        .equals("table.records.data.0.status", "warning")
+        .equals("table.records.data.0.problems", "Disk space");
+    page.reload_only(&["navigationBadges"]).await.equals(
+        "navigationBadges",
+        json!({ "/admin/health": { "label": "1", "color": "danger" } }),
+    );
+
+    let home = app.get("/admin").acting_as(&ADMIN).await.assert_ok().assert_halogen();
+    let summary = home.widget_data::<HealthSummary<Member, Admin>>().await;
+    assert_eq!(summary.stats[0].label, "Checks that need attention");
+    assert_eq!(summary.stats[0].value, 1);
+    assert!(
+        summary.stats[0]
+            .url
+            .as_deref()
+            .is_some_and(|url| url.ends_with("/admin/health"))
+    );
+}
+
+#[laravel::test(app = create)]
+async fn the_history_lists_the_runs_newest_first_a_page_at_a_time(app: Application) -> laravel::Result<()> {
+    let factory = laravel::resolve::<HealthFactory>().await?;
+    for _ in 0..11 {
+        run(&factory, RunOptions::default()).await?;
+    }
+    let ids = |rows: Option<&Value>| -> Vec<i64> {
+        rows.and_then(Value::as_array)
+            .map(|rows| rows.iter().filter_map(|row| row["id"].as_i64()).collect())
+            .unwrap_or_default()
+    };
+
+    let first = app
+        .get("/admin/health")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    first.equals("table.records.total", 11);
+    let newest = ids(first.prop("table.records.data"));
+    assert_eq!(newest.len(), 10);
+    assert!(newest.is_sorted_by(|a, b| a > b), "{newest:?}");
+
+    let second = app
+        .get("/admin/health?page=2")
+        .acting_as(&ADMIN)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    let oldest = ids(second.prop("table.records.data"));
+    assert_eq!(oldest.len(), 1);
+    assert!(oldest[0] < newest[9], "{oldest:?} after {newest:?}");
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_user_runs_the_checks_five_times_a_minute(app: Application) {
+    for _ in 0..5 {
+        run_checks(&app, &ADMIN).await.assert_redirect();
+    }
+    run_checks(&app, &ADMIN)
+        .await
+        .assert_status(429)
+        .assert_header_present("retry-after");
+    assert_eq!(runs().await, 5);
+}
+
+#[laravel::test(app = create)]
+async fn a_run_while_the_checks_are_paused_says_so(app: Application) {
+    app.command("health:pause").await.assert_successful();
+    run_checks(&app, &ADMIN)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "The checks are paused.");
+    assert_eq!(runs().await, 0);
+}
+
+#[laravel::test(app = create_with_a_store_that_refuses)]
+async fn a_run_that_fails_is_reported_and_says_so(app: Application) {
+    let ran = run_checks(&app, &ADMIN).follow_redirects().await;
+    ran.assert_reported::<Error>();
+    ran.assert_halogen()
+        .assert_notified(Status::Danger, "The checks didn't finish.");
+}
+
+#[laravel::test(app = create)]
+async fn a_user_who_sees_the_results_and_cant_run_the_checks(app: Application) {
+    let page = app
+        .get("/admin/health")
+        .acting_as(&VIEWER)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.assert_widget_visible::<HealthChecks<Member>>()
+        .assert_page_action_hidden::<RunHealthChecks>();
+    run_checks(&app, &VIEWER).await.assert_forbidden();
+    assert_eq!(runs().await, 0);
+}
+
+#[laravel::test(app = create)]
+async fn a_user_who_cant_see_the_results_gets_none_of_them(app: Application) {
+    app.get("/admin/health").acting_as(&STAFF).await.assert_forbidden();
+    run_checks(&app, &STAFF).await.assert_forbidden();
+    app.get("/admin")
+        .acting_as(&STAFF)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_widget_hidden::<HealthSummary<Member, Admin>>();
+    assert_eq!(runs().await, 0);
 }
 
 /// The settings of the other package.
@@ -231,7 +377,7 @@ struct OtherConfig(&'static str);
 #[derive(Default)]
 struct OtherPackage;
 
-impl Plugin<FixtureUser> for OtherPackage {
+impl Plugin<Member> for OtherPackage {
     const ID: &'static str = "other";
     const SCHEMA: u32 = 1;
     type Config = ();
@@ -240,7 +386,7 @@ impl Plugin<FixtureUser> for OtherPackage {
         providers.add(Package::new("other").config_defaults(OtherConfig("other")));
     }
 
-    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+    fn register(&self, panel: Panel<Member>, _config: &()) -> Panel<Member> {
         panel
     }
 }
@@ -248,11 +394,11 @@ impl Plugin<FixtureUser> for OtherPackage {
 /// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
 fn create_beside_another_package() -> Application {
     application(
-        Panel::new(any_user::<FixtureUser>)
+        Panel::new(any_user::<Member>)
             .renderer::<React>()
             .dashboard::<Home>()
             .plugin::<OtherPackage>()
-            .plugin_with(health()),
+            .plugin_with(Health::new(checks)),
     )
 }
 
@@ -260,7 +406,7 @@ fn create_beside_another_package() -> Application {
 async fn laravel_health_registers_beside_another_spatie_package(app: Application) -> laravel::Result<()> {
     assert_eq!(app.config().get::<OtherConfig>(), Some(&OtherConfig("other")));
     assert!(app.config().get::<HealthConfig>().is_some());
-    assert_eq!(db::table("health_history").count().await?, 0);
+    assert_eq!(runs().await, 0);
     app.command("health:list")
         .await
         .assert_successful()

@@ -1,19 +1,22 @@
 use halogen::action::{PageAction, PageActions};
 use halogen::form::Form;
+use halogen::i18n::Catalog;
 use halogen::widgets::Widgets;
 use halogen::{Action, ActionDefinition, ActionResult, Badge, Color, Icon, Notification, PageTable, Status};
 use laravel::auth::Access;
 use laravel::db;
+use laravel::rate_limit::Limit;
 use spatie_health::integration::{HealthFactory, run};
 use spatie_health::{RunOptions, Snapshot};
 
-use crate::runs::{latest, problems};
-use crate::{HealthChecks, HealthPolicy, HealthRuns, HealthUser};
+use crate::runs::{HealthRuns, latest, problems};
+use crate::text::HealthText;
+use crate::{HealthChecks, HealthPolicy, HealthUser};
 
 /// The checks' last results, with the runs before them.
 #[halogen::page(
     slug = "health",
-    title = "Health",
+    title = HealthText::Health,
     policy = HealthPolicy::view,
     navigation_icon = Icon::HeartPulse
 )]
@@ -43,7 +46,8 @@ impl<U: HealthUser> halogen::Page for HealthPage<U> {
     }
 }
 
-/// Runs every check and keeps its results, as `health:check` does.
+/// Runs every check and keeps its results, as `health:check` does, five times a minute at most for each
+/// user, since each run calls every check.
 #[derive(Action)]
 pub struct RunHealthChecks;
 
@@ -51,7 +55,10 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Run checks").icon(Icon::RefreshCw)
+        definition
+            .label(HealthText::RunChecks)
+            .icon(Icon::RefreshCw)
+            .rate_limit(Limit::per_minute(5))
     }
 
     async fn authorize(user: &U) -> laravel::Result<Access> {
@@ -59,11 +66,21 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
     }
 
     // A panel with `database_transactions` runs the action in one, which the checks can't join from the thread that they
-    // query the database on, so they run once it commits. Without one they run at once.
+    // query the database on, so they run once it commits. Without one they run at once. After the commit an error
+    // reaches no response, so a run that fails is reported, and its toast says so.
     async fn handle(_user: &U, _input: ()) -> laravel::Result<ActionResult> {
         db::after_commit(async || {
             let factory = laravel::resolve::<HealthFactory>().await?;
-            toast(run(&factory, RunOptions::default()).await?.as_ref()).send()
+            match run(&factory, RunOptions::default()).await {
+                Ok(snapshot) => toast(snapshot.as_ref()),
+                Err(error) => {
+                    laravel::report(error);
+                    Notification::new(HealthText::Unfinished.message())
+                        .body(HealthText::UnfinishedBody.message())
+                        .status(Status::Danger)
+                }
+            }
+            .send()
         })
         .await?;
         Ok(ActionResult::none())
@@ -72,12 +89,12 @@ impl<U: HealthUser> PageAction<HealthPage<U>> for RunHealthChecks {
 
 fn toast(snapshot: Option<&Snapshot>) -> Notification {
     let Some(snapshot) = snapshot else {
-        return Notification::new("The checks are paused.")
-            .body("They run again when the pause ends, or after health:resume.")
+        return Notification::new(HealthText::Paused.message())
+            .body(HealthText::PausedBody.message())
             .status(Status::Warning);
     };
     match problems(snapshot).count() {
-        0 => Notification::new("All checks pass.").status(Status::Success),
+        0 => Notification::new(HealthText::AllPass.message()).status(Status::Success),
         1 => Notification::new("1 check needs attention.").status(Status::Warning),
         count => Notification::new(format!("{count} checks need attention.")).status(Status::Warning),
     }

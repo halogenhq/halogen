@@ -1729,6 +1729,7 @@ dependencies = [
  "halogen-react",
  "laravel-rust",
  "serde",
+ "serde_json",
  "spatie-laravel-health",
  "spatie-laravel-package-tools",
 ]

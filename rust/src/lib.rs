@@ -23,13 +23,13 @@
 mod page;
 mod policy;
 mod runs;
+mod text;
 mod widgets;
 
 use std::sync::Arc;
 
 use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
-use halogen::testing::FixtureUser;
 use halogen::{Cluster, Panel, PanelId, Plugin};
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
@@ -38,8 +38,8 @@ pub use spatie_health;
 use spatie_health::integration::{HealthFactory, service_provider};
 
 pub use self::page::{HealthPage, RunHealthChecks};
-pub use self::policy::{HealthPolicy, HealthUser};
-pub use self::runs::{HealthRun, HealthRuns, RunStatus};
+pub use self::policy::{CheckUser, HealthPolicy, HealthUser};
+use self::text::HealthText;
 pub use self::widgets::{HealthChecks, HealthSummary};
 
 type Configure = Arc<dyn Fn(&mut spatie_health::Health) -> spatie_health::Result<()> + Send + Sync>;
@@ -103,6 +103,7 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let (cluster, group) = (self.cluster, self.navigation_group.clone());
         panel
+            .catalog::<HealthText>()
             .page_with::<HealthPage<U>>(move |page| match (cluster, group) {
                 (Some(cluster), _) => page.cluster(cluster),
                 (None, Some(group)) => page.navigation_group(group),
@@ -112,7 +113,8 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
     }
 }
 
-// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once.
+// Every Spatie package's provider is one type, `Package`, and Laravel registers a provider type once
+// (spatie/laravel-package-tools-rust#17).
 struct Spatie<P>(P);
 
 impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
@@ -130,12 +132,5 @@ impl<P: ServiceProvider> ServiceProvider for Spatie<P> {
 
     fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
         self.0.boot(app)
-    }
-}
-
-/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's own tests.
-impl HealthUser for FixtureUser {
-    fn can_view_health(&self) -> bool {
-        true
     }
 }

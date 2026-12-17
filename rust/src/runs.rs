@@ -8,6 +8,7 @@ use spatie_health::stores::{HealthHistory, HistoryModel};
 use spatie_health::{CheckResult, Snapshot, Status};
 
 use crate::HealthUser;
+use crate::text::HealthText;
 
 /// How a run ended, which is how its worst check did.
 #[derive(
@@ -25,14 +26,17 @@ use crate::HealthUser;
     halogen::HasLabel,
 )]
 #[serde(rename_all = "snake_case")]
-pub enum RunStatus {
+pub(crate) enum RunStatus {
+    #[label(HealthText::Passed)]
     Passed,
+    #[label(HealthText::Warning)]
     Warning,
+    #[label(HealthText::Failed)]
     Failed,
 }
 
 impl RunStatus {
-    pub(crate) fn of(status: Status) -> Self {
+    fn of(status: Status) -> Self {
         match status {
             Status::Ok | Status::Skipped => Self::Passed,
             Status::Warning => Self::Warning,
@@ -43,13 +47,13 @@ impl RunStatus {
 
 /// A run of the checks, as the history keeps it.
 #[derive(halogen::Row, Serialize, Clone)]
-pub struct HealthRun {
+pub(crate) struct HealthRun {
     #[row(key)]
-    pub id: i64,
-    pub finished_at: Timestamp,
-    pub status: RunStatus,
+    id: i64,
+    finished_at: Timestamp,
+    status: RunStatus,
     /// The labels of the checks that warned or failed, or none when every check passed.
-    pub problems: Option<String>,
+    problems: Option<String>,
 }
 
 impl HealthRun {
@@ -66,17 +70,18 @@ impl HealthRun {
 
 /// The runs of `health_history`, the table of the crate's database store, newest first. An application
 /// that keeps its results elsewhere has none here.
-pub struct HealthRuns;
+pub(crate) struct HealthRuns;
 
 impl HealthRuns {
     pub(crate) fn table<U: HealthUser>() -> PageTable<U> {
         let table = Table::new()
             .columns((
                 TextColumn::new(HealthRun::finished_at)
-                    .label("Finished")
+                    .label(HealthText::Finished)
                     .date_time()
                     .since_tooltip(),
                 TextColumn::new(HealthRun::status)
+                    .label(HealthText::Status)
                     .badge()
                     .labels(RunStatus::options())
                     .colors([
@@ -85,12 +90,12 @@ impl HealthRuns {
                         (RunStatus::Failed, Color::Danger),
                     ]),
                 TextColumn::new(HealthRun::problems)
-                    .label("Needs attention")
-                    .placeholder("Nothing"),
+                    .label(HealthText::Problems)
+                    .placeholder(HealthText::NoProblems),
             ))
             .default_sort(HealthRun::id, SortDirection::Desc)
-            .empty_state_heading("No runs kept")
-            .empty_state_description("Run the checks, or schedule health:check, to see how they change over time.")
+            .empty_state_heading(HealthText::NoRuns)
+            .empty_state_description(HealthText::NoRunsDescription)
             .paginated([10, 25, 50]);
         PageTable::source(Self, table)
     }

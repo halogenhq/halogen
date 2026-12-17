@@ -1,0 +1,50 @@
+/// What the plugin says, from `lang/en.json`, which the Go module's catalog matches key for key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
+#[catalog(en = include_str!("../lang/en.json"))]
+pub(crate) enum HealthText {
+    Health,
+    #[key("run_checks.label")]
+    RunChecks,
+    #[key("run_checks.passed")]
+    AllPass,
+    #[key("run_checks.paused")]
+    Paused,
+    #[key("run_checks.paused_body")]
+    PausedBody,
+    #[key("run_checks.failed")]
+    Unfinished,
+    #[key("run_checks.failed_body")]
+    UnfinishedBody,
+    #[key("runs.finished")]
+    Finished,
+    #[key("runs.status")]
+    Status,
+    #[key("runs.problems")]
+    Problems,
+    #[key("runs.no_problems")]
+    NoProblems,
+    #[key("runs.empty.heading")]
+    NoRuns,
+    #[key("runs.empty.description")]
+    NoRunsDescription,
+    #[key("status.passed")]
+    Passed,
+    #[key("status.warning")]
+    Warning,
+    #[key("status.failed")]
+    Failed,
+    #[key("checks.empty.heading")]
+    NoResults,
+    #[key("checks.empty.description")]
+    NoResultsDescription,
+    #[key("summary.no_results")]
+    SummaryNoResults,
+    #[key("summary.all_pass")]
+    SummaryAllPass,
+    #[key("summary.attention")]
+    SummaryAttention,
+    #[key("denied.view")]
+    CantView,
+    #[key("denied.run")]
+    CantRun,
+}

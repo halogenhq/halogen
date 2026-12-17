@@ -1,10 +1,12 @@
 use std::marker::PhantomData;
 
+use halogen::i18n::Catalog;
 use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget};
 use halogen::{Color, Icon, Page, PanelId};
 use spatie_health::{CheckResult, Status};
 
 use crate::runs::{latest, problems};
+use crate::text::HealthText;
 use crate::{HealthPage, HealthUser};
 
 /// A card for each check, with its last result and what it found.
@@ -19,8 +21,8 @@ impl<U: HealthUser> Widget for HealthChecks<U> {
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let checks = latest().await?.map(|run| run.check_results).unwrap_or_default();
         Ok(StatsOverviewWidget::new(checks.iter().map(card)).empty_state(
-            EmptyState::new("No results yet")
-                .description("The checks run when health:check does, or when you run them here.")
+            EmptyState::new(HealthText::NoResults)
+                .description(HealthText::NoResultsDescription)
                 .icon(Icon::HeartPulse),
         ))
     }
@@ -55,22 +57,22 @@ impl<U: HealthUser, P: PanelId> Widget for HealthSummary<U, P> {
     type Content = StatsOverviewWidget;
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        let health = HealthText::Health.message();
         let stat = match latest().await? {
-            None => Stat::new("Health", "No results yet").icon(Icon::HeartPulse),
+            None => Stat::new(health, HealthText::SummaryNoResults.message()),
             Some(run) => {
                 let labels: Vec<_> = problems(&run).map(|check| check.label.as_str()).collect();
                 if labels.is_empty() {
-                    Stat::new("Health", "All checks pass")
-                        .icon(Icon::HeartPulse)
-                        .color(Color::Success)
+                    Stat::new(health, HealthText::SummaryAllPass.message()).color(Color::Success)
                 } else {
-                    Stat::new("Checks that need attention", labels.len())
+                    Stat::new(HealthText::SummaryAttention.message(), labels.len())
                         .description(labels.join(", "))
-                        .icon(Icon::HeartPulse)
                         .color(Color::Danger)
                 }
             }
         };
-        Ok(StatsOverviewWidget::new([stat.url(HealthPage::<U>::url_in::<P>()?)]))
+        Ok(StatsOverviewWidget::new([stat
+            .icon(Icon::HeartPulse)
+            .url(HealthPage::<U>::url_in::<P>()?)]))
     }
 }

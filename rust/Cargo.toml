@@ -9,8 +9,8 @@ license = "MIT"
 repository = "https://github.com/halogenhq/halogen-health"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
-# What the crate publishes. `cargo package --list` shows it.
-include = ["/src", "/README.md", "/LICENSE"]
+# What the crate publishes: its sources and its catalog. `cargo package --list` shows them.
+include = ["/src", "/lang", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
@@ -28,6 +28,7 @@ halogen = { version = "0.5.0-dev.0", default-features = false, features = ["cont
 halogen-react = "0.5.0-dev.0"
 # The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
 laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+serde_json = "1"
 spatie-laravel-package-tools = "0.1.9"
 
 [package.metadata.docs.rs]
