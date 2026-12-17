@@ -418,14 +418,14 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 // related model's query, within its resource's scope in the panel, for the
 // user, such as the staff who verified their email:
 //
-//	s.QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+//	s.QueryFunc(func(ctx context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 //		return query.WhereNotNull("email_verified_at")
 //	})
 //
 // The options keep their order by title after any order that narrow gives.
 // The panel checks R against the relationship's model and U against its user
 // type when it boots.
-func (s *Select) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *Select {
+func (s *Select) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]) *Select {
 	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.ChoicesNarrowedFor(narrow)}
 
 	return s

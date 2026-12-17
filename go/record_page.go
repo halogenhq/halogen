@@ -386,7 +386,7 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 	path := labels.Slug + "/" + url.PathEscape(key)
 	crumbs := slices.Concat(pg.crumbs(r), pg.resource.declaration().schema.Breadcrumbs)
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
-	recordTitle, err := pg.resource.recordTitle(record)
+	recordTitle, err := pg.resource.recordTitle(r, record)
 	if err != nil {
 		return recordFrame{}, err
 	}

@@ -340,7 +340,7 @@ func TestAProgramReadsNoFieldThatTheFormHidesFromItsUser(t *testing.T) {
 // The View page masks the price, which the form hides from an editor, the reserved seats, which no other part shows, and
 // each speaker's email.
 func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
-	masked := func(*models.Meetup) string { return "On request" }
+	masked := func(context.Context, *models.Meetup) string { return "On request" }
 	for name, test := range map[string]struct {
 		without func(m *models.Meetup) []any
 		want    any
@@ -361,7 +361,7 @@ func TestAProgramNeverReadsTheColumnThatAComputedEntryMasks(t *testing.T) {
 						entries.NewRepeatableEntry(&m.Speakers).Schema(func(s *models.Speaker) []form.Component {
 							return []form.Component{
 								entries.NewTextEntry(&s.Name),
-								entries.NewComputedTextEntry("email", func(*models.Speaker) string { return "On request" }),
+								entries.NewComputedTextEntry("email", func(context.Context, *models.Speaker) string { return "On request" }),
 							}
 						}),
 					)
@@ -473,7 +473,7 @@ func TestAProgramReadsNoMoreThanAVisibleFuncShows(t *testing.T) {
 							return []form.Component{
 								entries.NewTextEntry(&s.Name),
 								entries.NewTextEntry(&s.Topic).VisibleFunc(func(s *models.Speaker) bool { return s.Keynote }),
-								entries.NewComputedTextEntry("email", func(*models.Speaker) string { return "On request" }),
+								entries.NewComputedTextEntry("email", func(context.Context, *models.Speaker) string { return "On request" }),
 							}
 						}),
 					)
@@ -597,7 +597,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 				}).
 				Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
 			if test.desk {
-				staff.QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+				staff.QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 					return query.WhereEq("role", models.RoleEditor)
 				})
 			}
@@ -611,7 +611,7 @@ func TestARepresentationAsksNoVisibleFuncWhoseRelationshipIsMissing(t *testing.T
 					Table(func(p *models.Post) *table.Table {
 						return titles(p).Expand(entries.New(entries.NewTextEntry(&p.Fee).VisibleFunc(byAnEditor)))
 					}).
-					QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+					QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 						return query.With("user")
 					})).
 				Infolist(func(p *models.Post) *entries.Infolist {
@@ -828,12 +828,12 @@ func TestARepresentationLeavesOutTheRelatedRecordThatAPolicyRefuses(t *testing.T
 		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues, View: admins, Create: policies.ViewAnyVenues, Update: admins, Delete: policies.DeleteVenue,
 		}).
-		QueryFunc(func(query *model.Builder[models.Venue], user *models.User) *model.Builder[models.Venue] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Venue], user *models.User) *model.Builder[models.Venue] {
 			return query.WhereEqIf(!user.IsAdmin(), "id", 0)
 		}).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	client := feed(t, venues, hiding("gatherings").
-		QueryFunc(func(query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
 			return query.With("venue")
 		}).
 		Form(func(m *models.Meetup) *form.Form {
@@ -908,7 +908,7 @@ func TestARecordsTagCoversTheRelatedRecordsThatItsReadLeavesOut(t *testing.T) {
 				}).
 				API(func(*models.Meetup) *api.Access { return access })
 			client := feed(t, evenings, admin.AgendaItems(evenings).
-				QueryFunc(func(query *model.Builder[models.AgendaItem], _ *models.User) *model.Builder[models.AgendaItem] {
+				QueryFunc(func(_ context.Context, query *model.Builder[models.AgendaItem], _ *models.User) *model.Builder[models.AgendaItem] {
 					return query.WhereEq("confirmed", true)
 				}))
 			ctx := client.Context()

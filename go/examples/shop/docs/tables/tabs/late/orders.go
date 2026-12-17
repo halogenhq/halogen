@@ -4,6 +4,7 @@ package admin
 
 //#region tables/tabs/3
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/model"
@@ -45,7 +46,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 // late keeps the open orders placed more than three days ago, which the team
 // ships first.
-func late(query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+func late(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 	return query.
 		WhereIn("status", []models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing}).
 		WhereLt("placed_at", time.Now().Add(-72*time.Hour))

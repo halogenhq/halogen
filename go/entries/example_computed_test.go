@@ -1,6 +1,7 @@
 package entries_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -12,7 +13,7 @@ func ExampleNewComputedTextEntry() {
 	panel := Panel(func(p *Post) *entries.Infolist {
 		return entries.New(
 			entries.NewTextEntry(&p.Title),
-			entries.NewComputedTextEntry("words", func(post *Post) int { return len(strings.Fields(post.Content)) }).Numeric(0),
+			entries.NewComputedTextEntry("words", func(_ context.Context, post *Post) int { return len(strings.Fields(post.Content)) }).Numeric(0),
 		)
 	})
 

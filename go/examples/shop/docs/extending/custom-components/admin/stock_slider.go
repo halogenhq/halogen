@@ -2,6 +2,7 @@ package admin
 
 //#region extending/custom-components/11
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/model"
@@ -29,7 +30,7 @@ func StockBetween() *table.CustomFilter[StockBounds] {
 	return table.NewCustomFilter[StockBounds]("stock", "StockSlider").
 		Props(StockSliderProps{Most: 100}).
 		Label("Stock").
-		QueryFunc(func(query *model.Builder[models.Product], _ *models.User, bounds *StockBounds) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User, bounds *StockBounds) *model.Builder[models.Product] {
 			return query.Where("stock", ">=", bounds.Min).Where("stock", "<=", bounds.Max)
 		}).
 		IndicatorsFunc(func(bounds *StockBounds) []*table.Indicator {

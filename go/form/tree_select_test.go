@@ -1,6 +1,7 @@
 package form_test
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
 	probe, s := bind.NewProbe[section]()
 	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
-		QueryFunc(func(query *model.Builder[section], _ *member) *model.Builder[section] {
+		QueryFunc(func(_ context.Context, query *model.Builder[section], _ *member) *model.Builder[section] {
 			return query.WhereNull("parent_id")
 		}),
 	).BindForm(probe)
@@ -27,7 +28,7 @@ func TestATreeSelectNarrowsTheRecordsItOffersAndAWriteChooses(t *testing.T) {
 
 	probe, s = bind.NewProbe[section]()
 	_, err = form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").
-		QueryFunc(func(query *model.Builder[story], _ *member) *model.Builder[story] { return query }),
+		QueryFunc(func(_ context.Context, query *model.Builder[story], _ *member) *model.Builder[story] { return query }),
 	).BindForm(probe)
 	if err == nil || !strings.Contains(err.Error(), "narrows a query of form_test.story") {
 		t.Errorf("a query of another model binds with %v", err)
