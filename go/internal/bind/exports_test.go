@@ -106,7 +106,7 @@ func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 	if chosen, unknown, ok := sheet.Select([]string{"summary_vi"}); !ok || unknown != "" || len(chosen) != 1 {
 		t.Errorf("choosing summary_vi gave %v, %q, %v", chosen.Names(), unknown, ok)
 	}
-	reader := sheet.Reader(&Table{}, nil, time.UTC)
+	reader := sheet.Reader(t.Context(), &Table{}, nil, time.UTC)
 	for _, c := range []struct {
 		record *product
 		want   []ExportCell
