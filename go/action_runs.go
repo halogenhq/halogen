@@ -72,7 +72,7 @@ func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, ex
 	}
 	// One record more than most past those that except can hold tells
 	// whether the selection fits.
-	records, err := builder.OrderByDirection(r.keyColumn, db.Asc).Limit(most + len(except) + 1).Get(ctx)
+	records, err := builder.OrderByDirection(r.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.routeKey)
 	if err != nil {
 		return nil, false, err
 	}
