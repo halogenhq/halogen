@@ -3,6 +3,9 @@ package assistant
 import (
 	"context"
 	"reflect"
+	"time"
+
+	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/internal/users"
 )
@@ -33,6 +36,53 @@ func (a *Assistant) ProviderFunc[U any](provider func(ctx context.Context, user 
 		a.settings.Provider = func(ctx context.Context) (any, error) { return read(ctx) }
 		a.settings.ProviderUser = reflect.TypeFor[U]()
 	}
+
+	return a
+}
+
+// Instructions sets the host's words for the model, which follow Halogen's
+// own, such as what a post goes through before it's published.
+func (a *Assistant) Instructions(instructions string) *Assistant {
+	a.settings.Instructions = instructions
+
+	return a
+}
+
+// RateLimit sets how many messages a user sends, 10 a minute unless set. A
+// message over it is a 429 that says when to come back.
+func (a *Assistant) RateLimit(limit rate.Limit) *Assistant {
+	a.settings.RateLimit = limit
+
+	return a
+}
+
+// DailyTokenBudget sets how many tokens a user's messages take in a day of
+// the panel's time zone, as the provider counts them, a million unless set.
+// The run checks it before each step.
+func (a *Assistant) DailyTokenBudget(tokens int64) *Assistant {
+	a.settings.DailyTokenBudget = &tokens
+
+	return a
+}
+
+// WithoutDailyTokenBudget lets a user's messages take any number of tokens.
+func (a *Assistant) WithoutDailyTokenBudget() *Assistant {
+	a.settings.DailyTokenBudget = nil
+
+	return a
+}
+
+// MaxSteps sets how many times one message calls the model, 10 unless set.
+func (a *Assistant) MaxSteps(steps int) *Assistant {
+	a.settings.MaxSteps = steps
+
+	return a
+}
+
+// Retention sets how long a conversation stays after its last message, 90
+// days unless set, after which halogen:prune deletes it.
+func (a *Assistant) Retention(retention time.Duration) *Assistant {
+	a.settings.Retention = retention
 
 	return a
 }
