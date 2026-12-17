@@ -12,6 +12,11 @@ categories = ["web-programming"]
 # shows them.
 include = ["/src", "/dist", "/README.md", "/LICENSE"]
 
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
 [dependencies]
 halogen = { version = "{{ halogen }}", default-features = false }
 laravel-rust = { version = "{{ laravel }}", default-features = false }
@@ -20,7 +25,5 @@ laravel-rust = { version = "{{ laravel }}", default-features = false }
 # The driver of the tests' application, which runs on an in-memory SQLite database.
 laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite"] }
 
-# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
-# compiles only beside one, so the API docs build with SQLite's.
 [package.metadata.docs.rs]
-features = ["laravel-rust/database-sqlite"]
+features = ["database-sqlite"]
