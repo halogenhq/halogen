@@ -4,7 +4,7 @@ error[E0277]: the trait bound `Pages: halogen::resource::capabilities::sealed::S
 6 | impl ResourceTenancy for Pages {
   |                          ^^^^^ unsatisfied trait bound
   |
-help: the trait `StoreResource` is not implemented for `Pages`
+help: the trait `halogen::macro_support::StoreResource` is not implemented for `Pages`
  --> tests/ui/capability_written_by_hand.rs:4:1
   |
 4 | struct Pages;

@@ -83,10 +83,14 @@ pub struct AiGrantSummary {
     pub scopes: Vec<String>,
     /// The labels of the resources that the scopes cover, or none for every resource of the panel.
     pub resources: Option<Vec<String>>,
+    /// The names of the tenants that the credential works in, or none for wherever its user works. A
+    /// tenant that the user left is its key.
+    pub tenants: Option<Vec<String>>,
 }
 
 /// What New token offers the user: the scopes and resources that they reach, and the lifetimes that
 /// the panel allows.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewAccessTokenOptions {
@@ -95,6 +99,9 @@ pub struct NewAccessTokenOptions {
     pub scopes: Vec<String>,
     /// The resources that the user reaches, which the token covers all of unless the user picks some.
     pub resources: Vec<AiResourceOption>,
+    /// The user's tenants, which the token works in all of, and in those that the user joins later,
+    /// unless the user picks some. None in a panel without tenants.
+    pub tenants: Option<Vec<AiTenantOption>>,
     /// The lifetimes that the user picks from, in days, the shortest first. Every token expires.
     pub expires_in_days: Vec<u16>,
     /// The lifetime that the modal starts on, in days.
@@ -110,6 +117,16 @@ pub struct AiResourceOption {
     /// The resource's slug, which the token's scopes name.
     pub value: String,
     /// The resource's label, such as `Posts`.
+    pub label: String,
+}
+
+/// A tenant of the user's that a credential may be limited to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiTenantOption {
+    /// The tenant's key, which the answer names.
+    pub value: String,
+    /// The tenant's name, such as `The Forge`.
     pub label: String,
 }
 
@@ -142,6 +159,7 @@ mod tests {
             grant: AiGrantSummary {
                 scopes: vec!["read".into()],
                 resources: Some(vec!["Posts".into(), "Comments".into()]),
+                tenants: None,
             },
             created_at: "2026-12-09T03:00:00Z".into(),
             last_used_at: None,

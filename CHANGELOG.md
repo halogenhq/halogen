@@ -9,10 +9,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, the HTTP API and the MCP server leave out what the `visible_with` of an entry or a layout refuses for a record or for an item of its list, from a `representation` and from a resource `without_fields`. A `representation` also leaves out each field with one where the user may not list a relationship that the infolist shows, where reading one record answered a `500`, or where a lens's row expansion declares it.
 - In Go, the HTTP API and the MCP server leave out what an entry's `VisibleFunc` refuses for a record or for an item of its list, from a `Representation` and from a resource `WithoutFields`. A `Representation` also leaves out each field with one where the user can't read a relationship that the infolist shows, or where a lens's row expansion declares it.
 - In Go, the label of a record that a relationship select or filter holds comes from the records that it offers the user, in its resource's scope and to a user who may list them, as in Rust. A list's filter, a dashboard's and an edit page named any record by its key, and a dashboard filtered by a record that its select never offers.
+- In Go, a record page's save and an editable cell run on the record read again with its row locked, and check the page's access and the cell's `Disabled` on it, with or without a version.
 - In Go, a record action, a bulk run and a delete run on the record read again with its row locked, and check the action's visibility and authorization on it, as in Rust. Two runs at once could both pass the checks. A save that runs in a transaction without a version does the same.
 
 ### Added
 
+- A personal access token and an OAuth client may be limited to some of the user's tenants: in New token, on the consent page, and in code with `Grant::only_tenants` in Rust and `Grant.OnlyTenants` in Go. The limit holds in the HTTP API and the MCP server alike. Another tenant is a `404`, and the MCP server outside the tenants a `403`. A grant without a limit is stored as before, and a limited one as `{"scopes": [..], "tenants": [..]}`.
+- `AiGrantSummary` and `NewAccessTokenOptions` in the contract take `tenants`, and `OauthAuthorizeProps` takes `tenantOptions` and `selectedTenants`.
+- `only_tenants` in `halogen::testing` and `OnlyTenants` in `halogentest` limit a test client's token.
 - Go: the panel's MCP server, which `MCP(mcp.New())` serves at `{panel}/mcp` to personal access tokens and OAuth clients, with the tools of the Rust edition. Its reads, writes and actions pass the checks of the panel's pages, its user confirms what can't be undone, and a queued action is a task that the client follows. A resource's `MCP` function opens more than its reads.
 - Go: `Destructive` in an action's definition has an AI client ask its user before a run.
 - `halogentest.NewMCP` calls a panel's MCP server in a test.
@@ -40,10 +44,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 - `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
+- `@halogenhq/core/action-run`, how the actions of a page run in a renderer: `createActionRun` holds the modal that an action opens and posts its run, `createActionModal` reads what that modal shows of its record, and `@halogenhq/core/table` has a bulk action's endpoint and selection.
+- `@halogenhq/core/database-notifications` runs the notifications' drawer, and `createAllSummaries` of `@halogenhq/core/table` a list's summaries of every record.
+- Go: `halogen:doctor` asks for an index on a `morph_to` relationship's type and key, as in Rust.
 - `createListSession` of `@halogenhq/core/table` runs a list's query for a renderer: its visits, the summary that a visit announces, and the query that the browser remembers.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
 - A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
 - An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
+- The activity log keeps each run of an action on no record: a resource's, a page's header action and the panel's own, such as the user menu's. The panel dispatches `ResourceActionRan`, `PageActionRan` and `PanelActionRan` for them, and the Activity page shows each to whom may list the resource or open the page.
+- A record store tells a record that is gone from one that the user may not see: `Capability::Exists` with `RecordStore::exists` in Rust, `StoreExister` in Go. The Activity page then shows the entries of a record that is gone, its deletion among them, as a model's.
 
 ### Changed
 
@@ -70,10 +79,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The dialog that asks which value to keep after two saves of one form reads "Someone else saved changes first", since a page's form asks it too.
 - In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 - **Breaking:** `@halogenhq/core` exports no `NOTIFICATION`, `FIELD_FOCUS` or `fieldFocus`. `createRealtime` and `createRecordPresence` of `@halogenhq/core/realtime` read what they named.
+- **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
+- `without_activity_log` on a schema page leaves its header actions' runs out of the activity log beside its saves, and the boot refuses it only on a page with neither.
+- Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
+- A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
+- A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
 - Go: an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
 
 ### Fixed
@@ -112,6 +126,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 - Rust: a row of an import that creates a record writes the columns of its file and those that the import fills, as Go does. It also wrote the default of a disabled or read-only field whose column the file left out.
+- Rust: an action that `Panel::resources_with` adds to a resource dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan`, as in Go, so the activity log and the open lists learn of its run.
 - In Go, a queued export finishes when 10,000 of its rows hold more than 8 MiB of text. Its last job failed to read them back.
 - In Go, an export writes the source of a Markdown or HTML column, as in Rust. It wrote the HTML that the list shows.
 

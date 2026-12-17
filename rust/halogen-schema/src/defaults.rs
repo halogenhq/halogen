@@ -288,6 +288,7 @@ fn checked() -> Vec<Checked> {
         props::AiClientItem,
         props::AiGrantSummary,
         props::AiResourceOption,
+        props::AiTenantOption,
         props::AppAuthenticationSecret,
         props::AppAuthenticationState,
         props::Auth,

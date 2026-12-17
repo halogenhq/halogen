@@ -139,6 +139,8 @@ type OAuthAuthorize struct {
 	Resources         []schema.ConsentResource `json:"resources"`
 	Scopes            []schema.ConsentScope    `json:"scopes"`
 	SelectedResources []string                 `json:"selectedResources"`
+	SelectedTenants   []string                 `json:"selectedTenants,omitzero"`
+	TenantOptions     []schema.AITenantOption  `json:"tenantOptions,omitzero"`
 	URL               string                   `json:"url"`
 }
 

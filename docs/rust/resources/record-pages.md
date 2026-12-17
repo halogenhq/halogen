@@ -48,6 +48,22 @@ Without `submit`, the page is read-only and its save route a `404`. A submit tha
 
 The policy, the slug, the title, the navigation label, the icon and the content width are the page's arguments. The resource owns its registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no hook for, and the boot check refuses live fields and server form actions.
 
+### React to a save
+
+A record page's save is its record's update, under the page's own rules rather than the Edit page's.
+
+| Concern | On a record page |
+|---|---|
+| Who saves | `authorize_submit`, here `StockPolicy::restock`, in place of the resource's `update` |
+| The resource's `before_save` and `after_save` | They don't run, since they belong to the Edit form |
+| The event | One [`RecordUpdated`](../reference/events.md#write-events) once `submit` succeeds, and no `PageSaved` |
+
+The panel reads the record again after `submit`. The event's changes hold the columns of the resource's form that the save changed, masked as an Edit page's save masks them. They also hold the page's own fields that the resource's form doesn't have, from what `mount` gave to what `submit` received, with a `password` field masked. Here `stock` is such a field, since the product form above has the name alone. A save that changes nothing dispatches none.
+
+To act on every change to a product, whichever page made it, listen for `RecordUpdated`. In the [activity log](activity-log.md#authorize-record-history), the page's own fields show only to readers who may open the page on that product.
+
+`#[halogen::page(.., without_activity_log)]` on a record page fails to compile, since its saves are its record's updates. The resource's `without_activity_log` leaves them out.
+
 ## Choose related records, check unique values and upload files
 
 For a second task on a product, register `ShelfPage` with `page::<ShelfPage>()`. Its `Shelf` input holds the SKU, the category's key and an optional PDF's path. The page loads all three from the product and updates them together.
@@ -94,5 +110,6 @@ The boot check refuses a registration made twice and a [reserved slug](labels-an
 
 - How-to: [Link to pages and actions](linking.md)
 - How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- How-to: [Keep an activity log](activity-log.md)
 - Reference: [Validation rules](../forms/validation-rules.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

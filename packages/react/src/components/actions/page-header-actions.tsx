@@ -1,7 +1,7 @@
 import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
+import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar, linkedOnNone } from '@/components/actions/header-actions';
 import { useActionLink } from '@/hooks/use-action-link';

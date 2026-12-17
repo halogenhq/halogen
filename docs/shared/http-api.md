@@ -30,7 +30,7 @@ A panel's HTTP API answers scripts in JSON. A script sends a personal access tok
 | `POST` | `/actions/{action}` | Run an action of a page or of the panel itself |
 | `GET` | `/openapi.json` | The OpenAPI document |
 
-With tenants, the tenant's segment follows the panel's, as in `/admin/{tenant}/api`, unless each tenant has a host of its own. A nested resource lives under its parent's record, at `/{parent}/{parent_key}/{resource}`. The API reads that parent through its scope and `view` first, and answers `404` for a child of another parent. The [naming rule](routes.md) gives slugs, action names and relations their spelling.
+With tenants, the tenant's segment follows the panel's, as in `/admin/{tenant}/api`, unless each tenant has a host of its own. A credential that its user [limited to some tenants](../rust/integrations/access.md#limit-a-token-to-some-tenants) gets a `404` from any other. A nested resource lives under its parent's record, at `/{parent}/{parent_key}/{resource}`. The API reads that parent through its scope and `view` first, and answers `404` for a child of another parent. The [naming rule](routes.md) gives slugs, action names and relations their spelling.
 
 A closed operation and an unknown path both answer `404`. A known path answers a method that it never takes, such as `PUT /{resource}`, with `405` and an `Allow` header.
 

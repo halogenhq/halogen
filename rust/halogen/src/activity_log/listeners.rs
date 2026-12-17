@@ -13,7 +13,8 @@ use super::store::{NewActivity, UserActivity, key_text};
 use super::{BATCH, PAGE_SAVED};
 use crate::events::{
     ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportEnd, ImportEnded,
-    ImportStarted, LoggedIn, LoggedOut, Origin, PageSaved, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
+    ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan, PasswordReset, RecordCreated,
+    RecordDeleted, RecordUpdated, ResourceActionRan,
 };
 use crate::panel::AnyPanel;
 
@@ -82,27 +83,40 @@ pub(crate) fn listen<U: 'static>(
         BulkActionRan => |event| event.action.clone(), batch();
     }
 
-    let pages = Arc::clone(&log);
-    events.listen_at_dispatch(move |event: Event<PageSaved>| {
-        let log = Arc::clone(&pages);
-        async move {
-            if !log.records(&event.panel, Some(&event.page)) {
-                return Ok(());
-            }
-            let activity = NewActivity {
-                user: event.actor.clone(),
-                origin: event.origin.clone(),
-                panel: event.panel.clone(),
-                resource: Some(event.page.clone()),
-                record_key: None,
-                event: PAGE_SAVED.to_owned(),
-                batch: None,
-                tenant: crate::tenancy::current_key(),
-                changes: event.changes.clone(),
-            };
-            log.store.record(activity).await
-        }
-    });
+    macro_rules! recordless {
+        ($($event:ty => |$e:ident| $resource:expr, $name:expr, $changes:expr;)*) => {
+            $({
+                let log = Arc::clone(&log);
+                events.listen_at_dispatch(move |$e: Event<$event>| {
+                    let log = Arc::clone(&log);
+                    async move {
+                        let resource: Option<String> = $resource;
+                        if !log.records(&$e.panel, resource.as_deref()) {
+                            return Ok(());
+                        }
+                        let activity = NewActivity {
+                            user: $e.actor.clone(),
+                            origin: $e.origin.clone(),
+                            panel: $e.panel.clone(),
+                            resource,
+                            record_key: None,
+                            event: $name,
+                            batch: None,
+                            tenant: crate::tenancy::current_key(),
+                            changes: $changes,
+                        };
+                        log.store.record(activity).await
+                    }
+                });
+            })*
+        };
+    }
+    recordless! {
+        PageSaved => |event| Some(event.page.clone()), PAGE_SAVED.to_owned(), event.changes.clone();
+        ResourceActionRan => |event| Some(event.resource.clone()), event.action.clone(), Vec::new();
+        PageActionRan => |event| Some(event.page.clone()).filter(|page| !page.is_empty()), event.action.clone(), Vec::new();
+        PanelActionRan => |event| None, event.action.clone(), Vec::new();
+    }
 
     macro_rules! security {
         ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {

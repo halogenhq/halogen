@@ -1,11 +1,10 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Call, Failure, Key, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, links};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
-use crate::ai::{Operation, Tool};
-use crate::mcp::confirmation::{self, Ask};
+use crate::ai::Operation;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -25,25 +24,29 @@ pub(super) struct Output {
     deleted: bool,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let Arguments {
         resource: slug,
         parent,
         key,
     } = arguments;
     let key = key.into_text();
-    let resource = call.resource(&slug, parent, Operation::Delete).await?;
-    let exposed = call.exposed(&*resource);
-    if !confirmation::is_accepted(call, Tool::DeleteRecord).await? {
+    let resource = toolbox.resource(&slug, parent, Operation::Delete).await?;
+    let exposed = toolbox.exposed(&*resource);
+    if !approval.is_given().await? {
         exposed.check_delete(&key).await?;
         let title = exposed.titles(std::slice::from_ref(&key), 1).await?.join("");
-        let label = call.panel.trans("actions.delete", &[]);
-        let message = call.panel.trans(
+        let label = toolbox.panel.trans("actions.delete", &[]);
+        let message = toolbox.panel.trans(
             "ai.proposals.record",
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
-        let deep_link = links::of_record(call, &*resource, DeleteAction::NAME, &key);
-        return Err(confirmation::ask(call, Tool::DeleteRecord, Ask { message, deep_link }));
+        let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
+        return Ok(Reply::Proposal(Proposal { message, deep_link }));
     }
     exposed.delete(&key, None).await?;
     Ok(Answer {
@@ -53,5 +56,6 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             key,
             deleted: true,
         }),
-    })
+    }
+    .into())
 }

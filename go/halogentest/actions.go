@@ -12,10 +12,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// ActionEvent is the event of an action's run, which a panel dispatches
-// inside the run's transaction.
+// ActionEvent is the event of an action's run, on a record or on none, which
+// a panel dispatches inside the run's transaction when it has one.
 type ActionEvent interface {
-	halogen.ActionRan | halogen.BulkActionRan
+	halogen.ActionRan | halogen.BulkActionRan | halogen.ResourceActionRan | halogen.PageActionRan | halogen.PanelActionRan
 }
 
 // CallAction runs the action named name on the record whose page is at

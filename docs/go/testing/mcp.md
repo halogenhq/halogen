@@ -15,7 +15,7 @@ Call the [MCP server](../integrations/mcp-server.md) as an AI client does, with 
 
 ## Create an access token
 
-`halogentest.NewMCP(t, client, "admin", "/admin/mcp", &staff)` creates a read-only token on its first request. `Scopes` and `Only("orders")` change its grant. To choose the token's lifetime too, create it yourself and hand it over with `Token`:
+`halogentest.NewMCP(t, client, "admin", "/admin/mcp", &staff)` creates a read-only token on its first request. `Scopes`, `Only("orders")` and `OnlyTenants(&northShop)` change its grant. To choose the token's lifetime too, create it yourself and hand it over with `Token`:
 
 ::include[../../../go/examples/shop/docs/testing/mcp/tests/mcp_test.go#testing/mcp/1]{meta='title="tests/mcp_test.go"'}
 

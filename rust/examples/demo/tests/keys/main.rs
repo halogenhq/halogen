@@ -1,7 +1,7 @@
-//! A publisher whose editors, imprints and collections have UUID keys, which nothing of The Forge has, with its cache,
-//! its workflows and its batches in the database, whose `string` columns hold 255 characters.
+//! A publisher whose editors, imprints and collections have UUID keys and no `updated_at`, which nothing of The Forge
+//! has, with its cache, its workflows and its batches in the database, whose `string` columns hold 255 characters.
 
-use halogen::form::{Form, TextInput};
+use halogen::form::{Form, Select, TextInput};
 use halogen::import::{DurableImport, ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TextColumn};
@@ -12,7 +12,7 @@ use halogen_react::React;
 use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::db::{Json, seeder};
 use laravel::hash::PasswordHash;
-use laravel::model::{HasMany, Users, create, model};
+use laravel::model::{BelongsToMany, HasMany, Users, create, model};
 use laravel::str::{Ulid, Uuid};
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
@@ -47,6 +47,14 @@ pub struct Collection {
 
     #[has_many]
     pub books: HasMany<Book>,
+    #[belongs_to_many]
+    pub genres: BelongsToMany<Genre>,
+}
+
+#[model]
+pub struct Genre {
+    pub id: Uuid,
+    pub name: String,
 }
 
 #[model]
@@ -104,6 +112,27 @@ impl CollectionPolicy {
     }
 }
 
+pub struct GenrePolicy;
+
+#[policy]
+impl GenrePolicy {
+    pub fn view_any(_user: &Editor) -> bool {
+        true
+    }
+
+    pub fn create(user: &Editor) -> bool {
+        user.is_active
+    }
+
+    pub fn update(user: &Editor, _genre: &Genre) -> bool {
+        user.is_active
+    }
+
+    pub fn delete(user: &Editor, _genre: &Genre) -> bool {
+        user.is_active
+    }
+}
+
 pub struct BookPolicy;
 
 #[policy]
@@ -128,7 +157,10 @@ impl BookPolicy {
 #[halogen::resource(model = Collection, policy = CollectionPolicy, without_tenant_scope, user = Editor)]
 impl halogen::ResourceHooks for CollectionResource {
     fn form(form: Form<Collection>) -> Form<Collection> {
-        form.components((TextInput::new(Collection::title).required(),))
+        form.components((
+            TextInput::new(Collection::title).required(),
+            Select::belongs_to_many(Collection::genres, Genre::name),
+        ))
     }
 
     fn table(table: Table<Collection>) -> Table<Collection> {
@@ -137,6 +169,17 @@ impl halogen::ResourceHooks for CollectionResource {
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<BooksRelationManager>()
+    }
+}
+
+#[halogen::resource(model = Genre, policy = GenrePolicy, without_tenant_scope, user = Editor)]
+impl halogen::ResourceHooks for GenreResource {
+    fn form(form: Form<Genre>) -> Form<Genre> {
+        form.components((TextInput::new(Genre::name).required(),))
+    }
+
+    fn table(table: Table<Genre>) -> Table<Genre> {
+        table.columns((TextColumn::new(Genre::name),))
     }
 }
 
@@ -177,6 +220,8 @@ async fn catalog() -> laravel::Result<()> {
     .await?;
     create!(Imprint { name: "Red River" }).await?;
     create!(Collection { title: "Deltas" }).await?;
+    create!(Genre { name: "Rivers" }).await?;
+    create!(Genre { name: "Travel" }).await?;
     Ok(())
 }
 
@@ -202,6 +247,7 @@ fn publisher() -> Application {
                     .tenant::<Imprint>()
                     .database_notifications::<EditorNotification>()
                     .resource::<CollectionResource>()
+                    .resource::<GenreResource>()
                     .resource::<BookResource>(),
             );
         })
@@ -282,5 +328,57 @@ async fn a_managers_import_is_tried_again_under_uuid_keys(app: Application) -> l
     app.post(retry).acting_as(&editor).await.assert_redirect();
     run.advance().await.assert_completed();
     assert_eq!(titles().await?, ["The Mekong in Flood"]);
+    Ok(())
+}
+
+/// A collection has no `updated_at`, so its version is a hash of its edit record, whose genres a save that changes
+/// them alone moves: a save from the version before it writes nothing.
+#[laravel::test(app = publisher)]
+async fn a_save_of_the_genres_alone_moves_the_hash_that_versions_a_collection(app: Application) -> laravel::Result<()> {
+    let editor = Editor::query().first_or_fail().await?;
+    let imprint = Imprint::query().first_or_fail().await?;
+    let collection = Collection::query().first_or_fail().await?;
+    let genre = |name: &'static str| async move { Genre::query().filter(Genre::name.eq(name)).first_or_fail().await };
+    let (rivers, travel) = (genre("Rivers").await?, genre("Travel").await?);
+    let edit = app
+        .halogen()
+        .tenant(&imprint)
+        .edit_url::<CollectionResource>(collection.id);
+    let opened = app
+        .halogen()
+        .tenant(&imprint)
+        .edit::<CollectionResource>(collection.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version");
+    let save = |genre: Uuid| {
+        FormData::new()
+            .set(Collection::title, "Deltas")
+            .set_relationship(Collection::genres, [genre])
+            .version(opened.clone())
+    };
+
+    app.halogen()
+        .tenant(&imprint)
+        .update::<CollectionResource>(collection.id, save(rivers.id))
+        .acting_as(&editor)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    app.halogen()
+        .tenant(&imprint)
+        .update::<CollectionResource>(collection.id, save(travel.id))
+        .acting_as(&editor)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.genres", serde_json::json!([rivers.id.to_string()]));
+    let genres = collection.genres().query().get().await?;
+    let names: Vec<String> = genres.into_iter().map(|genre| genre.name).collect();
+    assert_eq!(names, ["Rivers"]);
     Ok(())
 }

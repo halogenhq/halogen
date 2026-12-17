@@ -5,11 +5,14 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
+use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{ActionResult, QueuedRun, RecordLessAction};
+use crate::events::{FieldChange, RecordUpdated};
 use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
     ActionRun, BulkOutcome, FormRecord, RowAnswers, Selected, Trace, run_action, run_bulk, run_related_action,
 };
+use crate::macro_support::{dispatch_write, written_by};
 use crate::model_database::transaction_on;
 use crate::notification::NotificationAction;
 use crate::resource::engine::finders::find;
@@ -162,6 +165,55 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn ran_without_changes<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match record {
+                Some(record) => {
+                    let key = self.parts.model.key_of(record)?;
+                    ran_on_record(user, self.slug(), action, key, is_bulk).await
+                }
+                None => ran_on_resource(user, self.slug(), action).await,
+            }
+        })
+    }
+
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let engine = self.engine(Some(user));
+            let mut changes = engine.reported_changes(before, after)?;
+            let columns = &engine.edit_form().writes.changed;
+            changes.extend(
+                page.into_iter()
+                    .filter(|change| !columns.iter().any(|(name, _)| *name == change.field)),
+            );
+            if changes.is_empty() {
+                return Ok(());
+            }
+            let (panel, actor, origin) = written_by(user)?;
+            dispatch_write(RecordUpdated {
+                panel,
+                resource: self.slug().to_owned(),
+                key: self.parts.model.key_of(after)?,
+                actor,
+                origin,
+                changes,
+            })
+            .await
+        })
+    }
+
     fn run_record_less_action<'a>(
         &'a self,
         user: &'a U,
@@ -174,7 +226,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             trace.authorize(action.authorize(user)).await?;
             action.throttle(user, &self.parts.labels.slug).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
-            trace.write(action.run(user, input, Some(&uploads))).await
+            let result = trace.write(action.run(user, input, Some(&uploads))).await?;
+            ran_on_resource(user, self.slug(), action.name()).await?;
+            Ok(result)
         })
     }
 
