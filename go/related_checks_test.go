@@ -50,7 +50,7 @@ func TestARelatedValueChecksItsValueBesideTheFieldsRulesAsTheUserTypes(t *testin
 		Table(func(w *workshop) *table.Table { return table.New(table.NewTextColumn(&w.Title)) })
 	panel := halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
-		AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").Components("TopicsInput")).
+		AssetModules(testModule(halogen.CustomElements{}).Components("TopicsInput")).
 		Resources(workshops)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&user{ID: 1}).WithPrecognition()
