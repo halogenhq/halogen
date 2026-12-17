@@ -31,6 +31,8 @@ pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
+pub use crate::records::search::FoundRecord;
+pub use crate::records::shape::withheld_title;
 #[cfg(feature = "dev-mcp")]
 pub use crate::resource::ResourceDevelopment;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
@@ -76,15 +78,14 @@ pub use crate::resource::engine::writes::{
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
-    Abilities, BoxFuture, Declared, DeclaredResource, ExposedActions, ExposedSchema, FormRecord, FoundRecord,
-    IndexRecords, Labels, LensSpec, Missing, Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader,
-    PageHeaders, ParentRecord, Policy, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering,
-    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
-    ResourceExports, ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts,
-    ResourcePolicy, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod,
-    bound_slug, build_lenses, configured_labels, decode_key, edit_attributes, exposed_schema, nested_parent, parse_key,
-    registration_slug, withheld_title,
+    Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
+    RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
+    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
+    ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
+    configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
 pub use crate::resource_url::current_url;
 pub use crate::store::hooks::{

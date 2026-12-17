@@ -1,9 +1,10 @@
 // The panel's pages that open an action's modal from their address, where the user of a client that takes no form
 // confirms its run. Core's `actionLink` reads what an address names.
 
+use crate::action::version_text;
 use crate::panel::AnyPanel;
 use crate::panel::ai::OpenAction;
-use crate::resource::exposed::{ExposedAction, RunOn};
+use crate::records::{ExposedAction, RunTarget};
 use crate::resource::{RunsOn, key_segment};
 use crate::{PanelUser, Resource, ResourcePage};
 
@@ -16,16 +17,18 @@ pub(super) fn of_run<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     action: &ExposedAction,
-    run: &RunOn,
+    run: &RunTarget,
     keys: &[String],
 ) -> Option<String> {
     let (on, names) = match run {
-        RunOn::Record { key, version } => {
-            let version = version.as_ref().map(|version| ("version".to_owned(), version.clone()));
+        RunTarget::Record { key, version } => {
+            let version = version
+                .as_ref()
+                .map(|version| ("version".to_owned(), version_text(version)));
             let names = std::iter::once(("record".to_owned(), key.clone())).chain(version);
             (RunsOn::Record(key), names.collect())
         }
-        RunOn::Records { versions, .. } => {
+        RunTarget::Records { versions, .. } => {
             if !(1..=LINKED_RECORDS).contains(&keys.len()) {
                 return None;
             }
@@ -33,10 +36,10 @@ pub(super) fn of_run<U: PanelUser>(
             let versions = keys
                 .iter()
                 .filter(|_| action.requires_version)
-                .filter_map(|key| Some((format!("versions[{key}]"), versions.get(key)?.clone())));
+                .filter_map(|key| Some((format!("versions[{key}]"), version_text(versions.get(key)?))));
             (RunsOn::Selection, records.chain(versions).collect())
         }
-        RunOn::Resource => (RunsOn::NoRecord, Vec::new()),
+        RunTarget::Resource => (RunsOn::NoRecord, Vec::new()),
     };
     on_resource(panel, resource, on, &action.name, names)
 }

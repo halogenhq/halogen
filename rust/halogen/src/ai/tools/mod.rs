@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Decision, Grant, Operation, ResourceScope, Scope, can};
 use crate::panel::AnyPanel;
-use crate::resource::exposed::{Exposed, Interface};
+use crate::records::{Interface, ResourceError, UserRecords};
 use crate::tenancy::{Identified, TenantOwnership};
 use crate::{PanelUser, Resource};
 
@@ -380,8 +380,8 @@ impl<U: PanelUser> Toolbox<'_, U> {
         Ok(resource)
     }
 
-    fn exposed<'r>(&'r self, resource: &'r dyn Resource<U>) -> Exposed<'r, U> {
-        Exposed::new(self.panel, self.user, resource, Interface::Ai)
+    fn records<'r>(&'r self, resource: &'r dyn Resource<U>) -> UserRecords<'r, U> {
+        UserRecords::through(self.panel, self.user, resource, Interface::Ai)
     }
 
     fn has_every_action(&self) -> bool {
@@ -481,6 +481,12 @@ impl From<laravel::Error> for Refusal {
             _ => return Self::Internal(error),
         };
         Self::Tool(ToolError::new(code, laravel::errors::public_message(&error)))
+    }
+}
+
+impl From<ResourceError> for Refusal {
+    fn from(error: ResourceError) -> Self {
+        Self::from(laravel::Error::from(error))
     }
 }
 

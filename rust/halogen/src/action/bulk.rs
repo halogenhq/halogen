@@ -744,6 +744,14 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    pub(crate) fn names(&self) -> Vec<&str> {
+        self.actions().map(BulkRecordAction::name).collect()
+    }
+
+    pub(crate) fn record_less_names(&self) -> Vec<&str> {
+        self.record_less().map(RecordLessAction::name).collect()
+    }
+
     /// The names of the bulk actions that `record` allows `user` to run on it.
     pub async fn allowed(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Vec<String>> {
         let mut names = Vec::new();

@@ -10,11 +10,11 @@ use serde_json::{Map, Value};
 use super::capabilities::Sealed;
 use super::writes::database_transactions;
 use super::{
-    BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
-    RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
-    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
-    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
-    ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
+    BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
+    RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
+    ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
+    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
+    SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
@@ -26,6 +26,7 @@ use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
+use crate::records::ExposedSchema;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
 use crate::table::spec::TableSpec;

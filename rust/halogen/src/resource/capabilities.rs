@@ -12,9 +12,9 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, LensSpec, ModelQuery,
-    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
-    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
+    PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility, SavedRecord,
+    SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -37,6 +37,8 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
+use crate::records::ExposedSchema;
+use crate::records::search::FoundRecord;
 use crate::relation_manager::RelationManager;
 use crate::resource::Write;
 use crate::schema::{self, Icon, props::ColumnSummaries};

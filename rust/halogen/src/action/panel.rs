@@ -13,7 +13,7 @@ use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert
 use crate::PanelUser;
 use crate::form::FormSpec;
 use crate::panel::AnyPanel;
-use crate::resource::exposed::{ActionTarget, ExposedAction};
+use crate::records::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema;
 
