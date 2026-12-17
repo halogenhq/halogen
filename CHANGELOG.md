@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Dark mode draws a chart's first series in a light neutral, as light mode draws it in ink, where it took the primary.
 - A file's size limits read in kB or MB as the locale writes them, as "Up to 2 MB.", which read "Up to 2048 KB."; `formatKilobytes` in `@halogenhq/core` writes them. The notifications' empty state says what shows there, and the Activity page's search names the record's ID.
 - A list's pagination says its range as "1 to 10 of 60", as "1 to 10" without a total, and as "10 on this page" for a cursor's page, which said "Showing 10 results" as if that were all.
 - Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
