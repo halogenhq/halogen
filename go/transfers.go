@@ -183,6 +183,7 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 		if column.Related == nil {
 			importer.Columns[i].Type = form.Inputs[at].WireType()
 		}
+		importer.Columns[i].Translatable = form.Inputs[at].Translatable
 	}
 	for _, column := range slices.Sorted(maps.Keys(importer.Fill)) {
 		problems = append(problems, fillProblem(form, column))

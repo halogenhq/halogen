@@ -59,14 +59,25 @@ type queuedImport struct {
 	with *bind.Importer
 }
 
-func (r *resource) importerOf(run *queuedImport) (*bind.Importer, error) {
+func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Importer, error) {
 	if run.with != nil {
 		return run.with, nil
 	}
-	var err error
-	run.with, err = importWith(r.imports, run.Options)
+	with, err := importWith(r.imports, run.Options)
+	if err != nil {
+		return nil, err
+	}
+	locales, _ := bind.ContentLocalesOf(ctx)
+	run.with = with.InLocales(locales.Available)
 
-	return run.with, err
+	return run.with, nil
+}
+
+// The import with its translatable columns in the content locales of ctx.
+func (r *resource) importsIn(ctx context.Context) *bind.Importer {
+	locales, _ := bind.ContentLocalesOf(ctx)
+
+	return r.imports.InLocales(locales.Available)
 }
 
 // importOptions returns the options of an import's request, whose body is a form, as chosenOptions does.
@@ -105,10 +116,11 @@ func (r *resource) importExample(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeImport(req); err != nil {
 		return web.Fail(err)
 	}
-	labels, examples := make([]string, len(r.imports.Columns)), make([]string, len(r.imports.Columns))
-	protected := make([]bool, len(r.imports.Columns))
-	for i, column := range r.imports.Columns {
-		labels[i], protected[i] = column.Label.Message(req), true
+	importer := r.importsIn(req)
+	labels, examples := importer.Labels(req), make([]string, len(importer.Columns))
+	protected := make([]bool, len(importer.Columns))
+	for i, column := range importer.Columns {
+		protected[i] = true
 		if column.Example != nil {
 			examples[i] = *column.Example
 		}
@@ -143,7 +155,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	positions, missing := r.imports.Map(req, rows[0], body.Mapping)
+	positions, missing := r.importsIn(req).Map(req, rows[0], body.Mapping)
 	if len(missing) > 0 {
 		return web.Fail(unmapped(req, p, missing))
 	}
@@ -189,7 +201,7 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error {
 	var invalid validation.Errors
 	for _, column := range missing {
-		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Label.Message(ctx)}))
+		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)}))
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -225,7 +237,7 @@ func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, 
 	if err := r.authorizeImport(ctx); err != nil {
 		return false, "", err
 	}
-	positions, missing := r.imports.Map(ctx, headers, mapping)
+	positions, missing := r.importsIn(ctx).Map(ctx, headers, mapping)
 	if len(missing) > 0 {
 		return false, "", unmapped(ctx, p, missing)
 	}
@@ -348,11 +360,14 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 }
 
 func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
-	importer, err := r.importerOf(run)
+	importer, err := r.importerOf(ctx, run)
 	if err != nil {
 		return false, "", err
 	}
 	input := map[string]jsontext.Value{}
+	// A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
+	// that the file leaves out keep their values.
+	translations := map[string]map[string]jsontext.Value{}
 	for _, column := range importer.Columns {
 		at, ok := run.Positions[column.Name]
 		if !ok || at >= len(cells) {
@@ -360,6 +375,13 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		}
 		value, writes := column.Value(cells[at])
 		if !writes {
+			continue
+		}
+		if column.Locale != nil {
+			if translations[column.Field] == nil {
+				translations[column.Field] = map[string]jsontext.Value{}
+			}
+			translations[column.Field][column.Locale.Code] = value
 			continue
 		}
 		if column.Related != nil && value.Kind() == '"' {
@@ -373,6 +395,11 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			value = key
 		}
 		input[column.Name] = value
+	}
+	for field, locales := range translations {
+		if input[field], err = json.Marshal(locales); err != nil {
+			return false, "", err
+		}
 	}
 	resolve := r.imports.Resolve
 	if resolve == "" || len(input[resolve]) == 0 || input[resolve].Kind() == 'n' {
@@ -604,7 +631,7 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 
 func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
 	sensitive := map[int]bool{}
-	for _, column := range r.imports.Columns {
+	for _, column := range r.importsIn(ctx).Columns {
 		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
 			sensitive[at] = true
 		}

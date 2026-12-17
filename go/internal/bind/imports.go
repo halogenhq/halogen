@@ -79,6 +79,42 @@ type ImportColumn struct {
 	// Related finds, of a relationship's column, the key of the related
 	// record whose title the cell holds.
 	Related *RelatedTitle
+	// Translatable is whether the column writes a translatable field, whose
+	// file has a column for each content locale, as InLocales gives them.
+	Translatable bool
+	// Field and Locale are, of a translatable column in one content locale,
+	// the field's column and the locale whose value the cell holds.
+	Field  string
+	Locale *schema.ContentLocale
+}
+
+// InLocales returns the import with each translatable column as a column for
+// each of locales, the panel's content locales: named after the field and the
+// locale, as summary_vi, labelled with the locale, and required in the first
+// alone, which the field requires.
+func (i *Importer) InLocales(locales []schema.ContentLocale) *Importer {
+	if !slices.ContainsFunc(i.Columns, func(column ImportColumn) bool { return column.Translatable }) {
+		return i
+	}
+	in := *i
+	in.Columns = nil
+	for _, column := range i.Columns {
+		if !column.Translatable {
+			in.Columns = append(in.Columns, column)
+			continue
+		}
+		for at, locale := range locales {
+			shown := column
+			shown.Name, shown.Field, shown.Locale = column.Name+"_"+locale.Code, column.Name, &locale
+			shown.Required, shown.Guesses = column.Required && at == 0, nil
+			if at > 0 {
+				shown.Example = nil
+			}
+			in.Columns = append(in.Columns, shown)
+		}
+	}
+
+	return &in
 }
 
 // RelatedTitle is the related model of a relationship's import column: its
@@ -102,10 +138,20 @@ func (r *ImportRefusal) Error() string { return "halogen: the import refuses the
 func (i *Importer) Labels(ctx context.Context) []string {
 	labels := make([]string, len(i.Columns))
 	for at, column := range i.Columns {
-		labels[at] = column.Label.Message(ctx)
+		labels[at] = column.Message(ctx)
 	}
 
 	return labels
+}
+
+// Message returns the column's label in the locale of ctx, followed by its
+// content locale's.
+func (c ImportColumn) Message(ctx context.Context) string {
+	if c.Locale != nil {
+		return c.Label.Message(ctx) + " (" + c.Locale.Label + ")"
+	}
+
+	return c.Label.Message(ctx)
 }
 
 // Schema returns the import as its dialog offers it under labels, its
@@ -142,7 +188,7 @@ func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]
 				at = slices.IndexFunc(header, func(cell string) bool { return strings.TrimSpace(cell) == strings.TrimSpace(*chosen) })
 			}
 		} else {
-			names := append([]string{column.Name, column.Label.Message(ctx)}, column.Guesses...)
+			names := append([]string{column.Name, column.Message(ctx)}, column.Guesses...)
 			at = slices.IndexFunc(header, func(cell string) bool {
 				return slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(strings.TrimSpace(cell), name) })
 			})
@@ -159,8 +205,8 @@ func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]
 
 // Value returns what the column writes of text, a cell of the file: the
 // cast text, trimmed, as the JSON of the field's type, a list's items split
-// by its separator, and null for a blank cell. It reports false for a blank
-// cell of a column that ignores blanks.
+// by its separator, a content locale's text as it is, and null for a blank
+// cell. It reports false for a blank cell of a column that ignores blanks.
 func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
 	if c.Cast != nil {
 		text = c.Cast(text)
@@ -169,7 +215,7 @@ func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
 	if text == "" {
 		return jsontext.Value("null"), !c.IgnoreBlank
 	}
-	if c.Related != nil {
+	if c.Related != nil || c.Locale != nil {
 		encoded, _ := json.Marshal(text)
 		return encoded, true
 	}

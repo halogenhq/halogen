@@ -17,7 +17,6 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/i18n"
-	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
 )
@@ -195,7 +194,9 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 		}
 	}
 
-	return p, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, p)), nil
+	// As the panel's middleware does, whose content locales name an export's and an import's columns of a translatable
+	// field.
+	return p, req.WithContext(context.WithValue(p.forms(resolved, ""), panelKey{}, p)), nil
 }
 
 func (p *panel) admitAgain(req *web.Request, user auth.Authenticatable) (context.Context, error) {
