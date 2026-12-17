@@ -80,15 +80,14 @@ const groups = [
             '/lucide-react/dist/esm/(createLucideIcon|Icon|context|shared/)',
         ),
     },
-    // The icons that the renderer imports by name. Only the map of every icon imports the others, each as a chunk of its
-    // own, which `DynamicIcon` loads for a name that no response carries the drawing of.
-    { name: 'icons', test: modules('/lucide-react/dist/esm/icons/'), minShareCount: 2 },
     // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
     { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
-    // What a guest page and the panel's layout both draw with: UI SDK's kernel and the primitives.
+    // What a guest page and the panel's layout both draw with: UI SDK's kernel, the primitives, and the icons of the form,
+    // which the panel's pages draw too.
     {
         name: 'base',
         test: modules(
+            '/lucide-react/dist/esm/icons/(check|chevron-down|circle-check|circle-exclamation-point|circle-x|copy|eye|eye-off|info|loader-circle)\\.mjs$',
             '/@ui-sdk/core/dist/page/overlays/',
             '/@ui-sdk/core/dist/foundation/(focus|number|platform)/',
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
@@ -99,6 +98,10 @@ const groups = [
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
     },
+    // The other icons that the renderer imports by name, which a guest page never draws. Only the map of every icon
+    // imports the rest, each as a chunk of its own, which `DynamicIcon` loads for a name that no response carries the
+    // drawing of.
+    { name: 'icons', test: modules('/lucide-react/dist/esm/icons/'), minShareCount: 2 },
     // The registry's textarea, which a form's textarea, the assistant's composer and a discussion's load on use.
     { name: 'textarea', test: modules('/react/src/components/ui/textarea\\.tsx$') },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.

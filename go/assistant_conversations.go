@@ -36,6 +36,9 @@ func (p *panel) assistantServes(r *web.Request) error {
 	}
 	if settings.VisibleFor != nil {
 		if err := settings.VisibleFor(r); err != nil {
+			if web.StatusOf(err) >= 500 {
+				r.Report(err)
+			}
 			return notFound
 		}
 	}
@@ -166,7 +169,7 @@ func (p *panel) pruneConversations(ctx context.Context) error {
 	if p.ai.assistant == nil || p.ai.conversations == nil {
 		return nil
 	}
-	_, err := p.ai.conversations.Prune(ctx, date.Now(ctx).Add(-p.ai.assistant.Retention))
+	_, err := p.ai.conversations.Prune(ctx, p.path, p.tenancy != nil, date.Now(ctx).Add(-p.ai.assistant.Retention))
 
 	return err
 }

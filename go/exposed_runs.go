@@ -156,6 +156,9 @@ type programRun struct {
 	versions  sentVersions
 	// Whether it is checked alone, for the user to confirm it, which counts no run.
 	asks bool
+	// offersUndo keeps what an undoable run changed, and its toast with the Undo that the panel's own run offers, for
+	// a caller that shows it, as the assistant's step does.
+	offersUndo bool
 }
 
 func runOn(bulk bool, selected programSelection) (programRun, error) {
@@ -223,6 +226,8 @@ type ranAction struct {
 	batch    string
 	label    string
 	records  int
+	// toast is what the panel's own run would have told, with its Undo, for a caller that offers it.
+	toast *schema.Notification
 }
 
 // The run's data is null without any.
@@ -375,12 +380,16 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 			label, batch, err := pg.enqueue(r, asked, queuedRecord, []string{key})
 			return ranAction{batch: batch, label: label, records: 1}, err
 		}
+		running := r
+		if run.offersUndo {
+			running = pg.collectUndo(r, action)
+		}
 		var result *bind.Result
 		var err error
 		if action.Builtin == bind.BuiltinNone {
-			result, err = pg.runAction(r, asked, key, record)
+			result, err = pg.runAction(running, asked, key, record)
 		} else {
-			err = db.Transaction(r, func(ctx context.Context) error {
+			err = db.Transaction(running, func(ctx context.Context) error {
 				current, err := e.resource.lockRecord(ctx, record)
 				if err != nil {
 					return err
@@ -394,7 +403,14 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
-		return ranWith([]schema.RecordOutcome{{Key: key, Outcome: schema.OutcomeSucceeded}}, result)
+		ran, err := ranWith([]schema.RecordOutcome{{Key: key, Outcome: schema.OutcomeSucceeded}}, result)
+		if err == nil && run.offersUndo && (action.Undoable || result != nil && result.Undo != nil) {
+			ran.toast, err = keptToast(running, func(r *web.Request) error {
+				return pg.offerRecordUndo(r, pg.panel.toastOf(r, result), result, key)
+			})
+		}
+
+		return ran, err
 	}}, nil
 }
 
@@ -470,14 +486,27 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		}
 		ctx, tell := gather(r.Context())
 		defer tell()
-		outcomes, result, err := pg.runOnKeys(r.WithContext(ctx), asked, keys)
+		running := r.WithContext(ctx)
+		if run.offersUndo {
+			running = pg.collectUndo(running, action)
+		}
+		outcomes, result, err := pg.runOnKeys(running, asked, keys)
 		if err != nil {
 			return ranAction{}, under("input", err)
+		}
+		var toast *schema.Notification
+		if run.offersUndo {
+			if toast, err = keptToast(running, func(r *web.Request) error { return pg.bulkToast(r, action, outcomes) }); err != nil {
+				return ranAction{}, err
+			}
 		}
 		if e.exposure().KeptOut != nil {
 			untitle(outcomes)
 		}
-		return ranWith(outcomes, result)
+		ran, err := ranWith(outcomes, result)
+		ran.toast = toast
+
+		return ran, err
 	}}, nil
 }
 

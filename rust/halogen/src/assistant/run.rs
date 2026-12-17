@@ -80,6 +80,39 @@ enum End {
     Lost,
 }
 
+// The row of a run that waits for the provider or a tool, which `touch` writes again as it is, so that the wait never
+// reads as silent. Whether the row still runs is for the run's next write to tell.
+struct Beat<U> {
+    store: Conversations<U>,
+    conversation: String,
+    row: MessageRow,
+}
+
+impl<U> Beat<U> {
+    async fn touch(&self) -> laravel::Result<()> {
+        self.store
+            .save_message(&self.conversation, MessageState::Running.stored(), &self.row)
+            .await?;
+        Ok(())
+    }
+}
+
+// Runs `work`, and `touch` once every `every` while it runs. `work` pauses while `touch` writes, so that no write is cut
+// short by its end.
+async fn beating<T, F: Future<Output = laravel::Result<()>>>(
+    every: Duration,
+    mut touch: impl FnMut() -> F,
+    work: impl Future<Output = T>,
+) -> laravel::Result<T> {
+    let mut work = std::pin::pin!(work);
+    loop {
+        task::select! {
+            output = &mut work => return Ok(output),
+            () = task::sleep(every) => touch().await?,
+        }
+    }
+}
+
 struct Working<U> {
     run: Run<U>,
     transcript: Transcript,
@@ -178,6 +211,16 @@ impl<U: PanelUser> Working<U> {
             .store
             .save_message(&self.run.conversation, MessageState::Running.stored(), &self.run.row)
             .await
+    }
+
+    // The row as it is now, which a long wait writes again.
+    fn beat(&mut self) -> Beat<U> {
+        self.sync();
+        Beat {
+            store: Arc::clone(&self.run.store),
+            conversation: self.run.conversation.clone(),
+            row: self.run.row.clone(),
+        }
     }
 
     fn sync(&mut self) {
@@ -313,7 +356,9 @@ impl<U: PanelUser> Working<U> {
 
     // One call of the model, its text going out as it arrives. The step starts once the provider answers.
     async fn stream(&mut self, request: &StepRequest) -> laravel::Result<Streamed> {
-        let mut events = match self.run.provider.stream_step(request).await {
+        let beat = self.beat();
+        let answer = beating(HEARTBEAT, || beat.touch(), self.run.provider.stream_step(request)).await?;
+        let mut events = match answer {
             Ok(events) => events,
             Err(error) => return Ok(Streamed::Failed(error)),
         };
@@ -382,17 +427,18 @@ impl<U: PanelUser> Working<U> {
                 allowed.push(call.clone());
             }
         }
+        let beat = self.beat();
         let made: Vec<(ToolCall, Called)> = {
             let tools = self.calls();
             let tools = &tools;
-            laravel::stream::iter(allowed)
+            let made = laravel::stream::iter(allowed)
                 .map(move |call| async move {
                     let made = pinned(|| tools.call(&call, false)).await;
                     (call, made)
                 })
                 .buffered(CONCURRENT_CALLS)
-                .collect()
-                .await
+                .collect();
+            beating(HEARTBEAT, || beat.touch(), made).await?
         };
         called.extend(made);
         called.sort_by_key(|(call, _)| calls.iter().position(|each| each.id == call.id));
@@ -491,8 +537,9 @@ impl<U: PanelUser> Working<U> {
                     },
                 }
             } else {
+                let beat = self.beat();
                 let calls = self.calls();
-                pinned(|| calls.call(&call, true)).await
+                beating(HEARTBEAT, || beat.touch(), pinned(|| calls.call(&call, true))).await?
             };
             match outcome {
                 Called::Ran { result, output } => {
@@ -652,4 +699,28 @@ fn report_provider(error: laravel::Error) {
     let status = error.downcast_ref::<ProviderError>().and_then(|error| error.status);
     tracing::warn!(status = ?status, "The assistant's provider failed");
     laravel::report(error);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_long_wait_writes_the_row_again_each_beat() {
+        let beats = AtomicU32::new(0);
+        let touch = || {
+            beats.fetch_add(1, Ordering::Relaxed);
+            std::future::ready(Ok(()))
+        };
+        let waited = beating(
+            Duration::from_secs(1),
+            touch,
+            tokio::time::sleep(Duration::from_millis(3_500)),
+        )
+        .await;
+        assert!(waited.is_ok());
+        assert_eq!(beats.load(Ordering::Relaxed), 3);
+    }
 }
