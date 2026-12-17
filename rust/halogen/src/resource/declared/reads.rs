@@ -179,6 +179,15 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         self.table().relationship_options(relation, OPTIONS_LIMIT)
     }
 
+    fn filter_search_results<'a>(
+        &'a self,
+        filter: &'a str,
+        search: &'a str,
+        values: Vec<String>,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        Box::pin(self.table().filter_search_results(filter, search, values))
+    }
+
     fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
         self.table().relationship_column_options(column)
     }
