@@ -27,7 +27,7 @@ The browser suite opens The Forge both ways and counts the round trips, one afte
 
 With the files in the cache, the server saves the time that the browser spends running the bundle, and no round trip. The first usable input comes no sooner either way: a rendered page accepts typing and clicks once the browser has loaded the bundle and taken the page over.
 
-The [trace workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/trace.yml) measures both moments in milliseconds on the Go Forge, with the server and without it, on a processor slowed four times.
+Halogen's [browser trace](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace.spec.ts) measures both moments in milliseconds on the Go Forge, with the server and without it, on a processor slowed four times.
 
 ### What it costs
 

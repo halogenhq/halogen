@@ -50,7 +50,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 
 ## Commands
 
-Cargo runs in `rust/`, Go in each module's directory, npm at the root. These reproduce CI's jobs. On the maintainer's machine an agent runs only what checks the files it changed, such as a formatter, a linter or one test, and leaves builds and suites to CI (D72).
+Cargo runs in `rust/`, Go in each module's directory, npm at the root. These reproduce CI's jobs. On the maintainer's machine an agent runs [the checks before a push](#before-a-push) and one test of what it changed, and leaves builds and suites to CI (D72).
 
 | Area | Command |
 |---|---|
@@ -83,17 +83,29 @@ A published package carries only its own directory, so each backend holds copies
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-`npm run copies` builds the frontend and the docs and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot, and `deploy.yml` deploys The Forge.
+`npm run copies` builds the frontend and the docs and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot.
+
+### Before a push
+
+Formats, lints and types are cheap here and cost a whole run in CI, so check what you changed first:
+
+| Changed | Run |
+|---|---|
+| A crate | `cargo fmt --all`, and `cargo clippy -p <crate> --all-targets -- -D warnings` in place of `cargo check`, which costs the same |
+| A Go package | `gofmt -l .` and golangci-lint on the package, as `go tool -modfile=<path to go/tools/go.mod> golangci-lint run ./form/...` |
+| `packages/`, `conformance/`, `contract/` or a host's frontend code | `npm run check` and `npm run types:check` |
+| `.github/` | `zizmor --config .github/zizmor.yml .github` |
 
 ### CI
 
 One check, `ci`, is required, and a pull request merges by auto-merge once it passes (D72, D73).
 
-- **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests on SQLite and PostgreSQL; the docs' links and pages. A push to `main` runs every job.
-- **The `e2e` label** adds the browser suite and its trace, which `trace.yml` runs alone by hand. The `update snapshots` label retakes the screenshots and commits them.
-- **`full.yml`** runs each night and on a release branch: every engine, each framework's latest patch, the browser suite with WebKit, and a first install on each edition's skeleton.
-- **`laravel-next.yml`** runs each day on the frameworks' `0.x` branches. Red means that the next minor's port can start, and it holds no release.
-- **`bench.yml`** compares the benchmarks each week with the last passing report.
+- **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests, with The Forge on SQLite and PostgreSQL; the docs' links and pages.
+- **A push to `main`** runs every job, one run at a time: the one in progress goes to its end, and the newest push runs next. Never cancel a run on `main`, since only a finished one tells whether `main` is sound.
+- **The `e2e` label** adds the browser suite and its trace, against both Forges on PostgreSQL. The `update snapshots` label retakes the screenshots and commits them.
+- **The full round** is `ci.yml` with `full.yml`, on one commit: each night on `main`, on a release branch, and by hand with `gh workflow run ci.yml --ref <branch> -f full=true`. It adds the other engines, each framework's latest patch, the browser suite with WebKit, a first install on each edition's skeleton, a generated plugin, the crates on their oldest toolchain and as packages, and the web's links.
+- **Each week**, `laravel.yml` runs both editions on the frameworks' `0.x` branches, where red means that the next minor's port can start and holds no release, and `bench.yml` compares each edition's benchmark with its last passing report.
+- **Each day**, `deploy.yml` deploys The Forge.
 
 ## Rules
 
@@ -105,7 +117,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **The contract is the wire.** A change to what a backend emits or a renderer reads changes `contract/v1` in the same commit (D31).
 - **Expected values come from the contract and its rules,** never from one language's output. A difference kept on purpose is data, with its reason.
 - **No framework internals.** In Rust, no `#[doc(hidden)]` or `__`-prefixed item of laravel-rust. In Go, no `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.
-- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Before Laravel tags a minor, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold, and the tag replaces it before Halogen's release. A pull request tests the minimum, the full matrix the latest patch and `laravel-next.yml` the `0.x` branch. What a Laravel release covers goes from Halogen in the same minor.
+- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Before Laravel tags a minor, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold, and the tag replaces it before Halogen's release. A pull request tests the minimum, the full matrix the latest patch and `laravel.yml` the `0.x` branch each week. What a Laravel release covers goes from Halogen in the same minor.
 - **The newest release of everything else (D76),** once it is a week old, with no fallback to an older one.
 - **A panel runs Halogen's own middleware stack, never the host's web group:** `routing().routes()` in Rust and `app.Bare` in Go. Two nested Inertia middlewares disagree on the asset version and answer every visit with a 409 (LG1).
 - **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the edition pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
@@ -169,7 +181,7 @@ This covers `docs/**`, the READMEs, GitHub's community files and templates, this
 - One coverage map, in [the Rust Forge's README](rust/examples/demo/README.md#coverage-map), gives each feature's place, the reason and its declaration and tests in each edition. A change that places, moves or removes a feature updates its row in the same commit. A feature with no honest place goes in its "Not placed" list.
 - When the magazine needs something that Halogen can't do, don't fake it. Record it with its place, as a task in the spec of the phase that owns the area, under Backlog in `roadmap/README.md`, or as an upstream ask.
 - A persona is a `Role`, which the policies read, never an email address. The seed is deterministic and serves every HTTP case and browser scenario.
-- The public demo resets only when a visitor runs "Reset the demo" from the user menu, and its login form carries no text.
+- The public demo resets when a visitor runs "Reset the demo" from the user menu and when the day's deploy replaces it, and its login form carries no text.
 
 ### Repository
 
