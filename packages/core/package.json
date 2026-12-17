@@ -118,6 +118,11 @@
             "types": "./dist/heading.d.ts",
             "import": "./dist/heading.js"
         },
+        "./action-link": {
+            "@halogenhq/source": "./src/action-link.ts",
+            "types": "./dist/action-link.d.ts",
+            "import": "./dist/action-link.js"
+        },
         "./record-modal": {
             "@halogenhq/source": "./src/record-modal.ts",
             "types": "./dist/record-modal.d.ts",

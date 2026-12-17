@@ -12,7 +12,8 @@ use crate::ai::{Decision, Scope};
 use crate::api::auth;
 use crate::broadcast::gathered;
 use crate::panel::AnyPanel;
-use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
+use crate::relation_manager::ManagerAction;
+use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::schema::{ActionItem, ActionRunResult, BuiltinActionName};
 use crate::table::option_text;
 

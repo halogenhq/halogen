@@ -190,7 +190,7 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
     Ok(json!({
         "resource": resource.identity().slug(),
         "label": resource.navigation().navigation_label(),
-        "recordLabel": resource.identity().labels().model_label.text(),
+        "recordLabel": resource.identity().model_label(),
         "description": exposure.description(),
         "key": declared.record_route_key_name,
         "titleAttribute": declared.record_title_attribute,

@@ -3,6 +3,7 @@ use laravel::auth::Access;
 use super::{DeclaredResource, RecordMethod, ResourceAuthorization};
 use crate::PolicyAbility;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, ModelQuery, RecordAbility, ResourceAbility};
+use crate::schema::props;
 use crate::trace::Trace;
 use crate::{PanelUser, ResourcePage};
 
@@ -30,7 +31,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         }
     }
 
-    /// What the policy lets `user`, or a guest, do to `record`: `view`, `update` and `delete`. A resource whose policy
+    /// What the policy lets `user`, or a guest, do to `record`. A resource whose policy
     /// has no `view` lets those who may update the record view it.
     pub async fn abilities(&self, user: Option<&U>, record: &ErasedRecord<'_>) -> laravel::Result<Abilities> {
         let mut can = Vec::new();
@@ -40,13 +41,13 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             _ => self.allows(user, record, RecordAbility::View).await?.allowed(),
         };
         if view {
-            can.push("view");
+            can.push(props::RecordAbility::View);
         }
         if update {
-            can.push("update");
+            can.push(props::RecordAbility::Update);
         }
         if self.allows(user, record, RecordAbility::Delete).await?.allowed() {
-            can.push("delete");
+            can.push(props::RecordAbility::Delete);
         }
         Ok(can)
     }

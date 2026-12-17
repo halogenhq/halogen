@@ -4,12 +4,12 @@ import {
     type Action,
     type ActionGroup,
     type ActionItem,
-    type ActionLink,
     type BuiltinActionName,
     type RecordActionState,
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import type { ActionLink } from '@halogenhq/core/action-link';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { chunks, linkedAction } from '@/components/actions/action-chunks';

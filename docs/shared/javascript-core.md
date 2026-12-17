@@ -288,7 +288,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for column mapping |
-| `./table` | Run a list's selection with `createSelection`, and manage its sorting, grouping, searches, pages, queries, saved views, summaries and lazy columns |
+| `./table` | Run a list's query with `createListSession` and its selection with `createSelection`, and read its sorts, groups, pages, saved views, summaries and lazy columns |
 | `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
 | `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
 | `./tenant-menu` | Search tenants |

@@ -5,11 +5,9 @@ use serde_json::{Map, Value};
 
 use super::resources::ROW;
 use crate::form::options::FieldOptions;
-use crate::form::save_alone;
-use crate::resource::Update;
 use crate::resource::pages::table_schema;
+use crate::resource::{Update, Write, WriteKind};
 use crate::schema::{self, BuiltinColumn, Status};
-use crate::table::columns::write_cell;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -40,17 +38,13 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         return Err(errors.into());
     }
     let value = update.remove("value").unwrap_or_default();
-    let mut input = Map::from_iter([(column.clone(), value)]);
-    if let Some(version) = update.remove("version").filter(|version| !version.is_null()) {
-        input.insert("version".into(), version);
-    }
-    write_cell(&column);
-    save_alone(vec![column]);
+    let values = Map::from_iter([(column.clone(), value)]);
+    let write = Write::new(WriteKind::Cell(column), values, update.remove("version"));
     let related = panel.related_resources(&**resource);
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &key, input, &related)
+        .update(&user, &key, write, &related)
         .await;
     let label = resource.schema().declared().model_label;
     let toast = match updated {

@@ -325,10 +325,11 @@ pub(super) async fn panel_actions<U: PanelUser>(toolbox: &Toolbox<'_, U>) -> lar
 
 fn is_record_action<U: PanelUser>(panel: &AnyPanel<U>, slug: &str, name: &str) -> bool {
     panel
-        .resources()
+        .resources
+        .iter()
         .find(|resource| resource.identity().slug() == slug)
         .is_some_and(|resource| {
-            let exposure = Interface::Ai.exposure(resource);
+            let exposure = Interface::Ai.exposure(&**resource);
             exposure.actions().contains(&name) || !exposure.bulk_actions().contains(&name)
         })
 }
@@ -355,10 +356,9 @@ fn message<U: PanelUser>(
                 }
                 _ => named,
             };
-            let labels = resource.identity().labels();
             let label = match count {
-                1 => labels.model_label.text(),
-                _ => labels.plural_model_label.text(),
+                1 => resource.identity().model_label(),
+                _ => resource.identity().plural_model_label(),
             };
             crate::i18n::replace(
                 &panel.trans_choice("ai.proposals.records", count),

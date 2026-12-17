@@ -35,208 +35,24 @@
 //! which the tab's `<WhenVisible>` asks for. [`RelationManager::eager`] sends it with the page, and
 //! so does a link to the page that opens the manager's tab.
 
-use std::any::{Any, TypeId};
-use std::collections::BTreeMap;
+use std::any::Any;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
-use laravel::validation::{Rule, Rules};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
 
-use crate::action::form_action::form_actions_problem;
-use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
-use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FormInput, FormSpec, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
+use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource};
-use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
-use crate::table::TableSpec;
-use crate::{Badge, PanelUser, ResourcePage, Width};
+use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation};
+use crate::resource::{ModelResource, RecordOptions, Resource};
+use crate::schema::{self, BuiltinActionName, Icon, names};
+use crate::{PanelUser, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
-pub const RELATION: &str = "relation";
-
-/// A relation manager, which `#[halogen::relation_manager]` implements: what binds it to an owner
-/// record, whose related records it then reads and writes as a [`Resource`] of the related model.
-pub trait ManagesRelation<U>: Send + Sync + 'static {
-    /// The relation's name, such as `posts` for `User::posts`, which names the manager's tab, its
-    /// URLs and its table's query string keys.
-    fn relationship(&self) -> &'static str;
-
-    /// The model whose records own the related records.
-    fn owner_model(&self) -> TypeId;
-
-    /// The related model, whose resource in the panel scopes and authorizes the manager's records.
-    fn related_model(&self) -> TypeId;
-
-    /// What keeps the manager from booting, each naming the manager: the panel reports them at boot.
-    fn problems(&self) -> &[String];
-
-    /// The manager's title, which defaults to the relation's name in title case, such as "Posts".
-    fn title(&self) -> String;
-
-    /// The tab's icon.
-    fn icon(&self) -> Option<Icon>;
-
-    /// Whether the manager has a `badge` function, which counts on its tab: the page then loads the
-    /// badges after it.
-    fn has_badge(&self) -> bool;
-
-    /// Whether the manager has an `is_visible` function, which shows its tab for some owners only.
-    fn has_visibility(&self) -> bool;
-
-    /// The names of the [queued](crate::ActionDefinition::queued) actions of the manager's rows and
-    /// toolbar, whose runs tell their user how they went in a database notification, which the
-    /// panel's boot asks for.
-    fn queued_actions(&self) -> Vec<String>;
-
-    /// The forms of the modals of the actions of the manager's rows and toolbar, their footer actions'
-    /// included, by the action's name: the panel's boot asks for the resource of each model that their
-    /// relationship selects choose records of. None by default.
-    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
-        Vec::new()
-    }
-
-    /// The columns of the manager's table that link to their related record, each with the related
-    /// model, whose resource the panel's boot asks for. None by default.
-    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
-        Vec::new()
-    }
-
-    /// The import that the manager's `fn import` configures, which the panel's boot reads for the
-    /// largest file it takes, `halogen:doctor` for the table that records its rows and
-    /// `halogen:prune` for the disk of its files. None by default.
-    fn importer(&self) -> Option<&crate::import::Importer> {
-        None
-    }
-
-    /// The disk that the manager's `fn export` names for its files, which `halogen:prune` cleans.
-    /// None by default, as for an export that keeps its files on the panel's disk.
-    fn export_file_disk(&self) -> Option<&str> {
-        None
-    }
-
-    /// Whether the database of the related model, where the manager's import records its rows, has
-    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE), which `halogen:doctor` checks.
-    fn has_imported_rows_table(&self) -> BoxFuture<'_, bool>;
-
-    /// The name of the connection that the related model reads, the default connection's when it
-    /// names none, which `halogen:doctor` reports a missing
-    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) once for.
-    fn imported_rows_connection(&self) -> Option<&'static str>;
-
-    /// Deletes the record of the rows of `imports`, the IDs of old imports, on the related model's
-    /// database, as `halogen:prune` does for a resource's imports.
-    fn prune_imported_rows<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()>;
-
-    /// Whether the manager's `fn export` can queue, which needs the panel's database notifications.
-    /// False by default.
-    fn has_queued_export(&self) -> bool {
-        false
-    }
-
-    /// The manager of `owner`'s related records, which `related`, the related model's resource,
-    /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
-    /// (see [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner)), and which the
-    /// manager copies. A record of another model is a `500`.
-    fn bind<'a>(
-        &'a self,
-        owner: &ErasedRecord<'_>,
-        related: &'a dyn Resource<U>,
-    ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>>;
-}
-
-/// A relation manager bound to its owner record: a [`Resource`] of the owner's related records,
-/// whose writes keep them related, and which links records to the owner and unlinks them.
-pub trait BoundRelation<U>: Resource<U> {
-    /// What the tab's badge shows for the owner, as the manager's `badge` function counts it: none
-    /// without one.
-    fn badge(&self) -> BoxFuture<'_, Option<Badge>>;
-
-    /// Whether the owner has the manager's tab, as the manager's `is_visible` function decides:
-    /// always without one. The endpoints of a hidden manager are a `404`.
-    fn is_visible(&self) -> bool;
-
-    /// The table's header actions that `user` may run: `CreateAction` when the related resource lets
-    /// them create, and `AttachAction` and `AssociateAction` when it lets them list its records.
-    fn header_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Vec<ActionItem>>;
-
-    /// Runs the header action named `action`, `attach` or `associate`, on the records whose keys are
-    /// `keys`: each must be one that [`linkable`](Self::linkable) offers. An action that the manager
-    /// doesn't have is a `404`, one the user may not run a `403`, and a record it can't link a `422`.
-    /// An attach writes each join row with the values of the manager's `join_row_form` in `input`,
-    /// the modal's, once they pass its fields' rules.
-    fn link<'a>(
-        &'a self,
-        user: &'a U,
-        action: &'a str,
-        keys: &'a [String],
-        input: &'a Map<String, Value>,
-    ) -> BoxFuture<'a, ()>;
-
-    /// The records that the header action named `action` may link, at most
-    /// [`OPTIONS_LIMIT`] of them: those of the related resource's query
-    /// scope that the owner isn't related to yet, whose title contains `search`, labelled by it.
-    fn linkable<'a>(
-        &'a self,
-        user: &'a U,
-        action: &'a str,
-        search: Option<&'a str>,
-    ) -> BoxFuture<'a, Vec<SelectOption>>;
-
-    /// How the list of the related resource narrows to the records that the header action named
-    /// `action` may link, for the table that its picker opens, as
-    /// [`pick_from_table`](ManagerModal::pick_from_table) asks. An action without one is a `404`.
-    fn linkable_table<'a>(&'a self, user: &'a U, action: &'a str) -> BoxFuture<'a, Narrowing>;
-
-    /// Adds the columns of each record's join row that the table's
-    /// [`join_row`](crate::table::TextColumn::join_row) columns show to `user` to `records`, a page
-    /// of the manager's records as [`index`](crate::ResourceReads::index) gives them, rendered as
-    /// the columns show them, with one query.
-    fn add_join_rows<'a>(&'a self, user: &'a U, records: &'a mut Value) -> BoxFuture<'a, ()>;
-}
-
-/// The route keys of the records of `page`, a page of a list's records as
-/// [`index`](crate::ResourceReads::index) gives them, whose route key is the attribute
-/// `route_key`.
-pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
-    page["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|record| crate::macro_support::option_text(&record[route_key]))
-        .collect()
-}
-
-/// Adds the values of the join-row columns that `table` shows, from each record's join row in
-/// `join_rows`, which holds them by route key, to the records of `page`, whose route key is the
-/// attribute `route_key`, rendered as the columns show them. A record without a join row shows
-/// none.
-pub fn add_join_rows(page: &mut Value, route_key: &str, table: &TableSpec, join_rows: &BTreeMap<String, Value>) {
-    let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
-        return;
-    };
-    let columns: Vec<_> = table
-        .shown_columns()
-        .filter(|column| column.column().join_row_type().is_some())
-        .collect();
-    for record in records {
-        let join_row = crate::macro_support::option_text(&record[route_key]).and_then(|key| join_rows.get(&key));
-        let Value::Object(record) = record else {
-            continue;
-        };
-        for column in &columns {
-            let name = column.column().name();
-            let mut value = join_row.map_or(Value::Null, |join_row| join_row[name].clone());
-            column.render_value(&mut value);
-            record.insert(name.to_owned(), value);
-        }
-    }
-}
+pub(crate) const RELATION: &str = "relation";
 
 /// Marks a relation manager of the model `M`'s relation, which `#[halogen::relation_manager]`
 /// implements, so that a resource can only list managers of its own model.
@@ -254,7 +70,7 @@ pub trait OwnedBy<M> {
 /// export: the relation, such as `posts`, of the owner record whose route key is `owner`, which the
 /// work binds the manager to again, as the owner's edit page does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Managed {
+pub(crate) struct Managed {
     pub(crate) owner: String,
     pub(crate) relation: String,
 }
@@ -357,19 +173,6 @@ pub(crate) async fn related_for<'a, U: PanelUser>(
         return Err(laravel::abort(403));
     }
     Ok(&**related)
-}
-
-/// The built-in Export and Import that a relation manager with `fn export` and `fn import` shows in
-/// its header, to the users whom `exports` and `imports` tell.
-pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
-    [
-        (exports, BuiltinActionName::Export),
-        (imports, BuiltinActionName::Import),
-    ]
-    .into_iter()
-    .filter(|(shown, _)| *shown)
-    .map(|(_, name)| ActionItem::from(RecordLessAction::<()>::builtin_schema(name)))
-    .collect()
 }
 
 /// A relation manager's tab, as the edit and View pages list them in `relationManagers`: its
@@ -890,138 +693,6 @@ impl HeaderAction {
     }
 }
 
-/// The field of `AttachAction`'s and `AssociateAction`'s modal that holds the keys of the records to
-/// link.
-pub const LINKED: &str = "records";
-
-/// The input that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
-/// attach modal's, once it passes the fields' rules, for the attach to take column by column.
-pub async fn validate_join_row<U: Send + Sync + 'static>(
-    form: &FormSpec,
-    user: &U,
-    input: &Map<String, Value>,
-) -> laravel::Result<FormInput> {
-    let unique = |_| -> Rule { unreachable!("the boot check refuses a join-row form's unique field") };
-    FormInput::validate(
-        form,
-        Operation::Create,
-        user,
-        input.clone(),
-        None,
-        Rules::new(),
-        &[],
-        &[],
-        unique,
-    )
-    .await
-}
-
-/// What keeps `form`, `manager`'s `join_row_form`, from filling the rows of the join row `row` that
-/// the attach writes through `columns`, those that the form's body names: what a form's check and
-/// an action's modal refuse, a field of another column, a `unique` field, which the join table's
-/// index decides, a relationship select, whose records no resource of the join row scopes, and a
-/// select that loads its options or a file field, which the attach modal doesn't serve.
-pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&str]) -> Vec<String> {
-    let mut problems = Vec::new();
-    if let Err(error) = form.check(&[]) {
-        problems.push(format!("{manager}'s `join_row_form`: {error}"));
-    }
-    let modal = format!("{manager}'s attach modal");
-    problems.extend(live_fields_problem(form, &modal));
-    problems.extend(after_validation_problem(form, &modal));
-    problems.extend(form_actions_problem(form, &modal));
-    for field in form.fields() {
-        let name = field.name();
-        if !columns.contains(&name) {
-            problems.push(format!(
-                "{manager} can't save the join-row field `{name}`: write its column as `{row}::{name}` in \
-                 `join_row_form()`"
-            ));
-        }
-        if field.is_unique() || field.has_unique_in() {
-            problems.push(format!(
-                "{manager}'s `join_row_form` checks `{name}` with `unique`, which a join row can't take: \
-                 give the join table a unique index"
-            ));
-        }
-    }
-    let fields = form
-        .fields()
-        .map(|field| (field.name().to_owned(), field))
-        .chain(item_form_fields(form.fields()));
-    for (path, field) in fields {
-        if field.relationship().is_some() || field.morph().is_some() {
-            problems.push(format!(
-                "{manager}'s `join_row_form` has `{path}` as a relationship select, whose records no resource \
-                 of the join row scopes: give it `options`"
-            ));
-        } else if field.options_from().is_some() || field.search_options().is_some() {
-            problems.push(format!(
-                "{manager}'s `join_row_form` has `{path}` load its options from the server, which the attach \
-                 modal doesn't serve: give it `options`"
-            ));
-        }
-    }
-    if has_uploads(form) {
-        problems.push(format!(
-            "{manager}'s `join_row_form` has a file field, which a relation manager's modal doesn't upload"
-        ));
-    }
-    problems
-}
-
-/// The selects of `form`, `manager`'s, that have an option form, which only a resource's own form
-/// serves. A manager's form serves their options and their `table_select`.
-pub fn option_form_problems(manager: &str, form: &FormSpec) -> Vec<String> {
-    form.fields()
-        .filter(|field| field.relationship().is_some_and(RecordOptions::opens_option_form))
-        .map(|field| {
-            format!(
-                "{manager}'s form opens no option form: drop `create_option_form` and `edit_option_form` from its \
-                 `{}` select, which the resource's form can have",
-                field.name(),
-            )
-        })
-        .collect()
-}
-
-/// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
-/// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
-/// action that another function adds to their lists shows without its write.
-pub fn link_problems<M: ModelResource>(
-    manager: &str,
-    header_actions: &HeaderActions<M>,
-    record_actions: &ActionsSpec<M::User>,
-    toolbar_actions: &BulkActionsSpec<M::User>,
-    compiled: &[BuiltinActionName],
-) -> Vec<String> {
-    use BuiltinActionName::{Associate, Attach, Detach, Dissociate};
-    [
-        ("header_actions", Attach, "AttachAction"),
-        ("header_actions", Associate, "AssociateAction"),
-        ("record_actions", Detach, "DetachAction"),
-        ("record_actions", Dissociate, "DissociateAction"),
-        ("toolbar_actions", Detach, "DetachBulkAction"),
-        ("toolbar_actions", Dissociate, "DissociateBulkAction"),
-    ]
-    .into_iter()
-    .filter(|(_, name, _)| !compiled.contains(name))
-    .filter(|(place, name, _)| match *place {
-        "header_actions" => header_actions
-            .iter()
-            .any(|entry| entry.action().name() == name.as_str()),
-        "record_actions" => record_actions.has_builtin(*name),
-        _ => toolbar_actions.has_builtin(*name),
-    })
-    .map(|(place, _, action)| {
-        format!(
-            "{manager}'s `{place}` shows `{action}`, which it takes from another function, so the manager doesn't \
-             compile its write: name `{action}` in `{place}` itself"
-        )
-    })
-    .collect()
-}
-
 /// An action of a relation manager's table header: [`CreateAction`], [`AttachAction`] or
 /// [`AssociateAction`].
 #[diagnostic::on_unimplemented(
@@ -1189,33 +860,17 @@ impl<M> fmt::Debug for HeaderActions<M> {
     }
 }
 
-/// The panel's resource of a manager's related model, whose `TypeId` is `model`: its scope and
-/// policy bound the manager's records, and the static checks of the built-in actions in the manager's
-/// rows and toolbar, such as `EditAction`'s, reach it here. A model without a resource in the panel
-/// is a `404`, as the manager's tab is then absent.
-pub async fn related_resource<U: PanelUser>(model: TypeId) -> laravel::Result<Arc<dyn Resource<U>>> {
-    let panel = crate::panel::current::<U>().await?;
-    panel.resource_of(model).cloned().ok_or_else(|| laravel::abort(404))
-}
-
-/// Whether the action named `name` in a manager's rows or toolbar needs the related policy's `update`
-/// on its record beside its own `authorize`: every action that changes the record does, which is
-/// all but `ViewAction` and the deletes, whose own abilities are `view` and `delete`.
-pub fn needs_update(name: &str) -> bool {
-    ![BuiltinActionName::View.as_str(), BuiltinActionName::Delete.as_str()].contains(&name)
-}
-
 /// The prop of the edit and View pages that holds the table of the manager of `relation`, such as
 /// `relationManager:posts`. Each manager's table is a page prop of its own, so that a partial reload
 /// of one replaces it whole rather than merging into the others.
-pub fn prop_name(relation: &str) -> String {
+pub(crate) fn prop_name(relation: &str) -> String {
     format!("relationManager:{relation}")
 }
 
 /// The query string of a table under `namespace` in `query`, as a table's own: a relation manager's
 /// `posts[page]=2&posts[filter][status][]=draft` is `page=2&filter[status][]=draft` under `posts`.
 /// Every other key is left out.
-pub fn scoped_query(query: &str, namespace: &str) -> String {
+pub(crate) fn scoped_query(query: &str, namespace: &str) -> String {
     let prefix = format!("{namespace}[");
     let mut scoped = form_urlencoded::Serializer::new(String::new());
     for (key, value) in form_urlencoded::parse(query.as_bytes()) {
@@ -1229,8 +884,10 @@ pub fn scoped_query(query: &str, namespace: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::any::TypeId;
+
     use super::*;
-    use crate::resource::TableQuery;
+    use crate::resource::{BoxFuture, ErasedRecord, TableQuery};
     use crate::table::FilterValue;
 
     #[test]
@@ -1481,6 +1138,7 @@ mod tests {
     #[test]
     fn an_action_whose_write_the_manager_does_not_compile_keeps_the_panel_from_booting() {
         use crate::action::{Actions, AttachAction, BulkActions, DetachAction, DissociateBulkAction};
+        use crate::resource::engine::managers::link_problems;
 
         let header = HeaderActions::<Tags>::new().add::<AttachAction>();
         let rows = Actions::<Tags>::new().add::<DetachAction>().into();
@@ -1495,110 +1153,5 @@ mod tests {
             ]
         );
         assert_eq!(problems(&[]).len(), 3);
-    }
-
-    #[laravel::model::join_row(table = "category_tag")]
-    struct Beat {
-        lead_editor: bool,
-        notes: Option<String>,
-    }
-
-    struct Editor {
-        is_admin: bool,
-    }
-
-    fn read_notes(editor: &Editor) -> bool {
-        editor.is_admin
-    }
-
-    fn ready<T>(future: impl Future<Output = T>) -> T {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(future).poll(&mut context) {
-            std::task::Poll::Ready(output) => output,
-            std::task::Poll::Pending => panic!("the future isn't ready"),
-        }
-    }
-
-    #[test]
-    fn each_record_of_a_page_takes_the_rendered_columns_of_its_join_row_that_the_user_sees() {
-        use crate::table::{IconColumn, Table, TextColumn};
-
-        let table = Table::<Tag>::new().columns((
-            IconColumn::join_row(Beat::lead_editor).boolean(),
-            TextColumn::join_row(Beat::notes).markdown().visible_for(read_notes),
-        ));
-        let table = TableSpec::from(table);
-        let page = || {
-            serde_json::json!({
-                "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
-                "total": 2,
-            })
-        };
-        let join_rows = BTreeMap::from([(
-            "news".to_owned(),
-            serde_json::json!({ "lead_editor": true, "notes": "**Lead** <script>alert(1)</script>", "since": "2024-03-01" }),
-        )]);
-        assert_eq!(page_keys(&page(), "slug"), ["news", "tutorials"]);
-
-        let mut admins = page();
-        let admin = ready(table.for_user(Some(&Editor { is_admin: true }))).unwrap();
-        add_join_rows(&mut admins, "slug", &admin, &join_rows);
-        assert_eq!(
-            admins["data"],
-            serde_json::json!([
-                { "slug": "news", "name": "News", "lead_editor": true, "notes": "<strong>Lead</strong> " },
-                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null, "notes": null },
-            ])
-        );
-
-        let mut writers = page();
-        let writer = ready(table.for_user(Some(&Editor { is_admin: false }))).unwrap();
-        add_join_rows(&mut writers, "slug", &writer, &join_rows);
-        assert_eq!(
-            writers["data"],
-            serde_json::json!([
-                { "slug": "news", "name": "News", "lead_editor": true },
-                { "slug": "tutorials", "name": "Tutorials", "lead_editor": null },
-            ])
-        );
-    }
-
-    #[test]
-    fn a_join_row_form_holds_only_what_the_attach_writes() {
-        use crate::form::{Form, Select, TextInput, Toggle};
-        use crate::model_column::fixtures::Post;
-
-        let problems = |form: &Form<Post>, columns: &[&str]| {
-            join_row_problems("BeatsRelationManager", "Beat", &form.spec, columns)
-        };
-        let form = || Form::<Post>::new().components((Toggle::new(Post::PUBLISHED), TextInput::new(Post::TITLE)));
-        assert!(problems(&form(), &["published", "title"]).is_empty());
-        // A field that a helper adds is no column of the body's, whose value the attach would drop.
-        assert_eq!(
-            problems(&form(), &["published"]),
-            [
-                "BeatsRelationManager can't save the join-row field `title`: write its column as `Beat::title` in \
-              `join_row_form()`"
-            ]
-        );
-
-        let invalid = Form::<Post>::new().components((TextInput::new(Post::TITLE).regex("("),));
-        let found = problems(&invalid, &["title"]);
-        assert!(
-            found[0].starts_with("BeatsRelationManager's `join_row_form`: `title` has an invalid regex `(`: "),
-            "{found:?}"
-        );
-
-        let loaded = Form::<Post>::new().components((
-            Toggle::new(Post::PUBLISHED),
-            Select::new(Post::TITLE).options_with(Post::PUBLISHED, |_: bool| async { Ok([("a", "A")]) }),
-        ));
-        assert_eq!(
-            problems(&loaded, &["published", "title"]),
-            [
-                "BeatsRelationManager's `join_row_form` has `title` load its options from the server, which the \
-              attach modal doesn't serve: give it `options`"
-            ]
-        );
     }
 }

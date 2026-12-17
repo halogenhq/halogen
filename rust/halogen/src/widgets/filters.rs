@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use crate::Resource;
 use crate::action::Input;
 use crate::form::{FormInput, FormSpec, Operation};
+use crate::resource::{Write, WriteKind};
 use crate::resource_url::bracketed;
 
 pub(crate) const FILTERS: &str = "filters";
@@ -59,10 +60,9 @@ async fn decode<F: Input, U: Send + Sync + 'static>(
         form,
         Operation::Create,
         user,
-        input,
+        Write::sent(WriteKind::Form, input),
         None,
         Rules::new(),
-        &[],
         &[],
         unique,
     )

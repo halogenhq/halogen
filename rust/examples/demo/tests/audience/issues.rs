@@ -14,8 +14,9 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Resource, Status};
+use halogen::{Notification, Status};
 use laravel::db::Json;
+use laravel::foundation::Providers;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
 use laravel::model::{MorphType, create};
@@ -24,7 +25,7 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::support::{anvil, draft, forge, staff};
 
@@ -437,19 +438,13 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .assert_form_field_read_only(Issue::send_at);
 
     // A save forced through all the same meets the lock, which the page then shows as a toast.
-    let input = Map::from_iter([("subject".to_owned(), json!("Changed"))]);
-    let forced = app
-        .halogen::<User>()
+    app.halogen()
         .tenant(&forge)
-        .scope(async || {
-            IssueResource::new()
-                .writes()
-                .expect("the writes")
-                .update(&editor, &sent.id.to_string(), input, &[])
-                .await
-        })
-        .await;
-    assert_eq!(forced.err().map(|error| error.status().as_u16()), Some(409));
+        .update_raw::<IssueResource>(sent.id, json!({ "subject": "Changed" }))
+        .acting_as_past_challenge(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_status(409);
 
     app.halogen()
         .tenant(&forge)
@@ -783,24 +778,33 @@ impl halogen::ResourceHooks for ContestedIssueResource {
     }
 }
 
-#[laravel::test]
+fn with_contested_issues() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<ContestedIssueResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = with_contested_issues)]
 async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
-    _app: Application,
+    app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let issue = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft })
         .recycle(&forge)
         .await?;
-    let mut input = Map::new();
-    input.insert("subject".to_owned(), json!("Changed"));
 
-    let updated = ContestedIssueResource::new()
-        .writes()
-        .expect("the writes")
-        .update(&editor, &issue.id.to_string(), input, &[])
-        .await;
-    assert_eq!(updated.err().map(|error| error.status().as_u16()), Some(409));
+    app.halogen()
+        .tenant(&forge)
+        .update::<ContestedIssueResource>(issue.id, FormData::new().set(Issue::subject, "Changed"))
+        .acting_as_past_challenge(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_status(409);
     let issue = Issue::find_or_fail(issue.id).await?;
     assert_eq!((issue.subject.as_str(), issue.status), ("Draft", IssueStatus::Sent));
     Ok(())

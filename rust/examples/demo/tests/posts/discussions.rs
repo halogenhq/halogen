@@ -6,9 +6,9 @@
 
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, DiscussionMessage, Post, Role, SavedView, User};
-use halogen::Resource;
 use halogen::discussions::SendDiscussionEmail;
 use halogen::form::{Form, TextInput};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::mail::DiscussionEmail;
 use halogen::schema::props::TableState;
 use halogen::schema::{DiscussionPosted, DiscussionThread};

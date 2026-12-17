@@ -250,11 +250,7 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
                 .as_ref()
                 .and_then(|args| args.get("resource"))
                 .and_then(Value::as_str)
-                .filter(|slug| {
-                    self.panel
-                        .resources()
-                        .any(|resource| resource.identity().slug() == *slug)
-                })
+                .filter(|slug| self.panel.resources().any(|resource| resource.slug() == *slug))
                 .unwrap_or_default()
                 .to_owned();
             let span = tracing::info_span!("halogen.mcp", halogen.tool = tool.name(), halogen.resource = resource);

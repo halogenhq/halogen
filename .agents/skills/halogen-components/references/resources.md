@@ -68,14 +68,16 @@ A new argument gets its field, its exclusions with a message that says what to w
 
 ## Capabilities
 
-`halogen::Resource<U>` gives an erased object per capability, defined in `rust/halogen/src/resource/capabilities.rs`:
+`halogen::Resource<U>` is what a host reaches: its `identity()` gives a `ResourceIdentity`, the slug, the labels and the model. Its supertrait `ResourceCapabilities<U>`, which `macro_support` alone exports, gives the panel an erased object per capability, defined in `rust/halogen/src/resource/capabilities.rs`:
 
-- **Every resource:** `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`.
+- **Every resource:** `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`.
 - **Only where it applies,** behind an accessor that returns an `Option`: `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`.
 
 A handler, a boot check or a test helper asks for the one that it needs, as `resource.reads().view_record(..)`, and treats `None` as a feature that the resource doesn't have. A record crosses a capability as an `ErasedRecord`, whose downcast names the resource and both types when it fails. A plugin reads another's resource through `ResourceIdentity` alone.
 
-A method joins the trait of its concern in three places: `capabilities.rs`, the trait's entry of `CAPABILITIES` in `rust/halogen-macros/src/resource/resource_impl.rs`, and `rust/halogen/src/store/resource.rs`, which implements the same traits for a store. A separate concern is a trait with its accessor, exported from `resource/mod.rs` and the crate's root.
+A method joins the trait of its concern in three places: `capabilities.rs`, the trait's impl under `rust/halogen/src/resource/declared/`, and `rust/halogen/src/store/resource.rs`, which implements the same traits for a store. `resource/additions.rs` then hands it to the resource that it wraps. A separate concern is a trait with its accessor in `ResourceCapabilities`, which `delegated` in `rust/halogen-macros/src/resource/resource_impl.rs` forwards, exported from `resource/mod.rs` and `macro_support`.
+
+A name that generated code alone calls is exported from `macro_support`, never from a public module. `ResourceIdentity` takes a method only when a host or a plugin asks for it.
 
 ## What the macro writes
 
@@ -117,7 +119,7 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 A `Queueable` can't be generic, so the macro writes the jobs in the host's crate: `{Resource}QueuedRun` with its `Finished` callback, and the export's plan, chunks and callback.
 
 - **`Workplace`** (`rust/halogen/src/workplace.rs`) carries the panel, the tenant and the write's origin. A job enters it first, then validates and authorizes as a request does.
-- **An export** freezes the keys of its records in a plan before it queues the batch, within `halogen::export::PLAN_TIMEOUT`, so that the file holds each record once.
+- **An export** freezes the keys of its records in a plan before it queues the batch, within `PLAN_TIMEOUT` (`export/queued.rs`), so that the file holds each record once.
 - **An import** is a durable workflow, which `#[halogen::resource]` generates with the resource (`rust/halogen-macros/src/import.rs`).
 - A feature with queued work ships its assertion in `halogen::testing` in the same change (D35).
 
