@@ -155,8 +155,8 @@ jobs:
           name: full-copies
       - id: go
         uses: ./.github/actions/setup-go
-      # ci.yml's go-test runs Go Shop's whole suite on SQLite and PostgreSQL, so each engine here takes its smoke cases.
-      # Each module runs whatever the others answer.
+      # ci.yml's go-test runs Go Shop's whole suite, so each engine here takes its smoke cases. Each module runs whatever
+      # the others answer.
       - if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         run: go test ./tests/smoke
         working-directory: go/examples/shop
