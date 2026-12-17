@@ -179,7 +179,8 @@ func (p *panel) upload(r *web.Request) *web.Response {
 	owner, authorized := files.Owner(auth.ID(r)), r.Context().Value(uploadKey{}).(authorizedUpload)
 	field := authorized.field
 	var form uploadBody
-	rules := append([]validation.Rule{rule.Required, rule.File}, field.Upload.Rules.Validation()...)
+	fileRules, _ := field.UploadRules()
+	rules := append([]validation.Rule{rule.Required, rule.File}, fileRules.Validation()...)
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
 		return web.Fail(err)
 	}
@@ -298,8 +299,8 @@ const frameworkUploads = 16 << 20
 
 func largestUpload(input bind.Input) int64 {
 	var largest int64
-	if input.Upload != nil {
-		largest = input.Upload.Rules.MaxSize
+	if rules, ok := input.UploadRules(); ok {
+		largest = rules.MaxSize
 	}
 	if input.Items != nil {
 		for _, kind := range input.Items.Kinds {

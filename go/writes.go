@@ -151,7 +151,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			}
 		}
 	}
-	relatedChanges, err := r.writeLinks(ctx, record, written, nil)
+	relatedChanges, err := r.writeLinks(ctx, record, written, nil, w.session)
 	if err != nil {
 		return nil, err
 	}
@@ -160,6 +160,11 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		return nil, err
 	}
 	relatedChanges = append(relatedChanges, childChanges...)
+	if w.source != nil {
+		if err := r.replicateRelated(ctx, w.source, record); err != nil {
+			return nil, err
+		}
+	}
 	if r.afterCreate != nil {
 		if err := r.afterCreate(ctx, record); err != nil {
 			return nil, err
@@ -285,7 +290,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 	}
 	before := r.model.Copy(record)
-	linkChanges, err := r.writeLinks(ctx, record, written, before)
+	linkChanges, err := r.writeLinks(ctx, record, written, before, w.session)
 	if err != nil {
 		return err
 	}
@@ -480,12 +485,12 @@ func (r *resource) hasTree() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
-// writeLinks writes the links that the request sent beside record, and returns a change for each that changed, with
-// its keys in their order, for the write's event.
-func (r *resource) writeLinks(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
+// writeLinks writes the links and the related values that the request sent beside record, and returns a change for each
+// that changed, with its keys in their order, for the write's event. session made the uploads that the values may take.
+func (r *resource) writeLinks(ctx context.Context, record any, written written, before any, session string) ([]FieldChange, error) {
 	var changes []FieldChange
 	for _, sent := range written.related {
-		change, err := relatedValueOf(sent.input).write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written})
+		change, err := relatedValueOf(sent.input).write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written, session: session})
 		if err != nil {
 			return nil, err
 		}
