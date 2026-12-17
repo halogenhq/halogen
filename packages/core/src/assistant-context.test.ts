@@ -5,7 +5,7 @@ import {
     offerContext,
     sharedFormValues,
     subscribeToContextOffers,
-} from './assistant';
+} from './assistant-context';
 import type { FormField } from './components';
 
 describe("a page's offers", () => {

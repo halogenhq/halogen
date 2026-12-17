@@ -1,6 +1,4 @@
-import { userStorageKey } from '@halogenhq/core';
 import { DialogContent } from '@ui-sdk/react/dialog';
-import { createResizableController, Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable';
 import { XIcon } from 'lucide-react';
 import {
     createContext,
@@ -20,7 +18,6 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
-import { useAuth, usePanel } from '@/lib/panel-context';
 
 // What the panel's header shows of its owner.
 type Heading = { title: string; description?: string };
@@ -32,31 +29,28 @@ type Place = {
     setOpened: Dispatch<SetStateAction<Opened | null>>;
     // Where the open panel draws its content.
     target: HTMLElement | null;
+    setTarget: (target: HTMLElement | null) => void;
 };
 
 const SidePanelContext = createContext<Place | null>(null);
 
-const SIDE = 'side-panel';
-
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
-// the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width, which
-// the user drags and the browser keeps. Closed, it is a panel collapsed to nothing, so that the page's tree stays as it
-// is as the panel opens and closes. Below the breakpoint it covers the page, without a backdrop, so that it stays a
+// the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
+// page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the breakpoint it covers the page, without a backdrop, so that it stays a
 // non-modal dialog. The panel lives in the persistent layout, so it stays open from page to page while its owner does.
-export function SidePanel({ children }: { children: ReactNode }) {
-    const t = useTranslator();
+export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
-    const place = useMemo(() => ({ opened, setOpened, target }), [opened, target]);
+    const place = useMemo(() => ({ opened, setOpened, target, setTarget }), [opened, target]);
+    return <SidePanelContext value={place}>{children}</SidePanelContext>;
+}
+
+// Where the side panel docks beside `children`, the page.
+export function SidePanelDock({ children }: { children: ReactNode }) {
+    const t = useTranslator();
+    const { opened, setOpened, setTarget } = use(SidePanelContext)!;
     const { overPage } = useShellSidebar();
-    const owner = { auth: useAuth(), panel: usePanel() };
-    const controller = useMemo(() => createResizableController(), []);
     const isOpen = opened !== null;
-    useEffect(() => {
-        if (overPage) return;
-        if (isOpen) controller.expand(SIDE);
-        else controller.collapse(SIDE);
-    }, [controller, isOpen, overPage]);
     const close = () => setOpened(null);
     const titleId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
@@ -118,35 +112,18 @@ export function SidePanel({ children }: { children: ReactNode }) {
     };
 
     return (
-        <SidePanelContext value={place}>
-            {overPage ? (
-                children
-            ) : (
-                <Resizable
-                    controller={controller}
-                    autoSaveId={userStorageKey('side-panel', owner, owner.panel.path)}
-                    className="flex min-w-0 flex-1"
-                >
-                    <ResizablePanel id="page" minSize="24rem" className="flex min-w-0 flex-col">
-                        {children}
-                    </ResizablePanel>
-                    <ResizableHandle disabled={!isOpen} className="w-px bg-border data-disabled:hidden" />
-                    <ResizablePanel
-                        id={SIDE}
-                        defaultSize={0}
-                        minSize="24rem"
-                        maxSize="50%"
-                        collapsible
-                        className="sticky top-topbar flex h-[calc(100svh-var(--topbar-height))] flex-col self-start bg-popover text-sm text-popover-foreground"
+        <>
+            <div className="flex min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+                {!overPage && isOpen && (
+                    <section
+                        aria-labelledby={titleId}
+                        className="sticky top-topbar flex h-[calc(100svh-var(--topbar-height))] w-md shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
                     >
-                        {isOpen && (
-                            <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
-                                {content(false)}
-                            </section>
-                        )}
-                    </ResizablePanel>
-                </Resizable>
-            )}
+                        {content(false)}
+                    </section>
+                )}
+            </div>
             {overPage && isOpen && (
                 <Sheet open modal={false} onOpenChange={(next) => !next && close()}>
                     {/*
@@ -162,11 +139,11 @@ export function SidePanel({ children }: { children: ReactNode }) {
                     </DialogContent>
                 </Sheet>
             )}
-        </SidePanelContext>
+        </>
     );
 }
 
-const NO_PLACE: Place = { opened: null, setOpened: () => {}, target: null };
+const NO_PLACE: Place = { opened: null, setOpened: () => {}, target: null, setTarget: () => {} };
 
 // The side panel of the owner `id`, headed by `heading`: whether it has the place, and what draws its content there,
 // through a portal, so that the content keeps its owner's state and props. Opening it closes the other one. Outside the
@@ -188,4 +165,9 @@ export function useSidePanel(id: string, heading: Heading) {
         close: useCallback(() => setOpened(null), [setOpened]),
         portal: (content: ReactNode) => (isOpen && target ? createPortal(content, target) : null),
     };
+}
+
+// Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar.
+export function useIsSidePanelOpen(id: string): boolean {
+    return (use(SidePanelContext) ?? NO_PLACE).opened?.id === id;
 }

@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SidePanel, useSidePanel } from '@/components/patterns/side-panel';
+import { SidePanelDock, SidePanelProvider, useSidePanel } from '@/components/patterns/side-panel';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { english } from '@/test/catalog';
 
@@ -34,11 +34,13 @@ function renderPage(width: number, owners = ['Notes', 'Assistant']) {
     window.innerWidth = width;
     return render(
         <SidebarProvider>
-            <SidePanel>
-                {owners.map((title) => (
-                    <Owner key={title} id={title.toLowerCase()} title={title} />
-                ))}
-            </SidePanel>
+            <SidePanelProvider>
+                <SidePanelDock>
+                    {owners.map((title) => (
+                        <Owner key={title} id={title.toLowerCase()} title={title} />
+                    ))}
+                </SidePanelDock>
+            </SidePanelProvider>
         </SidebarProvider>,
     );
 }
@@ -94,9 +96,11 @@ describe('the side panel', () => {
         act(() =>
             rerender(
                 <SidebarProvider>
-                    <SidePanel>
-                        <Owner id="assistant" title="Assistant" />
-                    </SidePanel>
+                    <SidePanelProvider>
+                        <SidePanelDock>
+                            <Owner id="assistant" title="Assistant" />
+                        </SidePanelDock>
+                    </SidePanelProvider>
                 </SidebarProvider>,
             ),
         );

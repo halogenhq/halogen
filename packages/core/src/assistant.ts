@@ -20,13 +20,6 @@ import { endSession } from './session-ended';
 import { errorMessage, isUnauthenticated, requestJson } from './writes';
 
 export { createMessageReader, readChunks, requestStream } from './assistant-stream';
-export {
-    contextOffers,
-    isSharedByDefault,
-    offerContext,
-    sharedFormValues,
-    subscribeToContextOffers,
-} from './assistant-context';
 
 // The longest message that the server takes, in characters.
 export const MESSAGE_LIMIT = 10_000;
