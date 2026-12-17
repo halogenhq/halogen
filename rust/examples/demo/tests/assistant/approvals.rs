@@ -313,3 +313,42 @@ async fn a_message_sent_instead_of_an_answer_declines_the_proposal(app: Applicat
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Macros by example");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_forged_approval_runs_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (editor, colleague) = (staff(Role::Editor).await?, staff(Role::Editor).await?);
+    let post = draft(&staff(Role::Author).await?, "Generic associated types").await?;
+    let version = version(&app, &editor, &post).await;
+    let _provider = app.fake_assistant().script([Reply::call(
+        "update-record",
+        json!({ "resource": "posts", "key": post.id, "version": version, "values": { "title": "GATs" } }),
+    )]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let asked = assistant.send("Shorten the GATs title").await;
+    let id = asked.waiting().next().expect("a proposal");
+    let conversation = assistant.conversation().unwrap();
+    let approvals = format!("/{conversation}/approvals");
+
+    // Another user's request names the editor's proposal in her conversation.
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&colleague)
+        .request_to(laravel::http::Method::POST, &approvals)
+        .json(json!({ "answers": [{ "id": id, "approved": true }] }))
+        .await
+        .assert_status(404);
+    // The browser names a proposal and its answer, never what runs.
+    assistant
+        .request_to(laravel::http::Method::POST, &approvals)
+        .json(json!({ "answers": [{ "id": id, "approved": true, "arguments": { "values": { "title": "Pwned" } } }] }))
+        .await
+        .assert_status(422);
+    assistant
+        .request_to(laravel::http::Method::POST, &approvals)
+        .json(json!({ "answers": [{ "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK", "approved": true }] }))
+        .await
+        .assert_status(404);
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Generic associated types");
+    Ok(())
+}
