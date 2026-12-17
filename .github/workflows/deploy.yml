@@ -38,8 +38,9 @@ jobs:
         working-directory: rust
       - run: ./container/prepare.sh ../../../../target/release/halogen-demo
         working-directory: rust/examples/demo/deploy/cloudflare
-      # A panel can compile and still refuse to boot, so the image has to answer here before it replaces the live one.
-      - name: Start the image
+      # A panel can compile and still refuse to boot, or boot on a configuration or a database that its doctor refuses, so
+      # the image has to pass both here before it replaces the live one.
+      - name: Start the image and run its doctor
         working-directory: rust/examples/demo/deploy/cloudflare/container
         run: |
           docker build --tag halogen-demo-check .
@@ -47,6 +48,7 @@ jobs:
             --env APP_URL=http://127.0.0.1:8080 halogen-demo-check
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
+          docker exec check ./halogen-demo halogen:doctor --strict
           docker rm --force check
       - uses: ./.github/actions/setup-node
         with:
