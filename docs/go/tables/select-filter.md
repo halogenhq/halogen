@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Default value](#default) | `Default` | A value, or a list of values | Opens the list filtered. |
 | [Relationship choices](#selectfilterrelationship) | `table.NewRelationshipSelectFilter` | A relationship field and a title column | Offers the related records. |
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
-| [Related choice scope](#query_with) | `QueryFunc` | `func(*model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
+| [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
 | [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
 | [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(*model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
 | [Choices found on the server](#search_results_with) | `SearchResultsFunc` | `func(ctx, string) ([]schema.SelectOption, error)` | Finds the choices as the user types. |

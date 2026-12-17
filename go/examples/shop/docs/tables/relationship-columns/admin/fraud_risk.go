@@ -2,6 +2,8 @@ package admin
 
 //#region tables/relationship-columns/8
 import (
+	"context"
+
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -19,7 +21,7 @@ func FraudRiskTable(o *models.Order) *table.Table {
 }
 
 // fraudRisk runs the store's fraud rules, which take a while over an order.
-func fraudRisk(order *models.Order) string {
+func fraudRisk(_ context.Context, order *models.Order) string {
 	switch {
 	case order.ShippingCountry == "US" || order.ShippingCountry == "CA":
 		return "Low"

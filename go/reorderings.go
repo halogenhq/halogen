@@ -121,7 +121,11 @@ func (r *resource) reorder(req *web.Request) (bool, error) {
 func (r *resource) place(ctx context.Context, record any, position int64) error {
 	order := r.list.Reorder
 	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
-	if current.CanInt() && current.Int() == position || current.CanUint() && current.Uint() == uint64(position) {
+	held := current
+	if held.Kind() == reflect.Pointer && !held.IsNil() {
+		held = held.Elem()
+	}
+	if held.CanInt() && held.Int() == position || held.CanUint() && held.Uint() == uint64(position) {
 		return nil
 	}
 	key, err := r.recordKeyOf(record)

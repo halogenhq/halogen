@@ -7,6 +7,7 @@ use laravel::str::Str;
 use super::edit;
 use super::make_plugin::{CrateOptions, HALOGEN_MINOR, copies, copy_rustfmt, last_segment, part, repository_files};
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
+use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
 
 /// The theme's entry, which Tailwind compiles.
@@ -145,6 +146,8 @@ fn make_crate(
         .map(|url| format!("\n    \"repository\": \"{url}\","))
         .unwrap_or_default();
     let contract = crate::theme::CONTRACT.to_string();
+    let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
+    let unreleased = Unreleased::of(project.base, renderer_crate);
     let values = [
         ("theme", theme.as_str()),
         ("title", &title),
@@ -158,6 +161,8 @@ fn make_crate(
         ("laravel", laravel::VERSION),
         ("rust_version", env!("CARGO_PKG_RUST_VERSION")),
         ("repository", &repository),
+        ("renderer_dev_dependency", &unreleased.renderer),
+        ("halogen_patch", &unreleased.patch),
         ("repository_json", &repository_json),
         ("renderer", renderer.path),
         ("renderer_name", last_segment(renderer.path)),
@@ -208,12 +213,13 @@ fn make_crate(
         notes.push(Note::Done(format!("Created {file}.")));
     }
     copy_rustfmt(&project, &root, &mut notes)?;
-    let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
     let manifest = path("rust/Cargo.toml");
-    notes.push(Note::Snippet(
-        "Add the panel's renderer, whose stylesheet the theme's tests check it on, to the crate".into(),
-        format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
-    ));
+    unreleased.notes(
+        &manifest,
+        renderer_crate,
+        "whose stylesheet the theme's tests check it on",
+        &mut notes,
+    );
     notes.push(Note::Snippet(
         "Add the crate to the application".into(),
         format!("cargo add --path {root}/rust"),
@@ -380,7 +386,7 @@ mod tests {
         assert!(
             project
                 .read(&format!("{root}/.github/workflows/rust.yml"))
-                .contains("cargo package --list | grep -qx dist/theme.css")
+                .contains("cargo package --list --locked | grep -qx dist/theme.css")
         );
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         for line in [
@@ -403,9 +409,14 @@ mod tests {
             format!("Layer the theme on the panel in {PANEL}"),
             ".theme_preset::<halogen_soft_theme::Soft>()".into()
         )));
+        let unreleased = Unreleased::of(&project.0, "support");
+        assert!(
+            manifest.contains(&format!("[dev-dependencies]{}\n", unreleased.renderer)),
+            "{manifest}"
+        );
         assert!(notes.contains(&Note::Snippet(
-            "Add the panel's renderer, whose stylesheet the theme's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support"),
+            "Write the crate's lock file, which its workflows build on, and commit it".into(),
+            format!("cargo generate-lockfile --manifest-path {root}/rust/Cargo.toml"),
         )));
         assert_eq!(project.read(PANEL), SOURCE, "the application's panel stays as it is");
         assert!(

@@ -65,7 +65,7 @@ func ShelfFilter(p *models.Product) *table.SelectFilter {
 	//#region tables/select-filter/8
 	return table.NewRelationshipSelectFilter(&p.Category, "name").
 		Label("Shelf").
-		QueryFunc(func(query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
 			return query.WhereNotNull("parent_id")
 		})
 	//#endregion tables/select-filter/8
