@@ -167,13 +167,13 @@ func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
 }
 
 // NewComputedTextEntry returns an entry named name, which also gives its
-// default label, of what state computes from a record of M. Name it apart
-// from the form's fields. Its setters are checked against V, as another
-// entry's against its column, so a date's format needs a time.Time or a
-// date.Date, and Markdown a string:
+// default label, of what state computes from a record of M for the request
+// on ctx. Name it apart from the form's fields. Its setters are checked
+// against V, as another entry's against its column, so a date's format needs
+// a time.Time or a date.Date, and Markdown a string:
 //
-//	entries.NewComputedTextEntry("words", func(p *models.Post) int { return wordCount(p.Content) })
-func NewComputedTextEntry[M, V any](name string, state func(record *M) V) *TextEntry {
+//	entries.NewComputedTextEntry("words", func(_ context.Context, p *models.Post) int { return wordCount(p.Content) })
+func NewComputedTextEntry[M, V any](name string, state func(ctx context.Context, record *M) V) *TextEntry {
 	e := newTextEntry()
 	ofComputed(&e.entry, e, e, name, state)
 

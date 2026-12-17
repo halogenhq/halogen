@@ -1,4 +1,6 @@
-import { localeMarks, type ContentLocale, type FormStore } from '@halogenhq/core';
+import { localeMarks, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
+import { addressInLocale, startingLocale } from '@halogenhq/core/form-locales';
+import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFormSelector } from '@/hooks/use-form-store';
@@ -23,6 +25,20 @@ export function LocaleSwitcher({ store }: { store: FormStore }) {
     if (!locales || locale === null) return null;
     return (
         <ContentLocaleSwitcher locales={locales.available} value={locale} onChange={store.setLocale} marks={marks} />
+    );
+}
+
+// The server reads a View page's translatable entries in the page's `?locale=`, so a switch visits the page in another.
+export function InfolistLocaleSwitcher({ locales }: { locales: FormLocales }) {
+    const { url } = usePage();
+    return (
+        <ContentLocaleSwitcher
+            locales={locales.available}
+            value={startingLocale(locales, url) ?? locales.active}
+            onChange={(locale) =>
+                router.visit(addressInLocale(url, locale), { preserveScroll: true, preserveState: true, replace: true })
+            }
+        />
     );
 }
 

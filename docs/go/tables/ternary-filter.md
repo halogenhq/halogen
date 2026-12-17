@@ -77,7 +77,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Query condition [#ternaryfilterquery]
 
-`table.NewQueryTernaryFilter` names a filter, its key in `?filter[name]=`, whose answer `QueryFunc` gives. The function receives the list's scoped query, the user and the choice, `true` for yes and `false` for no, and returns the narrowed query. The unrestricted choice and a value that is neither leave the query as it is, without calling the function.
+`table.NewQueryTernaryFilter` names a filter, its key in `?filter[name]=`, whose answer `QueryFunc` gives. The function receives the request's context, the list's scoped query, the user and the choice, `true` for yes and `false` for no, and returns the narrowed query. The unrestricted choice and a value that is neither leave the query as it is, without calling the function.
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/admin/customers.go#tables/ternary-filter/4]{meta='title="admin/customers.go"'}
 

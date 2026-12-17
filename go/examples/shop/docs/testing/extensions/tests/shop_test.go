@@ -35,7 +35,7 @@ func products() *shop.Resource[models.Product] {
 // stepper, which the panel's asset module lists.
 func start(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 			Resources(products(), shop.Categories(), shop.Tags()).
 			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "stock-stepper", elements, "elements.js").Components("StockStepper"))
 	}))

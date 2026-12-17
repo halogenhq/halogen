@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -46,7 +48,7 @@ func AverageOrderTable(c *models.Customer) *table.Table {
 // the address it writes to.
 func ContactTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewComputedTextColumn("contact", func(customer *models.Customer) string {
+		table.NewComputedTextColumn("contact", func(_ context.Context, customer *models.Customer) string {
 			if customer.Phone != nil {
 				return *customer.Phone
 			}

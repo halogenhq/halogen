@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
@@ -143,7 +145,7 @@ func Customers() *Resource[models.Customer] {
 		})
 }
 
-func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
+func hasOrders(_ context.Context, query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
 	if value {
 		return query.Has("orders")
 	}
