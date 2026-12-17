@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's Website cluster follows Staff, the Health plugin's page follows the cluster, and the panel's links and the plugin's follow them.",
+    "description": "The sidebar orders a group's items by their navigation sort, lowest first, and the rest as the panel added them: its resources first, then its pages, each cluster where its first member came, then its own items. Administration's Website cluster follows Staff, the Health plugin's page follows the cluster, and the panel's links and the plugin's follow them. The Tags plugin's Topics page follows the Calendar, by its sort.",
     "persona": "admin",
     "steps": [
         {
@@ -17,7 +17,8 @@
                                 "items": [
                                     { "label": "Meetups", "$etc": true },
                                     { "label": "Venues", "$etc": true },
-                                    { "label": "Calendar", "$etc": true }
+                                    { "label": "Calendar", "$etc": true },
+                                    { "label": "Topics", "$etc": true }
                                 ],
                                 "$etc": true
                             },
