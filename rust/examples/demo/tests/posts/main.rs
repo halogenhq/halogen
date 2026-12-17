@@ -9,6 +9,7 @@ mod support;
 mod actions;
 mod api;
 mod archive;
+mod assistant;
 mod blind_review;
 mod bulk_actions;
 mod collaboration;
