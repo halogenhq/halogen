@@ -192,6 +192,7 @@ async fn item_entry<U: PanelUser>(
 pub(super) async fn navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
+    impersonated: bool,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
     if panel.navigation.shell.without_navigation || panel.is_outside_tenant() {
         return Ok(Vec::new());
@@ -237,7 +238,10 @@ pub(super) async fn navigation<U: PanelUser>(
     if !panel.navigation.items.iter().any(NavigationItem::is_activity) {
         entries.extend(activity_entry(panel, user).await?);
     }
-    entries.extend(screens_entry(panel, user).await?);
+    // The saved screens are closed while an admin acts as the user, as the assistant is.
+    if !impersonated {
+        entries.extend(screens_entry(panel, user).await?);
+    }
     Ok(group(&panel.navigation.groups, entries))
 }
 
