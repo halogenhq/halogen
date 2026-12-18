@@ -47,7 +47,8 @@ function hiddenFocus(page: Page) {
 
 /**
  * The header cells of `table` that something else paints over, or that let the rows show through, at the middle of
- * each one that shows. A cell is opaque when its background's alpha is 1, as `rgb()` or `/ 1` writes it.
+ * each one that its scrolling box shows. A cell is opaque when its background's alpha is 1, as `rgb()` or `/ 1`
+ * writes it.
  */
 function coveredHeaderCells(table: Locator) {
     return table.locator('[data-halogen-table-header]').evaluate((head) =>
@@ -55,7 +56,10 @@ function coveredHeaderCells(table: Locator) {
             .filter((th) => th.checkVisibility())
             .flatMap((th) => {
                 const box = th.getBoundingClientRect();
-                const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                const view = th.closest('table')?.parentElement?.getBoundingClientRect();
+                const x = box.left + box.width / 2;
+                if (!view || x < Math.max(view.left, 0) || x > Math.min(view.right, innerWidth)) return [];
+                const top = document.elementFromPoint(x, box.top + box.height / 2);
                 const background = getComputedStyle(th).backgroundColor;
                 const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(background)?.[1];
                 const alpha = slash ?? /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(background)?.[1];
