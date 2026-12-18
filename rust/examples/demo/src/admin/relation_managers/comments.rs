@@ -1,7 +1,7 @@
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, MarkdownEditor, TextInput};
 use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::{HasOptions, Icon};
+use halogen::{HasColor, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, MarkAsSpam};
 use crate::admin::newsroom::Newsroom;
@@ -44,7 +44,8 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
                 TextColumn::new(Comment::status)
                     .label(Newsroom::CommentStatusLabel)
                     .badge()
-                    .labels(CommentStatus::options()),
+                    .labels(CommentStatus::options())
+                    .colors(CommentStatus::colors()),
                 TextColumn::new(Comment::created_at)
                     .label(Newsroom::CommentReceived)
                     .since()
