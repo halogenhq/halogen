@@ -289,7 +289,10 @@ describe('IconColumnCell', () => {
         const { container } = render(
             <IconColumnCell column={{ ...icons, size: 'lg', wrap: true }} value={['students']} record={{}} />,
         );
-        expect((await screen.findByRole('img', { name: 'students' })).classList).toContain('size-6');
+        expect(
+            (await screen.findByRole('img', { name: 'students' })).classList,
+            '20 px, as the contract says',
+        ).toContain('size-5');
         expect(container.querySelector('.flex-wrap')).not.toBeNull();
     });
 
