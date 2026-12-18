@@ -37,7 +37,6 @@ import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import * as textInput from '@/components/fields/text-input';
-import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
 import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
@@ -85,6 +84,7 @@ export type FormContext = {
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
 
+const TextareaField = lazyExport(chunks.Textarea, 'TextareaField');
 const SelectField = lazyExport(chunks.Select, 'SelectField');
 const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
 const DateTimePickerField = lazyExport(chunks.DateTimePicker, 'DateTimePickerField');
@@ -206,7 +206,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'TextInput':
             return <textInput.TextInputField component={component} {...props} />;
         case 'Textarea':
-            return <textarea.TextareaField component={component} {...props} />;
+            return <TextareaField component={component} {...props} />;
         case 'Select':
             return (
                 <SelectControl
@@ -474,12 +474,27 @@ function showsReadOnly(component: FieldComponent) {
     }
 }
 
-function FieldPlaceholder({ component, id }: { component: FieldBase; id: string }) {
+function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {
     return (
         <Field>
             <FieldHeading component={component} id={id} />
-            <ControlPlaceholder />
+            {component.component === 'Textarea' ? (
+                <TextareaPlaceholder rows={component.rows ?? 4} />
+            ) : (
+                <ControlPlaceholder />
+            )}
         </Field>
+    );
+}
+
+// As tall as the textarea's rows, which size the field until its content does.
+function TextareaPlaceholder({ rows }: { rows: number }) {
+    return (
+        <div
+            aria-hidden="true"
+            className="animate-pulse rounded-lg border border-input bg-muted/40 text-base motion-reduce:animate-none md:text-sm"
+            style={{ height: `calc(${rows}lh + 1rem + 2px)` }}
+        />
     );
 }
 

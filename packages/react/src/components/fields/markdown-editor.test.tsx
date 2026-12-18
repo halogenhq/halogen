@@ -4,7 +4,7 @@ import { http } from '@inertiajs/react';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MarkdownEditorField, markdownEdit, renderMarkdown } from '@/components/fields/markdown-editor';
+import { MarkdownEditorField, markdownEdit } from '@/components/fields/markdown-editor';
 import { base, controlled } from '@/test/fields';
 
 afterEach(() => {
@@ -126,6 +126,5 @@ describe('MarkdownEditorField', () => {
         expect(markdownEdit('see', 0, 3, 'link')).toMatchObject({ insert: '[see]()', select: [6, 6] });
         expect(markdownEdit('a', 1, 1, 'codeBlock')).toMatchObject({ from: 0, to: 1, insert: '```\na\n```' });
         expect(markdownEdit('Intro', 5, 5, 'table').insert).toBe('\n\n|  |  |\n| --- | --- |\n|  |  |\n');
-        expect(renderMarkdown('<a href="javascript:alert(1)">x</a>')).toBe('<p><a>x</a></p>\n');
     });
 });

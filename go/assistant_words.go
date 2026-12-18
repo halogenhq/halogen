@@ -1,0 +1,223 @@
+package halogen
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"net/http"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// callTitle is a call as its step names it, by the catalog's words: none
+// for a call of no resource that the panel knows.
+func (p *panel) callTitle(ctx context.Context, tool string, arguments jsontext.Value) string {
+	var asked struct {
+		Resource string `json:"resource"`
+		Action   string `json:"action"`
+		Query    string `json:"query"`
+	}
+	_ = json.Unmarshal(arguments, &asked)
+	key := "assistant.calls." + strings.ReplaceAll(tool, "-", "_")
+	switch tool {
+	case describeResources, getSharedContext, suggestEdits, showScreen:
+		return p.trans(ctx, key, nil)
+	case searchRecords:
+		return p.trans(ctx, key, map[string]string{"query": asked.Query})
+	case runAction:
+		return p.trans(ctx, key, map[string]string{"action": p.calledAction(ctx, asked.Resource, asked.Action)})
+	case listRecords, getRecord, createRecord, updateRecord, deleteRecord:
+		if plural := p.pluralLabel(ctx, asked.Resource); plural != "" {
+			return p.trans(ctx, key, map[string]string{"resource": plural})
+		}
+	}
+
+	return ""
+}
+
+func (p *panel) pluralLabel(ctx context.Context, slug string) string {
+	if res := p.resourceBySlug(slug); res != nil {
+		return res.declaration().labels.In(ctx).PluralModelLabel
+	}
+
+	return ""
+}
+
+// calledAction is the label of the resource's action that a call names, or
+// its name for an action that no resource labels, as a panel's.
+func (p *panel) calledAction(ctx context.Context, slug, name string) string {
+	if res := p.resourceBySlug(slug); res != nil {
+		e := exposed{panel: p, resource: res, at: bind.InterfaceAI}
+		for _, target := range []runTarget{runsOnRecord, runsOnRecords, runsOnResource} {
+			if action, err := e.action(name, target); err == nil {
+				return p.actionLabel(ctx, action)
+			}
+		}
+	}
+
+	return name
+}
+
+// callSummary is the line that the user reads of a call's answer, by the
+// catalog's words.
+func (p *panel) callSummary(ctx context.Context, tool string, arguments, answer jsontext.Value) string {
+	var asked struct {
+		Resource string `json:"resource"`
+		Action   string `json:"action"`
+		Query    string `json:"query"`
+	}
+	_ = json.Unmarshal(arguments, &asked)
+	var answered struct {
+		Records []any  `json:"records"`
+		Results []any  `json:"results"`
+		Key     string `json:"key"`
+		Title   string `json:"title"`
+		Queued  bool   `json:"queued"`
+		Label   string `json:"label"`
+	}
+	_ = json.Unmarshal(answer, &answered)
+	title := map[string]string{"title": answered.Title}
+	if answered.Title == "" {
+		title["title"] = answered.Key
+	}
+	switch tool {
+	case describeResources:
+		return p.trans(ctx, "assistant.did.described", nil)
+	case listRecords:
+		return replaced(p.transChoice(ctx, "assistant.did.listed", len(answered.Records)), map[string]string{"resource": p.pluralLabel(ctx, asked.Resource)})
+	case searchRecords:
+		return replaced(p.transChoice(ctx, "assistant.did.found", len(answered.Results)), map[string]string{"query": asked.Query})
+	case getRecord:
+		return p.trans(ctx, "assistant.did.got", title)
+	case createRecord:
+		return p.trans(ctx, "assistant.did.created", title)
+	case updateRecord:
+		return p.trans(ctx, "assistant.did.updated", title)
+	case deleteRecord:
+		return p.trans(ctx, "assistant.did.deleted", title)
+	case runAction:
+		if answered.Queued {
+			return p.trans(ctx, "assistant.did.queued", map[string]string{"action": p.calledAction(ctx, asked.Resource, asked.Action)})
+		}
+		return p.trans(ctx, "assistant.did.ran", map[string]string{"action": p.calledAction(ctx, asked.Resource, asked.Action)})
+	}
+
+	return ""
+}
+
+// calledRecords are up to ten of the records that a call's answer names, a list's, a search's hits, a run's or the
+// one that it read or wrote, each by its title with the page that the user may open.
+func (p *panel) calledRecords(r *web.Request, answer jsontext.Value) ([]schema.ProposalRecord, error) {
+	type listed struct {
+		Resource string `json:"resource"`
+		Key      string `json:"key"`
+	}
+	var members map[string]jsontext.Value
+	if json.Unmarshal(answer, &members) != nil {
+		return nil, nil
+	}
+	var resource string
+	_ = json.Unmarshal(members["resource"], &resource)
+	var records []listed
+	for _, list := range []string{"records", "results", "outcomes"} {
+		if members[list].Kind() == '[' {
+			if err := json.Unmarshal(members[list], &records); err != nil {
+				return nil, err
+			}
+			break
+		}
+	}
+	if records == nil && members["key"] != nil {
+		records = []listed{{}}
+		if err := json.Unmarshal(answer, &records[0]); err != nil {
+			return nil, err
+		}
+	}
+	records = records[:min(len(records), proposedRecords)]
+	keys := map[string][]string{}
+	for i := range records {
+		if records[i].Resource == "" {
+			records[i].Resource = resource
+		}
+		keys[records[i].Resource] = append(keys[records[i].Resource], records[i].Key)
+	}
+	// A search's hits come from several resources, each read at once.
+	byKey := map[listed]schema.ProposalRecord{}
+	for slug, of := range keys {
+		shownOf, err := p.shownRecords(r, slug, of)
+		if err != nil {
+			return nil, err
+		}
+		for i, record := range shownOf {
+			byKey[listed{slug, of[i]}] = record
+		}
+	}
+	var shown []schema.ProposalRecord
+	for _, record := range records {
+		if one, ok := byKey[record]; ok {
+			shown = append(shown, one)
+		}
+	}
+
+	return shown, nil
+}
+
+// shownRecords are up to ten of the records of keys of the resource slug, each by its title, or its key when it has
+// none or is gone, with its page when the user may open it.
+func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]schema.ProposalRecord, error) {
+	keys = keys[:min(len(keys), proposedRecords)]
+	res := p.resourceBySlug(slug)
+	if res == nil || len(keys) == 0 {
+		return []schema.ProposalRecord{}, nil
+	}
+	found := map[string]any{}
+	var err error
+	if res.isStored() {
+		for _, key := range keys {
+			record, err := res.find(r, key)
+			if err != nil && web.StatusOf(err) != http.StatusNotFound {
+				return nil, err
+			}
+			if err == nil {
+				found[key] = record
+			}
+		}
+	} else if found, err = res.selection(r, keys); err != nil {
+		return nil, err
+	}
+	shown := make([]schema.ProposalRecord, 0, len(keys))
+	reached := map[string]reachedRecord{}
+	for _, key := range keys {
+		record := found[key]
+		if record == nil {
+			shown = append(shown, schema.ProposalRecord{Title: key})
+			continue
+		}
+		title, err := res.recordTitle(r.Context(), record)
+		if err != nil {
+			return nil, err
+		}
+		if err := res.reach(r, reached, key, record); err != nil {
+			return nil, err
+		}
+		shown = append(shown, schema.ProposalRecord{Title: cmp.Or(title, key), URL: reached[key].URL})
+	}
+
+	return shown, nil
+}
+
+// The records that a proposal or a call's line names.
+const proposedRecords = 10
+
+func replaced(text string, values map[string]string) string {
+	for name, value := range values {
+		text = strings.ReplaceAll(text, ":"+name, value)
+	}
+
+	return text
+}

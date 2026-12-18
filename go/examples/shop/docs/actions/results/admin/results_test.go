@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
@@ -37,11 +38,12 @@ func (shipWithCarrier) Handle(context.Context, *models.Order, *models.User, stru
 
 func TestTheResultsReachTheUser(t *testing.T) {
 	customers := shop.Customers()
+	// Shop's AI access opens its own actions, which these replace.
 	orders := shop.Orders().RecordActions(
 		action.NewRecordAction(CancelOrder{Customers: customers}),
 		action.NewRecordAction(DownloadPackingSlip{}),
 		action.NewRecordAction(shipWithCarrier{}),
-	)
+	).AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).

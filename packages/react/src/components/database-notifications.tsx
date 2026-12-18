@@ -1,4 +1,5 @@
-import { colorClass, type DatabaseNotification, formatDate, type Notification } from '@halogenhq/core';
+import { colorClass, type DatabaseNotification, type Notification } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll } from '@inertiajs/react';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId } from 'react';

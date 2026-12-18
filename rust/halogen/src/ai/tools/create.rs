@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Key, Refusal, Toolbox};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox};
 use crate::PanelUser;
 use crate::ai::Operation;
 
@@ -17,14 +17,33 @@ pub(super) struct Arguments {
     values: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
+pub(super) async fn call<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    arguments: Arguments,
+    approval: &dyn Approval,
+) -> Result<Reply, Refusal> {
     let Arguments {
         resource: slug,
         parent,
         values,
     } = arguments;
     let resource = toolbox.resource(&slug, parent, Operation::Create).await?;
-    let saved = toolbox.records(&*resource).create(values).await?;
+    let records = toolbox.records(&*resource);
+    if approval.asks_every_write() && !approval.is_given().await? {
+        let changes = records.preview_create(values.clone()).await?;
+        let label = toolbox.panel.trans("actions.create", &[]);
+        let message = toolbox.panel.trans("ai.proposals.run", &[("action", &label)]);
+        let writes = toolbox
+            .writes(&*resource, label, Vec::new(), &changes)
+            .await?
+            .revealing(&values);
+        return Ok(Reply::Proposal(Proposal {
+            message,
+            deep_link: None,
+            writes,
+        }));
+    }
+    let saved = records.create(values).await?;
     Ok(Answer {
         about: format!("the record that was created in `{slug}`"),
         value: super::payload(super::Saved {
@@ -32,5 +51,6 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
             key: saved.key,
             title: saved.title,
         }),
-    })
+    }
+    .into())
 }

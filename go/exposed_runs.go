@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/db"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -156,6 +158,9 @@ type programRun struct {
 	versions  sentVersions
 	// Whether it is checked alone, for the user to confirm it, which counts no run.
 	asks bool
+	// offersUndo keeps what an undoable run changed, and its toast with the Undo that the panel's own run offers, for
+	// a caller that shows it, as the assistant's step does.
+	offersUndo bool
 }
 
 func runOn(bulk bool, selected programSelection) (programRun, error) {
@@ -194,9 +199,9 @@ func (e *missingVersions) Error() string {
 	return "halogen: the run lacks the versions of the records " + strings.Join(e.keys, ", ")
 }
 
-// changedVersion is a run over a version that the record of key no longer has.
+// changedVersion is a run over versions that the records of keys no longer have.
 type changedVersion struct {
-	key   string
+	keys  []string
 	cause error
 }
 
@@ -223,6 +228,8 @@ type ranAction struct {
 	batch    string
 	label    string
 	records  int
+	// toast is what the panel's own run would have told, with its Undo, for a caller that offers it.
+	toast *schema.Notification
 }
 
 // The run's data is null without any.
@@ -321,11 +328,31 @@ func (e exposed) ownVersion(r *web.Request, record any, key, sent string) (strin
 		return "", err
 	}
 	if current.String() != sent {
-		return "", &changedVersion{key, web.Errorf(http.StatusConflict, "The record `%s` changed since its version was read.", key)}
+		return "", e.staleRecords(r, []string{key}, []any{record})
 	}
 	own, err := e.resource.recordVersion(r, record)
 
 	return own.String(), err
+}
+
+// staleRecords refuses a run over the versions that records, those of keys, no longer have, by up to three of their
+// titles: nothing ran, and the model asks the user again over the records as they are.
+func (e exposed) staleRecords(r *web.Request, keys []string, records []any) error {
+	var named []string
+	for _, record := range records[:min(len(records), namedRecords)] {
+		title, err := e.title(r, record)
+		if err != nil {
+			return err
+		}
+		named = append(named, "“"+title+"”")
+	}
+	titles := strings.Join(named, ", ")
+	if more := len(records) - len(named); more > 0 {
+		titles = e.panel.trans(r, "bulk_actions.records_and_more", map[string]string{"records": titles, "more": strconv.Itoa(more)})
+	}
+	message := localize.Replace(e.panel.transChoice(r, "ai.errors.stale", len(records)), map[string]string{"records": titles})
+
+	return &changedVersion{keys: keys, cause: web.Errorf(http.StatusConflict, "%s", message)}
 }
 
 func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
@@ -375,12 +402,16 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 			label, batch, err := pg.enqueue(r, asked, queuedRecord, []string{key}, "")
 			return ranAction{batch: batch, label: label, records: 1}, err
 		}
+		running := r
+		if run.offersUndo {
+			running = pg.collectUndo(r, action)
+		}
 		var result *bind.Result
 		var err error
 		if action.Builtin == bind.BuiltinNone {
-			result, err = pg.runAction(r, asked, key, record)
+			result, err = pg.runAction(running, asked, key, record)
 		} else {
-			err = db.Transaction(r, func(ctx context.Context) error {
+			err = db.Transaction(running, func(ctx context.Context) error {
 				current, err := e.resource.lockRecord(ctx, record)
 				if err != nil {
 					return err
@@ -389,12 +420,19 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 			})
 		}
 		if web.StatusOf(err) == http.StatusConflict && version != "" {
-			return ranAction{}, &changedVersion{key, err}
+			return ranAction{}, e.staleRecords(r, []string{key}, []any{record})
 		}
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
-		return ranWith([]schema.RecordOutcome{{Key: key, Outcome: schema.OutcomeSucceeded}}, result)
+		ran, err := ranWith([]schema.RecordOutcome{{Key: key, Outcome: schema.OutcomeSucceeded}}, result)
+		if err == nil && run.offersUndo && (action.Undoable || result != nil && result.Undo != nil) {
+			ran.toast, err = keptToast(running, func(r *web.Request) error {
+				return pg.offerRecordUndo(r, pg.panel.toastOf(r, result), result, key)
+			})
+		}
+
+		return ran, err
 	}}, nil
 }
 
@@ -474,14 +512,27 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		}
 		ctx, tell := gather(r.Context())
 		defer tell()
-		outcomes, result, err := pg.runOnKeys(r.WithContext(ctx), asked, keys)
+		running := r.WithContext(ctx)
+		if run.offersUndo {
+			running = pg.collectUndo(running, action)
+		}
+		outcomes, result, err := pg.runOnKeys(running, asked, keys)
 		if err != nil {
 			return ranAction{}, under("input", err)
+		}
+		var toast *schema.Notification
+		if run.offersUndo {
+			if toast, err = keptToast(running, func(r *web.Request) error { return pg.bulkToast(r, action, outcomes) }); err != nil {
+				return ranAction{}, err
+			}
 		}
 		if e.exposure().KeptOut != nil {
 			untitle(outcomes)
 		}
-		return ranWith(outcomes, result)
+		ran, err := ranWith(outcomes, result)
+		ran.toast = toast
+
+		return ran, err
 	}}, nil
 }
 
@@ -499,7 +550,10 @@ func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (
 	if len(missing.keys) > 0 || !sent.sent {
 		return nil, missing
 	}
+	// Every version is checked before any refusal, which names each record that changed.
 	versions := map[string]any{}
+	var staleKeys []string
+	var stale []any
 	for _, key := range keys {
 		record, err := e.resource.find(r, key)
 		if web.StatusOf(err) == http.StatusNotFound {
@@ -508,9 +562,22 @@ func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (
 		if err != nil {
 			return nil, err
 		}
-		if versions[key], err = e.ownVersion(r, record, key, asked[key]); err != nil {
+		current, err := e.resource.formVersion(r, record)
+		if err != nil {
 			return nil, err
 		}
+		if current.String() != asked[key] {
+			staleKeys, stale = append(staleKeys, key), append(stale, record)
+			continue
+		}
+		own, err := e.resource.recordVersion(r, record)
+		if err != nil {
+			return nil, err
+		}
+		versions[key] = own.String()
+	}
+	if len(stale) > 0 {
+		return nil, e.staleRecords(r, staleKeys, stale)
 	}
 
 	return versions, nil

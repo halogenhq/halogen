@@ -2,7 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
 import { itemPatches, resolveForm } from './form-patches';
-import { changeField, fieldReader, type FormSnapshot, type FormStore } from './form-store';
+import { changeField, fieldReader, type FieldSuggestion, type FormSnapshot, type FormStore } from './form-store';
 import {
     copyNotification,
     derivedValues,
@@ -51,6 +51,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
     const fieldsOf = keepLast(shownFields);
     const patchesOf = keepLast(itemPatches);
     const errorsOf = keepLast(errorsUnder);
+    const suggestionsOf = keepLast(suggestionsUnder);
     const resolve = keepLast(resolveForm);
     const disable = keepLast(
         (states: ReadonlyMap<string, FieldState>) =>
@@ -73,6 +74,7 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
             states: isFieldDisabled(whole, place.name) ? disable(states) : states,
             patches,
             submitted,
+            suggestions: suggestionsOf(whole.suggestions, path),
             errors:
                 unsettled.length === 0
                     ? errors
@@ -116,6 +118,8 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         flushState: (name) => form.flushState(pathOf(name)),
         moveItems: (name, from) => form.moveItems(pathOf(name), from),
         validate: (only, onValid) => form.validate(only.map(pathOf), onValid),
+        acceptSuggestion: (name) => form.acceptSuggestion(pathOf(name)),
+        dismissSuggestion: (name) => form.dismissSuggestion(pathOf(name)),
         // Its fields validate with the save: a server may match a Precognition request's names to columns alone.
         validateField: () => {},
         // The server runs no action on it.
@@ -170,6 +174,19 @@ function relatedPlace(relationship: string): Place {
         },
         put: (_, __, next) => next,
     };
+}
+
+// The suggestions of an item's fields, by their names in the item.
+function suggestionsUnder(
+    suggestions: Readonly<Record<string, FieldSuggestion>>,
+    path: string,
+): Record<string, FieldSuggestion> {
+    const prefix = `${path}.`;
+    return Object.fromEntries(
+        Object.entries(suggestions).flatMap(([name, suggestion]) =>
+            name.startsWith(prefix) ? [[name.slice(prefix.length), suggestion]] : [],
+        ),
+    );
 }
 
 // An item that is gone, or isn't what its list holds, such as a block of no declared type, has no fields.

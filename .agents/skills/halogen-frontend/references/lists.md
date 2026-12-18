@@ -1,6 +1,6 @@
 # Lists, filters and widgets
 
-The server sorts, searches, filters and pages. The list draws what it answers and asks for the next query. `DataTable` is the renderer's own: a resource's list, a relation manager's table and a table widget are three uses of it.
+The server sorts, searches, filters and pages. The list draws what it answers and asks for the next query. `DataTable` is the renderer's own: a resource's list, a relation manager's table, a table widget, a select's table and a screen's table are uses of it.
 
 ## The table's files
 
@@ -8,7 +8,7 @@ In `packages/react/src/components/table/`:
 
 | File | Responsibility |
 |---|---|
-| `data-table.tsx` | `DataTable` and what it composes |
+| `data-table.tsx` | `DataTable` and what it composes, with `EmbeddedTable`, what a table on another page or on no page takes |
 | `late-props.ts` | The contexts of what the page loads after the rows |
 | `use-list-table.tsx` | The TanStack table, its column definitions, the rows under their groups |
 | `use-table-layout.ts` | The viewer's layout, the columns that show, the pins |
@@ -18,6 +18,8 @@ In `packages/react/src/components/table/`:
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
+| `data-table-bulk-bar.tsx` | The selection's bar, with the bulk actions, which loads with the first selection |
+| `reorder-controls.tsx`, `data-table-reorder.tsx` | Reorder's button and column head, and the rows that move, which load once the user reorders |
 
 Beside them:
 
@@ -29,6 +31,7 @@ Beside them:
 | `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
+| `components/screens/screen-table.tsx` | A screen's table |
 
 ## TanStack Table
 
@@ -96,7 +99,8 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
 - A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query. A reload under the same query, as after a poll, asks for `LIST_PROPS`.
 - `tabCounts`, `actionBadges` and `allSummaries` load after the page. `useActionBadge` gives a trigger its count, keeps the last one through the list's visits, and the trigger holds its room until the first comes. Core's `createAllSummaries` asks for the summaries again after the rows of another search, filter or tab, and the footer holds their room with skeletons until they come.
-- An embedded table keeps its query under its namespace, and reloads its own prop.
+- **A table on another page** (`EmbeddedTable`) keeps its query under its namespace in the page's address, and reloads its own prop.
+- **A table on no page** takes `EmbeddedTable.source`: the session hands each query to its `visit`, whose request answers the records, and its `loading` dims the rows. A select's table asks its field's endpoint, and a screen's table its part's `dataUrl`, which takes the same query string. Neither touches the address or the remembered query.
 - The URL comes first, then the user's default view, then the query that the browser remembers.
 - **The remembered query** is in core's `remembered-query.ts`, by user, tenant and path. `PanelLink` and the command palette put it in the link (`rememberedUrl`), so the click and the prefetch ask for the list as the user left it. A list that opens on a default view of the user's remembers none.
 - **A redirect to the bare list** is the one arrival that visits again, with `arrivalQuery`. A list loaded by its address shows what the address says.
@@ -112,11 +116,13 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **An editable cell** writes by itself, with the record's version (`columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
 - **A long page** draws its first twenty rows, then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
+- **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages
 
 - A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
 - The selection bar takes the toolbar's place at its height.
+- **A list's selection is an assistant's chip** while it has records, off until the user turns it on: the bulk bar offers it with `offerContext`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
 - The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.
 - An infinite list polls while it shows its first page alone.
@@ -142,6 +148,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
-- A chart has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A chart takes its card's width, as a round one does too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A screen's parts reuse the widgets' drawing: figures as `StatsOverviewWidget`, a chart as `ChartWidget` and a host's widget as the dashboard draws it, each with the data of its part's own URL.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.

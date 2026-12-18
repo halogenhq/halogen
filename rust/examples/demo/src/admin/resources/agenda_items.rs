@@ -60,7 +60,7 @@ impl halogen::ResourceHooks for AgendaItemResource {
             .columns((
                 TextColumn::new(AgendaItem::position).label("#"),
                 TextColumn::new(AgendaItem::title).searchable(),
-                TextColumn::new(AgendaItem::starts_at),
+                TextColumn::new(AgendaItem::starts_at).time(),
                 TextColumn::new(AgendaItem::minutes).numeric(0),
                 ToggleColumn::new(AgendaItem::confirmed),
             ))

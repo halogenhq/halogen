@@ -163,26 +163,26 @@ func TestASearchReadsEachIndexAlone(t *testing.T) {
 
 	t.Run("the index alone", func(t *testing.T) {
 		for _, elsewhere := range [][][]match{{nil}, {{writer}, nil}} {
-			found := searched.found([][]match{index}, elsewhere)
+			found, _ := searched.found([][]match{index}, elsewhere, nil)
 			if len(found) != 1 || found[0].clause != "in the index" {
 				t.Errorf("a word found nowhere else searches %+v", found)
 			}
 		}
 	})
 	t.Run("the keys of each", func(t *testing.T) {
-		found := searched.found([][]match{index}, [][]match{{writer, key}})
+		found, _ := searched.found([][]match{index}, [][]match{{writer, key}}, nil)
 		if _, ok := found[0].values.(*db.Query); len(found) != 1 || found[0].column != "dispatches.id" || !ok {
 			t.Errorf("a writer's name searches %+v", found)
 		}
 	})
 	t.Run("every word of a writer's name", func(t *testing.T) {
-		found := searched.found(nil, [][]match{{writer}, {writer}})
+		found, _ := searched.found(nil, [][]match{{writer}, {writer}}, nil)
 		if len(found) != 2 || found[0].column != "dispatches.user_id" || found[1].column != "dispatches.user_id" {
 			t.Errorf("a name of two words searches %+v", found)
 		}
 	})
 	t.Run("nothing", func(t *testing.T) {
-		if found := searched.found(nil, [][]match{nil}); len(found) != 1 || found[0].clause != "1 = 0" {
+		if found, _ := searched.found(nil, [][]match{nil}, nil); len(found) != 1 || found[0].clause != "1 = 0" {
 			t.Errorf("words that nothing holds search %+v", found)
 		}
 	})

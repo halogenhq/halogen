@@ -1,0 +1,189 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An answer cut at max_output_tokens ends with length.",
+    "provider": {
+        "api_key": "sk-proj-conformance-3a4b5c"
+    },
+    "request": {
+        "model": "gpt-6.2-sol",
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "headers": {
+            "authorization": "Bearer sk-proj-conformance-3a4b5c"
+        },
+        "body": {
+            "model": "gpt-6.2-sol",
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 1024,
+            "input": [
+                {
+                    "role": "developer",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                        }
+                    ]
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    },
+                    "strict": false
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "event": "response.created",
+                    "data": {
+                        "type": "response.created",
+                        "sequence_number": 0,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "in_progress",
+                            "output": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.added",
+                    "data": {
+                        "type": "response.output_item.added",
+                        "output_index": 0,
+                        "item": {
+                            "type": "message",
+                            "id": "msg_01",
+                            "status": "in_progress",
+                            "role": "assistant",
+                            "content": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": {
+                        "type": "response.output_text.delta",
+                        "item_id": "msg_01",
+                        "output_index": 0,
+                        "content_index": 0,
+                        "delta": "Four posts"
+                    }
+                },
+                {
+                    "event": "response.incomplete",
+                    "data": {
+                        "type": "response.incomplete",
+                        "sequence_number": 99,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "incomplete",
+                            "output": [],
+                            "usage": {
+                                "input_tokens": 1200,
+                                "input_tokens_details": {
+                                    "cached_tokens": 1000
+                                },
+                                "output_tokens": 1024,
+                                "output_tokens_details": {
+                                    "reasoning_tokens": 0
+                                },
+                                "total_tokens": 1212
+                            },
+                            "incomplete_details": {
+                                "reason": "max_output_tokens"
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "Four posts"
+        },
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 1024,
+            "cache_read_input_tokens": 1000
+        },
+        {
+            "type": "finish",
+            "text": "Four posts",
+            "tool_calls": [],
+            "finish_reason": "length",
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 1024,
+                "cache_read_input_tokens": 1000
+            },
+            "replay_blocks": []
+        }
+    ]
+}

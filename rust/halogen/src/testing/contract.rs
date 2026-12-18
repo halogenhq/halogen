@@ -22,6 +22,7 @@ pub(crate) enum Wire {
     PanelActionResult,
     AcceptedRun,
     RunStatus,
+    MessageChunk,
     #[cfg(feature = "dev-mcp")]
     Resource,
 }
@@ -100,6 +101,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::PanelActionResult => "api.schema.json#/$defs/PanelActionResult".to_owned(),
         Wire::AcceptedRun => "api.schema.json#/$defs/AcceptedRun".to_owned(),
         Wire::RunStatus => "api.schema.json#/$defs/RunStatus".to_owned(),
+        Wire::MessageChunk => "assistant.schema.json#/$defs/MessageChunk".to_owned(),
         #[cfg(feature = "dev-mcp")]
         Wire::Resource => "schema.schema.json#/$defs/Resource".to_owned(),
     };

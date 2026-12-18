@@ -84,14 +84,19 @@ export type EmbeddedTable = {
     // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
     // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
     actions?: ReactNode;
+    source?: TableSource;
     choosing?: ChoosingTable;
 };
 
-// A table that a select opens to choose from: its modal loads what `visit` asks for and holds the choices, so nothing of
-// the table reaches the page, and no cell links away from its form.
-type ChoosingTable = {
+// A table on no page, such as a select's or a screen's, whose records a request of its own loads: `visit` asks for
+// what the user changed, in place of a visit that reloads the page's prop.
+type TableSource = {
     visit: (params: ListParams) => void;
     loading: boolean;
+};
+
+// A table that a select opens to choose from, which holds the choices, so that no cell links away from its form.
+type ChoosingTable = {
     multiple: boolean;
     held: HeldSelection;
 };
@@ -276,10 +281,10 @@ export function ListTable({
         hasDefaultView: !!views && opensDefaultView(views.views),
         queryProps,
         embedded,
-        load: embedded?.choosing?.visit,
+        load: embedded?.source?.visit,
     });
     const { loading: visiting, searched } = useSnapshot(session, (snapshot) => snapshot);
-    const loading = embedded?.choosing?.loading ?? visiting;
+    const loading = embedded?.source?.loading ?? visiting;
 
     const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,

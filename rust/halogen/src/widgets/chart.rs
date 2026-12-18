@@ -43,6 +43,10 @@ pub(crate) fn filter_value<F: Serialize>(value: &F) -> String {
 }
 
 impl ChartWidget {
+    pub(crate) fn into_schema(self) -> schema::Chart {
+        self.0
+    }
+
     /// A chart of the type `chart_type`, with no data.
     pub fn new(chart_type: ChartType) -> Self {
         Self(schema::Chart {

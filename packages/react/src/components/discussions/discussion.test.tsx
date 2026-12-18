@@ -114,7 +114,7 @@ describe('DiscussionSheet', () => {
             unread: 0,
             canPost: true,
         });
-        render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
+        render(<DiscussionSheet discussion={discussion} seenKey="seen" />);
         expect(await screen.findByText('Cut the intro?')).toBeTruthy();
         expect(screen.getByRole('list', { name: '1 reply' }).textContent).toContain('Yes');
         const { violations } = await axe.run(document.body, {
@@ -130,7 +130,7 @@ describe('DiscussionSheet', () => {
             message: message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJQ', isOwn: true, bodyHtml: '<p>Ship it</p>' }),
             unnotified: [9],
         });
-        render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
+        render(<DiscussionSheet discussion={discussion} seenKey="seen" />);
         expect(await screen.findByText('No messages yet')).toBeTruthy();
         const composer = screen.getByRole('textbox', { name: 'Message' });
         fireEvent.change(composer, { target: { value: 'Ship it' } });
@@ -148,7 +148,7 @@ describe('DiscussionSheet', () => {
 
     it("reads out the others' new messages as the discussion reloads", async () => {
         requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], unread: 0, canPost: true });
-        const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
+        const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" />);
         await screen.findByText('Cut the intro?');
         expect(requests.announce).not.toHaveBeenCalled();
 
@@ -157,7 +157,7 @@ describe('DiscussionSheet', () => {
             unread: 0,
             canPost: true,
         });
-        rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" onClose={() => {}} />);
+        rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" />);
         await screen.findByText('Done');
         await waitFor(() => expect(requests.announce).toHaveBeenCalledWith('New message from Minh Nguyen'));
     });
@@ -166,7 +166,7 @@ describe('DiscussionSheet', () => {
         const old = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJA', bodyHtml: '<p>Keep the benchmarks</p>' });
         const gone = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJB', bodyHtml: '<p>Typo in the title</p>' });
         requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], before: message().id, canPost: true });
-        const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
+        const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" />);
         await screen.findByText('Cut the intro?');
         expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, null, expect.anything());
 
@@ -183,7 +183,7 @@ describe('DiscussionSheet', () => {
             ],
             canPost: true,
         });
-        rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" onClose={() => {}} />);
+        rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" />);
         await screen.findByText('Cut the benchmarks');
         expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, old.id, expect.anything());
         expect(screen.queryByText('Typo in the title')).toBeNull();
