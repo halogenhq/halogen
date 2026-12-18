@@ -79,12 +79,12 @@ func Comments() *Resource[models.Comment] {
 			return form.New(
 				// The magazine has thousands of posts, so a moderator searches
 				// them, or narrows their own table by author, section and date.
-				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().TableSelect().Required(),
-				form.NewTextInput(&c.AuthorName).Required().MaxLength(255),
-				form.NewTextInput(&c.AuthorEmail).Email().Required(),
-				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),
-				form.NewSelect(&c.Status).EnumOptions(moderation...).Required(),
-				form.NewTextInput(&c.IPAddress).Label("IP address").ReadOnly(),
+				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable().TableSelect().Required(),
+				form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author_name")).Required().MaxLength(255),
+				form.NewTextInput(&c.AuthorEmail).Label(newsroom.Words.Label("comments.author_email")).Email().Required(),
+				form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),
+				form.NewSelect(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...).Required(),
+				form.NewTextInput(&c.IPAddress).Label(newsroom.Words.Label("comments.ip_address")).ReadOnly(),
 			)
 		}).
 		// The queue picks up new comments while a moderator works through it:
@@ -94,23 +94,23 @@ func Comments() *Resource[models.Comment] {
 		// row's chevron opens the whole comment under it.
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail).CardTitle(),
-				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
-				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
-				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().CardMeta(),
+				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable().Description(&c.AuthorEmail).CardTitle(),
+				table.NewTextColumn(&c.Body).Label(newsroom.Words.Label("comments.body")).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				table.NewSelectColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
+				table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().DateTimeTooltip().Sortable().CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
-				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
-				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
-				table.NewTrashedFilter().Label("Deleted comments"),
+				table.NewRelationshipSelectFilter(&c.Post, "title").Label(newsroom.Words.Label("comments.post")).Searchable(),
+				table.NewDateFilter(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Time(),
+				table.NewTrashedFilter().Label(newsroom.Words.Label("comments.deleted")),
 			).Tabs(
 				table.NewTab("pending").Label(newsroom.Words.Label("comments.tab_pending")).Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
 				table.NewTab("approved").Label(newsroom.Words.Label("comments.tab_approved")).Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
 				table.NewTab("spam").Label(newsroom.Words.Label("comments.tab_spam")).Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
-			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
-				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon(schema.IconMessageSquare).
+			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Descending()).
+				EmptyStateHeading(newsroom.Words.Label("comments.empty_heading")).EmptyStateDescription(newsroom.Words.Label("comments.empty_description")).EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
-				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
+				Expand(entries.New(entries.NewTextEntry(&c.Body).Label(newsroom.Words.Label("comments.comment")))).ExpandSingle().
 				Density(schema.TableDensityComfortable).
 				RecordColorFunc(func(c *models.Comment) schema.Color {
 					if c.Status == models.CommentStatusSpam {
@@ -121,7 +121,7 @@ func Comments() *Resource[models.Comment] {
 		}).
 		// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
 		// count from the header.
-		IndexHeaderActions(action.NewResourceURLAction("Pending").
+		IndexHeaderActions(action.NewResourceURLAction("Pending").Label(newsroom.Words.Label("comments.pending")).
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 				return widgets.NewListURL(comments).Tab("pending").URL(ctx)
 			}).
@@ -147,13 +147,13 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 	return panels.NewRelationManager(func(p *models.Post) *[]models.Comment { return &p.Comments }).
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
-			return form.New(form.NewTextInput(&c.AuthorName).Label("Author").Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Required())
+			return form.New(form.NewTextInput(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Label(newsroom.Words.Label("comments.body")).Required())
 		}).
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable(), table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewTextColumn(&c.Status).Badge(), table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
-			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...))
+				table.NewTextColumn(&c.AuthorName).Label(newsroom.Words.Label("comments.author")).Searchable(), table.NewTextColumn(&c.Body).Label(newsroom.Words.Label("comments.body")).Searchable().Markdown().LineClamp(2).Grow(),
+				table.NewTextColumn(&c.Status).Label(newsroom.Words.Label("comments.status")).Badge(), table.NewTextColumn(&c.CreatedAt).Label(newsroom.Words.Label("comments.received")).Since().Sortable(),
+			).Filters(table.NewSelectFilter(&c.Status).Label(newsroom.Words.Label("comments.status")).EnumOptions(moderation...))
 		}).
 		HeaderActions().RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
 }

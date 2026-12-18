@@ -3,7 +3,7 @@ use halogen::{Action, ActionDefinition, ActionResult, ModelResource, Notificatio
 use laravel::auth::Access;
 
 use crate::admin::newsroom::Newsroom;
-use crate::models::{Post, PostPolicy, Stage, User};
+use crate::models::{Post, PostPolicy, Records, Stage, User};
 
 /// Hands a draft to the editors: its stage moves from Draft to In review, where an editor picks it up. One action of
 /// every resource of the posts, written once: writers run it from a draft's row on Posts in `/admin`, and from the
@@ -18,9 +18,9 @@ impl SubmitForReview {
     fn access(user: &User, post: &Post) -> Access {
         match post.stage {
             Stage::Draft => PostPolicy::update(user, post),
-            Stage::InReview => Access::deny("The post is already in review."),
-            Stage::Pitch => Access::deny("An editor commissions a pitch before it's written."),
-            Stage::Ready => Access::deny("The post is already reviewed."),
+            Stage::InReview => Access::deny(Records::AlreadyInReview.message()),
+            Stage::Pitch => Access::deny(Records::PitchCommissioned.message()),
+            Stage::Ready => Access::deny(Records::AlreadyReviewed.message()),
         }
     }
 }

@@ -134,7 +134,7 @@
                 },
                 "input": {
                     "type": "object",
-                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, and an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key."
+                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key, and an object { \"$words\": key } becomes the key's words in the newsroom catalog, in the user's language, such as a screen's title."
                 }
             }
         }

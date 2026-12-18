@@ -246,7 +246,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	if claimed == 0 {
-		return nil, auth.Deny("The issue is already sent.")
+		return nil, auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
 		return nil, err

@@ -11,15 +11,15 @@ const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình lu�
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
     await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
     await page
-        .getByLabel('Author email', { exact: true })
+        .getByLabel('Email người bình luận', { exact: true })
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Pending', exact: true }).click();
+    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
+    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
+    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
@@ -41,7 +41,7 @@ test('a moderator approves the selected comments, then undoes it from the toast'
     await page.getByRole('checkbox', { name: 'Chọn cả trang' }).click();
     await page.getByRole('region', { name: 'bình luận đã chọn' }).getByRole('button', { name: 'Duyệt' }).click();
     await expect(
-        rows(page).filter({ hasText: 'Approved' }),
+        rows(page).filter({ hasText: 'Đã duyệt' }),
         'both rows show the comments approved before the server answers',
     ).toHaveCount(2);
     release();

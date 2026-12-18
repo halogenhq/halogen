@@ -25,6 +25,50 @@ pub struct NextMeetupData {
     pub location: Option<Location>,
     /// The calendar of the meetup's month.
     pub calendar_url: Option<String>,
+    /// The card's words in the reader's language.
+    pub words: NextMeetupWords,
+}
+
+/// The `NextMeetup` card's words in the reader's language.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NextMeetupWords {
+    pub none: String,
+    pub in_person: String,
+    pub online: String,
+    pub when: String,
+    #[serde(rename = "where")]
+    pub where_: String,
+    pub calendar: String,
+    pub open_map: String,
+}
+
+impl NextMeetupWords {
+    fn new() -> Self {
+        Self {
+            none: Newsroom::NoMeetupPlanned.message(),
+            in_person: Newsroom::InPerson.message(),
+            online: Newsroom::MeetupOnline.message(),
+            when: Newsroom::MeetupWhen.message(),
+            where_: Newsroom::MeetupWhere.message(),
+            calendar: Newsroom::CalendarMonth.message(),
+            open_map: Newsroom::OpenMap.message(),
+        }
+    }
+}
+
+impl NextMeetupData {
+    /// The card while no meetup is planned.
+    pub fn none() -> Self {
+        Self {
+            title: None,
+            starts_at: None,
+            venue: None,
+            location: None,
+            calendar_url: None,
+            words: NextMeetupWords::new(),
+        }
+    }
 }
 
 impl CustomWidget for NextMeetupData {
@@ -51,13 +95,7 @@ impl Widget for NextMeetup {
             .first()
             .await?;
         let Some(meetup) = next else {
-            return Ok(NextMeetupData {
-                title: None,
-                starts_at: None,
-                venue: None,
-                location: None,
-                calendar_url: None,
-            });
+            return Ok(NextMeetupData::none());
         };
         let venue = match meetup.venue_id {
             Some(id) => Venue::find(id).await?,
@@ -70,6 +108,7 @@ impl Widget for NextMeetup {
             starts_at: Some(meetup.starts_at.to_string()),
             location: venue.as_ref().and_then(|venue| venue.location),
             venue: venue.map(|venue| venue.name),
+            words: NextMeetupWords::new(),
         })
     }
 }

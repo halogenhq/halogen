@@ -23,7 +23,7 @@
                 "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "Only admins edit another admin." } }
+            "response": { "status": 403, "json": { "message": "Chỉ quản trị viên mới sửa được quản trị viên khác." } }
         }
     ]
 }

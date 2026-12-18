@@ -55,12 +55,15 @@ struct Words(Newsroom);
 impl<'de> Deserialize<'de> for Words {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let key = String::deserialize(deserializer)?;
-        Newsroom::KEYS
-            .iter()
-            .find(|words| words.key() == key)
-            .map(|words| Self(*words))
+        newsroom(&key)
+            .map(Self)
             .ok_or_else(|| serde::de::Error::custom(format!("the newsroom catalog has no key `{key}`")))
     }
+}
+
+// The newsroom catalog's words of `key`.
+fn newsroom(key: &str) -> Option<Newsroom> {
+    Newsroom::KEYS.iter().copied().find(|words| words.key() == key)
 }
 
 #[derive(Deserialize)]
@@ -79,15 +82,17 @@ pub fn suggestions(role: crate::models::Role) -> Vec<Newsroom> {
         .collect()
 }
 
-/// The screen that the script shows under `title`, as `show-screen` takes it.
+/// The screen that the script shows under `title` in the current locale, as `show-screen` takes it.
 pub fn screen(title: &str) -> Option<halogen::schema::Screen> {
     SCRIPT
         .questions
         .iter()
         .flat_map(|question| &question.steps)
         .flat_map(|step| &step.calls)
-        .find(|call| call.tool == "show-screen" && call.input["title"] == title)
-        .and_then(|call| serde_json::from_value(call.input.clone()).ok())
+        .filter(|call| call.tool == "show-screen")
+        .filter_map(|call| resolved(&call.input, &[]).ok())
+        .find(|input| input["title"] == title)
+        .and_then(|input| serde_json::from_value(input).ok())
 }
 
 /// The provider that `AI_PROVIDER` names, or else the script, as `role` asks it.
@@ -226,6 +231,13 @@ fn resolved(input: &Value, outputs: &[Value]) -> laravel::Result<Value> {
             laravel::Error::msg(format!("the script names {text}, which no earlier call's output holds"))
         }),
         Value::Array(items) => items.iter().map(|item| resolved(item, outputs)).collect(),
+        Value::Object(fields) if fields.contains_key("$words") => {
+            let key = fields["$words"].as_str().unwrap_or_default();
+            let words = newsroom(key).ok_or_else(|| {
+                laravel::Error::msg(format!("the script names `{key}`, which the newsroom catalog lacks"))
+            })?;
+            Ok(Value::String(words.message()))
+        }
         Value::Object(fields) => match fields.get("$each").and_then(Value::as_str) {
             Some(each) => {
                 let field = |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();

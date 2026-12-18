@@ -93,7 +93,7 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 				text = fill(newsroom.Words.Message(ctx, step.Key), read.outputs)
 			}
 			for i, call := range step.Calls {
-				arguments, err := resolve(call.Input, read.outputs)
+				arguments, err := resolve(ctx, call.Input, read.outputs)
 				if err != nil {
 					yield(nil, err)
 					return
@@ -172,17 +172,21 @@ func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked
 	return read
 }
 
-// Screen is the screen that the script shows under title, as show-screen
-// takes it.
-func Screen(title string) (jsontext.Value, bool) {
+// Screen is the screen that the script shows under title in the locale of
+// ctx, as show-screen takes it.
+func Screen(ctx context.Context, title string) (jsontext.Value, bool) {
 	for _, question := range NewScripted().script.Questions {
 		for _, step := range question.Steps {
 			for _, call := range step.Calls {
+				if call.Tool != "show-screen" {
+					continue
+				}
+				input, err := resolve(ctx, call.Input, nil)
 				var shown struct {
 					Title string `json:"title"`
 				}
-				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
-					return call.Input, true
+				if err == nil && json.Unmarshal(input, &shown) == nil && shown.Title == title {
+					return input, true
 				}
 			}
 		}
@@ -269,12 +273,12 @@ func fill(text string, outputs []jsontext.Value) string {
 // resolve gives a call's input the values of the earlier calls' outputs that it names: a string that is {n/pointer}
 // alone becomes the value there, and { "$each": "{n/pointer}", "key": k, "value": v } an object of each listed item's
 // k field to its v field.
-func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
+func resolve(ctx context.Context, input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
 	var value any
 	if err := json.Unmarshal(input, &value); err != nil {
 		return nil, err
 	}
-	resolved, err := resolveValue(value, outputs)
+	resolved, err := resolveValue(ctx, value, outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +286,7 @@ func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, er
 	return json.Marshal(resolved, json.Deterministic(true))
 }
 
-func resolveValue(value any, outputs []jsontext.Value) (any, error) {
+func resolveValue(ctx context.Context, value any, outputs []jsontext.Value) (any, error) {
 	switch current := value.(type) {
 	case string:
 		if placeholder.FindString(current) != current {
@@ -296,12 +300,15 @@ func resolveValue(value any, outputs []jsontext.Value) (any, error) {
 	case []any:
 		for i, item := range current {
 			var err error
-			if current[i], err = resolveValue(item, outputs); err != nil {
+			if current[i], err = resolveValue(ctx, item, outputs); err != nil {
 				return nil, err
 			}
 		}
 		return current, nil
 	case map[string]any:
+		if key, ok := current["$words"].(string); ok {
+			return newsroom.Words.Message(ctx, newsroom.Key(key)), nil
+		}
 		if each, ok := current["$each"].(string); ok {
 			key, _ := current["key"].(string)
 			field, _ := current["value"].(string)
@@ -320,7 +327,7 @@ func resolveValue(value any, outputs []jsontext.Value) (any, error) {
 		}
 		for name, item := range current {
 			var err error
-			if current[name], err = resolveValue(item, outputs); err != nil {
+			if current[name], err = resolveValue(ctx, item, outputs); err != nil {
 				return nil, err
 			}
 		}

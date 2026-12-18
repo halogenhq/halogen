@@ -40,12 +40,12 @@ func (SubmitForReview) Authorize(ctx context.Context, user *models.User, post *m
 	case models.StageDraft:
 		return policies.UpdatePost(post)(ctx, user)
 	case models.StageInReview:
-		return auth.Deny("The post is already in review.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.already_in_review"))
 	case models.StagePitch:
-		return auth.Deny("An editor commissions a pitch before it's written.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.pitch_commissioned"))
 	}
 
-	return auth.Deny("The post is already reviewed.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.already_reviewed"))
 }
 
 // Handle moves the draft to review.

@@ -427,7 +427,22 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
 
     next().await.assert_halogen_partial_reload().equals(
         "widget:next-meetup",
-        json!({ "title": null, "startsAt": null, "venue": null, "location": null, "calendarUrl": null }),
+        json!({
+            "title": null,
+            "startsAt": null,
+            "venue": null,
+            "location": null,
+            "calendarUrl": null,
+            "words": {
+                "none": "No meetup is planned.",
+                "inPerson": "In person",
+                "online": "Online",
+                "when": "When",
+                "where": "Where",
+                "calendar": "See the month on the Calendar",
+                "openMap": "Open the map at :place",
+            },
+        }),
     );
 
     let place = Location {

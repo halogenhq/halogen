@@ -306,12 +306,12 @@ type MoveMeetup struct{}
 func (MoveMeetup) Name() string { return "move-meetup" }
 
 // Authorize lets the community team move meetups.
-func (MoveMeetup) Authorize(_ context.Context, user *models.User) error {
+func (MoveMeetup) Authorize(ctx context.Context, user *models.User) error {
 	if canMoveMeetups(user) {
 		return nil
 	}
 
-	return auth.Deny("The community team organises meetups.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.community_organises_meetups"))
 }
 
 // Handle moves the meetup under the meetups' policy.

@@ -1,6 +1,7 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 
-use crate::models::{Role, User};
+use crate::models::{Records, Role, User};
 
 /// What the panel itself lets each role do, beside the resources' policies.
 pub struct AdminPolicy;
@@ -40,7 +41,7 @@ impl AdminPolicy {
         if user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
             Access::allow()
         } else {
-            Access::deny("The editors keep the publication's settings.")
+            Access::deny(Records::EditorsKeepSettings.message())
         }
     }
 
@@ -58,7 +59,7 @@ impl AdminPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny("Only admins invite staff.")
+            Access::deny(Records::AdminsInvite.message())
         }
     }
 }

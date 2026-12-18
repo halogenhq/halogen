@@ -230,7 +230,7 @@ func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{
 // Authorize lets the admins, who see the fees, download a statement.
 func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
 	if err := policies.ViewFee()(ctx, user); err != nil {
-		return auth.Deny("Only admins see what the magazine pays.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.admins_see_fees"))
 	}
 
 	return nil

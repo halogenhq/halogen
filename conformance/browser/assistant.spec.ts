@@ -14,21 +14,23 @@ import { fill, newsroom, words } from './backend';
 import { answers, ask, audit, closing, expect, openAssistant, records, script, signIn, test, toast } from './support';
 
 const vi = words('vi');
+/** The title of the script's screen of the posts in review, in Vietnamese. */
+const REVIEW_DESK = newsroom('vi')['assistant.review_screen'];
 const en = words('en');
 const PHONE = { width: 390, height: 800 };
 
 /** Files a reader's pending comment from `name` on a seeded post. */
 async function pendingComment(page: Page, name: string) {
     await page.goto('/admin/forge/comments/create');
-    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('combobox', { name: 'Bài viết', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
-    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page.getByLabel('Tên người bình luận', { exact: true }).fill(name);
     await page
-        .getByLabel('Author email', { exact: true })
+        .getByLabel('Email người bình luận', { exact: true })
         .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
-    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
-    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
-    await page.getByRole('option', { name: 'Pending', exact: true }).click();
+    await page.getByLabel('Nội dung', { exact: true }).fill('Thanks for the write-up.');
+    await page.getByRole('combobox', { name: 'Trạng thái', exact: true }).click();
+    await page.getByRole('option', { name: 'Chờ duyệt', exact: true }).click();
     await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
@@ -44,7 +46,7 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
     await expect(desk).toContainText(closing('What waits for a review?', 'vi'));
     // The step says what it did, and the screen's own title heads its card alone.
     await expect(desk.getByText(vi['assistant.did.showed'], { exact: true })).toBeVisible();
-    const screen = desk.getByRole('region', { name: 'Review desk', exact: true });
+    const screen = desk.getByRole('region', { name: REVIEW_DESK, exact: true });
     const table = screen.getByRole('table');
     await expect(records(table).first(), 'the seed has posts in review').toBeVisible();
     await expect(screen.getByRole('link', { name: vi['assistant.screen.open'], exact: true })).toBeVisible();
@@ -71,7 +73,7 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
     // The screen as a page, a visit that the assistant stays open through.
     await screen.getByRole('link', { name: vi['assistant.screen.open'], exact: true }).click();
     await page.waitForURL(/\/calls\/[^/]+\/screen$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Review desk', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: REVIEW_DESK, exact: true })).toBeVisible();
     await expect(panel, 'the assistant stays open from page to page').toBeVisible();
     await expect(answers(panel, vi)).toHaveCount(1);
 });

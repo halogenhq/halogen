@@ -19,49 +19,51 @@ func ViewPanel() auth.Ability[models.User] {
 // ViewAnalytics lets the admins and editors open the website's analytics
 // from the sidebar.
 func ViewAnalytics() auth.Ability[models.User] {
-	return editors("Only editors read the analytics.")
+	return editors("refusals.editors_read_analytics")
 }
 
 // ViewStyleGuide lets the staff who write and edit open the style guide
 // from the user menu.
 func ViewStyleGuide() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role == models.RoleEditor || user.Role.IsWriter() {
 			return nil
 		}
 
-		return auth.Deny("The style guide is the writers'.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.style_guide_writers"))
 	}
 }
 
 // ViewSettings lets the editors, and the viewers and authors who read them,
 // open the publication's settings.
 func ViewSettings() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() || user.Role == models.RoleViewer || user.Role == models.RoleAuthor {
 			return nil
 		}
 
-		return auth.Deny("The editors keep the publication's settings.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_settings"))
 	}
 }
 
 // UpdateSettings lets only the editors save the publication's settings.
 func UpdateSettings() auth.Ability[models.User] {
-	return editors("Only editors change the settings.")
+	return editors("refusals.editors_change_settings")
 }
 
 func allow(context.Context, *models.User) error {
 	return nil
 }
 
-func editors(message string) auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
+// The refusal is a key of the Records catalog, read in the request's
+// language.
+func editors(refusal string) auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
 		if user.Role.CanEdit() {
 			return nil
 		}
 
-		return auth.Deny(message)
+		return auth.Deny(models.Records.Message(ctx, refusal))
 	}
 }
 

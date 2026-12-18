@@ -12,7 +12,7 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": "Review desk",
+                                "title": { "$words": "assistant.review_screen" },
                                 "parts": [
                                     {
                                         "type": "table",
@@ -124,13 +124,13 @@
                         {
                             "tool": "show-screen",
                             "input": {
-                                "title": "Publishing this quarter",
+                                "title": { "$words": "assistant.quarter_screen" },
                                 "parts": [
                                     {
                                         "type": "stats",
                                         "stats": [
                                             {
-                                                "label": "Published",
+                                                "label": { "$words": "assistant.quarter_published" },
                                                 "resource": "posts",
                                                 "filters": {
                                                     "published": true
@@ -143,7 +143,7 @@
                                     },
                                     {
                                         "type": "chart",
-                                        "heading": "Published by section",
+                                        "heading": { "$words": "assistant.quarter_by_section" },
                                         "chart": "bar",
                                         "width": "half",
                                         "resource": "posts",
@@ -155,7 +155,7 @@
                                     },
                                     {
                                         "type": "table",
-                                        "heading": "The latest",
+                                        "heading": { "$words": "assistant.quarter_latest" },
                                         "resource": "posts",
                                         "filters": {
                                             "published": true

@@ -236,7 +236,7 @@
                     {
                         "type": "tool-output-error",
                         "toolCallId": "call-1-1",
-                        "errorText": "You can only publish your own posts."
+                        "errorText": "Bạn chỉ có thể xuất bản bài của mình."
                     },
                     {
                         "type": "finish-step"
@@ -251,12 +251,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Tôi không làm được việc đó: You"
+                        "delta": "Tôi không làm được việc đó: Bạn chỉ"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " can only publish your own posts."
+                        "delta": " có thể xuất bản bài của mình."
                     },
                     {
                         "type": "text-end",

@@ -715,7 +715,7 @@ func (PublishSelected) Authorize(ctx context.Context, user *models.User, post *m
 // Handle publishes post, once its review made it ready, as a save.
 func (PublishSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
 	if post.Stage != models.StageReady {
-		return action.Skip("not ready")
+		return action.Skip(newsroom.Words.Message(ctx, "posts.not_ready"))
 	}
 
 	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC(), "lock_version": nextVersion})

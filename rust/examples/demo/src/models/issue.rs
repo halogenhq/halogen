@@ -1,10 +1,11 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, IntoCreate, MorphTo, MorphType, create, factory, model, morph};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Meetup, Post, Publication, User};
+use crate::models::{Meetup, Post, Publication, Records, User};
 
 /// Where an issue is on its way to the readers.
 #[derive(
@@ -128,7 +129,7 @@ impl IssuePolicy {
     /// Sends the issue to the subscribers, once.
     pub fn send(user: &User, issue: &Issue) -> Access {
         match issue.status {
-            IssueStatus::Sent => Access::deny("The issue is already sent."),
+            IssueStatus::Sent => Access::deny(Records::IssueSent.message()),
             _ => composes(user),
         }
     }
@@ -138,7 +139,7 @@ fn composes(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny("The editors write the newsletter.")
+        Access::deny(Records::EditorsWriteNewsletter.message())
     }
 }
 

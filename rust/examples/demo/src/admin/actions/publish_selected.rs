@@ -1,3 +1,4 @@
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, BulkAction, Skip};
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
@@ -36,7 +37,7 @@ impl BulkAction<PostResource> for PublishSelected {
 
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
         if post.stage != Stage::Ready {
-            return Err(Skip("not ready".into()).into());
+            return Err(Skip(Newsroom::NotReady.message()).into());
         }
         let lock_version = post.lock_version + 1;
         post.update()

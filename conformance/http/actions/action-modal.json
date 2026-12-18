@@ -28,7 +28,7 @@
                 "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 403, "json": { "message": "An editor publishes your posts." } }
+            "response": { "status": 403, "json": { "message": "Biên tập viên xuất bản bài của bạn." } }
         },
         {
             "request": {

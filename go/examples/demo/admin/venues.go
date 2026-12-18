@@ -61,7 +61,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					ValueLabel("Value").
 					ColumnSpanFull(),
 				entries.NewCustomEntry(&v.Location, "LocationEntry").
-					Props(LocationProps{Zoom: 16}).
+					Props(LocationAt(16)).
 					Label("Location").
 					ColumnSpanFull(),
 				// How busy a venue is, counted by the query that finds it.
@@ -101,7 +101,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 						),
 						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
 					).From(schema.ContainerSizeXS),
-					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationProps{Zoom: 15}).Label("Location")).Collapsed(),
+					table.NewPanel(table.NewCustomColumn(&v.Location, "LocationColumn").Props(LocationAt(15)).Label("Location")).Collapsed(),
 				).
 				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
 				ClientSide()
