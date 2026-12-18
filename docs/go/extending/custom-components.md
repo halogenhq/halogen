@@ -163,7 +163,7 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
-| `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save |
+| `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `ExcludedAttributes` names the field |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
 `form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both.

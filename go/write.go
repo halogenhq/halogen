@@ -27,8 +27,10 @@ type write struct {
 	session string
 	// The built-in Edit's SaveFunc, in place of the resource's own save.
 	replaced func(ctx context.Context, record any, values db.Values) error
-	// The record that a replicate copies, whose plugins' values copy themselves to the new one through their Replicate.
-	source any
+	// The record that a replicate copies, whose plugins' values copy themselves to the new one through their Replicate,
+	// but for the fields of excludedRelatedValues.
+	source                any
+	excludedRelatedValues []string
 }
 
 type writeKind int
