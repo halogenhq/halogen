@@ -18,5 +18,10 @@
     "check.old_links_kept": "Old links kept",
     "check.submit": "Check",
     "check.leads_to": ":path leads to :to, with a :code.",
-    "check.served": ":path has no redirect: the website serves it as it is."
+    "check.served": ":path has no redirect: the website serves it as it is.",
+    "notice.kept": "Renamed posts keep their old :path links.",
+    "notice.old_links_lead": "This post's old links lead here: :links.",
+    "broken.lead.one": ":count redirect leads nowhere.",
+    "broken.lead.other": ":count redirects lead nowhere.",
+    "broken.download": "Download the list"
 }

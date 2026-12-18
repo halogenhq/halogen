@@ -199,6 +199,9 @@ func TestTheBannerOfAPostsEditPageListsItsOwnOldLinks(t *testing.T) {
 	if links, ok := props["oldLinks"].([]any); props["postPath"] != "/posts/" || !ok || len(links) != 1 || links[0] != "/posts/rust-in-2026" {
 		t.Errorf("the banner's props are %v", props)
 	}
+	if props["kept"] != "Renamed posts keep their old :path links." || props["oldLinksLead"] != "This post's old links lead here: :links." {
+		t.Errorf("the banner's words are %v", props)
+	}
 }
 
 func TestADeletedPostsOldLinksAreForgottenAndAnEditorsStay(t *testing.T) {

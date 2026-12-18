@@ -17,4 +17,12 @@ export interface RedirectsNoticeProps {
      * The old links of the post whose edit page it heads, oldest first, which still lead to it.
      */
     oldLinks: string[];
+    /**
+     * That a renamed post keeps its old links, in the user's language, with `:path` for `postPath`.
+     */
+    kept: string;
+    /**
+     * That the post's old links lead to it, in the user's language, with `:links` for `oldLinks`.
+     */
+    oldLinksLead: string;
 }

@@ -18,5 +18,9 @@
     "check.old_links_kept": "Liên kết cũ đang giữ",
     "check.submit": "Kiểm tra",
     "check.leads_to": ":path dẫn đến :to, với mã :code.",
-    "check.served": ":path không có chuyển hướng: trang web phục vụ nó như vốn có."
+    "check.served": ":path không có chuyển hướng: trang web phục vụ nó như vốn có.",
+    "notice.kept": "Bài viết đổi tên vẫn giữ các liên kết :path cũ.",
+    "notice.old_links_lead": "Các liên kết cũ của bài viết này dẫn về đây: :links.",
+    "broken.lead.other": ":count chuyển hướng không dẫn đến đâu.",
+    "broken.download": "Tải danh sách về"
 }

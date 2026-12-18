@@ -24,4 +24,5 @@ var Text = i18n.NewCatalog[Key]("redirects",
 	"redirects.post", "redirects.added_by_an_editor", "check.title", "check.link", "check.link_help",
 	"check.answer", "check.answer_placeholder", "check.post_links", "check.old_links_kept",
 	"check.submit", "check.leads_to", "check.served",
+	"notice.kept", "notice.old_links_lead", "broken.lead", "broken.download",
 ).Messages("en", english).Messages("vi", vietnamese)

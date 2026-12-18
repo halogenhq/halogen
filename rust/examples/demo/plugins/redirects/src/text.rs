@@ -46,4 +46,12 @@ pub enum RedirectsText {
     LeadsToAnswer,
     #[key("check.served")]
     Served,
+    #[key("notice.kept")]
+    KeptLinks,
+    #[key("notice.old_links_lead")]
+    OldLinksLead,
+    #[key("broken.lead")]
+    BrokenLead,
+    #[key("broken.download")]
+    Download,
 }

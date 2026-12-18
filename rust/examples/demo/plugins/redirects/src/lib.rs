@@ -35,7 +35,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use halogen::events::{RecordCreated, RecordUpdated};
-use halogen::i18n::Label;
+use halogen::i18n::{Catalog, Label};
 use halogen::schema::PageComponent;
 use halogen::{
     AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
@@ -261,6 +261,10 @@ pub struct RedirectsNoticeProps {
     pub post_path: String,
     /// The old links of the post whose edit page it heads, oldest first, which still lead to it.
     pub old_links: Vec<String>,
+    /// That a renamed post keeps its old links, in the user's language, with `:path` for `post_path`.
+    pub kept: String,
+    /// That the post's old links lead to it, in the user's language, with `:links` for `old_links`.
+    pub old_links_lead: String,
 }
 
 /// The banner under the heading of a post's edit page that a renamed post keeps its old link, with
@@ -280,7 +284,12 @@ async fn notice(post_path: String, page: HookPage) -> laravel::Result<RedirectsN
         }
         None => Vec::new(),
     };
-    Ok(RedirectsNoticeProps { post_path, old_links })
+    Ok(RedirectsNoticeProps {
+        post_path,
+        old_links,
+        kept: RedirectsText::KeptLinks.message(),
+        old_links_lead: RedirectsText::OldLinksLead.message(),
+    })
 }
 
 impl HookComponent for RedirectsNotice {

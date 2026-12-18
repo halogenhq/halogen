@@ -108,7 +108,12 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         .await;
     assert_eq!(
         props,
-        json!({ "count": 1, "url": "http://localhost/admin/redirects/broken-links" })
+        json!({
+            "count": 1,
+            "url": "http://localhost/admin/redirects/broken-links",
+            "lead": "1 redirect leads nowhere.",
+            "download": "Download the list",
+        })
     );
 
     // A writer keeps no links, so neither the notice nor its props are theirs.
@@ -162,7 +167,12 @@ async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_link
         .await;
     assert_eq!(
         props,
-        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] })
+        json!({
+            "postPath": "/posts/",
+            "oldLinks": ["/posts/rust-in-2026"],
+            "kept": "Renamed posts keep their old :path links.",
+            "oldLinksLead": "This post's old links lead here: :links.",
+        })
     );
 
     // The banner renders on the pages of posts alone, so the dashboard computes no props for it.
