@@ -132,6 +132,7 @@ func Panel() *halogen.Panel[models.User] {
 		SSR().
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroomCatalog).
+		Catalog(models.Records).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
@@ -197,7 +198,10 @@ func Panel() *halogen.Panel[models.User] {
 		// publication's settings, and its link to Search Console under the
 		// cluster's desk. The publication's settings, which the Settings page
 		// edits and the website reads, are in the Settings plugin's table.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), settings.New[models.User]())
+		// The admins' backups have an item of their own at the desk, so that
+		// the sidebar counts a destination that missed its night's archive,
+		// and the queued work is the Operations cluster's.
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), nightlyBackups(), queuedWork(), settings.New[models.User]())
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.

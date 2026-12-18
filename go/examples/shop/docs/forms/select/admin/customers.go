@@ -6,7 +6,6 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -17,8 +16,8 @@ import (
 var countries = []string{"Canada", "France", "Germany", "United Kingdom", "United States"}
 
 // countryOptions offers each country under its own name.
-func countryOptions() []schema.SelectOption {
-	options := make([]schema.SelectOption, len(countries))
+func countryOptions() []form.SelectOption {
+	options := make([]form.SelectOption, len(countries))
 	for i, country := range countries {
 		options[i] = form.Option(country, country)
 	}

@@ -64,7 +64,7 @@ type meetupCard struct {
 	MeetupID int64 `json:"meetup_id"`
 }
 
-var roles = []schema.SelectOption{{Value: "photo", Label: "Photography"}, {Value: "edit", Label: "Editing"}}
+var roles = []form.SelectOption{form.Option("photo", "Photography"), form.Option("edit", "Editing")}
 
 func richEditor(t testing.TB) []conformance.Parts {
 	full := formOf(t, func(r *review) *form.Form {

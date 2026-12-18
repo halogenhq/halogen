@@ -34,14 +34,18 @@ func (s writeSchema) document() map[string]any {
 	return document
 }
 
-// writeSchema is the form's fields that operation writes for the user. It answers too the fields that a create requires
-// and that a program can't fill.
+// writeSchema is the form's fields that operation writes for the user, in the request's words, as the resource's
+// description gives them. It answers too the fields that a create requires and that a program can't fill.
 func (e exposed) writeSchema(ctx context.Context, operation schema.Operation) (writeSchema, []string, error) {
 	access, err := e.resource.fieldAccess(ctx)
 	if err != nil {
 		return writeSchema{}, nil, err
 	}
-	write, requires := e.resource.writesOf(access, e.exposure(), operation)
+	shown, err := e.resource.declaredFor(ctx)
+	if err != nil {
+		return writeSchema{}, nil, err
+	}
+	write, requires := writeSchemaOf(e.resource.inputs, fieldProps(shown.Form.Components), access, e.exposure().KeptOut, operation)
 
 	return write, requires, nil
 }
@@ -59,7 +63,7 @@ func inputSchema(ctx context.Context, action *bind.Action, shown schema.Action) 
 }
 
 // writesOf is the form's fields that operation writes under access, the zero Access for every field, in the words that
-// the resource declares.
+// the resource declares, as the API's document, which every user shares, gives them.
 func (r *resource) writesOf(access bind.Access, exposure bind.Exposure, operation schema.Operation) (writeSchema, []string) {
 	return writeSchemaOf(r.inputs, fieldProps(r.declared.Form.Components), access, exposure.KeptOut, operation)
 }
@@ -228,13 +232,24 @@ func itemSchema(items *bind.Items, props map[string]map[string]jsontext.Value) m
 	return map[string]any{"oneOf": blocks}
 }
 
+// The options that a choice field lets a write choose: those under a select's headings too, and none that it disables.
 func optionChoices(props map[string]jsontext.Value, kind string) []any {
 	var options []schema.SelectOption
-	if raw, ok := props["options"]; !ok || json.Unmarshal(raw, &options) != nil {
+	if raw, ok := props["options"]; ok && json.Unmarshal(raw, &options) != nil {
 		return nil
 	}
+	var groups []schema.OptionGroup
+	if raw, ok := props["optionGroups"]; ok && json.Unmarshal(raw, &groups) == nil {
+		for _, group := range groups {
+			options = append(options, group.Options...)
+		}
+	}
+	var disabled []string
+	if raw, ok := props["disabledOptions"]; ok {
+		_ = json.Unmarshal(raw, &disabled)
+	}
 
-	return choicesOf(options, kind)
+	return choicesOf(slices.DeleteFunc(options, func(option schema.SelectOption) bool { return slices.Contains(disabled, option.Value) }), kind)
 }
 
 // An option's value is text on the wire, and its JSON is the value of the field's own type.

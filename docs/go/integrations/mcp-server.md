@@ -55,7 +55,7 @@ What scripts reach through the [HTTP API](http-api.md) is declared apart, with `
 
 ## Check what the client can read
 
-`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out.
+`describe-resources` lists what each resource opens, with the schemas of its inputs, whose titles and choices are in the user's language, as the panel shows them. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out.
 
 A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, an entry whose `VisibleFor` or `VisibleFunc` refuses this record, and the related record of a hidden relationship field. `WithoutFields` goes further. It takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
 

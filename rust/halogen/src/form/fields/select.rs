@@ -17,7 +17,7 @@ use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
     RuleKind, SchemaError, field, item_fields, located,
 };
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -48,6 +48,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    group_labels: CatalogLabels<usize>,
+    option_labels: CatalogLabels<String>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
     descriptions: BTreeMap<String, String>,
@@ -117,13 +119,14 @@ impl<M, V: FormValue> Select<M, V> {
     /// and allows only their values. A value serializes to a string or a number of the column's
     /// type, or of its items' type on a list column, as in `[(Status::Draft, "Draft")]` or
     /// `[(1, "Low"), (2, "High")]`.
+    /// A label is words or a catalog's key, which reads in the request's locale.
     ///
     /// # Panics
     ///
     /// When the select is [`boolean`](Self::boolean) or loads its options, or when a value isn't one
     /// the column takes or repeats another, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         self.spec.assert_fixed_options();
         let options = self.choices(options);
         self.spec.options.extend(options);
@@ -149,7 +152,8 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Adds groups of options under headings, as `(heading, options)` pairs, each group's options as
     /// [`options`](Self::options) takes them, after the groups the select has, and shown after any
-    /// options without a group. A value is one option across the groups.
+    /// options without a group. A heading is words or a catalog's key, which reads in the request's
+    /// locale, as an option's label does. A value is one option across the groups.
     ///
     /// # Panics
     ///
@@ -157,19 +161,17 @@ impl<M, V: FormValue> Select<M, V> {
     #[track_caller]
     pub fn option_groups<G, I, O, L>(mut self, groups: impl IntoIterator<Item = (G, I)>) -> Self
     where
-        G: Into<String>,
+        G: Into<Label>,
         I: IntoIterator<Item = (O, L)>,
         O: Serialize,
-        L: Into<String>,
+        L: Into<Label>,
     {
         self.spec.assert_fixed_options();
         self.spec.fixed = true;
         for (label, options) in groups {
             let options = self.choices(options);
-            self.spec.option_groups.push(OptionGroup {
-                label: label.into(),
-                options,
-            });
+            let label = self.spec.group_labels.add(self.spec.option_groups.len(), label.into());
+            self.spec.option_groups.push(OptionGroup { label, options });
         }
         self.spec.allow_options();
         self
@@ -408,7 +410,10 @@ impl<M, V: FormValue> Select<M, V> {
     }
 
     #[track_caller]
-    fn choices<O: Serialize, L: Into<String>>(&self, options: impl IntoIterator<Item = (O, L)>) -> Vec<SelectOption> {
+    fn choices<O: Serialize, L: Into<Label>>(
+        &mut self,
+        options: impl IntoIterator<Item = (O, L)>,
+    ) -> Vec<SelectOption> {
         let name = self.spec.field.name();
         let mut choices: Vec<SelectOption> = Vec::new();
         for (value, label) in options {
@@ -435,6 +440,7 @@ impl<M, V: FormValue> Select<M, V> {
                     .all(|known| *known != value),
                 "the `{name}` select has two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             choices.push(SelectOption::new(value, label));
         }
         choices
@@ -501,6 +507,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             options: Vec::new(),
             option_groups: Vec::new(),
             fixed: false,
+            group_labels: CatalogLabels::default(),
+            option_labels: CatalogLabels::default(),
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
             disabled: None,
@@ -751,6 +759,7 @@ impl SelectSpec {
 
     fn detailed(&self, options: &[SelectOption]) -> Vec<SelectOption> {
         let mut options = options.to_vec();
+        self.option_labels.relabel_options(&mut options);
         for option in &mut options {
             if let Some(description) = self.descriptions.get(&option.value) {
                 option.description = Some(description.clone());
@@ -807,7 +816,7 @@ impl SelectSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, self.fixed_options());
+        let allowed = labelled(values, self.fixed_options(), &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, self.multiple);
         self.settle_details();
     }
@@ -826,8 +835,9 @@ impl SelectSpec {
             option_groups: self
                 .option_groups
                 .iter()
-                .map(|group| OptionGroup {
-                    label: group.label.clone(),
+                .enumerate()
+                .map(|(index, group)| OptionGroup {
+                    label: self.group_labels.text(&index).unwrap_or_else(|| group.label.clone()),
                     options: self.detailed(&group.options),
                 })
                 .collect(),
@@ -1359,15 +1369,16 @@ pub(super) fn unmatched_option<'a>(
 pub(super) fn labelled<'a>(
     values: impl IntoIterator<Item = String>,
     options: impl IntoIterator<Item = &'a SelectOption>,
-) -> Vec<(String, String)> {
-    let labels: BTreeMap<&str, &str> = options
+    catalog: &CatalogLabels<String>,
+) -> Vec<(String, Label)> {
+    let words: BTreeMap<&str, &str> = options
         .into_iter()
         .map(|option| (option.value.as_str(), option.label.as_str()))
         .collect();
     values
         .into_iter()
         .map(|value| {
-            let label = labels.get(value.as_str()).copied().unwrap_or_default().to_owned();
+            let label = catalog.label_or(&value, words.get(value.as_str()).copied().unwrap_or_default());
             (value, label)
         })
         .collect()
@@ -1388,9 +1399,11 @@ mod tests {
     use crate::form::{
         CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput,
     };
+    use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
     use crate::resource::{Write, WriteKind};
+    use crate::{HasLabel, HasOptions};
 
     struct Column<T>(&'static str, PhantomData<fn() -> T>);
 
@@ -1720,6 +1733,76 @@ mod tests {
         assert!(errors(open(), json!(true)).is_empty());
         assert!(errors(open(), json!(false)).is_empty());
         assert_eq!(errors(open(), json!("maybe")).len(), 1);
+    }
+
+    /// A plan of the shelf, whose calendar a catalog labels.
+    #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Plan {
+        Calendar,
+        Draft,
+    }
+
+    impl HasLabel for Plan {
+        fn label(&self) -> Label {
+            match self {
+                Self::Calendar => TestCatalog::Calendar.into(),
+                Self::Draft => "Draft".into(),
+            }
+        }
+    }
+
+    impl HasOptions for Plan {
+        const VALUES: &'static [Self] = &[Self::Calendar, Self::Draft];
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_catalogs_option_labels_and_headings_read_in_the_requests_locale(_app: laravel::Application) {
+        let plan = Column::<Plan>("plan", PhantomData);
+        let select = Select::<Post, _>::new(plan).enum_options();
+        let grouped = Select::<Post, _>::new(plan).option_groups([(TestCatalog::Calendar, Plan::options())]);
+        let group = |select: &Select<Post, Plan>| {
+            serde_json::to_value(select.spec.to_schema()).unwrap()["optionGroups"][0]["label"].clone()
+        };
+        assert_eq!(group(&grouped), json!("Calendar"));
+        let options =
+            |select: &Select<Post, Plan>| serde_json::to_value(select.spec.to_schema()).unwrap()["options"].clone();
+        assert_eq!(
+            options(&select),
+            json!([{ "value": "calendar", "label": "Calendar" }, { "value": "draft", "label": "Draft" }])
+        );
+        let titles = |select: &Select<Post, Plan>| {
+            let schema = select.spec.field.json_schema().to_value();
+            schema["oneOf"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|choice| choice["title"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(&select), [json!("Calendar"), json!("Draft")]);
+        crate::i18n::set_locale("vi");
+        assert_eq!(
+            options(&select),
+            json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
+            "the catalog's label reads in each request's locale, the words as they are"
+        );
+        assert_eq!(
+            group(&grouped),
+            json!("Lịch"),
+            "a group's heading reads as its options do"
+        );
+        assert_eq!(
+            titles(&select),
+            [json!("Lịch"), json!("Draft")],
+            "a client that writes without the panel reads the choices in its locale too"
+        );
     }
 
     #[test]

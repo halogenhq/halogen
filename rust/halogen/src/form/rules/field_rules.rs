@@ -23,7 +23,7 @@ pub(crate) struct FieldRules {
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
     options: Option<usize>,
-    choices: Option<(Vec<(String, String)>, bool)>,
+    choices: Option<(Vec<(String, Label)>, bool)>,
     keywords: Map<String, Value>,
     json_patterns: Vec<String>,
     pub(super) each: Vec<Rule>,
@@ -236,7 +236,7 @@ impl FieldRules {
         self.add(RuleKind::Integer, Rule::custom(Numeric::Integer));
     }
 
-    pub(crate) fn one_of_options(&mut self, options: Vec<(String, String)>, list: bool) {
+    pub(crate) fn one_of_options(&mut self, options: Vec<(String, Label)>, list: bool) {
         let values = options.iter().map(|(value, _)| value.clone()).collect();
         self.choices = Some((options, list));
         let rule = (Some(RuleKind::OneOf), Rule::custom(OneOfOptions { values, list }));
@@ -264,7 +264,7 @@ impl FieldRules {
                     one_of(
                         choices
                             .iter()
-                            .map(|(text, label)| (typed(text, kind.as_deref()), label.clone())),
+                            .map(|(text, label)| (typed(text, kind.as_deref()), label.text())),
                     )
                 };
                 if let Some(kind) = kind {

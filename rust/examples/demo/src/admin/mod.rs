@@ -1,11 +1,13 @@
 pub mod actions;
 pub mod auth;
+pub mod backup;
 pub mod blocks;
 pub mod components;
 pub mod dashboard;
 pub mod health;
 pub mod navigation;
 pub mod newsroom;
+pub mod operations;
 pub mod pages;
 pub mod profile;
 pub mod redirects;
@@ -41,7 +43,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
-    Publication, SavedView, User,
+    Publication, Records, SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -205,6 +207,7 @@ pub fn panel() -> Panel<User> {
         .timezone_with(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
+        .catalog::<Records>()
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_with(|request, user: Option<&User>| match user {
@@ -252,6 +255,12 @@ pub fn panel() -> Panel<User> {
         // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
         .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
         .plugin_with(health::health())
+        // The admins' backups of the database and the covers, with an item of their own at the desk, so that the
+        // sidebar counts a destination that missed its night's archive.
+        .plugin_with(backup::backup())
+        // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
+        // the editors and the admins, in the Operations cluster.
+        .plugin_with(operations::operations())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
