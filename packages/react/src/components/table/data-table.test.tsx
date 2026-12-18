@@ -1302,9 +1302,15 @@ describe('the selection bar', () => {
         expect(small(t('actions.more'))).toBe(true);
         expect(small(t('table.selection.clear'))).toBe(true);
 
+        // On a phone its row sticks under the top bar while the user scrolls to pick more.
+        expect(row!.className.split(' ')).toEqual(
+            expect.arrayContaining(['max-sm:sticky', 'max-sm:top-(--sticky-offset)', 'max-sm:bg-background']),
+        );
+
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
         expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
+        expect(row!.className, 'and the search row stays in the flow').not.toContain('sticky');
         expect(document.activeElement?.tagName).toBe('CAPTION');
     });
 
