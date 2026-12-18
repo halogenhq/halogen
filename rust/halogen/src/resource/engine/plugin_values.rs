@@ -121,6 +121,7 @@ where
             let change = self.value.save(record, value, &saving(self.name, write)).await?;
             Ok(change.map(|change| FieldChange {
                 field: self.name.to_owned(),
+                label: None,
                 old: change.old,
                 new: change.new,
             }))

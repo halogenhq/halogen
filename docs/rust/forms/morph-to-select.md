@@ -44,7 +44,7 @@ The items of a repeater or a builder can't hold a `MorphToSelect`, and neither c
 | [Who sees and changes it](#access) | `visible_for`, `editable_for` | A policy ability | Hides or locks both selects. |
 | [Locked selects](#locked) | `read_only`, `disabled_on`, `disabled_when` | Nothing, an `Operation`, an `Expression` | Keeps both columns as they are. |
 | [Place and visibility](#place) | `column_span`, `column_span_full`, `column_start`, `column_order`, `hidden_on`, `visible_when`, `hidden_when` | As on any field | Places or hides both selects. |
-| [Type label](#type-label) | `MorphToSelectType::label` | `impl Into<String>` | Names a type. |
+| [Type label](#type-label) | `MorphToSelectType::label` | `impl Into<Label>` | Names a type. |
 | [Restricted records](#type-query) | `MorphToSelectType::query_with` | `Fn(Builder<R>, &U) -> Builder<R>` | Narrows a type's records. |
 | [Search columns](#type-search) | `MorphToSelectType::searchable_columns` | Text columns of the type's model | Searches those columns. |
 | [Option contents](#type-options) | `MorphToSelectType::option_label_with`, `option_description_with`, `option_image_with` | A closure over the record | Formats each option. |

@@ -109,6 +109,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
             && event.change("published")
                 == Some(&FieldChange {
                     field: "published".into(),
+                    label: None,
                     old: json!(false),
                     new: json!(true),
                 })

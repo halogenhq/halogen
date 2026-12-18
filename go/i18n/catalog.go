@@ -147,8 +147,9 @@ func (c *Catalog[K]) counted(ctx context.Context, key K, count int) string {
 // with the catalog, beside translations, the messages that the panel's host
 // gives it by locale: a locale's JSON that isn't an object of messages, a
 // locale of the panel that neither holds, a key whose message, or a counted
-// message's other form, both lack in a locale, and a message whose key the
-// catalog doesn't declare, as a misspelt key's.
+// message's other form, both lack in a locale of the panel or one that the
+// catalog holds, and a message whose key the catalog doesn't declare, as a
+// misspelt key's.
 func (c *Catalog[K]) Problems(locales []string, translations map[string]map[string]string) []error {
 	problems := slices.Clone(c.problems)
 	translated := func(locale string) (map[string]string, bool) {
@@ -159,6 +160,18 @@ func (c *Catalog[K]) Problems(locales []string, translations map[string]map[stri
 		}
 		return nil, false
 	}
+	lack := func(tag string, added map[string]string) {
+		var missing []string
+		for _, key := range c.keys {
+			if !localize.HasMessage(c.messages[tag], string(key)) && !localize.HasMessage(added, string(key)) {
+				missing = append(missing, fmt.Sprintf("%q", key))
+			}
+		}
+		if len(missing) > 0 {
+			problems = append(problems, fmt.Errorf("the %s catalog's %s messages lack %s", c.name, tag, strings.Join(missing, ", ")))
+		}
+	}
+	checked := map[string]bool{}
 	for _, locale := range locales {
 		tag, own := c.find(locale)
 		added, ok := translated(locale)
@@ -169,14 +182,14 @@ func (c *Catalog[K]) Problems(locales []string, translations map[string]map[stri
 		if !own {
 			tag = locale
 		}
-		var missing []string
-		for _, key := range c.keys {
-			if !localize.HasMessage(c.messages[tag], string(key)) && !localize.HasMessage(added, string(key)) {
-				missing = append(missing, fmt.Sprintf("%q", key))
-			}
-		}
-		if len(missing) > 0 {
-			problems = append(problems, fmt.Errorf("the %s catalog's %s messages lack %s", c.name, tag, strings.Join(missing, ", ")))
+		checked[tag] = true
+		lack(tag, added)
+	}
+	// Each locale that the catalog holds covers its keys, whether or not the panel shows it.
+	for _, tag := range slices.Sorted(maps.Keys(c.messages)) {
+		if !checked[tag] {
+			added, _ := translated(tag)
+			lack(tag, added)
 		}
 	}
 	declared := func(key string) bool { return slices.Contains(c.keys, K(key)) }

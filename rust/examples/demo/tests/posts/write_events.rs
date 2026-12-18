@@ -17,6 +17,7 @@ use crate::support::{draft, forge, new_post, staff};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
     FieldChange {
+        label: None,
         field: field.into(),
         old,
         new,

@@ -45,7 +45,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Relationship choices](#selectfilterrelationship) | `table.NewRelationshipSelectFilter` | A relationship field and a title column | Offers the related records by title. |
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
 | [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
-| [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
+| [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(context.Context, *R) string` | Labels each related record. |
 | [Choices of a query](#selectfilterquery) | `table.NewQuerySelectFilter`, `QueryFunc` | A name, then `func(context.Context, *model.Builder[M], *U, []string) *model.Builder[M]` | Keeps the records that the query keeps for the chosen values. |
 | [Choices found on the server](#search_results_with) | `SearchResultsFunc` | `func(context.Context, string) ([]schema.SelectOption, error)` | Finds the choices as the user types. |
 | [Labels of found choices](#option_labels_with) | `OptionLabelsFunc` | `func(context.Context, []string) ([]schema.SelectOption, error)` | Labels the chosen values, and keeps those it offers. |

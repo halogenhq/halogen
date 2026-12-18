@@ -1,6 +1,6 @@
 ---
 title: Keep an activity log
-description: Record panel writes, action runs and security events, then show authorized field changes in record timelines and a searchable Activity page.
+description: Record panel writes, action runs, what an action reports that it changed and security events, then show authorized changes in record timelines and a searchable Activity page.
 type: how-to
 related:
   - concepts/writes
@@ -21,7 +21,7 @@ Run `laravel halogen:install --activity-log`. It writes the `ActivityEntry` mode
 
 `#[derive(halogen::ActivityLogStore)]` implements `halogen::store::ActivityLogStore` for the model and checks its columns at compile time. `user_id` is nullable and takes the key type of the panel's user, `crate::models::User` unless `#[activity_log(user = Member)]` names another model.
 
-Each entry names its panel and its event. It may carry the slug of a resource or a page, a record's key as text, a bulk run's batch and a tenant's key. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `FieldChange` values.
+Each entry names its panel and its event. It may carry the slug of a resource or a page, a record's key as text, a bulk run's batch and a tenant's key. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `FieldChange` values, where an action's reported change carries its `label`.
 
 ## Register storage and access
 
@@ -42,7 +42,7 @@ Halogen records the panel's own work as it dispatches its [write events](../refe
 - A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record.
 - A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update. Its entry holds the form's columns and the page's own fields that changed. A save that changes nothing writes none.
 
-The changes cover the form's fields, and a [secret](#keep-a-secret-out) is stored as `[redacted]`.
+The changes cover the form's fields, then what an action [reported](#record-an-actions-own-changes) that it changed beyond them. A [secret](#keep-a-secret-out) is stored as `[redacted]`.
 
 An [action on no record](../actions/placing-actions.md#run-an-action-on-no-record) writes an entry once its `handle` succeeds, with the action's name as its event and no changes. Where the action shows decides what the entry is under.
 
@@ -66,6 +66,18 @@ The [origin](../reference/events.md#write-events) says how the actor made the ch
 
 The boot refuses the flag on a schema page that has neither a `submit` nor header actions. Its problem names the page's type, then says `` has no `submit` and no header actions, so the activity log records nothing of it: remove its `without_activity_log` ``. Custom pages and dashboards have no such flag, and the log keeps their header actions' runs.
 
+## Record what an action changed beyond the record [#record-an-actions-own-changes]
+
+An action's entry holds the form's columns that its run changed. An action that writes elsewhere, such as a plugin's own table or a permissions package's roles, reports each change with `halogen::action::changed`. `SetReorderPoint` sets a product's reorder point from its row, in the Stock alerts plugin's table, and reports the point before and after.
+
+::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/resources/products.rs"'}
+
+`ActionChange::new` takes a name, a label and the values before and after. The label is words or a catalog's key, which the run's locale words as the action runs. `secret()` keeps `[redacted]` in place of each value that isn't `null`, and the entry then shows that the value changed alone.
+
+The record's `ActionRan` carries the reported changes in `action_changes`, beside the form's `changes`. A bulk run gives each record's `BulkActionRan` the changes that its own run reported. The timeline and the Activity page show them after the form's fields, under their labels, to every reader of the entry. An [undo](../actions/undo.md) puts back the form's fields alone.
+
+`changed` returns an error for a change without a name or a label. It returns one outside a run on one record as well: in a bulk collection action's `handle`, which runs once for every record, in a form action's, and in an action on no record.
+
 ## Keep a secret out of the log [#keep-a-secret-out]
 
 The log stores what each changed field held, so a secret in a plain text field is in the log for everyone who can read the table. Settings pages often hold one, such as a payment gateway's key.
@@ -74,6 +86,7 @@ The log stores what each changed field held, so a secret in a plain text field i
 |---|---|
 | The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |
 | The value of a schema page's or a record page's field | Bind it to a [`Secret`](../forms/text-input.md#secret) member, or make it a `password()` input. A repeater with one in its items is redacted whole. |
+| A value that an action reports | Call `secret()` on its `ActionChange`. |
 | Everything about a resource or a schema page | Add `without_activity_log` to its declaration. |
 
 A `Secret` puts the secret in the member's type, so every field over it is a password, with no setter to forget. No page or modal sends its value to the browser, and the log stores `[redacted]` for it. An entry that the log already holds keeps its values: delete it from `activity_log`, and replace the secret.

@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -8,8 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/internal/rows"
@@ -66,14 +69,18 @@ type ToolbarItem interface {
 // Filament's: its trigger shows the icon of its tool that is on where the
 // cursor is, or else its first tool's, unless Icon fixes one.
 type ToolbarButtonGroup struct {
-	group schema.ToolbarButtonGroup
+	group    schema.ToolbarButtonGroup
+	labelKey *i18n.Label
 }
 
-// NewToolbarButtonGroup returns a dropdown named label, which holds tools:
+// NewToolbarButtonGroup returns a dropdown named label, words or a catalog's
+// label, which reads in the request's locale, which holds tools:
 //
 //	form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3).TextualButtons()
-func NewToolbarButtonGroup(label string, tools ...schema.RichEditorTool) *ToolbarButtonGroup {
-	return &ToolbarButtonGroup{group: schema.ToolbarButtonGroup{Label: label, Tools: tools}}
+func NewToolbarButtonGroup[T i18n.Words](label T, tools ...schema.RichEditorTool) *ToolbarButtonGroup {
+	words, key := messages.WordsOf(label)
+
+	return &ToolbarButtonGroup{group: schema.ToolbarButtonGroup{Label: words, Tools: tools}, labelKey: key}
 }
 
 // Icon fixes the trigger's icon, whatever tool is on.
@@ -124,7 +131,9 @@ func (t Tool) toolbarItem() schema.RichEditorToolbarItem {
 type RichEditor struct {
 	field[*RichEditor]
 
-	toolbar         [][]schema.RichEditorToolbarItem
+	toolbar [][]schema.RichEditorToolbarItem
+	// The catalog's labels of the toolbar's dropdowns, by their words.
+	toolbarKeys     messages.Labels
 	floating        map[string][]schema.RichEditorTool
 	textColors      []*richcontent.TextColor
 	ownColors       bool
@@ -169,7 +178,7 @@ func NewRichEditor[V any](field *V) *RichEditor {
 //		[]schema.RichEditorTool{schema.RichEditorToolLink},
 //	)
 func (e *RichEditor) ToolbarButtons(groups ...[]schema.RichEditorTool) *RichEditor {
-	e.toolbar = nil
+	e.toolbar, e.toolbarKeys = nil, nil
 	for _, group := range groups {
 		items := make([]schema.RichEditorToolbarItem, len(group))
 		for i, tool := range group {
@@ -188,16 +197,47 @@ func (e *RichEditor) ToolbarButtons(groups ...[]schema.RichEditorTool) *RichEdit
 //		[]form.ToolbarItem{form.Tool(schema.RichEditorToolBold), form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3)},
 //	)
 func (e *RichEditor) ToolbarItems(groups ...[]ToolbarItem) *RichEditor {
-	e.toolbar = nil
+	e.toolbar, e.toolbarKeys = nil, nil
 	for _, group := range groups {
 		items := make([]schema.RichEditorToolbarItem, len(group))
 		for i, item := range group {
 			items[i] = item.toolbarItem()
+			if dropdown, ok := item.(*ToolbarButtonGroup); ok && dropdown.labelKey != nil {
+				e.toolbarKeys.Add(dropdown.group.Label, *dropdown.labelKey)
+			}
 		}
 		e.toolbar = append(e.toolbar, items)
 	}
 
 	return e
+}
+
+// The toolbar's dropdowns named in the request's locale, where a catalog
+// names some.
+func (e *RichEditor) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if len(e.toolbarKeys) == 0 {
+		return nil
+	}
+	toolbar, keys := e.toolbar, e.toolbarKeys
+
+	return func(ctx context.Context) (map[string]any, error) {
+		words := keys.In(ctx)
+		worded := make([][]schema.RichEditorToolbarItem, len(toolbar))
+		for i, group := range toolbar {
+			worded[i] = slices.Clone(group)
+			for j, item := range worded[i] {
+				if item.Group == nil {
+					continue
+				}
+				if label, ok := words[item.Group.Label]; ok {
+					dropdown := *item.Group
+					dropdown.Label = label
+					worded[i][j].Group = &dropdown
+				}
+			}
+		}
+		return map[string]any{"toolbarButtons": worded}, nil
+	}
 }
 
 // WithoutToolbarButtons takes tools off the toolbar and out of its

@@ -47,7 +47,7 @@ struct CheckboxListSpec {
     bulk_toggleable: bool,
     grid_direction: Option<GridDirection>,
     searchable: bool,
-    descriptions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, Label>,
     disabled: Option<Arc<DisabledFn>>,
     min_items: Option<u32>,
     max_items: Option<u32>,
@@ -227,7 +227,7 @@ impl<M, V> CheckboxList<M, V> {
     ///
     /// When a value doesn't serialize to a string or a number.
     #[track_caller]
-    pub fn descriptions<O: Serialize, D: Into<String>>(
+    pub fn descriptions<O: Serialize, D: Into<Label>>(
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
@@ -343,7 +343,11 @@ impl CheckboxListSpec {
             bulk_toggleable: self.bulk_toggleable,
             grid_direction: self.grid_direction,
             searchable: self.searchable,
-            descriptions: self.descriptions.clone(),
+            descriptions: self
+                .descriptions
+                .iter()
+                .map(|(value, text)| (value.clone(), text.text()))
+                .collect(),
             disabled_options: self.disabled_values(),
             min_items: self.min_items,
             max_items: self.max_items,

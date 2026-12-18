@@ -70,8 +70,8 @@ Keep the number as text, and call `DateTime()` on `&o.PlacedAt`.
 | [Fallback color](#color) | [`Color`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Color` | Colors the values without a color of their own. |
 | [Value colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueColor` | Maps values to colors. |
 | [Value labels](#labels) | [`Labels`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...i18n.ValueLabel` | Shows a label in place of a value. |
-| [Record descriptions](#description_with) | [`DescriptionFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.DescriptionFunc) | `func(*M) string` | Computes each row's supporting line. |
-| [Record tooltips](#tooltip_with) | [`TooltipFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.TooltipFunc) | `func(*M) string` | Computes each row's tooltip. |
+| [Record descriptions](#description_with) | [`DescriptionFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.DescriptionFunc) | `func(context.Context, *M) string` | Computes each row's supporting line. |
+| [Record tooltips](#tooltip_with) | [`TooltipFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.TooltipFunc) | `func(context.Context, *M) string` | Computes each row's tooltip. |
 | [Record colors](#color_with) | [`ColorFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.ColorFunc) | `func(*M) schema.Color` | Picks each row's color. |
 | [Record icons](#icon_with) | [`IconFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.IconFunc) | `func(*M) schema.Icon` | Picks each row's icon. |
 | [Cell action](#action) | [`Action[A]`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Action) | None | Runs a record action from the cell. |

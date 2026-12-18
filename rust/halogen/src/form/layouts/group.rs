@@ -125,7 +125,7 @@ impl FormSpec {
         let mut layout = Group::<dyn FormComponent<()>>::new().hidden_on(schema::Operation::Create);
         layout.spec.frame.columns = form.columns;
         // A join row has no key of its own: the owner and the related record name it.
-        let mut related = Related::new::<J>(crate::macro_support::JOIN_ROW, "", Some(label), form);
+        let mut related = Related::new::<J>(crate::macro_support::JOIN_ROW, "", Some(label.into()), form);
         related.field.mark_join_row();
         layout.spec.frame.name(&related.field);
         layout.spec.related = Some(related);
