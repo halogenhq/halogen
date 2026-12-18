@@ -1,10 +1,11 @@
-module github.com/halogenhq/halogen-example/go
+module github.com/halogenhq/halogen-permissions/go
 
 go 1.27
 
 require (
-	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261217112132-23faf053248d
+	github.com/spatie/laravel-permission-go v0.1.4
+	go.laravel.com v0.4.1-0.20261217164652-b0e5362cfb23
+	halogenhq.dev/halogen v0.0.0-20261218205446-2db0040561f6
 )
 
 require (

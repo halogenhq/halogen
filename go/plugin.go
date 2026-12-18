@@ -1,86 +1,126 @@
-// Package example is the Example plugin of Halogen panels, a Go module
-// that embeds its asset module, so that an application installs it with
-// go get and its panel's Plugins, with no Node:
+// Package permissions is the Roles and permissions plugin of Halogen panels:
+// Spatie's roles, through github.com/spatie/laravel-permission-go, which
+// grant the abilities that a panel checks. A Roles page edits each role's
+// abilities, the users resource gives and takes roles, and the panel denies
+// an ability that none of the user's roles holds, while its policies still
+// decide the rest:
 //
-//	.Plugins(example.New[models.User]())
-package example
+//	halogen.NewPanel("admin", policies.ViewPanel).
+//		Plugins(permissions.New[models.User]().NavigationGroup("Staff"))
+//
+// The holders of the super-admin role, named "super-admin" unless SuperAdmin
+// names another, pass every check. The plugin creates no role and gives none,
+// so the application seeds the first super admin with Spatie's API.
+//
+// Every word that the plugin shows is a key of Catalog, which an application
+// translates with the panel's CatalogTranslations.
+package permissions
 
 import (
-	"context"
-	"embed"
-	"io/fs"
+	"errors"
+	"fmt"
+	"strings"
 
+	spatie "github.com/spatie/laravel-permission-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/config"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/schema"
-
-	"github.com/halogenhq/halogen-example/go/migrations"
+	"halogenhq.dev/halogen/i18n"
 )
 
-//go:embed all:dist
-var dist embed.FS
-
-// bundle is the plugin's asset module and the files it imports, which the
-// panel serves at /vendor/example/. fs.Sub fails only on a path that isn't
-// valid, which this one is.
-var bundle, _ = fs.Sub(dist, "dist")
-
-// Config is the plugin's settings of the deployment, which Install reads
-// from the application's environment, each field from a variable of its
-// own, such as EXAMPLE_ENABLED, for every panel of the application.
-type Config struct{}
-
-// configFrom reads the plugin's settings from env, a field such as Enabled
-// from env.Bool("EXAMPLE_ENABLED", true).
-func configFrom(*config.Env) *Config {
-	return &Config{}
+// Plugin keeps a panel's roles and answers its checks from them. Its setters
+// hold what the application decides in code for one panel.
+type Plugin[U auth.Authenticatable] struct {
+	superAdmin string
+	placement  halogen.Placement
+	panel      *halogen.Panel[U]
 }
-
-// ConfigOf returns the plugin's settings of ctx's application.
-func ConfigOf(ctx context.Context) *Config {
-	return laravel.ServicesOf[*Config](ctx)
-}
-
-// Plugin is the Example plugin of panels whose users are U. Its setters
-// hold what an application decides in code for one panel.
-type Plugin[U auth.Authenticatable] struct{}
 
 // New returns the plugin, which a panel lists with Plugins.
 func New[U auth.Authenticatable]() *Plugin[U] {
-	return &Plugin[U]{}
+	return &Plugin[U]{superAdmin: "super-admin"}
 }
 
-// ID returns the plugin's ID, unique among a panel's plugins, which names
-// its asset module's vendor namespace.
-func (*Plugin[U]) ID() string { return "example" }
+// SuperAdmin names the role whose holders pass every check, "super-admin"
+// unless it names another: a role of the whole application, in the panel's
+// guard, which only a super admin gives or edits, and which nobody renames or
+// deletes.
+func (p *Plugin[U]) SuperAdmin(name string) *Plugin[U] {
+	p.superAdmin = name
 
-// Schema returns the version of the schema that the bundle in dist was
-// built for, which its asset module lists too.
+	return p
+}
+
+// Cluster files the Roles page in the application's cluster, under its path
+// and in its sub-navigation.
+func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
+	p.placement.Cluster(cluster)
+
+	return p
+}
+
+// NavigationGroup files the Roles page under the application's sidebar group
+// labeled label, words or a catalog's label.
+func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
+	p.placement.NavigationGroup(label)
+
+	return p
+}
+
+// ID returns the plugin's ID, unique among a panel's plugins.
+func (*Plugin[U]) ID() string { return "permissions" }
+
+// Schema returns the version of the schema that the plugin was built for.
 func (*Plugin[U]) Schema() int { return 1 }
 
-// Install reads the plugin's settings from the application's environment
-// into its services, which ConfigOf reads, and adds its migrations to the application's,
-// once for the application, whichever of its panels list the plugin.
-func (*Plugin[U]) Install(app *laravel.Registrar) error {
-	app.Services(configFrom(app.Env()))
-	app.Migrations(migrations.All...)
+// CheckSettings refuses a super-admin role without a name.
+func (p *Plugin[U]) CheckSettings() error {
+	if strings.TrimSpace(p.superAdmin) == "" {
+		return errors.New("its SuperAdmin names no role: name the role whose holders pass every check, such as super-admin")
+	}
 
 	return nil
 }
 
-// Register adds what the plugin brings to panel with the panel's own
-// setters, such as Resources, CustomPages and RenderHooks.
-func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
-	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "example", bundle, "example.js").Schema(1)
-	panel.
-		RenderHooks(halogen.For[U]().NewRenderHook(schema.RenderHookSidebarNavEnd, "ExampleNotice").Props(NoticeProps{})).
-		AssetModules(module.Components("ExampleNotice"))
+// Install registers Spatie's package, with its tables' migration and its
+// commands, once for the application. Spatie's team is the request's tenant,
+// and its wildcards stay off: a panel's ability names aren't patterns, and a
+// dot, a comma or a star in one would make a grant cover others.
+func (*Plugin[U]) Install(app *laravel.Registrar) error {
+	var wildcards bool
+	err := spatie.New(func(config *spatie.Config) {
+		config.TeamResolver = team
+		wildcards = config.Wildcard
+	}).Register(app)
+	if err != nil {
+		return err
+	}
+	if wildcards {
+		return errors.New("Spatie's wildcard permissions are on, which would make one grant cover several of the panel's abilities: unset PERMISSION_WILDCARD")
+	}
+
+	return nil
 }
 
-// NoticeProps is what the ExampleNotice element receives as props, which
-// resources/js/halogen/example-notice.schema.json describes as
-// ExampleNoticeProps.
-type NoticeProps struct{}
+// Boot refuses a panel with tenants whose roles Spatie's teams don't keep
+// apart, which would show one tenant's roles to another.
+func (*Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
+	if panel.HasTenancy() && !app.Env().Bool("PERMISSION_TEAMS", false) {
+		return fmt.Errorf("the %s panel has tenants, and Spatie's teams are off, which would share each tenant's roles with the others: set PERMISSION_TEAMS=true", panel.ID)
+	}
+
+	return nil
+}
+
+// Register adds the plugin's catalog, the Roles page, the hook that answers
+// the panel's checks from the user's roles, and the users resource's Roles
+// actions, column and filter.
+func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
+	p.panel = panel
+	panel.
+		Catalog(Catalog).
+		Resources(p.roles()).
+		AuthorizeFunc(p.answer).
+		ResourcesFunc(p.addToUsers)
+}
