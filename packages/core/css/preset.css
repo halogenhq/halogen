@@ -26,6 +26,7 @@
 @import './patterns/fused-group.css';
 @import './patterns/fields.css';
 @import './patterns/toast.css';
+@import './patterns/safe-area.css';
 @import './patterns/tab-row.css';
 @import './patterns/current-item.css';
 @import './patterns/auth-card.css';

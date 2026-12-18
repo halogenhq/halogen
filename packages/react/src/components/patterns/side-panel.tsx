@@ -193,7 +193,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         initialFocus="[data-side-panel-title]"
                         data-halogen-sheet=""
                         style={{ '--side-panel-width': `${width}px` } as CSSProperties}
-                        className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s"
+                        className="fixed inset-0 flex flex-col bg-popover safe-area-pad text-sm text-popover-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s sm:ps-0"
                     >
                         {content(true)}
                     </DialogContent>

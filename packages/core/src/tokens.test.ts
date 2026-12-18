@@ -212,6 +212,18 @@ describe('tones', () => {
     });
 });
 
+describe('safe areas', () => {
+    it("keeps the page and a layer fixed at the window's edges clear of a notch and the home indicator", async () => {
+        const body = declarations(css, 'body', '@layer base');
+        expect(body.get('padding-left')).toBe('env(safe-area-inset-left)');
+        expect(body.get('padding-right')).toBe('env(safe-area-inset-right)');
+        const layer = declarations(await stylesheet(['safe-area-pad']), '.safe-area-pad');
+        expect(layer.get('padding')).toBe(
+            'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
+        );
+    });
+});
+
 describe('toasts', () => {
     it('narrow to the room that a side panel leaves beside it', () => {
         expect(light.get('--toast-max-width')).toBe(
