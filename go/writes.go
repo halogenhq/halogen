@@ -164,7 +164,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	}
 	relatedChanges = append(relatedChanges, childChanges...)
 	if w.source != nil {
-		if err := r.replicateRelated(ctx, w.source, record); err != nil {
+		if err := r.replicateRelated(ctx, w.source, record, w.excludedRelatedValues); err != nil {
 			return nil, err
 		}
 	}

@@ -11,14 +11,13 @@ use laravel::time::{ExactDuration, ZonedDateTimeArithmetic};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::builtin::Replica;
+use super::builtin::{IntoAttributes, Replica};
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{Action, Footer, FooterAction, Input, InputField};
 use crate::form::{Form, FormComponent, FormData, FormSpec, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
-use crate::model_column::IntoModelColumns;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
@@ -705,12 +704,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Leaves the `columns`'s values out of the copy that the built-in
-    /// [`ReplicateAction`](super::ReplicateAction) makes, so that the form's defaults, or
-    /// [`mutate_record_data_with`](Self::mutate_record_data_with), fill them, as in
-    /// `excluded_attributes((Meetup::slides,))`.
-    pub fn excluded_attributes(mut self, columns: impl IntoModelColumns<M>) -> Self {
-        self.spec.replica.excluded.extend(columns.into_names());
+    /// Leaves `attributes` out of the copy that the built-in [`ReplicateAction`](super::ReplicateAction) makes: a
+    /// column's value, which the form's defaults, or [`mutate_record_data_with`](Self::mutate_record_data_with), fill,
+    /// and a related value that copies itself, such as a media collection's files, which the copy goes without, as in
+    /// `excluded_attributes((Meetup::slides, Attribute::related_value("photos")))`.
+    pub fn excluded_attributes(mut self, attributes: impl IntoAttributes<M>) -> Self {
+        for attribute in attributes.into_attributes() {
+            self.spec.replica.exclude(attribute);
+        }
         self
     }
 
