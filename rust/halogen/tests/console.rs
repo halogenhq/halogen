@@ -298,6 +298,25 @@ async fn a_new_application_installs_the_panel_and_a_resource() {
     assert!(unformatted.is_empty(), "rustfmt would change {unformatted:?}");
 }
 
+#[laravel::test]
+async fn an_installed_application_adds_what_the_doctor_and_the_skill_ask_for() {
+    let skeleton = Skeleton::new("add-ons");
+    let app = skeleton.app();
+    app.command("halogen:install").await.assert_successful();
+    let panel = skeleton.read("src/admin/mod.rs");
+
+    // What `halogen:doctor` and the skill's warning tell the user to run, each alone.
+    app.command("halogen:install --imports")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("_create_imported_rows_table.rs. Run `migrate` to create the table.");
+    app.command("halogen:install --agents")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created .agents/skills/halogen/SKILL.md");
+    assert_eq!(skeleton.read("src/admin/mod.rs"), panel);
+}
+
 /// The migrations of The Forge that `halogen:install` writes as they are, by the end of their files' names.
 const THE_FORGES_MIGRATIONS: [(&str, &str); 7] = [
     (

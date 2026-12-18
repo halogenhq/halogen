@@ -183,6 +183,25 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 		AssertErrorOutputContains("The notifications table has its migration at `database/migrations/")
 }
 
+func TestInstallAddsToAPanelThatExistsWithoutItsRenderer(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("halogen:install --imports").AssertFailed().
+		AssertErrorOutputContains("--renderer names the import path of the renderer's package, whose New the panel draws with: there's no `admin/panel.go` yet")
+
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful()
+	panel := read(t, base, "admin/panel.go")
+	// What the doctor and the skill's warning tell the user to run.
+	client.Command("halogen:install --imports").AssertSuccessful().
+		AssertErrorOutputContains("Run: createImportedRowsTable}").
+		AssertErrorOutputMissing("The panel is at")
+	client.Command("halogen:install --agents").AssertSuccessful().
+		AssertErrorOutputContains("Created `.agents/skills/halogen/SKILL.md`")
+	if kept := read(t, base, "admin/panel.go"); kept != panel {
+		t.Errorf("the panel was written again:\n%s", kept)
+	}
+}
+
 func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
 	client, base := application(t)
 	const register = "go run -tags halogen_dev_mcp . halogen:mcp"
