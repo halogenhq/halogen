@@ -17,7 +17,7 @@ func (u User) CanViewMedia() bool   { return u.IsStaff() }
 func (u User) CanManageMedia() bool { return u.IsEditor() }
 ```
 
-The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](#the-media-page) says.
+The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `AcrossTenants()` alone, as [the Media page](#the-media-page) says. A grant hook answers before these, as [Roles](#roles) says.
 
 Then add the plugin to the panel, in `admin/panel.go`:
 
@@ -160,6 +160,23 @@ halogen.NewPanel("platform", policies.ViewPlatform).
 ```
 
 A record's field keeps to its record, whose own scope and policy decide who sees and changes its media, in a panel with tenants or without.
+
+## Roles
+
+The panel lists the Media page's checks among its abilities, by the names that the Rust edition gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel.AuthorizeFunc`, answers them before `MediaUser` does:
+
+| Ability | Decides | Unless a hook answers |
+|---|---|---|
+| `MediaPolicy::view_any` | Opening the Media page | `CanViewMedia` |
+| `MediaPolicy::view` | A media in the list | `CanViewMedia` |
+| `MediaPolicy::create` | Adding a media, which a record's field does, never the page | Nobody |
+| `MediaPolicy::update` | Editing a media, which the page does through **Rename** alone | Nobody |
+| `MediaPolicy::delete` | **Delete** | `CanManageMedia` |
+| `DownloadMedia::authorize` | **Download** | `CanViewMedia` |
+| `RenameMedia::authorize` | **Rename** | `CanManageMedia` |
+| `RegenerateConversions::authorize` | **Regenerate conversions** | `CanManageMedia` |
+
+The field and the thumbnails check nothing of their own: a record's media follow the record's policy. A resource of your own whose policy goes by `MediaPolicy`, such as one over Spatie's `Media` model without an `Owner`, stops the boot, since one grant would cover both, so give its policy an `Owner` of its own.
 
 ## Settings
 

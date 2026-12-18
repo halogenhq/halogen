@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,10 +30,11 @@ import (
 	medialibrary "github.com/halogenhq/halogen-media-library/go"
 )
 
-// The plugin conforms to the panel's plugin contract and brings Spatie's
-// library, and its Media page lists every collection's media, downloads,
-// renames, regenerates and deletes them for a user who may, in a panel with
-// tenants once the host lets it cross them.
+// The plugin conforms to the panel's plugin contract, names its abilities as
+// the Rust edition does and brings Spatie's library, and its Media page lists
+// every collection's media, downloads, renames, regenerates and deletes them
+// for a user who may, in a panel with tenants once the host lets it cross
+// them.
 
 func TestThePluginConforms(t *testing.T) {
 	schemas := os.DirFS("resources/js/halogen")
@@ -47,6 +50,49 @@ func TestThePluginConforms(t *testing.T) {
 		NavigationLabel("Meetup photos").
 		Preview("thumb")), "media-library", schemas)
 	halogentest.AssertPluginConforms(t, conforming(medialibrary.New[medialibrary.CheckUser]().Cluster(halogen.NewCluster("Events"))), "media-library", schemas)
+}
+
+// The abilities that a role grants, by the names that the Rust edition's test
+// expects too.
+func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
+	admin := panel(medialibrary.New[user]())
+	// The list needs the panel booted, not the database that DATABASE_URL names.
+	laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver}, Packages: []laravel.Package{library(), admin}},
+		laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}))
+	type listed struct {
+		name        string
+		takesRecord bool
+	}
+	abilities := map[string][]listed{}
+	for _, ability := range admin.Abilities(t.Context()) {
+		if ability.Subject != halogen.AbilitySubjectResource || ability.Slug == "media-library" && ability.Label != "media" {
+			t.Errorf("%s guards %+v", ability.Name, ability)
+		}
+		abilities[ability.Slug] = append(abilities[ability.Slug], listed{ability.Name, ability.TakesRecord})
+	}
+	expected := map[string][]listed{
+		"media-library": {
+			{"MediaPolicy::view_any", false},
+			{"MediaPolicy::create", false},
+			{"MediaPolicy::view", true},
+			{"MediaPolicy::update", true},
+			{"MediaPolicy::delete", true},
+			{"DownloadMedia::authorize", true},
+			{"RenameMedia::authorize", true},
+			{"RegenerateConversions::authorize", true},
+		},
+		// The meetups' own policy alone: the field and the thumbnails check nothing of their own.
+		"meetups": {
+			{"MeetupPolicy::view_any", false},
+			{"MeetupPolicy::create", false},
+			{"MeetupPolicy::view", true},
+			{"MeetupPolicy::update", true},
+			{"MeetupPolicy::delete", true},
+		},
+	}
+	if !maps.EqualFunc(abilities, expected, slices.Equal[[]listed]) {
+		t.Errorf("the panel lists %v, want %v", abilities, expected)
+	}
 }
 
 func TestThePanelServesThePluginsModule(t *testing.T) {
