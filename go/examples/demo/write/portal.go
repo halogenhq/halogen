@@ -1,9 +1,9 @@
 package write
 
 import (
-	_ "embed"
-
 	"halogenhq.dev/halogen/i18n"
+
+	"demo/resources"
 )
 
 // Portal is a key of the portal's own words, beside Halogen's messages: the
@@ -32,14 +32,6 @@ const (
 	PortalMeetupsThisWeek Portal = "calendar.this_week"
 )
 
-// The same files as the Rust edition's resources/lang/portal.
-var (
-	//go:embed lang/portal/en.json
-	portalEn []byte
-	//go:embed lang/portal/vi.json
-	portalVi []byte
-)
-
 // Words is the portal's catalog, which the panel registers, so that it fails
 // to boot when one of its locales lacks a key's message.
 var Words = i18n.NewCatalog("portal",
@@ -47,4 +39,4 @@ var Words = i18n.NewCatalog("portal",
 	PortalPost, PortalPosts, PortalMyPosts, PortalTitle, PortalStage, PortalExcerpt, PortalContent, PortalUpdated,
 	PortalSubmitForReview, PortalTooManyDrafts, PortalSlugTaken,
 	PortalMeetupCalendar, PortalMeetups, PortalMeetupsThisWeek,
-).Messages("en", portalEn).Messages("vi", portalVi)
+).Messages("en", resources.PortalEn).Messages("vi", resources.PortalVi)
