@@ -42,7 +42,7 @@ use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
 use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
-use self::widgets::NextMeetupData;
+use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
     PostPolicy, Publication, Records, SavedView, Screen, User,
@@ -208,6 +208,9 @@ pub fn panel() -> Panel<User> {
         .assistant(
             Assistant::new()
                 .share_screens_for(AdminPolicy::share_screens)
+                // A screen shows the fees to the staff who may read them, as the dashboard does.
+                .widget::<PostsPerWeek>()
+                .widget_with::<WriterFees>(|widget| widget.visible_for(PostPolicy::view_fee))
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",

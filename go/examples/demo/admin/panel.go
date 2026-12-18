@@ -186,7 +186,7 @@ func Panel() *halogen.Panel[models.User] {
 		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
 			return script.For(user), nil
 		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
-			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
+			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

@@ -62,7 +62,7 @@ Only a screen's owner renames, shares, pins or deletes it. Another user's change
 
 ## Offer your widgets
 
-`Widgets` offers the host's widgets to the assistant's screens by their names, as `Widgets(widgets.New(RevenuePerWeek{}))`. The model shows one as a `widget` part with values for its filters, which decode as the widget's typed filters. The widget's own visibility decides who sees it, as on a dashboard, and one that the viewer may not see shows the notice.
+`Widgets` offers the host's widgets to the assistant's screens by their names, as `Widgets(widgets.New(RevenuePerWeek{}))`, each for the users who may list its model's records. `VisibleFor` on one offers it to the users whom a policy's ability allows too, as on a dashboard. The model shows one as a `widget` part with values for its filters, which decode as the widget's typed filters, and a viewer who may not see it reads the notice in its place.
 
 The sample above offers `RevenuePerWeek`.
 
