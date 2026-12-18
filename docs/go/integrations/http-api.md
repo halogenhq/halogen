@@ -20,7 +20,7 @@ Give the panel its token store and pass `api.New()` to `API`. This panel keeps t
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/admin/panel.go#integrations/http-api/1]{meta='title="admin/panel.go"'}
 
-The API answers at `/admin/api`, outside the panel's session, CSRF and Inertia middleware. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
+The API answers at `/admin/api`, outside the panel's session, CSRF check and Inertia. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
 
 The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's OAuth server, it also takes the tokens issued for the API's own URL, but none of the MCP server's, since each server keeps [a consent of its own](oauth.md#keep-a-consent-per-server). A panel that takes neither kind of token fails `Register`:
 
@@ -55,11 +55,11 @@ A token needs `read` to read, `write` to create, update and link, `delete` to de
 
 ## Read lists and records
 
-`GET /admin/api/orders?read=pending` reads Shop's **Pending** tab. A list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor`. A script starts without the list's default tab, group and filters. `per_page` takes the largest of the table's page sizes that fits the request, 50 at most. A filter, sort, group, tab or lens that the list doesn't offer answers `422`, naming the parameter.
+`GET /admin/api/orders?read=pending` reads Shop's **Pending** tab. A list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor`. A script starts without the list's default tab, group and filters. `per_page` takes the largest of the table's page sizes that fits the request, 50 at most. A filter, sort, group, tab or lens that the list doesn't offer answers `422`, naming the parameter, and so does a search of a list that has none.
 
 Each item of `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds `summaries`.
 
-`GET /admin/api/orders/10263` answers the View page's fields. Its `ETag` is the version that the edit page carries: keep it as it comes, quotes included. Sent back in `If-None-Match`, it answers `304` while the order hasn't changed. A key outside the user's scope answers `404`, and a denied `View` a `403`. The policy alone decides, so a resource with `WithoutViewPage` still answers its records.
+`GET /admin/api/orders/10263` answers the View page's fields. Its `ETag` holds the order's key and the version that its edit page carries: keep it as it comes, quotes included. Sent back in `If-None-Match`, it answers `304` while the order hasn't changed. A key outside the user's scope answers `404`, and a denied `View` a `403`. The policy alone decides, so a resource with `WithoutViewPage` still answers its records.
 
 A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, and an entry whose `VisibleFor` or `VisibleFunc` refuses the record. `WithoutFields` also closes the ways around a kept-out column:
 
@@ -81,7 +81,7 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
   -d '{"notes": "Leave at the door"}'
 ```
 
-The write checks the `Update` ability, validates with the form's rules, and runs the resource's hooks and [write events](../concepts/writes.md) in its transaction. The answer carries the tag for the next edit.
+The write checks the `Update` ability, validates with the form's rules, and runs the resource's hooks and [write events](../concepts/writes.md) in its transaction. The answer carries the record and its tag for the next edit. A save that moves the record out of what the user may read answers `204`.
 
 - Without `If-Match`, the call answers `428`. With a stale tag it answers `412` with the current `record` and its `ETag`.
 - `If-Match: *` writes over any version. A resource with `WithoutVersionCheck` sends no tag and asks for none.
@@ -102,7 +102,7 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
 
 | Action | `selection` |
 |---|---|
-| Bulk | `keys`, or `all` with the list's `filters`, `search` and `read`, less the keys of `except`, up to the table's `MaxSelectableRecords` |
+| Bulk | `keys`, or `all` with the list's `filters`, `search` and `read`, less the keys of `except`, up to the table's `MaxSelectableRecords`, or 100,000 records for a queued action |
 | Of one record | One key in `keys` |
 | Of the resource | None |
 
@@ -120,7 +120,7 @@ The run answers its own user, in the panel and tenant where it started, for a da
 
 `RelationManager` opens what the [relation manager](../resources/relation-managers.md) itself offers: attach or associate, and detach or dissociate. Shop's items manager has none of them, so it answers `403` until you add one.
 
-`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It checks the order's `Update` and each related record's policy, and answers `204`. A record that the manager can't link answers `422` at `/keys`. An attach with a [`JoinRowForm`](../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`, and any other link refuses a member of `input`. `DELETE` with `keys` unlinks the records and answers each one's outcome.
+`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It binds the manager as the order's edit page does, checks each related record's policy, and answers `204`. A record that the manager can't link answers `422` at `/keys`. An attach with a [`JoinRowForm`](../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`, and any other link refuses a member of `input`. `DELETE` with `keys` unlinks the records and answers each one's outcome.
 
 ## Shape what scripts read and write
 
@@ -130,7 +130,7 @@ A marketplace's feed needs a shape that outlives changes to the table and the Vi
 
 `Representation` answers each record with what its function builds, and the OpenAPI document describes a record by the struct's JSON Schema. A list leaves out a record that the user may list but not view. A representation also loses, by its JSON name, a field that the user may not see.
 
-`Input` takes `PriceUpdate` for a write and refuses a member that the struct doesn't declare. Its function fills the form through `form.FormData`, and the form's rules validate what it sets. Neither function widens what the user's policies and the access allow.
+`Input` takes `PriceUpdate` for a write and refuses a member that the struct doesn't declare. Its function fills the form through `form.FormData`, and the form's rules validate what it sets. `Register` refuses a `Representation` or an `Input` over another model than the resource's. Neither function widens what the user's policies and the access allow.
 
 ## Serve a panel without pages
 
@@ -146,12 +146,12 @@ halogen: the integrations panel: it has no UI, so no renderer draws it: drop Ren
 
 ## Run an action on no record
 
-`api.New().Action[A]()` opens an action of the panel at `POST /admin/api/actions/{name}`, under that action's own `Authorize`:
+`api.New().Action[A]()` opens an action of the panel at `POST /admin/api/actions/{name}`, under that action's own `Authorize` and the `actions` scope:
 
 - A page's header action, which also asks who may open the page.
 - An [`action.Panel`](../actions/reference.md#the-traits), which runs for the user on no record and no page. Add it with the panel's `Actions(action.NewPanelAction(..))`, the one kind of action that a panel without pages can have.
 
-`Register` refuses an action that the API opens unless exactly one page, or the panel, has it. It also refuses one that the panel adds and neither the API nor the MCP server opens.
+`Register` refuses an action that the API opens unless exactly one page, or the panel, has it. It also refuses an action that the panel adds and none of the API, the MCP server and the [assistant](assistant.md) opens.
 
 ## Tenants and nested resources
 

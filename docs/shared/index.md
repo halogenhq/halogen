@@ -11,26 +11,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-The shared section describes what every Halogen edition sends to the browser and what every renderer does with it. It also covers client protocols and project policies. Server declarations, toolchain commands and backend tests live in the edition pages.
+This section covers what every Halogen edition sends to the browser, what every renderer does with it, the protocols that clients outside the browser speak, and the project's policies. Server declarations, toolchain commands and backend tests live in each edition's pages.
 
-Choose the boundary you are working on first. Read the wire references to inspect a response or implement a client. Use the frontend guides to draw custom content, style a theme or implement a renderer. Client protocols cover scoped access outside a browser session.
+Start from the boundary that you work on. To read a response or write a client, use the wire contract. To draw custom content, style a theme or write a renderer, use the frontend reference and guides. To reach the panel from a script, an AI client or an interface of your own, use the client protocols.
 
-A resource schema contains `v: 1`; the same schema can be rendered independently of the backend edition. Record values keep their column names, and extension props remain application data. The contract makes those boundaries explicit rather than deriving them from one language.
+A resource schema carries `v: 1`, and any renderer draws it, whichever edition built it. A record's values keep their columns' names, and a component's props stay the application's data. `contract/v1` states those boundaries as JSON Schema, so neither edition's types define them. [Declarations, the schema and the renderer](../rust/concepts/schema-and-renderers.md) explains the boundary between the server and the browser.
 
-## Guides
-
-- [Draw custom fields, columns, entries and hook content](custom-components.md)
-- [Build a custom element](custom-elements.md)
-- [Draw a custom page](custom-pages.md)
-- [Build and style a theme](themes.md)
-- [Implement a renderer](write-a-renderer.md)
-- [Test frontend contracts and accessibility](frontend-conformance.md)
-- [Connect an MCP client](connect-clients.md)
-- [Contribute to Halogen](contributing.md)
-
-## Reference
-
-### Wire contract
+## Wire contract
 
 - [Schema structure, identifiers and versioning](schema.md)
 - [Page components and shared props](pages.md)
@@ -44,7 +31,7 @@ A resource schema contains `v: 1`; the same schema can be rendered independently
 - [Message catalog and translation keys](catalog.md)
 - [Icon names and drawings](icons.md)
 
-### Frontend reference
+## Frontend reference
 
 - [Renderer requirements](renderer-contract.md)
 - [Custom element properties, events and lifecycle](element-contract.md)
@@ -57,23 +44,35 @@ A resource schema contains `v: 1`; the same schema can be rendered independently
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Accessibility behavior and responsibilities](accessibility.md)
 
-### Client protocols
+## Frontend guides
 
-- [AI tools, results and confirmation](ai-tools.md)
-- [HTTP API requests and responses](http-api.md)
+- [Draw custom fields, columns, entries and hook content](custom-components.md)
+- [Build a custom element](custom-elements.md)
+- [Draw a custom page](custom-pages.md)
+- [Build and style a theme](themes.md)
+- [Implement a renderer](write-a-renderer.md)
+- [Test frontend contracts and accessibility](frontend-conformance.md)
 
-### Project
+[Frontend conformance](frontend-conformance.md) explains how the suites check what every renderer shares.
+
+## Client protocols
+
+- [AI tools, results and confirmation](ai-tools.md), what MCP clients and the assistant call
+- [HTTP API requests and responses](http-api.md), what scripts send and read
+- [Assistant protocol](assistant-protocol.md), the assistant's routes and its stream
+- [Connect an MCP client](connect-clients.md)
+
+## Project
 
 - [Glossary](glossary.md)
 - [Release and support policy](support-policy.md)
 - [Changelog](changelog.md)
+- [Contribute to Halogen](contributing.md)
 - [Report a vulnerability](security-policy.md)
-
-Start with [Declarations, the schema and the renderer](../rust/concepts/schema-and-renderers.md) for the server-to-browser boundary. [Frontend conformance](frontend-conformance.md) explains how the shared behavior is checked.
-
 
 ## See also
 
-- Explanation: [How requests reach a page](../rust/concepts/request-lifecycle.md)
-- Reference: [Core JavaScript exports](javascript-core.md)
-- Reference: [Release support](support-policy.md)
+- Explanation: [How a panel handles a request](../rust/concepts/request-lifecycle.md)
+- Explanation: [One panel, three interfaces](../rust/concepts/three-doors.md)
+- Reference: [@halogenhq/core](javascript-core.md)
+- Reference: [Release and support policy](support-policy.md)

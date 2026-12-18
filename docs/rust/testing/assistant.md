@@ -15,25 +15,25 @@ The [assistant](../integrations/assistant.md) runs its tools in your application
 
 ## Script the provider
 
-`app.fake_assistant()` answers every step of the panel's assistant with the next `Reply` of its script. `Reply::call` makes a tool call, and `Reply::text` ends the answer with its words. `app.halogen().assistant(&user)` holds one conversation through the panel's routes: `send` opens it and reads the answer's stream to its end.
+`app.fake_assistant()` answers every step of the panel's assistant with the next `Reply` of its script. `Reply::call` makes a tool call, and `Reply::text` ends the answer with its words. `app.halogen().assistant(&user)` holds one conversation through the panel's routes: the first `send` opens it, and each `send` reads the answer's stream to its end.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/assistant.rs#testing/assistant/answer]{meta='title="tests/assistant.rs"'}
 
-The answer's assertions read the stream as the browser does. `assert_status` checks where the message ended, `assert_tool_called` takes a `Tool` or a tool's wire name, and `assert_text` compares the words.
+The answer's assertions read the stream as the browser does. `assert_status` checks where the answer ended, `assert_tool_called` that a call of the tool ran, and `assert_text` that the answer's words hold the text. A tool is a `Tool`, such as `Tool::ListRecords`, or its wire name, such as `"get-shared-context"`.
 
-The fake records each step that the assistant sent. `assert_sent` passes when one step matches, and `assert_not_prompted` fails when any step holds the text, in its instructions, its messages or a tool's result. The orders' `fn ai()` keeps `notes` from every AI client, so the order's note never reaches the provider.
+The fake records each step that the assistant sent. `assert_sent` passes when one step matches, and `assert_not_prompted` fails when any step holds the text, in its instructions, its messages, its tools or a tool's result. The orders' `fn ai()` keeps `notes` from every AI client, so the order's note never reaches the provider.
 
 A step that the script has no reply for fails its answer, and the test once the fake goes out of scope. Keep the handle in a variable, `_provider` when the test reads nothing from it.
 
 ## Check a proposed write
 
-Every write that the assistant makes waits for its user. The answer ends `AwaitingApproval` with a proposal, and nothing runs until the user answers it. `assert_proposed` names the tool and the titles of the records that the proposal shows.
+Every write that the assistant makes waits for its user. The answer ends `AwaitingApproval` with a proposal, and nothing runs until the user answers it. `assert_proposed` names the tool and the titles of the records that the proposal shows, in order.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/assistant.rs#testing/assistant/approval]{meta='title="tests/assistant.rs"'}
 
 `approve` answers every proposal that waits and reads the stream that goes on: the frozen call runs as the user, under the policies and the action's own checks, and the script's next reply closes the answer. A second approval of the same proposal answers `409`.
 
-`decline` sends the user's reason with the refusal. The call never runs, and the model reads the reason in its next step.
+`decline` sends the user's reason with the refusal, or none with `None`. The call never runs, and the model reads the reason in its next step.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/assistant.rs#testing/assistant/decline]{meta='title="tests/assistant.rs"'}
 
@@ -41,7 +41,7 @@ A call that the user's policies refuse proposes nothing. `assert_tool_error(tool
 
 ## Share what the page shows
 
-A message reaches the model with what its user shared from the page, and nothing else. `share_record::<R>(key)`, `share_list::<R>(query)`, `share_selection::<R>(keys)` and `share_form::<R>(key, values)` attach one item each to the next `send`, as the chips of the assistant's composer do.
+A message reaches the model with what its user shared from the page, and nothing else. `share_record::<R>(key)`, `share_list::<R>(query)`, `share_selection::<R>(keys)` and `share_form::<R>(key, values)` attach one item each to the next `send`, as the chips of the assistant's composer do. `share_form` takes `None` as its key for a create's form, and `share` takes any `SharedContext`.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/assistant.rs#testing/assistant/shared-context]{meta='title="tests/assistant.rs"'}
 
@@ -49,11 +49,11 @@ The assistant reads a shared item again as the user, through `get-shared-context
 
 ## Test limits and failures
 
-The panel holds back a user's message over the assistant's rate limit, 10 a minute unless `rate_limit` sets another, with a `429` and `Retry-After`. `request_to` sends a request of the assistant's routes as the user, to read that response.
+The panel holds back a user's message over the assistant's rate limit, 10 a minute unless `rate_limit` sets another, with a `429` and `Retry-After`. `request_to` sends a request of the assistant's routes as the user, to a path under its conversations, such as `""` for their list, to read that response.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/assistant.rs#testing/assistant/limits]{meta='title="tests/assistant.rs"'}
 
-`Reply::failure` fails the step as an outage does, and the answer ends `Failed`. `Reply::usage(input, output)` gives a step the tokens it spent, which count against the user's daily budget. `Reply::held()` keeps a step open until `release()`, so a test can `stop` the run or `follow` it meanwhile.
+`Reply::failure` fails the step as an outage does, and the answer ends `Failed`. `Reply::usage(input, output)` gives a step the tokens it spent, which count against the user's daily budget. `Reply::held()` keeps a step open until the fake's `release()`, so a test can `stop` the run or `follow` it meanwhile. `follow` of a run that has ended answers `204`.
 
 ## Helpers
 
@@ -69,10 +69,10 @@ These sit beside the [testing helpers and assertions](reference.md) of the rest 
 | `app.halogen().assistant(&user)` | One user's conversation, under `tenant(&tenant)` first in a panel with tenants |
 | `send`, `approve`, `decline`, `stop`, `follow`, `show` | Talk, answer proposals, and read the run and the conversation |
 | `share_record`, `share_list`, `share_selection`, `share_form`, `share` | [Share what the page shows](#share-what-the-page-shows) with the next message |
-| `in_conversation(id)`, `request_to(method, path)` | Reach another conversation, or any of the assistant's routes |
+| `conversation()`, `in_conversation(id)`, `request_to(method, path)` | Name the conversation, reach another one, or reach any of the assistant's routes |
 | `assert_status`, `assert_http_status`, `assert_text` | Check how the answer ended |
 | `assert_tool_called`, `assert_tool_error`, `assert_proposed`, `assert_nothing_proposed` | Check its calls and its proposals |
-| `text()`, `parts()`, `chunks()`, `waiting()`, `conversation()` | Read the answer as its stream built it |
+| `text()`, `parts()`, `chunks()`, `waiting()`, `http_status()` | Read the answer as its stream built it |
 
 ## See also
 

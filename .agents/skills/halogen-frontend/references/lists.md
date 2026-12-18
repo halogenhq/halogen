@@ -1,6 +1,6 @@
 # Lists, filters and widgets
 
-The server sorts, searches, filters and pages. The list draws what it answers and asks for the next query. `DataTable` is the renderer's own: a resource's list, a relation manager's table, a table widget, a select's table and a screen's table are uses of it.
+The server sorts, searches, filters and pages. The list draws what it answers and asks for the next query. `DataTable` is the renderer's own: a resource's list, a relation manager's table, a table widget, a select's table and a screen's table all use it.
 
 ## The table's files
 
@@ -111,18 +111,18 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
-- **A pinned cell** is opaque and takes the whole row's state. `record-row.css` draws the focus ring over the pins.
+- **A pinned cell** is opaque and takes the whole row's state. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
 - **A height** is at least the density's `h-row`.
-- **An editable cell** writes by itself, with the record's version (`columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
-- **A long page** draws its first twenty rows, then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
+- **An editable cell** writes by itself, with the record's version (`components/columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
+- **A long page** draws its first twenty rows (`EAGER_ROWS`), then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
 - **Reordering** moves the rows by their handles with `./sortable`, in the table's own order. Its code loads as the pointer or the focus reaches **Reorder**, and the rows stay as they are until it has.
 
 ## Selection, groups, pages
 
 - A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
-- The selection bar takes the toolbar's place at its height.
-- **A list's selection is an assistant's chip** while it has records, off until the user turns it on: the bulk bar offers it with `offerContext`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
+- The selection bar takes the toolbar's row at its height, so selecting a row never moves the rows.
+- **A list's selection is a chip of the assistant's** while it holds records, off until the user turns it on. The bulk bar offers it with `offerContext` from `@halogenhq/core/assistant-context`, and the message reads it as a bulk action sends it, with the list's query. A table on another page or on no page offers none.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
 - The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.
 - An infinite list polls while it shows its first page alone.
@@ -142,13 +142,13 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - Core's `saved-views.ts` compares a view's query with the page's, without the page or the cursor.
 - The dialogs load when they open.
 - An export sends the columns, the format and the records, as keys or as the query with its exceptions.
-- `./import` reads a CSV's header row from the file's first 64 KiB, in the encodings that the server reads, and guesses the mapping. The server reads a workbook's header.
+- `./import` reads a CSV's header row from the file's first 64 KiB (`IMPORT_HEADER_BYTES`), in the encodings that the server reads, and guesses the mapping. The server reads a workbook's header.
 
 ## Widgets and dashboards
 
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
-- A chart takes its card's width, as a round one does too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
-- A screen's parts reuse the widgets' drawing: figures as `StatsOverviewWidget`, a chart as `ChartWidget` and a host's widget as the dashboard draws it, each with the data of its part's own URL.
+- A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.
