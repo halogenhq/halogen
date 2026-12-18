@@ -59,6 +59,17 @@ func (c *ImageColumn) Decorative() *ImageColumn {
 	return c
 }
 
+// CardImage shows the first image at the start of the record's card, beside
+// its lines, as a portrait or a cover tells the record at a glance. The card
+// shows where the table's container is too narrow for its rows. Without a
+// column that takes a place on the card, the first image column that isn't
+// hidden by default takes this one.
+func (c *ImageColumn) CardImage() *ImageColumn {
+	c.card = schema.CardRoleImage
+
+	return c
+}
+
 // Circular crops the images to circles.
 func (c *ImageColumn) Circular() *ImageColumn {
 	c.builtin.Circular = new(true)
