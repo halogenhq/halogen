@@ -60,6 +60,9 @@ pub enum CardRole {
     Badge,
     /// A short value in the row of facts at the card's foot.
     Meta,
+    /// An image at the card's start, beside its lines: a portrait, a cover or a preview that tells the record
+    /// at a glance.
+    Image,
 }
 
 /// The key under which a list's row carries its cells' [`CellState`]s, by column name. No model

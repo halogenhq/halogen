@@ -33,6 +33,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "image",
                             "alt": "Cover",
                             "circular": true,
                             "size": 40
