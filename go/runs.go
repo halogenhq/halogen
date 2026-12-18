@@ -113,9 +113,6 @@ func labelsOf(checks []spatie.Result) string {
 }
 
 func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
-	// A column's value labels are words, which the panel takes as it boots.
-	status := func(key text) string { return Catalog.Message(context.Background(), key) }
-
 	return halogen.NewSourceTable(healthRuns[U]{},
 		func(r *healthRun) *int64 { return &r.ID },
 		func(r *healthRun) *table.Table {
@@ -123,9 +120,9 @@ func runsTable[U User]() *halogen.SourceTable[healthRun, U] {
 				table.NewTextColumn(&r.FinishedAt).Label(Catalog.Label(textFinished)).DateTime().SinceTooltip(),
 				table.NewTextColumn(&r.Status).Label(Catalog.Label(textStatus)).Badge().
 					Labels(
-						table.ValueLabel(runPassed, status(textPassed)),
-						table.ValueLabel(runWarning, status(textWarning)),
-						table.ValueLabel(runFailed, status(textFailed)),
+						table.ValueLabel(runPassed, Catalog.Label(textPassed)),
+						table.ValueLabel(runWarning, Catalog.Label(textWarning)),
+						table.ValueLabel(runFailed, Catalog.Label(textFailed)),
 					).
 					Colors(
 						table.ValueColor(runPassed, schema.ColorSuccess),
