@@ -307,7 +307,7 @@
                     "description": "The icon in place of `icon` while the item is active."
                 },
                 "activePattern": {
-                    "description": "The item is active on the pages whose path matches this pattern, in which `*` matches any run of\ncharacters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,\nsuch as `/admin/posts?tab=draft`, matches the page's path and query string.",
+                    "description": "The item is active on the pages whose path matches this pattern, in which `*` matches any run of\ncharacters, and one that ends the pattern after a segment's name keeps to that segment: `/admin/posts*`\ncovers the list and every page under it, never `/admin/posts-archive`. A pattern with a query string,\nsuch as `/admin/posts?tab=draft`, matches the page's path and query string.",
                     "type": "string"
                 },
                 "children": {

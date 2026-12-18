@@ -8,15 +8,17 @@ export function navigationPlace(panel: Pick<Panel, 'topNavigation' | 'withoutNav
     return panel.topNavigation ? 'topbar' : 'sidebar';
 }
 
-// A pattern without a query leaves the page's out, since a list's link carries the one that the user left it with.
+// A pattern without a query leaves the page's out, since a list's link carries the one that the user left it with. A
+// star that ends a path after a segment's name keeps to that segment: `/admin/media*` misses `/admin/media-library`.
 export function matches(pattern: string, url: string): boolean {
     const end = pattern.includes('?') ? /#/ : /[?#]/;
-    const source = pattern
+    const segment = !pattern.includes('?') && /[^/*]\*$/.test(pattern);
+    const source = (segment ? pattern.slice(0, -1) : pattern)
         .split('*')
         .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
         .join('.*');
 
-    return new RegExp(`^${source}$`).test(url.split(end, 1)[0] ?? '');
+    return new RegExp(`^${source}${segment ? '(?:/.*)?' : ''}$`).test(url.split(end, 1)[0] ?? '');
 }
 
 // A navigation that hides the children shows their activity on the item.
