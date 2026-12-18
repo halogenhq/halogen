@@ -17,5 +17,6 @@
     "meetups.languages.fr": "French",
     "subscribers.sources.website": "Website",
     "subscribers.sources.panel": "Panel",
-    "subscribers.sources.import": "Import"
+    "subscribers.sources.import": "Import",
+    "publications.current": "Current publication"
 }
