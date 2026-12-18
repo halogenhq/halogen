@@ -1,4 +1,5 @@
-import type { Color, NavigationBadge, NavigationGroup, NavigationItem, Panel } from './contract.gen';
+import type { Color, NavigationBadge, NavigationGroup, NavigationItem, Panel, SubNavigationItem } from './contract.gen';
+import type { BreadcrumbItem } from './types';
 
 // In the topbar, the sidebar opens over the page on a small screen alone.
 export type NavigationPlace = 'sidebar' | 'topbar' | 'none';
@@ -45,4 +46,21 @@ export function mostUrgentBadge(badges: NavigationBadge[]): NavigationBadge | un
         (first, badge) => (first && rank(first) <= rank(badge) ? first : badge),
         undefined,
     );
+}
+
+// Where a link back to the page above leads, in place of the breadcrumbs: the first crumb that links somewhere, past a
+// cluster's. A cluster opens its first member, so from one of its members it would open that page or a sibling. Its
+// crumb is the one that every tab sits right under, followed by the page itself or by the tab of a member's list.
+export function backCrumb(
+    crumbs: readonly BreadcrumbItem[],
+    tabs: readonly Pick<SubNavigationItem, 'url'>[] = [],
+): BreadcrumbItem | undefined {
+    const page = crumbs.length - 1;
+    const isTab = (href: string | undefined) => tabs.some((tab) => tab.url === href);
+    const isCluster = (href: string, index: number) =>
+        tabs.length > 0 &&
+        tabs.every((tab) => tab.url.slice(0, tab.url.lastIndexOf('/')) === href) &&
+        (index + 1 === page || isTab(crumbs[index + 1].href));
+
+    return crumbs.slice(0, page).find((crumb, index) => crumb.href && !isCluster(crumb.href, index));
 }

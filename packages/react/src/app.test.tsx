@@ -253,12 +253,18 @@ describe("a host's page that doesn't render", () => {
         expect(layout.description).toBe('No asset module registers ReportsPage, since the panel loads none.');
     });
 
-    it('says when the code of a registered page fails to load', async () => {
+    it('says when the code of a registered page fails to load, and offers to load it again', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         registerHalogenPage('BrokenPage', () => Promise.reject(new Error('404')));
         const layout = await missingPage('BrokenPage', []);
 
+        expect(layout.title).toBe("This page didn't load");
         expect(layout.description).toBe('The code of BrokenPage failed to load. Reload the page to try again.');
+        expect(screen.queryByRole('link', { name: 'Go to Dashboard' })).toBeNull();
+        const reload = vi.fn();
+        vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
+        fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+        expect(reload).toHaveBeenCalledOnce();
     });
 });
 

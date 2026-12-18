@@ -28,7 +28,7 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 
 	list := moderator.Get("/admin/forge/meetups?per_page=100").AssertOK()
 	halogentest.ReadList(t, list).AssertRecordActionVisible(key, "replicate")
-	halogentest.AssertActionHasLabel(t, list, "replicate", "Duplicate as next month's meetup")
+	halogentest.AssertActionHasLabel(t, list, "replicate", "Nhân bản thành buổi gặp mặt tháng sau")
 
 	halogentest.CallAction(moderator.WithoutRedirects(), "/admin/forge/meetups/"+key, "replicate", nil).AssertFound()
 	april, err := model.Query[models.Meetup]().WhereEq("title", "Rust Hanoi monthly").Where("id", "!=", march.ID).First(ctx)

@@ -12,7 +12,7 @@
                     "resource": { "slug": "staff", "lens": "$absent", "$etc": true },
                     "subNavigation": [
                         { "label": "Nhân sự", "icon": "users", "url": "/admin/forge/staff", "isActive": true },
-                        { "label": "Top writers", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers" }
+                        { "label": "Cây bút hàng đầu", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers" }
                     ],
                     "$etc": true
                 }
@@ -40,10 +40,10 @@
                         },
                         "$etc": true
                     },
-                    "heading": { "title": "Top writers", "breadcrumb": "Top writers" },
+                    "heading": { "title": "Cây bút hàng đầu", "breadcrumb": "Cây bút hàng đầu" },
                     "subNavigation": [
                         { "label": "Nhân sự", "icon": "users", "url": "/admin/forge/staff" },
-                        { "label": "Top writers", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers", "isActive": true }
+                        { "label": "Cây bút hàng đầu", "icon": "trophy", "url": "/admin/forge/staff/lenses/top-writers", "isActive": true }
                     ],
                     "headerWidgets": [],
                     "footerWidgets": [],

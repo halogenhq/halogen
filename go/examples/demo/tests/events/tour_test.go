@@ -53,7 +53,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	one := map[string]any{"speakers": []map[string]any{{"name": "Ferris", "topic": "Async Rust", "minutes": 30}}}
 	halogentest.CallBulkAction(organiser.WithoutRedirects(), "/admin/forge/meetups", "add-speakers-to-selected", keys, one).AssertFound()
 	page = organiser.Get("/admin/forge/meetups").AssertOK()
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Add speakers: đã xong 2.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Thêm diễn giả: đã xong 2.")
 	if reread = client.Find[models.Meetup](full.ID); len(reread.Speakers.V) != 8 {
 		t.Errorf("the meetup that had room holds %d speakers", len(reread.Speakers.V))
 	}

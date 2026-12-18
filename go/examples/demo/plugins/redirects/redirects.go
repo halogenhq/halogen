@@ -192,6 +192,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	resource.Placement(&p.placement)
 	page.Placement(&p.placement)
 	panel.
+		Catalog(Text).
 		Resources(resource).
 		// Only the application reads its posts' titles, so the list gets
 		// their column here.
@@ -199,7 +200,8 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			if added != halogen.PanelResource[U](resource) {
 				return additions
 			}
-			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor").ToggleableHiddenByDefault())
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label(Text.Label("redirects.post")).Placeholder(Text.Label("redirects.added_by_an_editor")).
+				ToggleableHiddenByDefault())
 		}).
 		Pages(page).
 		NavigationItems(searchConsole).
@@ -286,11 +288,22 @@ type NoticeProps struct {
 	// OldLinks are the old links of the post whose edit page it heads,
 	// oldest first, which still lead to it.
 	OldLinks []string `json:"oldLinks"`
+	// Kept says that a renamed post keeps its old links, in the user's
+	// language, with :path for PostPath.
+	Kept string `json:"kept"`
+	// OldLinksLead says that the post's old links lead to it, in the user's
+	// language, with :links for OldLinks.
+	OldLinksLead string `json:"oldLinksLead"`
 }
 
 // Read once the page read the post under its policy.
 func (p *Plugin[U]) notice(ctx context.Context, page halogen.HookPage) (NoticeProps, error) {
-	props := NoticeProps{PostPath: configOf(ctx).PostPath, OldLinks: []string{}}
+	props := NoticeProps{
+		PostPath:     configOf(ctx).PostPath,
+		OldLinks:     []string{},
+		Kept:         Text.Message(ctx, "notice.kept"),
+		OldLinksLead: Text.Message(ctx, "notice.old_links_lead"),
+	}
 	postID := keyOf(page.RecordKey)
 	if postID == nil {
 		return props, nil

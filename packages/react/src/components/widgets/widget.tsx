@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { fillingSpans, gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
-import { memo, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -70,26 +70,13 @@ export const Widgets = memo(function Widgets({
     const locale = useFormattingLocale();
     const phone = useIsBelow('sm');
     const [shown, setShown] = useState(false);
+    const id = useId();
     if (widgets.length === 0) return null;
-    if (collapsesOnPhone && phone && !shown) {
-        const headings = widgets.flatMap((widget) => widget.heading ?? []);
-        return (
-            <Button
-                variant="outline"
-                className={cn('h-control self-start', controlSurface)}
-                onClick={() => setShown(true)}
-            >
-                {headings.length > 0
-                    ? t('widgets.show', { headings: new Intl.ListFormat(locale).format(headings) })
-                    : t('widgets.show_unnamed')}
-            </Button>
-        );
-    }
     const tracks = gridColumns(columns);
     // A widget that a row would hold alone takes the row, rather than leave half of it empty.
     const spans = fillingSpans(tracks, widgets, 1);
-    return (
-        <GridLayout columns={tracks} className="gap-sections">
+    const grid = (
+        <GridLayout id={id} columns={tracks} className="gap-sections">
             {widgets.map((widget, index) => {
                 const span = gridItem(tracks, { ...widget, columnSpan: spans[index] }, 1);
                 return (
@@ -107,6 +94,25 @@ export const Widgets = memo(function Widgets({
                 );
             })}
         </GridLayout>
+    );
+    if (!collapsesOnPhone || !phone) return grid;
+    const headings = widgets.flatMap((widget) => widget.heading ?? []);
+    const named = { headings: new Intl.ListFormat(locale).format(headings) };
+    return (
+        <>
+            <Button
+                variant="outline"
+                className={cn('h-control self-start', controlSurface)}
+                aria-expanded={shown}
+                aria-controls={shown ? id : undefined}
+                onClick={() => setShown(!shown)}
+            >
+                {headings.length > 0
+                    ? t(shown ? 'widgets.hide' : 'widgets.show', named)
+                    : t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed')}
+            </Button>
+            {shown && grid}
+        </>
     );
 });
 

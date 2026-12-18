@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -50,6 +51,10 @@ func TestAGrantOpensAColleaguesAccessPage(t *testing.T) {
 	})
 	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 
-	tests.As(t, client, models.RoleEditor).Get(accessOf(author)).AssertOK()
+	// The editor reads the panel in Vietnamese.
+	crumbs := tests.As(t, client, models.RoleEditor).Get(accessOf(author)).AssertOK().Prop[[]schema.Breadcrumb]("breadcrumbs")
+	if len(crumbs) != 3 || crumbs[2].Title != "Quyền hạn" {
+		t.Errorf("the breadcrumbs are %+v", crumbs)
+	}
 	tests.As(t, client, models.RoleAdmin).Get(accessOf(author)).AssertForbidden()
 }

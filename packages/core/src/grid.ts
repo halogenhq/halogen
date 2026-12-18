@@ -108,9 +108,12 @@ export function gridColumns(columns: ResponsiveCount): PerSize<number> {
     return all;
 }
 
-export function tracks(columns: PerSize<number>): { className: string; style: Record<string, string> } {
+// A column shrinks to nothing, so that a long value wraps rather than widens the grid, unless it `fits` its content, as
+// a table's cell does: then its longest word holds it open, and the table's other columns give way to it.
+export function tracks(columns: PerSize<number>, fits = false): { className: string; style: Record<string, string> } {
+    const least = fits ? 'min-content' : '0';
     return responsiveStyle(
-        mapValues(columns, (count) => `repeat(${count}, minmax(0, 1fr))`),
+        mapValues(columns, (count) => `repeat(${count}, minmax(${least}, 1fr))`),
         '--grid-columns',
         gridClasses,
     );

@@ -4,7 +4,7 @@
  * the room it has, in a section, a card or a modal.
  *
  * `entry-rows` sets a repeatable entry's items inside a card apart as rows between hairlines, since a card holds no
- * card of its own.
+ * card of its own, and `entry-grid` sets them apart in a grid, each under a hairline, whatever the columns it has.
  */
 
 @utility description-list {
@@ -38,5 +38,11 @@
 @utility entry-rows {
     & > * {
         @apply border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0;
+    }
+}
+
+@utility entry-grid {
+    & > * {
+        @apply border-t border-border pt-3;
     }
 }

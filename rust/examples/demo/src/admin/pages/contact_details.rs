@@ -2,6 +2,7 @@ use halogen::form::{Form, RuleKind, Select, TextInput};
 use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::{StaffResource, time_zone_label, time_zones_matching};
 use crate::models::User;
 
@@ -17,7 +18,7 @@ pub struct Contact {
 /// colleague's address and working hours current without the profile's role, password and beats. A
 /// colleague who may view the record reads them, and the staff policy's `update` decides who changes
 /// them. No two colleagues share an address, which the member keeps as their own.
-#[halogen::page(resource = StaffResource, title = "Contact details", navigation_icon = Icon::Mail)]
+#[halogen::page(resource = StaffResource, title = Newsroom::StaffContactDetails, navigation_icon = Icon::Mail)]
 impl halogen::RecordPage for ContactDetailsPage {
     fn components(form: Form<Contact>) -> Form<Contact> {
         form.components((

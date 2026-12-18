@@ -19,6 +19,12 @@ var Views, _ = fs.Sub(files, "views")
 //go:embed lang/halogen/vi.json
 var Vietnamese []byte
 
+// English is Halogen's English messages that the admin panel and the
+// contributors' portal word otherwise, such as a publication for a tenant.
+//
+//go:embed lang/halogen/en.json
+var English []byte
+
 // The Forge's own catalogs in English and Vietnamese: the newsroom's words,
 // the contributors' portal's and those of the magazine's records. Like
 // Vietnamese, they are CI's copies of the Rust edition's resources/lang.
