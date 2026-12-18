@@ -95,8 +95,9 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 		t.Errorf("the author's render hooks are %v", hooks)
 	}
 	modules := dashboard.Prop[[]string]("panel.assetModules")
-	if len(modules) != 3 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") ||
-		!strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") || !strings.Contains(modules[2], "/vendor/tags/halogen-tags.js?id=") {
+	if len(modules) != 4 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") ||
+		!strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") || !strings.Contains(modules[2], "/vendor/tags/halogen-tags.js?id=") ||
+		!strings.Contains(modules[3], "/vendor/media-library-panel/media-library.js?id=") {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 	// The banner renders on the pages of posts alone, so the dashboard

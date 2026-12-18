@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
+	medialibrary "github.com/halogenhq/halogen-media-library/go"
 	tags "github.com/halogenhq/halogen-tags/go"
 
 	"demo/admin"
@@ -135,7 +136,8 @@ func TestTheBillingPageAndTheLogoutStayOpen(t *testing.T) {
 }
 
 // Its meetups need no subscription, and the agenda follows the panel. The meetups' venue select needs the venues,
-// their map the asset module's components, and their topics the Tags plugin's.
+// their map the asset module's components, their topics the Tags plugin's, and their photos the Media library
+// plugin's, whose page lists every title's.
 func eventsDesk() *halogen.Panel[models.User] {
 	renderer := react.New()
 	meetups := admin.Meetups().WithoutTenantSubscription()
@@ -147,7 +149,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 		Resources(meetups, admin.AgendaItems(meetups), admin.Venues(meetups)).
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry")).
-		Plugins(tags.New[models.User]())
+		Plugins(tags.New[models.User](), medialibrary.New[models.User]().AcrossTenants())
 }
 
 func TestANestedResourceNeedsItsSubscriptionUnderItsParentsRecord(t *testing.T) {

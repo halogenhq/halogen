@@ -248,11 +248,11 @@ func TestTheViewPageShowsTheSpeakersAsARunningOrder(t *testing.T) {
 	}
 
 	tests.As(t, client, models.RoleModerator).Get(meetupURL(meetup)).AssertOK().
-		AssertProp("resource.infolist.components.10.component", "RepeatableEntry").
-		AssertProp("resource.infolist.components.10.name", "speakers").
-		AssertProp("resource.infolist.components.10.table.0.label", "Speaker").
-		AssertProp("resource.infolist.components.10.table.3.hiddenHeaderLabel", true).
-		AssertProp("resource.infolist.components.10.children.3.iconOnly", true).
+		AssertProp("resource.infolist.components.11.component", "RepeatableEntry").
+		AssertProp("resource.infolist.components.11.name", "speakers").
+		AssertProp("resource.infolist.components.11.table.0.label", "Speaker").
+		AssertProp("resource.infolist.components.11.table.3.hiddenHeaderLabel", true).
+		AssertProp("resource.infolist.components.11.children.3.iconOnly", true).
 		AssertProp("record.speakers.0.values.name", "Linh").
 		AssertProp("record.speakers.0.values.keynote", true).
 		AssertProp("record.speakers.1.values.name", "Grace").

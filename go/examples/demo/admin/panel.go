@@ -220,13 +220,15 @@ func Panel() *halogen.Panel[models.User] {
 		// the sidebar counts a destination that missed its night's archive,
 		// and the queued work is the Operations cluster's. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
-		// of the Events desk.
+		// of the Events desk, and so are the photos that the community team
+		// adds to the meetups.
 		Plugins(
 			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),
 			topicsPlugin(),
+			photosPlugin(),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.

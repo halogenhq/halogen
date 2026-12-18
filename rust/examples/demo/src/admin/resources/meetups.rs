@@ -14,6 +14,7 @@ use halogen::table::{
     TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Icon, Status, SubNavigation, Width};
+use halogen_media_library::{MediaThumbnails, MediaUpload};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
@@ -23,6 +24,7 @@ use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, Uplo
 use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
+use crate::admin::photos::{meetup_photos, thumbnails};
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
 use crate::admin::topics::topics;
@@ -252,6 +254,10 @@ impl halogen::ResourceHooks for MeetupResource {
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
+                // The night's photos, which the event page shows after the meetup, in the organiser's order.
+                MediaUpload::related("photos", meetup_photos())
+                    .label("Photos")
+                    .column_span_full(),
                 // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
                 // share a GitHub account, and the event page shows each one's headshot. The organisers
                 // drag the speakers into the order they take the stage, which their numbers show, and copy a
@@ -353,6 +359,7 @@ impl halogen::ResourceHooks for MeetupResource {
                 .badge()
                 .color(Color::Gray)
                 .placeholder("No keywords"),
+            MediaThumbnails::entry("photos").label("Photos").column_span_full(),
             RepeatableEntry::new(Meetup::speakers)
                 .label("Speakers")
                 .placeholder("No guest speakers")
@@ -386,6 +393,10 @@ impl halogen::ResourceHooks for MeetupResource {
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table
             .columns((
+                // The night's first photos beside its title, as the event page leads with them.
+                MediaThumbnails::column("thumbnails", thumbnails())
+                    .label("Photos")
+                    .toggleable(),
                 TextColumn::new(Meetup::title).sortable().searchable(),
                 TextColumn::new(Meetup::kind)
                     .badge()

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use halogen_media_library::spatie_medialibrary::{MediaLibrary, ModelRef};
 use halogen_tags::spatie_tags::{self, HasTags};
 use laravel::db::seeder;
 use laravel::model::create;
@@ -147,6 +148,36 @@ const SLIDES: (&str, &[u8]) = (
 
 /// The name that the first meetup's deck had on its speaker's computer.
 const SLIDES_NAME: &str = "Shipping Rust - Rust in production.pdf";
+
+/// A photo of a meetup: its name, its file's name and its contents.
+type Photo = (&'static str, &'static str, &'static [u8]);
+
+/// The community team's photos of the first two meetups, by the meetup's index in `MEETUPS`, in their order.
+const PHOTOS: [(usize, &[Photo]); 2] = [
+    (
+        0,
+        &[
+            (
+                "Lan Phan on stage",
+                "stage.jpg",
+                include_bytes!("media/meetups/stage.jpg"),
+            ),
+            (
+                "A full house",
+                "audience.jpg",
+                include_bytes!("media/meetups/audience.jpg"),
+            ),
+        ],
+    ),
+    (
+        1,
+        &[(
+            "Tuning at the tables",
+            "workshop.jpg",
+            include_bytes!("media/meetups/workshop.jpg"),
+        )],
+    ),
+];
 
 const MEETUPS: [Event; 8] = [
     Event {
@@ -376,12 +407,13 @@ const TOPICS: [(&str, &str); 10] = [
 ];
 
 /// The events desk: four venues with their photos, the meetups' topics, and eight meetups, five past and three
-/// upcoming, one online and one paid, with their topics, programmes and speakers.
+/// upcoming, one online and one paid, with their topics, programmes, speakers, and the first two's photos.
 #[seeder]
 pub async fn events() -> laravel::Result<()> {
     let public = storage::disk("public")?;
     public.put(SLIDES.0, SLIDES.1).await?;
 
+    let library = laravel::resolve::<MediaLibrary>().await?;
     let names = spatie_tags::Tags::new("en")?;
     let mut topics = BTreeMap::new();
     for (en, vi) in TOPICS {
@@ -468,6 +500,17 @@ pub async fn events() -> laravel::Result<()> {
         .await?;
         let assigned: Vec<i64> = event.topics.iter().map(|topic| topics[topic]).collect();
         meetup.taggable().attach(&assigned).await?;
+        for (name, file, bytes) in PHOTOS
+            .iter()
+            .filter(|(at, _)| *at == index)
+            .flat_map(|(_, photos)| *photos)
+        {
+            library
+                .add_media_from_bytes(&ModelRef::from_model(&meetup)?, *file, *bytes)
+                .using_name(*name)
+                .to_media_collection("photos", None)
+                .await?;
+        }
         let past = event.days < 0;
         for (position, (title, (hour, minute), minutes)) in (1..).zip(event.agenda) {
             create!(AgendaItem {
