@@ -6,7 +6,7 @@ This directory, `rust/examples/demo/deploy/cloudflare` in Halogen's repository, 
 
 A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the request's host. The Durable Object runs one `basic` container of the image that `container/Dockerfile` describes.
 
-- **The processes.** `container/start.sh` runs the server, with a queue worker and the scheduler beside it, which it starts again when they stop. The jobs wait in the database, a backup that "Back up now" starts among them.
+- **The processes.** `container/start.sh` runs the server, with a queue worker of every queue and the scheduler beside it, which it starts again when they stop. The jobs wait in the database, a backup that "Back up now" starts among them.
 - **The data.** A container that starts from the image builds and seeds a SQLite database and syncs the schedule's tasks for the Schedule page (`container/seed.sh`). What visitors change stays until one of them resets the demo or a deploy replaces the image.
 - **Backups.** The Backup plugin writes its archives to `storage/app/backups`, on the container's disk, and dumps the database with the image's `sqlite3`.
 - **Resetting.** "Reset the demo" in the user menu runs `container/seed.sh`, which the image names in `DEMO_RESET_COMMAND`. It deletes the uploads and the backups, rebuilds the database, seeds it and syncs the schedule's tasks, which signs everyone out.
