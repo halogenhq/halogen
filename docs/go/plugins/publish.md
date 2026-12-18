@@ -25,16 +25,16 @@ Generate a maintenance banner with a custom element. `--repository` is required,
 laravel make:halogen-plugin MaintenanceBanner --module --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-The command writes a repository in `packages/halogen-maintenance-banner`, with the module in `go/`.
+The command writes a repository in `packages/halogen-maintenance-banner`, with the module in `go/`:
 
 | Path | Purpose |
 |---|---|
 | `go/go.mod` | The module's path, the Go version, and the version of Halogen that generated it |
 | `go/plugin.go` | The plugin, its settings, its installation and its embedded bundle |
-| `go/plugin_test.go` | The conformance test and feature tests on an application of their own |
+| `go/plugin_test.go` | The conformance test, and feature tests on an application of their own |
 | `go/dist/`, `go/resources/js/` | Copies of what `ui/` builds: the files that the module embeds and the props schemas |
 | `go/README.md` | Installation, settings and compatibility, for pkg.go.dev |
-| `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, and a private `package.json` with the build and test scripts |
+| `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, the element cases in `tests/`, and a private `package.json` with the build and test scripts |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
 | `.github/` | The checks of each part, the directory's compatibility check, the release workflow and Dependabot's updates |
@@ -50,12 +50,18 @@ laravel make:halogen-plugin LinkChecker --module --element --migration --reposit
 | `go/migrations/<timestamp>_create_link_checker_table.go` | The table, with a binary collation for its name on MySQL and MariaDB |
 | `go/migrations/migrations.go` | `All`, the list of the plugin's migrations |
 | `go/plugin.go` | The migrations, added in `Install` |
-| `go/plugin_test.go` | The MySQL driver beside SQLite's and PostgreSQL's |
+| `go/plugin_test.go` | MySQL's driver beside SQLite's and PostgreSQL's |
 | `.github/workflows/go.yml` | Tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-The command prints what it leaves to you. Run `go mod tidy` in `go/`. To try the plugin in your application, run the printed `go mod edit -replace` and `go mod tidy`, then list `maintenancebanner.New[models.User]()` in the panel's `Plugins`.
+The command prints what it leaves to you:
+
+- Run `go mod tidy` in `go/`.
+- With `--element`, install the element cases' packages in `ui/` and run `npm test`.
+- To try the plugin in your application, run the printed `go mod edit -replace` and `go mod tidy`, then list `maintenancebanner.New[models.User]()` in the panel's `Plugins`.
 
 The generated workflows run once the directory is a repository of its own. The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in both editions for a plugin named Example, with its workflows at work. Start your own plugin with the command, which writes your names in place of Example's.
+
+A theme and an icon set are packages of the same kind. `make:halogen-theme --module` writes a [theme module](../extending/themes.md#write-a-theme-crate), and `make:halogen-icon-set` an [icon set](../panels/icons.md#publish-a-set), each with the same workflows. You publish and list them as this page shows.
 
 ## Lay out the module [#lay-out-the-crate]
 
@@ -97,7 +103,7 @@ The plugin's `ID` and its embedded namespace are the name without a leading `hal
 
 Follow Semantic Versioning and record each release in `CHANGELOG.md`. Every edition of the plugin has the same version. Keep `ID` stable. `halogen:doctor` reads the installed release from the build information that Go records in the binary, so the plugin declares no version of its own.
 
-The browser files implement one schema version. Return that integer from `Schema` and give it to each module's `Schema`. A mismatch with the application's Halogen stops startup:
+The browser files implement one schema version. Return that integer from `Schema` and give it to each module's `Schema`, and the boot refuses a module that names another. A mismatch with the application's Halogen stops the start:
 
 ```text
 the maintenance-banner plugin (*maintenancebanner.Plugin[shop/models.User]) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
@@ -157,15 +163,15 @@ Document the optional constraint in the README, and test it against a fixture ta
 
 ## Read the plugin's settings [#discover-the-plugins-settings]
 
-`Install` reads each setting from `app.Env()`, the process's environment and `.env`, and keeps the result with `app.Services`. A handler, a hook or a job reads the settings with `laravel.ServicesOf[*Config](ctx)`. A required setting that is missing, or a value that the plugin can't run with, is `Install`'s error, which stops startup with the panel's and the plugin's names.
+`Install` reads each setting from `app.Env()`, the process's environment and `.env`, and keeps the result with `app.Services`. A handler, a hook or a job reads the settings with `laravel.ServicesOf[*Config](ctx)`, which the generated `ConfigOf(ctx)` wraps. A required setting that is missing, or a value that the plugin can't run with, is `Install`'s error, which stops the start with the panel's and the plugin's names.
 
 `Install` runs once for the application, with the value of the first panel that lists the plugin. Add migrations, listeners, commands and jobs there. What differs between panels belongs on the plugin's value, through its setters. [Installation](reference.md#installation) says what the panel does with it.
 
 ## Package the browser assets
 
-`ui/` is the frontend's one source. `npm run build` copies its output into `go/dist/` and its props schemas into `go/resources/js/`. The `ui` workflow fails when a copy differs from what `ui/` builds, so edit the sources, run the build and commit both.
+`ui/` is the frontend's one source. `npm run build` copies the built files into `go/dist/` and the props schemas into `go/resources/js/`. The `ui` workflow fails when a copy differs from what `ui/` builds, so edit the sources, run the build and commit both.
 
-With `--element`, write [the custom element](../../shared/custom-elements.md) in plain JavaScript, which needs no bundler, and register `MaintenanceBannerNotice`. Keep `maintenance-banner.js`, the files it imports and `maintenance-banner.css` in `ui/src/`. Every renderer loads that module.
+With `--element`, write [the custom element](../../shared/custom-elements.md) in plain JavaScript, which needs no bundler, and register `MaintenanceBannerNotice`. Keep `maintenance-banner.js`, the files it imports and `maintenance-banner.css` in `ui/src/`, which the build copies as they are. Every renderer loads that module.
 
 For a renderer's components, the generator writes `ui/vite.config.ts` from the renderer's `extensions.vite.config` template and prints the packages to install. `npm run build` bundles `ui/src/maintenance-banner.ts` into `ui/dist/` and copies every emitted chunk. Keep the [import map's dependencies](../../shared/asset-module-contract.md) external. `npm run watch -- --outDir ../go/dist` bundles into the module on each change.
 
@@ -208,7 +214,7 @@ git ls-files go
 
 ## Build the module on its own [#build-the-crate-on-its-own]
 
-The generated `go.mod` requires the Halogen version that generated it, and `go mod tidy` adds Laravel for Go at the version that Halogen requires. Commit `go.sum` with `go.mod`, and keep both as `go mod tidy` writes them, which the `lint` job checks. A `replace` directive applies to your own builds alone, so an application never sees it.
+The generated `go.mod` requires the Halogen version that the generating application built with, and `go mod tidy` adds Laravel for Go at the version that Halogen requires. When the application points Halogen at a directory with a `replace` directive, Go records no version, so `go.mod` requires none until `go mod tidy` resolves one. Commit `go.sum` with `go.mod`, and keep both as `go mod tidy` writes them, which the `lint` job checks. A `replace` directive applies to your own builds alone, so an application never sees it.
 
 The module imports no database driver: the application lists one in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database:
 
@@ -244,15 +250,15 @@ An application builds one Halogen, the highest version that it or any of its plu
 
 Test the module with `halogentest`:
 
-- `halogentest.AssertPluginConforms(t, panel, id, schemas)` boots the panel, checks the plugin's schema version, and validates its resources' and render hooks' schemas against the contract. Run it for each renderer that you support, with each value of the plugin that your README shows.
-- With `os.DirFS("resources/js/halogen")` as `schemas`, it checks the props that each component receives once against its `<name>.schema.json`. A mismatch names the component, its owner and the rule.
+- `halogentest.AssertPluginConforms(t, panel, id, schemas)` boots the panel, as `AssertPanelBoots` does, checks the plugin's schema version, and validates its resources' and render hooks' schemas against the contract. Run it for each renderer that you support, with each value of the plugin that your README shows.
+- With `os.DirFS("resources/js/halogen")` as `schemas`, it checks the props that each component receives once against its `<name>.schema.json`, and fails on such a component without one. A mismatch names the component, its owner and the rule.
 - For another panel ID, tenants or a resource that the plugin requires, build the panel in the test, and the check takes it as you configured it.
-- `laraveltest.New` with `laravel.Options` gives the feature tests an application of their own, whose panel installs the plugin. `laraveltest.RefreshDatabase` migrates its tables.
+- `laraveltest.New` with `laravel.Options` gives the feature tests an application of their own, whose panel installs the plugin, and `laraveltest.RefreshDatabase` migrates its tables. The generated tests check that the panel serves the plugin's module and that `Install` kept the settings.
 - A panel with a queued action shows `DatabaseNotifications(halogentest.FixtureNotifications())`, the test kit's own, whose table `halogentest.FixtureMigrations` creates. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
 
 `AssertPluginConforms` runs no `Install`. Test a configured message with `laraveltest.Env`, since the empty default hides the banner. For props that `PropsFunc` computes on each visit, `halogentest.AssertRenderHookProps` reloads them in a request and checks them against the component's schema.
 
-Declare a user type in the tests with an `ID` field, the three methods of `auth.Authenticatable` and those of the plugin's interface, with the abilities that each test needs: an editor who may and a reader who may not, whose denials are tests too. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
+Declare a user type in the tests with an `ID` field, the three methods of `auth.Authenticatable` and those of the plugin's interface, with the abilities that each test needs: an editor who may and a reader who may not, whose denials are tests too.
 
 `npm test` in `ui/` runs `tests/elements.test.ts`, whose `runPluginElements` from `@halogenhq/conformance/plugin` checks the elements against the [element contract](../../shared/frontend-conformance.md).
 
@@ -270,7 +276,7 @@ The generated workflows run on pull requests and on pushes to `main`. `go.yml` a
 
 The `test` job runs on SQLite in memory and on a PostgreSQL 19 service. With `--migration`, it adds MySQL 9.7 and MariaDB 12.3, each leg with its own image and `DATABASE_URL`. The workflows pin each action by commit, and Dependabot proposes each update once its release is a week old.
 
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that a caret range of it allows and that isn't retracted, with the Laravel for Go that the release requires and the newest patch of that minor. For each pair, it builds an application with the plugin once. Then, on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3 in turn, it runs the plugin's migrations and the conformance check on each renderer, and opens the panel's first page. While Halogen has no release, it checks the required commit alone, so a change on Halogen's `main` branch reaches the check once you raise the requirement.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes the Halogen version that `go.mod` requires and each later release that is compatible with it, with the Laravel for Go that the release requires and the newest patch of that minor. For each pair, it builds an application with the plugin once. Then, on SQLite, PostgreSQL 19, MySQL 9.7 and MariaDB 12.3 in turn, it runs the plugin's migrations and the conformance check on each renderer, and opens the panel's first page. While Halogen has no release, it checks the required commit alone, so a change on Halogen's `main` branch reaches the check once you raise the requirement.
 
 Once the plugin is listed, the directory runs the same check each night on every combination of its latest release that hasn't run, and runs each one again after a week. The listing's page shows each result with a link to its run, so your own CI shows a failure before your listing does.
 
@@ -361,7 +367,7 @@ Each image comes in a light and a dark variant, as WebP: the cover at exactly 16
 
 Versions, licenses, stars and importers come from pkg.go.dev, the Go module proxy and GitHub. Open the pull request from the GitHub account that owns the module's repository. For an organization's repository, its `CODEOWNERS` on the default branch names your account, not a team, for `*` or for the module's directory, `/go/`.
 
-The directory builds the plugin as the `.github/workflows/compatibility.yml` on the default branch of the repository that the module proxy fetched the latest release from. It checks that release with the `plugin` and `renderers` of the job whose `package` is your module's path, so keep the generated workflow: without it, the check fails. A paid module that isn't public skips the check, and its page says so.
+The directory builds the plugin as the `.github/workflows/compatibility.yml` on the default branch of the repository that the module proxy fetched the latest release from. It checks that release with the `plugin` and `renderers` of the job whose `package` is your module's path, so keep the generated workflow: without it, the check fails. A theme's and an icon set's job carries its `mode`, which the generators write. A paid module that isn't public skips the check, and its page says so.
 
 The listing's page shows the README in the module's zip, the changelog at the release's commit, each Halogen release's result on each engine, and the numbers with the day they were read. The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Review a plugin's code, routes and dependencies yourself before you install it.
 

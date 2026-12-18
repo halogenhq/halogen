@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 use super::definition::ActionSpec;
 use super::{BulkOutcome, RecordOutcome};
 use crate::broadcast::gathered;
+use crate::form::has_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
@@ -395,6 +396,12 @@ pub(super) fn assert_queueable(name: &str, definition: &ActionSpec) {
         !definition.downloads && !definition.undoable && !definition.is_optimistic(),
         "the action `{name}` runs on the queue, after the request: it can't download a file, show its \
          outcome at once or offer an undo",
+    );
+    // A job has no session, which the uploads of a modal belong to.
+    assert!(
+        !definition.form.as_ref().is_some_and(has_uploads),
+        "the action `{name}` runs on the queue, whose jobs have no session for the files that its modal uploads: \
+         drop its `queued()` or its file fields",
     );
 }
 

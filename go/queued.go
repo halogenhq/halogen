@@ -353,11 +353,12 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	gathered, tell := gather(req)
 	defer tell()
 	outcomes, err := pg.runQueued(req.WithContext(gathered), run)
-	// The worker stopped the job at its timeout, so its records fail as out of time.
+	// The worker stopped the job at its timeout, so its records fail as out of time, even where the run counted the
+	// cancelled context as a record's failure and went on.
 	_, timedOut := errors.AsType[*queue.TimeoutError](context.Cause(ctx))
 	switch {
-	case err != nil && timedOut:
-		outcomes, req = run.outOfTime(req, pg.panel), req.WithContext(context.WithoutCancel(req))
+	case timedOut:
+		outcomes, req, err = run.outOfTime(req, pg.panel), req.WithContext(context.WithoutCancel(req)), context.Cause(ctx)
 	case err != nil:
 		return jobError(err)
 	}

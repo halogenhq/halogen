@@ -13,17 +13,17 @@ prerequisites:
 filament: IconColumn
 ---
 
-`IconColumn` displays a symbol for a stored value, each item in a list or the presence of related records.
+`IconColumn` displays an icon for a stored value, for each item in a list or for the presence of related records.
 
 ## Usage
 
-Put the order status beside the searchable order number. In `OrderResource`, import `HasIcon` and `HasColor` so the column can use the mappings on `OrderStatus`.
+Put the order status beside the searchable order number. In `OrderResource`, import `HasIcon` and `HasColor` so that the column can use the mappings on `OrderStatus`.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."'}
 
-**Binds to:** a model column, a list through `IconColumn::list` or a relation through `IconColumn::exists`.
+**Binds to:** a model column through `IconColumn::new`, a list column through `IconColumn::list`, a relation through `IconColumn::exists`, or a column of a [relation manager](../resources/relation-managers.md)'s join row through `IconColumn::join_row`.
 
-**Compiles only on:** serializable keys for value mappings, `bool` for boolean options and `ListItems` for a list. A stock count can't use boolean display.
+**Compiles only on:** keys of the column's type for the value mappings, a `bool` column for the boolean options, and a list column for `IconColumn::list`. `sortable` exists only on a column of one stored value, and `wrap` only on a list. A stock count can't use boolean display:
 
 <details>
 <summary><code>boolean()</code> requires a <code>bool</code> column</summary>
@@ -41,181 +41,186 @@ error[E0277]: a boolean component can't show a column of type `i32`
 
 </details>
 
+An `Icon` is a Lucide icon, such as `Icon::Truck`, or a custom one that an [icon set](../panels/icons.md#icon-sets) draws, such as `Icon::custom("shop-icons-mark")`. The list's response carries the drawing of each custom icon that the column names.
+
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Value icons](#icons) | `icons` | `(value, Icon)` pairs | Maps values to symbols. |
+| [Value icons](#icons) | `icons` | `(value, Icon)` pairs | Maps values to icons. |
 | [Value colors](#colors) | `colors` | `(value, Color)` pairs | Maps values to panel colors. |
-| [Value labels](#labels) | `labels` | `(value, label)` pairs | Names each symbol. |
-| [Icons only](#icon_only) | `icon_only` | None | Shows labels on hover or focus. |
+| [Value labels](#labels) | `labels` | `(value, label)` pairs | Names each icon. |
+| [Icons only](#icon_only) | `icon_only` | Nothing | Shows labels on hover or focus. |
 | [Size](#size) | `size` | `IconSize` | Sets the icon dimensions. |
-| [Boolean display](#boolean) | `boolean` | None | Displays a check or cross. |
+| [Boolean display](#boolean) | `boolean` | Nothing | Displays a check or a cross. |
 | [True icon](#true_icon) | `true_icon` | `Icon` | Replaces the check. |
 | [False icon](#false_icon) | `false_icon` | `Icon` | Replaces the cross. |
 | [True color](#true_color) | `true_color` | `Color` | Colors the true state. |
 | [False color](#false_color) | `false_color` | `Color` | Colors the false state. |
-| [Record icons](#icon_with) | `icon_with` | `Fn(&Order) -> Option<Icon>` | Chooses an icon for a row. |
-| [Record colors](#color_with) | `color_with` | `Fn(&Order) -> Option<Color>` | Colors an icon for a row. |
-| [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&Order) -> impl Into<Option<String>>` | Supplies a row's tooltip. |
-| [Sorting](#sortable) | `sortable` | None | Orders by the stored value. |
-| [List of icons](#iconcolumnlist) | `IconColumn::list` | a list column | Maps each item separately. |
-| [Wrapping](#wrap) | `wrap` | None | Allows several lines of icons. |
-| [Related record presence](#iconcolumnexists) | `IconColumn::exists` | a relation | Shows whether related records exist. |
+| [Record icons](#icon_with) | `icon_with` | `Fn(&M) -> Option<Icon>` | Chooses a row's icon. |
+| [Record colors](#color_with) | `color_with` | `Fn(&M) -> Option<Color>` | Colors a row's icon. |
+| [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&M) -> impl Into<Option<String>>` | Gives a row's tooltip. |
+| [Sorting](#sortable) | `sortable` | Nothing | Orders the list by the stored value. |
+| [List of icons](#iconcolumnlist) | `IconColumn::list` | A list column | Maps each item separately. |
+| [Wrapping](#wrap) | `wrap` | Nothing | Lets a list's icons take several lines. |
+| [Related record presence](#iconcolumnexists) | `IconColumn::exists` | A relation | Shows whether related records exist. |
 
-For labels, visibility and cell links, see [Column basics](column-basics.md).
+`M` stands for the resource's model. For the label, visibility, width and cell links that every column shares, see [Column basics](column-basics.md).
 
 ## Icons by value
 
 ### Value icons [#icons]
 
-In the orders column tuple, pass `IconColumn::icons` pairs for the statuses you want to mark. Import `halogen::Icon` for the clock, truck and package. Unmapped values have no symbol. A repeated key takes its last mapping.
+`IconColumn::icons` takes pairs of a value and the icon that it shows, here for three of the order statuses. Import `halogen::Icon` for the clock, the truck and the package. A value without an icon shows a muted dash, which assistive technology reads as **Empty**. A value given twice keeps its last icon.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icons)
+[`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icons)
 
 ### Value colors [#colors]
 
-Pair the shared icons with a smaller color map. Here `Color::Warning` highlights the pending clock. Other icons keep the text color. The last color for a key wins.
+`colors` takes pairs of a value and a panel color. Here `Color::Warning` marks the pending clock, and the other icons keep the text color. A value given twice keeps its last color.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/4]{meta='preview="A Status column with an amber clock for Pending and a truck and package in the text color."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.colors)
+[`colors` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.colors)
 
 ### Value labels [#labels]
 
-Use `labels` to place a name beside each icon. Assistive technology reads that label in place of the symbol. Supply boolean keys for a boolean column, for example `[(true, "Featured"), (false, "Not featured")]`. Repeating a key replaces the label.
+`labels` puts a name beside each icon, words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog) in the request's locale, and assistive technology reads it in place of the icon. A boolean column takes boolean keys, as in `[(true, "Featured"), (false, "Not featured")]`. A value given twice keeps its last label.
 
-Without a label, the accessible name comes from the value. Boolean icons use localized yes and no names.
+Without a label, the icon is named by its value, and a boolean icon by the catalog's yes or no.
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.labels)
+[`labels` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.labels)
 
 ### Icons only [#icon_only]
 
-Pair `icon_only()` with `labels` when space is tight. Hovering or focusing the icon reveals its label in a tooltip. The accessible name stays available.
+`icon_only` shows each icon alone, for a narrow column. Hovering or focusing the icon shows its label in a tooltip, and assistive technology still reads the label.
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_only)
+[`icon_only` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_only)
 
 ### Size
 
-Import `IconSize` from `halogen::table`. Sizes run from `ExtraSmall` (12 pixels) to `TwoExtraLarge` (32 pixels). The default is `Large` (20 pixels). This status column uses `Small`.
+`size` takes an `IconSize` from `halogen::table`, from `ExtraSmall` (12 pixels) to `TwoExtraLarge` (32 pixels). The default is `Large` (20 pixels). This status column uses `Small`, 16 pixels.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/5]{meta='preview="A Status column of small icons in the text color: a truck, a package and a clock."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.size)
+[`size` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.size)
 
 ## Booleans
 
 ### Boolean display [#boolean]
 
-On the products table, `boolean()` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.
+On the products table, `boolean` draws a check in the success color for featured products and a gray cross for the rest. The shapes and their names tell the states apart without color.
 
-::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/6]{meta='preview="A Featured column with a green check for the headphones and a red cross for the earbuds."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/6]{meta='preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)
+[`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)
 
 ### True icon [#true_icon]
 
-Each of the following `table` functions accepts and returns `Table<Product>`. Setting either boolean icon or color selects boolean display. Use `true_icon` to give featured products a star while retaining the cross for false.
+Each of the following `table` functions takes and returns a `Table<Product>`. Each true or false icon or color makes the column boolean too. `true_icon` gives featured products a star and keeps the cross for the rest.
 
-::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/7]{meta='preview="A Featured column with a green star for the headphones and a red cross for the earbuds."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/7]{meta='preview="A Featured column with a green star for the headphones and a gray cross for the earbuds."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_icon)
+[`true_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_icon)
 
 ### False icon [#false_icon]
 
-For a quieter false state, set `false_icon` to `Icon::Minus`. Featured products keep their check.
+For a quieter false state, `false_icon` sets `Icon::Minus`. Featured products keep their check.
 
-::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/8]{meta='preview="A Featured column with a green check for the headphones and a red minus for the earbuds."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/8]{meta='preview="A Featured column with a green check for the headphones and a gray minus for the earbuds."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_icon)
+[`false_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_icon)
 
 ### True color [#true_color]
 
-This table imports `halogen::Color` and uses `true_color` to draw the check in the warning color.
+This table imports `halogen::Color` and draws the check in the warning color with `true_color`.
 
-::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/9]{meta='preview="A Featured column with an amber check for the headphones and a red cross for the earbuds."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/9]{meta='preview="A Featured column with an amber check for the headphones and a gray cross for the earbuds."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_color)
+[`true_color` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_color)
 
 ### False color [#false_color]
 
-To leave the success check in place and mute the cross, set `false_color` to `Color::Gray`.
+`false_color` sets the cross's color, here `Color::Gray`, the color that it has by default. The check keeps the success color.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/10]{meta='preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_color)
+[`false_color` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_color)
 
 ## Icons per record
 
+The list runs these closures on the server, for each row of the page, and the row carries their answers under `$cells`, by the column's name. A row leaves out `$cells` where no closure gives it a value.
+
 ### Record icons [#icon_with]
 
-`icon_with` receives a `&Order` on the server. An open order with notes gets `Icon::MessageSquare`. Returning `None` keeps the enum's status icon.
+`icon_with` takes the `&Order` of each row and returns an icon, in place of the icon by value and the true and false icons. An open order with notes gets `Icon::MessageSquare`. `None` keeps the status's own icon.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/11]
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_with)
+[`icon_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_with)
 
 ### Record colors [#color_with]
 
-Import `laravel::time::ToSpan` for `48.hours()`. The closure returns `Some(Color::Danger)` for open orders older than that cutoff. Other rows retain the colors from `OrderStatus::colors()`.
+`color_with` returns a color in place of the colors by value and the true and false colors. Import `laravel::time::ToSpan` for `48.hours()`. The closure returns `Some(Color::Danger)` for an open order placed before that cutoff, and the other rows keep the colors of `OrderStatus::colors()`.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/12]
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_with)
+[`color_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_with)
 
 ### Record tooltips [#tooltip_with]
 
-Use `tooltip_with` to return text or optional text for hover and focus. With `halogen::HasLabel` in scope, `order.status.label().text()` supplies the wording, in the request's locale.
+`tooltip_with` returns text, or an `Option` of it, that shows on hover and focus of the cell. With `halogen::HasLabel` in scope, `order.status.label().text()` gives the status's wording in the request's locale.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/13]
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_with)
+[`tooltip_with` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_with)
 
 ## Sorting
 
 ### Sorting [#sortable]
 
-This `Table<Order>` function adds `sortable()` to the status icons. The header and **Sort by** use the stored status. See [Sort a table](sort.md) for multiple levels.
+This `Table<Order>` function adds `sortable` to the status icons. The header and **Sort by** order the list by the stored status. [Sort a table](sort.md) covers several levels.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/14]{meta='preview="A Status column with a sortable header above a truck, a package and a clock."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.sortable)
+[`sortable` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.sortable)
 
 ## List of icons [#iconcolumnlist]
 
-In `CustomerResource`, `IconColumn::list` reads `Customer::contact_channels`. Each `ContactChannel` supplies a small icon under **Reach by**. You can also map colors by item. An empty list uses the empty display. List columns don't offer sorting.
+`IconColumn::list` shows an icon for each item of a list column, keyed by the items. In `CustomerResource`, it reads `Customer::contact_channels`, and each `ContactChannel` gives a small icon under **Reach by**. `colors` and `labels` map items too. An empty list shows the same dash, and the table can't sort by a list.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/15]{meta='title="src/admin/resources/customers.rs" preview="Customers with a Reach by column of small icons: a mail and a speech bubble for Ethan Carter, a mail for Poppy Turner."'}
 
 ### Wrapping [#wrap]
 
-This customer table labels the column **Via** and sets its width to `1%`. With `wrap()`, the extra-large icons can occupy separate lines.
+A list's icons stay on one line. This customer table labels the column **Via** and sets its width to `1%`, and with `wrap`, the 32-pixel icons take separate lines.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/16]{meta='preview="Customer names beside a narrow Via column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.wrap)
+[`wrap` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.wrap)
 
 ## Related record presence [#iconcolumnexists]
 
-Add `IconColumn::exists` directly to the customer resource's column tuple. The relation path gives the boolean its name, `orders_exists`. One additional query supplies the answers for the page. The boolean icon and color options apply.
+`IconColumn::exists` shows a check or a cross for whether the relation relates any record. Add it to the customer resource's columns. The relation gives the column its name, `orders_exists`, and the list loads each page's answers with one more query. The boolean icon and color options apply, and the table can't sort by it.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/17]{meta='preview="A Has ordered column with a green check for both customers."'}
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.exists)
+[`exists` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.exists)
 
 ## Testing
 
-To test the overdue color, put the [record color callback](#color_with) on the registered orders table. The test creates an order placed 72 hours ago and checks the first row's `$cells.status.color` for `danger`.
+To test the overdue color, put the [record color closure](#color_with) on the registered orders table. This [test](../testing/tables.md) creates an order placed 72 hours ago, searches for it, and checks the first row's `$cells.status.color` for `danger`.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/icon_column.rs#tables/icon-column/18]{meta='title="tests/orders.rs"'}
 
-On a populated list, isolate the order before checking row zero. Halogen omits overrides when none apply. [Test tables](../testing/tables.md) covers response assertions.
+On a populated list, find the order by its number before checking row zero.
 
 ## See also
 
 - How-to: [Lay out a table on every screen](layout.md)
 - Reference: [Column basics](column-basics.md)
+- Reference: [Icons](../panels/icons.md)
 - Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
