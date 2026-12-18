@@ -40,17 +40,23 @@ pub(crate) trait RelatedValue: Send + Sync {
         false
     }
 
-    /// Checks what `input` writes beside the field's own rules, against `stored`, the record's values on an edit, with
-    /// `files`, the uploads that the save may take.
+    /// What of `value`, the field's value as the edit page holds it, the page's version hashes.
+    fn versioned(&self, value: Value) -> Value {
+        value
+    }
+
+    /// Checks what `input` writes beside the field's own rules, against `record`, the record that an edit changes,
+    /// and `stored`, its values, with `files`, the uploads that the save may take.
     fn check<'a>(
         &'a self,
         form: &'a FormSpec,
         writer: &'a dyn Writer,
         input: &'a FormInput,
+        record: Option<&'a ErasedRecord<'a>>,
         stored: Option<&'a Map<String, Value>>,
         files: &'a RelatedFiles,
     ) -> BoxFuture<'a, ()> {
-        let _ = (form, writer, input, stored, files);
+        let _ = (form, writer, input, record, stored, files);
         Box::pin(async { Ok(()) })
     }
 

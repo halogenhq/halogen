@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Display;
 
+use serde::{Serialize, Serializer};
+
 /// An application's catalog of messages, keyed by the variants of a unit-only enum, which
 /// `#[derive(halogen::Catalog)]` implements with each locale's messages: a flat JSON object from
 /// keys to messages, as Halogen's own catalogs are. A variant's key is its name in snake case, as
@@ -169,6 +171,11 @@ pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
 /// The text of a label: words as they are, or a key of a [`Catalog`], which resolves in the
 /// request's locale each time the panel renders it. A builder's `label` takes either, as
 /// `label("Starts")` or `label(Forge::StartsAt)`.
+///
+/// A label serializes as its [`text`](Self::text), so a custom component's `Props` may hold one,
+/// such as a plugin's words from its own catalog: the panel serializes the props as it builds the
+/// request's schema, in the request's locale. The text keeps its `:name` placeholders, which the
+/// component fills.
 #[derive(Clone)]
 pub struct Label(Text);
 
@@ -264,6 +271,12 @@ impl Label {
             ) => key == other && std::ptr::eq(messages(), others()) && count == other_count && values == other_values,
             _ => false,
         }
+    }
+}
+
+impl Serialize for Label {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.text())
     }
 }
 
@@ -401,6 +414,14 @@ pub(crate) mod tests {
         );
         assert_eq!(Label::from(Forge::Calendar).text(), "Calendar");
         assert_eq!(Label::from("Starts").text(), "Starts");
+    }
+
+    #[test]
+    fn a_label_serializes_as_its_text_with_its_placeholders() {
+        assert_eq!(
+            serde_json::to_value([Label::from(Forge::MeetupsThisWeek), Label::from("Starts")]).unwrap(),
+            serde_json::json!([":count meetups this week", "Starts"])
+        );
     }
 
     #[test]

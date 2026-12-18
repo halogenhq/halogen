@@ -23,11 +23,19 @@ import (
 	"halogenhq.dev/halogen/internal/users"
 )
 
+// A registeredCatalog is a catalog that the panel registered: plugin is the
+// ID of the plugin whose Register did, whose catalog needs en alone, since a
+// plugin can't know the locales of the panels that install it.
+type registeredCatalog struct {
+	catalog i18n.AnyCatalog
+	plugin  string
+}
+
 type languages struct {
 	locale               string
 	localeFunc           func(r *web.Request, user auth.Authenticatable) (string, error)
 	translations         []translation
-	applicationCatalogs  []i18n.AnyCatalog
+	applicationCatalogs  []registeredCatalog
 	catalogTranslations  []catalogTranslation
 	timezone             string
 	timezoneFunc         func(user auth.Authenticatable) string
@@ -151,8 +159,21 @@ func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
 // fails to boot when a locale of the panel, en or one that Translations
 // adds, has no messages in the catalog or lacks the message of one of its
 // keys, and when the catalog's messages name a key that it doesn't declare.
+// A catalog that a plugin registers from its Register needs en alone: in a
+// locale that it lacks, its keys read in en.
 func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
-	p.engine.languages.applicationCatalogs = append(p.engine.languages.applicationCatalogs, catalog)
+	plugin := ""
+	if p.engine.checks.plugin != nil {
+		plugin = p.engine.checks.plugin.id
+	}
+	catalogs := p.engine.languages.applicationCatalogs
+	if i := slices.IndexFunc(catalogs, func(registered registeredCatalog) bool { return registered.catalog == catalog }); i >= 0 {
+		if plugin == "" {
+			catalogs[i].plugin = ""
+		}
+		return p
+	}
+	p.engine.languages.applicationCatalogs = append(catalogs, registeredCatalog{catalog: catalog, plugin: plugin})
 
 	return p
 }
@@ -244,7 +265,7 @@ func (l *languages) catalogTranslated() (localize.Translations, []error) {
 	var problems []error
 	for _, added := range l.catalogTranslations {
 		name := added.catalog.Name()
-		if !slices.Contains(l.applicationCatalogs, added.catalog) {
+		if !slices.ContainsFunc(l.applicationCatalogs, func(registered registeredCatalog) bool { return registered.catalog == added.catalog }) {
 			problems = append(problems, fmt.Errorf("the %s catalog's %s translations are for a catalog that the panel doesn't register: add it with Catalog", name, added.locale))
 			continue
 		}
@@ -302,8 +323,15 @@ func (l *languages) boot() []error {
 	}
 	translated, translationProblems := l.catalogTranslated()
 	problems = append(problems, translationProblems...)
-	for _, catalog := range l.applicationCatalogs {
-		problems = append(problems, catalog.Problems(translator.Locales(), translated[catalog.Name()])...)
+	for _, registered := range l.applicationCatalogs {
+		catalog := registered.catalog
+		if registered.plugin == "" {
+			problems = append(problems, catalog.Problems(translator.Locales(), translated[catalog.Name()])...)
+			continue
+		}
+		for _, problem := range catalog.Problems([]string{i18n.English}, translated[catalog.Name()]) {
+			problems = append(problems, fmt.Errorf("the %s plugin: %w", registered.plugin, problem))
+		}
 	}
 	modules := map[string]assets.Generated{}
 	for _, locale := range translator.Locales() {

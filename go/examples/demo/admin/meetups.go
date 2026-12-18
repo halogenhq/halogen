@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -483,8 +484,8 @@ func levelOption(level models.Level) schema.SelectOption {
 }
 
 // labelsOf gives each of values its label, as a column or an entry shows it.
-func labelsOf[E ~string](values []E, label func(E) string) []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(values))
+func labelsOf[E ~string](values []E, label func(E) string) []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(values))
 	for _, value := range values {
 		labels = append(labels, table.ValueLabel(value, label(value)))
 	}

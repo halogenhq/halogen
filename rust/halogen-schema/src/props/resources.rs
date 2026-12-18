@@ -22,8 +22,9 @@ pub struct ResourcesIndexProps {
     /// The resource, as the user may see it.
     #[serde(default)]
     pub resource: Resource,
-    /// The table's filters with their related records, which each visit reads again, unlike the
-    /// kept schema: none when the table has no relationship filter.
+    /// The table's filters with the options that each visit reads again for the user, unlike the
+    /// kept schema: a relationship filter's related records and a select filter's options that a
+    /// closure reads. None when the table has neither.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

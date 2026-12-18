@@ -5,6 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -124,8 +125,8 @@ func visibilityColors() []schema.ValueColor {
 	return shown
 }
 
-func visibilityLabels() []schema.ValueLabel {
-	shown := make([]schema.ValueLabel, len(visibilities))
+func visibilityLabels() []i18n.ValueLabel {
+	shown := make([]i18n.ValueLabel, len(visibilities))
 	for i, visibility := range visibilities {
 		shown[i] = table.ValueLabel(string(visibility), visibility.Label())
 	}

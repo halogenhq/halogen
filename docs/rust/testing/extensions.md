@@ -45,7 +45,7 @@ the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the
 
 A plugin crate has no application of its own. `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds one around the panel that a test passes it, signed into by the panel's users. Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns the `ApplicationBuilder`, and `create` builds the application for `#[laravel::test(app = create)]`.
 
-A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`:
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) that asks nothing more of it runs on `FixtureUser`, which serializes and deserializes, so a resource whose queued work carries the user runs its jobs with it:
 
 ::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -72,9 +73,9 @@ func (c *CheckboxList) Options(options ...schema.SelectOption) *CheckboxList {
 
 // EnumOptions adds an option for each of values, such as each constant of
 // an enum type, labelled by their Label method.
-func (c *CheckboxList) EnumOptions[E Labeled](values ...E) *CheckboxList {
+func (c *CheckboxList) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *CheckboxList {
 	for _, value := range values {
-		c.options = append(c.options, Option(fmt.Sprint(value), value.Label()))
+		c.options = append(c.options, enumOption(value, &c.optionKeys))
 	}
 	c.fixed = true
 

@@ -2,12 +2,14 @@ package form
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -86,11 +88,38 @@ func NewCustomField[V any](field *V, component string) *CustomField {
 }
 
 // Props sets the host's own props, which the component receives as they
-// encode to JSON.
+// encode to JSON, each time the panel builds a request's schema: an
+// i18n.Label in them encodes as its message in the request's locale, with
+// its :name placeholders for the component to fill.
 func (c *CustomField) Props(props any) *CustomField {
 	c.hostProps = props
 
 	return c
+}
+
+func (c *CustomField) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	_, props, err := messages.Props(c.hostProps)
+	if err != nil {
+		return nil
+	}
+
+	return hostProps(props)
+}
+
+// hostProps returns the props that a custom component takes for a request,
+// its own as props encodes them, or nil for none.
+func hostProps(props func(ctx context.Context) (jsontext.Value, error)) func(ctx context.Context) (map[string]any, error) {
+	if props == nil {
+		return nil
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		encoded, err := props(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"props": encoded}, nil
+	}
 }
 
 // Default sets the value the create page starts with, a value of the
@@ -131,11 +160,7 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
-	props := c.hostProps
-	if props == nil {
-		props = map[string]any{}
-	}
-	encodedProps, err := json.Marshal(props)
+	encodedProps, _, err := messages.Props(c.hostProps)
 	if err != nil {
 		return schema.Component{}, nil, fmt.Errorf("the %s field's props: %w", resolved.field.Column, err)
 	}

@@ -5,7 +5,7 @@ use laravel::Application;
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::fixture_notification::fixture_migrations;
 use crate::{Panel, PanelId, PanelUser};
@@ -13,8 +13,9 @@ use crate::{Panel, PanelId, PanelUser};
 /// A user of a plugin crate's tests, for a plugin that asks nothing of its users beyond [`PanelUser`]:
 /// each request is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one. A plugin with a
 /// user trait of its own tests with users of a type that its tests declare, which implement the trait
-/// beside it under `tests/`, as Rust's orphan rule allows for a type of the test's own.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// beside it under `tests/`, as Rust's orphan rule allows for a type of the test's own. It serializes
+/// and deserializes, so a job that carries the user, as a resource's queued work may, runs with it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureUser {
     /// The user's key, which the session holds.
     pub id: i64,
@@ -134,4 +135,17 @@ pub fn plugin_app<U: PanelUser, I: PanelId>(base_path: impl AsRef<Path>, panel: 
         .with_providers(|providers| {
             providers.add(panel);
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FixtureUser;
+
+    #[test]
+    fn a_fixture_user_comes_back_from_a_jobs_payload() {
+        let user = FixtureUser::new(7, "Ada");
+        let payload = serde_json::to_string(&user).unwrap();
+        assert_eq!(payload, r#"{"id":7,"name":"Ada"}"#);
+        assert_eq!(serde_json::from_str::<FixtureUser>(&payload).unwrap(), user);
+    }
 }

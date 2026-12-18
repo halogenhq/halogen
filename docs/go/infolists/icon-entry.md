@@ -48,7 +48,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [False color](#false_color) | `FalseColor` | `schema.Color` | Chooses a tone for false. |
 | [Value icons](#icons) | `Icons` | `schema.ValueIcon` pairs | Maps values to icons. |
 | [Value colors](#colors) | `Colors` | `schema.ValueColor` pairs | Maps values to colors. |
-| [Value labels](#labels) | `Labels` | `schema.ValueLabel` pairs | Names the icons. |
+| [Value labels](#labels) | `Labels` | `i18n.ValueLabel` pairs | Names the icons. |
 | [Icon without visible text](#icon_only) | `IconOnly` | None | Moves labels into tooltips. |
 | [Size](#size) | `Size` | `schema.IconSize` | Sets the icon's size. |
 | [Wrapping](#wrap) | `Wrap` | None | Wraps a list of icons. |
@@ -113,7 +113,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Value labels [#labels]
 
-`Labels` maps values to the words that name them, each pair from `table.ValueLabel`. A value without words shows its own.
+`Labels` maps values to the words that name them, each pair from `table.ValueLabel` with words or an `i18n.Label`, which each request reads in its own language. A value without words shows its own.
 
 [`IconEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#IconEntry.Labels)
 

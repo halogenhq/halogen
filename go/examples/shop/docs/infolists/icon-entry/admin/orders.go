@@ -2,6 +2,7 @@ package admin
 
 import (
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -42,8 +43,8 @@ func orderStatusColors() []schema.ValueColor {
 }
 
 // orderStatusLabels are the words of the order's statuses.
-func orderStatusLabels() []schema.ValueLabel {
-	labels := make([]schema.ValueLabel, 0, len(models.OrderStatuses))
+func orderStatusLabels() []i18n.ValueLabel {
+	labels := make([]i18n.ValueLabel, 0, len(models.OrderStatuses))
 	for _, status := range models.OrderStatuses {
 		labels = append(labels, table.ValueLabel(status, status.Label()))
 	}

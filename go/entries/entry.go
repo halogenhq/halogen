@@ -492,6 +492,27 @@ func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
 	}
 }
 
+// withLabels returns props with the entry's labels, shown, in which those of
+// a catalog, keys, read in the request's locale.
+func withLabels(props func(ctx context.Context) (map[string]any, error), shown []schema.ValueLabel, keys messages.Labels) func(ctx context.Context) (map[string]any, error) {
+	if len(keys) == 0 {
+		return props
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		own := map[string]any{}
+		if props != nil {
+			set, err := props(ctx)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(own, set)
+		}
+		own["labels"] = bind.LabelValues(shown, keys.In(ctx))
+		return own, nil
+	}
+}
+
 func (e *entry[C]) finish(probe *bind.Probe, b bound, component schema.BuiltinComponent, err error) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	converted, convertErr := schema.ComponentOf(component)
 	if err = errors.Join(err, convertErr); err != nil {
