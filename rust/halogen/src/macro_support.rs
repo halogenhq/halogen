@@ -145,6 +145,11 @@ pub fn related_value_problems(field: &crate::form::Field) -> Vec<String> {
     field.related_value().map(|value| value.problems()).unwrap_or_default()
 }
 
+/// The message that refuses a record that a link can't take, in the request's locale.
+pub async fn invalid_record() -> String {
+    crate::form::word("validation.record").await
+}
+
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
 pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))

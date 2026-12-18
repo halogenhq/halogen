@@ -22,7 +22,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "errors": { "name": "The tên field is required.", "handle": "The hashtag has already been taken." },
+                "errors": { "name": "Trường tên là bắt buộc.", "handle": "Hashtag đã được dùng." },
                 "props": { "records": { "total": 12, "$etc": true }, "$etc": true }
             }
         },
@@ -33,8 +33,8 @@
                 "json": {
                     "message": "$any",
                     "errors": {
-                        "name": ["The tên has already been taken."],
-                        "handle": ["The hashtag field must only contain letters and numbers."]
+                        "name": ["Tên đã được dùng."],
+                        "handle": ["Trường hashtag chỉ được chứa chữ cái và chữ số."]
                     }
                 }
             }

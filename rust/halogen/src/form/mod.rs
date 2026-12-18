@@ -90,6 +90,7 @@ pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub use related::{Change, Check, Read, RelatedValue, Save, Upload};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
+pub(crate) use rules::{Wording, key_of, with_attribute, word};
 pub use secret::Secret;
 pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema, format_states};
 pub use state::{FormState, StateUpdated};
@@ -750,7 +751,17 @@ mod tests {
         assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
 
         let input = object(json!({ "title": "A", "published": true, "body": "B" }));
-        let (_, written) = form.spec.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
+        let (_, written) = form
+            .spec
+            .resolve(
+                Operation::Edit,
+                input,
+                None,
+                &access,
+                &[],
+                &crate::form::Wording::english(),
+            )
+            .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
         assert!(form.spec.check(&["body"]).is_err(), "a user may not change the field");
     }
@@ -781,11 +792,28 @@ mod tests {
 
         let (_, written) = form
             .spec
-            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access, &[])
+            .resolve(
+                Operation::Create,
+                object(json!({ "title": "A" })),
+                None,
+                &access,
+                &[],
+                &crate::form::Wording::english(),
+            )
             .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A", "views": "1" }));
         let input = object(json!({ "title": "A", "views": "5" }));
-        let (_, written) = form.spec.resolve(Operation::Create, input, None, &access, &[]).unwrap();
+        let (_, written) = form
+            .spec
+            .resolve(
+                Operation::Create,
+                input,
+                None,
+                &access,
+                &[],
+                &crate::form::Wording::english(),
+            )
+            .unwrap();
         assert_eq!(written["views"], json!("5"), "the user's choice wins");
     }
 

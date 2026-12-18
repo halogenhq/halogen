@@ -40,8 +40,8 @@
             "response": {
                 "status": 422,
                 "json": {
-                    "message": "The xuất bản lúc field must be a valid date.",
-                    "errors": { "published_at": ["The xuất bản lúc field must be a valid date."] }
+                    "message": "Trường xuất bản lúc phải là ngày hợp lệ.",
+                    "errors": { "published_at": ["Trường xuất bản lúc phải là ngày hợp lệ."] }
                 }
             }
         },

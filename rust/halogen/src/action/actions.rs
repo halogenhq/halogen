@@ -463,6 +463,21 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         self.actions().map(RecordAction::name).collect()
     }
 
+    /// The related values that its `ReplicateAction`s leave out of their copies, in every panel, each with the
+    /// action's name.
+    pub(crate) fn excluded_related_values(&self) -> Vec<(&str, &'static str)> {
+        let actions = self.entries.iter().flat_map(|(_, entry)| entry.actions());
+        actions
+            .filter_map(|action| Some((action.name(), action.replica()?)))
+            .flat_map(|(name, replica)| {
+                replica
+                    .excluded_related_values()
+                    .iter()
+                    .map(move |value| (name, *value))
+            })
+            .collect()
+    }
+
     /// The names of the actions that run on no record, which a row can't show.
     pub fn record_less_names(&self) -> Vec<&str> {
         self.record_less().map(RecordLessAction::name).collect()

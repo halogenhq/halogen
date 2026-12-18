@@ -13,7 +13,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["The tên field is required."] } }
+                "json": { "message": "$any", "errors": { "name": ["Trường tên là bắt buộc."] } }
             }
         },
         {
@@ -26,7 +26,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "name": ["The tên field is required."] } }
+                "json": { "message": "$any", "errors": { "name": ["Trường tên là bắt buộc."] } }
             }
         },
         {
@@ -48,7 +48,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "site_name": ["The site name field is required."] } }
+                "json": { "message": "$any", "errors": { "site_name": ["Trường site name là bắt buộc."] } }
             }
         },
         {
@@ -92,7 +92,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "subject": ["The subject field is required."] } }
+                "json": { "message": "$any", "errors": { "subject": ["Trường subject là bắt buộc."] } }
             }
         },
         {
@@ -114,7 +114,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "title": ["The title field is required."] } }
+                "json": { "message": "$any", "errors": { "title": ["Trường title là bắt buộc."] } }
             }
         },
         {
