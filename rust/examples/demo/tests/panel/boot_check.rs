@@ -357,7 +357,7 @@ fn a_user_menu_action_added_twice_fails_the_boot() {
 /// Features a category on the home page, on the shortcut that also pins one, and on the command
 /// palette's.
 #[derive(Action)]
-pub struct Feature;
+pub struct FeatureCategory;
 
 /// Pins a category to the top of the menu, on the shortcut that also features one.
 #[derive(Action)]
@@ -377,11 +377,11 @@ impl halogen::ResourceHooks for FeaturedCategoryResource {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Feature>().add::<Pin>()
+        actions.add::<FeatureCategory>().add::<Pin>()
     }
 }
 
-impl Action<FeaturedCategoryResource> for Feature {
+impl Action<FeaturedCategoryResource> for FeatureCategory {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Category>) -> ActionDefinition<Category> {
@@ -418,8 +418,8 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
     assert_eq!(
         boot_report(&panel().resource::<FeaturedCategoryResource>()),
         "the panel at `/admin` can't boot:
-- FeaturedCategoryResource's action `feature` binds `mod+k`, which opens the command palette: give it another key
-- FeaturedCategoryResource's actions `feature` and `pin` both bind `f` on one page: give each its own"
+- FeaturedCategoryResource's action `feature-category` binds `mod+k`, which opens the command palette: give it another key
+- FeaturedCategoryResource's actions `feature-category` and `pin` both bind `f` on one page: give each its own"
     );
 }
 
