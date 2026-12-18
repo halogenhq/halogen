@@ -298,6 +298,13 @@ fn assistant_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                         .to_owned(),
                 );
             }
+            if assistant.share_screens_for.is_some() && panel.ai.screens.is_none() {
+                problems.push(
+                    "its assistant's `share_screens_for` shares the saved screens, and the panel keeps none: add \
+                     `.screens::<S>()`, with the model that `halogen:install --assistant` writes"
+                        .to_owned(),
+                );
+            }
         }
         None if panel.ai.screens.is_some() => problems.push(
             "it keeps the screens that its assistant composes, and has no assistant: add `.assistant(Assistant::new())`, \

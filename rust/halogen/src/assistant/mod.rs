@@ -48,7 +48,7 @@ use crate::widgets::{LoneWidget, Widget, lone};
 /// ```
 pub struct Assistant<U> {
     visible_for: Option<BoxAbility<U>>,
-    share_screens_for: Option<BoxAbility<U>>,
+    pub(crate) share_screens_for: Option<BoxAbility<U>>,
     widgets: Vec<Arc<dyn LoneWidget<U>>>,
     description: Option<Label>,
     suggestions: Suggestions<U>,
