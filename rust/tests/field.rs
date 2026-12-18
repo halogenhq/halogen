@@ -360,8 +360,8 @@ async fn a_panel_in_another_locale_shows_the_fields_words_in_english(app: Applic
 
 #[laravel::test(app = create)]
 async fn the_thumbnails_column_reads_a_page_with_one_query(app: Application) -> laravel::Result<()> {
-    create_with_photos(&app, &["stage.png"]).await?;
-    create_with_photos(&app, &["hall.png"]).await?;
+    let stage = create_with_photos(&app, &["stage.png"]).await?;
+    let hall = create_with_photos(&app, &["hall.png"]).await?;
     let queries = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&queries);
     db::listen(move |query| {
@@ -379,8 +379,8 @@ async fn the_thumbnails_column_reads_a_page_with_one_query(app: Application) -> 
     queries.store(0, Ordering::SeqCst);
     page.reload_only(&["lazyStates"])
         .await
-        .equals("lazyStates.1.thumbnails.0.name", "stage.png")
-        .equals("lazyStates.2.thumbnails.0.name", "hall.png");
+        .equals(&format!("lazyStates.{}.thumbnails.0.name", stage.id), "stage.png")
+        .equals(&format!("lazyStates.{}.thumbnails.0.name", hall.id), "hall.png");
     assert_eq!(queries.load(Ordering::SeqCst), 1);
     Ok(())
 }
