@@ -3,8 +3,10 @@ package form
 import (
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -243,6 +245,7 @@ type FusedGroup struct {
 	layout[*FusedGroup]
 
 	label      string
+	texts      textKeys
 	columns    *schema.Responsive[int]
 	components []Component
 }
@@ -251,8 +254,10 @@ type FusedGroup struct {
 // the row unless Columns sets the row's columns:
 //
 //	form.NewFusedGroup("Postal code and city").Columns(3).Schema(form.NewTextInput(&v.PostalCode), form.NewTextInput(&v.City).ColumnSpan(2))
-func NewFusedGroup(label string) *FusedGroup {
-	g := &FusedGroup{label: label}
+func NewFusedGroup[T i18n.Words](label T) *FusedGroup {
+	words, key := messages.WordsOf(label)
+	g := &FusedGroup{label: words}
+	g.texts.set("label", key)
 	g.self = g
 
 	return g
@@ -286,7 +291,7 @@ func (g *FusedGroup) bindWithin(probe *bind.Probe, outer visibility) (schema.Com
 	shown, err := g.visibility(probe, outer, what)
 	children, inputs, childErr := bindChildren(probe, shown, what, g.components)
 
-	return builtin(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
+	component, inputs, err := builtin(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
 		Visibility:  shown.schema(),
 		Children:    children,
 		ColumnOrder: g.columnOrder,
@@ -295,4 +300,7 @@ func (g *FusedGroup) bindWithin(probe *bind.Probe, outer visibility) (schema.Com
 		Columns:     g.columns,
 		Label:       g.label,
 	}}, inputs, err, childErr)
+	markTexts(&component, outer, g.texts)
+
+	return component, inputs, err
 }

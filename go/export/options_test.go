@@ -1,6 +1,7 @@
 package export
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"strings"
 	"testing"
@@ -45,8 +46,8 @@ func exporterOf(t *testing.T, build func(a *article) *Exporter) (bind.Exporter, 
 func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 	exporter, err := exporterOf(t, func(a *article) *Exporter {
 		return New(
-			NewColumn(&a.Title).FormatOptionsFunc(func(title any, options loudness) string { return options.of(title.(string)) }),
-			NewColumn(&a.Body).StateOptionsFunc(func(a *article, options loudness) any { return options.of(a.Body) }),
+			NewColumn(&a.Title).FormatOptionsFunc(func(_ context.Context, title any, options loudness) string { return options.of(title.(string)) }),
+			NewColumn(&a.Body).StateOptionsFunc(func(_ context.Context, a *article, options loudness) any { return options.of(a.Body) }),
 		).Options(asksLoudness)
 	})
 	if err != nil {
@@ -58,7 +59,7 @@ func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 			t.Fatal(err)
 		}
 		with := exporter.With(options)
-		cells, err := with.Sheet(nil, []string{"", ""}, nil).Reader(t.Context(), &bind.Table{}, nil, nil).Cells(&article{Title: "Hello", Body: "a body"})
+		cells, err := with.Sheet(nil, []string{"", ""}, nil).Reader(t.Context(), &bind.Table{}, nil, nil).Cells(t.Context(), &article{Title: "Hello", Body: "a body"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +71,7 @@ func TestAColumnReadsTheOptionsThatTheUserChose(t *testing.T) {
 
 func TestAnExportRefusesAColumnWhoseOptionsItDoesntAskFor(t *testing.T) {
 	reads := func(a *article) *Exporter {
-		return New(NewColumn(&a.Title).FormatOptionsFunc(func(title any, options loudness) string { return options.of(title.(string)) }))
+		return New(NewColumn(&a.Title).FormatOptionsFunc(func(_ context.Context, title any, options loudness) string { return options.of(title.(string)) }))
 	}
 	for want, build := range map[string]func(a *article) *Exporter{
 		"the export's title column reads export.loudness, which the dialog doesn't ask for: add its fields with Options": reads,

@@ -12,6 +12,7 @@
 package export
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -135,7 +136,7 @@ func (e *Exporter) FileDisk(disk string) *Exporter {
 // FormatOptionsFunc read what the user chose:
 //
 //	export.New(
-//		export.NewColumn(&p.Email).StateOptionsFunc(func(reader *models.Subscriber, options ReportOptions) any {
+//		export.NewColumn(&p.Email).StateOptionsFunc(func(_ context.Context, reader *models.Subscriber, options ReportOptions) any {
 //			return reader.Address(options.Masked)
 //		}),
 //	).Options(func(in *ReportOptions) []form.Component {
@@ -220,12 +221,12 @@ type Column struct {
 	related string
 	label   i18n.Label
 	model   reflect.Type
-	state   func(record any) any
-	format  func(value any) string
+	state   func(ctx context.Context, record any) any
+	format  func(ctx context.Context, value any) string
 	// The types of the options that the two below read.
 	stateInput, formatInput reflect.Type
-	stateOptions            func(record, options any) any
-	formatOptions           func(value, options any) string
+	stateOptions            func(ctx context.Context, record, options any) any
+	formatOptions           func(ctx context.Context, value, options any) string
 
 	prefix      string
 	suffix      string
@@ -281,9 +282,9 @@ func (c *Column) Label[T i18n.Words](label T) *Column {
 
 // StateFunc writes what state returns for each record, a *M of the
 // resource's model, in place of the column's value.
-func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
+func (c *Column) StateFunc[M any](state func(ctx context.Context, record *M) any) *Column {
 	c.model = reflect.TypeFor[M]()
-	c.state = func(record any) any { return state(rows.As[M](record)) }
+	c.state = func(ctx context.Context, record any) any { return state(ctx, rows.As[M](record)) }
 	c.stateInput, c.stateOptions = nil, nil
 
 	return c
@@ -292,9 +293,11 @@ func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
 // StateOptionsFunc writes what state returns for each record, as StateFunc
 // does, with the options that the user chose in the export's dialog, which
 // its Options ask for.
-func (c *Column) StateOptionsFunc[M, I any](state func(record *M, options I) any) *Column {
+func (c *Column) StateOptionsFunc[M, I any](state func(ctx context.Context, record *M, options I) any) *Column {
 	c.model, c.stateInput = reflect.TypeFor[M](), reflect.TypeFor[I]()
-	c.stateOptions = func(record, options any) any { return state(rows.As[M](record), options.(I)) }
+	c.stateOptions = func(ctx context.Context, record, options any) any {
+		return state(ctx, rows.As[M](record), options.(I))
+	}
 	c.state = nil
 
 	return c
@@ -302,7 +305,7 @@ func (c *Column) StateOptionsFunc[M, I any](state func(record *M, options I) any
 
 // FormatFunc writes what format returns for each record's value, decoded
 // from its JSON, in place of the text that the table shows.
-func (c *Column) FormatFunc(format func(value any) string) *Column {
+func (c *Column) FormatFunc(format func(ctx context.Context, value any) string) *Column {
 	c.format = format
 	c.formatInput, c.formatOptions = nil, nil
 
@@ -312,9 +315,9 @@ func (c *Column) FormatFunc(format func(value any) string) *Column {
 // FormatOptionsFunc writes what format returns for each record's value, as
 // FormatFunc does, with the options that the user chose in the export's
 // dialog, which its Options ask for.
-func (c *Column) FormatOptionsFunc[I any](format func(value any, options I) string) *Column {
+func (c *Column) FormatOptionsFunc[I any](format func(ctx context.Context, value any, options I) string) *Column {
 	c.formatInput = reflect.TypeFor[I]()
-	c.formatOptions = func(value, options any) string { return format(value, options.(I)) }
+	c.formatOptions = func(ctx context.Context, value, options any) string { return format(ctx, value, options.(I)) }
 	c.format = nil
 
 	return c

@@ -431,7 +431,7 @@ impl FiltersGrid {
 /// ```
 #[derive(Debug, Clone)]
 pub struct FiltersSection {
-    heading: String,
+    heading: Label,
     description: Option<Label>,
     columns: Option<Responsive<u8>>,
     collapsible: bool,
@@ -440,7 +440,7 @@ pub struct FiltersSection {
 
 impl FiltersSection {
     /// A section under `heading`, whose filters take one column.
-    pub fn new(heading: impl Into<String>) -> Self {
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             heading: heading.into(),
             description: None,
@@ -493,7 +493,7 @@ impl FiltersFormPart for FiltersGrid {
 impl FiltersFormPart for FiltersSection {
     fn to_schema(&self) -> schema::FiltersFormComponent {
         schema::FiltersFormComponent::Section(schema::FiltersFormSection {
-            heading: self.heading.clone(),
+            heading: self.heading.text(),
             description: self.description.as_ref().map(Label::text),
             columns: self.columns,
             collapsible: self.collapsible,

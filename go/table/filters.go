@@ -288,7 +288,7 @@ type SelectFilter struct {
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
 	narrow       func(ctx context.Context, query rows.Rows) rows.Rows
 	narrowed     reflect.Type
-	optionLabel  func(record any) string
+	optionLabel  func(ctx context.Context, record any) string
 	labelled     reflect.Type
 }
 
@@ -375,9 +375,9 @@ func (f *SelectFilter) QueryFunc[R, U any](narrow func(ctx context.Context, quer
 
 // OptionLabelFunc labels each related record that a relationship's filter
 // offers, and its chip, by label, in place of its title column.
-func (f *SelectFilter) OptionLabelFunc[R any](label func(record *R) string) *SelectFilter {
+func (f *SelectFilter) OptionLabelFunc[R any](label func(ctx context.Context, record *R) string) *SelectFilter {
 	f.labelled = reflect.TypeFor[R]()
-	f.optionLabel = func(record any) string { return label(rows.As[R](record)) }
+	f.optionLabel = func(ctx context.Context, record any) string { return label(ctx, rows.As[R](record)) }
 
 	return f
 }

@@ -151,6 +151,9 @@ const (
 	TableGroup
 	// TableSelf is the table's own texts, such as its heading.
 	TableSelf
+	// TableColumnGroup is a heading over some of the columns, whose label is
+	// its text.
+	TableColumnGroup
 	// TableFiltersForm is a section of the filters form, whose text is its
 	// description.
 	TableFiltersForm
@@ -298,9 +301,16 @@ func (a AdjustedTable) Table(table schema.Table) (schema.Table, error) {
 			if part.Label != nil {
 				table.Groups[part.Index].Label = *part.Label
 			}
+		case TableColumnGroup:
+			if part.Label != nil {
+				table.ColumnGroups[part.Index].Label = *part.Label
+			}
 		case TableFiltersForm:
 			if description, ok := part.Texts["description"]; ok {
 				table.FiltersFormSchema[part.Index].Description = &description
+			}
+			if heading, ok := part.Texts["heading"]; ok {
+				table.FiltersFormSchema[part.Index].Heading = &heading
 			}
 		case TableSelf:
 			for prop, words := range part.Texts {

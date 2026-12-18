@@ -48,7 +48,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Hint position](#positions) | `HintAction` | A form action or a client action | Places an action beside a field's hint. |
 | [Input position](#positions) | `PrefixAction`, `SuffixAction` | A form action or a client action | Places an action inside a text input's box. |
 | [Action row](#actions) | `form.NewActions` | Form actions and client actions | Places controls among the fields. |
-| [Browser controls](#client-actions) | `action.NewSetClientAction`, `action.NewCopyClientAction` | A label and field pointers | Adds an operation that runs in the browser. |
+| [Browser controls](#client-actions) | `action.NewSetClientAction`, `action.NewCopyClientAction` | Words or a catalog label, and field pointers | Adds an operation that runs in the browser. |
 | [Placement](#actions) | `ColumnSpan`, `ColumnStart`, `ColumnOrder` | Fixed or responsive values | Places the row in its parent grid. |
 
 [Field basics](field-basics.md) covers the field that holds an action, and [Action definitions and results](../actions/reference.md) the trigger's own options, such as `Label`, `Icon`, `Color` and `Tooltip`.

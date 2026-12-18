@@ -3,10 +3,12 @@ package form_test
 import (
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -119,6 +121,51 @@ func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
 	}
 	if found, err := key.Options(t.Context(), bind.OptionsQuery{Search: "Rust"}); err != nil || len(found) > 0 {
 		t.Errorf("the key without a type offers %v, %v", found, err)
+	}
+}
+
+type leadKind string
+
+const leadStream leadKind = "stream"
+
+var leadKinds = i18n.NewCatalog("lead-kinds", leadStream).
+	Messages("en", []byte(`{"stream": "Stream"}`)).
+	Messages("vi", []byte(`{"stream": "Phát trực tiếp"}`))
+
+func TestAMorphToSelectTypesLabelFromACatalogReadsInEachRequest(t *testing.T) {
+	bound, err := bindBulletin(func(b *bulletin) form.Component {
+		return form.NewMorphToSelect(&b.Lead,
+			form.NewMorphToSelectType[clip]("title"),
+			form.NewMorphToSelectType[liveStream]("name").Label(leadKinds.Label(leadStream)),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := func(components []schema.Component) []string {
+		var children []schema.Component
+		if err := json.Unmarshal(components[0].Props["children"], &children); err != nil {
+			t.Fatal(err)
+		}
+		var options []schema.SelectOption
+		if err := json.Unmarshal(children[0].Props["options"], &options); err != nil {
+			t.Fatal(err)
+		}
+		var labels []string
+		for _, option := range options {
+			labels = append(labels, option.Label)
+		}
+		return labels
+	}
+	if got := types(bound.Schema.Components); !slices.Equal(got, []string{"Clip", "Stream"}) {
+		t.Errorf("the types at boot are %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(t.Context(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := types(adjusted.Components); !slices.Equal(got, []string{"Clip", "Phát trực tiếp"}) {
+		t.Errorf("the types in vi are %q", got)
 	}
 }
 

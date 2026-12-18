@@ -64,7 +64,7 @@ Each option's value must decode as the column's type, or as its items' type on a
 | [Choices used by siblings](#distinct_sibling_options) | `distinct_sibling_options` | Nothing | Refuses a choice that another item holds. |
 | [Search input](#searchable) | `searchable` | Nothing | Filters the choices by label. |
 | [Search delay](#search_debounce) | `search_debounce` | A length of time | Waits for a pause before the server searches. |
-| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Puts text under some options. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs, the text as words or a catalog key | Puts text under some options. |
 | [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Puts an icon before some options. |
 | [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows some options and refuses them. |
 | [Initial loading text](#loading_message) | `loading_message` | `impl Into<Label>` | Shows while the first options load. |
