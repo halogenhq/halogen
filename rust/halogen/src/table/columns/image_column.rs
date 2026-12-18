@@ -100,6 +100,14 @@ impl<M, V, A> ImageColumn<M, V, A> {
         self
     }
 
+    /// Shows the first image at the start of the record's card, beside its lines, as a portrait or a cover tells the
+    /// record at a glance. The card shows where the table's container is too narrow for its rows. Without a column
+    /// that takes a place on the card, the first image column that isn't hidden by default takes this one.
+    pub fn card_image(mut self) -> Self {
+        self.spec.column.set_card(crate::schema::CardRole::Image);
+        self
+    }
+
     /// Crops the images to circles.
     pub fn circular(mut self) -> Self {
         self.spec.builtin.circular = true;

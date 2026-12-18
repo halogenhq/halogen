@@ -346,6 +346,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "image",
                             "decorative": true,
                             "stacked": true,
                             "limit": 2,

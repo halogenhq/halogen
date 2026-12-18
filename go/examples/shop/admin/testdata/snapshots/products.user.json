@@ -573,6 +573,7 @@
     "columns": [
       {
         "alt": "Product photo",
+        "card": "image",
         "component": "ImageColumn",
         "label": "Photos",
         "limit": 3,

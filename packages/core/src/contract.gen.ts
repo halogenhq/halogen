@@ -9805,7 +9805,7 @@ export type DateFilter = FilterBase & {
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CardRole".
  */
-export type CardRole = 'title' | 'description' | 'badge' | 'meta';
+export type CardRole = 'title' | 'description' | 'badge' | 'meta' | 'image';
 /**
  * The kind of a `ChartWidget`'s chart.
  *

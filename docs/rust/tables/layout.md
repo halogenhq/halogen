@@ -21,9 +21,9 @@ Below the window's `sm` breakpoint of `40rem`, the list turns rows into cards. T
 
 ### Choose what a card shows
 
-By default, Halogen uses the record title column or the first text column without a badge. It takes the first badge and up to two eligible visible values after the title for metadata. It skips images when choosing metadata.
+By default, Halogen uses the record title column or the first text column without a badge. It takes the first badge, the first visible image column for the image at the card's start, and up to two eligible visible values after the title for metadata, which leaves images out.
 
-Assigning a role switches to explicit placement. In `OrderResource`, the order number becomes the title, the customer's name the description and the status the badge. Total and placement time fill the metadata slots. The shipping country stays in the row layout.
+Assigning a role switches to explicit placement, where [`card_image`](image-column.md#card_image) places an image column. In `OrderResource`, the order number becomes the title, the customer's name the description and the status the badge. Total and placement time fill the metadata slots. The shipping country stays in the row layout.
 
 ::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/1]{meta='title="src/admin/resources/orders.rs"'}
 
