@@ -81,9 +81,9 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
         .click();
     await editor.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
 
-    // The toast says the notification's own words, which the publish writes, in the region that the contributor's
-    // Vietnamese names.
-    const published = toast(contributor, 'Published', 'Thông báo');
+    // The toast says the notification's own words, which the publish writes in the contributor's Vietnamese, in the
+    // region that it names.
+    const published = toast(contributor, 'Đã xuất bản', 'Thông báo');
     await expect(published, 'the author sees the publish without a visit').toBeVisible();
-    await expect(published.getByRole('link', { name: 'Open the post' })).toBeVisible();
+    await expect(published.getByRole('link', { name: 'Mở bài viết' })).toBeVisible();
 });
