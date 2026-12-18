@@ -5032,7 +5032,7 @@ export interface AiGrantSummary {
     tenants?: string[];
 }
 /**
- * A field that an entry changed, as the viewer may see it now.
+ * A field that an entry changed, as the viewer may see it now, or what an action reported that it changed beyond the record's columns.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "ActivityChange".
@@ -5043,11 +5043,11 @@ export interface ActivityChange {
      */
     component?: Component;
     /**
-     * The field's name.
+     * The field's name, or the name of what an action reported.
      */
     field: string;
     /**
-     * The field's label.
+     * The field's label, or the one that the action gave what it reported.
      */
     label: string;
     /**
@@ -5079,7 +5079,7 @@ export interface ActivityEntry {
      */
     batchSize?: number;
     /**
-     * The fields that the write changed and the viewer may see now, in the form's order.
+     * The fields that the write changed and the viewer may see now, in the form's order, then what an action reported that it changed beyond them.
      */
     changes: ActivityChange[];
     /**
@@ -9805,7 +9805,7 @@ export type DateFilter = FilterBase & {
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CardRole".
  */
-export type CardRole = 'title' | 'description' | 'badge' | 'meta';
+export type CardRole = 'title' | 'description' | 'badge' | 'meta' | 'image';
 /**
  * The kind of a `ChartWidget`'s chart.
  *

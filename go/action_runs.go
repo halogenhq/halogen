@@ -1000,7 +1000,7 @@ func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, 
 			return err
 		}
 	default:
-		if _, err := action.Handle(r, record, run.input); err != nil {
+		if _, err := action.Handle(before.reporting(r), record, run.input); err != nil {
 			return err
 		}
 	}
@@ -1166,7 +1166,7 @@ type formActionRun struct {
 
 func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 	var run formActionRun
-	if err := r.ValidateInto(&run, rule.Field(&run.Action, rule.Required, rule.In("create", "update"))); err != nil {
+	if err := r.ValidateInto(&run, validate.Worded(rule.Field(&run.Action, rule.Required, rule.In("create", "update")))...); err != nil {
 		return web.Fail(err)
 	}
 	operation, record := schema.OperationCreate, any(nil)

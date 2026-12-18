@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::form::input::is_date;
 use crate::form::rules::date_rules;
-use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
+use crate::form::{Field, FormDefaults, FormValue, RuleKind, field, word};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
@@ -390,7 +390,7 @@ impl DateTimePickerSpec {
                 steps: Arc::clone(&self.steps),
                 zone: Some(Arc::clone(&self.zone)),
             };
-            self.field.rules_mut().add(RuleKind::MultipleOf, Rule::custom(rule));
+            self.field.rules_mut().add_own(RuleKind::MultipleOf, Rule::custom(rule));
         }
     }
 
@@ -464,14 +464,14 @@ impl ValidationRule for Relative {
         match compare(text, laravel::now().timestamp(), &zone, self.date) {
             Some(order) if order != self.order => {
                 let message = match self.order {
-                    Order::Greater => Message::new("The :attribute field must be a date after :date."),
-                    _ => Message::new("The :attribute field must be a date before :date."),
+                    Order::Greater => word("validation.after").await,
+                    _ => word("validation.before").await,
                 };
                 let date = match self.date {
-                    Date::Today => "today",
-                    Date::Now => "now",
+                    Date::Today => word("validation.relative.today").await,
+                    Date::Now => word("validation.relative.now").await,
                 };
-                Err(field.reject(message.with("date", date)))
+                Err(field.reject(Message::new(message).with("date", date)))
             }
             _ => Ok(()),
         }
@@ -565,14 +565,12 @@ impl ValidationRule for Bound {
         };
         let date = date_of(text, || self.zone.of_dates());
         match (self.limit, date) {
-            (Limit::Min(min), Some(date)) if date < min => Err(field.reject(
-                Message::new("The :attribute field must be a date after or equal to :date.")
-                    .with("date", min.to_string()),
-            )),
-            (Limit::Max(max), Some(date)) if date > max => Err(field.reject(
-                Message::new("The :attribute field must be a date before or equal to :date.")
-                    .with("date", max.to_string()),
-            )),
+            (Limit::Min(min), Some(date)) if date < min => {
+                Err(field.reject(Message::new(word("validation.after_or_equal").await).with("date", min.to_string())))
+            }
+            (Limit::Max(max), Some(date)) if date > max => {
+                Err(field.reject(Message::new(word("validation.before_or_equal").await).with("date", max.to_string())))
+            }
             _ => Ok(()),
         }
     }
@@ -590,10 +588,9 @@ impl ValidationRule for Unavailable {
             return Ok(());
         };
         match date_of(text, || self.zone.of_dates()) {
-            Some(date) if self.dates.contains(&date) => Err(field.reject(
-                Message::new("The :attribute field must be a date that can be picked, which :date isn't.")
-                    .with("date", date.to_string()),
-            )),
+            Some(date) if self.dates.contains(&date) => {
+                Err(field.reject(Message::new(word("validation.date_pickable").await).with("date", date.to_string())))
+            }
             _ => Ok(()),
         }
     }
@@ -612,6 +609,15 @@ impl Unit {
             Self::Hours => "hours",
             Self::Minutes => "minutes",
             Self::Seconds => "seconds",
+        }
+    }
+
+    // The key of core's catalog that words a value off this unit's step.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Hours => "validation.step.hours",
+            Self::Minutes => "validation.step.minutes",
+            Self::Seconds => "validation.step.seconds",
         }
     }
 
@@ -711,10 +717,8 @@ impl ValidationRule for OnSteps {
             return Ok(());
         };
         let message = match (unit, step) {
-            (Unit::Seconds, 60) => Message::new("The :attribute field must be a time in whole minutes."),
-            _ => Message::new("The :attribute field's :unit must be a multiple of :step.")
-                .with("unit", unit.name())
-                .with("step", step.to_string()),
+            (Unit::Seconds, 60) => Message::new(word("validation.whole_minutes").await),
+            _ => Message::new(word(unit.key()).await).with("step", step.to_string()),
         };
         Err(field.reject(message))
     }

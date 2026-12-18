@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Prop};
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, Sometimes};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 use serde_json::Value;
 
+use crate::form::Wording;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::pages::{applied, table_schema};
@@ -23,12 +24,10 @@ use crate::{PanelId, PanelUser};
 const PARTIAL_COMPONENT: &str = "x-inertia-partial-component";
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreSavedView {
-    #[validate(required, max_length(255))]
     name: String,
-    #[validate(max_length(8000))]
     query: Option<String>,
     layout: Option<Value>,
     #[serde(default)]
@@ -37,17 +36,45 @@ pub(crate) struct StoreSavedView {
     is_default: bool,
 }
 
+impl StoreSavedView {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field(
+                "name",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    words.rule("validation.max.string", Rule::max_length(255)),
+                ],
+            )
+            .field("query", [words.rule("validation.max.string", Rule::max_length(8000))]))
+    }
+}
+
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateSavedView {
-    #[validate(required, max_length(255))]
     name: Sometimes<String>,
-    #[validate(max_length(8000))]
     query: Sometimes<Option<String>>,
     layout: Sometimes<Option<Value>>,
     shared: Sometimes<bool>,
     is_default: Sometimes<bool>,
+}
+
+impl UpdateSavedView {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field(
+                "name",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    words.rule("validation.max.string", Rule::max_length(255)),
+                ],
+            )
+            .field("query", [words.rule("validation.max.string", Rule::max_length(8000))]))
+    }
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(

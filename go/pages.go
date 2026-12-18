@@ -305,7 +305,7 @@ func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *i
 				filled[i] = withAllOptions(filter, found)
 				continue
 			}
-			related, ok := pg.resource.filterRelated(filter.Name)
+			related, ok := pg.resource.filterRelated(ctx, filter.Name)
 			if !ok || !pg.resource.filterPreloads(filter.Name) {
 				continue
 			}

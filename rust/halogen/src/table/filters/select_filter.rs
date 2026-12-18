@@ -15,7 +15,7 @@ use crate::options::{EnumColumn, enum_options};
 use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, SelectOption};
-use crate::table::callback::{Argument, QueryClosure};
+use crate::table::callback::{Argument, KeysClosure, QueryClosure};
 use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// The value of the choice that [`empty_option`](SelectFilter::empty_option) adds, which
@@ -59,6 +59,7 @@ struct SelectFilterSpec {
     loader: Option<OptionsLoader>,
     search: Option<Arc<SearchFn>>,
     labels: Option<Arc<LabelsFn>>,
+    keys: Option<KeysClosure>,
 }
 
 type LoadOptions = dyn Fn(ErasedUser<'_>) -> Option<BoxFuture<'static, Vec<SelectOption>>> + Send + Sync;
@@ -174,6 +175,12 @@ impl<M: HasQuery> SelectFilter<M, ByQuery> {
 }
 
 impl<M> SelectFilter<M, ByQuery> {
+    // Keeps the records whose key the query of `keys` selects for the chosen values, in place of a `query_with`.
+    pub(crate) fn keys_query(mut self, keys: KeysClosure) -> Self {
+        self.spec.keys = Some(keys);
+        self
+    }
+
     /// Finds the options on the server as the user types: `search` takes the search text, empty
     /// before the user types, and returns the options that match it as `(value, label)` pairs, as
     /// [`options`](Self::options) takes them, such as the first 50 time zones whose name holds it. The
@@ -308,6 +315,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 loader: None,
                 search: None,
                 labels: None,
+                keys: None,
             },
             model: PhantomData,
         }
@@ -550,6 +558,9 @@ impl FilterSpec for SelectFilterSpec {
             let values: Vec<String> = value.values().iter().filter(is_option).cloned().collect();
             if values.is_empty() {
                 return None;
+            }
+            if let Some(keys) = &self.keys {
+                return Some(Constraint::Keys(keys.bind(self.filter.name(), values)));
             }
             return self.filter.queried(Argument::Value(FilterValue::Many(values)));
         }

@@ -82,7 +82,7 @@ impl RelatedValue for LinkFact {
             if self.link.finds_every_key(&keys).await? {
                 Ok(())
             } else {
-                Err(invalid_choice(form, self.name))
+                Err(invalid_choice(form, self.name, &crate::form::Wording::current().await))
             }
         })
     }

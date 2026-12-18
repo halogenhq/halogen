@@ -70,6 +70,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
             && event.change("published")
                 == Some(&FieldChange {
                     field: "published".into(),
+                    label: None,
                     old: json!(false),
                     new: json!(true),
                 })
@@ -365,6 +366,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
             && event.change("user_id")
                 == Some(&FieldChange {
                     field: "user_id".into(),
+                    label: None,
                     old: json!(editor.id),
                     new: json!(author.id),
                 })

@@ -74,7 +74,7 @@ func TestEachBlockIsValidatedByItsOwnFormUnderItsData(t *testing.T) {
 	if !slices.Equal(names, []string{"sections.1.data.title", "sections.1.data.url", "sections.2"}) {
 		t.Errorf("the errors name %v", names)
 	}
-	if got := errors["sections.1.data.title"]; !slices.Equal(got, []string{"The title field is required."}) {
+	if got := errors["sections.1.data.title"]; !slices.Equal(got, []string{"Trường title là bắt buộc."}) {
 		t.Errorf("the second story's title fails %v", got)
 	}
 
@@ -99,7 +99,7 @@ func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {
 	}
 
 	names, errors := errorNames(t, writer.PostJSON("/admin/forge/issues", issue(sponsored(nil), sponsored(nil))))
-	if !slices.Equal(names, []string{"sections"}) || !slices.Equal(errors["sections"], []string{"The sections field holds at most 1 Sponsor block."}) {
+	if !slices.Equal(names, []string{"sections"}) || !slices.Equal(errors["sections"], []string{"Trường sections chỉ chứa tối đa 1 khối Sponsor."}) {
 		t.Errorf("two sponsors fail %v", errors)
 	}
 

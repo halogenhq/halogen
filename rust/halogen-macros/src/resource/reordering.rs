@@ -135,6 +135,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                                 origin: ::core::clone::Clone::clone(&origin),
                                 changes: ::std::vec![::halogen::events::FieldChange {
                                     field: ::std::string::String::from(#column_name),
+                                    label: ::core::option::Option::None,
                                     old,
                                     new: ::halogen::json::to_value(position)?,
                                 }],

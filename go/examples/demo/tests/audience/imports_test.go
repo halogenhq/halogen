@@ -243,7 +243,7 @@ func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
 	if carl.Source != "import" || carl.Status != models.SubscriberStatusPending {
 		t.Errorf("Carl is %+v", carl)
 	}
-	want := halogentest.ImportOutcomeFailed("The email field must be a valid email address.")
+	want := halogentest.ImportOutcomeFailed("Trường email phải là địa chỉ email hợp lệ.")
 	if outcome, err := importRow(moderator, "not an address"); err != nil || outcome != want {
 		t.Errorf("the row without an address is %v, %v, want %v", outcome, err, want)
 	}

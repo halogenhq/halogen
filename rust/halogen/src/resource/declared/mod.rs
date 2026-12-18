@@ -12,7 +12,9 @@ mod schema;
 mod typed;
 mod writes;
 
+use std::collections::BTreeSet;
 use std::fmt;
+use std::iter;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -30,7 +32,7 @@ use super::capabilities::{
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
-use super::{LensSpec, ParentRecord, Resource, Revisions};
+use super::{LensSpec, PanelFilters, ParentRecord, Resource, Revisions};
 use crate::PanelUser;
 use crate::schema::Breadcrumb;
 use crate::table::TableSpec;
@@ -41,6 +43,15 @@ pub struct DeclaredResource<'a, U> {
     parts: Arc<ResourceParts<U>>,
     typed: Arc<dyn TypedResource<U> + 'a>,
     place: Place<'a, U>,
+    filtered: Option<Arc<Filtered>>,
+}
+
+// The list's table and its lenses' with the filters that the panel adds, in place of the parts', each with the
+// revisions of its schema.
+struct Filtered {
+    table: TableSpec,
+    revisions: Revisions,
+    lenses: Vec<(TableSpec, Revisions)>,
 }
 
 enum Place<'a, U> {
@@ -57,10 +68,13 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         for lens in &mut parts.lenses {
             lens.table.withhold_as(&parts.table);
         }
+        let problems = replica_problems(&parts);
+        parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
             typed: Arc::new(typed),
             place: Place::Own,
+            filtered: None,
         }
     }
 
@@ -74,6 +88,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             parts: Arc::clone(parts),
             typed,
             place: Place::Related(related),
+            filtered: None,
         }
     }
 
@@ -93,7 +108,23 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
 
     /// The table of the resource's list, or of its lens's.
     pub fn table(&self) -> &TableSpec {
-        self.shown_lens().map_or(&self.parts.table, LensSpec::table)
+        match (&self.filtered, &self.place) {
+            (Some(filtered), Place::Lens(index)) => &filtered.lenses[*index].0,
+            (Some(filtered), _) => &filtered.table,
+            (None, _) => self.shown_lens().map_or(&self.parts.table, LensSpec::table),
+        }
+    }
+
+    // The resource's own, then its lenses'.
+    fn tables(&self) -> Vec<&TableSpec> {
+        match &self.filtered {
+            Some(filtered) => iter::once(&filtered.table)
+                .chain(filtered.lenses.iter().map(|(table, _)| table))
+                .collect(),
+            None => iter::once(&self.parts.table)
+                .chain(self.parts.lenses.iter().map(LensSpec::table))
+                .collect(),
+        }
     }
 
     /// The engine that reads and writes the model's records for `user`, or a guest.
@@ -125,6 +156,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
                 slug: format!("{}/{}", parent.path, self.parts.labels.slug),
                 breadcrumbs: parent.breadcrumbs,
             },
+            filtered: self.filtered.clone(),
         }))
     }
 
@@ -152,7 +184,11 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
 
     // Of the schema of the list that it shows.
     fn revisions(&self) -> &Revisions {
-        self.shown_lens().map_or(&self.parts.revisions, |lens| &lens.revisions)
+        match (&self.filtered, &self.place) {
+            (Some(filtered), Place::Lens(index)) => &filtered.lenses[*index].1,
+            (Some(filtered), _) => &filtered.revisions,
+            (None, _) => self.shown_lens().map_or(&self.parts.revisions, |lens| &lens.revisions),
+        }
     }
 
     fn policy(&self) -> laravel::Result<&Policy<U>> {
@@ -174,7 +210,33 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             parts: Arc::clone(&self.parts),
             typed: Arc::clone(&self.typed),
             place: Place::Lens(index),
+            filtered: self.filtered.clone(),
         }))
+    }
+
+    /// The resource with `filters` after its list's own and each of its lenses'. None but for a resource of its own.
+    pub fn add_filters(&self, filters: PanelFilters) -> Option<Self> {
+        if !matches!(self.place, Place::Own) {
+            return None;
+        }
+        let filtered = |table: &TableSpec| {
+            let mut table = table.clone();
+            table.add_filters(&filters.0);
+            table
+        };
+        let lenses = self.parts.lenses.iter();
+        Some(DeclaredResource {
+            parts: Arc::clone(&self.parts),
+            typed: Arc::clone(&self.typed),
+            place: Place::Own,
+            filtered: Some(Arc::new(Filtered {
+                table: filtered(&self.parts.table),
+                revisions: Revisions::default(),
+                lenses: lenses
+                    .map(|lens| (filtered(lens.table()), Revisions::default()))
+                    .collect(),
+            })),
+        })
     }
 }
 
@@ -260,4 +322,33 @@ impl<U: PanelUser> ResourceCapabilities<U> for DeclaredResource<'_, U> {
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         self.nested(parent)
     }
+}
+
+// A copy leaves out a related value by its field's name, which the form must keep.
+fn replica_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<String> {
+    let slug = &parts.labels.slug;
+    let keeps = |name: &str| {
+        parts
+            .form
+            .fields()
+            .any(|field| field.name() == name && field.related_value().is_some())
+    };
+    let places = [
+        &parts.record_actions,
+        &parts.edit_actions,
+        &parts.view_actions,
+        &parts.hidden_actions,
+    ];
+    let problems: BTreeSet<String> = places
+        .into_iter()
+        .flat_map(|actions| actions.excluded_related_values())
+        .filter(|(_, name)| !keeps(name))
+        .map(|(action, name)| {
+            format!(
+                "the resource `{slug}`'s `{action}` action leaves the related value `{name}` out of its copies, but no \
+                 field of its form keeps one under that name: name a field that `CustomField::related` declares"
+            )
+        })
+        .collect();
+    problems.into_iter().collect()
 }

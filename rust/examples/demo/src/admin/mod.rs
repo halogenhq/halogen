@@ -204,7 +204,8 @@ pub fn panel() -> Panel<User> {
         // apart from the MCP server, and its token works at the one that it asked for.
         .api(Api::new())
         // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
-        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.
+        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so local runs and CI need no key. The
+        // public demo names a model, and its visitors share the staff's accounts, so each spends little a day.
         .conversations::<Conversation>()
         // A screen that someone saves keeps its queries alone, which each viewer's own reads fill.
         .screens::<Screen>()
@@ -216,7 +217,8 @@ pub fn panel() -> Panel<User> {
                      an editor publishes it.",
                 )
                 .suggestions_with(|user: &User| assistant::suggestions(user.role))
-                .provider_with(async |user: &User| assistant::provider(user.role).await),
+                .provider_with(async |user: &User| assistant::provider(user.role).await)
+                .daily_token_budget(50_000),
         )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
