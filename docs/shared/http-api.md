@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P59]
 ---
 
-A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user: each call passes the panel's access check, the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them, and `contract/v1/api.schema.json` describes the bodies.
+A panel's HTTP API answers scripts in JSON. A script sends a personal access token or an OAuth access token and acts as the token's user. Each call passes the panel's access check, the user's policies, the resource's scope and the form's validation, as a click in the panel does. A resource opens each operation apart, and a token may hold fewer rights than its user. The [edition guide](../rust/integrations/http-api.md) shows how a resource opens them, and `contract/v1/api.schema.json` describes the success bodies.
 
 ## Endpoints
 
@@ -32,13 +32,15 @@ A panel's HTTP API answers scripts in JSON. A script sends a personal access tok
 
 `/search` answers when the panel opens its search, and `/actions/{action}` for the actions that the panel names. `GET` answers `HEAD` too. `actions`, `runs` and `search` are the API's own segments, so no resource that the API opens takes them as its slug.
 
-With tenants, the tenant's segment follows the panel's, as in `/admin/{tenant}/api`, unless each tenant has a host of its own. A credential that its user [limited to some tenants](../rust/integrations/access.md#limit-a-token-to-some-tenants) gets a `404` from any other, as does a tenant that the user doesn't belong to. A nested resource lives under its parent's record, at `/{parent}/{parent_key}/{resource}`, and has no path of its own. The API reads that parent through its scope and `view` first, and answers `404` for a child of another parent.
+With tenants, the tenant's segment follows the panel's, as in `/admin/{tenant}/api`, unless each tenant has a host of its own. A credential that its user [limited to some tenants](../rust/integrations/access.md#limit-a-token-to-some-tenants) gets a `404` from any other tenant, as does a tenant that the user doesn't belong to, so a credential can't tell which tenants exist.
+
+A nested resource lives under its parent's record, at `/{parent}/{parent_key}/{resource}`, and has no path of its own. The API reads that parent through its scope and its `view` first, and answers `404` for a child of another parent.
 
 Slugs, action names and relations are kebab-case words that the [naming rule](schema.md#identifiers) derives. A `{key}` is the record's route key, which may be a slug rather than the primary key. A closed operation and an unknown path both answer `404`. A known path answers a method that it never takes, such as `PUT /{resource}`, with `405` and an `Allow` header, as `Allow: GET, HEAD, POST`.
 
 ## Authentication
 
-Put the token in `Authorization: Bearer`:
+Send the token in `Authorization: Bearer`:
 
 ```shell
 curl 'https://shop.example.com/admin/api/orders?per_page=25' \
@@ -46,7 +48,7 @@ curl 'https://shop.example.com/admin/api/orders?per_page=25' \
   --header 'Accept: application/json'
 ```
 
-Without a token the answer is a `401`, whatever the request accepts and whatever its path, a path without a route included. Its challenge names the API's metadata (RFC 9728):
+A request without a token gets a `401`, whatever it accepts and whatever its path, a path without a route included. Its challenge names the API's metadata (RFC 9728):
 
 ```text
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/api", scope="read"
@@ -54,7 +56,7 @@ WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known
 
 A token that is unknown, expired, revoked or for another server gets the same `401`, whose challenge ends with `error="invalid_token"`.
 
-The metadata's `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names the panel's URL, and a client asks the user for a token with the API's URL as its `resource` (RFC 8707). An OAuth token works at the URL that it was issued for alone, so the API refuses one for the MCP server, or for another tenant's API, as `invalid_token`.
+The metadata answers at that URL, at most 60 times a minute from one address, with `Cache-Control: public, max-age=3600`. Its `resource` is the API's URL that the script called, the panel's or a tenant's. With the panel's [OAuth server](../rust/integrations/oauth.md), `authorization_servers` names the panel's URL, and a client asks the user for a token with the API's URL as its `resource` (RFC 8707). An OAuth token works only at the URL that it was issued for, so the API refuses one for the MCP server, or for another tenant's API, as `invalid_token`.
 
 | Scope | Opens |
 |---|---|
@@ -63,26 +65,26 @@ The metadata's `resource` is the API's URL that the script called, the panel's o
 | `delete` | Deletes |
 | `actions` | Actions |
 
-A scope may be narrowed to one resource, as `read:orders`. A token that lacks the scope gets a `403` whose challenge names it, as `Bearer error="insufficient_scope", scope="actions"`, with the metadata's URL. `POST /actions/{action}` needs `actions` over every resource. A policy's denial is a `403` too, with the policy's message in `detail`.
+A scope may be narrowed to one resource, as `read:orders`. A token that lacks the scope gets a `403` whose challenge names it with the metadata's URL, as `Bearer error="insufficient_scope", scope="actions"`. `POST /actions/{action}` needs `actions` over every resource. A policy's denial is a `403` too, with the policy's message in `detail`.
 
 ## Lists
 
 | Parameter | Takes |
 |---|---|
 | `search` | Text for the list's search |
-| `sort` | Comma-separated sortable columns, each `-col` from the highest value down |
+| `sort` | At most five comma-separated sortable columns, each `-col` from the highest value down |
 | `filter[name]` | A filter's value, `filter[name][]` for several, `filter[name][key]` for a filter's fields |
 | `page`, `cursor` | The page of a numbered list, or the cursor of a cursor-paginated one |
 | `per_page` | A page size: the largest of the list's sizes that doesn't pass it, at most 50 |
 | `group` | One of the list's groups, `-group` from the highest value down |
 | `read` | One of the list's tabs or lenses, by name |
-| `summaries` | `true` or `1` for the summaries of the columns that the list sums up |
+| `summaries` | `true` or `1` for the summaries of the columns that the list summarizes |
 
 [Query strings](query.md) defines the brackets and their limits. A lens answers with its own columns, and takes its own filters, sorts and groups. A filter, sort, group or `read` that the list doesn't offer this user, and a `search` of a list that searches nothing, answer `422`. Its errors name the parameter in `detail`, as ``"`filter[status]`: `status` isn't a filter of these records."``, and carry no `pointer`, which locates a value of the body.
 
 No search, filter, sort, group or summary reads a field that the resource keeps out of the API. Keeping out a foreign key keeps out its relationship as well: without `customer_id`, `customer__name` leaves the list and every query.
 
-A list answers a page of records in the shape of the framework's paginator, whose keys follow the list's pagination, as [Paginators](records.md#paginators) lists them. A page of a list that counts its records:
+A list answers a page of records in the shape of the framework's paginator, whose keys follow the list's pagination, as [Paginators](records.md#paginators) lists them, with `Cache-Control: private, no-cache`. A page of a list that counts its records:
 
 ```json
 {
@@ -106,12 +108,12 @@ A list answers a page of records in the shape of the framework's paginator, whos
 }
 ```
 
-`data`, `per_page`, `next_page_url` and `prev_page_url` are always there, the two URLs `null` where no page follows or precedes. `from` and `to` are `null` on an empty page. A list that doesn't count its records leaves out `total`, `last_page` and `links`, and a cursor-paginated list carries `next_cursor` and `prev_cursor` in place of the page numbers. The page's URLs repeat the request's query with a `page` or `cursor` of their own, so following them keeps the search, filters, sort and group.
+`data`, `per_page`, `next_page_url` and `prev_page_url` are always present, the two URLs `null` where no page follows or precedes. `from` and `to` are `null` on an empty page. A list that doesn't count its records leaves out `total`, `last_page` and `links`, and a cursor-paginated list carries `next_cursor` and `prev_cursor` in place of the page numbers. The page's URLs repeat the request's query with a `page` or `cursor` of their own, so following them keeps the search, filters, sort and group.
 
 Two members join the page when the request asks for them:
 
-- `groups`, on a grouped page: each group's `key`, `title`, `start` and `count`, and its `summaries` when the list sums up. `key` and `title` are `null` for the records without a value.
-- `summaries`, with `summaries=true` on a list that sums up a column: `all`, over every match, and `page`, over the page's records, which a list of one page leaves out. A summary of no values is `null`.
+- `groups`, on a grouped page: each group's `key`, `title`, `start` and `count`, and its `summaries` when the list summarizes columns. `key` and `title` are `null` for the records without a value.
+- `summaries`, with `summaries=true` on a list that summarizes a column: `all`, over every match, and `page`, over the page's records, which a list of one page leaves out. A summary of no values is `null`.
 
 Each item of `data` holds the columns of the list or the lens, by their column names, or the resource's own representation. A column that the user doesn't see is absent from the item, never `null`. With a representation, a list leaves out each record that the user may list but not view.
 
@@ -129,7 +131,7 @@ The policy alone decides whether the user reads a record: by its `view`, or by i
 | `PATCH /{resource}/{key}` | `200` with the saved record and its `ETag`, or `204` when the save moved the record out of what the user may read. The body names the fields to change, and requires none |
 | `DELETE /{resource}/{key}` | `204` |
 
-A write's body is a JSON object of the form's fields, or of the resource's own input type, by their names. A field that the write doesn't take, one that the resource keeps out among them, is a `422` at its pointer, as `/fee`. A body of more than 4 MiB is a `413`.
+A write's body is a JSON object of the form's fields, or of the resource's own input type, by their names. A field that the write doesn't take, one that the resource keeps out among them, is a `422` at its pointer, as `/fee`. A body over 4 MiB is a `413`.
 
 ## Preconditions
 
@@ -182,7 +184,7 @@ The answer gives each selected record's outcome, and the data that the action re
 | `failed` | The action failed on the record, and its writes rolled back |
 | `notAttempted` | The run stopped before the record, or rolled it back with the rest of an atomic run |
 
-`records` is empty for an action of the resource as a whole, and `data` is `null` when the action returns none. `key` is the route key as the selection sent it. `title` and `reason` are there when the run gives them, and a resource that keeps fields out of the API gives no `title`.
+`records` is empty for an action of the resource as a whole, and `data` is `null` when the action returns none. `key` is the route key as the selection sent it. `title` and `reason` are present when the run gives them, and a resource that keeps fields out of the API gives no `title`.
 
 `POST /actions/{action}` takes `input` alone and answers `data` alone, since its action runs on no record.
 
@@ -190,7 +192,7 @@ The call itself is the confirmation, so a run asks for none. An action that answ
 
 ## Queued runs
 
-A queued action checks its run, then answers `202`:
+A queued action, of a resource or of a page, checks its run and then answers `202`:
 
 ```text
 HTTP/1.1 202 Accepted
@@ -252,7 +254,7 @@ The panel's own pages report failed validation as [Inertia errors](flash-and-err
 
 | Limit | Default |
 |---|---|
-| Calls of one user, across their tokens and clients | 120 a minute |
+| Calls of one user, across their tokens | 120 a minute |
 | Writes and action runs among those calls | 30 a minute |
 | Calls from one address, before the token is read | 600 a minute |
 | Searches of one user | 60 a minute |
@@ -264,7 +266,7 @@ The panel sets the first two. A call over a limit is a `429` with `Retry-After`.
 
 ## OpenAPI
 
-`GET {panel}/api/openapi.json` describes what the panel opens, as OpenAPI 3.1 with JSON Schema 2020-12. Every token of the panel reads the same document, in English, the fallback locale, whatever the user's language, and the panel's `halogen:openapi` command writes it to a file.
+`GET {panel}/api/openapi.json` describes what the panel opens, as OpenAPI 3.1 with JSON Schema 2020-12. Every token of the panel reads the same document, in English, the fallback locale, whatever the user's language. The panel's `halogen:openapi` command writes it to a file.
 
 | Part | Describes |
 |---|---|
@@ -274,7 +276,7 @@ The panel sets the first two. A call over a limit is a `429` with `Retry-After`.
 | Answers | The page of records, an action's result, a run and the problems, as components that the operations share |
 | Security | The bearer scheme |
 
-A record's schema requires no property, since policies may hide any of them from a user. A related record's column takes `null`, as a record may relate none. An integer that may pass `2^53 - 1`, the largest that JavaScript holds exactly, is an integer or text, and a key past it arrives as text. A value that the application's code computes or formats may be anything. An action's `input` is an object whose fields the document doesn't name, as they depend on the user.
+A record's schema requires no property, since policies may hide any of them from a user. A related record's column takes `null`, as a record may relate to none. An integer that may pass `2^53 - 1`, the largest that JavaScript holds exactly, is an integer or text, and a key past it arrives as text. A value that the application's code computes or formats may be anything. An action's `input` is an object whose fields the document doesn't name, as they depend on the user.
 
 The server's URL holds a `{tenant}` variable in a panel with tenants. Generate a client from the document, or compare it in CI to see what a change does to scripts.
 
