@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
-import { registerHalogenComponent } from '@halogenhq/core/registry';
+import { moduleLoading, registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RenderHook, renderHooksOn } from '@/components/render-hook';
@@ -26,6 +26,9 @@ const renderHooks: RenderHookComponent[] = [
         pages: ['Halogen/Resources/Index'],
     },
 ];
+
+// A test stands in for the import of a module that isn't on disk.
+vi.mock(import('@halogenhq/core/registry'), async (original) => ({ ...(await original()), moduleLoading: vi.fn() }));
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -64,12 +67,19 @@ describe('RenderHook', () => {
         expect(screen.queryByText('On lists')).toBeNull();
     });
 
-    it("waits for the module of a component that the page's modules didn't load, and names it when it fails", async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+    it("waits for the module of a component that the page's modules didn't load, then draws it", async () => {
+        let arrive = () => {};
+        const loading = new Promise<void>((done) => (arrive = done));
+        vi.mocked(moduleLoading).mockImplementation((name) => (name === 'RenderHookLate' ? loading : undefined));
         render(<RenderHook hook="contentAfter" />);
-        expect((await screen.findByRole('alert')).textContent).toContain(
-            'since the asset module /vendor/late/late.js failed to load',
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        registerHalogenComponent('RenderHookLate', () =>
+            Promise.resolve({ default: () => <p>Arrived with its module</p> }),
         );
+        arrive();
+        expect(await screen.findByText('Arrived with its module')).toBeTruthy();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('renders nothing for a hook without components', () => {
