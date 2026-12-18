@@ -199,7 +199,7 @@ func addTab(ctx context.Context, tabs []schema.RelationManagerTab, entry registe
 		return tabs
 	}
 
-	return append(tabs, schema.RelationManagerTab{Name: group.name, Label: group.label, Icon: group.icon, Managers: []schema.RelationManagerTab{tab}})
+	return append(tabs, schema.RelationManagerTab{Name: group.name, Label: group.labelIn(ctx), Icon: group.icon, Managers: []schema.RelationManagerTab{tab}})
 }
 
 // posts[page]=2 is page=2 under posts, and every other key is left out.
