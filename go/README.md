@@ -62,7 +62,7 @@ The table of runs reads `health_check_result_history_items`, the table of the po
 
 `Cluster(cluster)` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `WithoutPanelWidgets("health-summary")`.
 
-The plugin's texts are in its English catalog, `lang/en.json`, which a panel in another locale shows until you give it that locale's messages, key for key, in the panel:
+The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. A panel in another locale shows them in English until you give it that locale's messages, key for key, in the panel:
 
 ```go
 //go:embed lang/vendor/halogen-health/vi.json

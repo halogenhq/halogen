@@ -43,6 +43,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
+//go:embed lang/vi.json
+var vietnamese []byte
+
 // Catalog is what the plugin says, which an application translates with
 // halogen.Panel.CatalogTranslations, key for key of lang/en.json.
 var Catalog = i18n.NewCatalog("health",
@@ -50,4 +53,4 @@ var Catalog = i18n.NewCatalog("health",
 	textFinished, textStatus, textProblems, textNoProblems, textNoRuns, textNoRunsDescription, textPassed,
 	textWarning, textFailed, textNoResults, textNoResultsDescription, textHealthy, textFailing, textSkipped,
 	textSummaryNoResults, textSummaryAllPass, textSummaryAttention, textCantView, textCantRun,
-).Messages("en", english)
+).Messages("en", english).Messages("vi", vietnamese)

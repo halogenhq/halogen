@@ -1,6 +1,6 @@
 /// What the plugin says, from `lang/en.json`, which the Go module's catalog matches key for key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::i18n::Catalog)]
-#[catalog(en = include_str!("../lang/en.json"))]
+#[catalog(en = include_str!("../lang/en.json"), vi = include_str!("../lang/vi.json"))]
 pub(crate) enum HealthText {
     Health,
     #[key("run_checks.label")]
