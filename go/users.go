@@ -148,8 +148,12 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 			if !ok {
 				return &refusal{chosen.field, Catalog.Message(ctx, textUnknownRole)}, nil
 			}
-			if message, err := p.refusal(ctx, &role, grants); err != nil || message != "" {
-				return &refusal{chosen.field, message}, err
+			message, err := p.refusal(ctx, &role, grants)
+			if err != nil {
+				return nil, err
+			}
+			if message != "" {
+				return &refusal{chosen.field, message}, nil
 			}
 		}
 	}
@@ -180,8 +184,11 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 		}
 		if p.isSuperAdminRole(&role) {
 			last, err := p.isLastHolder(ctx, role)
-			if err != nil || last {
-				return &refusal{"take", Catalog.MessageWith(ctx, textLastSuperAdmin, map[string]string{"role": role.Name})}, err
+			if err != nil {
+				return nil, err
+			}
+			if last {
+				return &refusal{"take", Catalog.MessageWith(ctx, textLastSuperAdmin, map[string]string{"role": role.Name})}, nil
 			}
 		}
 		take = append(take, spatie.ID(role.ID))
