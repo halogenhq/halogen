@@ -87,21 +87,23 @@ func (p *panel) login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// One bucket for the login from the address, and one for the address
-	// whatever the login, so that an address can't try one password on many
-	// accounts. The address's logins take turns through the check, the
+	// One bucket for the login from the network, and one for the network
+	// whatever the login, so that a network can't try one password on many
+	// accounts. The network's logins take turns through the check, the
 	// password and the count, so that several at once can't all pass the
-	// check before the first failure counts.
+	// check before the first failure counts. A network is an IPv4 address or
+	// an IPv6 /64, as the framework's own limits count.
+	network := r.IPNetwork()
 	buckets := []struct {
 		key   string
 		limit rate.Limit
 	}{
-		{"halogen.login:" + accountflows.LoginKey(input.Login) + "|" + r.IP(), loginLimit},
-		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
+		{"halogen.login:" + accountflows.LoginKey(input.Login) + "|" + network, loginLimit},
+		{"halogen.login.ip:" + network, *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
 	var user auth.Authenticatable
 	var lockedOut, refused *web.Response
-	err = cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
+	err = cache.Lock("halogen.login.turn:"+network, loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {

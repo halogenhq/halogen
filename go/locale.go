@@ -245,8 +245,12 @@ func (p *Panel[U]) PreferredLocaleFunc(locale func(ctx context.Context, user *U)
 	p.engine.languages.preferredLocaleFunc = nil
 	if locale != nil {
 		p.engine.languages.preferredLocaleFunc = func(ctx context.Context, user auth.Authenticatable) string {
-			if held, ok := any(user).(*U); ok {
+			// A notification goes to a user as the application found them, a model's value or a pointer to it.
+			switch held := any(user).(type) {
+			case *U:
 				return locale(ctx, held)
+			case U:
+				return locale(ctx, &held)
 			}
 
 			return ""
