@@ -173,7 +173,7 @@ impl<M, T, K> MorphToSelect<M, T, K> {
     /// Shows the relation only to the users that `ability` allows, a `#[policy]` method without a
     /// record such as `IssuePolicy::plan`. For any other user, the pages leave it and its record out,
     /// and the server neither validates nor writes it.
-    pub fn visible_for<U, Mk>(self, ability: impl laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+    pub fn visible_for<U, Mk>(self, ability: impl crate::IntoAbility<U, (), Mk>) -> Self
     where
         U: Send + Sync + 'static,
     {
@@ -183,7 +183,7 @@ impl<M, T, K> MorphToSelect<M, T, K> {
 
     /// Lets only the users that `ability` allows change the relation, as
     /// [`visible_for`](Self::visible_for) lets them see it. Any other user sees its record read-only.
-    pub fn editable_for<U, Mk>(self, ability: impl laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+    pub fn editable_for<U, Mk>(self, ability: impl crate::IntoAbility<U, (), Mk>) -> Self
     where
         U: Send + Sync + 'static,
     {

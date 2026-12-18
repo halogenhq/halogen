@@ -22,7 +22,7 @@ const ANSWER = {
 const answers = new Map<string, Marked>();
 
 // An answer of the assistant in the panel at `panelPath`: an image shows its text, HTML shows as written, and a link
-// that leaves the panel shows its text alone.
+// that leaves the panel shows its text alone. A narrow no-break space keeps its words together at a space's width.
 export function renderAnswer(markdown: string, panelPath: string): string {
     let marked = answers.get(panelPath);
     if (!marked) {
@@ -40,7 +40,8 @@ export function renderAnswer(markdown: string, panelPath: string): string {
         });
         answers.set(panelPath, marked);
     }
-    return DOMPurify.sanitize(marked.parse(markdown, { async: false }), ANSWER);
+    // Models copy ICU's U+202F into times, which Inter lacks, so engines borrow a glyph that runs the words together.
+    return DOMPurify.sanitize(marked.parse(markdown.replaceAll('\u202f', '\u00a0'), { async: false }), ANSWER);
 }
 
 function escape(text: string): string {

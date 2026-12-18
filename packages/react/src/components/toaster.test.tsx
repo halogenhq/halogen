@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { coverWindowBottom } from '@halogenhq/core';
 import { settle } from '@ui-sdk/core/testing';
 import { http } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
@@ -34,6 +35,22 @@ async function show(notification: Parameters<typeof toast>[0]) {
 }
 
 describe('Toaster', () => {
+    it("drops a phone's toasts from the top while a sheet or a drawer covers the window's bottom", async () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        render(<Toaster />);
+        await show({ status: 'success', title: 'Undone.' });
+        const region = screen.getByRole('region', { name: 'Notifications' });
+        expect(region.getAttribute('data-side')).toBe('bottom');
+        let uncover = () => {};
+        act(() => {
+            uncover = coverWindowBottom();
+        });
+        expect(region.getAttribute('data-side')).toBe('top');
+        act(uncover);
+        expect(region.getAttribute('data-side')).toBe('bottom');
+        vi.restoreAllMocks();
+    });
+
     it('shows a toast queued before it mounted, in a region named in the panel’s language', async () => {
         await act(async () => {
             await toast({ status: 'success', title: 'Post saved' });

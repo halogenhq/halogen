@@ -25,6 +25,8 @@ func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
 	response := guestClient(t).Get("/admin/login").AssertOK()
 	for _, want := range []string{
 		`<html lang="en" dir="ltr" class="h-full" data-appearance="system">`,
+		// The safe areas' insets are 0 on iOS unless the page covers the whole screen.
+		`<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`,
 		`<div data-halogen-shell="auth">`,
 		`#app:not(:empty) ~ [data-halogen-shell] { display: none; }`,
 		`/vendor/halogen-fixture/app.js?id=`,

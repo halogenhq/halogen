@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use halogen::form::{Form, KeyValue};
 use halogen::i18n::Catalog;
-use halogen::{AbilitySubject, Icon, Input, Panel};
+use halogen::{Icon, Input, Panel};
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
-use crate::models::User;
+use crate::models::{User, UserPolicy};
 
 /// What a staff member's role lets them do in the panel.
 #[derive(Input, Serialize, Deserialize)]
@@ -18,10 +18,16 @@ pub struct MemberAccess {
 }
 
 /// What a staff member may do in the newsroom's panel, read-only beside their profile: every ability
-/// that the panel checks, its resources' and its pages', and whether their role gets it, so that an
-/// admin sees what a role change grants before making it. An ability over one record, such as a
-/// post's `update`, depends on the record, as a writer updates only their own posts.
-#[halogen::page(resource = StaffResource, title = Newsroom::StaffAccess, navigation_icon = Icon::ShieldCheck)]
+/// that the panel checks, the panel's own, its resources' and its pages', by what it guards, and
+/// whether their role gets it, so that an admin sees what a role change grants before making it. An
+/// ability over one record, such as a post's `update`, depends on the record, as a writer updates only
+/// their own posts. Only admins open it.
+#[halogen::page(
+    resource = StaffResource,
+    title = Newsroom::StaffAccess,
+    navigation_icon = Icon::ShieldCheck,
+    policy = UserPolicy::view_access
+)]
 impl halogen::RecordPage for AccessPage {
     fn components(form: Form<MemberAccess>) -> Form<MemberAccess> {
         form.components((KeyValue::new(MemberAccess::abilities)
@@ -38,20 +44,15 @@ impl halogen::RecordPage for AccessPage {
         let panel = laravel::resolve::<Panel<User>>().await?;
         let mut abilities = BTreeMap::new();
         for ability in panel.abilities() {
-            let subject = match ability.subject() {
-                AbilitySubject::Resource(slug) | AbilitySubject::Page(slug) => slug,
-            };
-            let name = format!(
-                "{subject} · {}::{}",
-                ability.ability().policy(),
-                ability.ability().name()
-            );
             let answer = match panel.allows(member, &ability).await? {
                 Some(true) => Newsroom::StaffAllowed,
                 Some(false) => Newsroom::StaffDenied,
                 None => Newsroom::StaffDependsOnTheRecord,
             };
-            abilities.insert(name, answer.message());
+            abilities.insert(
+                format!("{} · {}", ability.label(), ability.ability().name()),
+                answer.message(),
+            );
         }
         Ok(MemberAccess {
             abilities: Json(abilities),

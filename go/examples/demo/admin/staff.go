@@ -65,6 +65,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			return query
 		}).
 		Policy(Policy[models.User]{
+			Owner:   "UserPolicy",
 			ViewAny: policies.ViewAnyStaff,
 			Create:  policies.InviteStaff,
 			View:    policies.ViewStaffMember,

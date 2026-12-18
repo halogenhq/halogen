@@ -46,6 +46,10 @@ describe('the composer', () => {
         expect((box as HTMLTextAreaElement).value).toBe('');
     });
 
+    it("labels a phone's return key Send, since it sends", () => {
+        expect(composer().box.getAttribute('enterkeyhint')).toBe('send');
+    });
+
     it("shares the page's own reference until the user takes it off, and a selection once the user turns it on", () => {
         const withdraw = [
             offerContext({
@@ -217,6 +221,36 @@ describe('a proposal', () => {
         expect(screen.queryByText("This can't be undone.")).toBeNull();
     });
 
+    it('names its one record in its summary alone, under which it keeps the line that tells it apart', () => {
+        render(<ProposalCard calls={[proposal('a6', 'Rust in production')]} onAnswer={vi.fn()} />);
+        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.getAllByText(/Rust in production/)).toHaveLength(1);
+        cleanup();
+
+        const call = proposal('a7', 'Comment by Thu Ha Nguyen');
+        call.approval!.descriptor!.records = [{ title: 'Comment by Thu Ha Nguyen', description: 'Great read.' }];
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        expect(screen.queryByRole('list')).toBeNull();
+        expect(screen.getByText('Great read.')).toBeTruthy();
+    });
+
+    it("opens a record by a visit, which keeps the panel's state", () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const call = proposal('a8', 'Rust in production');
+        call.approval!.descriptor = {
+            ...call.approval!.descriptor!,
+            summary: 'Publish 2 posts',
+            records: [
+                { title: 'Rust in production', url: '/admin/posts/1' },
+                { title: 'Go 1.27', url: '/admin/posts/2' },
+            ],
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        fireEvent.click(screen.getByRole('link', { name: 'Go 1.27' }));
+        expect(visit.mock.calls[0][0]).toBe('/admin/posts/2');
+        visit.mockRestore();
+    });
+
     it('names five records with the line that tells each apart, counts the rest, and says whether it can be undone', () => {
         const call = proposal('a5', 'First pending comment');
         call.approval!.descriptor = {
@@ -279,6 +313,18 @@ describe('a message', () => {
         expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it('sets the text after the steps apart from their lines, though it opens with a heading', () => {
+        const step = answer('completed').parts[0];
+        const text = { type: 'text' as const, text: '## What waits\n\nTwo posts.', state: 'done' as const };
+        const message = (parts: ConversationMessage['parts']) => ({ ...answer('completed'), parts });
+        const { rerender } = render(
+            <Message message={message([step, text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />,
+        );
+        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).toContain('mt-2');
+        rerender(<Message message={message([text])} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.getByRole('heading', { name: 'What waits' }).parentElement!.classList).not.toContain('mt-2');
     });
 
     it('opens a step to its arguments as rows, and to their JSON after them', async () => {
@@ -417,6 +463,8 @@ describe('a message', () => {
         );
         fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
         expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
+        // The links stack, so each takes a whole line of a target's height.
+        expect(screen.getByRole('link', { name: 'Great read' }).classList).toContain('min-h-(--hit)');
         expect(screen.getByText('Thanks').tagName).toBe('LI');
         fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
         expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
@@ -535,6 +583,69 @@ describe('the assistant', () => {
         client.mockRestore();
         localStorage.clear();
     });
+
+    it('follows its end as a part grows, stops when the user scrolls up, and brings what the user sends into view', async () => {
+        withAssistant();
+        localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
+        const resized: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resized.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        let respond: (data: object) => void = () => {};
+        const request = vi.fn(
+            () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
+        );
+        const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
+        const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+        render(<Assistant tools={() => null} />);
+        const created = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z' };
+        await act(async () =>
+            respond({
+                conversation: { id: 'c1', title: 'How did publishing go?', lastMessageAt: created.createdAt },
+                messages: [
+                    { id: 'm1', role: 'user', metadata: created, parts: [{ type: 'text', text: 'How did it go?' }] },
+                    {
+                        id: 'm2',
+                        role: 'assistant',
+                        metadata: { ...created, status: 'completed' },
+                        parts: [{ type: 'text', text: 'Twelve posts went out.', state: 'done' }],
+                    },
+                ],
+            }),
+        );
+        const scroller = screen.getByText('Twelve posts went out.').closest<HTMLElement>('.overflow-y-auto')!;
+        let height = 1000;
+        Object.defineProperty(scroller, 'scrollHeight', { get: () => height });
+        Object.defineProperty(scroller, 'clientHeight', { get: () => 400 });
+        const grow = (to: number) => {
+            height = to;
+            act(() => resized.forEach((callback) => callback()));
+        };
+
+        grow(1600);
+        expect(scroller.scrollTop).toBe(1600);
+        scroller.scrollTop = 300;
+        fireEvent.scroll(scroller);
+        grow(2000);
+        expect(scroller.scrollTop).toBe(300);
+
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        fireEvent.change(box, { target: { value: 'And last quarter?' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(screen.getByText('And last quarter?')).toBeTruthy();
+        expect(scroller.scrollTop).toBe(2000);
+        client.mockRestore();
+        fetch.mockRestore();
+        vi.unstubAllGlobals();
+        localStorage.clear();
+    });
 });
 
 describe('an answered proposal', () => {
@@ -579,6 +690,26 @@ describe('an answered proposal', () => {
     it('says what the user declined', () => {
         render(<Message message={answered(false)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
         expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
+    });
+
+    it('leads with an icon, as the steps do, and turns its chevron down while it is open', () => {
+        render(<Message message={answered(true)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        const line = screen.getByRole('button', { name: 'You approved: Approve 10 comments' });
+        expect(line.firstElementChild?.classList.contains('lucide-user-round-check')).toBe(true);
+        const chevron = line.querySelector('.lucide-chevron-right')!;
+        expect(chevron.classList).toContain('group-data-open/step:rotate-90');
+        expect(line.classList).toContain('group/step');
+        fireEvent.click(line);
+        expect(line.hasAttribute('data-open')).toBe(true);
+    });
+});
+
+describe('a failed step', () => {
+    it('keeps its error out of its name, and describes it with the error', () => {
+        render(<Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(
+            screen.getByRole('button', { name: 'list-records', description: 'Posts are closed to you.' }),
+        ).toBeTruthy();
     });
 });
 

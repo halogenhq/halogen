@@ -61,7 +61,7 @@ type panel struct {
 	brandName      string
 	loginField     string
 	userName       func(user auth.Authenticatable) string
-	access         users.Check
+	access         *users.Named
 	decided        func(ctx context.Context, user string) (struct{}, error)
 	// A panel without UI serves its MCP server, its API and its probe alone.
 	withoutUI             bool
@@ -128,12 +128,12 @@ type panel struct {
 //
 // A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
-func NewPanel[U auth.Authenticatable](id string, access func() auth.Ability[U]) *Panel[U] {
+func NewPanel[U auth.Authenticatable, A ~func() auth.Ability[U]](id string, access A) *Panel[U] {
 	model := users.Of[U]()
-	p := &panel{id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.CheckOf(access), encryptHistory: true, accounts: accountflows.New(model)}
+	p := &panel{id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.NamedOf(access), encryptHistory: true, accounts: accountflows.New(model)}
 	p.shell.clusterTarget, p.shell.panel, p.shell.user = p.clusterTarget, id, model.Type()
 	p.decided = laravel.OnceFor(func(ctx context.Context, _ string) (struct{}, error) {
-		return struct{}{}, p.access(ctx)
+		return struct{}{}, p.access.Check(ctx)
 	})
 
 	return &Panel[U]{p}

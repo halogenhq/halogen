@@ -582,7 +582,7 @@ func itemsEditableFor(own *bind.Ability, inputs []bind.Input) *bind.Ability {
 	// The items' fields name the functions that decide them.
 	restricted := &bind.Ability{Allows: joined.Allows}
 	if own != nil {
-		restricted.Functions = own.Functions
+		restricted.Checks = own.Checks
 	}
 
 	return restricted

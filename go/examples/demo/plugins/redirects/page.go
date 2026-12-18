@@ -38,9 +38,8 @@ const checkedFor = time.Hour
 // takes the link as the reader pasted it, and Check says where it leads,
 // under the link, which stays in its field for the next try. Checking
 // changes nothing, so the activity log leaves it out.
-func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview](Text.Label("check.title"), ViewAny[U]).
-		AccessAbility("RedirectPolicy::view_any").
+func checkLinkPage[U User](policy policy[U]) *halogen.Page[LinksOverview, U] {
+	return halogen.NewPage[LinksOverview](Text.Label("check.title"), policy.viewAny).
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
 		SubmitLabel(Text.Label("check.submit")).

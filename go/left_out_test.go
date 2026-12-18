@@ -39,7 +39,7 @@ func TestANilFunctionLeavesItsSettingOut(t *testing.T) {
 		"Item.URLFunc":                       item.URLFunc != nil,
 		"Item.BadgeFunc":                     item.Badge != nil,
 		"MenuItem.URLFunc":                   navigation.NewMenuItem("Docs").URLFunc[storyUser](nil).BindMenuItem().URLFunc != nil,
-		"MultiFactorAuthentication.Required": accounts.NewMultiFactorAuthentication().RequiredFor[storyUser](nil).BindMultiFactorAuthentication().Required != nil,
+		"MultiFactorAuthentication.Required": accounts.NewMultiFactorAuthentication().RequiredFor[storyUser, func() auth.Ability[storyUser]](nil).BindMultiFactorAuthentication().Required != nil,
 	} {
 		if set {
 			t.Errorf("%s sets a function for nil", setter)

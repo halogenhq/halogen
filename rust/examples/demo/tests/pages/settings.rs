@@ -2,7 +2,8 @@
 //! plugin whose store the page reads and writes under its policy, which viewers and authors read
 //! without changing, with the tools in its header's menu, one without input and one with a repeater
 //! that only admins run, and the test email beside the contact address, a form action that sends from
-//! the address as the form holds it. A submit saves in the panel's transaction.
+//! the address as the form holds it. A submit saves in the panel's transaction, and a roles plugin's
+//! hook answers the page's own submit check ahead of it.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -15,11 +16,12 @@ use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, Role, User};
 use halogen::testing::ActivityEvent;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Status};
+use halogen::{Notification, Panel, PolicyAbility, Status};
 use halogen_settings::Group;
 use laravel::auth::ResetPasswordEmail;
 use laravel::cache;
 use laravel::db::Json;
+use laravel::foundation::Providers;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::TestResponse;
@@ -534,5 +536,52 @@ async fn inviting_staff_waits_for_the_admin_to_confirm_it_is_them(app: Applicati
         .await
         .assert_halogen()
         .equals("cancelUrl", "http://localhost/admin/forge/website/settings");
+    Ok(())
+}
+
+/// Lets the authors save the settings and keeps the editors from it, against the page's own `authorize_submit`.
+async fn grants(user: &User, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    Ok((ability.name() == "SettingsPage::authorize_submit").then_some(user.role == Role::Author))
+}
+
+fn granting() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().authorize_with(grants));
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = granting)]
+async fn a_hook_answers_the_pages_own_submit_check(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    publication().await?;
+    let (author, editor) = (staff(Role::Author).await?, staff(Role::Editor).await?);
+
+    app.halogen()
+        .tenant(&forge)
+        .submit::<SettingsPage>(settings("The Anvil", "{}"))
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_redirect();
+    assert_eq!(site_name().await?, "The Anvil");
+    app.halogen()
+        .tenant(&forge)
+        .submit::<SettingsPage>(settings("The Kiln", "{}"))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_forbidden();
+    assert_eq!(site_name().await?, "The Anvil");
+
+    let panel = laravel::resolve::<Panel<User>>().await?;
+    let submit = panel
+        .abilities()
+        .into_iter()
+        .find(|ability| ability.ability().name() == "SettingsPage::authorize_submit")
+        .expect("the page lists its own submit check");
+    assert_eq!(submit.label(), "Settings");
+    assert!(!submit.ability().takes_record());
     Ok(())
 }

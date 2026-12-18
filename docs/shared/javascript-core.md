@@ -166,7 +166,15 @@ The registration functions come from `@halogenhq/core/registry`. A `Loader<C>` r
 
 Components, pages and elements share one namespace, and a registration throws an error that names the conflict. Choose a name outside the built-in components, columns and filters, with your own prefix in place of `Halogen/`. When another module registered the name, remove the duplicate, or rename the component in both its declaration and its registration. Icons and editor extensions each have a namespace of their own.
 
-`loadAssetModules(urls)` imports each URL once and records the failures. `defineHalogenElement(name)` resolves to the tag once its module defines it, or to `undefined` when it fails. `describeMissing` gives the translated message that a user sees when a component can't load.
+A renderer loads the [asset modules](asset-module-contract.md#loading-and-versions) of `panel.assetModules` with these functions:
+
+| Function | Returns |
+|---|---|
+| `modulesOf(page)` | The modules that a page needs, from its `panel.assetModules` and `panel.renderHooks`: each that lists nothing, and each that lists the page's component or a component that it shows |
+| `loadAssetModules(modules)` | A promise that resolves once each module has loaded and linked its stylesheets. It imports a module once, and links its stylesheets before the `halogen-module-stylesheets` meta, or at the end of `<head>` without one. A module that fails is recorded, and a stylesheet that fails is logged. |
+| `moduleLoading(name, modules)` | The load of the module that lists `name` and hasn't loaded yet, the same promise on every call, or `undefined`. A renderer suspends on it when a partial reload or a deferred prop brings a component that the page didn't show. |
+| `defineHalogenElement(name)` | A promise of the tag once its module defines it, or of `undefined` when it fails |
+| `describeMissing(t, name, modules, isBroken?)` | The translated message that a user sees when a component can't load. `isBroken` means that the component's own code failed. |
 
 ## Functions for your components
 
@@ -273,6 +281,8 @@ Drafts use Inertia's remembered history state. Pass `formDraftKey(slug, key?)` a
 `formatPattern` applies a text mask. `parseMoney` reads a mask's fixed separators, and `formatMoney` groups the digits at its precision. Keep exact strings of digits as they are between them, since converting `9007199254740993` to a JavaScript number loses its last digit.
 
 The root also exports the components' guards, `placement`, `unreachable`, `fieldState`, helpers of forms and records, navigation, cache tags and the tables' layouts. `readLayout` checks a saved layout against its columns, and `writeJson` stores it.
+
+`placeOf(page)` returns the page's `Place`: its `component` and the `resource` slug of its props, if any. `renderHooksAt(hooks, place)` returns the render hooks' components that the place shows, by each hook's `pages` and `resources`, as `modulesOf` reads them.
 
 `fieldOptions(optionsUrl, path)` gives a custom field its `options`, for the field at `path` in the form's schema, such as `speakers.topics` in a repeater's items, under the form's `optionsUrl`. `search(text)` sends `GET {optionsUrl}/fields/{path}/options?search={text}`, without `search` for empty text, and `labels(values)` sends `?values[]=` for each value, or nothing for none. Keep one object for each URL and path, so that the field's component or element receives the same one on every render.
 

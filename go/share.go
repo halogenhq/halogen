@@ -42,12 +42,16 @@ func (p *panel) share(r *web.Request) (inertia.Props, error) {
 	member := false
 	// The verification prompt and a denied user's error page share these
 	// props too, so the user's data goes only to a user the panel lets in.
-	if logged != nil && p.mayUsePanel(logged) && p.factorGate(r, logged) == "" {
-		allowed, err := isAllowed(p.authorizeAccess(r))
+	if logged != nil && p.mayUsePanel(logged) {
+		gate, err := p.factorGate(r, logged)
 		if err != nil {
 			return nil, err
 		}
-		member = allowed
+		if gate == "" {
+			if member, err = isAllowed(p.authorizeAccess(r)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if member {
 		panelUser, err := p.panelUser(logged)
@@ -426,7 +430,7 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 		panel["errorNotifications"] = p.errorNotifications.worded(r)
 	}
 	if p.assets != nil && len(p.assets.modules) > 0 {
-		panel["assetModules"] = p.assets.moduleURLs(r)
+		panel["assetModules"] = p.assets.moduleSchemas(r)
 	}
 	if member && p.broadcasting.isConnected() {
 		panel["broadcasting"] = p.broadcasting.connectionAt(path)

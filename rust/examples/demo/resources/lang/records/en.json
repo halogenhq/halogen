@@ -74,6 +74,7 @@
     "refusals.editors_read_analytics": "Only editors read the analytics.",
     "refusals.style_guide_writers": "The style guide is the writers'.",
     "refusals.admins_choose_role": "Only admins choose a role.",
+    "refusals.admins_see_access": "Only admins see what a role may do.",
     "subscribers.statuses.pending": "Pending",
     "subscribers.statuses.subscribed": "Subscribed",
     "subscribers.statuses.unsubscribed": "Unsubscribed",

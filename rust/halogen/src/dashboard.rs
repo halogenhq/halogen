@@ -6,7 +6,6 @@ use laravel::auth::Access;
 use laravel::inertia::Props;
 use laravel::routing::Router;
 
-use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::cluster::ClusterInfo;
@@ -17,12 +16,14 @@ use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormSpec, Operation};
 use crate::http::user_decisions::decided_once;
 use crate::icon_nodes;
+use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
+use crate::{PanelId, PolicyAbility};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
 /// an item in the sidebar, a policy and actions in its header. A panel has as many as it needs, each
@@ -79,6 +80,12 @@ pub trait Dashboard: PanelPage {
     /// The filters that the widgets read: a struct that derives `halogen::Input`, or `()` for a
     /// dashboard without filters.
     type Filters: Input + Sync;
+
+    /// The dashboard's type's name, such as `AudienceDashboard`, which names its own
+    /// [`authorize`](Self::authorize) for the panel's [`abilities`](crate::AnyPanel::abilities) and
+    /// its [`authorize_with`](crate::Panel::authorize_with) hooks: `AudienceDashboard::authorize`.
+    /// Empty, by default, leaves the check unnamed, so that it runs as written.
+    const OWNER: &'static str = "";
 
     /// Whether the browser remembers the filters that the user applied last, as a list remembers its
     /// query: a visit to the dashboard without filters in its query string, such as from the
@@ -251,12 +258,12 @@ impl<D: Dashboard> RegisteredDashboard<D> {
 }
 
 pub(crate) fn authorize<D: Dashboard>(user: &D::User) -> BoxFuture<'_, Access> {
-    Box::pin(decided_once(
-        TypeId::of::<D>(),
-        "authorize",
+    let check = hooked(
+        PolicyAbility::authorize(D::OWNER, false),
         Some(user),
-        D::authorize(user),
-    ))
+        Box::pin(D::authorize(user)),
+    );
+    Box::pin(decided_once(TypeId::of::<D>(), "authorize", Some(user), check))
 }
 
 impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
@@ -406,6 +413,23 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 
     fn authorize<'a>(&'a self, user: &'a D::User) -> BoxFuture<'a, Access> {
         authorize::<D>(user)
+    }
+
+    fn ability(&self) -> Option<PolicyAbility> {
+        PolicyAbility::authorize(D::OWNER, false)
+    }
+
+    fn abilities<'p>(&'p self, list: &mut AbilityList<'p, D::User>) {
+        let decider = Some(Decider::Type(TypeId::of::<D>()));
+        list.user(self.ability(), decider, move |user| self.can_access(user));
+        self.filters.list_abilities(list);
+        for widget in &self.widgets {
+            widget.list_abilities(list);
+        }
+        self.actions.list_abilities(list);
+        for (_, form) in self.actions.modal_forms() {
+            form.list_abilities(list);
+        }
     }
 
     fn title(&self) -> String {

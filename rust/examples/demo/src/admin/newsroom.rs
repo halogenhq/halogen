@@ -28,6 +28,18 @@ pub enum Newsroom {
     NewPost,
     #[key("desks.analytics")]
     Analytics,
+    #[key("menu.style_guide")]
+    StyleGuide,
+    #[key("menu.contributor_portal")]
+    ContributorPortal,
+    #[key("menu.profile")]
+    Profile,
+    #[key("menu.clear_my_drafts")]
+    ClearMyDrafts,
+    #[key("menu.clear_my_drafts_description")]
+    ClearMyDraftsDescription,
+    #[key("menu.drafts_cleared")]
+    DraftsCleared,
     #[key("dashboard.days")]
     Days,
     #[key("search.author")]
@@ -318,6 +330,10 @@ pub enum Newsroom {
     AssistantOtherwiseNone,
     #[key("assistant.failed")]
     AssistantFailed,
+    #[key("assistant.declined")]
+    AssistantDeclined,
+    #[key("assistant.declined_some")]
+    AssistantDeclinedSome,
     #[key("comments.post")]
     CommentPost,
     #[key("comments.author")]

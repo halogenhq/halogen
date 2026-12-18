@@ -72,7 +72,7 @@ func (r *resource) canShareViews(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
-	return isAllowed(r.asksAlone(ctx, r.policy.shareViews, nil))
+	return isAllowed(r.asks(ctx, "share_views", r.policy.shareViews, nil))
 }
 
 func (r *resource) viewState(ctx context.Context, state schema.TableState) (schema.TableState, error) {

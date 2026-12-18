@@ -145,7 +145,7 @@ func (w *Writer) read(record any) error {
 		}
 	}
 	w.encoded.Reset()
-	if err := json.MarshalWrite(&w.encoded, record, json.Deterministic(true)); err != nil {
+	if err := json.MarshalWrite(&w.encoded, record); err != nil {
 		return err
 	}
 	// The values outlive the buffer, which the next record takes. They need about as much room as the last record's.
@@ -279,11 +279,14 @@ func nextName(decoder *jsontext.Decoder) ([]byte, bool, error) {
 }
 
 func (w *Writer) keep(value jsontext.Value) (jsontext.Value, error) {
-	if !w.numbers {
-		var err error
-		if value, err = Value(value); err != nil {
-			return nil, err
-		}
+	var err error
+	if w.numbers {
+		value, err = ordered(value)
+	} else {
+		value, err = Value(value)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	return w.hold(value), nil

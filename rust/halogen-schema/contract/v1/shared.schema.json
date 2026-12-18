@@ -3,6 +3,41 @@
     "title": "Halogen contract v1, shared",
     "description": "The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
     "$defs": {
+        "AssetModule": {
+            "additionalProperties": false,
+            "description": "An ES module that registers the host's or a plugin's components and pages. One that lists none of them loads\nwith every page of the panel's layout; one that lists them loads with a page that shows one of them, before the page\nrenders.",
+            "properties": {
+                "components": {
+                    "description": "The components that it registers, which a page shows as a custom component or in a render hook.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "pages": {
+                    "description": "The custom pages that it registers.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "stylesheets": {
+                    "description": "The URLs of the stylesheets that load with it, before what it registers renders.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "url": {
+                    "description": "Its URL, at its content hash.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url"
+            ],
+            "type": "object"
+        },
         "Auth": {
             "additionalProperties": false,
             "description": "The logged-in user, as every page shares them.",
@@ -383,9 +418,9 @@
             "description": "The panel shared with every page.",
             "properties": {
                 "assetModules": {
-                    "description": "The URLs of the host's ES modules that register its components and pages, which the\nrenderer loads before the first page of the panel's layout.",
+                    "description": "The host's and the plugins' ES modules, which the renderer loads with the pages that need them.",
                     "items": {
-                        "type": "string"
+                        "$ref": "#/$defs/AssetModule"
                     },
                     "type": "array"
                 },

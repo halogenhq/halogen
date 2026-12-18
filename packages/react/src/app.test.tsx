@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { visitOptions, type Action, type RenderHookProps } from '@halogenhq/core';
+import { visitOptions, type Action, type AssetModule, type RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
@@ -221,7 +221,7 @@ describe("a host's page that doesn't render", () => {
     const navigation = [{ label: null, items: [{ label: 'Calendar', url: '/admin/calendar', activePattern: '' }] }];
 
     // As a member visits it.
-    async function missingPage(name: string, assetModules: string[]) {
+    async function missingPage(name: string, assetModules: AssetModule[]) {
         const props = {
             panel: { path: '/admin', locale: 'en', catalogUrl: english, navigation, assetModules },
             auth: { user: { name: 'Ada' } },
@@ -238,7 +238,7 @@ describe("a host's page that doesn't render", () => {
 
     it('is the panel’s error page, which names the page and the asset module that failed to load', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        const layout = await missingPage('ReportsPage', ['/build/missing-extensions.js']);
+        const layout = await missingPage('ReportsPage', [{ url: '/build/missing-extensions.js' }]);
 
         expect(layout.title).toBe('Not found');
         expect(layout.description).toBe(

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { DialogContent } from '@/components/patterns/dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
 import { cn } from '@/lib/cn';
 
 // A body that scrolls cuts what its controls draw past its edges, such as their focus rings, so it reaches over the
@@ -11,7 +12,9 @@ export const DIALOG_BODY = cn(SHEET_BODY, '-mx-4 w-auto');
 
 // Decided each time it opens: a dialog centred in the window from `sm` up, and a bottom sheet below it.
 export function ResponsiveDialog(props: Omit<ComponentProps<typeof Dialog>, 'presentation'>) {
-    return <Dialog presentation={useIsBelow('sm') ? 'sheet' : 'dialog'} {...props} />;
+    const sheet = useIsBelow('sm');
+    useCoversWindowBottom(sheet && props.open === true);
+    return <Dialog presentation={sheet ? 'sheet' : 'dialog'} {...props} />;
 }
 
 export function ResponsiveDialogContent({ className, ...props }: ComponentProps<typeof DialogContent>) {

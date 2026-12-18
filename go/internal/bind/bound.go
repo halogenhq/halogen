@@ -501,10 +501,10 @@ type Table struct {
 	// RecordURL, when set, gives each record the URL that its row links to
 	// in place of the record's page, or "" for a row that isn't a link.
 	RecordURL func(record any) string
-	// ReadOnlyFor, when set, reports whether the table is read-only for the
-	// user on ctx: it offers them no action and no selection, and the panel
-	// refuses their runs of its actions.
-	ReadOnlyFor func(ctx context.Context) (bool, error)
+	// ReadOnlyFor, when set, is the ability that makes the table read-only
+	// for the user on ctx: it offers them no action and no selection, and
+	// the panel refuses their runs of its actions.
+	ReadOnlyFor *Ability
 	// EmptyStateActions are the types of the list page's header actions
 	// that an empty list offers, which the resource names at boot.
 	EmptyStateActions []reflect.Type
