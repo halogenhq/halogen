@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	_ "embed"
 	"strconv"
 	"time"
 
@@ -19,24 +18,19 @@ import (
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
+	"demo/resources"
 )
 
 type newsroomKey string
 
 const (
-	newsroomDays    newsroomKey = "dashboard.days"
-	newsroomArchive newsroomKey = "posts.archived"
-)
-
-var (
-	//go:embed lang/newsroom/en.json
-	newsroomEn []byte
-	//go:embed lang/newsroom/vi.json
-	newsroomVi []byte
+	newsroomDays         newsroomKey = "dashboard.days"
+	newsroomArchive      newsroomKey = "posts.archived"
+	newsroomCommentTitle newsroomKey = "comments.title"
 )
 
 // The keys of the Rust edition's that the Go edition's pages show.
-var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.operations", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup", "posts.model", "posts.plural", "posts.navigation", "posts.tab_all", "posts.tab_needs_review", "posts.tab_scheduled", "posts.search", "posts.sync_feed", "comments.model", "comments.plural", "comments.navigation", "comments.tab_pending", "comments.tab_approved", "comments.tab_spam", "categories.model", "categories.plural", "categories.navigation", "media.model", "media.plural", "media.navigation", "meetups.model", "meetups.plural", "meetups.navigation", "venues.model", "venues.plural", "venues.navigation", "subscribers.model", "subscribers.plural", "subscribers.navigation", "issues.model", "issues.plural", "issues.navigation", "staff.model", "staff.plural", "staff.navigation", "dashboard.section", "dashboard.every_section", "calendar.title", "settings.rebuild_search_index", "subscribers.remind_pending_readers").Messages("en", newsroomEn).Messages("vi", newsroomVi)
+var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.operations", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup", "posts.model", "posts.plural", "posts.navigation", "posts.tab_all", "posts.tab_needs_review", "posts.tab_scheduled", "posts.search", "posts.sync_feed", "comments.model", "comments.plural", "comments.navigation", "comments.tab_pending", "comments.tab_approved", "comments.tab_spam", "categories.model", "categories.plural", "categories.navigation", "media.model", "media.plural", "media.navigation", "meetups.model", "meetups.plural", "meetups.navigation", "venues.model", "venues.plural", "venues.navigation", "subscribers.model", "subscribers.plural", "subscribers.navigation", "issues.model", "issues.plural", "issues.navigation", "staff.model", "staff.plural", "staff.navigation", "dashboard.section", "dashboard.every_section", "calendar.title", "settings.rebuild_search_index", "subscribers.remind_pending_readers", newsroomCommentTitle).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)
 
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))
