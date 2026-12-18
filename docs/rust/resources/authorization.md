@@ -84,6 +84,8 @@ The owner is an identifier that starts with a letter, and the method is in snake
 the resource `products` checks the ability `ProductPolicy::viewCost`, which names nothing: the method isn't in snake case. Name an ability `Owner::method`, an identifier and a method in snake case, such as `PostPolicy::view_fee`
 ```
 
+To share a policy across resources on purpose, name the same type in each resource's `policy =`. Its methods stay one ability for each name, listed under each resource, so a role that holds `ProductPolicy::update` gets it on every one. Two different policy types under one name stop the boot, such as a plugin's `TagPolicy` beside your own, since one role grant would cover both. Rename your own type, which renames its abilities.
+
 `access_report` resolves `Panel<User>` and prints each ability with the label of what it guards:
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/3]{meta='title="src/admin/access.rs"'}
