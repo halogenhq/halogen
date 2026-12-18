@@ -61,8 +61,6 @@ pub(crate) enum PermissionsText {
     UsersRolesFilter,
     #[key("changes.roles")]
     RolesChange,
-    #[key("denied.lacks_ability")]
-    LacksAbility,
     #[key("denied.lacks_role")]
     LacksRole,
     #[key("denied.super_admin")]

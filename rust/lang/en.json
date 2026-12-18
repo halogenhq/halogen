@@ -30,7 +30,6 @@
     "users.column": "Roles",
     "users.filter": "Roles",
     "changes.roles": "Roles",
-    "denied.lacks_ability": "You can't grant :ability, which you don't hold.",
     "denied.lacks_role": "You can't give the :role role: you don't hold each of its abilities.",
     "denied.super_admin": "Only a super admin gives or changes the :role role.",
     "denied.rename_super_admin": "The :role role keeps its name.",

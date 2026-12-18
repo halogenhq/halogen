@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
-use halogen::form::{Change, Check, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save};
+use halogen::form::{Change, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save};
 use halogen::i18n::Catalog;
 use halogen::{AbilitySubject, PolicyAbility};
-use laravel::validation::InvalidInput;
 use spatie_permission::{GrantModel, Identifier};
 
 use crate::grants;
@@ -12,8 +11,8 @@ use crate::roles::registrar;
 use crate::{PanelRole, PermissionsText, PermissionsUser};
 
 /// The abilities that a role grants, by their names, which the roles form lists as the panel checks them: under each
-/// part of the panel that they guard, and apart those that the panel no longer checks. An editor grants only what they
-/// hold, and a save keeps what they don't hold.
+/// part of the panel that they guard, and apart those that the panel no longer checks. An ability that the editor
+/// doesn't hold can't be checked, which the panel refuses on the server too, and a save keeps what they don't hold.
 pub(crate) struct Abilities<U, R>(PhantomData<fn() -> (U, R)>);
 
 impl<U, R> Default for Abilities<U, R> {
@@ -76,27 +75,6 @@ impl<U: PermissionsUser, R: PanelRole> RelatedValue<R> for Abilities<U, R> {
             options = options.group(PermissionsText::NoLongerChecked.message(), stale);
         }
         Ok(options)
-    }
-
-    async fn check(&self, role: Option<&R>, value: &Vec<String>, check: &Check<'_>) -> laravel::Result<()> {
-        let user = check
-            .user::<U>()
-            .ok_or_else(|| laravel::Error::msg("the roles form saves for the panel's users"))?;
-        let grants = grants::of::<U, R>(user).await?;
-        let stored = match role {
-            Some(role) => granted(role).await?,
-            None => BTreeSet::new(),
-        };
-        let mut errors = InvalidInput::new();
-        for name in value {
-            if !stored.contains(name) && !grants.holds(name) {
-                errors.add(
-                    check.field(),
-                    PermissionsText::LacksAbility.message_with(&[("ability", name)]),
-                );
-            }
-        }
-        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
     async fn save(&self, role: &R, value: Vec<String>, save: &Save<'_>) -> laravel::Result<Option<Change>> {
