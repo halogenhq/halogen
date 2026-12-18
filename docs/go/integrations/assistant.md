@@ -53,7 +53,7 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 ## Approve its writes
 
-A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The card shows:
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several, whose own answers go together once each has one. The card shows:
 
 - what it writes in one line, such as “Approve 10 comments”, and up to five of the records, with the count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
 - each change of a create or an update, from its old value to its new one;

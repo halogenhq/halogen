@@ -1,5 +1,6 @@
 import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
+import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -20,9 +21,20 @@ export function ProposalCard({
     onAnswer: (answers: ApprovalsWrite['answers']) => void;
 }) {
     const t = useTranslator();
-    const answer = (approved: boolean, chosen = calls) => {
-        const [first, ...rest] = chosen.map((call) => ({ id: call.approval!.id, approved }));
+    // The step goes on once each of its proposals is answered, so a call's own answer waits for the others', and all
+    // of them leave in one request.
+    const [decided, setDecided] = useState<Record<string, boolean>>({});
+    const send = (approved: (id: string) => boolean) => {
+        const [first, ...rest] = calls.map((call) => ({
+            id: call.approval!.id,
+            approved: approved(call.approval!.id),
+        }));
         onAnswer([first, ...rest]);
+    };
+    const decide = (id: string, approved: boolean) => {
+        const next = { ...decided, [id]: approved };
+        setDecided(next);
+        if (calls.every((call) => next[call.approval!.id] !== undefined)) send((answered) => next[answered]!);
     };
     return (
         <section aria-label={t('assistant.proposal.heading')} className="flex flex-col gap-3 rounded-lg border p-3">
@@ -62,16 +74,29 @@ export function ProposalCard({
                             <div className="flex gap-2">
                                 <Button
                                     size="sm"
-                                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                                    onClick={() => answer(true, [call])}
+                                    aria-pressed={decided[call.approval!.id] === true}
+                                    className={cn(
+                                        'h-control-sm',
+                                        decided[call.approval!.id] === true
+                                            ? colorClass('primary', 'solid')
+                                            : controlSurface,
+                                    )}
+                                    variant={decided[call.approval!.id] === true ? 'default' : 'outline'}
+                                    onClick={() => decide(call.approval!.id, true)}
                                 >
                                     {t('assistant.proposal.approve')}
                                 </Button>
                                 <Button
                                     size="sm"
-                                    variant="outline"
-                                    className={cn('h-control-sm', controlSurface)}
-                                    onClick={() => answer(false, [call])}
+                                    aria-pressed={decided[call.approval!.id] === false}
+                                    className={cn(
+                                        'h-control-sm',
+                                        decided[call.approval!.id] === false
+                                            ? colorClass('primary', 'solid')
+                                            : controlSurface,
+                                    )}
+                                    variant={decided[call.approval!.id] === false ? 'default' : 'outline'}
+                                    onClick={() => decide(call.approval!.id, false)}
                                 >
                                     {t('assistant.proposal.decline')}
                                 </Button>
@@ -84,7 +109,7 @@ export function ProposalCard({
                 <Button
                     size="sm"
                     className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                    onClick={() => answer(true)}
+                    onClick={() => send(() => true)}
                 >
                     {t(calls.length > 1 ? 'assistant.proposal.approve_all' : 'assistant.proposal.approve')}
                 </Button>
@@ -92,7 +117,7 @@ export function ProposalCard({
                     size="sm"
                     variant="outline"
                     className={cn('h-control-sm', controlSurface)}
-                    onClick={() => answer(false)}
+                    onClick={() => send(() => false)}
                 >
                     {t(calls.length > 1 ? 'assistant.proposal.decline_all' : 'assistant.proposal.decline')}
                 </Button>

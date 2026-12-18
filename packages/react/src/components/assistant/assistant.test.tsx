@@ -156,7 +156,7 @@ const proposal = (id: string, title: string): ToolMessagePart => ({
 });
 
 describe('a proposal', () => {
-    it("shows the server's words, a field from its old value to the new one, and answers all at once or each", () => {
+    it("shows the server's words, a field from its old value to the new one, and answers all at once", () => {
         const onAnswer = vi.fn();
         render(
             <ProposalCard
@@ -168,12 +168,29 @@ describe('a proposal', () => {
         expect(screen.getByText('Publish “Rust in production”').tagName).toBe('P');
         expect(card.textContent).toContain('ready → published');
         fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
-        expect(onAnswer).toHaveBeenLastCalledWith([
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
             { id: 'a1', approved: true },
             { id: 'a2', approved: true },
         ]);
-        fireEvent.click(screen.getAllByRole('button', { name: 'Decline' })[1]);
-        expect(onAnswer).toHaveBeenLastCalledWith([{ id: 'a2', approved: false }]);
+    });
+
+    it("keeps each proposal's answer until the last one, and sends them together, as the step goes on once all are answered", () => {
+        const onAnswer = vi.fn();
+        render(
+            <ProposalCard
+                calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                onAnswer={onAnswer}
+            />,
+        );
+        const [, second] = screen.getAllByRole('button', { name: 'Decline' });
+        fireEvent.click(second);
+        expect(onAnswer).not.toHaveBeenCalled();
+        expect(second.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
+            { id: 'a1', approved: true },
+            { id: 'a2', approved: false },
+        ]);
     });
 
     it("shows what an action runs with under its fields' labels, and the value that a secret field takes", () => {
