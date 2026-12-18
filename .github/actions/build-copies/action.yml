@@ -27,6 +27,6 @@ runs:
           go/internal/lang/en.json
           go/internal/icons/icon-nodes.json
           go/internal/devmcp/resources/docs.json
-          go/examples/demo/resources/lang/halogen
+          go/examples/demo/resources/lang
         if-no-files-found: error
         retention-days: 7

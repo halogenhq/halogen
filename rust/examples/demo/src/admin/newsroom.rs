@@ -51,8 +51,6 @@ pub enum Newsroom {
     ArchivedPostsSubheading,
     #[key("comments.title")]
     CommentTitle,
-    #[key("publications.current")]
-    CurrentPublication,
     #[key("posts.model")]
     PostsModel,
     #[key("posts.plural")]

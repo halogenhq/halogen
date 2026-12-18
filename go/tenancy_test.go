@@ -196,6 +196,40 @@ func (lockMagazine) Handle(context.Context, *editor, struct{}) (*action.Result, 
 	return action.Success("Locked."), nil
 }
 
+// A tenant whose line above its name takes no context, as 0.4's did, and the
+// users who write for it.
+type gazette struct {
+	ID   int64  `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+func (g gazette) TenantName() string { return g.Name }
+
+func (gazette) CurrentTenantLabel() string { return "Current gazette" }
+
+type columnist struct {
+	ID int64 `json:"id"`
+}
+
+func (c columnist) AuthIdentifier() string    { return strconv.FormatInt(c.ID, 10) }
+func (c columnist) AuthPassword() string      { return "" }
+func (c columnist) AuthRememberToken() string { return "" }
+
+func (c *columnist) Tenants(context.Context) ([]gazette, error) { return nil, nil }
+
+func (c *columnist) CanAccessTenant(context.Context, *gazette) (bool, error) { return false, nil }
+
+func TestATenantsLabelWithoutTheRequestsContextStopsTheBoot(t *testing.T) {
+	columnists := func() auth.Ability[columnist] { return func(context.Context, *columnist) error { return nil } }
+	panel := halogen.NewPanel("admin", columnists).Renderer(halogentest.NewFixtureRenderer()).Tenant[gazette]()
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
+	want := "its tenants, gazette, have a CurrentTenantLabel that the tenant menu can't call: declare it as CurrentTenantLabel(ctx context.Context) string"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error is %v, which doesn't say %q", err, want)
+	}
+}
+
 func TestTheTenantMenuRefusesALinkToNowhereAndAnActionTwice(t *testing.T) {
 	refuses(t, magazines().TenantMenuItems(
 		navigation.NewMenuItem("Style guide"),

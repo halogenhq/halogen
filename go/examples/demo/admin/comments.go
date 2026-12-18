@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"time"
 
@@ -133,12 +132,12 @@ func Comments() *Resource[models.Comment] {
 
 // A reader's name alone doesn't tell one comment from another. A comment read without its post, as a save leaves it, goes
 // by its reader's name.
-func commentTitle(_ context.Context, comment *models.Comment) string {
+func commentTitle(ctx context.Context, comment *models.Comment) string {
 	if comment.Post == nil {
 		return comment.AuthorName
 	}
 
-	return fmt.Sprintf("Comment by %s on %s", comment.AuthorName, comment.Post.Title)
+	return newsroomCatalog.MessageWith(ctx, newsroomCommentTitle, map[string]string{"author": comment.AuthorName, "post": comment.Post.Title})
 }
 
 // PostComments moderates a single thread under its post.
