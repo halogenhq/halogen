@@ -1,7 +1,9 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -104,6 +108,57 @@ func TestADateRangeIsLabelledFromItsStartUnlessLabelSaysOtherwise(t *testing.T) 
 		if got := string(bound.Schema.Components[0].Props["label"]); got != `"`+label+`"` {
 			t.Errorf("the range is labelled %s, not %q", got, label)
 		}
+	}
+}
+
+func TestEachEndOfADateRangeTakesALabelOfItsOwn(t *testing.T) {
+	labelled := func(build func(i *issue) *form.Form) []string {
+		t.Helper()
+		var children []struct {
+			Label string `json:"label"`
+		}
+		if err := json.Unmarshal(mustBindIssue(t, build).Schema.Components[0].Props["children"], &children); err != nil {
+			t.Fatal(err)
+		}
+		var labels []string
+		for _, child := range children {
+			labels = append(labels, child.Label)
+		}
+		return labels
+	}
+	if got := labelled(func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).Label("Days").StartLabel("From").EndLabel("To"))
+	}); !slices.Equal(got, []string{"From", "To"}) {
+		t.Errorf("the ends are labelled %q", got)
+	}
+	if got := labelled(func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt))
+	}); !slices.Equal(got, []string{"Starts at", "Launch at"}) {
+		t.Errorf("the ends are named %q, not after their columns", got)
+	}
+
+	ends := i18n.NewCatalog("ends", "from", "to").
+		Messages("en", []byte(`{"from": "From", "to": "To"}`)).
+		Messages("vi", []byte(`{"from": "Từ", "to": "Đến"}`))
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).StartLabel(ends.Label("from")).EndLabel(ends.Label("to")))
+	})
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var children []struct {
+		Label string `json:"label"`
+	}
+	if err := json.Unmarshal(adjusted.Components[0].Props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if len(children) != 2 || children[0].Label != "Từ" || children[1].Label != "Đến" {
+		t.Errorf("the ends read %+v in vi", children)
+	}
+	vi := i18n.WithLocale(context.Background(), "vi")
+	if got := []string{bound.Inputs[0].AttributeIn(vi), bound.Inputs[1].AttributeIn(vi)}; !slices.Equal(got, []string{"từ", "đến"}) {
+		t.Errorf("the validation messages name the ends %q in vi", got)
 	}
 }
 

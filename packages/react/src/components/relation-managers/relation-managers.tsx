@@ -13,6 +13,7 @@ import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
+import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { WhenShown } from '@/components/when-shown';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -51,6 +52,8 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
     const [open, setOpen, landed] = useQueryKey(RELATION, keys);
     // Whether the user has opened a tab, whose managers then load at once.
     const [opened, setOpened] = useState(false);
+    const [row, setRow] = useState<HTMLDivElement | null>(null);
+    useSelectedTabInView(row, open);
     // A reload sent before the tab's URL lands carries the URL it was sent from, which Inertia then puts back.
     const wait = open !== landed;
     const manager = (tab: RelationManagerTab, heading?: boolean, eager = false) => (
@@ -81,6 +84,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
             >
                 {/* The selected tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
                 <TabsList
+                    ref={setRow}
                     variant="line"
                     data-halogen-tabs=""
                     className="tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"

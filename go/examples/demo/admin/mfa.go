@@ -60,12 +60,12 @@ func (ResetMultiFactorAuthentication) Definition(d *action.Definition[models.Use
 }
 
 // Authorize requires an admin other than the affected staff member.
-func (ResetMultiFactorAuthentication) Authorize(_ context.Context, user, member *models.User) error {
+func (ResetMultiFactorAuthentication) Authorize(ctx context.Context, user, member *models.User) error {
 	if user.ID == member.ID {
-		return auth.Deny("Manage your own on your profile.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.manage_on_profile"))
 	}
 	if !user.IsAdmin() {
-		return auth.Deny("Only admins reset multi-factor authentication.")
+		return auth.Deny(models.Records.Message(ctx, "refusals.admins_reset_mfa"))
 	}
 	return nil
 }

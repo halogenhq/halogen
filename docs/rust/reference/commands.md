@@ -63,6 +63,7 @@ Each storage flag adds a model and its migration and prints the call that gives 
 | `--collaboration` | The drafts of the [collaborative fields](../realtime/collaborative-editing.md) |
 | `--imports` | The `imported_rows` table of the [imports](../resources/imports.md), and the workflow tables unless a migration declares `workflow::tables!`. It warns when the queue's batch tables or the database notifications are missing. |
 | `--ai` | The users' [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes, tokens and identities |
+| `--assistant` | The [assistant](../integrations/assistant.md)'s conversations and saved [screens](../integrations/screens.md), and prints the code that turns the assistant on |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`, and prints the command that starts the development server |
 
 ## User creation [#makehalogen-user]
@@ -304,7 +305,7 @@ Only a build with the `dev-mcp` feature has the command. The server lists no too
 
 ## Retention cleanup [#halogenprune]
 
-`halogen:prune` deletes each panel's expired files and stored rows. A part that fails is reported in the error log, the rest of the cleanup goes on, and the command exits with `1`. One prune runs at a time on the servers that share a cache store: another prints that the command is already running and exits with `0`.
+`halogen:prune` deletes each panel's expired files and stored rows. A part that fails is reported in the error log, the rest of the cleanup goes on, and the command exits with `1`. While the record of an import's rows can't be deleted, the panel's export and import files stay, since the files are how the panel knows its imports. One prune runs at a time on the servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"go/token"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -30,7 +31,8 @@ import (
 // the assistant's conversations (--assistant), and the tables that run the
 // imports (--imports). --agents writes the
 // halogen agent skill to .agents/skills/halogen and prints the command that a
-// coding agent starts the development server with.
+// coding agent starts the development server with. Once the panel exists,
+// these flags need no --renderer.
 type installCommand struct {
 	dir      string
 	renderer string
@@ -56,7 +58,7 @@ func (*installCommand) Description() string { return "Create the admin panel" }
 // import path of the renderer's package, and a flag of each store.
 func (i *installCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&i.dir, "dir", panelDir, "The panel's package directory, which is also its path")
-	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
+	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New a new panel draws with")
 	i.stores = map[string]*bool{}
 	for _, store := range stores {
 		if i.stores[store.flag] == nil {
@@ -164,11 +166,17 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	if !token.IsIdentifier(i.dir) || token.IsKeyword(i.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", i.dir)
 	}
+	base := config.From(ctx).App.BasePath
+	display := filepath.ToSlash(filepath.Join(i.dir, "panel.go"))
+	_, err := os.Stat(filepath.Join(base, i.dir, "panel.go"))
+	hasPanel := err == nil
 	name := path.Base(i.renderer)
-	if i.renderer == "" || !token.IsIdentifier(name) || token.IsKeyword(name) {
+	switch {
+	case i.renderer == "" && !hasPanel:
+		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with: there's no `%s` yet", display)
+	case i.renderer != "" && (!token.IsIdentifier(name) || token.IsKeyword(name)):
 		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with")
 	}
-	base := config.From(ctx).App.BasePath
 	module, err := modulePath(base)
 	if err != nil {
 		return err
@@ -196,15 +204,20 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 		"RendererName": name,
 		"Setters":      setters,
 	}
-	source, err := render(base, "panel.go.stub", data)
-	if err != nil {
-		return err
+	// A flag for a panel that exists writes what the flag adds alone.
+	created := fs.ErrExist
+	if i.renderer != "" {
+		source, err := render(base, "panel.go.stub", data)
+		if err != nil {
+			return err
+		}
+		created = create(filepath.Join(base, i.dir, "panel.go"), source)
 	}
-	display := filepath.ToSlash(filepath.Join(i.dir, "panel.go"))
-	created := create(filepath.Join(base, i.dir, "panel.go"), source)
 	switch {
 	case exists(created):
-		c.Warnf("The panel is at `%s` already.", display)
+		if i.renderer != "" {
+			c.Warnf("The panel is at `%s` already.", display)
+		}
 		for _, setter := range setters {
 			c.Warnf("Give the panel its store with `%s` in `%s`.", setter, display)
 		}

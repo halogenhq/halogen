@@ -160,7 +160,7 @@ Entries stay until the retention expires them. A span that isn't positive fails 
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel: ActivityLogRetention needs ActivityLog and a positive duration
 ```
 
-The panel [schedules its pruning](../deployment/workers.md#schedule-halogenprune) every hour, with no code of yours, so run `laravel schedule:work` or the scheduler's cron entry. `laravel halogen:prune` runs a pass at once. It deletes the stale files first and the expired entries last. An error stops the pass, and the command exits with a failure that names the panel.
+The panel [schedules its pruning](../deployment/workers.md#schedule-halogenprune) every hour, with no code of yours, so run `laravel schedule:work` or the scheduler's cron entry. `laravel halogen:prune` runs a pass at once. It deletes the stale files first and the expired entries last. A part of the prune that fails is reported with its panel, the rest still runs, and the command exits with a failure.
 
 Turn the log on in the test's panel. The test submits a shipping country as staff and finds the entry by the order's key. It starts from an order in another country, with the rest of the form as its Edit page sends it.
 

@@ -176,6 +176,47 @@ func TestAnActionsWordsReadInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+type decided struct{ runs }
+
+func (decided) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	words := i18n.NewCatalog("decisions", "pin", "unpin", "pin_heading").
+		Messages("en", []byte(`{"pin": "Pin", "unpin": "Unpin", "pin_heading": "Pin :status comment?"}`)).
+		Messages("vi", []byte(`{"pin": "Ghim", "unpin": "Bỏ ghim", "pin_heading": "Ghim bình luận :status?"}`))
+	return d.
+		LabelFunc(func(c *comment) i18n.Label {
+			return words.Label(map[bool]string{true: "unpin", false: "pin"}[c.Pinned])
+		}).
+		ModalHeadingFunc(func(c *comment) i18n.Label {
+			return words.LabelWith("pin_heading", map[string]string{"status": c.Status})
+		}).
+		ModalDescriptionFunc(func(c *comment) string { return c.Status })
+}
+
+func (decided) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) {
+	return nil, nil
+}
+
+func TestAnActionsWordsForEachRecordReadInTheRequestsLocale(t *testing.T) {
+	bound, err := NewRecordAction[comment, editor, struct{}](decided{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vi := i18n.WithLocale(t.Context(), "vi")
+	if label := bound.Action.Style(vi, &comment{Pinned: true}).Label; *label != "Bỏ ghim" {
+		t.Errorf("a pinned comment's trigger reads %q in vi", *label)
+	}
+	if label := bound.Action.Style(t.Context(), &comment{}).Label; *label != "Pin" {
+		t.Errorf("a comment's trigger reads %q in en", *label)
+	}
+	modal, err := bound.Action.Modal(vi, &comment{Status: "flagged"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *modal.Heading != "Ghim bình luận flagged?" || *modal.Description != "flagged" {
+		t.Errorf("the modal reads %q, %q in vi", *modal.Heading, *modal.Description)
+	}
+}
+
 func TestAQueuedActionOffersNoUndo(t *testing.T) {
 	_, err := NewRecordAction[comment, editor, struct{}](undoableQueued{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
 	if err == nil || !strings.Contains(err.Error(), "runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo") {
