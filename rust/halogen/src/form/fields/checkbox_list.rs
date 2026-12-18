@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::select::{as_text, labelled, options_problem};
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
@@ -39,6 +40,7 @@ pub struct CheckboxList<M, V> {
 struct CheckboxListSpec {
     field: Field,
     options: Vec<SelectOption>,
+    option_labels: CatalogLabels<String>,
     // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
     columns: Responsive<u8>,
@@ -88,6 +90,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             field,
             options: Vec::new(),
             fixed: false,
+            option_labels: CatalogLabels::default(),
             columns: Responsive::default(),
             bulk_toggleable: false,
             grid_direction: None,
@@ -107,13 +110,14 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     /// Adds options as `(value, label)` pairs after the ones the list has, shown in this order, and
     /// allows only their values. A value serializes to a string or a number of the type of the
     /// column's items, as in `[("rust", "Rust")]` or `[(1, "Low"), (2, "High")]`.
+    /// A label is words or a catalog's key, which reads in the request's locale.
     ///
     /// # Panics
     ///
     /// When the list is a relationship's, or when a value isn't one the column takes or repeats
     /// another, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
             self.spec.field.relationship().is_none(),
@@ -132,6 +136,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
                 self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` checkbox list has two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             self.spec.options.push(SelectOption::new(value, label));
         }
         self.spec.fixed = true;
@@ -315,7 +320,7 @@ impl CheckboxListSpec {
             .iter()
             .map(|option| option.value.clone())
             .filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options);
+        let allowed = labelled(values, &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, true);
         self.settle_details();
     }
@@ -329,9 +334,11 @@ impl CheckboxListSpec {
     }
 
     fn to_builtin(&self) -> schema::CheckboxList {
+        let mut options = self.options.clone();
+        self.option_labels.relabel_options(&mut options);
         schema::CheckboxList {
             field: self.field.base(),
-            options: self.options.clone(),
+            options,
             columns: self.columns,
             bulk_toggleable: self.bulk_toggleable,
             grid_direction: self.grid_direction,

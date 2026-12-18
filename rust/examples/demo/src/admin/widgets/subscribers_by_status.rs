@@ -25,7 +25,7 @@ impl Widget for SubscribersByStatus {
             counts.push(count as f64);
         }
         Ok(ChartWidget::pie()
-            .labels(SubscriberStatus::options().into_iter().map(|(_, label)| label))
+            .labels(SubscriberStatus::options().into_iter().map(|(_, label)| label.text()))
             .dataset(Dataset::new("Subscribers", counts)))
     }
 }

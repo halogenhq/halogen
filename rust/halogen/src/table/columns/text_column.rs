@@ -12,7 +12,7 @@ use super::{CellStates, Loader, related_loader};
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List, RelatedValue};
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{
     DateTime, HasRelation, LocaleMap, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
 };
@@ -85,6 +85,7 @@ struct Words {
     suffix: Option<Label>,
     placeholder: Option<Label>,
     tooltip: Option<Label>,
+    labels: CatalogLabels<Value>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -586,24 +587,23 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value without one shows as it
-    /// is. A later label for the same value replaces the earlier one.
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A catalog's key
+    /// reads in the request's locale. A value without one shows as it is. A later label for the same
+    /// value replaces the earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
     where
         V: Serialize,
     {
         for (value, label) in labels {
             let value = self.spec.column.value(value.into());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
-            self.spec.builtin.labels.push(ValueLabel {
-                value,
-                label: label.into(),
-            });
+            let label = self.spec.words.labels.add(value.clone(), label.into());
+            self.spec.builtin.labels.push(ValueLabel { value, label });
         }
         self
     }
@@ -1080,7 +1080,7 @@ impl TextColumnSpec {
         if self.builtin.numeric.is_some() {
             column.default_alignment(Alignment::End);
         }
-        schema::TextColumn {
+        let mut builtin = schema::TextColumn {
             column: column.base(),
             summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
             prefix: self.words.prefix.as_ref().map(Label::text),
@@ -1088,7 +1088,9 @@ impl TextColumnSpec {
             placeholder: self.words.placeholder.as_ref().map(Label::text),
             tooltip: self.words.tooltip.as_ref().map(Label::text),
             ..self.builtin.clone()
-        }
+        };
+        self.words.labels.relabel(&mut builtin.labels);
+        builtin
     }
 }
 
@@ -1154,6 +1156,7 @@ mod tests {
     use super::*;
     use crate::HasOptions;
     use crate::entries::tests::record;
+    use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
@@ -1332,6 +1335,35 @@ mod tests {
             ])
         );
         assert_eq!(status["default"], json!("draft"));
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_catalogs_labels_read_in_the_requests_locale(_app: laravel::Application) {
+        let column = TextColumn::new(Post::TITLE)
+            .labels([
+                ("calendar", Label::from(TestCatalog::Calendar)),
+                ("draft", Label::from("Draft")),
+            ])
+            .labels([("draft", "In draft")]);
+        let labels = |column: &TextColumn<Post, String>| {
+            serde_json::to_value(column.spec.to_schema()).unwrap()["labels"].clone()
+        };
+        assert_eq!(
+            labels(&column),
+            json!([{ "value": "calendar", "label": "Calendar" }, { "value": "draft", "label": "In draft" }])
+        );
+        crate::i18n::set_locale("vi");
+        assert_eq!(
+            labels(&column),
+            json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "In draft" }]),
+            "the catalog's label reads in each request's locale, the words as they are"
+        );
     }
 
     #[test]
