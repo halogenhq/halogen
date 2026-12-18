@@ -1046,6 +1046,8 @@
     "widgets.filters.label": "Filters",
     "widgets.show": "Show :headings",
     "widgets.show_unnamed": "Show the summary",
+    "widgets.hide": "Hide :headings",
+    "widgets.hide_unnamed": "Hide the summary",
     "widgets.filters.apply": "Apply",
     "widgets.filters.reset": "Reset",
     "mcp.confirmation.field": "Confirm",

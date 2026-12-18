@@ -1013,6 +1013,8 @@
     "widgets.filters.label": "Bộ lọc",
     "widgets.show": "Hiện :headings",
     "widgets.show_unnamed": "Hiện phần tóm tắt",
+    "widgets.hide": "Ẩn :headings",
+    "widgets.hide_unnamed": "Ẩn phần tóm tắt",
     "widgets.filters.apply": "Áp dụng",
     "widgets.filters.reset": "Đặt lại",
 
