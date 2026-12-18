@@ -95,11 +95,11 @@ async fn the_media_page_lists_every_collection_for_whoever_may_see_it(app: Appli
         .await
         .assert_ok()
         .assert_halogen()
-        .equals("records.data.0.name", "crowd.png")
+        .equals("records.data.0.name", "crowd")
         .equals("records.data.0.owner_type", "meetup")
         .equals("records.data.0.collection", "photos")
         .equals("records.data.0.kind", "image")
-        .equals("records.data.1.name", "stage.png");
+        .equals("records.data.1.name", "stage");
     Ok(())
 }
 
@@ -144,7 +144,7 @@ async fn the_media_page_filters_by_the_owner_types_and_collections_that_its_medi
         .acting_as(&bao())
         .await
         .assert_halogen()
-        .equals("records.data.0.name", "poster.png")
+        .equals("records.data.0.name", "poster")
         .missing("records.data.1");
     Ok(())
 }
