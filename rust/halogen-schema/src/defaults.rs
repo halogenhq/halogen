@@ -176,6 +176,7 @@ fn checked() -> Vec<Checked> {
         Checkbox,
         CheckboxColumn,
         CheckboxList,
+        CheckboxListOptions,
         CodeEditor,
         CodeEntry,
         CollaborationAccepted,

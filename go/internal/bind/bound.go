@@ -201,6 +201,11 @@ type Input struct {
 	// RelatedValue, when set, makes the field load and write a plugin's
 	// related value, in rows of the plugin's own, in place of a column.
 	RelatedValue RelatedValue
+	// RecordOptions, when set, gives the options of a related value's
+	// checkbox list for record, a pointer to the model that the page shows or
+	// nil on create, to the user and in the locale of ctx, which the
+	// field-options endpoint answers and a save's value keeps to.
+	RecordOptions func(ctx context.Context, record any) (schema.CheckboxListOptions, error)
 	// RelatedUploads, when set, lets a related value's field take files
 	// through the panel's upload route, each checked by these rules. Its
 	// value holds their tokens, which the related value takes as it saves.

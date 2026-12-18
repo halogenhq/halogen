@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -368,6 +369,16 @@ func (r *resource) checkRelatedValues(ctx context.Context, record any, form vali
 		if input.RelatedValue == nil {
 			continue
 		}
+		sent := checked.Wire.Elem().Field(i).Interface()
+		if input.RecordOptions != nil {
+			err := r.checkRecordOptions(ctx, input, record, sent, form.Operation == schema.OperationCreate)
+			if asked != nil {
+				err = asked.FailuresOf(err)
+			}
+			if err != nil {
+				return err
+			}
+		}
 		check := bind.RelatedCheck{
 			Field:   input.Field.Column,
 			Creates: form.Operation == schema.OperationCreate,
@@ -376,7 +387,7 @@ func (r *resource) checkRelatedValues(ctx context.Context, record any, form vali
 				return found, problem == "", err
 			},
 		}
-		err := input.RelatedValue.Check(ctx, record, checked.Wire.Elem().Field(i).Interface(), check)
+		err := input.RelatedValue.Check(ctx, record, sent, check)
 		if asked != nil {
 			err = asked.FailuresOf(err)
 		}
@@ -386,6 +397,57 @@ func (r *resource) checkRelatedValues(ctx context.Context, record any, form vali
 	}
 
 	return nil
+}
+
+// checkRecordOptions refuses a value, sent for input's checkbox list over a related value, that holds a value that is
+// neither one of the options that it offers for record nor one that record holds, or a disabled option that record
+// doesn't hold.
+func (r *resource) checkRecordOptions(ctx context.Context, input bind.Input, record, sent any, creates bool) error {
+	var held []string
+	if record != nil && !creates {
+		var err error
+		if held, err = optionValues(reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index).Interface()); err != nil {
+			return err
+		}
+	}
+	chosen, err := optionValues(sent)
+	if err != nil {
+		return err
+	}
+	options, err := input.RecordOptions(ctx, record)
+	if err != nil {
+		return err
+	}
+	offered := slices.Clone(options.Options)
+	for _, group := range options.OptionGroups {
+		offered = append(offered, group.Options...)
+	}
+	for _, value := range chosen {
+		isOption := slices.ContainsFunc(offered, func(option schema.SelectOption) bool { return option.Value == value })
+		if slices.Contains(held, value) || isOption && !slices.Contains(options.DisabledOptions, value) {
+			continue
+		}
+		var invalid validation.Errors
+		invalid.Add(input.Field.Column, messages.Attribute(messages.Message(ctx, "validation.in"), input.Attribute))
+
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
+}
+
+// optionValues returns the options that value, a related value's list as its type holds it, chooses, as text.
+func optionValues(value any) ([]string, error) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		return nil, err
+	}
+
+	return validate.OptionValues(decoded), nil
 }
 
 // relatedSave is the save on ctx as the plugin's value of input writes in it, which created its record when created,

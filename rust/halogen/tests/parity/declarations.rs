@@ -28,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::{ActionsSpec, BulkActionsSpec, InfolistSpec, Labels};
+use halogen::macro_support::{ActionsSpec, BulkActionsSpec, FormSpec, InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -713,18 +713,38 @@ fn checkbox() -> Vec<Built> {
 }
 
 fn checkbox_list() -> Vec<Built> {
-    vec![Built::form(
-        Form::<Post>::new()
-            .components((CheckboxList::new(Post::channels)
-                .options([
-                    ("web", "Website"),
-                    ("newsletter", "Newsletter"),
-                    ("social", "Social media"),
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((CheckboxList::new(Post::channels)
+                    .options([
+                        ("web", "Website"),
+                        ("newsletter", "Newsletter"),
+                        ("social", "Social media"),
+                    ])
+                    .columns(2)
+                    .bulk_toggleable(),))
+                .to_schema(),
+        ),
+        // The editor may not choose print, as the request's user.
+        seen_form(
+            Form::<Post>::new().components((CheckboxList::new(Post::channels)
+                .options([("web", "Website")])
+                .option_groups([
+                    ("Email", vec![("newsletter", "Newsletter"), ("digest", "Weekly digest")]),
+                    ("Paper", vec![("print", "Print")]),
                 ])
-                .columns(2)
-                .bulk_toggleable(),))
-            .to_schema(),
-    )]
+                .disabled_options_with(|value, offer| value == "print" && offer.user::<Editor>().is_some()),)),
+        ),
+    ]
+}
+
+// The form as the editor sees it, with what its closures decide for a request.
+fn seen_form(form: Form<Post>) -> Built {
+    let form = FormSpec::from(form);
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let access = runtime.block_on(form.access(&Editor)).unwrap();
+    Built::form(form.to_schema_for(&access))
 }
 
 fn radio() -> Vec<Built> {
@@ -853,17 +873,15 @@ fn money_input() -> Vec<Built> {
 
 fn choice_details() -> Vec<Built> {
     vec![
-        Built::form(
-            Form::<Post>::new()
-                .components((CheckboxList::new(Post::channels)
-                    .options([("web", "Website"), ("newsletter", "Newsletter"), ("print", "Print")])
-                    .descriptions([("print", "The quarterly issue.")])
-                    .disabled_options_with(|value| value == "print")
-                    .searchable()
-                    .columns(2)
-                    .grid_direction(GridDirection::Column)
-                    .max_items(2),))
-                .to_schema(),
+        seen_form(
+            Form::<Post>::new().components((CheckboxList::new(Post::channels)
+                .options([("web", "Website"), ("newsletter", "Newsletter"), ("print", "Print")])
+                .descriptions([("print", "The quarterly issue.")])
+                .disabled_options_with(|value, _| value == "print")
+                .searchable()
+                .columns(2)
+                .grid_direction(GridDirection::Column)
+                .max_items(2),)),
         ),
         Built::form(
             Form::<Post>::new()

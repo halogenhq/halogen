@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{FieldBase, Relationship, Responsive, SelectOption, is_false};
+use super::{FieldBase, OptionGroup, Relationship, Responsive, SelectOption, is_false};
 
 /// A choice of several options shown as checkboxes, or of several records of a related model. The
 /// wire carries the chosen options' values as a list.
@@ -13,10 +13,13 @@ pub struct CheckboxList {
     /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
-    /// The options, in the order they are shown. A relationship's are loaded from the field-options
-    /// endpoint instead.
+    /// The options, in the order they are shown, before those of the groups. A relationship's, and those
+    /// of `record_options`, are loaded from the field-options endpoint instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The options shown under a heading, after `options`, in the order they are shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub option_groups: Vec<OptionGroup>,
     /// How many columns the checkboxes are laid out in at each size of their container. One below the first.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub columns: Responsive<u8>,
@@ -40,9 +43,32 @@ pub struct CheckboxList {
     pub max_items: Option<u32>,
     /// The relationship whose related records are the options, when the field edits one.
     pub relationship: Option<Relationship>,
+    /// Whether the options are those of a related value, which the server decides for each record and
+    /// request: the field-options endpoint answers them as [`CheckboxListOptions`], for the record that
+    /// `?record=` names, or for a new one without it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub record_options: bool,
 }
 
 builtin!(CheckboxList);
+
+/// The options of a [`CheckboxList`] with `record_options`, which the field-options endpoint answers for one
+/// record and request, in the order they are shown. A value that the record holds and that no option shows stays
+/// checked.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckboxListOptions {
+    /// The options without a heading.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SelectOption>,
+    /// The options shown under a heading, after `options`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub option_groups: Vec<OptionGroup>,
+    /// The values of the options that show but can't be checked, which the server refuses unless the record
+    /// holds them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_options: Vec<String>,
+}
 
 /// The order in which a choice's options fill its columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +128,8 @@ mod tests {
             "disabledOptions",
             "minItems",
             "maxItems",
+            "optionGroups",
+            "recordOptions",
         ] {
             assert!(tags.get(absent).is_none(), "{absent}");
         }
@@ -126,5 +154,51 @@ mod tests {
         assert_eq!(audiences["descriptions"], json!({ "experts": "Who ship Rust." }));
         assert_eq!(audiences["disabledOptions"], json!(["students"]));
         assert_eq!((&audiences["minItems"], &audiences["maxItems"]), (&json!(1), &json!(2)));
+    }
+
+    #[test]
+    fn round_trips_its_groups_and_the_options_of_a_record() {
+        let option = |value: &str, label: &str| SelectOption::new(value, label);
+        let channels = round_trip(BuiltinComponent::CheckboxList(CheckboxList {
+            field: field("channels"),
+            options: vec![option("web", "Website")],
+            option_groups: vec![OptionGroup {
+                label: "Print".into(),
+                options: vec![option("print", "Quarterly"), option("flyer", "Flyer")],
+            }],
+            disabled_options: vec!["flyer".into()],
+            ..CheckboxList::default()
+        }));
+        assert_eq!(
+            channels["optionGroups"],
+            json!([{ "label": "Print", "options": [
+                { "value": "print", "label": "Quarterly" },
+                { "value": "flyer", "label": "Flyer" },
+            ] }])
+        );
+        let permissions = round_trip(BuiltinComponent::CheckboxList(CheckboxList {
+            field: field("permissions"),
+            record_options: true,
+            ..CheckboxList::default()
+        }));
+        assert_eq!(permissions["recordOptions"], json!(true));
+
+        let answer = round_trip(CheckboxListOptions {
+            option_groups: vec![OptionGroup {
+                label: "Posts".into(),
+                options: vec![SelectOption {
+                    description: Some("PostPolicy::update".into()),
+                    ..option("PostPolicy::update", "Edit")
+                }],
+            }],
+            disabled_options: vec!["PostPolicy::update".into()],
+            ..CheckboxListOptions::default()
+        });
+        assert!(answer.get("options").is_none());
+        assert_eq!(
+            answer["optionGroups"][0]["options"][0]["description"],
+            json!("PostPolicy::update")
+        );
+        assert_eq!(answer["disabledOptions"], json!(["PostPolicy::update"]));
     }
 }

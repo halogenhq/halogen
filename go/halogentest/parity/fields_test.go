@@ -226,6 +226,16 @@ func checkboxList(t testing.TB) []conformance.Parts {
 				Columns(2).
 				BulkToggleable())
 		}))},
+		// The request's user may not choose print.
+		{Form: new(shownFormOf(t, func(p *story) *form.Form {
+			return form.New(form.NewCheckboxList(&p.Channels).
+				Options(form.Option("web", "Website")).
+				OptionGroups(
+					form.NewOptionGroup("Email", form.Option("newsletter", "Newsletter"), form.Option("digest", "Weekly digest")),
+					form.NewOptionGroup("Paper", form.Option("print", "Print")),
+				).
+				DisabledOptionsFunc(func(_ context.Context, channel string) bool { return channel == "print" }))
+		}))},
 	}
 }
 
@@ -328,11 +338,11 @@ func moneyInput(t testing.TB) []conformance.Parts {
 
 func choiceDetails(t testing.TB) []conformance.Parts {
 	return []conformance.Parts{
-		{Form: new(formOf(t, func(p *story) *form.Form {
+		{Form: new(shownFormOf(t, func(p *story) *form.Form {
 			return form.New(form.NewCheckboxList(&p.Channels).
 				Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"), form.Option("print", "Print")).
 				Descriptions(map[string]string{"print": "The quarterly issue."}).
-				DisabledOptionsFunc(func(channel string) bool { return channel == "print" }).
+				DisabledOptionsFunc(func(_ context.Context, channel string) bool { return channel == "print" }).
 				Searchable().
 				MaxItems(2).
 				Columns(2).
