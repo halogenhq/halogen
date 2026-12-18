@@ -659,6 +659,26 @@ describe('an answered proposal', () => {
         render(<Message message={answered(false)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
         expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
     });
+
+    it('leads with an icon, as the steps do, and turns its chevron down while it is open', () => {
+        render(<Message message={answered(true)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        const line = screen.getByRole('button', { name: 'You approved: Approve 10 comments' });
+        expect(line.firstElementChild?.classList.contains('lucide-user-round-check')).toBe(true);
+        const chevron = line.querySelector('.lucide-chevron-right')!;
+        expect(chevron.classList).toContain('group-data-open/step:rotate-90');
+        expect(line.classList).toContain('group/step');
+        fireEvent.click(line);
+        expect(line.hasAttribute('data-open')).toBe(true);
+    });
+});
+
+describe('a failed step', () => {
+    it('keeps its error out of its name, and describes it with the error', () => {
+        render(<Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(
+            screen.getByRole('button', { name: 'list-records', description: 'Posts are closed to you.' }),
+        ).toBeTruthy();
+    });
 });
 
 const answer = (status: 'completed' | 'failed'): ConversationMessage => ({

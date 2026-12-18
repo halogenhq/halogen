@@ -9,8 +9,16 @@ import {
 import { argumentRows, toolCall } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
-import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+    CheckIcon,
+    ChevronRightIcon,
+    CircleSlashIcon,
+    LoaderCircleIcon,
+    UserRoundCheckIcon,
+    UserRoundXIcon,
+    XIcon,
+} from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
@@ -122,20 +130,39 @@ function Answered({ approval }: { approval: ToolApproval }) {
     const t = useTranslator();
     const proposal = approval.descriptor;
     if (!proposal) return null;
-    const line = t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
-        proposal: proposal.summary,
-    });
-    if (proposal.records.length === 0) return <p className="text-muted-foreground">{line}</p>;
+    const Icon = approval.approved ? UserRoundCheckIcon : UserRoundXIcon;
+    // Its icon keeps its text in line with the steps' around it.
+    const line = (
+        <>
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+                {t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
+                    proposal: proposal.summary,
+                })}
+            </span>
+        </>
+    );
+    if (proposal.records.length === 0) return <p className="flex items-center gap-2 text-muted-foreground">{line}</p>;
     return (
         <Collapsible>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
-                <span className="min-w-0 flex-1">{line}</span>
-                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            <CollapsibleTrigger className="group/step flex w-full items-center gap-2 text-start text-muted-foreground">
+                {line}
+                <Chevron />
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-2 ps-6 text-xs">
                 <ProposalRecords proposal={proposal} />
             </CollapsibleContent>
         </Collapsible>
+    );
+}
+
+// It points to the side while its line is closed, and down while it is open.
+function Chevron() {
+    return (
+        <ChevronRightIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 transition-transform rtl:rotate-180 group-data-open/step:rotate-90 rtl:group-data-open/step:rotate-90"
+        />
     );
 }
 
@@ -175,6 +202,7 @@ function Step({
         part.toolName;
     const working = part.state === 'input-available' || part.state === 'approval-responded';
     const rows = argumentRows(part.input);
+    const error = useId();
     return (
         <Collapsible
             onOpenChange={(open) => {
@@ -185,12 +213,20 @@ function Step({
                 );
             }}
         >
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
-                <Icon aria-hidden="true" className={working ? 'size-4 motion-safe:animate-spin' : 'size-4'} />
+            <CollapsibleTrigger
+                className="group/step flex w-full items-center gap-2 text-start text-muted-foreground"
+                aria-describedby={part.state === 'output-error' ? error : undefined}
+            >
+                <Icon aria-hidden="true" className={cn('size-4 shrink-0', working && 'motion-safe:animate-spin')} />
                 <span className="min-w-0 flex-1">{line}</span>
-                {part.state === 'output-error' && <span className="sr-only">{part.errorText}</span>}
-                <ChevronRightIcon aria-hidden="true" className="size-4" />
+                <Chevron />
             </CollapsibleTrigger>
+            {/* The error describes the line rather than running on in its name. */}
+            {part.state === 'output-error' && (
+                <span id={error} className="sr-only">
+                    {part.errorText}
+                </span>
+            )}
             {actions.length > 0 && !undone && (
                 <div className="flex flex-wrap items-center gap-3 ps-6">
                     <NotificationActions
