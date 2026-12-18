@@ -15,7 +15,7 @@ use super::model::ModelFacts;
 use super::related::{Withheld, check_unique, names_another};
 use super::related_values::{PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
 use super::writer::Writer;
-use crate::action::version_text;
+use crate::action::{Replica, version_text};
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
@@ -409,13 +409,13 @@ pub(crate) async fn store_record(
 }
 
 /// Creates a record from `write`, as [`store_record`] does, as the copy of `source` that a replicate makes, which takes
-/// the related values of `source` that copy themselves.
+/// the related values of `source` that copy themselves and that its `Replica` doesn't leave out.
 pub(crate) async fn store_copy(
     engine: &dyn ResourceEngine,
     writer: &dyn Writer,
     declared: &FormSpec,
     write: Write,
-    source: Option<&ErasedRecord<'_>>,
+    source: Option<(&ErasedRecord<'_>, &Replica)>,
 ) -> laravel::Result<SavedRecord> {
     store_or_preview(engine, writer, declared, write, source, None).await
 }
@@ -446,7 +446,7 @@ async fn store_or_preview(
     writer: &dyn Writer,
     declared: &FormSpec,
     write: Write,
-    source: Option<&ErasedRecord<'_>>,
+    source: Option<(&ErasedRecord<'_>, &Replica)>,
     previewed: Option<&mut Option<Vec<FieldChange>>>,
 ) -> laravel::Result<SavedRecord> {
     let mut write = write;
@@ -505,8 +505,8 @@ async fn store_or_preview(
             files: &related_files,
         };
         changes.extend(related_values.write(write).await?);
-        if let Some(source) = source {
-            replicate(write, source).await?;
+        if let Some((source, replica)) = source {
+            replicate(write, source, replica).await?;
         }
         if let Some(previewed) = previewed {
             *previewed = Some(changes);

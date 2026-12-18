@@ -147,6 +147,9 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			if problem := queuedProblem(action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
+			if problem := excludedProblem(action, form); problem != "" {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+			}
 			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
 				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what[place]))
 			}
@@ -268,6 +271,18 @@ func keyBindingClashes(page string, actions []schema.Action, taken map[string]st
 	}
 
 	return problems
+}
+
+// A copy leaves out a related value by its field, which the form must keep.
+func excludedProblem(action *bind.Action, form bind.Form) string {
+	for _, name := range action.ExcludedRelatedValues {
+		keeps := func(input bind.Input) bool { return input.Field.Column == name && input.RelatedValue != nil }
+		if !slices.ContainsFunc(form.Inputs, keeps) {
+			return fmt.Sprintf("whose ExcludedAttributes leaves the related value %s out of its copies, but no field of the form keeps one under that name: name a field that form.NewRelatedCustomField declares", name)
+		}
+	}
+
+	return ""
 }
 
 func uploadProblem(action *bind.Action) string {

@@ -189,10 +189,11 @@ impl<M> TagsInput<M> {
     /// that fails is an error on its place in the list, as `topics.2`.
     pub fn tag_rules(mut self, rules: impl IntoIterator<Item = Rule>) -> Self {
         // A tag is text, where the rules alone would take a number as its digits.
-        self.spec
-            .field
-            .rules_mut()
-            .add_each([Rule::string()].into_iter().chain(rules));
+        self.spec.field.rules_mut().add_each(
+            [(Some("validation.string"), Rule::string())]
+                .into_iter()
+                .chain(rules.into_iter().map(|rule| (None, rule))),
+        );
         self
     }
 

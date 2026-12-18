@@ -30,6 +30,7 @@ import (
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/webp"
 
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -185,15 +186,15 @@ func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute 
 	var failure *validation.Failure
 	switch {
 	case r.MinSize > 0 && size < r.MinSize*1024:
-		failure = &validation.Failure{Message: "The :attribute field must be at least :min kilobytes.", Replace: map[string]string{"min": fmt.Sprint(r.MinSize)}}
+		failure = &validation.Failure{Message: messages.Message(ctx, "validation.min.file"), Replace: map[string]string{"min": fmt.Sprint(r.MinSize)}}
 	case r.MaxSize > 0 && size > r.MaxSize*1024:
-		failure = &validation.Failure{Message: "The :attribute field must not be greater than :max kilobytes.", Replace: map[string]string{"max": fmt.Sprint(r.MaxSize)}}
+		failure = &validation.Failure{Message: messages.Message(ctx, "validation.max.file"), Replace: map[string]string{"max": fmt.Sprint(r.MaxSize)}}
 	case r.hasShape():
 		file, err := disk.ReadStream(ctx, path)
 		if err != nil {
 			return "", err
 		}
-		failure = r.shapeProblem(file)
+		failure = r.shapeProblem(ctx, file)
 		if err := file.Close(); err != nil {
 			return "", err
 		}
@@ -201,7 +202,7 @@ func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute 
 	if failure == nil {
 		return "", nil
 	}
-	message := strings.ReplaceAll(failure.Message, ":attribute", attribute)
+	message := messages.Attribute(failure.Message, attribute)
 	for name, value := range failure.Replace {
 		message = strings.ReplaceAll(message, ":"+name, value)
 	}
@@ -209,25 +210,25 @@ func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute 
 	return message, nil
 }
 
-func (r Rules) shapeProblem(file io.Reader) *validation.Failure {
+func (r Rules) shapeProblem(ctx context.Context, file io.Reader) *validation.Failure {
 	config, _, err := image.DecodeConfig(file)
 	if err != nil {
-		return &validation.Failure{Rule: "image", Message: "The :attribute field must be an image."}
+		return &validation.Failure{Rule: "image", Message: messages.Message(ctx, "validation.image")}
 	}
 	width, height := int64(config.Width), int64(config.Height)
-	pixels := func(message string, bound int64) *validation.Failure {
-		return &validation.Failure{Rule: "dimensions", Message: message, Replace: map[string]string{"pixels": fmt.Sprint(bound)}}
+	pixels := func(key string, bound int64) *validation.Failure {
+		return &validation.Failure{Rule: "dimensions", Message: messages.Message(ctx, key), Replace: map[string]string{"pixels": fmt.Sprint(bound)}}
 	}
 	bounds := r.Dimensions
 	switch {
 	case bounds.MinWidth != nil && width < *bounds.MinWidth:
-		return pixels("The :attribute field must be at least :pixels pixels wide.", *bounds.MinWidth)
+		return pixels("validation.dimensions.min_width", *bounds.MinWidth)
 	case bounds.MaxWidth != nil && width > *bounds.MaxWidth:
-		return pixels("The :attribute field must be at most :pixels pixels wide.", *bounds.MaxWidth)
+		return pixels("validation.dimensions.max_width", *bounds.MaxWidth)
 	case bounds.MinHeight != nil && height < *bounds.MinHeight:
-		return pixels("The :attribute field must be at least :pixels pixels tall.", *bounds.MinHeight)
+		return pixels("validation.dimensions.min_height", *bounds.MinHeight)
 	case bounds.MaxHeight != nil && height > *bounds.MaxHeight:
-		return pixels("The :attribute field must be at most :pixels pixels tall.", *bounds.MaxHeight)
+		return pixels("validation.dimensions.max_height", *bounds.MaxHeight)
 	}
 	ratio := r.AspectRatio
 	if ratio == nil || ratio.Height == 0 {
@@ -239,7 +240,7 @@ func (r Rules) shapeProblem(file io.Reader) *validation.Failure {
 	if math.Abs(wanted-float64(width)/float64(max(height, 1))) > tolerance {
 		return &validation.Failure{
 			Rule:    "dimensions",
-			Message: "The :attribute field must have an aspect ratio of :ratio.",
+			Message: messages.Message(ctx, "validation.dimensions.ratio"),
 			Replace: map[string]string{"ratio": fmt.Sprintf("%d:%d", ratio.Width, ratio.Height)},
 		}
 	}
@@ -252,7 +253,7 @@ type shapeRule struct {
 }
 
 // Validate checks the field's file, when it holds one.
-func (s shapeRule) Validate(_ context.Context, field validation.Field) error {
+func (s shapeRule) Validate(ctx context.Context, field validation.Field) error {
 	file, ok := field.File()
 	if !ok {
 		return nil
@@ -261,7 +262,7 @@ func (s shapeRule) Validate(_ context.Context, field validation.Field) error {
 	if err != nil {
 		return err
 	}
-	failure := s.rules.shapeProblem(reader)
+	failure := s.rules.shapeProblem(ctx, reader)
 	if err := reader.Close(); err != nil {
 		return err
 	}

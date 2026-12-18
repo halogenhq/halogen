@@ -10,6 +10,7 @@ use laravel::validation::{self, InputValue, Message, Rule, RuleError, Validation
 
 use crate::form::fields::repeater::{Items, ItemsAre, check_item_form};
 use crate::form::fields::repeater_relationship::Relation;
+use crate::form::word;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::schema;
 
@@ -103,7 +104,7 @@ impl ValidationRule for IsRecord {
         if field.value.filter(|value| !value.is_null()).is_none_or(is_record) {
             Ok(())
         } else {
-            Err(field.reject(Message::new("The :attribute field is invalid.")))
+            Err(field.reject(Message::new(word("validation.invalid").await)))
         }
     }
 }
@@ -341,7 +342,17 @@ mod tests {
         access.hide("comments");
         assert_eq!(shown(&access).len(), 1);
         let input = object(json!({ "title": "A", "comments": { "votes": 1 } }));
-        let (_, written) = form.spec.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
+        let (_, written) = form
+            .spec
+            .resolve(
+                Operation::Edit,
+                input,
+                None,
+                &access,
+                &[],
+                &crate::form::Wording::english(),
+            )
+            .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
     }
 

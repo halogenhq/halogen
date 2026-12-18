@@ -1,9 +1,11 @@
 // Turning it on takes a mailed code, so that the address is the user's.
 
 use laravel::prelude::*;
+use laravel::validation::{Rule, Rules};
 
 use crate::auth::multi_factor_authentication::{self as mfa, EmailManagement};
 use crate::auth::{Challenge, MultiFactorAuthenticationProvider};
+use crate::form::Wording;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
@@ -11,10 +13,16 @@ use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct EmailCode {
-    #[validate(required)]
     code: String,
+}
+
+impl EmailCode {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field("code", [words.rule("validation.required", Rule::required())]))
+    }
 }
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(

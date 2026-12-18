@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,7 +106,7 @@ type sliderBounds struct {
 }
 
 // Validate fails on a value out of bounds, or on a range turned around.
-func (r sliderBounds) Validate(_ context.Context, field validation.Field) error {
+func (r sliderBounds) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
 	if value.Kind() == reflect.Pointer {
 		if value.IsNil() {
@@ -131,15 +132,15 @@ func (r sliderBounds) Validate(_ context.Context, field validation.Field) error 
 	replace := map[string]string{"min": strconv.FormatFloat(r.min, 'f', -1, 64), "max": strconv.FormatFloat(r.max, 'f', -1, 64)}
 	for _, v := range values {
 		if v < r.min || v > r.max {
-			message := "The :attribute field must be between :min and :max."
+			message := messages.Message(ctx, "validation.between.numeric")
 			if r.ranged {
-				message = "The :attribute field must be a range within :min and :max."
+				message = messages.Message(ctx, "validation.range_within")
 			}
 			return &validation.Failure{Rule: "between", Message: message, Replace: replace}
 		}
 	}
 	if r.ranged && len(values) == 2 && values[0] > values[1] {
-		return &validation.Failure{Rule: "range", Message: "The :attribute field's low end must not be above its high end."}
+		return &validation.Failure{Rule: "range", Message: messages.Message(ctx, "validation.range_order")}
 	}
 
 	return nil

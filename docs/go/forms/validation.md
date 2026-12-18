@@ -64,7 +64,9 @@ Pass Laravel for Go's `validation.Rule` values to `Rules` when the field has no 
 
 ## Word the messages
 
-`ValidationAttribute` replaces the name that errors use. `ValidationMessage(form.RuleKind, message)` replaces a known rule's text and expands placeholders such as `:attribute`. Give each message the correction that its constraint asks for. The example names the shipment date and says why it's required.
+A rule's message is a `validation.*` key of [Halogen's catalog](../panels/languages.md#load-an-interface-catalog), read in the request's locale: `validation.max.string` for `Max` on text, `validation.after` for `After`, and so on. Its English is the framework's own message, and a panel's translations word it in their language.
+
+`ValidationAttribute` replaces the name that errors use. `ValidationMessage(form.RuleKind, message)` replaces a known rule's text, over the catalog's, and expands placeholders such as `:attribute`. Give each message the correction that its constraint asks for. The example names the shipment date and says why it's required.
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/orders.go#forms/validation/7]{meta='title="admin/orders.go"'}
 
