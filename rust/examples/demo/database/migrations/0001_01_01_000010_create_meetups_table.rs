@@ -22,7 +22,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("reserved_seats").default(0);
             table.boolean("paid").default(false);
             table.big_integer("price").nullable();
-            table.json("topics").default("[]");
+            table.json("hashtags").default("[]");
             table.string("keywords").nullable();
             table.json("languages").default("[]");
             table.json("audiences").default("[]");

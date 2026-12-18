@@ -1,0 +1,61 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Media library plugin's Photos page at the Events desk, over the seed's three photos of the first two meetups, which both titles share: the editor, who keeps them, lists them with their owner and collection and finds one by its name, and reads them on the first meetup's page in the organiser's order. A moderator, who adds them on a meetup, reads the page too, and a viewer is refused it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media-library" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 3,
+                        "data": {
+                            "$contains": [
+                                { "name": "Lan Phan on stage", "file_name": "stage.jpg", "owner_type": "meetup", "collection": "photos", "$etc": true },
+                                { "name": "A full house", "file_name": "audience.jpg", "owner_type": "meetup", "collection": "photos", "$etc": true },
+                                { "name": "Tuning at the tables", "file_name": "workshop.jpg", "owner_type": "meetup", "collection": "photos", "$etc": true }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media-library", "query": { "search": "stage" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 1, "data": [{ "name": "Lan Phan on stage", "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "record": {
+                        "photos": [
+                            { "name": "Lan Phan on stage", "$etc": true },
+                            { "name": "A full house", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media-library", "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        { "request": { "method": "GET", "path": "/admin/forge/media-library", "persona": "viewer" }, "response": { "status": 403 } }
+    ]
+}

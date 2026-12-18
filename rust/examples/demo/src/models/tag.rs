@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use crate::models::{Post, Publication, Records, Role, User};
 
 /// A topic that posts are tagged with, through the `post_tag` join table, curated by the editors
-/// from a post.
-#[model]
+/// from a post. Its table leaves `tags` to the meetups' topics, which are Spatie's.
+#[model(table = "post_tags")]
 pub struct Tag {
     pub id: i64,
     /// The title that the tag belongs to.
