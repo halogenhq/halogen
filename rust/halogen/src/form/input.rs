@@ -660,6 +660,8 @@ pub struct FormInput {
     related: Vec<(&'static str, ErasedRecord<'static>)>,
     foreign_keys: Map<String, Value>,
     check: Option<Precognition>,
+    // The message of a value that doesn't decode, in the request's locale.
+    invalid: String,
 }
 
 impl FormInput {
@@ -685,6 +687,7 @@ impl FormInput {
             related: Vec::new(),
             foreign_keys: Map::new(),
             check: None,
+            invalid: Wording::english().message("validation.invalid"),
         }
     }
 
@@ -793,6 +796,7 @@ impl FormInput {
             .map(|field| field.name())
             .collect();
         let mut input = Self::new(input, &writable, &inputs);
+        input.invalid = wording.message("validation.invalid");
         if let Some(check) = &check {
             input.values.retain(|field, _| check.validates(field));
         }
@@ -857,7 +861,10 @@ impl FormInput {
         let Some(check) = self.check() else {
             return Ok(());
         };
-        let mut copy = Self::of(self.values.clone());
+        let mut copy = Self {
+            invalid: self.invalid.clone(),
+            ..Self::of(self.values.clone())
+        };
         decode(&mut copy);
         Precognition::asked(Some(check), copy.finish())?;
         let patch = match check.only() {
@@ -924,12 +931,16 @@ impl FormInput {
         attached(self.values.get(field)?, record.and_then(|record| record.get(field)))
     }
 
+    pub(crate) fn invalid(&self) -> &str {
+        &self.invalid
+    }
+
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which
     /// records a field error.
     pub fn take<T: FormValue>(&mut self, field: &str) -> Option<T::Input> {
         let input = T::decode(self.values.remove(field)?);
         if input.is_none() {
-            self.errors.add(field, format!("The {field} field is invalid."));
+            self.errors.add(field, self.invalid.replace(":attribute", field));
         }
         input
     }

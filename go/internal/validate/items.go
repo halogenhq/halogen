@@ -187,7 +187,7 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 			}
 		}
 		if !known {
-			invalid.Add(path, fmt.Sprintf("Item %d of the %s field is invalid.", index+1, attribute))
+			invalid.Add(path, strings.NewReplacer(":position", strconv.Itoa(index+1), ":attribute", attribute).Replace(messages.Message(ctx, "validation.item")))
 			continue
 		}
 		counts[kind.Block]++
@@ -287,7 +287,7 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 					if items.Blocks {
 						path = fmt.Sprintf("%s.%d.data.%s", column, index, field.Field.Column)
 					}
-					invalid.Add(path, fmt.Sprintf("The %s field has a duplicate value.", field.AttributeIn(ctx)))
+					invalid.Add(path, strings.ReplaceAll(messages.Message(ctx, "validation.distinct"), ":attribute", field.AttributeIn(ctx)))
 				}
 				seen = append(seen, held...)
 			}

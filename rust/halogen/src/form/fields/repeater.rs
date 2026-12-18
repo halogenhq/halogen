@@ -955,8 +955,8 @@ impl Items {
     ) -> laravel::Result<()> {
         let one = self.is_one();
         let items = self.entries_mut(value);
-        self.form
-            .check_list(items, field, errors, &crate::form::Wording::current().await);
+        let wording = crate::form::Wording::current().await;
+        self.form.check_list(items, field, errors, &wording);
         for (index, item) in items.iter_mut().enumerate() {
             let path = if one {
                 field.name().to_owned()
@@ -974,11 +974,12 @@ impl Items {
                 Some(values) => *item = Value::Object(values),
                 None => {
                     let attribute = field.field_rules().attribute(&field.label());
-                    errors.add(path, format!("Item {} of the {attribute} field is invalid.", index + 1));
+                    let message = wording.message("validation.item").replace(":attribute", &attribute);
+                    errors.add(path, message.replace(":position", &(index + 1).to_string()));
                 }
             }
         }
-        self.check_distinct(field.name(), items, errors);
+        self.check_distinct(field.name(), items, errors, &wording);
         Ok(())
     }
 
@@ -987,7 +988,7 @@ impl Items {
         access.items(&item_key(list, block))
     }
 
-    fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput) {
+    fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput, wording: &crate::form::Wording) {
         for kind in self.kinds() {
             for field in kind.form.fields().filter(|field| field.is_distinct()) {
                 let mut seen: Vec<&Value> = Vec::new();
@@ -1007,7 +1008,10 @@ impl Items {
                     if held.iter().any(|value| seen.contains(value)) {
                         let attribute = field.field_rules().attribute(&field.label());
                         let key = format!("{}.{}", self.item_path(list, index), field.name());
-                        errors.add(key, format!("The {attribute} field has a duplicate value."));
+                        errors.add(
+                            key,
+                            wording.message("validation.distinct").replace(":attribute", &attribute),
+                        );
                     }
                     seen.extend(held);
                 }

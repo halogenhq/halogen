@@ -521,10 +521,11 @@ impl Children {
         } else {
             form.take::<ItemValues>(field)?
         };
-        Some(Self::of(field, items, has_many, keys.list(field)))
+        Some(Self::of(field, items, has_many, keys.list(field), form.invalid()))
     }
 
-    fn of(path: &str, items: Vec<Map<String, Value>>, has_many: &HasMany, keys: &[ItemKeys]) -> Self {
+    // `invalid` words a value that doesn't decode.
+    fn of(path: &str, items: Vec<Map<String, Value>>, has_many: &HasMany, keys: &[ItemKeys], invalid: &str) -> Self {
         Self {
             items: items
                 .into_iter()
@@ -551,6 +552,7 @@ impl Children {
                         values,
                         nested,
                         errors: InvalidInput::new(),
+                        invalid: invalid.to_owned(),
                     }
                 })
                 .collect(),
@@ -639,6 +641,7 @@ pub struct Child {
     values: Map<String, Value>,
     nested: Vec<(&'static str, Vec<Map<String, Value>>)>,
     errors: InvalidInput,
+    invalid: String,
 }
 
 impl Child {
@@ -649,7 +652,7 @@ impl Child {
         let input = T::decode(self.values.remove(column)?);
         if input.is_none() {
             let field = format!("{}.{column}", self.path);
-            self.errors.add(field, format!("The {column} field is invalid."));
+            self.errors.add(field, self.invalid.replace(":attribute", column));
         }
         input
     }
@@ -671,7 +674,13 @@ impl Child {
         let position = self.nested.iter().position(|(name, _)| *name == field)?;
         let (_, items) = self.nested.swap_remove(position);
         let path = format!("{}.{field}", self.path);
-        Some(Children::of(&path, items, has_many, self.keys.list(field)))
+        Some(Children::of(
+            &path,
+            items,
+            has_many,
+            self.keys.list(field),
+            &self.invalid,
+        ))
     }
 
     /// The keys that the version check saw of the records of the has-many repeater `field` that the
@@ -913,6 +922,7 @@ mod tests {
             values: self::values(values),
             nested: Vec::new(),
             errors: InvalidInput::new(),
+            invalid: "The :attribute field is invalid.".to_owned(),
         }
     }
 
@@ -1079,7 +1089,13 @@ mod tests {
         }))
         .unwrap();
         let items = ItemValues::decode(validated["comments"].clone()).expect("the comments' items");
-        let children = Children::of("comments", items, comments, keys.list("comments"));
+        let children = Children::of(
+            "comments",
+            items,
+            comments,
+            keys.list("comments"),
+            "The :attribute field is invalid.",
+        );
         let mut items = children.items.into_iter();
         let mut first = items.next().unwrap();
         assert_eq!(Value::Object(first.values.clone()), json!({ "votes": 2 }));
