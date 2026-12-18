@@ -505,6 +505,11 @@ func (x *run) heartbeat(ctx context.Context) {
 	if time.Since(x.written) < runHeartbeat {
 		return
 	}
+	x.write(ctx)
+}
+
+// write keeps what the answer has written in its row now, and ends the run once the row no longer runs.
+func (x *run) write(ctx context.Context) {
 	x.written = time.Now()
 	written, err := x.writing()
 	if err != nil {

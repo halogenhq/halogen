@@ -421,6 +421,46 @@ async fn an_admin_acting_as_someone_else_has_none_of_their_screens(app: Applicat
     Ok(())
 }
 
+// The browser asks for a screen's parts as its output arrives, while the model still writes, from any server.
+#[laravel::test]
+async fn a_screen_s_parts_load_while_its_answer_goes_on(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let provider = app.fake_assistant().script([
+        Reply::call(
+            "show-screen",
+            json!({ "title": "Desk", "parts": [
+                { "type": "table", "resource": "posts", "columns": ["title"], "per_page": 5 }
+            ] }),
+        ),
+        Reply::text("Here is the desk.").held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let going = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        assistant.send("Show me the desk"),
+    )
+    .await;
+    assert!(going.is_err(), "the held answer ended");
+
+    let conversations = "/admin/forge/assistant/conversations";
+    let listed = app
+        .get(conversations)
+        .header("accept", "application/json")
+        .acting_as_past_challenge(&editor)
+        .await;
+    let conversation = listed.json()["data"][0]["id"]
+        .as_str()
+        .expect("the conversation")
+        .to_owned();
+    app.get(format!("{conversations}/{conversation}/calls/call-1-0/screen/0"))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(200);
+    provider.release();
+    Ok(())
+}
+
 #[laravel::test]
 async fn another_titles_screens_are_out_of_reach(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;

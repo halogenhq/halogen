@@ -494,20 +494,17 @@ impl<U: PanelUser> Working<U> {
                 .collect();
             beating(HEARTBEAT, || beat.touch(), made).await?
         };
-        let mut results = Vec::new();
         let mut waits = false;
         for (call, outcome) in called {
-            match outcome {
+            let chunks = match outcome {
                 Called::Ran { result, output } => {
-                    let chunks = self.transcript.output(&call.id, output);
-                    self.emit(chunks);
-                    results.push(result);
+                    self.steps.results.push(result);
+                    self.transcript.output(&call.id, output)
                 }
                 Called::Failed { result, error } => {
                     self.refused(&result).await;
-                    let chunks = self.transcript.fail(&call.id, error);
-                    self.emit(chunks);
-                    results.push(result);
+                    self.steps.results.push(result);
+                    self.transcript.fail(&call.id, error)
                 }
                 Called::Proposed { frozen, proposal } => {
                     let approval = ToolApproval {
@@ -515,17 +512,20 @@ impl<U: PanelUser> Working<U> {
                         descriptor: Some(proposal),
                         ..ToolApproval::default()
                     };
-                    let chunks = self.transcript.propose(&call.id, approval);
-                    self.emit(chunks);
                     self.steps.proposals.push(frozen);
                     waits = true;
+                    self.transcript.propose(&call.id, approval)
                 }
-            }
+            };
+            // The row holds the call's result before the browser reads its output, which may ask for what it showed,
+            // such as a screen's parts, from any server.
             if !self.save(true).await? {
                 return Ok(None);
             }
+            self.emit(chunks);
         }
         let made = allowed.len();
+        let mut results = std::mem::take(&mut self.steps.results);
         results.extend(
             over.iter()
                 .enumerate()

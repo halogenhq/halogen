@@ -180,6 +180,8 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 		}
 	}
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
+	// The row holds the call before the browser reads its output, which asks for the screen's parts from any server.
+	x.write(x.r)
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 	value, _ := json.Marshal(answer)
 
