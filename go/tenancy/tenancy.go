@@ -63,10 +63,16 @@ type HasTenantAvatar interface {
 
 // HasCurrentTenantLabel is a tenant with a line above its name in the
 // tenant menu, such as "Current publication", as Filament's
-// HasCurrentTenantLabel.
+// HasCurrentTenantLabel. ctx is the request's, so the line reads in its
+// locale, as a catalog's message does:
+//
+//	func (Publication) CurrentTenantLabel(ctx context.Context) string {
+//		return words.Message(ctx, "publications.current")
+//	}
 type HasCurrentTenantLabel interface {
-	// CurrentTenantLabel returns the line above the tenant's name.
-	CurrentTenantLabel() string
+	// CurrentTenantLabel returns the line above the tenant's name, or "" for
+	// none.
+	CurrentTenantLabel(ctx context.Context) string
 }
 
 // Key returns the key of the tenant that ctx's request is under, or of the

@@ -21,7 +21,7 @@ Set the route key on `Store` to `slug`. Its `users` relation uses the `store_use
 
 ::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/1]{meta='title="src/models/store.rs"'}
 
-`Tenant::name` supplies the menu text. `avatar_url` returns the optional logo. You can also supply a `current_tenant_label`.
+`Tenant::name` supplies the menu text. `avatar_url` returns the optional logo. The optional `current_tenant_label` adds a line above the name, which reads in the request's locale, as a catalog's message does.
 
 `tenants` orders stores by name. Admins see every store. Staff see stores whose users include their ID. `can_access_tenant` checks the same rule for the store in each request. An unknown store and a store outside the user's membership both return `404`.
 

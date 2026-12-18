@@ -30,7 +30,6 @@ type Current struct {
 	Model     string  `json:"model"`
 	Name      string  `json:"name"`
 	AvatarURL *string `json:"avatarUrl,omitzero"`
-	Label     *string `json:"label,omitzero"`
 	// Record is the tenant that the request found, a pointer to the model,
 	// which a job's context doesn't carry.
 	Record any `json:"-"`

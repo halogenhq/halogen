@@ -299,9 +299,6 @@ func (t *tenants[T]) current(record *T) (tenant.Current, error) {
 	if avatar, ok := any(record).(tenancy.HasTenantAvatar); ok {
 		current.AvatarURL = avatar.TenantAvatarURL()
 	}
-	if labeled, ok := any(record).(tenancy.HasCurrentTenantLabel); ok {
-		current.Label = new(labeled.CurrentTenantLabel())
-	}
 
 	return current, nil
 }
