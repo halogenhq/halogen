@@ -1,0 +1,341 @@
+package halogen
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
+	"net/url"
+	"slices"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The assistant's own tools, beside the toolbox's.
+const (
+	getSharedContext = "get-shared-context"
+	suggestEdits     = "suggest-edits"
+)
+
+// ownTools are show-screen, and what the message shares makes the model
+// reach: the shared context, and suggestions for a shared form.
+func (x *run) ownTools() []assistant.ToolDefinition {
+	tools := []assistant.ToolDefinition{screenTool(x.panel.ai.widgets)}
+	if len(x.steps.Shared) == 0 {
+		return tools
+	}
+	tools = append(tools, assistant.ToolDefinition{
+		Name: getSharedContext, Parameters: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
+		Description: "Reads what the user shared with the message: a record, a list, a selection of records, a form with the values that the user typed, or a screen. Call it when the message speaks of \"this\" page, record or form.",
+	})
+	if x.sharedForm() != nil {
+		tools = append(tools, assistant.ToolDefinition{
+			Name: suggestEdits,
+			Parameters: jsontext.Value(`{"type":"object","properties":{"suggestions":{"type":"array","minItems":1,"items":{"type":"object",` +
+				`"properties":{"field":{"type":"string","description":"The field's name, or an item's field by its path, as chapters.2.title."},"value":{}},` +
+				`"required":["field","value"],"additionalProperties":false}}},"required":["suggestions"],"additionalProperties":false}`),
+			Description: "Suggests values for fields of the form that the user shared. Nothing is saved: the user accepts or dismisses each suggestion in the form, and saves it. Suggest only fields that get-shared-context shows.",
+		})
+	}
+
+	return tools
+}
+
+func (x *run) sharedForm() *schema.SharedForm {
+	for _, shared := range x.steps.Shared {
+		if shared.Form != nil {
+			return shared.Form
+		}
+	}
+
+	return nil
+}
+
+// callOwn answers a call of one of the assistant's own tools, and reports
+// false for a call of the toolbox's.
+func (x *run) callOwn(call assistant.ToolCall) (assistant.ContentPart, bool) {
+	switch call.Name {
+	case showScreen:
+		return x.showScreen(call), true
+	case getSharedContext:
+		return x.answered(call, x.readShared()), true
+	case suggestEdits:
+		suggestions, err := x.suggest(call.Arguments)
+		if err != nil {
+			refusal, ok := toolErrorOf(x.r, err)
+			if !ok {
+				refusal = newToolError("invalid_arguments", "%s", err.Error())
+			}
+			return x.refused(call, refusal), true
+		}
+		value, err := json.Marshal(suggestions)
+		if err != nil {
+			return x.refused(call, newToolError("failed", "The tool failed.")), true
+		}
+		output, _ := json.Marshal(schema.ToolOutput{Suggestions: &suggestions})
+		x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+
+		return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}, true
+	}
+
+	return nil, false
+}
+
+// answered tells the user that the model read what the message shared.
+func (x *run) answered(call assistant.ToolCall, value jsontext.Value) assistant.ContentPart {
+	output, _ := json.Marshal(schema.ToolOutput{Summary: &schema.ToolSummary{Summary: x.panel.trans(x.r, "assistant.did.shared", nil)}})
+	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
+
+	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}
+}
+
+// The records of a shared selection of keys that the shared context reads at most.
+const sharedKeys = 20
+
+// readShared reads each thing that the message shared again, as the user, through the toolbox's tools, so that the
+// gates hold: a record with get-record, a list with list-records as its query shows it, a selection's records one by
+// one or its list, and a form's values among the fields that the user fills. A screen isn't read.
+func (x *run) readShared() jsontext.Value {
+	read := []map[string]any{}
+	for _, shared := range x.steps.Shared {
+		var answer jsontext.Value
+		switch {
+		case shared.Record != nil:
+			answer = x.read(getRecord, recordArguments(shared.Record.Resource, shared.Record.Parent, shared.Record.Key))
+		case shared.List != nil:
+			answer = x.read(listRecords, listedArguments(shared.List.Resource, shared.List.Parent, shared.List.Query))
+		case shared.Selection != nil && shared.Selection.Selection.All:
+			answer = x.read(listRecords, listedArguments(shared.Selection.Resource, shared.Selection.Parent, optional.Value(shared.Selection.Query)))
+		case shared.Selection != nil:
+			keys := shared.Selection.Selection.Keys
+			records := make([]jsontext.Value, 0, min(len(keys), sharedKeys))
+			for _, key := range keys[:min(len(keys), sharedKeys)] {
+				records = append(records, x.read(getRecord, recordArguments(shared.Selection.Resource, shared.Selection.Parent, schema.StringKey(key))))
+			}
+			answer, _ = json.Marshal(map[string]any{"records": records, "count": len(keys)})
+		case shared.Form != nil:
+			answer = x.readForm(shared.Form)
+		case shared.Screen != nil:
+			answer, _ = newToolError("unsupported", "A shared screen can't be read in this conversation.").json()
+		}
+		read = append(read, map[string]any{"shared": sharedIdentity(shared), "read": answer})
+	}
+	encoded, _ := json.Marshal(map[string]any{"shared": read})
+
+	return encoded
+}
+
+// sharedIdentity names what a message shared: its type, its resource and its record, list or selection, or its
+// screen. A form's values never travel in it, since only the read of the form's fields that the user fills does.
+func sharedIdentity(shared schema.SharedContext) map[string]any {
+	identity := map[string]any{}
+	place := func(kind, resource string, parent *schema.RecordKey) {
+		identity["type"], identity["resource"] = kind, resource
+		if parent != nil {
+			identity["parent"] = parent
+		}
+	}
+	switch {
+	case shared.Record != nil:
+		place("record", shared.Record.Resource, shared.Record.Parent)
+		identity["key"] = shared.Record.Key
+	case shared.List != nil:
+		place("list", shared.List.Resource, shared.List.Parent)
+		identity["query"] = shared.List.Query
+	case shared.Selection != nil:
+		place("selection", shared.Selection.Resource, shared.Selection.Parent)
+		if shared.Selection.Selection.All {
+			identity["all"], identity["except"] = true, shared.Selection.Selection.Except
+			if shared.Selection.Query != nil {
+				identity["query"] = *shared.Selection.Query
+			}
+		} else {
+			identity["keys"] = shared.Selection.Selection.Keys
+		}
+	case shared.Form != nil:
+		place("form", shared.Form.Resource, shared.Form.Parent)
+		if shared.Form.Key != nil {
+			identity["key"] = shared.Form.Key
+		}
+	case shared.Screen != nil:
+		identity["type"], identity["id"] = "screen", shared.Screen.ID
+	}
+
+	return identity
+}
+
+// read is a read of the toolbox's for the shared context: its answer, or its error, as the model reads either.
+func (x *run) read(name string, arguments map[string]any) jsontext.Value {
+	tool, _ := assistantTool(name)
+	encoded, err := json.Marshal(arguments)
+	if err == nil {
+		var reply toolReply
+		reply, err = x.toolbox().call(x.r, tool, encoded, func(*web.Request) (bool, error) { return false, nil })
+		if err == nil && reply.proposal == nil {
+			return reply.value
+		}
+		if err == nil {
+			err = newToolError("unsupported", "Nothing to read.")
+		}
+	}
+	refusal, ok := toolErrorOf(x.r, err)
+	if !ok {
+		x.r.Report(err)
+		refusal = newToolError("failed", "The record couldn't be read.")
+	}
+	value, _ := refusal.json()
+
+	return value
+}
+
+func recordArguments(resource string, parent *schema.RecordKey, key schema.RecordKey) map[string]any {
+	arguments := map[string]any{"resource": resource, "key": key}
+	if parent != nil {
+		arguments["parent"] = parent
+	}
+
+	return arguments
+}
+
+// listedArguments are the arguments of list-records that read a list as its query string shows it: its tab, its
+// search, its filters, its sort and its group.
+func listedArguments(resource string, parent *schema.RecordKey, query string) map[string]any {
+	arguments := map[string]any{"resource": resource}
+	if parent != nil {
+		arguments["parent"] = parent
+	}
+	asked, _ := url.ParseQuery(strings.TrimPrefix(query, "?"))
+	for param, name := range map[string]string{"tab": "read", "search": "search", "sort": "sort", "group": "group"} {
+		if value := asked.Get(param); value != "" {
+			arguments[name] = value
+		}
+	}
+	filters := map[string]any{}
+	for _, param := range slices.Sorted(maps.Keys(asked)) {
+		if segments, ok := filterSegments(param); ok {
+			placeFilter(filters, segments, asked[param])
+		}
+	}
+	if len(filters) > 0 {
+		arguments["filters"] = filters
+	}
+
+	return arguments
+}
+
+// filterSegments are the names in the brackets of a filter's parameter, filter[stage][] as stage and "".
+func filterSegments(param string) ([]string, bool) {
+	rest, ok := strings.CutPrefix(param, "filter")
+	var segments []string
+	for ok && rest != "" {
+		var segment string
+		if rest, ok = strings.CutPrefix(rest, "["); ok {
+			segment, rest, ok = strings.Cut(rest, "]")
+			segments = append(segments, segment)
+		}
+	}
+
+	return segments, ok && len(segments) > 0 && segments[0] != ""
+}
+
+// placeFilter sets a filter's value at its segments: a value, a list for [] and an object for a name. A filter that
+// a page sends empty beside its values keeps them.
+func placeFilter(into map[string]any, segments, values []string) {
+	name, rest := segments[0], segments[1:]
+	switch {
+	case len(rest) == 0:
+		if _, set := into[name]; !set && len(values) > 0 {
+			into[name] = values[len(values)-1]
+		}
+	case len(rest) == 1 && rest[0] == "":
+		into[name] = values
+	default:
+		inner, ok := into[name].(map[string]any)
+		if !ok {
+			inner = map[string]any{}
+			into[name] = inner
+		}
+		placeFilter(inner, rest, values)
+	}
+}
+
+// readForm is a shared form's values among the fields that the user fills, without the hidden ones, the passwords
+// and the files, once the toolbox lets the user write the form's resource.
+func (x *run) readForm(form *schema.SharedForm) jsontext.Value {
+	e, err := x.formTarget(form)
+	if err != nil {
+		refusal, ok := toolErrorOf(x.r, err)
+		if !ok {
+			x.r.Report(err)
+			refusal = newToolError("failed", "The form couldn't be read.")
+		}
+		value, _ := refusal.json()
+
+		return value
+	}
+	operation := schema.OperationCreate
+	if form.Key != nil {
+		operation = schema.OperationEdit
+	}
+	kept := map[string]jsontext.Value{}
+	takes, _, err := e.writeSchema(e.within(x.r), operation)
+	if err == nil {
+		for name, value := range form.Values {
+			property, ok := takes.properties[name].(map[string]any)
+			if ok && property["writeOnly"] != true && property["contentMediaType"] == nil {
+				kept[name] = value
+			}
+		}
+	}
+	value, _ := json.Marshal(map[string]any{"values": kept})
+
+	return value
+}
+
+// formTarget is the resource of a shared form as its write reaches it: an update's for a record's form, a create's
+// for another.
+func (x *run) formTarget(form *schema.SharedForm) (exposed, error) {
+	kind := bind.OperationCreate
+	if form.Key != nil {
+		kind = bind.OperationUpdate
+	}
+	var parent *recordKey
+	if form.Parent != nil {
+		parent = new(recordKey(form.Parent.String()))
+	}
+
+	return x.toolbox().target(x.r, form.Resource, parent, kind, "")
+}
+
+// suggest checks the model's suggestions for the shared form, as its input.
+func (x *run) suggest(arguments jsontext.Value) (schema.EditSuggestions, error) {
+	var asked struct {
+		Suggestions []suggestedValue `json:"suggestions"`
+	}
+	if err := json.Unmarshal(arguments, &asked); err != nil || len(asked.Suggestions) == 0 {
+		return schema.EditSuggestions{}, newToolError("invalid_arguments", "Name each field and its value in suggestions.")
+	}
+	form := x.sharedForm()
+	if form == nil {
+		return schema.EditSuggestions{}, newToolError("invalid", "The message shares no form to suggest values for.")
+	}
+	e, err := x.formTarget(form)
+	if err != nil {
+		return schema.EditSuggestions{}, err
+	}
+	var record any
+	if form.Key != nil {
+		found, err := e.resource.find(e.within(x.r), form.Key.String())
+		if err != nil {
+			return schema.EditSuggestions{}, err
+		}
+		record = found
+	}
+
+	return e.checkSuggestions(x.r, record, form.Key, form.Values, asked.Suggestions)
+}

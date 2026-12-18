@@ -1,12 +1,14 @@
 use std::marker::PhantomData;
 
-use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, col};
+use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, Row, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, ToSpan, Weekday, civil, tz::TimeZone};
+use serde::Serialize;
 use serde_json::Value;
 
 use super::Stat;
+use crate::HasOptions;
 use crate::form::to_wire;
 use crate::i18n::Label;
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for};
@@ -98,8 +100,21 @@ pub struct Aggregate {
     pub number: Number,
 }
 
+impl Function {
+    // Its name in a screen's part and a tool's arguments.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Count => "count",
+            Self::Sum => "sum",
+            Self::Avg => "avg",
+            Self::Min => "min",
+            Self::Max => "max",
+        }
+    }
+}
+
 impl Aggregate {
-    fn count() -> Self {
+    pub(crate) fn count() -> Self {
         Self {
             function: Function::Count,
             column: "*",
@@ -112,10 +127,15 @@ impl Aggregate {
         C: ModelColumn<M>,
         C::Value: Summable,
     {
+        Self::over(function, column.name(), <C::Value as Summable>::NUMBER)
+    }
+
+    // `function` over the number column `column`, whose numbers are of the kind `number`.
+    pub(crate) fn over(function: Function, column: &'static str, number: Number) -> Self {
         Self {
             function,
-            column: column.name(),
-            number: match (function, <C::Value as Summable>::NUMBER) {
+            column,
+            number: match (function, number) {
                 (Function::Avg, Number::Decimal) => Number::Decimal,
                 (Function::Avg, _) => Number::Float,
                 (_, number) => number,
@@ -200,6 +220,28 @@ pub trait Aggregates: HasQuery {
         column: &'static str,
         labels: PartitionLabels,
     ) -> BoxFuture<'static, Vec<(String, f64)>>;
+
+    /// The value of `aggregate` over `query`'s rows per value of their `column`, as one `GROUP BY`:
+    /// each value that the rows hold, as a `K` that reads `null` (an `Option`), in no order.
+    fn group<K: Decode + Send + 'static>(
+        query: Self::Query,
+        aggregate: Aggregate,
+        column: &'static str,
+    ) -> BoxFuture<'static, Vec<GroupRow<K>>>;
+}
+
+/// The rows that hold one value of a column, as [`Aggregates::group`] reads them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroupRow<K> {
+    /// The column's value.
+    pub key: K,
+    /// The aggregate's value over the rows.
+    pub value: f64,
+    /// How many of the rows have a value, which weighs an average when groups add up.
+    pub count: f64,
+    /// The exact sum of the rows' values when the aggregate averages a `Decimal` column, which groups
+    /// add up before they divide by their count; `None` otherwise.
+    pub sum: Option<Decimal>,
 }
 
 /// A query whose rows a [`Stat`] aggregates, which names its model, so that `Stat::of(Post::query())`
@@ -249,16 +291,8 @@ impl<M: Model> Aggregates for M {
         let (table, connection) = (meta.table, meta.connection);
         let date_column = date;
         let date = col(format!("{table}.{date}"));
-        let column = col(format!("{table}.{}", aggregate.column));
         let exact = is_exact_average(aggregate);
-        let (value, count) = match aggregate.function {
-            Function::Count => (col("*").count(), col("*").count()),
-            Function::Sum => (column.clone().sum(), column.count()),
-            Function::Avg if exact => (column.clone().sum(), column.count()),
-            Function::Avg => (column.clone().avg(), column.count()),
-            Function::Min => (column.clone().min(), column.count()),
-            Function::Max => (column.clone().max(), column.count()),
-        };
+        let (value, count) = measured(table, aggregate);
         Box::pin(async move {
             let driver = match connection {
                 Some(name) => laravel::db::connection(name)?,
@@ -324,16 +358,8 @@ impl<M: Model> Aggregates for M {
         let key = col(format!("{table}.{column}"));
         let label = col(format!("{}.{}", labels.table, labels.column));
         let related = col(format!("{}.{}", labels.table, labels.key));
-        let target = col(format!("{table}.{}", aggregate.column));
         let exact = is_exact_average(aggregate);
-        let (value, count) = match aggregate.function {
-            Function::Count => (col("*").count(), col("*").count()),
-            Function::Sum => (target.clone().sum(), target.count()),
-            Function::Avg if exact => (target.clone().sum(), target.count()),
-            Function::Avg => (target.clone().avg(), target.count()),
-            Function::Min => (target.clone().min(), target.count()),
-            Function::Max => (target.clone().max(), target.count()),
-        };
+        let (value, count) = measured(table, aggregate);
         Box::pin(async move {
             let query = query
                 .unordered()
@@ -362,6 +388,77 @@ impl<M: Model> Aggregates for M {
             Ok(groups)
         })
     }
+
+    fn group<K: Decode + Send + 'static>(
+        query: Builder<M>,
+        aggregate: Aggregate,
+        column: &'static str,
+    ) -> BoxFuture<'static, Vec<GroupRow<K>>> {
+        grouped(query, aggregate, column, K::decode)
+    }
+}
+
+// What an aggregate of a bucket or a group selects: its value, and the count of the rows that have one.
+fn measured(table: &str, aggregate: Aggregate) -> (Expr, Expr) {
+    let target = col(format!("{table}.{}", aggregate.column));
+    match aggregate.function {
+        Function::Count => (col("*").count(), col("*").count()),
+        Function::Sum => (target.clone().sum(), target.count()),
+        Function::Avg if is_exact_average(aggregate) => (target.clone().sum(), target.count()),
+        Function::Avg => (target.clone().avg(), target.count()),
+        Function::Min => (target.clone().min(), target.count()),
+        Function::Max => (target.clone().max(), target.count()),
+    }
+}
+
+// The rows of each value of `column`, which `key` reads, so that a column named at run time groups by the same query as
+// a typed one.
+pub(crate) fn grouped<M: Model, K: Send + 'static>(
+    query: Builder<M>,
+    aggregate: Aggregate,
+    column: &'static str,
+    key: fn(&Row, usize) -> laravel::Result<K>,
+) -> BoxFuture<'static, Vec<GroupRow<K>>> {
+    let table = M::META.table;
+    let column = col(format!("{table}.{column}"));
+    let (value, count) = measured(table, aggregate);
+    let exact = is_exact_average(aggregate);
+    Box::pin(async move {
+        let rows = query
+            .unordered()
+            .select_column(column.clone())
+            .select((
+                column.clone().alias("key"),
+                value.alias("aggregate"),
+                count.alias("rows"),
+            ))
+            .group_by([column])
+            .into_query()
+            .select()
+            .await?;
+        rows.iter()
+            .map(|row| {
+                let count = row.try_get::<Option<i64>>(2)?.unwrap_or_default();
+                let (value, sum) = match aggregate.number {
+                    Number::Float => (row.try_get::<Option<f64>>(1)?.unwrap_or_default(), None),
+                    Number::Integer | Number::Decimal => {
+                        let value = row.try_get::<Option<Decimal>>(1)?;
+                        if exact {
+                            (to_f64(decimal_average(value.clone(), count)), value)
+                        } else {
+                            (to_f64(value), None)
+                        }
+                    }
+                };
+                Ok(GroupRow {
+                    key: key(row, 0)?,
+                    value,
+                    count: count as f64,
+                    sum,
+                })
+            })
+            .collect()
+    })
 }
 
 fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q> {
@@ -665,33 +762,44 @@ impl<M: Aggregates> StatAggregate<M> {
                 let value = M::aggregate(query, aggregate, None).await?;
                 return Ok(stat(label, zero_for_no_sum(aggregate, value)));
             };
-            let now = laravel::now().timestamp();
-            let start = now.checked_sub((i64::from(days) * 24).hours())?;
-            let before = start.checked_sub((i64::from(days) * 24).hours())?;
-            let previous = Within {
-                date,
-                from: before,
-                to: start,
-            };
-            let previous = M::aggregate(copy(&query), aggregate, Some(previous)).await?;
-            let value = M::aggregate(
-                query,
-                aggregate,
-                Some(Within {
-                    date,
-                    from: start,
-                    to: now,
-                }),
-            )
+            let (value, comparison) = compared(aggregate, date, days, move |within| {
+                M::aggregate(copy(&query), aggregate, Some(within))
+            })
             .await?;
-            let value = zero_for_no_sum(aggregate, value);
-            let comparison = StatComparison {
-                change: change(&value, &zero_for_no_sum(aggregate, previous)),
-                days,
-            };
             Ok(stat(label, value).comparison(comparison))
         })
     }
+}
+
+// The value of `aggregate` over the rows whose `date` falls within the last `days`, and how it compares with its value
+// over the `days` before them, as `run` reads each.
+pub(crate) async fn compared(
+    aggregate: Aggregate,
+    date: &'static str,
+    days: u32,
+    run: impl Fn(Within) -> BoxFuture<'static, Value>,
+) -> laravel::Result<(Value, StatComparison)> {
+    let now = laravel::now().timestamp();
+    let start = now.checked_sub((i64::from(days) * 24).hours())?;
+    let before = start.checked_sub((i64::from(days) * 24).hours())?;
+    let previous = run(Within {
+        date,
+        from: before,
+        to: start,
+    })
+    .await?;
+    let value = run(Within {
+        date,
+        from: start,
+        to: now,
+    })
+    .await?;
+    let value = zero_for_no_sum(aggregate, value);
+    let comparison = StatComparison {
+        change: change(&value, &zero_for_no_sum(aggregate, previous)),
+        days,
+    };
+    Ok((value, comparison))
 }
 
 fn stat(label: String, value: Value) -> Stat {
@@ -700,7 +808,7 @@ fn stat(label: String, value: Value) -> Stat {
     if text { stat.numeric() } else { stat }
 }
 
-fn zero_for_no_sum(aggregate: Aggregate, value: Value) -> Value {
+pub(crate) fn zero_for_no_sum(aggregate: Aggregate, value: Value) -> Value {
     match value {
         Value::Null if aggregate.function == Function::Sum => Value::from(0),
         value => value,
@@ -864,19 +972,25 @@ impl<M: Aggregates> Trend<M> {
             range,
             ..
         } = self;
-        Box::pin(async move {
-            let calendar = Calendar { interval, week_start };
-            let now = laravel::now().datetime();
-            let (from, to) = calendar.range(range, now)?;
-            // A week's rows come by day, which `fill` adds up into the week that holds the day.
-            let grain = match interval {
-                Interval::Week => Interval::Day,
-                interval => interval,
-            };
-            let rows = M::trend(query, aggregate, date, grain, utc(from)?, utc(to)?).await?;
-            calendar.fill(aggregate.function, from, to, now, &rows)
-        })
+        let calendar = Calendar { interval, week_start };
+        Box::pin(calendar.values(range, aggregate.function, move |grain, from, to| {
+            M::trend(query, aggregate, date, grain, from, to)
+        }))
     }
+}
+
+// The last `last` buckets of `interval`, weeks from Monday, as a `Trend` reads them, from the rows that `rows` reads.
+pub(crate) async fn last_buckets(
+    interval: Interval,
+    last: u32,
+    function: Function,
+    rows: impl FnOnce(Interval, Timestamp, Timestamp) -> BoxFuture<'static, Vec<TrendRow>>,
+) -> laravel::Result<Vec<TrendValue>> {
+    let calendar = Calendar {
+        interval,
+        week_start: Weekday::Monday,
+    };
+    calendar.values(Range::Last(last.max(1)), function, rows).await
 }
 
 fn utc(at: civil::DateTime) -> laravel::Result<Timestamp> {
@@ -890,6 +1004,25 @@ struct Calendar {
 }
 
 impl Calendar {
+    // Every bucket of `range`, with the value of the rows that `rows` reads by the interval and between the moments that
+    // it is given.
+    async fn values(
+        self,
+        range: Range,
+        function: Function,
+        rows: impl FnOnce(Interval, Timestamp, Timestamp) -> BoxFuture<'static, Vec<TrendRow>>,
+    ) -> laravel::Result<Vec<TrendValue>> {
+        let now = laravel::now().datetime();
+        let (from, to) = self.range(range, now)?;
+        // A week's rows come by day, which `fill` adds up into the week that holds the day.
+        let grain = match self.interval {
+            Interval::Week => Interval::Day,
+            interval => interval,
+        };
+        let rows = rows(grain, utc(from)?, utc(to)?).await?;
+        self.fill(function, from, to, now, &rows)
+    }
+
     fn start(self, at: civil::DateTime) -> civil::DateTime {
         let date = at.date();
         match self.interval {
@@ -959,7 +1092,24 @@ impl Calendar {
 }
 
 fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> f64 {
-    let rows: Vec<&TrendRow> = rows.collect();
+    let rows: Vec<Bucket<'_>> = rows
+        .map(|row| Bucket {
+            value: row.value,
+            count: row.count,
+            sum: row.sum.as_ref(),
+        })
+        .collect();
+    combined(function, &rows)
+}
+
+// What one bucket or group of a query's rows adds to those that join it.
+struct Bucket<'a> {
+    value: f64,
+    count: f64,
+    sum: Option<&'a Decimal>,
+}
+
+fn combined(function: Function, rows: &[Bucket<'_>]) -> f64 {
     if rows.is_empty() {
         return 0.0;
     }
@@ -969,7 +1119,7 @@ fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> 
         Function::Max => rows.iter().map(|row| row.value).fold(f64::NEG_INFINITY, f64::max),
         // A `Decimal` column's days add up their exact sums, which divide once.
         Function::Avg if rows.iter().all(|row| row.sum.is_some()) => {
-            let sum: Decimal = rows.iter().filter_map(|row| row.sum.as_ref()).sum();
+            let sum: Decimal = rows.iter().filter_map(|row| row.sum).sum();
             let count = rows.iter().map(|row| row.count as i64).sum();
             to_f64(decimal_average(Some(sum), count))
         }
@@ -983,13 +1133,20 @@ fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> 
     }
 }
 
-/// An aggregate of a query's rows per related record, as one `GROUP BY` that joins the related
-/// model for its labels, which the aggregate as the terminal call computes once the partition has
-/// its labels: `Partition::of(posts, Post::category_id).labels(Category::name).count().await?`.
+/// An aggregate of a query's rows per value of a column, as one `GROUP BY`, which the aggregate as the
+/// terminal call computes.
 ///
-/// It groups by a foreign key, as a relationship select writes one, so that a label of a model whose
-/// key the column can't hold fails to compile. A record without a related one is left out.
-#[must_use = "a partition runs at its terminal call, once it has its labels"]
+/// A column whose type has options, or a `bool`, names its groups by its values:
+/// `Partition::of(subscribers, Subscriber::status).count().await?` has a group per option, in their
+/// order, `0` for one that no row holds, and `true` and `false` read as the panel's messages
+/// `values.true` and `values.false`. The rows without a value count under "Other", the panel's
+/// `widgets.chart.other`, which shows when it isn't `0`.
+///
+/// A foreign key, as a relationship select writes one, is named by the related records once
+/// [`labels`](Self::labels) names their column, which joins the related model:
+/// `Partition::of(posts, Post::category_id).labels(Category::name).count().await?`. A label of a model
+/// whose key the column can't hold fails to compile, and a record without a related one is left out.
+#[must_use = "a partition runs at its terminal call"]
 pub struct Partition<M: HasQuery, K, L = ()> {
     query: M::Query,
     column: &'static str,
@@ -1006,18 +1163,18 @@ impl<M: HasQuery, K, L> std::fmt::Debug for Partition<M, K, L> {
     }
 }
 
-/// A group of a [`Partition`]: the related record's label, and the aggregate's value over its rows.
+/// A group of a [`Partition`]: its label, and the aggregate's value over its rows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartitionValue {
-    /// The related record's label.
+    /// The option's or the related record's label.
     pub label: String,
     /// The aggregate's value over the group's rows.
     pub aggregate: f64,
 }
 
 impl<M: Aggregates, K> Partition<M, K> {
-    /// The partition of `query`'s rows by `column`, a foreign key of their model, which
-    /// [`labels`](Self::labels) labels by the related records.
+    /// The partition of `query`'s rows by `column`, a column of their model whose type has options or
+    /// is a `bool`, or a foreign key, which [`labels`](Self::labels) labels by the related records.
     pub fn of<C: ModelColumn<M, Value = K>>(query: M::Query, column: C) -> Self {
         Self {
             query,
@@ -1103,6 +1260,199 @@ impl<M: Aggregates, K> Partition<M, K, PartitionLabels> {
     }
 }
 
+impl<M: Aggregates, K: Grouped> Partition<M, K> {
+    /// The number of the query's rows per value.
+    pub fn count(self) -> BoxFuture<'static, Vec<PartitionValue>> {
+        self.run(Aggregate::count())
+    }
+
+    /// The sum of `value` over the query's rows per value.
+    pub fn sum<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Sum, value))
+    }
+
+    /// The average of `value` over the query's rows per value.
+    pub fn avg<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Avg, value))
+    }
+
+    /// The smallest value of `value` among the query's rows per value.
+    pub fn min<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Min, value))
+    }
+
+    /// The largest value of `value` among the query's rows per value.
+    pub fn max<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Max, value))
+    }
+
+    fn run(self, aggregate: Aggregate) -> BoxFuture<'static, Vec<PartitionValue>> {
+        let rows = M::group::<Option<K>>(self.query, aggregate, self.column);
+        Box::pin(async move {
+            let rows = rows
+                .await?
+                .into_iter()
+                .map(|row| {
+                    Ok(GroupRow {
+                        key: serde_json::to_value(row.key)?,
+                        value: row.value,
+                        count: row.count,
+                        sum: row.sum,
+                    })
+                })
+                .collect::<laravel::Result<Vec<_>>>()?;
+            let named = K::GROUPS.named(|key| Box::pin(crate::panel::message(key))).await?;
+            let (mut groups, other) = arranged(aggregate.function, rows, &named);
+            if let Some(aggregate) = other {
+                let label = crate::panel::message(OTHER).await?;
+                groups.push(PartitionValue { label, aggregate });
+            }
+            Ok(groups)
+        })
+    }
+}
+
+/// A column type whose own values name the groups of a [`Partition`]: a type with options, such as
+/// an enum that derives [`HasOptions`], a `bool`, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a partition can't name its groups by the values of a column of type `{Self}`",
+    label = "this column has neither options nor `true` and `false`",
+    note = "`Partition::of` takes a column whose type has options, a `bool`, or an `Option` of one; a foreign key takes `labels` with the related model's column that labels each group"
+)]
+pub trait Grouped: Decode + Serialize + Send + 'static {
+    /// The values that name the groups.
+    const GROUPS: Groups;
+}
+
+/// The values of a [`Grouped`] column that name its groups, in their order.
+#[derive(Debug, Clone, Copy)]
+pub enum Groups {
+    /// The type's options as JSON, each with its label.
+    Options(fn() -> Vec<(Value, String)>),
+    /// `true` and `false`, labelled with the panel's messages `values.true` and `values.false`.
+    Boolean,
+}
+
+impl Groups {
+    // Each value as JSON with its label, the messages of a boolean's in `message`'s catalogs.
+    pub(crate) async fn named<'a>(
+        self,
+        message: impl Fn(&'static str) -> BoxFuture<'a, String>,
+    ) -> laravel::Result<Vec<(Value, String)>> {
+        Ok(match self {
+            Self::Options(options) => options(),
+            Self::Boolean => vec![
+                (Value::Bool(true), message("values.true").await?),
+                (Value::Bool(false), message("values.false").await?),
+            ],
+        })
+    }
+}
+
+impl<T: HasOptions + Decode + Serialize + Send> Grouped for T {
+    const GROUPS: Groups = Groups::Options(options_as_json::<T>);
+}
+
+impl<T: HasOptions + Decode + Serialize + Send> Grouped for Option<T> {
+    const GROUPS: Groups = Groups::Options(options_as_json::<T>);
+}
+
+impl Grouped for bool {
+    const GROUPS: Groups = Groups::Boolean;
+}
+
+impl Grouped for Option<bool> {
+    const GROUPS: Groups = Groups::Boolean;
+}
+
+fn options_as_json<T: HasOptions + Serialize>() -> Vec<(Value, String)> {
+    T::options()
+        .into_iter()
+        .map(|(value, label)| (serde_json::to_value(value).unwrap_or(Value::Null), label.text()))
+        .collect()
+}
+
+/// The most groups that a partition by a column's values shows, the last of them "Other" when the
+/// rows hold more values.
+pub const MAX_GROUPS: usize = 50;
+
+/// The key of the label of the group of the rows that no other group of a partition holds.
+pub(crate) const OTHER: &str = "widgets.chart.other";
+
+// A group for each of `named`, in its order, with `0` for a value that no row holds, and the value of "Other": the rows
+// without a value or of a value that `named` doesn't hold, and those of the values past `MAX_GROUPS`, unless it is `0`.
+pub(crate) fn arranged(
+    function: Function,
+    rows: Vec<GroupRow<Value>>,
+    named: &[(Value, String)],
+) -> (Vec<PartitionValue>, Option<f64>) {
+    let shown = named.len().min(MAX_GROUPS - 1);
+    let mut groups: Vec<PartitionValue> = named[..shown]
+        .iter()
+        .map(|(_, label)| PartitionValue {
+            label: label.clone(),
+            aggregate: 0.0,
+        })
+        .collect();
+    let mut rest = Vec::new();
+    for row in rows {
+        match named[..shown].iter().position(|(value, _)| *value == row.key) {
+            Some(index) => groups[index].aggregate = row.value,
+            None => rest.push(row),
+        }
+    }
+    (groups, other(function, &rest))
+}
+
+// The rows of each related record's key, the most value first and then the least key, up to `MAX_GROUPS - 1` of them,
+// and the rest: the rows past them and those that relate no record.
+pub(crate) fn ranked(rows: Vec<GroupRow<Value>>) -> (Vec<GroupRow<Value>>, Vec<GroupRow<Value>>) {
+    let (mut keyed, mut rest): (Vec<_>, Vec<_>) = rows.into_iter().partition(|row| !row.key.is_null());
+    keyed.sort_by(|a, b| b.value.total_cmp(&a.value).then_with(|| key_order(&a.key, &b.key)));
+    rest.extend(keyed.split_off(keyed.len().min(MAX_GROUPS - 1)));
+    (keyed, rest)
+}
+
+fn key_order(a: &Value, b: &Value) -> std::cmp::Ordering {
+    match (a.as_i64(), b.as_i64()) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        _ => match (a.as_str(), b.as_str()) {
+            (Some(a), Some(b)) => a.cmp(b),
+            _ => a.to_string().cmp(&b.to_string()),
+        },
+    }
+}
+
+// The value of `rows` together, as "Other" shows it, unless it is `0`.
+pub(crate) fn other(function: Function, rows: &[GroupRow<Value>]) -> Option<f64> {
+    let buckets: Vec<Bucket<'_>> = rows
+        .iter()
+        .map(|row| Bucket {
+            value: row.value,
+            count: row.count,
+            sum: row.sum.as_ref(),
+        })
+        .collect();
+    let value = combined(function, &buckets);
+    (value != 0.0).then_some(value)
+}
+
 #[cfg(test)]
 mod tests {
     use laravel::time::civil::{date, datetime};
@@ -1185,7 +1535,44 @@ mod tests {
             );
             Box::pin(async move { Ok(vec![(label, query.0.as_f64().unwrap_or_default())]) })
         }
+
+        fn group<K: Decode + Send + 'static>(
+            _: GiftCards,
+            _: Aggregate,
+            _: &'static str,
+        ) -> BoxFuture<'static, Vec<GroupRow<K>>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
     }
+
+    #[derive(Clone, Copy, Serialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Design {
+        Classic,
+        Birthday,
+    }
+
+    impl crate::HasLabel for Design {
+        fn label(&self) -> Label {
+            match self {
+                Self::Classic => "Classic",
+                Self::Birthday => "Birthday",
+            }
+            .into()
+        }
+    }
+
+    impl HasOptions for Design {
+        const VALUES: &'static [Self] = &[Self::Classic, Self::Birthday];
+    }
+
+    impl Decode for Design {
+        fn decode(_: &Row, _: usize) -> laravel::Result<Self> {
+            Err(laravel::Error::msg("the stand-in reads no rows"))
+        }
+    }
+
+    const DESIGN: Field<Design> = Field("design", PhantomData);
 
     impl HasKey for GiftCard {
         type Key = i64;
@@ -1233,6 +1620,99 @@ mod tests {
                 aggregate: 3.0,
             }]
         );
+    }
+
+    #[test]
+    fn a_partition_by_a_column_with_options_has_a_group_for_each_in_their_order() {
+        let groups = ready(Partition::of(GiftCards(Value::Null), DESIGN).count()).unwrap();
+        assert_eq!(
+            groups,
+            [
+                PartitionValue {
+                    label: "Classic".into(),
+                    aggregate: 0.0,
+                },
+                PartitionValue {
+                    label: "Birthday".into(),
+                    aggregate: 0.0,
+                },
+            ]
+        );
+    }
+
+    fn group(key: Value, value: f64, count: f64) -> GroupRow<Value> {
+        GroupRow {
+            key,
+            value,
+            count,
+            sum: None,
+        }
+    }
+
+    fn named_values(groups: &[PartitionValue]) -> Vec<(&str, f64)> {
+        groups
+            .iter()
+            .map(|group| (group.label.as_str(), group.aggregate))
+            .collect()
+    }
+
+    #[test]
+    fn values_without_a_group_count_under_other_which_shows_when_it_isnt_zero() {
+        let named = [
+            (json!("draft"), "Draft".to_owned()),
+            (json!("sent"), "Sent".to_owned()),
+            (json!("bounced"), "Bounced".to_owned()),
+        ];
+        let rows = vec![
+            group(json!("sent"), 4.0, 4.0),
+            group(Value::Null, 2.0, 2.0),
+            group(json!("archived"), 1.0, 1.0),
+            group(json!("draft"), 3.0, 3.0),
+        ];
+        let (groups, other) = arranged(Function::Count, rows, &named);
+        assert_eq!(named_values(&groups), [("Draft", 3.0), ("Sent", 4.0), ("Bounced", 0.0)]);
+        assert_eq!(other, Some(3.0));
+        let (_, other) = arranged(Function::Count, vec![group(json!("sent"), 4.0, 4.0)], &named);
+        assert_eq!(other, None);
+    }
+
+    #[test]
+    fn other_averages_its_rows_by_how_many_have_a_value() {
+        let named = [(json!(true), "Yes".to_owned())];
+        let rows = vec![
+            group(json!(false), 10.0, 1.0),
+            group(Value::Null, 4.0, 3.0),
+            group(json!(true), 2.0, 5.0),
+        ];
+        let (groups, other) = arranged(Function::Avg, rows, &named);
+        assert_eq!(named_values(&groups), [("Yes", 2.0)]);
+        assert_eq!(other, Some(5.5));
+    }
+
+    #[test]
+    fn related_records_rank_by_value_then_key_and_the_rest_counts_under_other() {
+        let mut rows: Vec<GroupRow<Value>> = (1..=60).map(|key| group(json!(key), 1.0, 1.0)).collect();
+        rows.push(group(json!(70), 5.0, 5.0));
+        rows.push(group(Value::Null, 3.0, 3.0));
+        let (shown, rest) = ranked(rows);
+        assert_eq!(shown.len(), MAX_GROUPS - 1);
+        assert_eq!(shown[0].key, json!(70));
+        // Among equal values, the least key first.
+        assert_eq!(shown[1].key, json!(1));
+        assert_eq!(shown[48].key, json!(48));
+        assert_eq!(rest.len(), 13);
+        assert_eq!(other(Function::Count, &rest), Some(15.0));
+        assert_eq!(other(Function::Count, &[]), None);
+    }
+
+    #[test]
+    fn options_past_the_most_groups_count_under_other() {
+        let named: Vec<(Value, String)> = (0..60).map(|value| (json!(value), value.to_string())).collect();
+        let rows = (0..60).map(|value| group(json!(value), 1.0, 1.0)).collect();
+        let (groups, other) = arranged(Function::Sum, rows, &named);
+        assert_eq!(groups.len(), MAX_GROUPS - 1);
+        assert_eq!(groups.last().map(|group| group.label.as_str()), Some("48"));
+        assert_eq!(other, Some(11.0));
     }
 
     #[test]

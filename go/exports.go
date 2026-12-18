@@ -580,6 +580,9 @@ func (p *panel) Prune(ctx context.Context) (int, error) {
 	if err := p.pruneCredentials(ctx); err != nil {
 		return deleted, err
 	}
+	if err := p.pruneConversations(ctx); err != nil {
+		return deleted, err
+	}
 
 	return deleted, p.pruneActivity(ctx)
 }

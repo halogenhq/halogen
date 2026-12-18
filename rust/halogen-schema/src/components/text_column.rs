@@ -214,7 +214,7 @@ pub enum DateStyle {
     Full,
 }
 
-/// How a [`TextColumn`] shows a timestamp or a date.
+/// How a [`TextColumn`] or a text entry shows a timestamp, a date or a time of day.
 ///
 /// No variant is named `Date`, `DateTime` or `Time`: compiler errors would then spell the host's
 /// `civil::Date` and Halogen's `DateTime` bound by their full paths.
@@ -226,7 +226,8 @@ pub enum DateFormat {
     /// The date and the time, as in "Mar 4, 2026, 2:30 PM".
     #[serde(rename = "dateTime")]
     DateAndTime,
-    /// The time without the date, as in "2:30 PM".
+    /// The time without the date, as in "2:30 PM": a timestamp's in the viewer's time zone, and a
+    /// time of day, as "18:30:00", as it is.
     #[serde(rename = "time")]
     TimeOnly,
     /// How long ago the moment was, or how far ahead it is, as in "3 days ago".

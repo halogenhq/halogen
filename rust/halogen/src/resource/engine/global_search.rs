@@ -72,7 +72,7 @@ pub fn global_searched<'a>(
                 .fold(records, |records, conditions| records.filter(db::any(conditions))));
         };
         let indexed = full_text_match(model, table, &index, &terms)?;
-        let records = records.filter(found(model, indexed, elsewhere));
+        let records = records.filter(found(model, indexed, elsewhere).await?);
         Ok(match relevance(model, table, &index, search)? {
             Some(relevance) => ranked(model, records, &relevance, relevance.direction),
             None => records,

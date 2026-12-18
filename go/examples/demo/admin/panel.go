@@ -7,6 +7,7 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/imports/xlsx"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
@@ -61,6 +63,7 @@ type (
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
+	script := NewScripted()
 	comments := Comments()
 	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
@@ -176,6 +179,14 @@ func Panel() *halogen.Panel[models.User] {
 		// asks again for the API, apart from the MCP server, and its token
 		// works at the one that it asked for.
 		API(api.New()).
+		// The assistant answers the demo's script, which needs no provider's
+		// key.
+		Conversations(Conversations).
+		Screens(Screens).
+		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
+			return script.For(user), nil
+		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
+			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

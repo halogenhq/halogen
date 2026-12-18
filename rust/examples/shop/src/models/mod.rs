@@ -2,6 +2,8 @@ mod access_token;
 mod activity_entry;
 mod category;
 mod collaboration_draft;
+mod conversation;
+mod conversation_message;
 mod coupon;
 mod customer;
 mod database_notification;
@@ -13,6 +15,7 @@ mod oauth_identity;
 mod oauth_token;
 mod order;
 mod product;
+mod screen;
 mod setting;
 mod store;
 mod subscription;
@@ -27,6 +30,8 @@ pub use category::{
     TextBlock, keeps_catalog,
 };
 pub use collaboration_draft::CollaborationDraft;
+pub use conversation::Conversation;
+pub use conversation_message::ConversationMessage;
 pub use coupon::{Coupon, CouponFactory};
 pub use customer::{
     Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter,
@@ -43,6 +48,7 @@ pub use order::{
     OrderStatus, ShippingMethod,
 };
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
+pub use screen::Screen;
 pub use setting::Setting;
 pub use store::{Store, StoreFactory, StorePolicy};
 pub use subscription::{Subscription, SubscriptionFactory};

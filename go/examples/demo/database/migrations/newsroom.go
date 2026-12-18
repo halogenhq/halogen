@@ -156,6 +156,7 @@ func createCommentsTable(ctx context.Context) error {
 		// MySQL costs an index by the lengths that its columns declare.
 		table.String("status").Length(20).Default("pending")
 		table.String("ip_address").Length(45).Nullable()
+		table.BigInteger("lock_version").Default(0)
 		table.Timestamps()
 		table.SoftDeletes()
 

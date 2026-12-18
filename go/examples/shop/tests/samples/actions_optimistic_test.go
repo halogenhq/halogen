@@ -24,9 +24,9 @@ import (
 
 func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		orders := shop.Orders().
+		orders := ownActions(shop.Orders().
 			RecordActions(action.NewRecordAction(optimistic.MarkAsShipped{}), action.NewRecordAction(optimistic.RefundOrder{})).
-			ToolbarActions(action.NewBulkAction(optimistic.MarkSelectedAsShipped{}))
+			ToolbarActions(action.NewBulkAction(optimistic.MarkSelectedAsShipped{})))
 		products := shop.Products().RecordActions(action.NewRecordAction(optimistic.ToggleFeatured{}))
 		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
@@ -56,9 +56,9 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 
 func TestTheIneligibleActionsDontBoot(t *testing.T) {
 	for want, r := range map[string]halogen.PanelResource[models.User]{
-		"its record action 1: the add-note action has fields, whose errors keep its modal open, so it can't show its outcome at once: drop its Optimistic":                                                 shop.Orders().RecordActions(action.NewRecordAction(withInput{})),
-		"its toolbar action 1: the action mark-selected-as-shipped runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo":                              shop.Orders().ToolbarActions(action.NewBulkAction(queued{})),
-		"its toolbar action 1: the bulk action mark-selected-as-shipped runs on the selected records, which have no one row to read a patch from: give it the same patch for every record with Optimistic": shop.Orders().ToolbarActions(action.NewBulkAction(bulkFunc{})),
+		"its record action 1: the add-note action has fields, whose errors keep its modal open, so it can't show its outcome at once: drop its Optimistic":                                                 ownActions(shop.Orders().RecordActions(action.NewRecordAction(withInput{}))),
+		"its toolbar action 1: the action mark-selected-as-shipped runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo":                              ownActions(shop.Orders().ToolbarActions(action.NewBulkAction(queued{}))),
+		"its toolbar action 1: the bulk action mark-selected-as-shipped runs on the selected records, which have no one row to read a patch from: give it the same patch for every record with Optimistic": ownActions(shop.Orders().ToolbarActions(action.NewBulkAction(bulkFunc{}))),
 		"its list's header action 1: the sync-catalog action runs on no record, so it has no row to show its outcome in at once":                                                                           shop.Orders().IndexHeaderActions(action.NewResourceAction(syncCatalog{})),
 		"its form: the form's component 1: shipping_country's suffix actions: action 1: the use-customer-country form action patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic": shop.Orders().Form(func(o *models.Order) *form.Form {
 			return form.New(form.NewTextInput(&o.ShippingCountry).SuffixAction(action.NewFormAction(useCustomerCountry{})))

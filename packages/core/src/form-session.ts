@@ -10,10 +10,25 @@ import {
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { shownFields, type FormField } from './components';
 import { nestedForms } from './form-item';
-import { keepEdits, keepLater, mergeConflict, mergeSaved, type FieldConflict } from './form-merge';
+import {
+    keepEdits,
+    keepLater,
+    mergeConflict,
+    mergeSaved,
+    takenSuggestions,
+    valueAt,
+    type FieldConflict,
+} from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
 import { inLocaleOf, isTranslatable, startingLocale, withLocaleValue } from './form-locales';
-import { fieldReader, type AutosaveStatus, type FormSnapshot, type FormStore } from './form-store';
+import {
+    changeFieldAt,
+    fieldReader,
+    type AutosaveStatus,
+    type FieldSuggestion,
+    type FormSnapshot,
+    type FormStore,
+} from './form-store';
 import {
     copyNotification,
     derivedValues,
@@ -25,7 +40,7 @@ import {
     type FormValues,
 } from './form-values';
 import type { Translator } from './i18n';
-import { sameItems, sameValues } from './json';
+import { isObject, sameItems, sameValues } from './json';
 import { keepLast } from './keep-last';
 import { rememberDraft, restoreDraft } from './remember';
 import { endSession } from './session-ended';
@@ -41,6 +56,7 @@ import {
 import type {
     Component,
     Conflict,
+    EditSuggestion,
     FieldPatch,
     Flash,
     FormAction,
@@ -131,6 +147,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let runningAction: string | null = null;
     let conflicts: FieldConflict[] = [];
     let recordConflicts: FieldConflict[] = [];
+    // The assistant's suggestions by path, and each field's value as its suggestion came, which says whether the user
+    // edited the field since.
+    let suggestions: Record<string, FieldSuggestion> = {};
+    let suggestedOver: Record<string, unknown> = {};
     let version = options.record?.version as Conflict['version'] | undefined;
     // The version of another user's save, which the form takes once the user has chosen.
     let savedVersion: Conflict['version'] | undefined;
@@ -373,8 +393,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const setValue = (name: string, given: FormDataConvertible) => {
         const field = fieldsOf().find((candidate) => candidate.name === name);
+        // A translatable field takes a text in the locale that shows, and a map of locales, as a suggestion's, whole.
         const value =
-            locale !== null && field && isTranslatable(field) ? withLocaleValue(values[name], locale, given) : given;
+            locale !== null && field && isTranslatable(field) && !isObject(given)
+                ? withLocaleValue(values[name], locale, given)
+                : given;
         following.delete(name);
         const derived = derivedValues(fieldsOf(), following, name, { ...values, [name]: value });
         const edit = ++edits.count;
@@ -703,6 +726,58 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    // Only a field that the user may fill now takes a suggestion: the server checked it, and the form may have changed.
+    const suggest = (offered: EditSuggestion[]) => {
+        const shown = new Map(fieldsOf().map((field) => [field.name, field]));
+        const next = { ...suggestions };
+        const over = { ...suggestedOver };
+        for (const { field, label, value } of offered) {
+            const name = field.split('.')[0];
+            const component = shown.get(name);
+            if (!component || isFieldLocked(name)) continue;
+            // A translatable field's suggestion is for the locale that the form shows as it comes.
+            const path = isTranslatable(component) && field === name && locale !== null ? `${name}.${locale}` : field;
+            next[path] = { value: value as FormDataConvertible, label };
+            over[path] = valueAt(values, path);
+        }
+        suggestions = next;
+        suggestedOver = over;
+        emit();
+    };
+
+    const forgetSuggestions = (paths: string[]) => {
+        const kept = (all: Record<string, unknown>) =>
+            Object.fromEntries(Object.entries(all).filter(([path]) => !paths.includes(path)));
+        suggestions = kept(suggestions) as Record<string, FieldSuggestion>;
+        suggestedOver = kept(suggestedOver);
+    };
+
+    const acceptSuggestion = (path: string) => {
+        const suggestion = suggestions[path];
+        if (!suggestion) return;
+        forgetSuggestions([path]);
+        changeFieldAt(store, path, suggestion.value);
+        emit();
+    };
+
+    const dismissSuggestion = (path: string) => {
+        forgetSuggestions([path]);
+        emit();
+    };
+
+    const acceptSuggestions = () => {
+        const taken = takenSuggestions({ over: suggestedOver, latest: values });
+        const all = suggestions;
+        forgetSuggestions(Object.keys(all));
+        for (const path of taken) changeFieldAt(store, path, all[path].value);
+        emit();
+    };
+
+    const dismissSuggestions = () => {
+        forgetSuggestions(Object.keys(suggestions));
+        emit();
+    };
+
     const readSnapshot = (): FormSnapshot => {
         const { components, operation, record, endpoint, t } = options;
         const { states, unsettled, values: submitted } = resolved();
@@ -733,6 +808,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             autosave: autosaved,
             conflicts,
             recordConflicts,
+            suggestions,
             runningAction,
             locales: options.locales,
             locale,
@@ -812,6 +888,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         dismissConflicts,
         mergeRecord,
         resolveRecordConflicts,
+        suggest,
+        acceptSuggestion,
+        dismissSuggestion,
+        acceptSuggestions,
+        dismissSuggestions,
     };
     return { ...store, setOptions };
 }

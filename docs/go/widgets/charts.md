@@ -23,7 +23,7 @@ A widget's `Heading` method gives its heading for the request, and its `Descript
 
 **Binds to:** labelled numeric datasets, coordinate points, or aggregates over model columns.
 
-**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, and a pointer to a belongs-to relationship's field for a partition, labelled by a pointer to the related model's `string` field. A chart filter's options are a `widgets.Option`: a comparable type with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language.
+**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, a pointer to a belongs-to relationship's field for a partition by related records, labelled by a pointer to the related model's `string` field, and a comparable column for a partition by values. A chart filter's options are a `widgets.Option`: a comparable type with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -43,7 +43,7 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Moment (string missing i
 | [Chart kinds](#chart-kinds) | `widgets.NewChart`, named constructors | `schema.ChartType`; nothing | Chooses the drawing. |
 | [Category data](#category-data) | `Labels`, `Dataset` | `...string`; `*widgets.Dataset` | Supplies the series. |
 | [Trends](#trends) | `Trend` | label, `[]widgets.TrendValue` | Adds a series of time buckets. |
-| [Partitions](#partitions) | `Partition` | label, `[]widgets.PartitionValue` | Adds a series of labelled groups. |
+| [Partitions](#partitions) | `Partition` | label, `[]widgets.PartitionValue` | Adds a series of labelled groups, by related record or by value. |
 | [Stacking and direction](#stacking-and-direction) | `Stacked`, `Horizontal` | nothing | Stacks the series or turns bars sideways. |
 | [Value formatting](#value-formatting) | `YAxis`, `Locale` | `schema.NumberFormat`; language tag | Formats the dates and the values. |
 | [Drawing size and lines](#drawing-size-and-lines) | `Curve`, `MaxHeight`, `Collapsible` | `schema.Curve`; pixels; nothing | Sets the line's shape, the height and folding. |
@@ -60,7 +60,7 @@ A line, bar or area chart plots one value per category:
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/2]{meta='title="admin/widgets/charts.go"'}
 
-A pie, doughnut or polar-area chart draws its first dataset, a slice per label. A polar-area chart's slices have equal angles and radii by their values:
+A pie, doughnut or polar-area chart draws its first dataset, a slice per label. A polar-area chart's slices have equal angles and radii by their values. This doughnut counts the recent orders of each status with a [partition](#partitions):
 
 ::include[../../../go/examples/shop/admin/widgets/orders_by_status.go#widgets/charts/3]{meta='title="admin/widgets/orders_by_status.go"'}
 
@@ -105,19 +105,25 @@ Each trend runs its own query, so trends drawn together need the same range:
 
 ## Partitions
 
-`widgets.NewPartition` groups the query's rows by a belongs-to relationship and joins the related model for the groups' labels, which `Labels` names. This chart totals the units sold of each product:
+A partition groups the query's rows in one `GROUP BY`, and its terminal call, `Count`, `Sum`, `Avg`, `Min` or `Max`, takes the request's context. `Count` takes no column, and the others a `widgets.Summable` one. An average of a `numeric.Decimal` column divides each group's sum by its count of values as decimals, as a trend's does.
+
+`widgets.NewValuesPartition` takes the query and a pointer to a column whose values name the groups. A `bool` column has a group for `true` and one for `false`, which read as the panel's messages `values.true` and `values.false`, **Yes** and **No** in English. Any other column takes its groups from `Options` or `EnumOptions`, as a select field does: `OrdersByStatus` above has a slice for each `OrderStatus`, in their order, with `0` for a status that no order holds. A row without a value, or of a value that the options lack, counts under **Other**, the panel's message `widgets.chart.other`, which shows when its value isn't `0`. A partition shows 49 values at most, and the rows of the values past them count under **Other** too. A column that is neither a `bool` nor given options fails the terminal call:
+
+```text
+a partition by status names a group by each of its values: give it Options or EnumOptions
+```
+
+`widgets.NewPartition` groups by a belongs-to relationship and joins the related model for the groups' labels, which `Labels` names. This chart totals the units sold of each product:
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
 
-`NewPartition` takes the query and a pointer to the relationship's field of the model, and `Labels` a pointer to the related model's text field. The terminal call, `Count`, `Sum`, `Avg`, `Min` or `Max`, takes the request's context and runs one `GROUP BY`. The groups are ordered by their labels, and rows without a related record are left out. An average of a `numeric.Decimal` column divides each group's sum by its count of values as decimals, as a trend's does.
-
-A relationship of another kind fails the terminal call with an error, and so does a partition without `Labels`:
+`NewPartition` takes a pointer to the relationship's field of the model, and `Labels` a pointer to the related model's text field. Its groups are ordered by their labels, and rows without a related record are left out. A relationship of another kind fails the terminal call with an error, and so does a partition without `Labels`:
 
 ```text
 a partition by product labels its groups by a column of the related model: give it Labels
 ```
 
-[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Partition).
+[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Partition), [ValuesPartition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#ValuesPartition).
 
 ## Appearance
 

@@ -86,7 +86,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL('/admin/forge/posts');
     await expect(
-        page.getByText(`of ${before + 1} results`),
+        page.getByText(`1 to 10 of ${before + 1}`, { exact: true }),
         'after a save, the prefetched sidebar link counts the new post',
     ).toBeVisible();
 });
@@ -131,7 +131,7 @@ test("a list returns to the user's last search, which a logout forgets for the n
     ).toEqual([]);
     // The editor works in Vietnamese.
     await logInThroughForm(page, 'editor');
-    await sidebarLink(page, 'Posts', 'Điều hướng').click();
+    await sidebarLink(page, 'Bài viết', 'Điều hướng').click();
     await page.waitForURL('/admin/forge/posts');
     await expect(
         page.getByLabel('Tìm kiếm', { exact: true }),

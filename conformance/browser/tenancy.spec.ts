@@ -10,9 +10,10 @@ import { audit, columnIndex, expect, records, signIn, test } from './support';
 const publicationMenu = (page: Page, title: string) =>
     page.getByRole('button', { name: new RegExp(title) }).first();
 
-// The list holds the table of values of its header widget's chart too, so the posts' table is found by its name.
+// The list holds the table of values of its header widget's chart too, so the posts' table is found by its name, which
+// the editor reads in Vietnamese.
 async function postTitles(page: Page) {
-    const table = page.getByRole('table', { name: 'Posts', exact: true });
+    const table = page.getByRole('table', { name: 'Bài viết', exact: true });
     const rows = records(table);
     await rows.first().waitFor();
     const column = await columnIndex(table, 'Title');

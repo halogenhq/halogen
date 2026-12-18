@@ -29,6 +29,9 @@ type toolbox struct {
 	caller *caller
 	// The actions of the panel and of its pages that the caller opens.
 	actions []bind.ActionRef
+	// asksEveryWrite asks the user before every action, as the assistant does, where an MCP client asks its own user
+	// before a call and the panel asks only before an action that confirms.
+	asksEveryWrite bool
 }
 
 // approval reports whether the user said yes to a call. A tool asks past the resource's gates, so that a call that they
@@ -43,10 +46,20 @@ type toolReply struct {
 	queued *ranAction
 	// proposal is a call that waits for the user's yes. It is checked, and nothing ran.
 	proposal *proposal
+	// notification is the toast of a run with its Undo, which the assistant's step shows.
+	notification *schema.Notification
 }
 
-// proposal is what the user is asked to approve, with the URL of the panel's own modal for it, or "".
-type proposal struct{ message, page string }
+// proposal is what the user is asked to approve: the question, the URL of the panel's own modal for it, or "", and
+// the write's label with the keys of the records that it writes and whether it destroys them.
+type proposal struct {
+	message, page, label string
+	keys                 []string
+	destructive          bool
+	// version is the record's that the write takes, which an approval checks.
+	version string
+	input   []schema.ProposalInput
+}
 
 // answered is the reply of a tool that did what it was asked.
 func answered(about string, value any) (toolReply, error) {
