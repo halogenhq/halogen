@@ -291,7 +291,7 @@ pub(crate) async fn ran_on_resource<U: Authenticatable>(user: &U, resource: &str
 }
 
 // What an action that the panel added to a resource changed of the record, it wrote through no form that the panel can
-// compare.
+// compare, but what it reported.
 pub(crate) async fn ran_on_record<U: Authenticatable>(
     user: &U,
     resource: &str,
@@ -310,6 +310,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
             origin,
             action,
             changes: Vec::new(),
+            action_changes: super::changes::reported(),
         })
         .await;
     }
@@ -321,6 +322,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
         origin,
         action,
         changes: Vec::new(),
+        action_changes: super::changes::reported(),
     })
     .await
 }

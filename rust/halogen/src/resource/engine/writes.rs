@@ -913,6 +913,7 @@ pub fn changes(
         };
         changes.push(FieldChange {
             field: name.into(),
+            label: None,
             old: shown(&old, old_value),
             new: shown(&new, new_value),
         });

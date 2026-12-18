@@ -915,6 +915,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     origin,
                     action: ::std::string::String::from(action),
                     changes: related_changes(scope, &before, &record)?,
+                    action_changes: ::std::vec::Vec::new(),
                 })
                 .await
             }

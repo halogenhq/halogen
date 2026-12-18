@@ -85,11 +85,11 @@ pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
-    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
-    Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
-    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
-    ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, PanelFilters, ParentRecord,
+    Policy, Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions,
+    ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports,
+    ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
     TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
     configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
