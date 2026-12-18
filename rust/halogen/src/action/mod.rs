@@ -114,7 +114,10 @@ pub(crate) use self::actions::ActionsSpec;
 pub(crate) use self::actions::{assert_same_panel, overlaps, shows_in};
 pub use self::badges::ActionBadges;
 use self::builtin::assert_not_builtin;
-pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ReplicateAction, SaveSectionAction, ViewAction};
+pub use self::builtin::{
+    Attribute, DeleteAction, DeleteBulkAction, EditAction, IntoAttribute, IntoAttributes, ReplicateAction,
+    SaveSectionAction, ViewAction,
+};
 pub(crate) use self::builtin::{Replica, builtin_label_key};
 pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{

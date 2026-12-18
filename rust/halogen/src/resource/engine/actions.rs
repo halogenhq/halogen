@@ -225,7 +225,7 @@ async fn run_on_key(
     let input = replica.input(values, &record);
     let writer = run.writer();
     let write = Write::new(WriteKind::Replica, input, None);
-    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some(&record))).await?;
+    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some((&record, replica)))).await?;
     run.replicated(copy).await
 }
 
