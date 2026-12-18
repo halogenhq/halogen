@@ -26,7 +26,7 @@ impl halogen_media_library::MediaUser for User {
 }
 ```
 
-The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `across_tenants()` alone, as [the Media page](#the-media-page) says.
+The page lists the media of every record and every tenant, so answer for the application's own staff, never for a tenant's administrators. A panel with tenants takes the plugin with `across_tenants()` alone, as [the Media page](#the-media-page) says. A grant hook answers before these, as [Roles](#roles) says.
 
 Then add the plugin to the panel, in `src/admin/mod.rs`:
 
@@ -159,6 +159,23 @@ Panel::new(PlatformPolicy::view_panel)
 ```
 
 A record's field keeps to its record, whose own scope and policy decide who sees and changes its media, in a panel with tenants or without.
+
+## Roles
+
+The panel lists the Media page's checks among its abilities, by the names that the Go edition gives them too, so a role that a permissions editor stores holds in both. A grant hook, `Panel::authorize_with`, answers them before `MediaUser` does:
+
+| Ability | Decides | Unless a hook answers |
+|---|---|---|
+| `MediaPolicy::view_any` | Opening the Media page | `can_view_media` |
+| `MediaPolicy::view` | A media in the list | `can_view_media` |
+| `MediaPolicy::create` | Adding a media, which a record's field does, never the page | Nobody |
+| `MediaPolicy::update` | Editing a media, which the page does through **Rename** alone | Nobody |
+| `MediaPolicy::delete` | **Delete** | `can_manage_media` |
+| `DownloadMedia::authorize` | **Download** | `can_view_media` |
+| `RenameMedia::authorize` | **Rename** | `can_manage_media` |
+| `RegenerateConversions::authorize` | **Regenerate conversions** | `can_manage_media` |
+
+The field and the thumbnails check nothing of their own: a record's media follow the record's policy. A policy type of your own named `MediaPolicy` stops the boot, since one grant would cover both, so rename it.
 
 ## Settings
 

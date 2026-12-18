@@ -1,11 +1,13 @@
-//! The plugin conforms to the panel's plugin contract and brings Spatie's library beside another Spatie package, and
-//! its Media page lists every collection's media, downloads, renames, regenerates and deletes them for a user who may,
-//! in a panel with tenants once the host lets it cross them.
+//! The plugin conforms to the panel's plugin contract, names its abilities as the Go edition does and brings Spatie's
+//! library beside another Spatie package, and its Media page lists every collection's media, downloads, renames,
+//! regenerates and deletes them for a user who may, in a panel with tenants once the host lets it cross them.
+
+use std::collections::BTreeMap;
 
 use halogen::action::DeleteAction;
 use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
-use halogen::{AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
+use halogen::{AbilitySubject, AnyPanel, Cluster, HasTenants, Panel, Plugin, Tenant, any_user, i18n::Label};
 use halogen_media_library::spatie_medialibrary::{Media, MediaLibrary, MediaRecord, ModelRef};
 use halogen_media_library::{
     CheckUser, DownloadMedia, MediaLibraryPlugin, MediaResource, RegenerateConversions, RegenerateMedia, RenameInput,
@@ -44,6 +46,49 @@ fn the_plugin_conforms() {
             .preview("thumb"),
     );
     assert_plugin_conforms::<CheckUser, React>(MediaLibraryPlugin::default().cluster::<Events>());
+}
+
+/// The abilities that a role grants, by the names that the Go edition's test expects too.
+#[laravel::test(app = create)]
+async fn the_panel_lists_the_plugin_s_abilities_by_name(_app: Application) -> laravel::Result<()> {
+    let panel = laravel::resolve::<Panel<User>>().await?;
+    let mut listed = BTreeMap::<String, Vec<(String, bool)>>::new();
+    for ability in panel.abilities() {
+        let AbilitySubject::Resource(slug) = ability.subject() else {
+            panic!("{} guards {:?}", ability.ability().name(), ability.subject());
+        };
+        if slug == "media-library" {
+            assert_eq!(ability.label(), "media");
+        }
+        let (name, takes_record) = (ability.ability().name(), ability.ability().takes_record());
+        listed.entry(slug.clone()).or_default().push((name, takes_record));
+    }
+    let media = [
+        ("MediaPolicy::view_any", false),
+        ("MediaPolicy::create", false),
+        ("MediaPolicy::view", true),
+        ("MediaPolicy::update", true),
+        ("MediaPolicy::delete", true),
+        ("DownloadMedia::authorize", true),
+        ("RenameMedia::authorize", true),
+        ("RegenerateConversions::authorize", true),
+    ];
+    // The meetups' own policy alone: the field and the thumbnails check nothing of their own.
+    let meetups = [
+        ("MeetupPolicy::view_any", false),
+        ("MeetupPolicy::create", false),
+        ("MeetupPolicy::view", true),
+        ("MeetupPolicy::update", true),
+        ("MeetupPolicy::delete", true),
+    ];
+    let expected = [("media-library", &media[..]), ("meetups", &meetups[..])].map(|(slug, abilities)| {
+        let abilities = abilities
+            .iter()
+            .map(|&(name, takes_record)| (name.to_owned(), takes_record));
+        (slug.to_owned(), abilities.collect())
+    });
+    assert_eq!(listed, BTreeMap::from(expected));
+    Ok(())
 }
 
 // Every Spatie package's provider is one type, which laravel-rust registers once among the providers that others add.

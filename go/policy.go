@@ -44,12 +44,20 @@ func ability[U MediaUser](allowed func(user U) bool, denial text) auth.Ability[U
 	}
 }
 
+func nobody[U MediaUser]() auth.Ability[U] {
+	return func(context.Context, *U) error { return auth.Allow(false) }
+}
+
 // A record's form adds media, never the Media page, which renames through
-// its action and has no form.
+// its action and has no form. The abilities go by the Rust edition's policy
+// type, so a role's grant of MediaPolicy::delete holds in both editions.
 func policy[U MediaUser]() halogen.Policy[MediaFile, U] {
 	return halogen.Policy[MediaFile, U]{
+		Owner:   "MediaPolicy",
 		ViewAny: View[U],
+		Create:  nobody[U],
 		View:    func(*MediaFile) auth.Ability[U] { return View[U]() },
+		Update:  func(*MediaFile) auth.Ability[U] { return nobody[U]() },
 		Delete:  func(*MediaFile) auth.Ability[U] { return Manage[U]() },
 	}
 }
