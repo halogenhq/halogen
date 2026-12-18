@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
 - A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
 - The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.

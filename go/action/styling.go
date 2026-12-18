@@ -15,7 +15,7 @@ import (
 )
 
 type recordStyle[M any] struct {
-	label func(record *M) string
+	label func(ctx context.Context, record *M) string
 	icon  func(record *M) schema.Icon
 	color func(record *M) schema.Color
 	badge func(record *M) *schema.NavigationBadge
@@ -31,7 +31,8 @@ type countBadge struct {
 }
 
 // LabelFunc sets the trigger's label on each record to the one that label
-// gives it, in place of the action's, as one action reads "Feature" or
+// gives it, in place of the action's: words, or a catalog's label, which
+// reads in the request's locale, as one action reads "Feature" or
 // "Unfeature":
 //
 //	d.LabelFunc(func(post *models.Post) string {
@@ -42,8 +43,8 @@ type countBadge struct {
 //	})
 //
 // Only a record action has a record to read it from.
-func (d *Definition[M, I]) LabelFunc(label func(record *M) string) *Definition[M, I] {
-	d.style.label = label
+func (d *Definition[M, I]) LabelFunc[L i18n.Words](label func(record *M) L) *Definition[M, I] {
+	d.style.label = func(ctx context.Context, record *M) string { return i18n.LabelOf(label(record)).Message(ctx) }
 
 	return d
 }
@@ -135,11 +136,11 @@ func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 		return
 	}
 	style := d.style
-	action.Style = func(_ context.Context, record any) schema.RecordActionState {
+	action.Style = func(ctx context.Context, record any) schema.RecordActionState {
 		var state schema.RecordActionState
 		typed := rows.As[M](record)
 		if style.label != nil {
-			state.Label = new(style.label(typed))
+			state.Label = new(style.label(ctx, typed))
 		}
 		if style.icon != nil {
 			state.Icon = style.icon(typed)
