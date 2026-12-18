@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/schema"
 )
@@ -174,7 +175,7 @@ func (p *panel) providerFor(r *web.Request) (assistant.TextProvider, error) {
 		return fake, nil
 	}
 	if provide := p.ai.assistant.Provider; provide != nil {
-		provider, err := provide(r)
+		provider, err := provide(bind.WithEnvironmentProvider(r, p.ai.provider))
 		if err != nil {
 			return nil, err
 		}

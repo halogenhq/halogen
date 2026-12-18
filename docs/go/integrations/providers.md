@@ -60,7 +60,7 @@ Pass the assistant to the panel's `Assistant`. A compatible endpoint without a d
 
 ::include[../../../go/examples/shop/docs/integrations/providers/peruser/assistant.go#integrations/providers/provider-for-each-user]{meta='title="admin/assistant.go"'}
 
-An error from the function fails the message as a provider's failure does. `Provider` and `ProviderFunc` replace each other, and either replaces the environment's provider.
+An error from the function fails the message as a provider's failure does. `Provider` and `ProviderFunc` replace each other, and either replaces the environment's provider. Inside a `ProviderFunc`, `assistant.EnvironmentProvider(ctx)` gives the environment's provider, or nil where it names none that serves, for a function that answers with it before its own.
 
 ## Write a provider of your own
 

@@ -547,9 +547,14 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 			return err
 		}
 	}
-	// An environment's provider that can't serve leaves the assistant off, as an unset one does: the doctor names it.
-	if p.ai.assistant != nil && p.ai.assistant.Provider == nil {
-		p.ai.provider, p.ai.providerProblem = providers.FromEnv(app.Env())
+	// An environment's provider that can't serve leaves the assistant off, as an unset one does: the doctor names it. A
+	// provider set in code serves in its place, and may read it through assistant.EnvironmentProvider.
+	if p.ai.assistant != nil {
+		provider, problem := providers.FromEnv(app.Env())
+		p.ai.provider = provider
+		if p.ai.assistant.Provider == nil {
+			p.ai.providerProblem = problem
+		}
 	}
 	if p.ai.oauth == nil {
 		return nil
