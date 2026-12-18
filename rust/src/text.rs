@@ -80,3 +80,24 @@ pub(crate) enum PermissionsText {
     #[key("denied.unknown_role")]
     UnknownRole,
 }
+
+impl PermissionsText {
+    /// The words of a method that most policies and pages declare, such as `update`.
+    pub(crate) fn of_method(method: &str) -> Option<Self> {
+        Some(match method {
+            "view_any" => Self::ViewAny,
+            "view" => Self::View,
+            "create" => Self::Create,
+            "update" => Self::Update,
+            "delete" => Self::Delete,
+            "restore" => Self::Restore,
+            "force_delete" => Self::ForceDelete,
+            "export" => Self::Export,
+            "import" => Self::Import,
+            "reorder" => Self::Reorder,
+            "share_views" => Self::ShareViews,
+            "authorize_submit" => Self::AuthorizeSubmit,
+            _ => return None,
+        })
+    }
+}

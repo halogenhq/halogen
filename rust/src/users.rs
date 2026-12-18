@@ -169,8 +169,7 @@ async fn assign<U: PermissionsUser, R: PanelRole>(
                 return Ok(true);
             }
         }
-        // Spatie's assignments open transactions of their own, nested in this one, which 0.1.5 leaves on the
-        // caller's stack.
+        // Spatie's assignments open transactions of their own, nested in this one, whose futures go on the heap.
         Box::pin(user.assign_roles(given.clone())).await?;
         for role in &taken {
             Box::pin(user.remove_role(role.identifier())).await?;

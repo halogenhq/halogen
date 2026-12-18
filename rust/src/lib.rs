@@ -179,8 +179,7 @@ where
         }
         match (panel.has_tenancy(), config.teams) {
             (true, false) => Err(laravel::Error::msg(format!(
-                "the panel `{}` has tenants, whose roles are Spatie's teams: set PERMISSION_TEAMS=true and add \
-                 `Permissions<TeamRole>`",
+                "the panel `{}` has tenants, whose roles are Spatie's teams: set PERMISSION_TEAMS=true",
                 panel.id()
             ))),
             (false, true) => Err(laravel::Error::msg(format!(

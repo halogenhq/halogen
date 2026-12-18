@@ -127,11 +127,14 @@ impl<U: PermissionsUser, R: PanelRole> RelatedValue<R> for Abilities<U, R> {
         for name in granting.difference(&stored) {
             registrar.find_or_create_permission(name, role.grant_guard()).await?;
         }
-        registrar
-            .role(role)
-            .await?
-            .sync_permissions(granting.iter().map(|name| Identifier::Name(name.clone())))
-            .await?;
+        // Spatie's sync opens a transaction of its own, nested in the save's, whose future goes on the heap.
+        Box::pin(
+            registrar
+                .role(role)
+                .await?
+                .sync_permissions(granting.iter().map(|name| Identifier::Name(name.clone()))),
+        )
+        .await?;
         Ok(Some(Change::new(stored, granting)?))
     }
 }
@@ -143,27 +146,6 @@ async fn granted<R: PanelRole>(role: &R) -> laravel::Result<BTreeSet<String>> {
         .iter()
         .map(|ability| ability.grant_name().to_owned())
         .collect())
-}
-
-impl PermissionsText {
-    /// The words of a method that most policies and pages declare, such as `update`.
-    pub(crate) fn of_method(method: &str) -> Option<Self> {
-        Some(match method {
-            "view_any" => Self::ViewAny,
-            "view" => Self::View,
-            "create" => Self::Create,
-            "update" => Self::Update,
-            "delete" => Self::Delete,
-            "restore" => Self::Restore,
-            "force_delete" => Self::ForceDelete,
-            "export" => Self::Export,
-            "import" => Self::Import,
-            "reorder" => Self::Reorder,
-            "share_views" => Self::ShareViews,
-            "authorize_submit" => Self::AuthorizeSubmit,
-            _ => return None,
-        })
-    }
 }
 
 /// The words of `ability` in the request's locale: the catalog's for a method that most policies declare, such as
