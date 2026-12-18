@@ -56,7 +56,7 @@ pub use reset_demo::ResetDemo;
 pub use reset_multi_factor_authentication::ResetMultiFactorAuthentication;
 pub use schedule_meetup::{ScheduleMeetup, ScheduleMeetupInput};
 pub use schedule_post::{SchedulePost, SchedulePostInput};
-pub use send_issue::SendIssue;
+pub use send_issue::{SendIssue, SendIssueEmail};
 pub use send_test_issue::SendTestIssue;
 pub use submit_for_review::SubmitForReview;
 pub use sync_partner_feed::{PartnerFeedConfig, SyncPartnerFeed};

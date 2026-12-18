@@ -6,6 +6,7 @@ mod audience;
 mod events;
 mod health;
 mod newsroom;
+mod operations;
 mod publications;
 mod staff;
 
@@ -17,6 +18,7 @@ pub use audience::audience;
 pub use events::events;
 pub use health::health;
 pub use newsroom::newsroom;
+pub use operations::operations;
 pub use publications::publications;
 pub use staff::staff;
 
@@ -28,6 +30,7 @@ pub async fn database() -> laravel::Result<()> {
     events().await?;
     audience().await?;
     health().await?;
+    operations().await?;
 
     Ok(())
 }

@@ -25,12 +25,20 @@ allow = [
     "Unicode-3.0",
     "Zlib",
 ]
+# bzip2's own BSD-style license, of the compressor under the zip crate that the Backup plugin's laravel-backup writes
+# archives with.
+exceptions = [{ crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] }]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
 # The Forge's official plugins, each from a repository of its own until its first release.
-allow-git = ["https://github.com/halogenhq/halogen-health", "https://github.com/halogenhq/halogen-settings"]
+allow-git = [
+    "https://github.com/halogenhq/halogen-backup",
+    "https://github.com/halogenhq/halogen-health",
+    "https://github.com/halogenhq/halogen-operations",
+    "https://github.com/halogenhq/halogen-settings",
+]
 
 [bans]
 multiple-versions = "warn"
