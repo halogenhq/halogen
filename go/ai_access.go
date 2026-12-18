@@ -12,13 +12,23 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/internal/providers"
 	"halogenhq.dev/halogen/internal/registry"
 )
 
 // panelAI is what the panel opens to programs that act as its users, and the credentials that they bring.
 type panelAI struct {
+	assistant     *bind.Assistant
+	conversations ConversationStore
+	// provider is the environment's, which serves an assistant that names
+	// none.
+	provider assistant.TextProvider
+	screens  ScreenStore
+	// The assistant's widgets, which its screens show.
+	widgets  []bind.Widget
 	tokens   *ai.AccessTokens
 	declared *ai.OAuthServer
 	oauth    *oauth.Server
@@ -77,6 +87,46 @@ type PanelAction interface {
 // it adds one twice.
 func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
 	p.engine.ai.actions = append(p.engine.ai.actions, actions...)
+
+	return p
+}
+
+// AssistantSettings is the settings of a panel's assistant, which
+// assistant.New returns.
+type AssistantSettings interface {
+	BindAssistant() bind.Assistant
+}
+
+// Assistant turns the panel's assistant on, with settings' settings, for the
+// users whom it admits. It acts as the signed-in user, through the panel's
+// own reads, writes and actions, under each resource's AI function and its
+// policies, and asks before each write. Only the host turns it on: a plugin
+// that does fails the boot. The panel fails to boot without Conversations.
+func (p *Panel[U]) Assistant(settings AssistantSettings) *Panel[U] {
+	p.engine.checks.sets("Assistant")
+	p.engine.checks.hostOnly("Assistant")
+	p.engine.ai.assistant = nil
+	if settings = storeOrNone(settings); settings != nil {
+		p.engine.ai.assistant = new(settings.BindAssistant())
+	}
+
+	return p
+}
+
+// Conversations keeps the users' conversations with the panel's assistant in
+// store.
+func (p *Panel[U]) Conversations(store ConversationStore) *Panel[U] {
+	p.engine.checks.sets("Conversations")
+	p.engine.ai.conversations = storeOrNone(store)
+
+	return p
+}
+
+// Screens keeps the screens that the panel's assistant composed and the
+// users saved in store. The panel fails to boot without an assistant.
+func (p *Panel[U]) Screens(store ScreenStore) *Panel[U] {
+	p.engine.checks.sets("Screens")
+	p.engine.ai.screens = storeOrNone(store)
 
 	return p
 }
@@ -333,6 +383,7 @@ func (p *panel) aiProblems() []error {
 	problem := func(format string, values ...any) {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: "+format, append([]any{p.id}, values...)...))
 	}
+	problems = append(problems, p.assistantProblems()...)
 	if p.ai.mcp != nil && p.ai.tokens == nil && p.ai.oauth == nil {
 		problem(`its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))`)
 	}
@@ -346,6 +397,12 @@ func (p *panel) aiProblems() []error {
 	if p.ai.mcp != nil {
 		p.ai.mcp.Actions = slices.Clone(p.ai.mcp.Actions)
 		for _, unresolved := range p.openActionProblems("its MCP server opens", p.ai.mcp.Actions) {
+			problem("%w", unresolved)
+		}
+	}
+	if p.ai.assistant != nil {
+		p.ai.assistant.Actions = slices.Clone(p.ai.assistant.Actions)
+		for _, unresolved := range p.openActionProblems("its assistant opens", p.ai.assistant.Actions) {
 			problem("%w", unresolved)
 		}
 	}
@@ -381,6 +438,9 @@ func (p *panel) bindActions() []error {
 	if p.ai.api != nil {
 		opened = append(opened, p.ai.api.Actions...)
 	}
+	if p.ai.assistant != nil {
+		opened = append(opened, p.ai.assistant.Actions...)
+	}
 	p.ai.boundActions = nil
 	for _, declared := range p.ai.actions {
 		action, err := declared.BindPanelAction(bind.ActionTarget{User: p.users.Type()})
@@ -395,7 +455,7 @@ func (p *panel) bindActions() []error {
 		}
 		p.ai.boundActions = append(p.ai.boundActions, action)
 		if !slices.ContainsFunc(opened, func(ref bind.ActionRef) bool { return ref.Type == action.Type }) {
-			problems = append(problems, fmt.Errorf("it adds the action %s, which neither its API nor its MCP server opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem", name))
+			problems = append(problems, fmt.Errorf("it adds the action %s, which none of its API, its MCP server and its assistant opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem", name))
 		}
 	}
 
@@ -485,6 +545,13 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 		if err := registry.For(app).Credentials("the "+p.id+" panel", table, p.users.Type()); err != nil {
 			return err
 		}
+	}
+	if p.ai.assistant != nil && p.ai.assistant.Provider == nil {
+		provider, err := providers.FromEnv(app.Env())
+		if err != nil {
+			return fmt.Errorf("halogen: the %s panel's assistant: %w", p.id, err)
+		}
+		p.ai.provider = provider
 	}
 	if p.ai.oauth == nil {
 		return nil

@@ -109,6 +109,8 @@ const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
+// The assistant's suggestion for a field, which only a form that got one loads.
+const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 // Only a form with translatable fields shows it.
 const LocaleSwitcher = lazyExport(pageChunks.localeSwitcher, 'LocaleSwitcher');
 
@@ -192,7 +194,8 @@ export function FormRenderer({
     );
 }
 
-// A form whose sections sit beside each other in a row, from its flex's size, shows them all at once.
+// A form whose sections sit beside each other in a row, from its flex's size, shows them all at once and hides it. It
+// stays in the form's chunk: a chunk of its own would cost Edit a request for about a kilobyte.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
     const row = useFormSelector(store, (form) =>
@@ -334,6 +337,7 @@ function FieldBox({
     context,
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
+    const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
     return (
         <div
             hidden={state.hidden}
@@ -343,6 +347,15 @@ function FieldBox({
             style={place.style}
         >
             {children}
+            {suggested && (
+                <Suspense fallback={null}>
+                    <FieldSuggestion
+                        store={context.store}
+                        component={component}
+                        id={(context.idPrefix ?? '') + component.name}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 }

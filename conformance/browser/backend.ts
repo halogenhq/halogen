@@ -36,3 +36,17 @@ export const backend = { name, ...backends[name] };
 export function catalog(locale: string): Record<string, string> {
     return JSON.parse(readFileSync(join(backend.catalogs, `${locale}.json`), 'utf8'));
 }
+
+const english = fileURLToPath(new URL('../../packages/core/lang/en.json', import.meta.url));
+
+// Every message of Halogen's in `locale`: the Forge's translation over Halogen's English, which a message that the
+// translation leaves out falls back to, as the panel's catalog does.
+export function words(locale: string): Record<string, string> {
+    const halogen = JSON.parse(readFileSync(english, 'utf8')) as Record<string, string>;
+    return locale === 'en' ? halogen : { ...halogen, ...catalog(locale) };
+}
+
+// A message with its `:name` places filled.
+export function fill(message: string, values: Record<string, string | number>): string {
+    return message.replace(/:(\w+)/g, (place, name: string) => (name in values ? String(values[name]) : place));
+}

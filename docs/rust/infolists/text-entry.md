@@ -23,7 +23,7 @@ This `Infolist<Order>` builder sits in the order resource. The order number head
 
 **Binds to:** a scalar or list column of the model, a column of a related record, an aggregate of related records, the serializable result of `TextEntry::computed`, the values that `TextEntry::loaded` reads, and a [related value](../extending/custom-components.md#give-a-field-a-column-and-an-entry-the-value) that a form field keeps in rows of its own, through `TextEntry::related::<R>`.
 
-**Compiles only on:** the value types that each formatter takes. The date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one. `numeric`, `money` and `locale` take a number. `separator`, `markdown`, `html` and the attachment setters take text. The list setters take a list column, a computed list or a relationship. The order number is a `String` even when it holds only digits.
+**Compiles only on:** the value types that each formatter takes. The date setters take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one. `time` and `time_style` take a `Timestamp`, `civil::DateTime` or `civil::Time` column, or an `Option` of one, since a `civil::Date` has no time of day. `numeric`, `money` and `locale` take a number. `separator`, `markdown`, `html` and the attachment setters take text. The list setters take a list column, a computed list or a relationship. The order number is a `String` even when it holds only digits.
 
 <details>
 <summary>Why the order number can't display a date and time</summary>
@@ -59,13 +59,13 @@ error[E0277]: a date component can't show a column of type `String`
 | [Value labels](#labels) | `labels` | `(value, label)` pairs | Shows a label for each stored value. |
 | [Calendar date](#date) | `date` | Nothing | Shows the date alone. |
 | [Date and time](#date_time) | `date_time` | Nothing | Shows the date and the time. |
-| [Clock time](#time) | `time` | Nothing | Shows the time alone. |
+| [Clock time](#time) | `time` | Nothing | Shows a timestamp's time, or a time of day. |
 | [Relative time](#since) | `since` | Nothing | Shows how long ago, or how far ahead. |
 | [Date detail](#date_style) | `date_style` | `DateStyle` | Sets the length of the date. |
 | [Time detail](#time_style) | `time_style` | `DateStyle` | Sets the length of the time. |
 | [Calendar date tooltip](#date_tooltip) | `date_tooltip` | Nothing | Gives the date on hover or focus. |
 | [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | Nothing | Gives the date and time on hover or focus. |
-| [Clock time tooltip](#time_tooltip) | `time_tooltip` | Nothing | Gives the time on hover or focus. |
+| [Clock time tooltip](#time_tooltip) | `time_tooltip` | Nothing | Gives the timestamp's time on hover or focus. |
 | [Relative time tooltip](#since_tooltip) | `since_tooltip` | Nothing | Gives how long ago on hover or focus. |
 | [Time zone](#timezone) | `timezone` | An IANA zone | Shows a timestamp in a named zone. |
 | [Decimal places](#numeric) | `numeric` | `u8` | Fixes the digits after the decimal separator. |
@@ -217,7 +217,7 @@ The icon comes before the value. `IconPosition::After`, from `halogen::schema`, 
 
 ## Dates and times
 
-The request's locale writes a date. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows. A timestamp without a date setter shows its date and time.
+The request's locale writes a date and a time. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows. A timestamp without a date setter shows its date and time.
 
 ### Calendar date [#date]
 
@@ -241,6 +241,10 @@ The request's locale writes a date. For a timestamp, the viewer's [time zone](..
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
 
+`time()` also shows a time of day: a `civil::Time` column, such as `Order::deliver_after`, which a [TimePicker](../forms/time-picker.md) fills. A time of day has no date and no time zone, so every viewer reads the time that the column holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `time()`, the entry shows the stored `18:30:00`.
+
+A `civil::Date` has no time of day, so `time()` doesn't compile on one. Show it with [`date()`](#date).
+
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time)
 
 ### Relative time [#since]
@@ -263,6 +267,8 @@ The request's locale writes a date. For a timestamp, the viewer's [time zone](..
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30:00 AM, including seconds."'}
 
+On a time of day, `Medium` writes `18:30:15` as 6:30:15 PM. `Long` and `Full` write the same, since a time of day has no time zone to name. `time_style` compiles on the columns that [`time()`](#time) takes, so a `civil::Date` column refuses it.
+
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time_style)
 
 ### Calendar date tooltip [#date_tooltip]
@@ -281,7 +287,7 @@ The request's locale writes a date. For a timestamp, the viewer's [time zone](..
 
 ### Clock time tooltip [#time_tooltip]
 
-`time_tooltip()` beside a calendar date gives the time of day, when it matters less than the day.
+`time_tooltip()` beside a calendar date gives the timestamp's time, when it matters less than the day.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time_tooltip)
 
@@ -302,6 +308,8 @@ A zone outside the IANA database panics. A calendar date or a wall time describe
 ```text
 the `<entry>` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`
 ```
+
+A `civil::Time` column doesn't compile with `timezone`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.timezone)
 

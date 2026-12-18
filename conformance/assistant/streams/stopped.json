@@ -1,0 +1,93 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "A run that the user stopped while it wrote. What it wrote stays.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "Publishing this quarter went"
+        },
+        {
+            "event": "stop",
+            "reason": "The user stopped it."
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "stopped"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "text-start",
+            "id": "text-1"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "Publishing this quarter went"
+        },
+        {
+            "type": "text-end",
+            "id": "text-1"
+        },
+        {
+            "type": "abort",
+            "reason": "The user stopped it."
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "stopped"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "stopped"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "Publishing this quarter went",
+                "state": "done"
+            }
+        ]
+    }
+}

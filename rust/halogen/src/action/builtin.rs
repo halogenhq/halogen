@@ -435,3 +435,24 @@ pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
         "the action `{name}` takes the name of a built-in action: rename its type",
     );
 }
+
+// The renderer words a built-in by its name in the panel's catalog, so the server does too where it words one.
+pub(crate) fn builtin_label_key(name: &str) -> Option<&'static str> {
+    let builtin = BuiltinActionName::ALL
+        .into_iter()
+        .find(|builtin| builtin.as_str() == name)?;
+    Some(match builtin {
+        BuiltinActionName::Edit => "actions.edit",
+        BuiltinActionName::View => "actions.view",
+        BuiltinActionName::Delete => "actions.delete",
+        BuiltinActionName::Create => "actions.create",
+        BuiltinActionName::Attach => "actions.attach",
+        BuiltinActionName::Detach => "actions.detach",
+        BuiltinActionName::Associate => "actions.associate",
+        BuiltinActionName::Dissociate => "actions.dissociate",
+        BuiltinActionName::Export => "table.export",
+        BuiltinActionName::Import => "table.import",
+        BuiltinActionName::Restore => "actions.restore",
+        BuiltinActionName::ForceDelete => "actions.force_delete",
+    })
+}

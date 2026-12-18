@@ -1,0 +1,200 @@
+import {
+    UNDO_ACTION,
+    type ApprovalsWrite,
+    type ConversationMessage,
+    type ConversationPart,
+    type ToolMessagePart,
+} from '@halogenhq/core';
+import { toolCall } from '@halogenhq/core/assistant';
+import { renderAnswer } from '@halogenhq/core/markdown';
+import { Link } from '@inertiajs/react';
+import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ProposalCard } from '@/components/assistant/proposal-card';
+import { NotificationActions } from '@/components/notification-actions';
+import { Suspense } from '@/components/suspense';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
+
+// A screen's parts bring the table's, the chart's and the record's code, which only a screen loads.
+const ScreenOutput = lazyExport(() => import('@/components/screens/screen-output'), 'ScreenOutput');
+
+type Props = {
+    message: ConversationMessage;
+    // Whether its stream is being read, so that its text still grows.
+    reading?: boolean;
+    conversation: string | undefined;
+    conversationsUrl: string;
+    onAnswer: (answers: ApprovalsWrite['answers']) => void;
+};
+
+// A message under a heading of its own: the user's text as typed, or the assistant's text as Markdown, a line for each
+// call, and one card for the proposals that wait.
+export function Message({ message, reading = false, conversation, conversationsUrl, onAnswer }: Props) {
+    const t = useTranslator();
+    const mine = message.role === 'user';
+    const waiting = message.parts.filter(
+        (part): part is ToolMessagePart => part.type === 'dynamic-tool' && part.state === 'approval-requested',
+    );
+    return (
+        <article className="flex flex-col gap-2">
+            <h3 className="sr-only">{t(mine ? 'assistant.you' : 'assistant.title')}</h3>
+            {message.parts.map((part, index) => (
+                <Part
+                    key={index}
+                    part={part}
+                    mine={mine}
+                    reading={reading}
+                    conversation={conversation}
+                    conversationsUrl={conversationsUrl}
+                />
+            ))}
+            {waiting.length > 0 && <ProposalCard calls={waiting} onAnswer={onAnswer} />}
+        </article>
+    );
+}
+
+function Part({
+    part,
+    mine,
+    reading,
+    conversation,
+    conversationsUrl,
+}: {
+    part: ConversationPart;
+    mine: boolean;
+    reading: boolean;
+    conversation: string | undefined;
+    conversationsUrl: string;
+}) {
+    switch (part.type) {
+        case 'text':
+            if (mine) return <p className="self-end rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{part.text}</p>;
+            // Drawing Markdown reads the whole text, so drawing it as each word comes costs more the longer the answer
+            // grows, and a long one holds the page. The text shows as it comes, and as Markdown once it ends.
+            if (reading && part.state === 'streaming') return <p className="whitespace-pre-wrap">{part.text}</p>;
+            return <Answer text={part.text} />;
+        case 'dynamic-tool':
+            if (part.state === 'approval-requested') return null;
+            return (
+                <>
+                    <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
+                    {part.output && 'screen' in part.output && conversation && (
+                        <Suspense>
+                            <ScreenOutput
+                                view={part.output.screen}
+                                conversation={conversation}
+                                toolCall={part.toolCallId}
+                            />
+                        </Suspense>
+                    )}
+                </>
+            );
+        default:
+            return null;
+    }
+}
+
+// The model writes Markdown, which core draws without images, HTML or links out of the panel.
+function Answer({ text }: { text: string }) {
+    const { path } = usePanel();
+    const html = useMemo(() => renderAnswer(text, path), [text, path]);
+    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+const ICONS = {
+    'input-available': LoaderCircleIcon,
+    'approval-requested': LoaderCircleIcon,
+    'approval-responded': LoaderCircleIcon,
+    'output-available': CheckIcon,
+    'output-error': XIcon,
+    'output-denied': CircleSlashIcon,
+};
+
+// One line on what a call did, with the Undo of an action that offers one, which opens to the records that it read or
+// wrote, its arguments and what the AI provider received.
+function Step({
+    part,
+    conversation,
+    conversationsUrl,
+}: {
+    part: ToolMessagePart;
+    conversation: string | undefined;
+    conversationsUrl: string;
+}) {
+    const t = useTranslator();
+    const { path } = usePanel();
+    const [sent, setSent] = useState<string | null>(null);
+    const [undone, setUndone] = useState(false);
+    const Icon = ICONS[part.state];
+    const output = part.output;
+    const summary = output && 'summary' in output ? output : undefined;
+    const actions = summary?.notification?.actions ?? [];
+    // A done step says what it did, as "Read 8 records of posts", and a screen's own title heads its card below.
+    const line =
+        (output && 'summary' in output && output.summary) ||
+        (output && 'screen' in output && t('assistant.did.showed')) ||
+        part.title ||
+        part.toolName;
+    const working = part.state === 'input-available' || part.state === 'approval-responded';
+    return (
+        <Collapsible
+            onOpenChange={(open) => {
+                if (!open || sent !== null || !conversation) return;
+                toolCall(conversationsUrl, conversation, part.toolCallId).then(
+                    (call) => setSent(JSON.stringify(call.result, null, 2)),
+                    () => setSent(''),
+                );
+            }}
+        >
+            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
+                <Icon aria-hidden="true" className={working ? 'size-4 motion-safe:animate-spin' : 'size-4'} />
+                <span className="min-w-0 flex-1">{line}</span>
+                {part.state === 'output-error' && <span className="sr-only">{part.errorText}</span>}
+                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            </CollapsibleTrigger>
+            {actions.length > 0 && !undone && (
+                <div className="flex flex-wrap items-center gap-3 ps-6">
+                    <NotificationActions
+                        actions={actions}
+                        panelPath={path}
+                        onAction={(action, _event, run) => {
+                            if (action.name === UNDO_ACTION) setUndone(true);
+                            run?.();
+                        }}
+                    />
+                </div>
+            )}
+            <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
+                {part.errorText && <p>{part.errorText}</p>}
+                {summary?.records && summary.records.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                        {summary.records.map((record, index) => (
+                            <li key={index}>
+                                {record.url ? (
+                                    <Link className="text-primary-text link-underline" href={record.url}>
+                                        {record.title}
+                                    </Link>
+                                ) : (
+                                    record.title
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {output && 'suggestions' in output && (
+                    <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
+                )}
+                <pre className="overflow-x-auto rounded bg-muted p-2">{JSON.stringify(part.input, null, 2)}</pre>
+                {sent !== null && (
+                    <>
+                        <p className="font-medium">{t('assistant.step.sent')}</p>
+                        <pre className="overflow-x-auto rounded bg-muted p-2">{sent}</pre>
+                    </>
+                )}
+            </CollapsibleContent>
+        </Collapsible>
+    );
+}

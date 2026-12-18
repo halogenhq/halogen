@@ -57,7 +57,7 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 			return table.New(
 				table.NewTextColumn(&a.Position).Label("#"),
 				table.NewTextColumn(&a.Title).Searchable(),
-				table.NewTextColumn(&a.StartsAt),
+				table.NewTextColumn(&a.StartsAt).Time(),
 				table.NewTextColumn(&a.Minutes).Numeric(0),
 				table.NewToggleColumn(&a.Confirmed),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
