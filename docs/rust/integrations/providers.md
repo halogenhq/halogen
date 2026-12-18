@@ -31,7 +31,11 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 Without `AI_PROVIDER`, the assistant is off, even where a key is set and the SDK would default to Anthropic. An application that holds a key for its own features never sends the panel's records by accident. `OLLAMA_URL` is `http://localhost:11434/v1` unless set.
 
-A value that names none of the three, or a provider without its key or model, fails each answer with that problem in the log, and `halogen:doctor` reports it. The user reads that the assistant isn't available.
+A value that names none of the three, or a provider without its key or model, leaves the assistant off as well, and `halogen:doctor` names the problem:
+
+```text
+AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set.
+```
 
 [`Settings`](https://docs.rs/halogen/latest/halogen/assistant/struct.Settings.html) is the configuration section that holds these variables, which your code may read too.
 

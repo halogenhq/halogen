@@ -122,7 +122,7 @@ Halogen reads the environment under the names that Laravel's AI SDK reads, the s
 | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: the host names one |
 
-Unset, the assistant is off, even where a key is present: an application that has a key for its own use never starts to send admin data by accident. Groq, Mistral, DeepSeek, Gemini, OpenRouter, vLLM and any other compatible endpoint is a value:
+Unset, the assistant is off, even where a key is present: an application that has a key for its own use never starts to send admin data by accident. A value that can't serve, a name of none of the three or a provider without its key or model, leaves it off as well, and `halogen:doctor` names the problem. The environment is the deployment's, and a panel works without its assistant, so the boot, which refuses the code's own mistakes, doesn't stop the host for it. Groq, Mistral, DeepSeek, Gemini, OpenRouter, vLLM and any other compatible endpoint is a value:
 
 ```rust
 .provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))

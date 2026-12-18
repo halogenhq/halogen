@@ -1,8 +1,12 @@
 package halogen_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/assistant"
@@ -23,5 +27,19 @@ func TestAnAssistantRefusesLimitsThatNoRunFits(t *testing.T) {
 		if message := boot(t, withAssistant(settings)); !strings.Contains(message, "halogen: the admin panel: "+want) {
 			t.Errorf("the boot doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+func TestAProviderThatTheEnvironmentCantServeLeavesTheAssistantOffForTheDoctorToName(t *testing.T) {
+	panel := withAssistant(assistant.New())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local"),
+		laraveltest.Env(map[string]string{"AI_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": ""}))
+
+	report, err := panel.Checkup(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set."; !slices.Contains(report.Findings, want) {
+		t.Errorf("the doctor doesn't say %q: %q", want, report.Findings)
 	}
 }
