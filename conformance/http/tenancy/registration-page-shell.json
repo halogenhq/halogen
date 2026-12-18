@@ -9,7 +9,7 @@
                 "status": 200,
                 "component": "Halogen/Pages/Show",
                 "props": {
-                    "panel": { "userMenu": { "$etc": true }, "tenant": null, "$etc": true },
+                    "panel": { "userMenu": { "$etc": true }, "$etc": true },
                     "$etc": true
                 }
             }
