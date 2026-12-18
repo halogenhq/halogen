@@ -175,9 +175,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             "the action `{name}` runs on no record, so it has no row to show its outcome in at once",
         );
         super::queued::assert_queueable(name, &definition);
-        if definition.queued {
-            super::run::assert_no_uploads(name, definition.form.as_ref(), "queued actions");
-        }
         let mut schema = definition.to_schema(name);
         schema.count_badge = count_badge.is_some();
         Self {

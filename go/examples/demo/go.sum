@@ -72,6 +72,8 @@ github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5 h1
 github.com/halogenhq/halogen-operations/go v0.0.0-20261218001559-062d7ced66a5/go.mod h1:+rfz2KgJhs+oJGZM825TxXT/Ws0XQX3AmHsjCQ16nvY=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8 h1:ntAhJ+Ore74fgbuYFwhsQMlH2uSRdNdajBy1e5IEQdo=
 github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8/go.mod h1:IKlYcc4DIgbSU5JX5Or6eHqFah61kYaHs+3ZVfmcqZ0=
+github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16 h1:i2nQuVTmrG5scmUl6y8JXBxDX5U8fmFhHybtjuZtfag=
+github.com/halogenhq/halogen-translatable/go v0.0.0-20261218030916-75a110872a16/go.mod h1:sfGydd/fWaM1GWShRM8KweLsiIphA3Nl387iG4lXkCc=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
 github.com/hashicorp/golang-lru/v2 v2.0.7/go.mod h1:QeFd9opnmA6QUJc5vARoKUSoFhyfM2/ZepoAG6RGpeM=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
@@ -138,6 +140,8 @@ github.com/spatie/laravel-health-go v0.1.2 h1:IuYLBAD2qbn7VTbUDBgvA/f4nDQQ5EDdOK
 github.com/spatie/laravel-health-go v0.1.2/go.mod h1:Yin4vWMuw9Y6BsCFGKAaHqqSj2EetxP53QclwKhLt94=
 github.com/spatie/laravel-schedule-monitor-go v0.1.2 h1:sM8dvt4oyb6HNnM1rP7zpO65DZw41XnfDWi9kfKvY3c=
 github.com/spatie/laravel-schedule-monitor-go v0.1.2/go.mod h1:4rDsnfxxG0hEKllhGqg4swc5dc1s3H5/iReXMZBSaLM=
+github.com/spatie/laravel-translatable-go v0.1.3 h1:yfTJJinuhD/ukvW3CPSrla8xTfcLDv/UgNoonUP78fE=
+github.com/spatie/laravel-translatable-go v0.1.3/go.mod h1:ukW1TMYPcr0OUjKxcbp5xqKkFhlj8uLD0rIOPpNHEts=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
 github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=

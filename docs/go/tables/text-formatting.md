@@ -22,7 +22,15 @@ The function takes the product probe and returns the products table. Its single 
 
 **Binds to:** stored, related, aggregated or computed values, from `table.NewTextColumn`, `table.NewRelationshipTextColumn`, `table.NewComputedTextColumn`, `table.NewSumTextColumn` and the other constructors of [relationship columns](relationship-columns.md).
 
-**Checked at boot:** the value's type for each format. A stored column's type is its field's. A relationship column's is its related column's, or a list of it for a relationship to several records. A computed column's is the type that its function returns. Dates need a `time.Time` or a `date.Date`, and a time zone a `time.Time`. `Time` also takes a string that holds a time of day, and refuses a `date.Date`, as `TimeStyle` does. Bullets and list expansion need a list, and separators, Markdown and HTML need text. A pointer to any of those keeps its options. A computed column that returns `any` takes none of them. For `table.NewComputedTextColumn("contact", func(c *models.Customer) any { return c.Email }).Markdown()` as the first column of Shop's customers, `laravel.New` returns:
+**Checked at boot:** the value's type for each format. A stored column's type is its field's. A relationship column's is its related column's, or a list of it for a relationship to several records. A computed column's is the type that its function returns.
+
+- The date setters need a `time.Time` or a `date.Date`.
+- `Time` also takes a string that holds a time of day, with `TimeStyle` beside it. Both refuse a `date.Date`.
+- `Timezone` needs a `time.Time`.
+- `Bulleted` and `ExpandableLimitedList` need a list.
+- `Separator`, `Markdown`, `HTML` and `Words` need text.
+
+A pointer to any of those keeps its options. A computed column that returns `any` takes none of them. For `table.NewComputedTextColumn("contact", func(c *models.Customer) any { return c.Email }).Markdown()` as the first column of Shop's customers, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the contact column, whose type is interface {}, holds no text, which Markdown, HTML, Words and Separator show
@@ -80,13 +88,13 @@ For the placement timestamp, `DateTime` shows the day and the time. A nullable f
 
 ### Clock time [#time]
 
-When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation, and the request's time zone decides a timestamp's time.
+`Time` shows a time without a date, and leaves out the seconds. When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The request's time zone decides a timestamp's time, and the locale the clock's notation.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/4]{meta='title="admin/orders.go"'}
 
-`Time` also shows a time of day: a string field, such as an order's `DeliverAfter`, that holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, or `HH:MM`. A time of day has no date and no time zone, so every viewer sees the time that the field holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time`, the cell shows the stored `18:30:00`.
+On a string field that holds a time of day, `Time` shows that time. An order's `DeliverAfter` holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, and `HH:MM` reads too. A time of day has no date and no time zone, so every viewer sees the time that the field holds, in their own locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time`, the cell shows the stored `18:30:00`.
 
-The boot checks the field's type, not the text in it, and a value that isn't a time, such as `soon`, shows as it's stored. `Date`, `DateTime`, `Since`, `DateStyle` and the tooltips refuse a string.
+The boot checks the field's type, not the text in it, so a value that isn't a time, such as `soon`, shows as it's stored. `Date`, `DateTime`, `Since`, `DateStyle` and the tooltips refuse a string.
 
 A `date.Date` has no time of day, so the boot refuses `Time` on one. For `table.NewTextColumn(&c.Birthday).Time()` as the first column of Shop's customers, `laravel.New` returns:
 
@@ -108,7 +116,7 @@ Show it with [`Date`](#date).
 
 ### Date detail [#date_style]
 
-`DateStyle` takes `schema.DateStyleShort`, `schema.DateStyleMedium`, `schema.DateStyleLong` or `schema.DateStyleFull`, and the date is medium unless it says otherwise. In English, the long style spells out the placement's month.
+`DateStyle` takes `schema.DateStyleShort`, `schema.DateStyleMedium`, `schema.DateStyleLong` or `schema.DateStyleFull`. The date is medium unless `DateStyle` sets another. In English, the long style spells out the placement's month.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/6]{meta='title="admin/orders.go"'}
 
@@ -116,7 +124,7 @@ Show it with [`Date`](#date).
 
 ### Time detail [#time_style]
 
-`TimeStyle` takes the same `schema.DateStyle`. The short style, the default, leaves out the seconds. `schema.DateStyleMedium` adds them to the order's timestamp.
+`TimeStyle` takes the same `schema.DateStyle`, for the time of `Time` and `DateTime`. The short style, the default, leaves out the seconds, and `schema.DateStyleMedium` adds them to the order's timestamp.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/7]{meta='title="admin/orders.go"'}
 
@@ -126,7 +134,7 @@ On a time of day, the medium style writes `18:30:15` as 6:30:15 PM. `schema.Date
 
 ### Calendar date tooltip [#date_tooltip]
 
-The cell keeps the relative placement time. On hover or keyboard focus, `DateTooltip` shows the calendar date alone.
+The cell keeps the relative placement time. On hover or keyboard focus, `DateTooltip` shows the calendar date alone. A column has one date tooltip, so a later tooltip setter replaces it.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/8]{meta='title="admin/orders.go"'}
 
@@ -142,7 +150,7 @@ The cell keeps the relative placement time. On hover or keyboard focus, `DateToo
 
 ### Clock time tooltip [#time_tooltip]
 
-When the cell shows the placement's date, `TimeTooltip` lets staff check the time without widening the column.
+When the cell shows the placement's date, `TimeTooltip` lets staff check the timestamp's time without widening the column.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/10]{meta='title="admin/orders.go"'}
 
@@ -162,11 +170,13 @@ Give `Timezone` an IANA zone to show the shipment times in one place for every u
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/12]{meta='title="admin/orders.go"'}
 
-An unknown zone stops the boot. A `date.Date` has no instant to shift, so it refuses `Timezone` too, as a time of day does. For `table.NewTextColumn(&c.Birthday).Date().Timezone("Europe/Berlin")` on Shop's customers, `laravel.New` returns:
+An unknown zone stops the boot. A `date.Date` has no instant to shift, so it refuses `Timezone` too. For `table.NewTextColumn(&c.Birthday).Date().Timezone("Europe/Berlin")` on Shop's customers, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the birthday column holds a date, which no time zone shifts: drop Timezone
 ```
+
+Any other type but a `time.Time`, such as a string that holds a time of day, fails with `shows a time in a time zone, which only a time.Time column holds`.
 
 [`TextColumn.Timezone` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Timezone)
 
@@ -182,7 +192,7 @@ For a stock count, `Numeric(0)` shows whole units, with the locale's separators.
 
 ### Currency [#money]
 
-`Money` takes a three-letter ISO 4217 code, which Halogen uppercases. Any other value stops the boot. The currency sets the decimal places, unless `Numeric` overrides them.
+`Money` takes a three-letter ISO 4217 code, which Halogen uppercases. Any other value stops the boot. The currency sets the decimal places, unless `Numeric` sets others.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/products.go#tables/text-formatting/14]{meta='title="admin/products.go"'}
 

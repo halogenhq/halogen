@@ -1,4 +1,5 @@
 use halogen::{Action, ActionDefinition, ActionResult};
+use halogen_translatable::spatie_translatable::{HasTranslations, Translatable};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use laravel::view::{data, view};
@@ -33,7 +34,7 @@ impl Action<IssueResource> for SendTestIssue {
     async fn handle(issue: &mut Issue, user: &User, _input: ()) -> laravel::Result<ActionResult> {
         issue.load((Issue::lead, Issue::publication)).await?;
         let first_name = user.name.split_whitespace().next().unwrap_or_default();
-        let message = email(issue, |tag| match tag {
+        let message = email(issue, &user.locale, |tag| match tag {
             SubscriberTag::FirstName => first_name,
             SubscriberTag::Email => &user.email,
         })
@@ -75,12 +76,19 @@ fn lead(issue: &Issue) -> laravel::Result<Option<Lead<'_>>> {
     })
 }
 
-/// The issue's email: the editor's note, whose merge tags read `tag`'s value for its reader, then
-/// what `issue` leads with, which is loaded, and each section.
+/// The issue's email: the preheader in `locale`, the reader's language, the editor's note, whose
+/// merge tags read `tag`'s value for its reader, then what `issue` leads with, which is loaded, and
+/// each section.
 pub(super) async fn email<'a>(
     issue: &Issue,
+    locale: &str,
     tag: impl Fn(SubscriberTag) -> &'a str + Send + Sync,
 ) -> laravel::Result<Message> {
+    let settings = Translatable::from_config(&laravel::config());
+    let preheader = issue
+        .clone()
+        .translations(&settings)
+        .get_translation("preheader", locale, true)?;
     let intro = halogen::rich_content::render(&issue.intro)
         .merge_tags_with(|name| tag(name).to_owned())
         .to_html()
@@ -88,5 +96,5 @@ pub(super) async fn email<'a>(
     let (lead, sections) = (lead(issue)?, &issue.sections.0);
     Ok(Message::new()
         .subject(issue.subject.clone())
-        .view(view("mail.issue", data! { lead, sections }).with_html("intro", intro)))
+        .view(view("mail.issue", data! { preheader, lead, sections }).with_html("intro", intro)))
 }

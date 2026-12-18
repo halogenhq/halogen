@@ -1,4 +1,4 @@
-import { formatDate as e } from "@halogenhq/core";
+import { t as e } from "./formatted-date-B7xPvmo8.js";
 import { Button as t, EmptyState as n, Section as r, StatusBadge as i, toast as a, useFormattingLocale as o, useIsWriting as s, useTimeZone as c } from "@halogenhq/react";
 import { HttpResponseError as l } from "@inertiajs/core";
 import { Link as u, router as d, useHttp as f } from "@inertiajs/react";

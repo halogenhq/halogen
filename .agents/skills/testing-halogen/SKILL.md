@@ -15,8 +15,9 @@ Start from who observes the behaviour. What both editions owe the user is an HTT
 | Where a feature belongs in The Forge | `halogen-components` |
 | The bundle's build, the copies and the frontend's lints | `halogen-frontend` |
 | `#[laravel::test]`, factories, fakes, `freeze_time` | `testing-laravel-rust-apps` |
+| `laraveltest`, `webtest`, factories and fakes in Go | `testing-laravel-go-apps` |
 
-The kit's inventory for users is `docs/rust/testing/reference.md`. For Go, read `writing-halogen-go-packages` and `docs/testing.md` of the resolved `go.laravel.com` module.
+The test kits' inventories for users are `docs/rust/testing/reference.md` and `docs/go/testing/reference.md`. For Go's own conventions, read `writing-halogen-go-packages`, and `docs/testing.md` of the resolved `go.laravel.com` module.
 
 ## Choose the layer
 
@@ -29,10 +30,11 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 | What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge |
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
-| Expressions, field states, wire names | `conformance/vectors/` | Each backend's and core's unit tests |
+| Expressions, field states, wire names, stored names, averages, icon sets | `conformance/vectors/` | Each backend's unit tests, and core's for expressions and field states |
 | What a run streams, and the message that core builds of it | `conformance/assistant/streams/` | `cargo test -p halogen --lib assistant::transcript`, `go test . -run StreamCase`, `npm test --workspace @halogenhq/core -- assistant-stream` |
 | What a provider sends and reads on its wire | `conformance/assistant/providers/<wire>/` | `cargo test -p halogen --lib assistant::providers`, `go test ./assistant` |
-| A rejected program | `tests/ui/` of `halogen` and `halogen-macros` | `cargo test -p halogen-macros --test ui` |
+| What a generator writes | The unit tests of `rust/halogen/src/console/` and `go/console/` | `cargo test -p halogen --lib console`, `go test ./console` |
+| A rejected program | `tests/ui/` of `halogen` and `halogen-macros` | `cargo test -p halogen-macros --test ui`, `cargo test -p halogen --test ui` |
 | An accepted program | `tests/compiles/` of both crates | `cargo test -p halogen-macros --test compiles` |
 | A macro's own error | Unit tests in `rust/halogen-macros/src/` | `cargo test -p halogen-macros --lib` |
 | A panel that The Forge has no place for | `rust/halogen/tests/`, Go's `_test.go` beside the package | `cargo test -p halogen --test <file>`, `go test .` |
@@ -48,37 +50,41 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 
 ## What to run
 
-Before a push, run the format, the lint and the types of what you changed, as `AGENTS.md` lists them, and the targeted check of the table above. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job, is the only required check, and a pull request runs the jobs of the areas that it changes (D73).
+Before a push, run the format, the lint and the types of what you changed, as `AGENTS.md` lists them, and the targeted check of the table above. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job and allows a skipped one, is the only required check, and a pull request runs the jobs of the areas that it changes (D73). A push to `main` or to a release branch runs them all.
 
 | Job | Its commands |
 |---|---|
-| `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, `npm run size --workspace @halogenhq/react` and React's library build |
-| `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, and `cargo doc` with `-D warnings` |
-| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; `halogen`'s unit tests again with `--features dev-mcp`, since the compile-fail cases expect the default features' errors; the crates' doctests with `cargo test --doc` |
-| `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck. Shop's golangci-lint runs in `go-test`, after the tests whose build it reads |
-| `go-test` | `go test ./...`, a leg each for the module with The Forge on SQLite, Shop with its docs samples on SQLite, and The Forge with Shop's smoke cases on PostgreSQL 19; `go test -tags halogen_dev_mcp ./console` |
-| `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
-| `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
+| `frontend` | `npm run copies` and `npm run copies:check`, the Redirects plugin's committed stylesheet against its rebuild, `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, `npm run size --workspace @halogenhq/react` and `npm run build:lib --workspace @halogenhq/react`. It uploads the copies that every backend job tests with |
+| `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked` with `RUSTDOCFLAGS=-D warnings`, `cargo deny check advisories licenses sources`, and `cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans` |
+| `rust-test` | `cargo nextest run <packages> --cargo-profile ci --locked --no-fail-fast` on PostgreSQL 19, in three legs. The crates' leg takes `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `halogen-redirects` and `halogen-forge-theme`, then `halogen`'s unit tests again with `--features dev-mcp`, since the compile-fail cases expect the default features' errors, and the doctests with `cargo test --doc`. Shop's leg takes `halogen-shop`, then each docs crate in a run of its own, and the previews' crate last with `--build-jobs 2`. The Forge's leg takes `halogen-demo` |
+| `go-lint` | `gofmt -l go`, `go generate ./schema` in `go/` with no change, then in `go/`, Go Shop, the Go Forge and its Redirects: `go mod tidy -diff` and govulncheck. golangci-lint runs on all but Shop, whose lint runs in `go-test`, after the tests whose build it reads |
+| `go-test` | Three legs. The module's: `go test ./...` and `go test -tags halogen_dev_mcp ./console` in `go/`, then the Go Forge and its Redirects on SQLite. Shop's: `go test ./...` on SQLite, and its golangci-lint. PostgreSQL 19's: the Go Forge, its Redirects and Shop's `./tests/smoke` |
+| `docs` | lychee offline with `lychee.toml`, and `cargo test -p halogen-shop --test docs_pages` |
+| `e2e` | The browser suite and its trace against both Forges, when the pull request carries the `e2e` label |
+| `full` | `full.yml`, each night on `main`, on a push to a release branch and for a dispatch with `full` |
 
-Read `ci.yml` for the exact flags. The other workflows:
+Read `ci.yml` for the exact flags. `rust-test` installs cargo-nextest, and `rust-lint` cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version and runs govulncheck.
 
-- **`full.yml`**, which `ci.yml` calls each night on `main`, on a release branch and for a dispatch with `full`: the engines of D41 that `ci.yml` leaves out, each framework's latest patch, the browser suite with WebKit, the published crates on their `rust-version` and as `cargo package` verifies them, the plugin that each edition generates, whose shared files it compares, each edition's skeleton with Halogen installed, `npm audit` and the links on the web.
-- **`laravel.yml`**, weekly and by hand: both editions on the frameworks' `0.x` branches. No release waits for it. `full.yml` calls it with the latest patch.
-- **`bench.yml`**, weekly and by hand: each edition's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its edition, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one edition's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case.
-- **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ, and `update-snapshots.yml` commits them to the branch.
+The other workflows:
 
-`rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version.
+- **`full.yml`**: the engines of D41 that `ci.yml` leaves out, PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and, for Rust, SQLite, for both Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin. It adds each framework's latest patch through `laravel.yml`, the browser suite with WebKit, each edition's skeleton with Halogen installed and a resource generated, with every other generator's output in Rust's, the published crates on their `rust-version` and as `cargo package` verifies them, and `npm audit` and the links on the web. Its `plugin-template` job generates a plugin with each Shop's console, compares the files that both editions share, checks that `halogenhq/plugin-template` holds what the generators write, and builds and tests both.
+- **`laravel.yml`**, each Monday and by hand: both editions' tests on the frameworks' `0.x` branches, Rust's without the compile-fail cases, whose wording is the lock file's. No release waits for it, and a red run is the next minor's port. `full.yml` calls it with the latest patch.
+- **`bench.yml`**, each Monday and by hand: each edition's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its edition, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one edition's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case.
+- **`e2e.yml`** runs the browser suite for `ci.yml`, `full.yml` and `snapshots.yml`, in Playwright's Linux image on arm64.
+- **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ, on the Rust Forge, and `update-snapshots.yml` commits them to the branch as Halogen Bot.
+- **`security.yml`**: zizmor over `.github`, on a change there and each Monday.
+- **`build.yml`**: after a merge to `main` that changes their sources, commits CI's copies as Halogen Bot.
 
 ### Before a test that reads the bundle
 
-Tests embed the bundle, the catalogs, Lucide's drawings and the stubs. The committed copies lag behind a change to `packages/`, so a local run of such a change builds them first with `npm run copies` and puts them back with `npm run copies:restore` before the commit. `halogen-frontend` lists the copies.
+Tests embed the bundle, the stubs, the catalogs, Lucide's drawings, The Forge's catalogs and asset module, and the docs that `halogen:mcp` serves. The committed copies lag behind a change to their sources, so a local run of such a change builds them first with `npm run copies`, and puts them back with `npm run copies:restore` before the commit. `halogen-frontend` lists the copies.
 
 ### What a test may write
 
 | Output | Who writes it | What to do |
 |---|---|---|
 | Compile errors in `tests/ui/*.stderr` | `TRYBUILD=overwrite`, on the pinned toolchain and lock file alone | Review the wording, then commit |
-| `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/` | `assert_schema_snapshot`, which writes and fails | Review the diff, rerun, commit |
+| Rust's `tests/snapshots/<slug>.<role>.json`, Go's `testdata/snapshots/<slug>.<role>.json` | `assert_schema_snapshot` and `AssertSchemaSnapshot`, which rewrite a missing or stale one and fail | Review the diff, rerun, commit |
 | Screenshots | CI, by label | Review each image |
 | The corpus, the HTTP cases, the previews | Nobody: both editions only read them | Change the case by hand, from the contract |
 
@@ -94,7 +100,7 @@ done
 npm run contract:types --workspace @halogenhq/core
 ```
 
-Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both languages. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
+Commit both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with it. Then change the types in `rust/halogen-schema` and `go/schema`, add the presence cases and the corpus file, and declare the file in both languages. `npm run copies:check` fails while a copy differs. `contract/README.md` says which changes v1 allows and when the corpus is frozen again.
 
 ### The contract's suites
 
@@ -107,14 +113,14 @@ A presence file gives a `ref`, a valid `document`, and a case for a field that i
 Each file of `conformance/corpus/v1/` holds the cases that every language's builders must produce. The file's name is the declaration's key:
 
 - **Rust:** `rust/halogen/tests/parity/declarations.rs` gives a `Built` for each case of the file, with the part that the builders made: a form, an infolist, a table, a resource, a dashboard or the widgets' data. `main.rs` compares the parts.
-- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in `conformance.Declarations`, as a function that returns `[]conformance.Parts`.
+- **Go:** `go/halogentest/parity/` registers `"v1/<file>.json"` in its `conformance.Declarations`, a function that returns `[]conformance.Parts`.
 
 Two files in `conformance/parity/` say what differs:
 
 - `known-missing.json` lists `{language, file, phase}`: a file that a language doesn't build yet. The entry leaves with the change that builds it.
 - `accepted.json` lists `{language, file, replace, note}`: a difference on purpose, as values at JSON pointers, with the reason.
 
-A corpus file that a language neither builds nor lists fails the run. When a builder disagrees with the corpus, the builder is what you look at first. Add a state as a case of a new or an existing file by `contract/README.md`'s rules, and regenerate `v1.sha256` only as it allows.
+A corpus file that a language neither builds nor lists fails the run. When a builder disagrees with the corpus, the builder is what you look at first. Add a state as a case of a file of its own or of an existing one by `contract/README.md`'s rules, and regenerate `v1.sha256` only as it allows.
 
 `conformance/corpus/case.schema.json` describes a case: its scene, what to `click`, and what the renderer must then show, as `expect`. `npm run case:types --workspace @halogenhq/conformance` writes its TypeScript.
 
@@ -123,8 +129,8 @@ A corpus file that a language neither builds nor lists fails the run. When a bui
 A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/http/case.schema.json`. Write the expected values from the contract first, then run both editions.
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
-- **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
-- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, `{"$capture": "token"}` a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body (`"{token}"` alone in a body is the value itself), a `null` header is absent, and everything else matches exactly.
+- **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json`, `form` or a raw `body`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
+- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`, or of `stream`, the chunks of an answer of the assistant, in order. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, and `{"$contains": [..]}` a list that holds an item for each of its own. `{"$capture": "token"}` keeps a header's text, or a text or a number in `json`, `props` or `flash`, which later steps send as `{token}` in their path, headers and JSON body, where `"{token}"` alone is the value itself. A `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
@@ -134,10 +140,10 @@ The runners keep each persona's cookies, send the asset version of the last page
 | Rust | `HttpCases::read(dir)`, narrowed by `only(area)` or `except(area)`, with `acting_as_first(User::role)`, then `run(app)`. The target sets `harness = false`, and each case is a test named by its path with a database of its own. `known_missing(path)` takes a list as Go's |
 | Go | `conformance.ReadHTTPCases(t, dir)` of `halogentest/conformance`, whose `RunEach(t, names, missing, open)` opens an application for each case with the case's `env`, and acts with `conformance.ActAsFirst` |
 
-- The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs `samples/` in a target of its own, and Go Shop in `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
+- The Forge runs every area but `smoke/` and `samples/`, which each Shop runs: `smoke/` walks each resource, and `samples/` runs the docs' samples that need a database. Rust Shop runs them in `tests/smoke.rs` and `tests/samples.rs`, and Go Shop in `tests/smoke` and `tests/samplecases`, since its `tests/samples` holds the docs' test samples.
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
-- The Go Forge's `known-missing.json` lists `{case, phase}`. A listed case that passes fails the run.
-- A new resource of The Forge brings its walk.
+- A runner's `known-missing.json` lists `{case, phase}` under `missing`: a case that the backend doesn't pass yet. A listed case that passes fails the run, and so does a listed name that isn't a case.
+- A resource that you add to The Forge brings its walk.
 
 ## The assistant's suites
 
@@ -172,7 +178,7 @@ Write a case from the provider's documented wire, never from what an edition sen
 
 ## The development server
 
-`conformance/dev-mcp/cases.json` holds calls of `halogen:mcp`'s tools on The Forge's seed. A case has a `tool`, its `arguments`, and the `answer` or the `error`, in the HTTP cases' matchers. Its `persona` fills the argument `as` with the key of the staff member who first took that role. `halogen::testing::DevMcp` and `halogentest.NewDevMCP` run them, and check every answer against the tool's output schema in `server.json` and against the contract. A policy's method is named as its language spells it, so it differs through `go.replace`.
+`conformance/dev-mcp/cases.json` holds calls of `halogen:mcp`'s tools on The Forge's seed, in the format of `cases.schema.json`. A case has a `tool`, its `arguments`, and the `answer` or the `error`, matched with `$any`, `$absent`, `$etc` and `$contains`. Its `persona` fills the argument `as` with the key of the staff member who first took that role. `halogen::testing::DevMcp` and `halogentest.NewDevMCP` run them, and check every answer against the tool's output schema in `server.json` and against the contract. A policy's method is named as its language spells it, so it differs through `go.replace`.
 
 ## Programs that compile or don't
 
@@ -186,7 +192,7 @@ Write a case from the provider's documented wire, never from what an edition sen
 
 - `halogen::testing::assert_renderer_conforms::<R>()` and `halogentest.AssertRendererConforms(t, renderer)` check a renderer's embedded bundle: its files, the schema version, a chunk for each page, the shared modules and the stubs.
 - `runCorpus` and `runElements` of `@halogenhq/conformance` mount every scene with the renderer's own components. `packages/react/src/corpus.test.tsx` binds them through `preview/scene.tsx`. A console error, an axe violation, a missing CSS hook or a broken grid fails.
-- `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements.
+- `runPluginElements`, from `@halogenhq/conformance/plugin`, does the same for a plugin's custom elements. `frontend` runs the Redirects plugin's cases on the packed packages, and `full.yml` the generated plugin's.
 - A panel's neutral tests use the fixture renderers: `rust/halogen/tests/support/renderer/` and `halogentest.NewFixtureRenderer()`.
 - What one renderer alone does stays in its own Vitest tests, whose setup `halogen-frontend` describes.
 - Query by role, label and text. Use a `data-halogen-*` hook only to test the hook.
@@ -206,9 +212,12 @@ Each Forge has a test crate or package per area of the magazine. The [coverage m
 | `assistant` | The assistant's runs, approvals and guards, over a scripted provider |
 | `tenancy` | The two titles: membership, isolation, ownership |
 | `panel`, `pages` | The shell, security, localisation, plugins, the settings, the dashboards |
+| `keys` | A publisher of its own whose models have UUID keys and no `updated_at`, with its cache, workflows and batches in the database |
 | `generate.rs`, `conformance.rs` | `--generate` on real tables, and the HTTP cases |
 
-Each area includes `tests/support/mod.rs`, with `forge()`, `anvil()`, `staff(role)`, the `Masthead` of every role, `draft`, `new_post` and the query counter `Queries`.
+Most areas have an `api.rs` and an `mcp.rs` for what the HTTP API and the MCP server reach of them. Each includes `tests/support/mod.rs`, with `forge()`, `anvil()`, `staff(role)`, the `Masthead` of every role, `draft`, `new_post` and the query counter `Queries`.
+
+The Go Forge's areas are packages under `go/examples/demo/tests/`: `posts`, `comments`, `events`, `audience`, `staff`, `tenancy`, `panel`, `plugins`, `keys` and `console`, beside `conformance`. The package `tests` starts The Forge on its seed with `tests.New(t)`, and gives `tests.Forge`, `tests.Staff(t, ctx, role)`, the browsers `tests.As(t, client, role)` and `tests.AsUser`, which act past the second factor, and `tests.Hire`.
 
 ### The context
 
@@ -222,7 +231,7 @@ Each area includes `tests/support/mod.rs`, with `forge()`, `anvil()`, `staff(rol
 
 ### The database
 
-`DATABASE_URL` names a server on which each test gets a database of its own, or a SQLite file. MySQL and MariaDB take `--no-default-features --features mysql`, SQLite `--no-default-features --features sqlite` and a URL that ends in `?mode=rwc`. The Forge's README has the commands.
+`DATABASE_URL` names a server on which each test gets a database of its own, or a SQLite file. In Rust, MySQL and MariaDB take `--no-default-features --features mysql`, and SQLite `--no-default-features --features sqlite` and a URL that ends in `?mode=rwc`. The Go Forge's tests run on SQLite in memory unless `DATABASE_URL` names a server. The Forges' READMEs have the commands.
 
 - SQLite runs one test thread on Rust (U31).
 - The posts' full-text search tests skip MySQL and MariaDB, whose index reads committed rows alone (U49).
@@ -255,13 +264,13 @@ app.halogen()
 - **Refusals.** Test the role that may and the role that may not. `assert_halogen_invalid([..])` reads a `422`, and an Inertia submission takes `submitted_from(page)`.
 - **Contract checks.** The Forge and Shop enable `contract-checks` in their dev-dependencies, so every page, flash and JSON response is validated. Go's kit always validates.
 
-Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Update` send a form, and at the readers: `ReadFormPage`, `ReadList`, `ReadRelationManager`, `ReadInfolist` and `ReadPage[P]`. `ReadList` and `ReadRelationManager` share their assertions on records, cells and row actions.
+Go's counterparts start at `halogentest.ResourceAt(url)`, whose `Store` and `Update` send a form and whose `SubmittedFrom` carries a page's version, and at the readers: `ReadFormPage`, `ReadList`, `ReadRelationManager`, `ReadInfolist` and `ReadPage[P]`. `ReadList` and `ReadRelationManager` share their assertions on records, cells and row actions.
 
 ### Tenants and stores
 
-- `assert_tenant_isolation` walks a resource with another title's record: its pages, its writes, its options, its exports and its search. `assert_tenant_owns` creates with a forged owner and foreign relations. A resource with a tenant column has both.
+- `assert_tenant_isolation` walks a resource with another title's record: its pages, its writes, its options, its exports and its search. `assert_tenant_owns` creates with a forged owner and foreign relations. A resource with a tenant column has both. Go's are `AssertTenantIsolation` and its kin.
 - A shared resource's opt-out is a row of the coverage map.
-- `assert_store_conforms` checks a record store's contract with `StoreFixtures`.
+- `assert_store_conforms` with `StoreFixtures`, and Go's `AssertStoreConforms`, check a record store's contract.
 
 ### Queued work and fakes
 
@@ -274,6 +283,7 @@ Run the job as the worker would, rather than the code inside it:
 - **The fakes' assertions** are verb-phrase traits, such as `AssertsQueuedActions`, `AssertsQueuedExports`, `AssertsHalogenBroadcasts` and `AssertsDatabaseNotifications`. Add to them by the same pattern.
 - **Events and the log** have `assert_write_event`, `assert_security_event`, and `assert_activity_logged` on the test panel.
 - **Parties with keys.** `FakeAuthenticator` answers passkeys and `FakeIdentityProvider` signs identity assertions, behind the `testing` feature.
+- **A plugin's own tests** show the test kit's `FixtureNotification`, or Go's `FixtureNotifications()`, which keep any user's notifications. They queue no run: a test of the run derives `halogen::DatabaseNotificationStore` over a model of its users, and Go's gives its user an `ID` field.
 
 ### The assistant and its screens
 
@@ -282,11 +292,11 @@ A test replaces the provider with a script, so it sends no request and needs no 
 - **Rust.** `app.fake_assistant().script([..])` takes a `Reply` for each step: `text`, `call`, `calls`, `step`, `failure`, with `usage` and `held`. `app.halogen().tenant(&forge).assistant(&user)` holds one conversation through the panel's routes: `share_record`, `share_list`, `share_selection` and `share_form` attach context, `send`, `approve`, `decline`, `stop` and `follow` read each stream to its end, and the answer asserts `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed` and `assert_nothing_proposed`. The fake's `assert_sent` and `assert_not_prompted(text)` read what reached the provider. `app.halogen().tenant(&forge).resolve_screen(&user, json!({..})).await` resolves a screen for one viewer with no conversation, and asserts `assert_resolved()` or `assert_fault(path, message)`.
 - **Go.** The same, in Go's spelling. `halogentest.FakeAssistant(t, client).Script(..)` takes `TextReply`, `CallReply`, `CallsReply`, `StepReply` and `FailureReply`, with `Usage` and `Held`, and asserts `AssertSent` and `AssertNotPrompted(text)`. `halogentest.NewAssistant(t, client, "/admin/forge", user)` shares with `ShareRecord`, `ShareList`, `ShareSelection` and `ShareForm`, then `Send`, `Approve`, `Decline`, `Stop` and `Follow`, and its answer asserts `AssertStatus`, `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed` and `AssertNothingProposed`. `halogentest.ResolveScreen(t, ctx, panel, tenant, user, screen)` is Rust's `resolve_screen`, with `AssertResolved`, `AssertFault` and `AssertScreen`.
 - **A model that obeys an attacker.** A guard's test scripts the call that a hostile record asks for, and asserts the proposal and the rows that stay, as `tests/assistant/approvals.rs` does with a comment that orders a delete.
-- **What reaches the provider.** A field that `fn ai` keeps is asserted with `assert_not_prompted`, over a tool's result, a shared record and a shared form.
+- **What reaches the provider.** A field that `fn ai` keeps out is asserted with `assert_not_prompted`, over a tool's result, a shared record and a shared form.
 
 ### The stack of a debug build
 
-A test and a server's worker thread each have 2 MiB of stack, and a panel's request nests some twenty-five middlewares on it. A debug build keeps room in each of them for every future it awaits, so:
+A test and a server's worker thread each have 2 MiB of stack, and a panel's request nests the framework's and the panel's middlewares on it. A debug build keeps room in each of them for every future it awaits, so:
 
 - **A middleware, a handler and the generated code** hold a large future by pointer, with `halogen::macro_support::boxed`: the user that a middleware reads, the page that a handler builds, a write, an event.
 - **A dispatch** goes through `halogen::macro_support::enqueue`, which gives a job that the `sync` queue runs inline a task of its own.
@@ -296,7 +306,7 @@ A test and a server's worker thread each have 2 MiB of stack, and a panel's requ
 
 - The test fails without the change.
 - The denied role, the other tenant and the invalid input each have a case.
-- A new builder state has its corpus case and both parity declarations, or a `known-missing` entry with its phase.
+- A builder state that you add has its corpus case and both parity declarations, or a `known-missing` entry with its phase.
 - A change to the assistant's stream or a provider's wire has its case in `conformance/assistant/`.
 - Stop only the processes you started, and drop the databases you made. Never use port 8000 or the `laravel` database.
 - Label the pull request `e2e` when it changes what the browser suite covers, and `update snapshots` when its look changes on purpose.

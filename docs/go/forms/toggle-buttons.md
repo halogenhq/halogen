@@ -22,13 +22,13 @@ The products resource ends its form with the product's status as joined buttons,
 
 **Binds to:** a column of one value, a slice or a JSON list, nullable or not.
 
-**Checked at boot:** one source of options, and a column that holds what the buttons choose. `Multiple` on the product's status stops the boot with `the status toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]`.
+**Checked at boot:** a source of options, and a column that holds what the buttons choose. `Multiple` on the product's status stops the boot with `the status toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...form.SelectOption`, or `...E` | Sets the choices, in order. |
+| [Declared choices](#options-1) | [`Options`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Options), [`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.EnumOptions) | `...form.SelectOption`, or `...E` | Adds choices, in order. |
 | [Boolean choices](#boolean) | [`Boolean`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Boolean) | Nothing | Offers Yes and No. |
 | [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.Default) | A value of the column | Starts a create on a choice. |
 | [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#ToggleButtons.DefaultFunc) | `func(ctx context.Context) (V, error)` | Starts a create on the request's choice. |
@@ -48,23 +48,27 @@ The products resource ends its form with the product's status as joined buttons,
 
 ## Options and values
 
-Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
+The buttons' choices come from `Options` and `EnumOptions`, each call adding to the list, or from `Boolean` alone. Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
+
+Buttons that name no source of options stop the boot with `the status toggle buttons name no source of options: call Options, EnumOptions or Boolean`.
 
 ### Declared choices [#options-1]
 
-`Options` takes `form.Option(value, label)` pairs, whose label is words or a catalog's label, and `EnumOptions` values of a type that implements `form.Labeled`, labelled by their `Label` method, here one button per order status, in order. A repeated value and a value that the column can't hold each stop the boot.
+`Options` takes `form.Option(value, label)` choices, whose label is words or a catalog's label. `EnumOptions` takes values of a type that implements `form.Labeled`, each labelled by its `Label` method. Both add after the options of an earlier call. Here each order status gets a button, in order.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/3]{meta='title="admin/products.go"'}
 
+A value that two options share and a value that the column can't hold, such as text on a number column, each stop the boot.
+
 ### Boolean choices [#boolean]
 
-`Boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. It takes no options, and the boot refuses it beside `Options` or on a column of another type.
+`Boolean` offers `true` and `false` on a `bool` or `*bool` field, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. It takes no options, and the boot refuses it beside `Options` or on a field of another type. For other labels, pass `Options(form.Option("true", "Open"), form.Option("false", "Closed"))`.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/4]{meta='title="admin/products.go"'}
 
 ### Initial value [#default]
 
-`Default` starts the Create page on a choice, `models.ProductStatusDraft` in the product's form, and a create writes it when the request leaves the field out. On a list column it takes a list. The Edit page shows the record's value.
+`Default` starts the Create page on a choice, `models.ProductStatusDraft` in the product's form, and a create writes it when the request leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take stops the boot.
 
 ### Initial value from the user [#default_with]
 
@@ -72,13 +76,13 @@ Each value fits the column's type, or its items' type on a list column, and each
 
 ### Multiple selection [#multiple]
 
-On a list column, such as `*db.JSON[[]models.Newsletter]`, the buttons choose several values, here each subscription with its icon. `Multiple` states it where the form is read, and the boot refuses it on a column of one value.
+On a list column, such as `*db.JSON[[]models.Newsletter]`, the buttons choose several values, here each subscription with its icon. Toggle buttons on a list column always choose several. `Multiple` states it where the form is read, and the boot refuses it on a column of one value.
 
 ::include[../../../go/examples/shop/docs/forms/toggle-buttons/admin/products.go#forms/toggle-buttons/5]{meta='title="admin/products.go"'}
 
 ## Look
 
-`Colors`, `Icons` and `Tooltips` are maps keyed by the options' values. A key that no option holds stops the boot.
+`Colors`, `Icons` and `Tooltips` are maps keyed by the options' values, and each call replaces its map. A key that no option holds stops the boot, as `the status field's icon for "retired" matches none of its options`.
 
 ### Selected colors [#colors]
 
@@ -94,7 +98,7 @@ On a list column, such as `*db.JSON[[]models.Newsletter]`, the buttons choose se
 
 ### Button descriptions [#tooltips]
 
-`Tooltips` explains each button on hover and on keyboard focus, without changing the choice. Write text that tells the choices apart without their color.
+`Tooltips` explains each button on hover and on keyboard focus, without changing the choice. A tooltip is words, which no catalog translates. Write text that tells the choices apart without their color.
 
 ### Icon-only buttons [#hidden_button_labels]
 

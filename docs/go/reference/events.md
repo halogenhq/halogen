@@ -47,11 +47,11 @@ The record and record action events carry these fields:
 
 An event is a write's last step. It follows the resource's after hook, such as `AfterSave`, inside the write's transaction when it has one, so a write that rolled back or that its hook refused fires none. A run on no record fires its event once the action's `Handle` succeeds. A refused run, a failed one and a Precognition request fire none.
 
-A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
+A [form action](../forms/form-actions.md) fires `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes, since the value that it sets reaches the record with the save. An action that [`ResourcesFunc`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds fires the same events as the resource's own.
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create, update and page events, `Change("stock")` returns the change and whether the field is among them.
 
-The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md#limit-the-rate) or to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the assistant sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
+The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md) or to the [HTTP API](../integrations/http-api.md) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. A write that the user approved in the [assistant](../integrations/assistant.md) sets `Kind` to `schema.ActivityOriginKindAssistant`, with the ID of the conversation in `Conversation` and no client. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
 Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 
@@ -71,12 +71,12 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 | `LoggedOut` | A sign-out | `Actor` |
 | `PasswordResetRequested` | A reset link is asked for, an unknown address included | `Email`, `IP` |
 | `PasswordReset` | A reset link replaces the password | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation is refused, on a page, over MCP or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` |
+| `AuthorizationDenied` | A member's operation is refused, on a page, over MCP, through the HTTP API or in a tool call of the assistant, or a policy refuses a save with a toast | `Actor`, `Origin`, `Method`, `Path` |
 | `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File` |
 | `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` |
 | `ImportEnded` | An import finishes, fails or is cancelled, and once more after each **Try again** | `Resource`, `Actor`, `End`, such as `halogen.ImportEndFailed`, and the rows `Written` and `Refused` by then |
 
-`Path` leaves out the query string. The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `File` is empty for a streamed export. An import's counts are `int`. `Remembered` is false for the login that asked for the cookie.
+`Path` leaves out the query string. A tool call's is its endpoint's, with `POST`: the panel's `/mcp`, or the conversation's `/assistant/conversations/{id}`. The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `File` is empty for a streamed export. An import's counts are `int`. `Remembered` is false for the login that asked for the cookie.
 
 Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 

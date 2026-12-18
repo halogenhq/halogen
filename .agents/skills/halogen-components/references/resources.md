@@ -1,6 +1,6 @@
 # Resources, pages and the code that the macros write
 
-How a resource and its neighbours are declared in Rust, what the macros generate for them, and where a new capability goes. Tenants and several panels are in [tenants-and-panels.md](tenants-and-panels.md). Go's shape of each declaration is in [vocabulary.md](vocabulary.md#where-gos-shape-differs).
+How a resource and its neighbours are declared in Rust, what the macros generate for them, and where a capability that you add goes. Tenants and several panels are in [tenants-and-panels.md](tenants-and-panels.md). Go's shape of each declaration is in [vocabulary.md](vocabulary.md#where-gos-shape-differs).
 
 ## Declarations
 
@@ -14,10 +14,12 @@ An attribute or a derive goes on a trait's `impl`, so the compiler refuses a mis
 | A schema page | `#[halogen::page(policy = SettingsPolicy::view)]` on `impl halogen::Page` |
 | A record page | `#[halogen::page(resource = PostResource)]` on `impl halogen::RecordPage` |
 | A custom page, a dashboard | `impl halogen::PanelPage` for what every page declares, beside `impl halogen::CustomPage` or `impl halogen::Dashboard` |
-| A cluster | `#[derive(halogen::Cluster)]` with `#[cluster(navigation_icon = .., navigation_group = ..)]` |
+| A cluster | `#[derive(halogen::Cluster)]` with `#[cluster(title = .., navigation_icon = .., navigation_group = ..)]` |
 | A widget | `#[derive(Widget)]` beside `impl Widget`, whose `Content` is the stats, the chart, the table or a `CustomWidget` |
 | An action | `#[derive(Action)]` for its name, beside `impl Action<R>`, `BulkAction<R>`, `BulkCollectionAction<R>`, `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
-| A model's optional store | A derive on the host's model, such as `#[derive(halogen::SavedViewStore)]` |
+| An action's or a page's input | `#[derive(halogen::Input)]`, and `#[derive(halogen::Blocks)]` for a builder's blocks |
+| A table's rows from elsewhere | `#[derive(halogen::Row)]` for a `TableSource` |
+| A model's optional store | A derive on the host's model: `SavedViewStore`, `ActivityLogStore`, `DatabaseNotificationStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore` or `OauthStore` |
 
 The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`, `.custom_page::<P>()`, `.dashboard::<D>()`, `.widget::<W>()`. A cluster joins with its first member.
 
@@ -34,9 +36,11 @@ The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`,
 - **`configuration = Shelf`** lets the panel register the resource again under another slug, with `PostResource::with_configuration(..)` and `.configured_resource(..)`. `query` then takes the configuration last.
 - **`version`** names the column that versions a record, and `without_version_check` turns the check off.
 - **`input`** is a struct for what the form sends beside its model's columns.
-- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each. Its hooks are `StoreHooks`, which the macro hands over as the function pointers of `WrittenHooks`, only those that the `impl` writes. A new hook of a model's resource goes to a store's too, in Rust and in Go's `StoreResource`, unless it reads a model's table: P65 T65.39 lists those that do.
+- **`database_transactions = false`** takes the resource's writes out of the panel's transaction.
+- **A store** has none of the arguments that need a model. `MODEL_ARGUMENTS` in `args/store.rs` gives the reason for each. Its hooks are `StoreHooks`, which the macro hands over as the function pointers of `WrittenHooks`, only those that the `impl` writes. A hook that you add to a model's resource goes to a store's too, in Rust and in Go's `StoreResource`, unless it reads a model's table: P65 T65.39 lists those that do.
+- **A resource generic over the user,** as `impl<U: AnnouncementsUser> ResourceHooks for AnnouncementResource<U>`, takes its user from the parameter. `generics.rs` refuses its `export` and `import`, since a queue restores a job by its type.
 
-A new argument gets its field, its exclusions with a message that says what to write instead, and a case in `rust/halogen-macros/tests/ui/`.
+An argument that you add gets its field, its exclusions with a message that says what to write instead, and a case in `rust/halogen-macros/tests/ui/`.
 
 ## Hooks
 
@@ -46,7 +50,8 @@ A new argument gets its field, its exclusions with a message that says what to w
 - `query` receives an `Option` of the user, since a panel may have guests. Every read and write starts from it.
 - `form`, `table`, `lenses`, `infolist`, `export` and `rules` are read by the macro for the columns and relations that they name. A column that another function adds can't be seen there: name it in the hook, or the boot refuses it.
 - **`page_heading`** heads a page without a record, and **`record_heading`** one with a record.
-- **`lenses`** gives the resource other lists (`resource/lens.rs`, Go's `resource_lenses.go`). Each is the resource again with a table, a query and a schema key of its own, so a handler of the list takes it from `Resource::lens(name)` and reads it as any resource. What a list asks for goes under the lens's path: a new request of the list registers there too, and the renderer builds its URL from core's `listUrl`.
+- **`lenses`** gives the resource other lists (`resource/lens.rs`, Go's `resource_lenses.go`). Each is the resource again with a table, a query and a schema key of its own, so a handler of the list takes it from `ResourceCapabilities::lens(name)` and reads it as any resource. What a list asks for goes under the lens's path: a request that you add to the list registers there too, and the renderer builds its URL from core's `listUrl`.
+- **`ai`** and **`api`** open the resource beyond the panel's pages, as [Authorization](#authorization) says.
 - **A replaced write** is `create_record`, `save_record` or `delete_record`. Halogen keeps the authorization, the validation, the version, the events and the files around it.
 
 ## Pages
@@ -68,31 +73,37 @@ A new argument gets its field, its exclusions with a message that says what to w
 
 ## Capabilities
 
-`halogen::Resource<U>` is what a host reaches: its `identity()` gives a `ResourceIdentity`, the slug, the labels and the model. Its supertrait `ResourceCapabilities<U>`, which `macro_support` alone exports, gives the panel an erased object per capability, defined in `rust/halogen/src/resource/capabilities.rs`:
+`halogen::Resource<U>` is what a host reaches: its `identity()` gives a `ResourceIdentity`, the slug, the labels and the model. A host's or a plugin's code reaches the records themselves through `AnyPanel::records(&user, slug)`, the `UserRecords` of `rust/halogen/src/records/`, which lists, reads, writes and runs actions as that user through the same policies, scope, hooks and events. The HTTP API and the tools for AI use it too.
+
+`Resource<U>`'s supertrait `ResourceCapabilities<U>`, which `macro_support` alone exports, gives the panel an erased object per capability, defined in `rust/halogen/src/resource/capabilities.rs`:
 
 - **Every resource:** `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`.
-- **Only where it applies,** behind an accessor that returns an `Option`: `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`.
+- **Only where it applies,** behind an accessor that returns an `Option`: `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`, and with `dev-mcp`, `ResourceDevelopment`.
+- **Another place of the same resource:** `lens(name)` for a lens, and `nest(parent)` for a nested resource bound to its parent record.
 
 A handler, a boot check or a test helper asks for the one that it needs, as `resource.reads().view_record(..)`, and treats `None` as a feature that the resource doesn't have. A record crosses a capability as an `ErasedRecord`, whose downcast names the resource and both types when it fails. A plugin reads another's resource through `ResourceIdentity` alone.
 
-A method joins the trait of its concern in three places: `capabilities.rs`, the trait's impl under `rust/halogen/src/resource/declared/`, and `rust/halogen/src/store/resource.rs`, which implements the same traits for a store. `resource/additions.rs` then hands it to the resource that it wraps. A separate concern is a trait with its accessor in `ResourceCapabilities`, which `delegated` in `rust/halogen-macros/src/resource/resource_impl.rs` forwards, exported from `resource/mod.rs` and `macro_support`.
+A declared resource is a `DeclaredResource` (`rust/halogen/src/resource/declared/`): the `ResourceParts` that the declaration built, and the `TypedResource` that the macro writes, which reads the model. The capabilities are implemented once, over every declared resource, under `resource/declared/`.
+
+A method joins the trait of its concern in three places: `capabilities.rs`, the trait's impl under `resource/declared/`, and `rust/halogen/src/store/resource.rs`, which implements the same traits for a store. `resource/additions.rs` then hands it to the resource that it wraps. A separate concern is a trait with its accessor in `ResourceCapabilities`, which `delegated` in `rust/halogen-macros/src/resource/resource_impl.rs` forwards, exported from `resource/mod.rs` and `macro_support`.
 
 A name that generated code alone calls is exported from `macro_support`, never from a public module. `ResourceIdentity` takes a method only when a host or a plugin asks for it.
 
 ## What the macro writes
 
-`rust/halogen-macros/src/resource/mod.rs` reads the `impl`, and each feature has an emitter beside it:
+`rust/halogen-macros/src/resource/mod.rs` reads the `impl`, and each feature has an emitter beside it. Most write a part of two types: the `ResourceEngine` (`rust/halogen/src/resource/engine/`), which reads and writes the model's records for one request, and the `TypedResource` that the capabilities reach.
 
 | Emitters | Generate |
 |---|---|
-| `schema.rs`, `infolist.rs`, `projection.rs`, `labels.rs`, `navigation.rs` | What a page shows of the resource, and the attributes that it sends |
-| `query.rs`, `list.rs`, `search.rs`, `conditions.rs`, `relation_filters.rs`, `finders.rs`, `global_search.rs` | The reads, all from the scoped query |
-| `saving.rs`, `writes.rs`, `has_many.rs`, `validation.rs`, `version.rs`, `transactions.rs`, `changes.rs` | The write path, one model setter per column, so that the model's hooks and events run |
-| `actions.rs`, `bulk.rs`, `notify.rs`, `export.rs` | The runs, and the export's jobs and callbacks, which need a concrete type |
+| `engine.rs`, `resource_impl.rs`, `capabilities.rs`, `construct.rs`, `kind.rs`, `generics.rs` | The resource's type and constructor, its `ResourceFacts`, the model's facts, the engine, the `TypedResource` impl, the `Resource` impl that `delegated` forwards, and what a resource and a relation manager write apart |
+| `labels.rs`, `navigation.rs`, `page_methods.rs`, `lenses.rs`, `projection.rs`, `infolist.rs`, `relations.rs`, `columns.rs`, `column_types.rs` | What a page shows of the resource: its labels, navigation and headings, its lenses, the attributes that it sends, and the relations that its columns and entries load |
+| `query.rs`, `finders.rs`, `relation_filters.rs`, `global_search.rs` | The reads, all from the scoped query |
 | `tenancy.rs`, `nesting.rs`, `soft_deleting.rs` | What narrows every query |
-| `doctor.rs`, `exposure.rs` | What `halogen:doctor` inspects, and what the HTTP API and MCP may reach |
+| `saving.rs`, `writes.rs`, `records.rs`, `form_records.rs`, `has_many.rs`, `links.rs`, `validation.rs`, `version.rs`, `lifecycle.rs`, `changes.rs`, `reordering.rs`, `database.rs` | The write path, one model setter per column, so that the model's hooks and events run, inside the panel's transaction |
+| `actions.rs`, `export.rs`, `notify.rs` | The action lists, and the export's jobs and callbacks, which need a concrete type. `rust/halogen-macros/src/import.rs` writes the import's workflow |
+| `doctor.rs`, `exposure.rs`, `development.rs`, `view_policy.rs` | What `halogen:doctor` inspects, what the HTTP API and MCP may reach, what `halogen:mcp` describes, and the policy's view |
 
-- **Generate only what needs the type.** Logic that is the same for every model is a generic function in `rust/halogen/src/resource/`, such as `list.rs`'s pages and `conditions.rs`'s filters, with unit tests of its own. The emitter calls it.
+- **Generate only what needs the type.** Logic that is the same for every model is a function of `rust/halogen/src/resource/engine/`, such as `list.rs`'s pages and `conditions.rs`'s filters, compiled once and unit-tested there. The generated engine calls it.
 - **`halogen::macro_support`** holds everything that generated code names. Nothing there is for an application, and no public doc links it.
 - **Spans.** An error about a declaration points at the argument or the method (`quote_spanned!`), and a trait bound explains itself with `#[diagnostic::on_unimplemented]`.
 - Unit-test an emitter's decision beside it. What the generated code does is tested against a database, in The Forge.
@@ -116,7 +127,7 @@ The policy answers `view_any`, `view` (or `update` when it has no `view`), `crea
 
 ## Queued work
 
-A `Queueable` can't be generic, so the macros write the jobs in the host's crate, over its user model, which the queue stores by its key: `#[derive(halogen::DatabaseNotificationStore)]` writes the queued actions' `{Store}QueuedRun` with its `Finished` callback, for every resource, manager and page of the panel, a plugin's generic ones included, and `#[halogen::resource]` the export's plan, chunks and callback.
+A `Queueable` can't be generic, so the macros write the jobs in the host's crate, over its user model, which the queue stores by its key. `#[derive(halogen::DatabaseNotificationStore)]` writes the queued actions' `{Store}QueuedRun` with its `Finished` callback, for every resource, manager and page of the panel, a plugin's generic ones included. `#[halogen::resource]` writes the export's plan, chunks and callback.
 
 - **`Workplace`** (`rust/halogen/src/workplace.rs`) carries the panel, the tenant and the write's origin. A job enters it first, then validates and authorizes as a request does.
 - **An export** freezes the keys of its records in a plan before it queues the batch, within `PLAN_TIMEOUT` (`export/queued.rs`), so that the file holds each record once.
@@ -134,3 +145,4 @@ A write outside the write path sends no event, so no open page, activity log or 
 
 - **A record store** (`rust/halogen/src/store/`) backs a whole resource over files or an API, with the same pages and policy.
 - **A `TableSource`** (`rust/halogen/src/table/source.rs`) gives a page's table rows that derive `halogen::Row`. It declares what it can sort, search and filter, and the boot refuses a table that asks for more. The query that it receives holds only what the table offers, ordered by the row's key last.
+- **A plugin's related value** (`RelatedValue`, `rust/halogen/src/form/related.rs`) keeps a field's value in the plugin's own tables, which the engine loads beside a page's records and saves inside the record's write (`resource/engine/plugin_values.rs`).
