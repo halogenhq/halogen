@@ -35,6 +35,8 @@ halogen-forge-theme = { path = "themes/forge" }
 halogen-health = { git = "https://github.com/halogenhq/halogen-health", branch = "main" }
 # The Media library plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-media-library = { git = "https://github.com/halogenhq/halogen-media-library", branch = "main" }
+# The Translatable plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
+halogen-translatable = { git = "https://github.com/halogenhq/halogen-translatable", branch = "main" }
 # The Operations plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
 halogen-operations = { git = "https://github.com/halogenhq/halogen-operations", branch = "main" }
 halogen-react = { path = "../../halogen-react" }

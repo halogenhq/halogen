@@ -14,7 +14,7 @@ Find the message that your panel's `Register` returns, then change the declarati
 
 ## Forms
 
-### A column the macro cannot project
+### A column the table can't read [#a-column-the-macro-cannot-project]
 
 Go has no macro that reads the table's columns. The resource's `Table` function receives `p`, a probe of the model, and the list reads the columns whose fields' pointers come from it. A pointer taken from any other value, such as a package-level `var sample models.Product`, names no column of the probe:
 
@@ -28,9 +28,9 @@ Take each column's pointer from the function's argument, as `table.NewTextColumn
 halogen: the admin panel's products resource: its table: the table's column 1: Product's sku column is "SKU" in JSON: tag it json:"sku", the name its form and table use
 ```
 
-### A unique rule cannot read the column type
+### A unique rule with no column to check [#a-unique-rule-cannot-read-the-column-type]
 
-Go's `Unique()` queries the column through its field's own type, so any column of the model takes it. The panel refuses a uniqueness that no query of the model can check. A field of a repeater's items lives inside a JSON column:
+`Unique()` queries the column through its field's own type, so any column of the model takes it. The panel refuses a uniqueness that no query of the model can check. A field of a repeater's items lives inside a JSON column:
 
 ```text
 halogen: the admin panel's customers resource: its form: the form's component 1: the label field of the addresses repeater's items can't be unique, which only a model's column can be
@@ -58,7 +58,7 @@ A record page's form never sends its state, [with a submit handler or without](b
 halogen: the admin panel's dashboard at "": its filters can't run the AfterStateUpdated of status: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
-Move the live field into a resource's form or a schema page that saves, or give the schema page its submit handler. The message names the field by its column.
+Move the live field into a resource's form or a schema page that saves, or give the schema page its submit handler. The message names the field by its column, and a field of a list's items by its path.
 
 ### The same form action appears twice
 
@@ -76,7 +76,7 @@ The model requires a column whose field isn't a pointer, has no `db:",default"` 
 halogen: the admin panel's orders resource: its form: a create could leave out customer_id, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
 ```
 
-Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. A resource without a create page or over a record store skips this check.
+Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. The check skips a resource with `WithoutCreatePage`, one over a record store, and one whose [`CreateRecordFunc`](../resources/replacing-writes.md#replace-creation) sets the columns itself.
 
 ### A field the resource can't save
 
@@ -134,7 +134,7 @@ Rename the column, or call `WithoutVersionCheck()` on the resource, which gives 
 halogen: the admin panel's products resource's description editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel
 ```
 
-Install the draft store with `laravel halogen:install --collaboration` and register `CollaborationDrafts` on the panel before a rich editor [collaborates](../realtime/collaborative-editing.md).
+Run `laravel halogen:install --collaboration`, which writes the draft store and its migration. Then register `CollaborationDrafts` on the panel before a rich editor [collaborates](../realtime/collaborative-editing.md).
 
 ## See also
 

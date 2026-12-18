@@ -1,6 +1,6 @@
 ---
 title: Filament to Halogen
-description: Translate Filament declarations into Halogen's Go builders, field pointers and action types.
+description: Translate Filament 6 calls, classes and commands into Halogen's Go builders, field pointers and action types, and find what either side lacks.
 type: reference
 related:
   - reference/index
@@ -10,13 +10,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find a Filament call in the left column and use the Go declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
+Find a Filament 6 call in the left column and use the Go declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
 
 ## The rules of the translation
 
 Keep the concept's name and use Go's grammar around it. A field, a column or an entry takes a pointer into the probe, the zero value of the model that the form, table or infolist function receives. A constructor is `NewX` in its area's package, and an action is a type. A setter's suffix says what it takes: an operation (`On`), an expression (`When`), a function that runs on the server (`Func`), a policy ability (`For`) or a container size (`From`). Laravel's validation names keep their meaning.
 
-Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one method that takes either, so check the signature of the one you pick. A title or a label takes `i18n.Words`: a `string`, or an `i18n.Label` from a catalog.
+Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one method that takes either, so check the signature of the one you pick. A title or a label takes `i18n.Words`: a `string`, or an `i18n.Label` from a catalog. A function that does I/O or reads the request takes `ctx context.Context` first.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -28,8 +28,8 @@ Filament is a naming reference, not a spec. A PHP method that takes a value or a
 | `Action::make('ship')` | `MarkAsShipped`, a type with `Definition`, `Authorize` and `Handle`, placed with `action.NewRecordAction(MarkAsShipped{})` |
 | `callAction('ship')` | `halogentest.CallAction(browser, record, "mark-as-shipped", input)`: an action's name comes from its type's |
 | `fn (Get $get) => $get('featured')` | `form.Field(&p.Featured).IsTrue()`: a typed condition, not a closure |
-| `canCreate()` and its siblings | The `Create` function of the resource's `Policy` and its siblings, which the boot requires |
-| A heroicon name | A constant of `schema`: `schema.IconShoppingCart` |
+| `getCreateAuthorizationResponse()` and its siblings | The `Create` function of the resource's `Policy` and its siblings, which the boot requires |
+| A Heroicon name | A constant of `schema`: `schema.IconShoppingCart` |
 
 ## Commands
 
@@ -50,9 +50,10 @@ Each command runs as `laravel <command>`, and [Console commands](commands.md) li
 | `make:filament-theme` | `make:halogen-theme`, the application's own theme; with `--module`, a theme module that any panel layers with `ThemePreset` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
 | A plugin's skeleton | `make:halogen-plugin`, with `--module` |
+| An icon set's package | `make:halogen-icon-set`, the repository of an [icon set](../panels/icons.md#publish-a-set) module |
 | Publishing stubs | `halogen:stubs` |
-| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `go get halogenhq.dev/halogen/console` upgrades the panel and its renderer, which are packages of one module. |
-| `filament:check-translations` | The boot check: a catalog of `i18n.NewCatalog` needs every key in each panel locale, and `Translations` refuses a key that Halogen has no message for and keeps the English message of a key it leaves out |
+| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | None: the renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment, and upgrade the panel and its renderer, packages of one module, with `go get halogenhq.dev/halogen/console`. |
+| `filament:check-translations` | The boot check: a catalog of `i18n.NewCatalog` needs every key in each panel locale. `Translations` refuses a key that Halogen has no message for, and keeps the English message of a key that it leaves out. |
 
 ## Panels
 
@@ -67,13 +68,14 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->resources([...])`, `->pages([...])` | `.Resources(Orders(), Customers())`, `.Pages(SettingsPage())` |
 | `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` on a page | The title that `halogen.NewPage` takes, then `.NavigationLabel(..)`, `.NavigationIcon(..)` and `.WithoutNavigation()`, which a custom page and a dashboard take too |
 | `->plugin(...)` | `.Plugins(reviews.New[models.User]())`, with the plugin's own setters on its value |
-| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the package of each edition and the versions it was checked on. The application installs the module with `go get`. |
+| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the package of each edition and the releases it was checked on. The application installs the module with `go get`. |
 | A second `PanelProvider` with `->id('wholesale')` | A second `halogen.NewPanel("wholesale", ..)`, listed beside the first |
 | `->domain('wholesale.example.com')` | `.Domain("wholesale.example.com")` |
-| `Filament::getCurrentPanel()->getId() === 'wholesale'` | `panels.CurrentPanel(ctx).ID() == "wholesale"`, in a request and in the jobs it dispatches |
+| `Filament::getCurrentPanel()->getId() === 'wholesale'` | `panels.CurrentPanel(ctx).ID() == "wholesale"`, in a request and in the jobs that it dispatches |
 | `canAccessPanel()` on the user | The policy function that `halogen.NewPanel("admin", policies.ViewPanel)` takes |
 | `->spa()` | Halogen's only mode: the panel is one Inertia app |
 | `->colors(['primary' => Color::Indigo])` | `.Colors(halogen.NewColors().Primary("#3654d5"))`, any opaque CSS color |
+| `->darkMode(false)`, `->defaultThemeMode(ThemeMode::Dark)` | `.WithoutDarkMode()`, `.DefaultThemeMode(schema.ThemeModeDark)` |
 | `->brandLogo()`, `->darkModeBrandLogo()`, `->brandLogoHeight()`, `->favicon()`, `->brandName()` | `.BrandLogo(..)`, `.DarkModeBrandLogo(..)`, `.BrandLogoHeight(..)`, `.Favicon(..)`, `.BrandName(..)` |
 | `->font('Inter')` | `.Font(halogen.NewFont("Inter").URL(".."))` |
 | `->viteTheme(..)` | `.Theme("/build/halogen/theme.css")`, the stylesheet that `make:halogen-theme` writes and Tailwind compiles |
@@ -82,8 +84,8 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `NavigationItem::make(..)->url(..)` | `.NavigationItems(navigation.NewItem("Storefront").URL(..))` |
 | `NavigationItem::make(..)->parentItem(..)`, `->activeIcon(..)` | `navigation.NewItem(..).ParentItem(Products())`, under the item of a resource or a page that the panel registers; `.ActiveIcon(schema.IconShoppingBag)` |
 | `->navigation(fn (NavigationBuilder $b) => ..)` | `.NavigationFunc(func(user *models.User) *navigation.Builder { .. })` |
-| `->topNavigation()`, `->topbar(false)`, `->navigation(false)` | `.TopNavigation()`, `.WithoutTopbar()`, `.WithoutNavigation()` |
-| `->userMenuItems([...])` | `.UserMenuItems(..)`, with `navigation.NewMenuItem` links and typed actions of `action.NewPanelAction` |
+| `->topNavigation()`, `->topbar(false)`, `->navigation(false)`, `->breadcrumbs(false)` | `.TopNavigation()`, `.WithoutTopbar()`, `.WithoutNavigation()`, `.WithoutBreadcrumbs()` |
+| `->userMenuItems([...])` | `.UserMenuItems(..)`, with `navigation.NewMenuItem` links and `navigation.NewActionMenuItem(action.NewPanelAction(..))` actions |
 | `->sidebarCollapsibleOnDesktop()`, `->sidebarWidth(..)` | `.Sidebar(halogen.NewSidebar()..)`, with `Width`, `FullyCollapsible` and `WithoutCollapsing` |
 | `->maxContentWidth(..)` | `.MaxContentWidth(..)` on the panel, a resource or a page |
 | `->unsavedChangesAlerts()` | `.UnsavedChangesAlerts()` |
@@ -102,19 +104,19 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 
 ## Tenancy
 
-Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index.md) explains the scope it adds.
+Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index.md) explains the scope that it adds.
 
 | Filament 6 | Halogen |
 |---|---|
 | `->tenant(Team::class, slugAttribute: 'slug')` | `.Tenant[models.Store]()` and `.TenantSlugAttribute(func(s *models.Store) *string { return &s.Slug })` |
-| `HasTenants`, `getTenants()`, `canAccessTenant()`, `HasDefaultTenant` | `tenancy.HasTenants[models.Store]` on the user, with `Tenants` and `CanAccessTenant`, and `tenancy.HasDefaultTenant` with `DefaultTenant` |
+| `HasTenants`, `getTenants()`, `canAccessTenant()`, `HasDefaultTenant` | `tenancy.HasTenants[models.Store]` on the user, with `Tenants` and `CanAccessTenant`, and `tenancy.HasDefaultTenant[models.Store]` with `DefaultTenant` |
 | `HasName`, `HasAvatar` on the tenant | `tenancy.Tenant` with `TenantName`, and `tenancy.HasTenantAvatar` with `TenantAvatarURL` |
 | `Filament::getTenant()` | `tenancy.Key[int64](ctx)` |
 | `->tenantRoutePrefix(..)`, `->tenantMiddleware([..])` | `.TenantRoutePrefix(..)`, `.TenantMiddleware(..)` |
 | `->tenantDomain('{tenant:slug}.example.com')` | `.TenantDomain("{tenant}.example.com")` |
 | `->tenantRegistration(..)`, `->tenantProfile(..)` | `.TenantRegistration(page)`, `.TenantProfile(page)` |
-| `->tenantBillingProvider(..)`, `->requiresTenantSubscription()` | `.TenantBillingProvider(provider)`, a `tenancy.BillingProvider`, and `.RequiresTenantSubscription()` |
-| `$tenantOwnershipRelationshipName`, `$isScopedToTenant = false` | `.TenantOwnershipRelationship(func(o *models.Order) *int64 { return &o.StoreID })`, or `.WithoutTenantScope()`, on the resource. The boot refuses a resource that says neither. |
+| `->tenantBillingProvider(..)`, `->requiresTenantSubscription()` | `.TenantBillingProvider(provider)`, a `tenancy.BillingProvider[models.Store]`, and `.RequiresTenantSubscription()` |
+| `$tenantOwnershipRelationshipName`, `$isScopedToTenant = false` | `.TenantOwnershipRelationship(func(c *models.Coupon) *int64 { return &c.StoreID })`, or `.WithoutTenantScope()`, on the resource. The boot refuses a resource that says neither. |
 
 ## Resources
 
@@ -128,7 +130,7 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 | `form(Schema $schema)` | `.Form(func(o *models.Order) *form.Form { .. })` |
 | `table(Table $table)` | `.Table(func(o *models.Order) *table.Table { .. })` |
 | `infolist(Schema $schema)` | `.Infolist(func(o *models.Order) *entries.Infolist { .. })` |
-| `getEloquentQuery()` | `.QueryFunc(func(query *model.Builder[models.Order], user *models.User) *model.Builder[models.Order] { .. })`, which bounds every read and write |
+| `getEloquentQuery()` | `.QueryFunc(func(ctx context.Context, query *model.Builder[models.Order], user *models.User) *model.Builder[models.Order] { .. })`, which bounds every read and write |
 | `getRelations()` | `.RelationManagers(OrderItemsManager())` |
 | `getPages()` with `ListRecords`, `CreateRecord`, `EditRecord`, `ViewRecord` | The list, create, edit and View pages, which `WithoutCreatePage`, `WithoutEditPage` and `WithoutViewPage` leave out |
 | `ManageRecords` (a simple resource) | `.Simple()`: the list creates and edits in modals at `?create=1` and `?edit={key}` |
@@ -136,8 +138,8 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 | `mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()`, `mutateFormDataBeforeFill()` | `.MutateBeforeCreate`, `.MutateBeforeSave`, `.MutateBeforeFill`, over a typed `*form.FormData[models.Order]` |
 | `handleRecordCreation()`, `handleRecordUpdate()` | `.CreateRecordFunc`, `.SaveRecordFunc`, `.DeleteRecordFunc` |
 | `getRedirectUrl()`, `getCreatedNotification()` | `.CreatePageRedirectFunc`, `.EditPageRedirectFunc`, `.CreatedNotificationFunc`, `.SavedNotificationFunc` |
-| `->resourceCreatePageRedirect('index')` | `.ResourceCreatePageRedirect(halogen.RedirectPageIndex)` on the panel |
-| `EditRecord::stickyFormActions()` | The default; `.WithoutStickyFormActions()` turns it off, and `.Autosave(5 * time.Second)` saves by itself |
+| `->resourceCreatePageRedirect('index')`, `->resourceEditPageRedirect('view')` | `.ResourceCreatePageRedirect(halogen.RedirectPageIndex)`, `.ResourceEditPageRedirect(halogen.RedirectPageView)` on the panel |
+| `EditRecord::stickyFormActions()`, `$areFormActionsSticky` | Sticky by default; `.WithoutStickyFormActions()` turns it off, and `.Autosave(5 * time.Second)` saves by itself |
 | `OrderResource::getUrl('edit', ['record' => $order])` | `Orders().EditURL(ctx, order)` |
 | `CreateAction::make()->fillForm([..])` as a link | `Orders().CreateURL(ctx, func(data *form.FormData[models.Order]) { .. })` |
 | `getHeaderWidgets()`, `getFooterWidgets()` on a page | `.HeaderWidgets(..)`, `.FooterWidgets(..)`, restricted to some of the resource's pages with the widget's `On` |
@@ -148,7 +150,7 @@ A resource is a value of `panels.NewResource[models.Order]()`, whose setters tak
 | `$parentResource` | `.ParentResource(Orders(), func(i *models.OrderItem) **models.Order { return &i.Order })` |
 | `class CatalogCluster extends Cluster` with `$navigationIcon`, `$clusterBreadcrumb` | `halogen.NewCluster("Catalog").NavigationIcon(schema.IconStore).Breadcrumb(..)`, whose title, navigation label and breadcrumb take `i18n.Words` |
 | `$cluster = CatalogCluster::class` | `.Cluster(CatalogCluster)` on a resource, a page or a dashboard |
-| `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `.SoftDeletes(func(o *models.Order) **time.Time { return &o.DeletedAt })` |
+| `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `.SoftDeletes(func(p *models.Product) **time.Time { return &p.DeletedAt })` |
 | `restore()`, `forceDelete()` on the policy | `Restore` and `ForceDelete` in the resource's `Policy`, required with `SoftDeletes` |
 
 ## Forms
@@ -179,7 +181,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 | `->hiddenOn(Operation::Edit)`, `->disabledOn(..)` | `.HiddenOn(schema.OperationEdit)`, `.DisabledOn(..)` |
 | `->live()->afterStateUpdated(fn (Set $set) => ..)` | `.AfterStateUpdated(func(ctx context.Context, state *form.State) error { .. })`, which reads and writes the form's state on the server |
 | `->live(onBlur: true)`, `->live(debounce: 500)` | `.LiveOnBlur()`, `.LiveDebounced(500 * time.Millisecond)` |
-| `->suffixAction(Action::make('generate')..)` | `.SuffixAction(action.NewFormAction(GenerateSKU{}))`, a form action type |
+| `->suffixAction(Action::make(..)..)` | `.SuffixAction(action.NewFormAction(UseCustomerCountry{}))`, a form action type |
 | `->unique(ignoreRecord: true)` | `.Unique()`, which ignores the edited record |
 | `->rules([..])`, `->regex(..)` | `.Rules(..)` with Laravel for Go's rules, `.Regex(..)`, `.MinLength(..)`, and the resource's `RulesFunc` |
 | `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `New` |
@@ -198,27 +200,29 @@ Columns take pointers into the probe too, and [Tables, queries and filters](../t
 | `->badge()->color(..)->icon(..)` | `.Badge().Labels(..).Colors(..)`, and `.IconFunc(func(o *models.Order) schema.Icon { .. })` |
 | `->money('usd')`, `->dateTime()`, `->since()` | `.Money("USD")`, `.DateTime()`, `.Since()` |
 | `->counts('items')` | `table.NewCountTextColumn(&o.Items)` |
-| `->color(fn (Order $record) => ..)`, `->description(fn ..)` | `.ColorFunc(..)`, `.DescriptionFunc(..)`, run on the server per row |
+| `->color(fn (Order $record) => ..)`, `->description(fn ..)` | `.ColorFunc(..)`, `.DescriptionFunc(..)`, run on the server for each row |
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names, with `New` |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, with `New`, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.SearchableIndividually()`, read from `search_columns[col]` |
 | `->searchUsing(..)`, Scout | `.SearchMode(schema.SearchModeFullText)` or `schema.SearchModeTrigram`, or `.SearchFunc(func(ctx context.Context, query *model.Builder[models.Product], user *models.User, search string) *model.Builder[models.Product] { .. })` |
 | `->defaultSort('placed_at', 'desc')` | `.DefaultSort(&o.PlacedAt, table.SortDirectionDesc)` |
+| `->sortable(query: fn ..)` | `table.NewNamedSort("name", ..).QueryFunc(func(query *model.Builder[models.Order], direction table.SortDirection) *model.Builder[models.Order] { .. })`, a level of `.DefaultSortBy(..)` |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.Groups(table.NewGroup(&o.Status).Labels(..))`, `.DefaultGroup(..)` |
 | `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.Tabs(table.NewTab("pending").Filter(&o.Status, models.OrderStatusPending).BadgeCount())`, or a tab's `QueryFunc` |
 | `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.Paginated(10, 25, 50)`, `.CursorPaginate()`, `.SimplePaginate()` |
 | `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.MaxSelectableRecords(..)`, 1,000 unless set; `.SelectCurrentPageOnly()` |
 | `->poll('10s')` | `.Poll(10 * time.Second)` |
+| `->recordUrl(fn ..)`, `->recordUrl(null)` | `.RecordURLFunc(func(o *models.Order) string { .. })`, `.WithoutRecordURL()` |
 | `->recordClasses(..)`, `->striped()` | `.RecordColorFunc(..)`, `.Striped()` |
 | `->stackedOnMobile()` | The default: cards on phones, which `.WithoutStackedOnMobile()` turns off |
-| `->persistFiltersInSession()` and siblings | The default: the browser remembers each user's last query, which `.WithoutQueryPersistence()` turns off |
+| `->persistFiltersInSession()` and its siblings | The default: the browser remembers each user's last query, which `.WithoutQueryPersistence()` turns off |
 | `->records(fn () => ..)` from an API | `halogen.NewStoreResource` over a `TableSource` of your own records |
 | `->reorderable('sort')` | `.Reorderable(&c.Sort)`, authorized by the policy's `Reorder` |
 | `->summarize([Sum::make(), Average::make()])` | `.Summarize(table.NewSum(), table.NewAverage())` on a number column |
 
 ## Filters
 
-Filters are typed by the field they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
+Filters are typed by the field that they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -228,7 +232,7 @@ Filters are typed by the field they filter, and [Filter basics](../tables/filter
 | `SelectFilter::make('category')->relationship('category', 'name')` | `table.NewRelationshipSelectFilter(&p.Category, "name")` |
 | A date range built from `DatePicker`s | `table.NewDateFilter(&o.PlacedAt)` |
 | `TrashedFilter::make()` | `table.NewTrashedFilter()` |
-| `Filter::make('low_stock')->query(fn ..)` | `table.NewQueryFilter("low_stock").QueryFunc(func(query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] { .. })` |
+| `Filter::make('low_stock')->query(fn ..)` | `table.NewQueryFilter("low_stock").QueryFunc(func(ctx context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] { .. })` |
 | `QueryBuilder::make()->constraints([..])` | `table.NewQueryBuilder().Constraints(table.NewTextConstraint(&p.Name), table.NewNumberConstraint(&p.Price))` |
 | `->filtersLayout(FiltersLayout::AboveContent)`, `->deferFilters()` | `.FiltersLayout(schema.FiltersLayoutAboveContent)`; the filters of a popover, a modal or a sheet wait for Apply by default, and `.DeferFilters()` makes a layout beside the list wait too |
 
@@ -240,7 +244,7 @@ Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
 |---|---|
 | `TextEntry::make('total')->money('usd')` | `entries.NewTextEntry(&o.Total).Money("USD")` |
 | `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names, with `New`, in package `entries` |
-| `->visible(fn (Order $record) => ..)` | `.VisibleFunc(..)` or `.VisibleFor(policies.ViewOrderCost)`; a hidden entry's value never reaches the page |
+| `->visible(fn (Order $record) => ..)` | `.VisibleFunc(func(o *models.Order) bool { .. })` or `.VisibleFor(..)` with an ability; a hidden entry's value never reaches the page |
 
 ## Actions
 
@@ -261,7 +265,8 @@ Actions are types, and [Actions](../actions/index.md) covers their definition, a
 | `->url(fn ..)->openUrlInNewTab()` | `action.NewURLAction[models.Order]("Track parcel").URLFunc(..).OpenURLInNewTab()` |
 | `->chunkSelectedRecords(100)` in a job | `.Queued()`: jobs of 100 records with progress and a notification |
 | `->deselectRecordsAfterCompletion()` | `.DeselectRecordsAfterCompletion()` |
-| `EditAction`, `DeleteAction`, `ViewAction`, `CreateAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction`, `DeleteBulkAction` | Built-ins of the same names, as `action.NewEditAction()` |
+| `EditAction`, `DeleteAction`, `ViewAction`, `CreateAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction`, `DeleteBulkAction`, `RestoreBulkAction`, `ForceDeleteBulkAction` | Built-ins of the same names, as `action.NewEditAction()` |
+| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction`, `DetachBulkAction`, `DissociateBulkAction` | A relation manager's built-ins of the same names, as `action.NewAttachAction()` |
 | `ExportAction`, `ImportAction`, `ExportBulkAction` | The resource's `Export` and `Import`, and `action.NewExportBulkAction()` |
 | `->formats([ExportFormat::Xlsx, ExportFormat::Csv])`, a class implementing the `ExportFormat` contract | `export.New().Formats(xlsx.Workbook{}, export.CSV{})`, each an `export.Format`, the built-in ones and your own |
 
@@ -277,20 +282,20 @@ Dashboards and widgets are values and types, and [Dashboards and widgets](../wid
 | `StatsOverviewWidget` with `Stat::make(..)` | A widget type whose `Content` returns `widgets.NewStatsOverview(..)`, with `widgets.NewStat(..)` and `widgets.NewStatAggregate(orders).Count(ctx)` or `.Sum(ctx, ..)` |
 | `ChartWidget` with `getData()` and Trend | A widget type whose `Content` returns `widgets.NewLineChart()` with `widgets.NewTrend(orders, ..)` |
 | `TableWidget` | A widget type whose `Content` returns `widgets.NewTableWidget[models.Order]()` |
-| `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.VisibleFor(..)`, `.ColumnSpan(2)`, `.Eager()`, `.Poll(..)` on `widgets.New(ShopOverview{})` |
+| `canView()`, `$columnSpan`, `$isLazyLoaded`, `$pollingInterval` | `.VisibleFor(..)`, `.ColumnSpan(2)`, `.Eager()`, `.Poll(..)` on `widgets.New(ShopOverview{})` |
 
 ## Tests
 
-Tests send requests through `laraveltest` and read the pages with `halogentest`, and [Testing a panel](../testing/index.md) covers each helper.
+Tests send requests through `laraveltest` and read the pages with `halogentest`, and [Testing a panel](../testing/index.md) covers each helper. A record is named by its route key, which for Shop's orders is the number.
 
 | Filament 6 | Halogen |
 |---|---|
-| `livewire(ListOrders::class)->assertCanSeeTableRecords($orders)` | `halogentest.ReadList(t, browser.Get("/admin/orders")).AssertCanSeeTableRecords(order.ID)` |
+| `livewire(ListOrders::class)->assertCanSeeTableRecords($orders)` | `halogentest.ReadList(t, browser.Get("/admin/orders")).AssertCanSeeTableRecords(order.Number)` |
 | `->searchTable('10263')`, `->sortTable(..)`, `->filterTable(..)` | The list's query string: `?search=10263`, `?sort=-placed_at`, `?filter[status]=pending` |
 | `->fillForm([..])->call('create')` | `halogentest.ResourceAt("/admin/customers").Store(t, browser, map[string]any{"name": "Ann"})` |
 | `->assertHasFormErrors(['email'])` | `.AssertHasFormErrors("email")` on the form page that `halogentest.ReadFormPage` reads |
 | `->callAction('ship')` | `halogentest.CallAction(browser, "/admin/orders/10263", "mark-as-shipped", nil)` |
-| `->callTableBulkAction(..)` | `halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", []any{a.ID, b.ID}, nil)` |
+| `->selectTableRecords(..)->callAction(TestAction::make('ship')->table()->bulk())` | `halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", []any{a.Number, b.Number}, nil)` |
 | `->assertNotified()` | `halogentest.AssertNotified(t, response, schema.StatusSuccess, "Order #10263 shipped.")` |
 | `Filament::setCurrentPanel(..)`, `Filament::setTenant(..)` | The panel's and the tenant's path in the URL, such as `/admin/acme/orders` |
 
@@ -300,26 +305,25 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 
 | Filament 6 | In Halogen |
 |---|---|
-| Livewire components and Blade views in the panel | None. The panel is an Inertia app; write a [custom page](../pages/custom-pages.md) or [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
-| `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Visibility rules are typed expressions the browser interprets and the server checks again; nothing runs `eval`. |
+| Livewire components and Blade views in the panel | None. The panel is an Inertia app: write a [custom page](../pages/custom-pages.md) or a [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
+| `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Visibility rules are typed expressions that the browser interprets and the server checks again, and nothing runs `eval`. |
 | Strict authorization mode | None: every resource is strict. A policy without a function that the resource needs fails the boot. |
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
 | `make:filament-rich-content-custom-block` | None. Write the block's config type by hand for `form.NewCustomBlock`. |
-| A Vue or Svelte renderer | None. React is the renderer; a component written as a custom element runs under any renderer. |
-| Spatie, Shield and other third-party plugin integrations | None. Use Laravel for Go's policies, and your own models. |
+| The Spatie plugins and Shield | None. Use Laravel for Go's policies and your own models. |
 
 ## Halogen only
 
-These capabilities rest on Halogen’s contract, its boot checks or its SPA boundary, without a direct Filament counterpart.
+These capabilities rest on Halogen's contract, its boot checks or its SPA boundary, and Filament has no direct counterpart.
 
 | Halogen | Does |
 |---|---|
 | Typed fields and builders | A builder over a field of a type that it can't edit fails to compile, and one over a field that isn't a column fails the boot |
 | The [boot check](boot-errors.md) | `laravel.New` returns every misconfiguration of the panels at once, and the application doesn't start |
-| [`halogen:doctor`](commands.md#halogendoctor) | Checks the panel against its database: missing columns, indexes, unsafe defaults |
+| [`halogen:doctor`](commands.md#halogendoctor) | Checks the panel against its database: missing columns, indexes and unsafe defaults |
 | A renderer chosen as a value | `.Renderer(react.New())`, with the bundle embedded in the module and served from your binary |
 | [Custom elements](../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
-| [Projection](../resources/authorization.md) | Each page sends only the columns its fields, columns and entries show |
+| [Projection](../resources/authorization.md) | Each page sends only the columns that its fields, columns and entries show |
 | [Optimistic actions](../actions/optimistic.md) | `.Optimistic(..)` shows a run's outcome in its rows at once, or `.OptimisticFunc(..)` from the row as it shows, which sends the row's version; a refused run puts the rows back |
 | [Undo](../actions/undo.md) | A toast takes a run back |
 | [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |

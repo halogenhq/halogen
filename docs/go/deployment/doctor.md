@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run `halogen:doctor` after the migrations to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel settings that are unsafe outside development, and the tables and the disk that the panel's features need. It also lists each panel's plugins and themes. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads anything.
+Run `halogen:doctor` after the migrations to decide whether a release can take traffic. It reads each resource's table on the release's database, the panel settings that are unsafe outside development, and the tables and the disk that the panel's features need. It also lists each panel's plugins, themes and icon sets. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads anything.
 
 ## Run the doctor
 
@@ -21,7 +21,7 @@ Run the command with the release's configuration. It inspects each resource of t
 laravel halogen:doctor
 ```
 
-The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section lists the panel's findings, its plugins and themes, then each resource's abilities with the policy function that decides each one, and the resource's findings. A count of the problems closes the report. Shop's report on a production environment, its seed migrated on SQLite, opens with:
+The report has a section for each panel, headed **Panel**, or ``Panel `admin` `` when the application has several. A section lists the panel's findings, its plugins, themes and icon sets, then each resource's abilities with the policy function that decides each one, and the resource's findings. A count of the problems closes the report. Shop's report on a production environment, its seed migrated on SQLite, opens with:
 
 ```text
 Panel
@@ -49,7 +49,7 @@ No problems found.
 
 Read the abilities even when a resource has no finding. A policy without a `View` lets `Update` decide who views a record, as the orders' `view` row shows. A resource with soft deletes, an export, an import or a reorderable list adds the `restore`, `force_delete`, `export`, `import` or `reorder` row.
 
-## List the panel's plugins and themes [#list-the-panels-plugins]
+## List the panel's plugins, themes and icon sets [#list-the-panels-plugins]
 
 The **Plugins** table has a row for each plugin of the panel, in the order the panel added them. A plugin's issue template asks for this row first.
 
@@ -63,7 +63,7 @@ The **Plugins** table has a row for each plugin of the panel, in the order the p
 
 A plugin sets nothing for its version. [Module version](../plugins/reference.md#version) describes how the doctor finds it, and the schema version beside it.
 
-A panel with theme presets has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** is the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets.
+A panel with theme presets has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** is the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets. A panel with [icon sets](../panels/icons.md#icon-sets) has an **Icon sets** table, with each set's ID, such as `phosphor-icons`.
 
 ## Check the plugins for advisories
 
@@ -101,6 +101,7 @@ The document holds `panels`, an array with an object for each panel, and `proble
 | `findings` | The panel's own findings, as the sentences below |
 | `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when the binary records none), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `settings` (`checked` or `none`) |
 | `themes` | An object for each theme preset: `id` and `contract`, the version of the theme contract it targets |
+| `iconSets` | An object for each icon set, with its `id` |
 | `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`, the policy function) and `findings` |
 
 With `--advisories`, each plugin also holds `advisories`, an array that is empty when none names its version. An advisory holds its `id`, `severity` (`low`, `medium`, `high` or `critical`), `summary`, `url` and `fixed`, which is `null` while no version has the fix.
@@ -151,7 +152,7 @@ Back each `Unique` field with a unique index on its column alone. Validation can
 `products.name` is unique with no unique index on it alone, so two saves at once can both pass the check.
 ```
 
-On a tenant-owned resource, a unique index on the tenant's column and the field's, in either order, also counts, since the tenant's check adds its column. The doctor skips `UniqueWhere` and `UniqueIn`, whose conditions you review yourself.
+On a tenant-owned resource, a unique index on the tenant's column and the field's, in either order, also counts, since the tenant's check adds its column, and the finding names that pair too. The doctor skips `UniqueWhere` and `UniqueIn`, whose conditions you review yourself.
 
 ### A nullability mismatch
 
@@ -217,7 +218,7 @@ When the workflow store is the database, as `WORKFLOW_STORE=database` chooses, o
 The database has no `workflow_runs` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.
 ```
 
-[Give imports their tables](workers.md#give-imports-their-tables) shows the migrations.
+Run `laravel halogen:install --imports`, add the lines that it prints to `All`, and migrate. [Give imports their tables](workers.md#give-imports-their-tables) shows the migrations.
 
 ### The panel's own findings
 
@@ -237,7 +238,8 @@ Fix the setting or create the missing table, then run the doctor again with the 
 | No activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | No discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
 | No collaborative drafts table | Run the [collaborative editing](../realtime/collaborative-editing.md) migration, which `halogen:install --collaboration` writes. |
-| No `imported_rows` or workflow table | Run `halogen:install --imports`, then migrate, for the imports. |
+| No conversations or screens table | Run the [assistant](../integrations/assistant.md)'s migrations, which `halogen:install --assistant` writes. |
+| No `imported_rows` or workflow table | Run the migrations of [the imports' tables](#the-imports-tables). |
 
 ```text
 The default queue `sync` is `sync`, so queued actions, exports, imports and notifications run inside the request.
@@ -265,7 +267,7 @@ Each request inspects the tables, counts their rows, and writes and deletes a fi
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare column types, read full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists plugins and themes without judging them: a plugin built for another schema version, one whose `CheckSettings` or `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't tell whether the proxy is trusted, HTTPS is on, debug is off, or the workers and the scheduler run. The [production checklist](checklist.md) covers those.
+The doctor doesn't compare column types, read full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists plugins, themes and icon sets without judging them: a plugin built for another schema version, one whose `CheckSettings` or `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't tell whether the proxy is trusted, HTTPS is on, debug is off, or the workers and the scheduler run. The [production checklist](checklist.md) covers those.
 
 ## See also
 

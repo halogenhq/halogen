@@ -1,9 +1,9 @@
 use halogen_settings::Group;
-use laravel::db::seeder;
+use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, Morph, create, row};
 use laravel::time::{Timestamp, ToSpan};
 
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use super::publications::title;
 use super::staff::member;
@@ -30,61 +30,85 @@ enum LeadsWith {
     Meetup(&'static str),
 }
 
-/// The issues: subject, preheader, the editor's note and what it leads with.
-const ISSUES: [(&str, &str, &str, Option<LeadsWith>); 6] = [
+/// An issue: its subject, its preheader in English and in Vietnamese, the editor's note and what it
+/// leads with. A draft's preheader waits for its Vietnamese.
+type SeededIssue = (
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    &'static str,
+    Option<LeadsWith>,
+);
+
+const ISSUES: [SeededIssue; 6] = [
     (
         "Rust 1.92 lands",
         "Plus: a year of Rust in production",
+        Some("Thêm: một năm chạy Rust trong sản xuất"),
         "The release we've been waiting for is here.",
         Some(LeadsWith::Post("Rust 1.92: what changed")),
     ),
     (
         "Faster queries, fewer indexes",
         "Our PostgreSQL workshop, written up",
+        Some("Ghi chép buổi workshop PostgreSQL của chúng tôi"),
         "Bring a slow query to our next workshop.",
         Some(LeadsWith::Meetup("Hands-on PostgreSQL tuning")),
     ),
     (
         "Forms everyone can fill in",
         "Accessible React, step by step",
+        Some("React dễ tiếp cận, từng bước một"),
         "Accessibility is a feature. Here's how to ship it.",
         Some(LeadsWith::Post("A field guide to accessible forms")),
     ),
     (
         "Admin panels, type-safe",
         "Watch the stream again",
+        Some("Xem lại buổi phát trực tiếp"),
         "Thanks to everyone who joined us online.",
         Some(LeadsWith::Meetup("Type-safe admin panels")),
     ),
     (
         "WebAssembly beyond the browser",
         "Next week in Hanoi",
+        Some("Tuần sau tại Hà Nội"),
         "Our next meetup is about the server side of WebAssembly.",
         Some(LeadsWith::Meetup("WebAssembly beyond the browser")),
     ),
     (
         "The year in review",
         "Our best stories of the year",
+        None,
         "A draft of the year's last issue.",
         None,
     ),
 ];
 
 /// The Anvil's issues, numbered from 1 as The Forge's are, with the same parts.
-const ANVIL_ISSUES: [(&str, &str, &str, Option<LeadsWith>); 2] = [
+const ANVIL_ISSUES: [SeededIssue; 2] = [
     (
         "Rust on the ESP32",
         "Plus: six RISC-V boards on our bench",
+        Some("Thêm: sáu bo mạch RISC-V trên bàn thử của chúng tôi"),
         "Our first issue, for everyone who builds the hardware and the code on it.",
         Some(LeadsWith::Post("Rust on the ESP32-C6, a field guide")),
     ),
     (
         "Firmware that updates itself",
         "Over the air, and back again",
+        None,
         "A draft of our second issue.",
         None,
     ),
 ];
+
+// A preheader in each language that the newsletter's readers take it in.
+fn preheader(english: &str, vietnamese: Option<&str>) -> Option<Json<Value>> {
+    let mut lines = Map::from_iter([("en".to_owned(), Value::from(english))]);
+    lines.extend(vietnamese.map(|line| ("vi".to_owned(), Value::from(line))));
+    Some(Json(Value::Object(lines)))
+}
 
 /// The audience desk: The Forge's 500 subscribers across statuses, editions and languages, the first of
 /// them from its launch year, six issues of its newsletter (four sent, one scheduled, one draft), the
@@ -101,7 +125,7 @@ pub async fn audience() -> laravel::Result<()> {
     Subscriber::insert(subscribers).await?;
 
     let mut next = None;
-    for (number, (subject, preheader, intro, leads_with)) in (1..).zip(ISSUES) {
+    for (number, (subject, english, vietnamese, intro, leads_with)) in (1..).zip(ISSUES) {
         let status = match number {
             1..=4 => IssueStatus::Sent,
             5 => IssueStatus::Scheduled,
@@ -123,7 +147,7 @@ pub async fn audience() -> laravel::Result<()> {
             publication_id: forge.id,
             number,
             subject,
-            preheader,
+            preheader: preheader(english, vietnamese),
             lead_type: lead.as_ref().map(Morph::morph),
             lead_id: lead.as_ref().map(|lead| *lead.key()),
             intro,
@@ -147,14 +171,14 @@ pub async fn audience() -> laravel::Result<()> {
         .map(|index| subscriber(&anvil, index, joined(index)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(readers).await?;
-    for (number, (subject, preheader, intro, leads_with)) in (1..).zip(ANVIL_ISSUES) {
+    for (number, (subject, english, vietnamese, intro, leads_with)) in (1..).zip(ANVIL_ISSUES) {
         let sent = number == 1;
         let lead = lead(&anvil, leads_with).await?;
         create!(Issue {
             publication_id: anvil.id,
             number,
             subject,
-            preheader,
+            preheader: preheader(english, vietnamese),
             lead_type: lead.as_ref().map(Morph::morph),
             lead_id: lead.as_ref().map(|lead| *lead.key()),
             intro: format!("<p>{intro}</p>"),

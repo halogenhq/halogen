@@ -639,17 +639,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// again, with the input validated again, as the user may have lost access since.
     ///
     /// A record action, and an action on no record of a list's or a page's header, runs as one job,
-    /// whose toast is the run's notification. A bulk action freezes the selected keys and runs them
-    /// in chunks of 100 records, one job each, and a bulk collection action
-    /// runs as one job over every selected record that its user may run it on, under the same
-    /// [`max_selectable_records`](crate::table::Table::max_selectable_records). The user can cancel
-    /// the run while it goes, which skips the jobs that haven't started, and once it ends, a database
-    /// notification sums up what it did, so the panel needs
-    /// [`database_notifications`](crate::Panel::database_notifications), whose store's derive writes
-    /// the jobs, and the boot refuses a queued action without them. The page reloads what it shows
-    /// once a run that it followed ends. Each job runs once, for at most a minute unless
+    /// whose toast is the run's notification. A bulk action freezes the selected keys, up to
+    /// [`MAX_QUEUED_RECORDS`](super::MAX_QUEUED_RECORDS), and runs them in chunks of 100 records, one
+    /// job each. An [`atomic`](Self::atomic) one runs as one job that writes the whole selection in
+    /// one transaction, and a bulk collection action as one job over every selected record that its
+    /// user may run it on. The user can cancel the run while it goes, which skips the jobs that
+    /// haven't started, and once it ends, a database notification sums up what it did, so the panel
+    /// needs [`database_notifications`](crate::Panel::database_notifications), whose store's derive
+    /// writes the jobs, and the boot refuses a queued action without them. The page reloads what it
+    /// shows once a run that it followed ends. Each job runs once, for at most a minute unless
     /// [`timeout`](Self::timeout) says otherwise. A queued action neither downloads, nor shows its
-    /// outcome at once, nor offers an undo, and one on no record takes no upload.
+    /// outcome at once, nor offers an undo, nor takes a file in its modal, since a job has no session
+    /// for the files that a modal uploads.
     pub fn queued(mut self) -> Self {
         self.spec.queued = true;
         self

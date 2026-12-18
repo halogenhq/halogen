@@ -2324,6 +2324,7 @@ dependencies = [
  "halogen-redirects",
  "halogen-settings",
  "halogen-tags",
+ "halogen-translatable",
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",
@@ -2798,6 +2799,17 @@ dependencies = [
  "serde",
  "serde_json",
  "spatie-laravel-tags",
+]
+
+[[package]]
+name = "halogen-translatable"
+version = "0.1.0"
+source = "git+https://github.com/halogenhq/halogen-translatable?branch=main#75a110872a16ec2b530c5a86661df2b90c920832"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "serde_json",
+ "spatie-laravel-translatable",
 ]
 
 [[package]]
