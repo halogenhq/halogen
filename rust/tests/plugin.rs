@@ -814,7 +814,9 @@ async fn the_boot_fails_with_spaties_wildcards_on(_app: Application) {
 }
 
 #[laravel::test(app = create_with_team_roles_and_no_tenants)]
-#[should_panic(expected = "takes `Permissions::teams()` when it has tenants, and `Permissions::new()` when it has none")]
+#[should_panic(
+    expected = "takes `Permissions::teams()` when it has tenants, and `Permissions::new()` when it has none"
+)]
 async fn the_boot_fails_with_a_role_model_that_the_panels_tenants_dont_match(_app: Application) {
     unreachable!("the application boots before the test");
 }
