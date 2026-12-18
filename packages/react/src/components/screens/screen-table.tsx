@@ -16,11 +16,14 @@ type Props = {
     listUrl?: string;
     namespace: string;
     source: { visit: (params: ListParams) => void; loading: boolean };
+    // In an answer, whose panel leaves it its rows, its sort and its pages. The search, the filters, View and **Open
+    // the list** are on the screen's page.
+    inAnswer: boolean;
 };
 
 // A screen's table pages, sorts, searches and filters in place, on no page's props, and its rows open their records.
 // Its actions stay on the list, which **Open the list** leads to with the same query.
-export function ScreenTable({ data, heading, listUrl, namespace, source }: Props) {
+export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswer }: Props) {
     const t = useTranslator();
     const panel = usePanel();
     // The part's query names its tab, so the list's tabs, which would show All over a filtered part, stay on the list.
@@ -36,12 +39,13 @@ export function ScreenTable({ data, heading, listUrl, namespace, source }: Props
         namespace,
         prop: '',
         withoutPagination: !data.paginated,
+        withoutToolbar: inAnswer,
         recordUrl: (record: ResourceRecord) => recordUrl(base, resource, record),
         runnerFor: () => NO_RUNNER,
         url: base,
         runner: NO_RUNNER,
         source,
-        actions: listUrl && (
+        actions: listUrl && !inAnswer && (
             <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={listUrl} />}>
                 {t('screens.open_list')}
             </Button>
