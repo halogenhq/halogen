@@ -74,7 +74,7 @@ The table of runs reads `health_history`, the table of laravel-health's database
 
 `Health::cluster::<C>()` files the page in a cluster instead of a sidebar group. A home dashboard leaves the card out with `widgets.without::<HealthSummary<User>>()`.
 
-The plugin's texts are in its English catalog, `lang/en.json`.
+The plugin's texts are in its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`.
 
 ## Compatibility
 
