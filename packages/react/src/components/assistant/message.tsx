@@ -157,7 +157,6 @@ function Answered({ approval }: { approval: ToolApproval }) {
     );
 }
 
-// It points to the side while its line is closed, and down while it is open.
 function Chevron() {
     return (
         <ChevronRightIcon
