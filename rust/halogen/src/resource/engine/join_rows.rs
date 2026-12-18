@@ -102,6 +102,7 @@ impl RelatedValue for JoinRowValue {
             let new = self.read(write.record).await?;
             Ok((old != new).then(|| FieldChange {
                 field: JOIN_ROW.to_owned(),
+                label: None,
                 old,
                 new,
             }))

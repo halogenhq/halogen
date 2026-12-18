@@ -2,9 +2,11 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/wire"
@@ -15,7 +17,9 @@ type actionSnapshot struct {
 	id     any
 	before schema.ResourceRecord
 	fields []string
-	err    error
+	// What the action's run reports that it changed beyond the fields.
+	reported *bind.ActionChanges
+	err      error
 }
 
 func (r *resource) activityFields() []string {
@@ -32,7 +36,7 @@ func (r *resource) activityFields() []string {
 }
 
 func snapshotOf(res *resource, record any) actionSnapshot {
-	s := actionSnapshot{}
+	s := actionSnapshot{reported: &bind.ActionChanges{}}
 	s.id, s.err = res.recordKeyOf(record)
 	if s.err == nil {
 		s.fields = res.activityFields()
@@ -72,6 +76,31 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 	return changes, nil
 }
 
+// reporting returns r, on which the action's run on the record reports what it changes beyond the fields.
+func (s actionSnapshot) reporting(r *web.Request) *web.Request {
+	return r.WithContext(bind.ReportingChanges(r, s.reported))
+}
+
+func (s actionSnapshot) actionChanges() []ActionChange {
+	var changes []ActionChange
+	for _, reported := range s.reported.List() {
+		change := ActionChange{Name: reported.Name, Label: reported.Label, Old: reported.Old, New: reported.New}
+		if reported.Secret {
+			change.Old, change.New = maskedUnlessNull(change.Old), maskedUnlessNull(change.New)
+		}
+		changes = append(changes, change)
+	}
+	return changes
+}
+
+func maskedUnlessNull(value jsontext.Value) jsontext.Value {
+	if string(value) == "null" {
+		return value
+	}
+	return masked
+}
+
+// The undo puts back the fields alone: what the action changed beyond them is its own.
 func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, name, batch string) error {
 	changes, err := s.changes(record)
 	if err != nil {
@@ -83,10 +112,11 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	if s.id != nil {
 		key = fmt.Sprint(s.id)
 	}
+	reported := s.actionChanges()
 	if batch != "" {
-		return dispatchWrite(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, Batch: batch})
+		return dispatchWrite(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported, Batch: batch})
 	}
-	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, ActionChanges: reported})
 }
 
 func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, action *bind.Action, record any, name, batch string) error {

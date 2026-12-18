@@ -220,7 +220,7 @@ func (pg *resourcePages) runAction(r *web.Request, run actionRun, key string, re
 		stored.Hold(r)
 		var err error
 		before := snapshotOf(pg.resource, current)
-		if result, err = run.action.Handle(r, current, input); err != nil {
+		if result, err = run.action.Handle(before.reporting(r), current, input); err != nil {
 			return err
 		}
 		return before.dispatch(r, current, pg.resource.Labels().Slug, key, run.action.Schema.Name, "")

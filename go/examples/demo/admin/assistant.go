@@ -86,7 +86,7 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 			text = s.otherwise(ctx)
 		case read.asked < 0:
 		case read.failure != "":
-			text = strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Failed), "{error}", read.failure)
+			text = newsroom.Words.MessageWith(ctx, s.script.Failed, map[string]string{"error": read.failure})
 		case read.taken < len(s.script.Questions[read.asked].Steps):
 			step := s.script.Questions[read.asked].Steps[read.taken]
 			if step.Key != "" {
@@ -204,7 +204,7 @@ func (s *Scripted) otherwise(ctx context.Context) string {
 		return newsroom.Words.Message(ctx, s.script.OtherwiseNone)
 	}
 
-	return strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Otherwise), "{questions}", "- "+strings.Join(asks, "\n- "))
+	return newsroom.Words.MessageWith(ctx, s.script.Otherwise, map[string]string{"questions": "- " + strings.Join(asks, "\n- ")})
 }
 
 // For is the provider that answers user, whose fallback lists the questions
