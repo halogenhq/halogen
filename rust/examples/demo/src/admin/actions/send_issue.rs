@@ -60,7 +60,7 @@ impl Action<IssueResource> for SendIssue {
 }
 
 /// One reader's copy of a sent issue. Each reader's is a job of its own, so that an address that the
-/// mail server refuses fails that reader's alone, which an admin retries from the Failed Jobs of the
+/// mail server refuses fails that reader's alone, which an admin retries from the Failed jobs of the
 /// Operations plugin.
 #[derive(Clone, Debug, Queueable)]
 pub struct SendIssueEmail {

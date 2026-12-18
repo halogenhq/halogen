@@ -38,7 +38,7 @@ The sidebar follows the magazine's desks:
 - **Newsroom:** Posts with Categories under it, Archived posts, New post, Comments and Media. Tags are curated from a post.
 - **Events:** Meetups, Venues, the Calendar, Topics, the Tags plugin's page of the meetups' topics, for the editors, and Photos, the Media library plugin's page of the meetups' photos, for the community team and the editors.
 - **Audience:** Overview, which is the community team's dashboard, Subscribers and Issues.
-- **Administration,** folded until someone opens it: Staff, Backups, Website, Health, Operations, Analytics, Activity and Search Console. Website is a cluster that gathers Settings with the Redirects plugin's Redirects and Check a link. Operations is a cluster of the Operations plugin's Queues, Failed Jobs, Batches, Workflows and Schedule, for the editors and the admins. Backups and Health are the Backup and Health plugins' pages, for the admins.
+- **Administration,** folded until someone opens it: Staff, Backups, Website, Health, Operations, Analytics, Activity and Search Console. Website is a cluster that gathers Settings with the Redirects plugin's Redirects and Check a link. Operations is a cluster of the Operations plugin's Queues, Failed jobs, Batches, Workflows and Schedule, for the editors and the admins. Backups and Health are the Backup and Health plugins' pages, for the admins.
 
 A post, a staff member and a meetup have several pages each, such as a post's Comments, Tags and SEO preview, with a sub-navigation that shows each user the ones they may open.
 
