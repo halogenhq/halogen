@@ -386,7 +386,7 @@ fn changes<'a>(held: &Value, sent: &Map<String, Value>, locales: &'a [String]) -
     locales
         .iter()
         .filter_map(|locale| {
-            let stored = held.get(locale).filter(|value| !value.is_null());
+            let stored = held.get(locale);
             match sent.get(locale)? {
                 value if is_blank(value) => stored.is_some().then_some((locale.as_str(), None)),
                 value if stored == Some(value) => None,

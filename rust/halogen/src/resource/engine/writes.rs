@@ -327,7 +327,7 @@ pub trait RecordSave: Send + Sync {
     /// Inserts the record that `form` describes through the model's setters, or through the
     /// action's or the resource's replaced create. With `translations`, `form` holds each
     /// translatable column's empty map, and the insert then writes the maps that `translations`
-    /// sets on the record it created, before the model's `Created` event reaches its listeners.
+    /// sets on the record it created. The model's own create dispatches `Created` after them.
     fn insert<'a>(
         &'a self,
         form: FormInput,
