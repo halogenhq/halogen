@@ -80,6 +80,8 @@ pub struct ExposedAction {
     pub requires_version: bool,
     /// Whether it runs on the queue.
     pub is_queued: bool,
+    /// Whether it answers with a file, which only the panel's pages download, so that only they run it.
+    pub is_download: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
     /// The fields of its modal, in their order, whose labels name the values of its input.
@@ -118,6 +120,7 @@ impl ExposedAction {
             requires_password_confirmation: definition.requires_password_confirmation,
             requires_version: definition.requires_version,
             is_queued: definition.queued,
+            is_download: false,
             input,
         }
     }
@@ -295,6 +298,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
+                is_download: action.is_download(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Record,

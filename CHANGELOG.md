@@ -269,6 +269,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 - On PostgreSQL, a full-text search that also finds records outside its index, such as by an author's name, reads the keys that it finds in one query, and the list, its count, its export and the global search match them as one array. PostgreSQL could join the union of those keys as a nested loop and run it again for each row, when its statistics counted no row, and an export of 10,000 posts ran out its 5 minutes. MySQL, MariaDB and SQLite keep the union, which they read once.
+- Rust: a queued `atomic` bulk action runs as one job that writes the whole selection in one transaction, as in Go. It ran in jobs of 100 records, each of which rolled back its own alone.
+- Rust: a queued action whose modal has a file field fails the boot, as in Go. A queued record action failed once its job ran, as no session held the files.
+- Go: a queued run's job that outlasts its timeout fails each of its records as out of time, as in Rust. A run that took the cancelled context for one record's failure reported the rest as it went on, and its job as done.
+- Rust: the API and the MCP server refuse an action that answers with a file with a `406` before it runs, as in Go. They checked the run first, so an invalid input answered a `422`.
 
 ## [0.4.1] - 2026-12-17
 

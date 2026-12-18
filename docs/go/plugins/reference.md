@@ -30,7 +30,7 @@ A plugin is a value of its own type that implements `halogen.Plugin[U]`, and any
 
 `U` is the panel's user type. A plugin for one application names it, as `models.User`, and a plugin for any application takes it as a type parameter.
 
-A plugin that adds a link files it under the group that the panel gives it:
+A plugin that adds a link files it under the group that the panel gives it. This one reads the storefront's URL from `STOREFRONT_URL` in `Install`:
 
 ::include[../../../go/examples/shop/docs/plugins/reference/links/catalog_links.go#plugins/reference/1]{meta='title="admin/plugins/catalog_links.go"'}
 
@@ -122,7 +122,7 @@ A plugin may list another in its `Register`, as a suite adds its parts. The pane
 
 ## Registration [#register]
 
-`Plugins` calls each plugin's `Register` at once, in the order of the list, after the panel's setters that come before it in your code. A plugin that lists another registers it inside its own `Register`. `Register` adds the plugin's resources, pages, render hooks, routes, navigation items, widgets, stylesheets and asset modules through the panel's own setters. What it adds goes through the same checks as the application's own, and each problem names the plugin.
+`Plugins` calls each plugin's `Register` at once, in the order of the list, after the panel's setters that come before it in your code. A plugin that lists another registers it inside its own `Register`. `Register` adds the plugin's resources, pages, render hooks, routes, navigation items, widgets, catalogs, stylesheets and asset modules through the panel's own setters. What it adds goes through the same checks as the application's own, and each problem names the plugin.
 
 ## The panel's settings [#settings]
 
@@ -139,7 +139,7 @@ A plugin sets the panel's settings with the setters that your panel uses. Some a
 | `Widgets` | [Home dashboard widgets](#widgets) after the dashboard's own |
 | `ResourcesFunc` | Header, record and bulk actions and columns on every resource, the plugins' resources among them, as [Add actions and columns to every resource](../resources/list-page.md#add-actions-and-columns-to-every-resource) shows |
 | `AuthorizeFunc` | A hook that answers the panel's policy checks ahead of the policies, after the hooks added before |
-| `Catalog` | A [catalog](#labels-and-translations) of the plugin's labels |
+| `Catalog` | A [catalog](#labels-and-translations) of the plugin's labels, which the panel registers once |
 
 A plugin that files its link under one of the shop's groups declares that group. A panel without the group gets it, and a panel with it keeps its own:
 
@@ -160,7 +160,7 @@ A later call by your panel replaces its earlier one. A plugin sets one of these 
 - Where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go
 - Login and its field, registration, password reset and its pages, password confirmation, social login, the profile and `MultiFactorAuthentication` as a whole, the login limit and `Timebox`, the route slugs, `UserNameFunc` and `UserAvatarFunc`
 - The tenant and its domain, slug attribute, route prefix, registration, profile and billing
-- `FormDefaults`, the resources' redirects after a create and a save, the files disk and the upload limit, the session lock and its wait, the activity log, saved views, collaborative drafts, database notifications, the global search's debounce and keys, and the retention of exports
+- `FormDefaults`, the resources' redirects after a create and a save, the files disk and the upload limit, the session lock and its wait, the activity log, saved views, collaborative drafts, database notifications, the global search's debounce and keys, the retention of exports and `WorkbookImports`
 - The MCP server, the HTTP API, the OAuth server and the access tokens
 
 A plugin that sets one of them after your panel did, or after another plugin did, fails the boot. The error names the panel, the plugin and the setting:
@@ -191,21 +191,25 @@ If your plugin needs one, name it in the README with what it gives up. The appli
 
 ## Labels and translations
 
-A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, `i18n.NewCatalog`, and registers it in `Register` with the panel's `Catalog`. `LabelCount` and `LabelWith` word a counted message, or one with values, in the locale of each request that shows it.
+A plugin labels what it adds with a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) of its own, `i18n.NewCatalog`, and registers it in `Register` with the panel's `Catalog`. `LabelCount` and `LabelWith` word a counted message, or one with values, in the locale of each request that shows it. An element's words go in its props as `i18n.Label`s, as [Give the elements words in each locale](build.md#give-the-elements-words-in-each-locale) shows.
 
-The plugin ships its catalog's English, and the application translates it in the panel that shows it. `CatalogTranslations(catalog, locale, json)` gives the catalog the messages of a locale that the application keeps, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`. They come before the catalog's own, in that panel's requests and the jobs that those queue. The boot refuses a locale of the panel that neither the catalog nor the application translates:
+A plugin can't know the locales of the panels that install it, so the catalog that its `Register` adds needs `en` alone. In a locale of the panel that the catalog lacks, and for a key that a locale leaves out, its words read in `en`. List the plugin's locales in its README. The boot refuses a plugin's catalog that lacks `en` or one of its keys there, and a message whose key the catalog doesn't declare:
 
 ```text
-halogen: the admin panel: the stock-alerts catalog has no vi messages, a locale of the panel: add them with Messages("vi", ...), or with the panel's CatalogTranslations
+halogen: the admin panel: the stock-alerts plugin: the stock-alerts catalog's en messages lack "download"
 ```
 
-[Register every used catalog](../panels/languages.md#register-every-used-catalog) lists the catalog's other checks.
+The application gives the catalog a locale that it lacks, or rewords some of its messages, with the panel's `CatalogTranslations(catalog, locale, json)`, as Laravel keeps a package's in `lang/vendor/<package>/<locale>.json`. Those messages come before the catalog's own, in that panel's requests and the jobs that those queue.
+
+A catalog that the application registers itself needs every locale of the panel, a plugin's catalog too when your code adds it with `Catalog`. [Register every used catalog](../panels/languages.md#register-every-used-catalog) lists those checks, and how to translate a plugin's catalog.
 
 ## Fields over the plugin's own rows [#related-values]
 
-A plugin's field can keep its value in rows of its own, such as a media collection, a type of tags or a reorder point, with no column on the application's model. Implement `form.RelatedValue` and give it to `form.NewRelatedCustomField`, `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` or `entries.NewRelatedTextEntry`.
+A plugin's field can keep its value in rows of its own, such as a media collection, a type of tags or a reorder point, with no column on the application's model. Implement `form.RelatedValue` and give it to `form.NewRelatedCustomField`, `table.NewRelatedTextColumn` or `table.NewRelatedCustomColumn`. `entries.NewRelatedTextEntry` and `entries.NewRelatedCustomEntry` show what the View page loads through the field.
 
-The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
+The field's rules, visibility and conditions gate the value as they gate a column's, and its save runs in the record's transaction. `form.RelatedChecker`'s `Check` receives the record that an edit changes, so it refuses an item of another record, and `form.RelatedVersioner`'s `Version` says what of the value the edit page's version covers. [Keep a related value in your own tables](../extending/custom-components.md#keep-a-related-value-in-your-own-tables) lists what the value implements, and [Keep a product's reorder point](build.md#keep-a-products-reorder-point) builds one.
+
+A page of the plugin's over its own table filters by the values that its rows hold. A select filter reads those choices for the user on each visit with [`OptionsFunc`](../tables/select-filter.md#options_with), outside the resource's schema.
 
 ## Dashboard widgets [#widgets]
 
@@ -318,7 +322,8 @@ A panel may run every action in a transaction, and a plugin can't tell which app
 | A security setting that only the host sets | The plugin and the setting |
 | A second factor whose ID isn't the provider's own in kebab case | The ID |
 | Two widgets of one name, or a `WithoutPanelWidgets` that leaves out no widget of the panel | The widget's name |
-| A catalog without the messages of a panel's locale | The catalog, the locale and the keys |
+| A plugin's catalog without `en`, or an `en` message that it lacks | The plugin, the catalog and the keys |
+| A translation that names a key that the catalog doesn't declare | The locale, the catalog and the keys |
 | A component that the plugin's loaded modules don't list | The owner, the component and the renderer |
 | Two loaded modules that list one name | Both modules and the name |
 | A module's embedded file, stylesheet or namespace | The module and the path |
@@ -338,13 +343,13 @@ The panel reports every problem of the check at once, joined with `errors.Join`.
 - Its resources' and render hooks' schemas read as the contract describes them.
 - The props that the panel sets once on the plugin's components match their schemas in `schemas`.
 
-The test builds the panel with any ID, with tenants, or with the application's resources that a plugin generic over them needs. It runs neither `Install` nor `Boot`, and reads nothing from the public directory. Test a configured value, its branches and its startup on your panel:
+The test builds the panel with any ID, with tenants, or with the application's resources that a plugin generic over them needs. A panel with a queued action shows database notifications, so give it the test kit's with `DatabaseNotifications(halogentest.FixtureNotifications())`. The check runs neither `Install` nor `Boot`, and reads nothing from the public directory. Test a configured value, its branches and its startup on your panel:
 
 - `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set, and what `CheckSettings` refuses.
 - `laravel.New` returns the errors of `Install` and of each panel's `Boot`.
 - `halogentest.AssertWidgetVisible[W]` finds a plugin's widget on your home dashboard.
 
-[Test server extensions and stores](../testing/extensions.md) covers a plugin module's own tests.
+[Test server extensions and stores](../testing/extensions.md) covers a plugin module's own tests, with `halogentest.FixtureMigrations` for the notifications' table.
 
 ## See also
 

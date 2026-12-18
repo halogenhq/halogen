@@ -593,6 +593,7 @@ mod tests {
             requires_password_confirmation: false,
             requires_version,
             is_queued: false,
+            is_download: false,
             input: Some(json!({})),
             fields: Vec::new(),
         }

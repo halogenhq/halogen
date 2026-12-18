@@ -15,11 +15,17 @@ Show who changed an order, which fields changed and where the request came from.
 
 ## Define log storage
 
-Run `laravel halogen:install --activity-log`. It writes the store and the migration of its `activity_log` table. The store is a `*activitylog.Log[models.User]`, typed by the panel's user.
+Run the installer with the `--activity-log` flag:
+
+```shell
+laravel halogen:install --activity-log
+```
+
+It writes the store in `admin/activity_log.go` and the migration of its `activity_log` table. The store is a `*activitylog.Log[models.User]`, typed by the panel's user.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/activity_log.go#resources/activity-log/1]{meta='title="admin/activity_log.go"'}
 
-The command prints the line that adds the migration to `All` in `database/migrations/migrations.go`. Run `laravel migrate` after it.
+Add the `{Name, Run}` line that the command prints to `All` in `database/migrations/migrations.go`, then run `laravel migrate`.
 
 Each entry has a ULID, its time, its panel's path and its event. It may carry the actor's key, a resource's slug or a page's path, a record's key, a bulk run's batch and a tenant's key. Keys are text whatever the model's key type. The migration indexes the timelines, the actors and the batches. Deleting a user sets its entries' `user_id` to null. `origin` stays null for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values.
 
@@ -27,7 +33,7 @@ The store writes and reads the entries, and the panel narrows what each reader s
 
 ## Register storage and access
 
-Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. This panel keeps entries for a year, and `policies.ViewActivity` lets a user whose role is admin open Activity.
+Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. When the panel's package exists, the installer prints the `ActivityLog` setter instead of adding it. This panel keeps entries for a year, and `policies.ViewActivity` lets a user whose role is admin open Activity.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/panel.go#resources/activity-log/2]{meta='title="admin/panel.go"'}
 
