@@ -9,7 +9,6 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { HeaderActions } from '@/components/actions/header-actions';
-import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
@@ -24,6 +23,7 @@ import { chunks } from '@/lib/page-chunks';
 import type { PageLayout } from '@/types';
 
 const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton');
+const RelationManagers = lazyExport(chunks.relationManagers, 'RelationManagers');
 
 type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 
@@ -66,12 +66,15 @@ export default function Edit({
                 {relationManagers.length > 0 && (
                     <>
                         <RenderHook hook="relationManagerBefore" />
-                        <RelationManagers
-                            tabs={relationManagers}
-                            resource={resource}
-                            record={record}
-                            content={combined ? { label: t('actions.edit'), children: form } : undefined}
-                        />
+                        {/* Until the tabs' code arrives, a combined page shows its own tab alone. */}
+                        <Suspense fallback={combined ? form : null}>
+                            <RelationManagers
+                                tabs={relationManagers}
+                                resource={resource}
+                                record={record}
+                                content={combined ? { label: t('actions.edit'), children: form } : undefined}
+                            />
+                        </Suspense>
                         <RenderHook hook="relationManagerAfter" />
                     </>
                 )}

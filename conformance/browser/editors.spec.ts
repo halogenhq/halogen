@@ -82,7 +82,7 @@ test("the discussion composer's mentions open over the sheet, inside the view", 
     await page.goto('/admin/forge/posts/58/edit');
     // Minh reads the panel in Vietnamese.
     await page.getByRole('button', { name: /^Thảo luận/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Thảo luận' });
+    const sheet = page.getByRole('region', { name: 'Thảo luận' });
     const composer = sheet.getByRole('textbox', { name: 'Tin nhắn' });
     await composer.click();
     await composer.pressSequentially('@');

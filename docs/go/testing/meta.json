@@ -18,6 +18,7 @@
     "tenancy",
     "mcp",
     "http-api",
+    "assistant",
     "browser-tests",
     "---Reference---",
     "reference"

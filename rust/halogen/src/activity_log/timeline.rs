@@ -255,7 +255,7 @@ impl Narrowing {
     }
 
     // `opened` names the pages of the record that the viewer may open, whose own fields show.
-    fn changes(&self, changes: &[FieldChange], opened: &[String]) -> Vec<schema::ActivityChange> {
+    pub(crate) fn changes(&self, changes: &[FieldChange], opened: &[String]) -> Vec<schema::ActivityChange> {
         let pages = self
             .page_fields
             .iter()

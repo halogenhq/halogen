@@ -10,5 +10,9 @@ await build({ configFile: 'vite.ssr.config.ts', logLevel: 'warn', build: { outDi
 
 const { render } = await import(pathToFileURL(join(directory, 'ssr.js')).href);
 const rendered = [];
+// What the renders log, which the test reads rather than the job's output.
+const logged = [];
+console.error = (...values) => logged.push(values.join(' '));
 for (const page of JSON.parse(readFileSync(join(directory, 'pages.json'), 'utf8'))) rendered.push(await render(page));
 writeFileSync(join(directory, 'rendered.json'), JSON.stringify(rendered));
+writeFileSync(join(directory, 'logged.json'), JSON.stringify(logged));

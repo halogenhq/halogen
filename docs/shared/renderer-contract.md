@@ -90,7 +90,7 @@ The server reads the links to the pages' code from `manifest.json` and writes ea
 
 The renderer waits for that module before it draws the page, so it loads beside the code.
 
-The panel's other pages are the built-in ones that a visit opens, so a login page prefetches the dashboard, the list and the record pages. The guest pages, the OAuth consent page and the error page are never prefetched. Only static imports count: what a page loads with `import()` waits until the page asks for it. Entries load at their own URLs and are in neither of the two lists. The error page preloads the bundle's chunks alone.
+The panel's other pages are the built-in ones that a visit opens, so a login page prefetches the dashboard, the list and the record pages. The guest pages, the OAuth consent page and the error page are never prefetched, nor the screens' pages, which load on intent, as the assistant does. Only static imports count: what a page loads with `import()` waits until the page asks for it. Entries load at their own URLs and are in neither of the two lists. The error page preloads the bundle's chunks alone.
 
 Both lists grow with the bundle's chunks, so cut the code by the pages that use it rather than by what any two modules share. Import a page's layout in the page's own module and set it as Inertia's persistent `layout`, so that the manifest lists it among the page's imports.
 

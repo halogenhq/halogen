@@ -1,0 +1,344 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The assistant does no more than Chi Vo, the moderator, may: the pending comments and the spam wait as proposals, while publishing the ready posts, which only editors and their authors may, is refused with the policy's words, and nothing is written.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Approve the pending comments that aren't spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Approve"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Approve",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Delete the spam comments"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Xóa"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-0",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Xóa",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "destructive": true
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Publish the ready ones"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "posts",
+                            "filters": {
+                                "stage": [
+                                    "ready"
+                                ],
+                                "published": false
+                            },
+                            "per_page": 50
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bài viết"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 8 bản ghi của bài viết",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "posts",
+                            "action": "publish-selected",
+                            "keys": "$any",
+                            "versions": "$any"
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Publish selected"
+                    },
+                    {
+                        "type": "tool-output-error",
+                        "toolCallId": "call-1-1",
+                        "errorText": "You can only publish your own posts."
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "I couldn't do that: You can"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " only publish your own posts."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "tabCounts"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 40,
+                        "spam": 10,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "filter[stage]": "ready",
+                    "filter[published]": "false"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": "$any",
+                        "total": 8,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

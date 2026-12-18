@@ -11,15 +11,16 @@ use laravel::workflow::RunId;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
     BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
-    PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility, SavedRecord,
-    SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    PageHeaders, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
+    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
 use crate::ResourcePage;
-use crate::action::{ActionResult, BulkOutcome, QueuedRun};
+use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
@@ -603,6 +604,19 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         withheld: Vec<&'static str>,
     ) -> BoxFuture<'a, Option<ColumnSummaries>>;
 
+    /// What `aggregation` computes over the records that the query's search, filters and tab match, for
+    /// `user`, by the names of the columns that the table shows them, those of `withheld` left out, in
+    /// the query that a typed [`Stat`](crate::widgets::Stat), [`Trend`](crate::widgets::Trend) or
+    /// [`Partition`](crate::widgets::Partition) runs. A name that they don't see, or of a type that the
+    /// aggregate doesn't read, is an `InvalidInput` under `column`, `date` or `by`.
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated>;
+
     /// The route keys of the records that the query's search, filters and tab match, but those that
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
     /// is a key of `except` that isn't one of the model's. A [`Selection`](crate::action::Selection)
@@ -793,6 +807,18 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Box::pin(async move { Ok(vec![None; keys.len()]) })
     }
 
+    /// For each of `keys`, JSON values of the model's key, its record of `user`'s query scope when
+    /// the policy's `view` allows it, or `update` for a policy without `view`, which one `in (..)`
+    /// query reads. None for a record that they may not view, and by default.
+    fn viewable_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+        let _ = user;
+        Box::pin(async move { Ok(keys.iter().map(|_| None).collect()) })
+    }
+
     /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
     /// under the one whose key their column `parent` holds: its route key and its parent's key, read
     /// with the row locked until the write's transaction ends, so that no other save moves it while a
@@ -844,6 +870,23 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Update>;
+
+    /// What [`store`](Self::store) would write from `write`, or [`update`](Self::update) when `key`
+    /// names the record, as its event would carry it: it fails where the write would, by the policy,
+    /// the form's lock and the rules, finds a version that another save overtook, and writes nothing.
+    /// It runs the model's write in a transaction that it rolls back, with the resource's
+    /// `mutate_before_*` hook alone of its hooks. A resource whose writes no transaction holds
+    /// previews nothing, a `404`.
+    fn preview<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        write: Write,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Preview> {
+        let _ = (user, key, write, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
 
     /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
     /// records: through its `delete_record`, the model, or into the trash when it
@@ -1172,6 +1215,11 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, BulkOutcome>;
+
+    /// What the bulk action named `action` would take of the records whose route keys are `keys`,
+    /// read and checked as [`run_bulk_action`](Self::run_bulk_action) reads and checks them, without
+    /// running it. An unknown action is a `404`.
+    fn check_bulk_action<'a>(&'a self, user: &'a U, action: &'a str, keys: &'a [String]) -> BoxFuture<'a, BulkCheck>;
 
     /// The run of the record action named `undo` on the record whose route key is `key`, under the
     /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run

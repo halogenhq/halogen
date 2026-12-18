@@ -12,6 +12,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // MySQL costs an index by the lengths that its columns declare.
             table.string("status").length(20).default("pending");
             table.string("ip_address").length(45).nullable();
+            table.big_integer("lock_version").default(0);
             table.timestamps();
             table.soft_deletes();
 

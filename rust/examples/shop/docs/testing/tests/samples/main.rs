@@ -6,6 +6,7 @@
 
 mod accounts;
 mod actions;
+mod assistant;
 mod authorization;
 mod events_and_notifications;
 mod exports_and_imports;

@@ -1,0 +1,190 @@
+package rows
+
+import (
+	"encoding/json/v2"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// TestADecimalAverageRoundsATieAwayFromZero runs every case of
+// conformance/vectors/averages.json, which every language passes.
+func TestADecimalAverageRoundsATieAwayFromZero(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/averages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Sum     string `json:"sum"`
+			Count   int64  `json:"count"`
+			Average string `json:"average"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("averages.json has no cases")
+	}
+	for _, c := range vectors.Cases {
+		sum := numeric.MustParse(c.Sum)
+		got := DecimalAverage(&sum, c.Count)
+		if got == nil || got.String() != c.Average {
+			t.Errorf("%s over %d averages %v, not %s", c.Sum, c.Count, got, c.Average)
+		}
+	}
+	if got := DecimalAverage(nil, 0); got != nil {
+		t.Errorf("no value averages %v, not nothing", got)
+	}
+}
+
+func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t *testing.T) {
+	calendar := Calendar{Interval: schema.IntervalWeek, WeekStart: time.Monday}
+	now := time.Date(2026, time.December, 2, 15, 0, 0, 0, time.UTC)
+	from, to := calendar.Last(now, 3)
+	if want := time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC); !from.Equal(want) {
+		t.Fatalf("the trend starts on %s, not %s", from, want)
+	}
+	if want := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC); !to.Equal(want) {
+		t.Fatalf("the trend ends before %s, not %s", to, want)
+	}
+	days := []bucket{
+		{start: time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(2)},
+		{start: time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(1)},
+		{start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(4)},
+	}
+	points := fill(Aggregate{Function: FunctionCount}, calendar, from, to, now, days)
+	want := []Point{
+		{Start: time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC), Aggregate: 3},
+		{Start: time.Date(2026, time.November, 23, 0, 0, 0, 0, time.UTC)},
+		{Start: time.Date(2026, time.November, 30, 0, 0, 0, 0, time.UTC), Aggregate: 4, Partial: true},
+	}
+	if len(points) != len(want) {
+		t.Fatalf("the trend has %d weeks, not %d", len(points), len(want))
+	}
+	for i, point := range points {
+		if !point.Start.Equal(want[i].Start) || point.Aggregate != want[i].Aggregate || point.Partial != want[i].Partial {
+			t.Errorf("week %d is %+v, not %+v", i, point, want[i])
+		}
+	}
+}
+
+func TestAnAverageOfWeeksDaysWeighsEachDayByItsRows(t *testing.T) {
+	got := combine(Aggregate{Function: FunctionAvg}, []bucket{{value: numeric.FromInt(10), count: 1}, {value: numeric.FromInt(4), count: 3}})
+	if got != 5.5 {
+		t.Errorf("the week's average is %v, not 5.5", got)
+	}
+}
+
+func TestAnExactAverageOfWeeksDaysDividesTheirSumsTotal(t *testing.T) {
+	average := Aggregate{Function: FunctionAvg, Kind: KindDecimal}
+	got := combine(average, []bucket{{value: numeric.MustParse("10.00"), count: 2}, {value: numeric.MustParse("0.05"), count: 2}})
+	if got != 2.51 {
+		t.Errorf("the week's average is %v, not 2.51, 10.05 / 4 at the totals' scale", got)
+	}
+}
+
+func row(key *string, value int64) groupRow {
+	sum := numeric.FromInt(value)
+
+	return groupRow{Key: key, Value: &sum, Count: value}
+}
+
+func TestAPartitionHasAGroupForEachOptionInItsOrderAndZeroWhereNoRowHoldsIt(t *testing.T) {
+	named := []Named{{Value: "subscribed", Label: "Subscribed"}, {Value: "pending", Label: "Pending"}, {Value: "bounced", Label: "Bounced"}}
+	got := arranged(Aggregate{Function: FunctionCount}, []groupRow{row(new("pending"), 4), row(new("subscribed"), 9)}, named, false)
+	if want := []float64{9, 4, 0}; !equal(got.Values, want) || got.Other != nil {
+		t.Errorf("the groups are %v with %v other, not %v", got.Values, got.Other, want)
+	}
+}
+
+func TestARowWithoutAValueOrOfAnUndeclaredOneCountsUnderOther(t *testing.T) {
+	named := []Named{{Value: "subscribed", Label: "Subscribed"}}
+	got := arranged(Aggregate{Function: FunctionCount}, []groupRow{row(new("subscribed"), 2), row(nil, 3), row(new("archived"), 5)}, named, false)
+	if !equal(got.Values, []float64{2}) || got.Other == nil || *got.Other != 8 {
+		t.Errorf("the groups are %v with %v other, not [2] with 8", got.Values, got.Other)
+	}
+}
+
+func TestTheValuesPastTheFirst49CountUnderOther(t *testing.T) {
+	var named []Named
+	var read []groupRow
+	for i := range MaxGroups + 1 {
+		value := strconv.Itoa(i)
+		named = append(named, Named{Value: value, Label: value})
+		read = append(read, row(new(value), 1))
+	}
+	got := arranged(Aggregate{Function: FunctionCount}, read, named, false)
+	if len(got.Values) != MaxGroups-1 || got.Other == nil || *got.Other != 2 {
+		t.Errorf("%d groups with %v other, not %d with 2", len(got.Values), got.Other, MaxGroups-1)
+	}
+}
+
+func TestABooleanReadsTheDatabasesOneAndZeroAsTrueAndFalse(t *testing.T) {
+	named := []Named{{Value: "true", Label: "Yes"}, {Value: "false", Label: "No"}}
+	for _, keys := range [][2]string{{"1", "0"}, {"true", "false"}, {"t", "f"}} {
+		got := arranged(Aggregate{Function: FunctionCount}, []groupRow{row(new(keys[1]), 6), row(new(keys[0]), 1)}, named, true)
+		if !equal(got.Values, []float64{1, 6}) || got.Other != nil {
+			t.Errorf("%v reads as %v with %v other, not [1 6]", keys, got.Values, got.Other)
+		}
+	}
+}
+
+func TestTheSmallestValueOfOtherIsTheLeastOfItsGroups(t *testing.T) {
+	named := []Named{{Value: "a", Label: "A"}}
+	got := arranged(Aggregate{Function: FunctionMin, Column: "rent"}, []groupRow{row(new("a"), 7), row(new("b"), 5), row(new("c"), 3)}, named, false)
+	if !equal(got.Values, []float64{7}) || got.Other == nil || *got.Other != 3 {
+		t.Errorf("the groups are %v with %v other, not [7] with 3", got.Values, got.Other)
+	}
+}
+
+func equal(got, want []float64) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+
+	return true
+}
+
+func keyGroup(key *string, count int64) KeyGroup {
+	return KeyGroup{Key: key, value: numeric.FromInt(count), count: count}
+}
+
+func TestRelatedRecordsRankByValueThenKeyAndTheRestCountUnderOther(t *testing.T) {
+	count := Aggregate{Function: FunctionCount}
+	var groups []KeyGroup
+	for key := 1; key <= 60; key++ {
+		groups = append(groups, keyGroup(new(strconv.Itoa(key)), 1))
+	}
+	groups = append(groups, keyGroup(new("70"), 5), keyGroup(nil, 3))
+	top, rest := Ranked(count, groups)
+	if len(top) != MaxGroups-1 || *top[0].Key != "70" || *top[1].Key != "1" || *top[48].Key != "48" {
+		t.Errorf("the keys rank as %v", keysOf(top))
+	}
+	if other := Other(count, rest); len(rest) != 13 || other == nil || *other != 15 {
+		t.Errorf("%d groups under other, at %v, not 13 at 15", len(rest), other)
+	}
+	if Other(count, nil) != nil {
+		t.Error("no rest shows an other")
+	}
+}
+
+func keysOf(groups []KeyGroup) []string {
+	keys := make([]string, len(groups))
+	for i, group := range groups {
+		keys[i] = *group.Key
+	}
+
+	return keys
+}

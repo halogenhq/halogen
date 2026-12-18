@@ -1,0 +1,185 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "A read in a first step, then an answer in a second.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "call",
+            "toolCallId": "call-1",
+            "toolName": "list-records",
+            "title": "List the ready posts",
+            "input": {
+                "resource": "posts",
+                "read": "ready"
+            }
+        },
+        {
+            "event": "output",
+            "toolCallId": "call-1",
+            "output": {
+                "summary": "Read 2 posts",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ]
+            }
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "text",
+            "id": "text-1",
+            "delta": "Two posts are ready: Rust in production and Go for the panel."
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "tool-input-available",
+            "toolCallId": "call-1",
+            "toolName": "list-records",
+            "input": {
+                "resource": "posts",
+                "read": "ready"
+            },
+            "dynamic": true,
+            "title": "List the ready posts"
+        },
+        {
+            "type": "tool-output-available",
+            "toolCallId": "call-1",
+            "output": {
+                "summary": "Read 2 posts",
+                "records": [
+                    {
+                        "title": "Rust in production",
+                        "url": "/admin/forge/posts/12"
+                    },
+                    {
+                        "title": "Go for the panel",
+                        "url": "/admin/forge/posts/14"
+                    }
+                ]
+            }
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "text-start",
+            "id": "text-1"
+        },
+        {
+            "type": "text-delta",
+            "id": "text-1",
+            "delta": "Two posts are ready: Rust in production and Go for the panel."
+        },
+        {
+            "type": "text-end",
+            "id": "text-1"
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "completed"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "completed"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "dynamic-tool",
+                "toolName": "list-records",
+                "toolCallId": "call-1",
+                "state": "output-available",
+                "input": {
+                    "resource": "posts",
+                    "read": "ready"
+                },
+                "title": "List the ready posts",
+                "output": {
+                    "summary": "Read 2 posts",
+                    "records": [
+                        {
+                            "title": "Rust in production",
+                            "url": "/admin/forge/posts/12"
+                        },
+                        {
+                            "title": "Go for the panel",
+                            "url": "/admin/forge/posts/14"
+                        }
+                    ]
+                }
+            },
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "text",
+                "text": "Two posts are ready: Rust in production and Go for the panel.",
+                "state": "done"
+            }
+        ]
+    }
+}

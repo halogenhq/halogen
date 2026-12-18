@@ -2,7 +2,7 @@
 // `#[singleton]`.
 
 use std::any::TypeId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problem
 use crate::action::queued::TimeBudget;
 use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
-    ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
+    ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkCheck, BulkOutcome,
     DeleteAction, DeleteBulkAction, EditAction, QueuedRun, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
 use crate::activity_log::timeline::opened_pages;
@@ -37,6 +37,7 @@ use crate::resource::Sealed;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
+use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::engine::finders::record_object;
 use crate::resource::pages::action_page;
 use crate::resource::{
@@ -54,6 +55,7 @@ use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, TableAccess, Tabl
 use crate::trace::Trace;
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage, SubNavigationPage};
+use laravel::validation::InvalidInput;
 
 const READ_PAGE: u64 = 100;
 
@@ -1493,6 +1495,22 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async { Ok(None) })
     }
 
+    /// A store's records live outside the database's queries, so none aggregates them.
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a R::User,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated> {
+        let _ = (user, query, aggregation, withheld);
+        Box::pin(async {
+            Err(InvalidInput::new()
+                .with("aggregate", "These records can't be aggregated.")
+                .into())
+        })
+    }
+
     fn matching_keys<'a>(
         &'a self,
         user: &'a R::User,
@@ -2101,6 +2119,29 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 ran_on_resource(user, self.slug(), action.name()).await?;
             }
             Ok(result)
+        })
+    }
+
+    fn check_bulk_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        keys: &'a [String],
+    ) -> BoxFuture<'a, BulkCheck> {
+        Box::pin(async move {
+            let bulk_action = self.parts().toolbar_actions.find(action)?;
+            let slug = self.slug();
+            let store = laravel::resolve::<R::Store>().await?;
+            let mut accesses = HashMap::new();
+            for key in keys {
+                if let Some(record) = store.find(key, user).await? {
+                    let access = bulk_action
+                        .record_access(user, &ErasedRecord::new(slug, &record))
+                        .await?;
+                    accesses.insert(key.clone(), access);
+                }
+            }
+            Ok(BulkCheck::new(keys, accesses))
         })
     }
 
