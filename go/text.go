@@ -67,6 +67,6 @@ var Catalog = i18n.NewCatalog("permissions",
 	textAbilityForceDelete, textAbilityExport, textAbilityImport, textAbilityReorder, textAbilityShareViews,
 	textAbilityAuthorizeSave, textAssignLabel, textAssignHeading, textAssignDescription,
 	textAssignGive, textAssignTake, textAssignSaved, textUsersColumn, textUsersFilter, textChangesRoles,
-	textLacksAbility, textLacksRole, textSuperAdminOnly, textRenameSuperAdmin,
+	textLacksRole, textSuperAdminOnly, textRenameSuperAdmin,
 	textDeleteSuperAdmin, textLastSuperAdmin, textGlobalRole, textNameTaken, textUnknownRole,
 ).Messages("en", english)

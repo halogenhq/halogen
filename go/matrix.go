@@ -9,8 +9,6 @@ import (
 	spatie "github.com/spatie/laravel-permission-go"
 	"go.laravel.com/auth"
 	"go.laravel.com/str"
-	"go.laravel.com/validation"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -18,10 +16,10 @@ import (
 
 // abilities is a role's matrix: the names of the abilities that it grants,
 // which Spatie keeps as the role's permissions, among those that the panel
-// checks. An editor changes only the names that they hold, so a save keeps
-// whatever else the role grants: another panel's names, those that the editor
-// lacks, and those that the panel no longer checks until an editor who holds
-// one removes it.
+// checks. An editor checks only the names that they hold, which Options
+// leaves enabled and the panel refuses the others of, and a save keeps
+// whatever else the role grants: the names that the editor lacks, and those
+// that the panel no longer checks until an editor who holds one removes it.
 type abilities[U auth.Authenticatable] struct {
 	plugin *Plugin[U]
 }
@@ -57,30 +55,6 @@ func (a abilities[U]) granted(ctx context.Context, role *Role) ([]string, error)
 	slices.Sort(names)
 
 	return names, nil
-}
-
-// Check refuses a name that the save would newly grant and that its editor
-// doesn't hold.
-func (a abilities[U]) Check(ctx context.Context, record *Role, value []string, check *form.Check) error {
-	stored, err := a.granted(ctx, record)
-	if err != nil {
-		return err
-	}
-	found, err := a.plugin.grantsOf(ctx, auth.User[U](ctx))
-	if err != nil {
-		return err
-	}
-	var invalid validation.Errors
-	for _, name := range value {
-		if !slices.Contains(stored, name) && !found.holds(name) {
-			invalid.Add(check.Field, Catalog.MessageWith(ctx, textLacksAbility, map[string]string{"ability": name}))
-		}
-	}
-	if len(invalid) > 0 {
-		return &web.InputError{Fields: invalid}
-	}
-
-	return nil
 }
 
 // Save writes the difference between what the role grants and value, among
