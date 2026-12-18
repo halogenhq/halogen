@@ -7,6 +7,7 @@
 // it had.
 import type { Page } from '@playwright/test';
 
+import { newsroom } from './backend';
 import { expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
@@ -39,7 +40,8 @@ test("an admin reads and types the writers' fees in her language", async ({ page
     // The admin reads English again whatever fails, since the suite's other scenarios sign her in.
     try {
         await page.goto('/admin/forge');
-        const fees = page.getByRole('region', { name: 'Writer fees this month' });
+        // The widget's heading reads in her language too, from The Forge's catalog.
+        const fees = page.getByRole('region', { name: newsroom('vi')['widgets.writer_fees'], exact: true });
         await expect(fees.getByText(VIETNAMESE_DONG).first(), 'the Writer fees widget writes đồng in Vietnamese').toBeVisible();
 
         await page.goto(PAID_POSTS);
