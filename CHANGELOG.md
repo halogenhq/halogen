@@ -6,6 +6,7 @@ All notable changes to `halogen-operations` are documented in this file. The for
 
 ### Added
 
+- Vietnamese, beside English, in both editions: the plugin's catalog has `lang/vi.json`, key for key of `lang/en.json`.
 - A Queues page with a card for the default connection's queue and each queue that the plugin names, which says how long its oldest job has waited, and the lists of the failed jobs, the batches and the workflows' runs, each with a page of its own.
 - Forgetting a failed job or a selection of them, cancelling a batch or a run and retrying a run, for the users who manage the queued work. In Go, retrying a failed job, a selection of them and a batch's.
 - A Schedule page for an application with a schedule monitor.

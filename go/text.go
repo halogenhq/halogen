@@ -124,6 +124,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
+//go:embed lang/vi.json
+var vietnamese []byte
+
 // Catalog is what the plugin says, in English. An application gives it the
 // messages of its panel's other locales with the panel's CatalogTranslations.
 var Catalog = i18n.NewCatalog("operations",
@@ -150,7 +153,7 @@ var Catalog = i18n.NewCatalog("operations",
 	textScheduleTask, textScheduleHealth, textScheduleRuns, textScheduleLastFinished, textScheduleNever,
 	textScheduleNextDue, textScheduleSync, textScheduleHealthy, textScheduleRunning, textScheduleFailed,
 	textScheduleLate, textScheduleNotSynced, textScheduleEmptyHeading, textScheduleEmptyDescription,
-).Messages("en", english)
+).Messages("en", english).Messages("vi", vietnamese)
 
 // The words of a value that a table or an entry labels when it's built, with
 // no request to read the locale of, until Halogen takes a catalog's label for

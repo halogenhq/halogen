@@ -19,7 +19,7 @@ The sidebar counts the failed jobs, and the scheduled tasks that failed, are lat
 
 Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
 
-The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` in each edition, which say the same where they share a key.
+The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` and `lang/vi.json` in each edition, which say the same where they share a key.
 
 ## Who sees it
 
@@ -43,7 +43,7 @@ A card counts the jobs that wait, those delayed and those running, for the defau
 | The scheduled tasks | Until `schedule-monitor:sync` has synced every task, every task is "Not synced", since laravel-schedule-monitor answers for none while one is missing ([spatie/laravel-schedule-monitor-rust#18](https://github.com/spatie/laravel-schedule-monitor-rust/issues/18)) | Each task by itself |
 | The schedule on MySQL and MariaDB | Installs | laravel-schedule-monitor-go's migration fails there ([spatie/laravel-schedule-monitor-go#2](https://github.com/spatie/laravel-schedule-monitor-go/issues/2)), and the [Go README](go/README.md#the-schedule-page) has the way around it |
 | The tasks that the monitor follows | The ones that the application gives its `ScheduleMonitor` | Every named task of the application's schedule, Halogen's own among them |
-| Another language than English | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
+| Another language than English and Vietnamese | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
 
 After an outage, hundreds of jobs fail at once, so both editions forget a selection of them, and Go retries one. Forgetting a selection asks to confirm it with its count, and the activity log keeps an entry for each job.
 
