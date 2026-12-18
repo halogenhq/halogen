@@ -20,7 +20,17 @@ Add `ActionDefinition::queued` to a record, bulk or collection action. `ArchiveS
 
 ::include[../../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/1]{meta='title="src/admin/actions/archive_selected.rs"'}
 
-The request checks access and input, counts the run against the action's rate limit, and dispatches it. A record action runs as one job. A bulk run fixes the selected route keys in groups of 100, up to 100,000 records, one job each. A collection action puts its selection in one job and keeps the resource's collection limit.
+The request checks access and input, counts the run against the action's rate limit, and dispatches it:
+
+| Action | Jobs |
+|---|---|
+| Record action | One job |
+| Bulk action | The selected route keys, frozen up to 100,000 records, in jobs of 100 records each |
+| `atomic` bulk action | One job that writes the whole selection in one transaction |
+| Collection action | One job, whose `handle` receives the whole selection |
+| Action on no record | One job |
+
+An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted.
 
 A [relation manager](../resources/relation-managers.md) queues its row and toolbar actions the same way, and so do a plugin's resources and pages that are generic over the panel's user.
 
