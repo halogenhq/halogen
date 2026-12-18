@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -126,7 +127,7 @@ func validateRelated(ctx context.Context, field bind.Input, value reflect.Value,
 	column := field.Field.Column
 	values, ok := value.Interface().(map[string]any)
 	if !ok && !value.IsNil() {
-		invalid.Add(column, fmt.Sprintf("The %s field is invalid.", field.AttributeIn(ctx)))
+		invalid.Add(column, strings.ReplaceAll(messages.Message(ctx, "validation.invalid"), ":attribute", field.AttributeIn(ctx)))
 		return invalid, nil
 	}
 	access, err := itemAccess(ctx, field)
@@ -213,11 +214,8 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 	}
 	for _, kind := range items.Kinds {
 		if kind.MaxItems > 0 && counts[kind.Block] > kind.MaxItems {
-			blocks := "blocks"
-			if kind.MaxItems == 1 {
-				blocks = "block"
-			}
-			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label.Message(ctx), blocks))
+			message := strings.NewReplacer(":attribute", attribute, ":max", strconv.Itoa(kind.MaxItems), ":label", kind.Label.Message(ctx))
+			invalid.Add(column, message.Replace(messages.Choice(ctx, "validation.max_blocks", kind.MaxItems)))
 		}
 	}
 	for _, failure := range distinct(ctx, column, items, list) {

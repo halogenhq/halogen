@@ -598,7 +598,7 @@ impl ItemForm for BlockForms {
     }
 
     /// The error of a list that holds more blocks of a type than its `max_items`.
-    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput) {
+    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput, wording: &crate::form::Wording) {
         let attribute = field.field_rules().attribute(&field.label());
         for block in &self.0 {
             let Some(max) = block.max_items else {
@@ -606,12 +606,12 @@ impl ItemForm for BlockForms {
             };
             let of_type = |item: &&Value| item.get("type").and_then(Value::as_str) == Some(block.name);
             if items.iter().filter(of_type).count() > max as usize {
-                let most = format!(
-                    "{max} {} {}",
-                    block.label.text(),
-                    if max == 1 { "block" } else { "blocks" }
-                );
-                errors.add(field.name(), format!("The {attribute} field holds at most {most}."));
+                let message = wording
+                    .count_message("validation.max_blocks", u64::from(max))
+                    .replace(":attribute", &attribute)
+                    .replace(":max", &max.to_string())
+                    .replace(":label", &block.label.text());
+                errors.add(field.name(), message);
             }
         }
     }

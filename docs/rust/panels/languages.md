@@ -20,7 +20,7 @@ Serve a [panel](index.md) in Spanish, with English for the messages that you hav
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/1]{meta='title="src/admin/mod.rs"'}
 
-The crate embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface.
+The crate embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface. Its `validation.*` keys word the fields' validation messages, whose English is the framework's own, so a translation of them gives the forms' errors in the locale too.
 
 A message names its values as `:name`, which a translation keeps. A counted message has a form for each [CLDR plural category](../../shared/catalog.md#placeholders-and-plurals) of the locale, as `auth.throttled.one` and `auth.throttled.other`. A tag matches whatever its case, and `pt_BR` reads as `pt-BR`.
 

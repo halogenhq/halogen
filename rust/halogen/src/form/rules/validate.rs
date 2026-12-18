@@ -1,7 +1,7 @@
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
-use super::RuleKind;
+use super::{RuleKind, Wording};
 use crate::form::expr::FieldStates;
 use crate::form::translatable;
 use crate::form::{Field, FieldAccess, FormSpec, Operation};
@@ -14,9 +14,13 @@ impl FormSpec {
         operation: Operation,
         mut unique: impl FnMut(&'static str) -> R,
     ) -> Rules {
-        self.extend_rules(Rules::new(), operation, &FieldStates::default(), |name| {
-            Some(unique(name))
-        })
+        self.extend_rules(
+            Rules::new(),
+            operation,
+            &FieldStates::default(),
+            |name| Some(unique(name)),
+            &Wording::english(),
+        )
     }
 
     // On edit it must ignore the record being edited, so that the record can keep its own value.
@@ -26,6 +30,7 @@ impl FormSpec {
         operation: Operation,
         states: &FieldStates,
         mut unique: impl FnMut(&'static str) -> Option<R>,
+        wording: &Wording,
     ) -> Rules {
         self.fields()
             .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
@@ -34,18 +39,22 @@ impl FormSpec {
                 let required = field.is_required_on(operation) || states.is_required(name);
                 let field_rules = field.field_rules();
                 if field.is_translatable() {
-                    return locale_rules(rules, field, required);
+                    return locale_rules(rules, field, required, wording);
                 }
                 let rules = rules
-                    .field(name, field_rules.rules(required))
+                    .field(name, field_rules.rules(required, wording))
                     .label(name, field_rules.attribute(&field.label()));
                 let rules = if field_rules.each.is_empty() {
                     rules
                 } else {
-                    rules.each_value(name, field_rules.each.clone())
+                    rules.each_value(name, field_rules.each_rules(wording))
                 };
                 let rules = match field.is_unique().then(|| unique(name)).flatten() {
-                    Some(unique) => rules.field(name, [field_rules.with_message(RuleKind::Unique, unique.into())]),
+                    Some(unique) => {
+                        let unique = unique.into();
+                        let key = super::key_of(RuleKind::Unique);
+                        rules.field(name, [field_rules.with_message(RuleKind::Unique, key, unique, wording)])
+                    }
                     None => rules,
                 };
                 if field.is_nullable() {
@@ -65,7 +74,7 @@ impl FormSpec {
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
         let access = FieldAccess::default();
-        let (states, mut input) = self.resolve(operation, input, record, &access, &[])?;
+        let (states, mut input) = self.resolve(operation, input, record, &access, &[], &Wording::english())?;
         self.validate_resolved(operation, &states, &mut input, &access, Rules::new(), unique)
             .await?;
         Ok(input)
@@ -80,8 +89,9 @@ impl FormSpec {
         rules: Rules,
         mut unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<()> {
+        let wording = Wording::current().await;
         let mut errors = match self
-            .extend_rules(rules, operation, states, |name| Some(unique(name)))
+            .extend_rules(rules, operation, states, |name| Some(unique(name)), &wording)
             .validate(input)
             .await
         {
@@ -89,7 +99,7 @@ impl FormSpec {
             Err(validation::ValidationError::Invalid(errors)) => errors,
             Err(validation::ValidationError::Failed(error)) => return Err(error),
         };
-        self.check_translations(input, &mut errors);
+        self.check_translations(input, &mut errors, &wording);
         self.resolve_items(operation, input, access, &mut errors).await?;
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
@@ -97,14 +107,20 @@ impl FormSpec {
 
 // Each content locale's value takes the field's rules under `title.vi`, labelled with the locale, and those that the
 // field requires take `required`.
-fn locale_rules(rules: Rules, field: &Field, required: bool) -> Rules {
+fn locale_rules(rules: Rules, field: &Field, required: bool, wording: &Wording) -> Rules {
     let locales = translatable::current()
         .map(|locales| locales.available)
         .unwrap_or_default();
-    locale_rules_in(rules, field, required, locales)
+    locale_rules_in(rules, field, required, locales, wording)
 }
 
-pub(crate) fn locale_rules_in(rules: Rules, field: &Field, required: bool, locales: Vec<ContentLocale>) -> Rules {
+pub(crate) fn locale_rules_in(
+    rules: Rules,
+    field: &Field,
+    required: bool,
+    locales: Vec<ContentLocale>,
+    wording: &Wording,
+) -> Rules {
     let field_rules = field.field_rules();
     let attribute = field_rules.attribute(&field.label());
     let first = locales.first().map(|locale| locale.code.clone());
@@ -116,7 +132,10 @@ pub(crate) fn locale_rules_in(rules: Rules, field: &Field, required: bool, local
     locales.into_iter().fold(rules, |rules, locale| {
         let path = format!("{}.{}", field.name(), locale.code);
         rules
-            .field(path.clone(), field_rules.rules(required.contains(&locale.code)))
+            .field(
+                path.clone(),
+                field_rules.rules(required.contains(&locale.code), wording),
+            )
             .label(path.clone(), format!("{attribute} ({})", locale.label))
             .nullable(path)
     })
@@ -132,9 +151,10 @@ impl FormSpec {
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
         imported: &[String],
+        wording: &Wording,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         self.check_items_for_processing(&input)?;
-        self.check_lists_for_processing(&input)?;
+        self.check_lists_for_processing(&input, wording)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
         for field in &fields {
@@ -158,7 +178,10 @@ impl FormSpec {
                     .find(|field| field.name() == name)
                     .map(|field| field.field_rules().attribute(&field.label()))
                     .unwrap_or_default();
-                errors.add(name, format!("The {label} field's expressions never settle."));
+                errors.add(
+                    name,
+                    wording.message("validation.unsettled").replace(":attribute", &label),
+                );
             }
             laravel::Error::from(errors)
         })?;

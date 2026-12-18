@@ -5,6 +5,7 @@ use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
 use super::date_time_picker::{Date, DateTimePicker, DateTimePickerSpec};
+use crate::form::word;
 use crate::form::{
     Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
 };
@@ -99,9 +100,11 @@ where
         };
         if <S as DateTime>::NULLABLE {
             for (end, other) in [(&mut range.start, last), (&mut range.end, first)] {
-                end.field
-                    .rules_mut()
-                    .add(RuleKind::Required, Rule::required_with([other]));
+                end.field.rules_mut().add_keyed(
+                    RuleKind::Required,
+                    "validation.required_with",
+                    Rule::required_with([other]),
+                );
             }
         }
         let range = Self {
@@ -378,8 +381,7 @@ impl ValidationRule for EndsFromStart {
         };
         match end.compare(start) {
             Some(Ordering::Less) => Err(field.reject(
-                Message::new("The :attribute field must be a date after or equal to :date.")
-                    .with("date", field.other_label(self.start)),
+                Message::new(word("validation.after_or_equal").await).with("date", field.other_label(self.start)),
             )),
             _ => Ok(()),
         }

@@ -182,15 +182,19 @@ impl Panels {
 
 // The message of `key` in the catalogs of the request's panel, whatever its users' type, or in Halogen's own outside one.
 pub(crate) async fn message(key: &'static str) -> laravel::Result<String> {
-    static HALOGEN: LazyLock<Translator> = LazyLock::new(Translator::default);
+    Ok(translator().await?.message(&i18n::locale(), key).to_owned())
+}
+
+// The catalogs of the request's panel, whatever its users' type, or Halogen's own outside one.
+pub(crate) async fn translator() -> laravel::Result<Arc<Translator>> {
+    static HALOGEN: LazyLock<Arc<Translator>> = LazyLock::new(Arc::default);
     let panels = laravel::resolve::<Panels>().await?;
     let name = current_id();
     let mounted = panels.0.read().unwrap_or_else(PoisonError::into_inner);
-    let translator = mounted
+    Ok(mounted
         .iter()
         .find(|panel| name.as_deref() == Some(panel.key.name))
-        .map_or(&*HALOGEN, |panel| &*panel.translator);
-    Ok(translator.message(&i18n::locale(), key).to_owned())
+        .map_or_else(|| Arc::clone(&HALOGEN), |panel| Arc::clone(&panel.translator)))
 }
 
 /// The panel of the users `U` that the request reached, or that the request which dispatched the job

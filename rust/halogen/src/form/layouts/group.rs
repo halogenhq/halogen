@@ -284,7 +284,14 @@ mod tests {
         let resolve = |input| {
             let (_, written) = form
                 .spec
-                .resolve(Operation::Create, object(input), None, &FieldAccess::default(), &[])
+                .resolve(
+                    Operation::Create,
+                    object(input),
+                    None,
+                    &FieldAccess::default(),
+                    &[],
+                    &crate::form::Wording::english(),
+                )
                 .unwrap();
             Value::Object(written)
         };

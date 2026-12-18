@@ -16,12 +16,14 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -385,7 +387,7 @@ func (f Form) unsettled(ctx context.Context, columns []string, asked Precognitio
 	for _, column := range columns {
 		at := slices.IndexFunc(f.Inputs, func(field bind.Input) bool { return field.Field.Column == column && field.Writes(f.Operation) })
 		if at >= 0 && asked.Validates(column) {
-			invalid.Add(column, fmt.Sprintf("The %s field's expressions never settle.", f.Inputs[at].AttributeIn(ctx)))
+			invalid.Add(column, strings.ReplaceAll(messages.Message(ctx, "validation.unsettled"), ":attribute", f.Inputs[at].AttributeIn(ctx)))
 		}
 	}
 
@@ -586,18 +588,17 @@ func (f Field) FieldSpec() (ptr any, rules []validation.Rule, label, invalid str
 	return f.Ptr, f.Rules, f.Label, ""
 }
 
-// WithMessages returns rules with the messages that replace those of their
-// failures, by the rule's name, or rules as they are without any.
+// WithMessages returns rules whose failures read in the request's locale:
+// the message that messages gives the rule, by its name, or else the one of
+// core's catalog that words a framework rule's.
 func WithMessages(rules []validation.Rule, messages map[string]string) []validation.Rule {
-	if len(messages) == 0 {
-		return rules
-	}
 	wrapped := make([]validation.Rule, len(rules))
 	for i, inner := range rules {
 		switch inner := inner.(type) {
 		case rule.EachRule:
 			// The messages are the field's own, not its items'.
-			wrapped[i] = inner
+			items, label, invalid := inner.EachSpec()
+			wrapped[i] = rule.Each(WithMessages(items, nil)...).Label(label).Invalid(invalid)
 		case interface{ UnwrapRules() []validation.Rule }:
 			wrapped[i] = rule.When(true, WithMessages(inner.UnwrapRules(), messages)...)
 		default:
@@ -622,7 +623,10 @@ func (m messageRule) Validate(ctx context.Context, field validation.Field) error
 		return err
 	}
 	message, ok := m.messages[failure.Rule]
-	if !ok {
+	if !ok && failure.Message == "" {
+		message = frameworkMessage(ctx, failure.Rule, field)
+	}
+	if message == "" {
 		return err
 	}
 	replaced := *failure

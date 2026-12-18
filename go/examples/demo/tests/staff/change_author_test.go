@@ -95,7 +95,7 @@ func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 
 	halogentest.CallAction(editor.WithoutRedirects(), record, "change-author", map[string]any{"user_id": int64(math.MaxInt64)}).
 		AssertUnprocessable().
-		AssertInvalidMessage("user_id", "The selected new author is invalid.")
+		AssertInvalidMessage("user_id", "New author đã chọn không hợp lệ.")
 	halogentest.CallAction(editor.WithoutRedirects(), record, "change-author", map[string]any{}).
 		AssertUnprocessable().
 		AssertInvalid("user_id")

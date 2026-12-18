@@ -380,12 +380,12 @@ type requiredWith struct {
 }
 
 // Validate fails on an empty end beside a filled one.
-func (r requiredWith) Validate(_ context.Context, field validation.Field) error {
+func (r requiredWith) Validate(ctx context.Context, field validation.Field) error {
 	if !field.Empty() || field.Other(r.other).Empty() {
 		return nil
 	}
 
-	return &validation.Failure{Rule: string(RuleKindRequired), Message: "The :attribute field is required when :values is present.", Replace: map[string]string{"values": r.label}}
+	return &validation.Failure{Rule: string(RuleKindRequired), Message: messages.Message(ctx, "validation.required_with"), Replace: map[string]string{"values": r.label}}
 }
 
 // Implicit runs the rule on an empty end.
@@ -399,7 +399,7 @@ type endsFromStart struct {
 }
 
 // Validate fails on an end before the start.
-func (r endsFromStart) Validate(_ context.Context, field validation.Field) error {
+func (r endsFromStart) Validate(ctx context.Context, field validation.Field) error {
 	end, ok := momentOf(field.Value, time.UTC)
 	start, started := momentOf(field.Other(r.start).Value, time.UTC)
 	if !ok || !started {
@@ -410,7 +410,7 @@ func (r endsFromStart) Validate(_ context.Context, field validation.Field) error
 		before = end.clock.Before(start.clock)
 	}
 	if before {
-		return &validation.Failure{Rule: "after_or_equal", Message: "The :attribute field must be a date after or equal to :date.", Replace: map[string]string{"date": r.label}}
+		return &validation.Failure{Rule: "after_or_equal", Message: messages.Message(ctx, "validation.after_or_equal"), Replace: map[string]string{"date": r.label}}
 	}
 
 	return nil

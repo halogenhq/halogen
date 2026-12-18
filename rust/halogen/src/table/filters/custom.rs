@@ -130,7 +130,8 @@ impl FilterInput {
                 return Ok((self.accepts)(values));
             };
             let access = FieldAccess::default();
-            let (states, mut values) = match form.resolve(Operation::Create, values, None, &access, &[]) {
+            let wording = crate::form::Wording::current().await;
+            let (states, mut values) = match form.resolve(Operation::Create, values, None, &access, &[], &wording) {
                 Ok(resolved) => resolved,
                 Err(_) => return Ok(false),
             };

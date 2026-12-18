@@ -2,6 +2,7 @@ use laravel::validation::{self, InputValue, Message, Rule, RuleError, Validation
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::messages::{Wording, key_of, word};
 use super::{RuleKind, attribute};
 use crate::form::Operation;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, type_of, typed};
@@ -15,7 +16,8 @@ pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
     unique: bool,
     distinct: bool,
-    rules: Vec<(Option<RuleKind>, Rule)>,
+    // With the key of core's catalog that words the rule, for a rule of the framework.
+    rules: Vec<(Option<RuleKind>, Option<&'static str>, Rule)>,
     messages: Vec<(RuleKind, Label)>,
     attribute: Option<Label>,
     max_length: Option<usize>,
@@ -26,7 +28,7 @@ pub(crate) struct FieldRules {
     choices: Option<(Vec<(String, Label)>, bool)>,
     keywords: Map<String, Value>,
     json_patterns: Vec<String>,
-    pub(super) each: Vec<Rule>,
+    pub(super) each: Vec<(Option<&'static str>, Rule)>,
     invalid_patterns: Vec<(String, String)>,
 }
 
@@ -105,7 +107,17 @@ impl FieldRules {
         if kind == RuleKind::Ulid {
             self.json_patterns.push(ULID.to_owned());
         }
-        self.rules.push((Some(kind), rule));
+        self.rules.push((Some(kind), key_of(kind), rule));
+    }
+
+    /// Adds a rule of Halogen's own, which words its failure itself.
+    pub(crate) fn add_own(&mut self, kind: RuleKind, rule: Rule) {
+        self.rules.push((Some(kind), None, rule));
+    }
+
+    /// Adds a framework's rule whose message `key` words, rather than its kind's.
+    pub(crate) fn add_keyed(&mut self, kind: RuleKind, key: &'static str, rule: Rule) {
+        self.rules.push((Some(kind), Some(key), rule));
     }
 
     pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
@@ -123,11 +135,23 @@ impl FieldRules {
     }
 
     pub(crate) fn add_custom(&mut self, rule: Rule) {
-        self.rules.push((None, rule));
+        self.rules.push((None, None, rule));
     }
 
-    pub(crate) fn add_each(&mut self, rules: impl IntoIterator<Item = Rule>) {
+    /// Adds rules that each of the list's items passes, with the key of core's catalog that words
+    /// each, for a framework's rule.
+    pub(crate) fn add_each(&mut self, rules: impl IntoIterator<Item = (Option<&'static str>, Rule)>) {
         self.each.extend(rules);
+    }
+
+    pub(crate) fn each_rules(&self, wording: &Wording) -> Vec<Rule> {
+        self.each
+            .iter()
+            .map(|(key, rule)| match key {
+                Some(key) => rule.clone().message(wording.message(key)),
+                None => rule.clone(),
+            })
+            .collect()
     }
 
     fn add_with_pattern(&mut self, kind: RuleKind, rule: Rule, pattern: &str) {
@@ -148,15 +172,22 @@ impl FieldRules {
         self.attribute.as_ref().map_or_else(|| attribute(label), Label::text)
     }
 
-    pub(crate) fn with_message(&self, kind: RuleKind, rule: Rule) -> Rule {
-        match self.messages.iter().find(|(known, _)| *known == kind) {
-            Some((_, message)) => rule.message(message.text()),
-            None => rule,
+    /// `rule` with the field's message for `kind`, or else with `key`'s in the request's locale.
+    pub(crate) fn with_message(&self, kind: RuleKind, key: Option<&str>, rule: Rule, wording: &Wording) -> Rule {
+        match (self.messages.iter().find(|(known, _)| *known == kind), key) {
+            (Some((_, message)), _) => rule.message(message.text()),
+            (None, Some(key)) => rule.message(wording.message(key)),
+            (None, None) => rule,
         }
     }
 
-    pub(crate) fn required(&self) -> Rule {
-        self.with_message(RuleKind::Required, Rule::required())
+    pub(crate) fn required(&self, wording: &Wording) -> Rule {
+        self.with_message(
+            RuleKind::Required,
+            key_of(RuleKind::Required),
+            Rule::required(),
+            wording,
+        )
     }
 
     pub(crate) fn max_length(&mut self, max: usize) {
@@ -209,7 +240,7 @@ impl FieldRules {
 
     pub(crate) fn color(&mut self, rule: Option<Rule>) {
         self.rules
-            .retain(|(kind, _)| !matches!(kind, Some(RuleKind::HexColor | RuleKind::Color)));
+            .retain(|(kind, _, _)| !matches!(kind, Some(RuleKind::HexColor | RuleKind::Color)));
         self.patterns.retain(|pattern| pattern != HEX_COLOR);
         match rule {
             Some(rule) => self.add(RuleKind::Color, rule),
@@ -218,7 +249,7 @@ impl FieldRules {
     }
 
     pub(crate) fn replace(&mut self, kind: RuleKind, rule: Rule) {
-        self.rules.retain(|(known, _)| *known != Some(kind));
+        self.rules.retain(|(known, _, _)| *known != Some(kind));
         self.add(kind, rule);
     }
 
@@ -239,7 +270,11 @@ impl FieldRules {
     pub(crate) fn one_of_options(&mut self, options: Vec<(String, Label)>, list: bool) {
         let values = options.iter().map(|(value, _)| value.clone()).collect();
         self.choices = Some((options, list));
-        let rule = (Some(RuleKind::OneOf), Rule::custom(OneOfOptions { values, list }));
+        let rule = (
+            Some(RuleKind::OneOf),
+            key_of(RuleKind::OneOf),
+            Rule::custom(OneOfOptions { values, list }),
+        );
         match self.options {
             Some(index) => self.rules[index] = rule,
             None => {
@@ -301,12 +336,12 @@ impl FieldRules {
     }
 
     // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
-    pub(crate) fn rules(&self, required: bool) -> Vec<Rule> {
+    pub(crate) fn rules(&self, required: bool, wording: &Wording) -> Vec<Rule> {
         required
-            .then(|| self.required())
+            .then(|| self.required(wording))
             .into_iter()
-            .chain(self.rules.iter().map(|(kind, rule)| match kind {
-                Some(kind) => self.with_message(*kind, rule.clone()),
+            .chain(self.rules.iter().map(|(kind, key, rule)| match kind {
+                Some(kind) => self.with_message(*kind, *key, rule.clone(), wording),
                 None => rule.clone(),
             }))
             .collect()
@@ -332,8 +367,8 @@ impl ValidationRule for Numeric {
         };
         match (valid, self) {
             (true, _) => Ok(()),
-            (false, Self::Decimal) => Err(field.reject(Message::new("The :attribute field must be a number."))),
-            (false, Self::Integer) => Err(field.reject(Message::new("The :attribute field must be an integer."))),
+            (false, Self::Decimal) => Err(field.reject(Message::new(word("validation.numeric").await))),
+            (false, Self::Integer) => Err(field.reject(Message::new(word("validation.integer").await))),
         }
     }
 }
@@ -356,8 +391,8 @@ impl ValidationRule for IpVersion {
         };
         match (valid, self) {
             (true, _) => Ok(()),
-            (false, Self::V4) => Err(field.reject(Message::new("The :attribute field must be a valid IPv4 address."))),
-            (false, Self::V6) => Err(field.reject(Message::new("The :attribute field must be a valid IPv6 address."))),
+            (false, Self::V4) => Err(field.reject(Message::new(word("validation.ipv4").await))),
+            (false, Self::V6) => Err(field.reject(Message::new(word("validation.ipv6").await))),
         }
     }
 }
@@ -392,7 +427,7 @@ impl ValidationRule for OneOfOptions {
         if valid {
             Ok(())
         } else {
-            Err(field.reject(Message::new("The selected :attribute is invalid.")))
+            Err(field.reject(Message::new(word("validation.in").await)))
         }
     }
 }

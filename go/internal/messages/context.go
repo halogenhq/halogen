@@ -28,4 +28,17 @@ func Message(ctx context.Context, key string) string {
 	return key
 }
 
+// Choice returns the form of key's counted message that the plural rules of
+// the locale of ctx give count, as Message reads it.
+func Choice(ctx context.Context, key string, count int) string {
+	if t, ok := ctx.Value(translatorKey{}).(*Translator); ok {
+		return t.Choice(i18n.Locale(ctx), key, count)
+	}
+	if t, err := english(); err == nil {
+		return t.Choice(i18n.English, key, count)
+	}
+
+	return key
+}
+
 var english = sync.OnceValues(New)

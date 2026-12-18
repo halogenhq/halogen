@@ -40,8 +40,8 @@
             "response": {
                 "status": 422,
                 "json": {
-                    "message": "The publish at field must be a valid date.",
-                    "errors": { "published_at": ["The publish at field must be a valid date."] }
+                    "message": "Trường publish at phải là ngày hợp lệ.",
+                    "errors": { "published_at": ["Trường publish at phải là ngày hợp lệ."] }
                 }
             }
         },

@@ -955,7 +955,8 @@ impl Items {
     ) -> laravel::Result<()> {
         let one = self.is_one();
         let items = self.entries_mut(value);
-        self.form.check_list(items, field, errors);
+        self.form
+            .check_list(items, field, errors, &crate::form::Wording::current().await);
         for (index, item) in items.iter_mut().enumerate() {
             let path = if one {
                 field.name().to_owned()
@@ -1086,8 +1087,8 @@ pub(super) trait ItemForm: Send + Sync {
 
     fn format(&self, item: Value) -> laravel::Result<Value>;
 
-    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput) {
-        let _ = (items, field, errors);
+    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput, wording: &crate::form::Wording) {
+        let _ = (items, field, errors, wording);
     }
 }
 
@@ -1135,9 +1136,10 @@ impl FormSpec {
         errors: &mut InvalidInput,
     ) -> laravel::Result<Map<String, Value>> {
         let mut item_errors = InvalidInput::new();
-        let item = match self.resolve(operation, item, None, access, &[]) {
+        let wording = crate::form::Wording::current().await;
+        let item = match self.resolve(operation, item, None, access, &[], &wording) {
             Ok((states, mut item)) => {
-                if let Err(invalid) = item_rules(self, operation, &states).validate(&item).await {
+                if let Err(invalid) = item_rules(self, operation, &states, &wording).validate(&item).await {
                     match invalid {
                         ValidationError::Invalid(invalid) => item_errors = invalid,
                         ValidationError::Failed(error) => return Err(error),
@@ -1202,8 +1204,8 @@ fn check_counts<'a>(
 }
 
 // Only the fields of a layout's related record can be `unique`, which the save checks once the form is valid.
-fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates) -> Rules {
-    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>)
+fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates, wording: &crate::form::Wording) -> Rules {
+    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>, wording)
 }
 
 pub(crate) fn format_items(field: &Field, value: Value) -> laravel::Result<Value> {

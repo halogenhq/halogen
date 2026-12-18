@@ -289,13 +289,21 @@ impl FormSpec {
     }
 
     // A value that isn't a map of locales is no translatable field's.
-    pub(crate) fn check_translations(&self, input: &Map<String, Value>, errors: &mut InvalidInput) {
+    pub(crate) fn check_translations(
+        &self,
+        input: &Map<String, Value>,
+        errors: &mut InvalidInput,
+        wording: &crate::form::Wording,
+    ) {
         for field in self.fields().filter(|field| field.is_translatable()) {
             if let Some(value) = input.get(field.name())
                 && !matches!(value, Value::Object(_) | Value::Null)
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), format!("The {label} field is invalid."));
+                errors.add(
+                    field.name(),
+                    wording.message("validation.invalid").replace(":attribute", &label),
+                );
             }
         }
     }
@@ -521,7 +529,13 @@ mod tests {
 
     fn errors(form: &Form<Post>, value: Value) -> Vec<(String, Vec<String>)> {
         let field = form.fields().next().unwrap();
-        let rules = locale_rules_in(Rules::new(), field, field.is_required(), locales());
+        let rules = locale_rules_in(
+            Rules::new(),
+            field,
+            field.is_required(),
+            locales(),
+            &crate::form::Wording::english(),
+        );
         match ready(rules.validate(&object(value))) {
             Ok(()) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().clone().into_iter().collect(),
@@ -597,8 +611,11 @@ mod tests {
     fn a_value_that_isnt_a_map_is_invalid() {
         let form = Form::<Post>::new().components((TextInput::new(Post::HEADLINE).translatable(),));
         let mut errors = InvalidInput::new();
-        form.spec
-            .check_translations(&object(json!({ "headline": "Hello" })), &mut errors);
+        form.spec.check_translations(
+            &object(json!({ "headline": "Hello" })),
+            &mut errors,
+            &crate::form::Wording::english(),
+        );
         assert_eq!(errors.errors()["headline"], ["The headline field is invalid."]);
     }
 

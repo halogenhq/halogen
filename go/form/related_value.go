@@ -3,6 +3,7 @@ package form
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
@@ -10,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -168,7 +170,7 @@ func (s *Save) OnRollback(undo func(ctx context.Context)) {
 func (s *Save) Upload(ctx context.Context, token string) (*Upload, error) {
 	if s.upload == nil {
 		var invalid validation.Errors
-		invalid.Add(s.Field, fmt.Sprintf("The selected %s is invalid.", s.Field))
+		invalid.Add(s.Field, strings.ReplaceAll(messages.Message(ctx, "validation.in"), ":attribute", s.Field))
 		return nil, &web.InputError{Fields: invalid}
 	}
 	found, err := s.upload(ctx, token)

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
+use crate::form::Wording;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, Form, FormSpec, FormValue, List};
 use crate::model_column::{ChoosesOne, HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
@@ -329,19 +330,22 @@ pub(crate) fn attached(value: &Value, linked: Option<&Value>) -> Option<Vec<Stri
 
 /// The error of a relationship field that chooses a record it may not: the usual `422`, with the
 /// `exists` rule's message, labelled as the form labels the field.
-pub(crate) fn invalid_choice(form: &FormSpec, field: &'static str) -> laravel::Error {
+pub(crate) fn invalid_choice(form: &FormSpec, field: &'static str, wording: &Wording) -> laravel::Error {
     let mut errors = InvalidInput::new();
-    add_invalid_choice(&mut errors, form, field);
+    add_invalid_choice(&mut errors, form, field, wording);
     errors.into()
 }
 
-pub(crate) fn add_invalid_choice(errors: &mut InvalidInput, form: &FormSpec, field: &'static str) {
+pub(crate) fn add_invalid_choice(errors: &mut InvalidInput, form: &FormSpec, field: &'static str, wording: &Wording) {
     let label = form
         .fields()
         .find(|candidate| candidate.name() == field)
         .map(|field| field.field_rules().attribute(&field.label()))
         .unwrap_or_default();
-    errors.add(field, format!("The selected {label} is invalid."));
+    errors.add(
+        field,
+        wording.message("validation.exists").replace(":attribute", &label),
+    );
 }
 
 pub(crate) fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {

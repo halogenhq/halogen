@@ -120,6 +120,7 @@ pub(crate) async fn check_unique(
         };
         let held = held.as_ref().map(|(held, _)| held);
         let mut rules = Rules::new();
+        let wording = crate::form::Wording::current().await;
         for unique in checked {
             let rule: Rule = match unique.unique_in_rule(held.map(ErasedRecord::as_any)) {
                 Some(rule) => rule,
@@ -127,7 +128,10 @@ pub(crate) async fn check_unique(
             };
             let checks = unique.field_rules();
             rules = rules
-                .field(unique.name(), [checks.with_message(RuleKind::Unique, rule)])
+                .field(
+                    unique.name(),
+                    [checks.with_message(RuleKind::Unique, crate::form::key_of(RuleKind::Unique), rule, &wording)],
+                )
                 .label(unique.name(), checks.attribute(&unique.label()));
             if unique.is_nullable() {
                 rules = rules.nullable(unique.name());

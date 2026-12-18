@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -770,7 +771,7 @@ func linkedKeys(r *web.Request) ([]string, error) {
 	}
 	if len(keys) == 0 {
 		var invalid validation.Errors
-		invalid.Add(linkedField, "The "+linkedField+" field is required.")
+		invalid.Add(linkedField, strings.ReplaceAll(messages.Message(r, "validation.required"), ":attribute", linkedField))
 		return nil, &web.InputError{Fields: invalid}
 	}
 
@@ -787,14 +788,14 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined 
 		return err
 	}
 	if record == nil {
-		return invalidRecord()
+		return invalidRecord(r)
 	}
 	if err := mp.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
 	if err := mp.resource.linkRecord(r, action.Builtin, record, joined); err != nil {
 		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {
-			return invalidRecord()
+			return invalidRecord(r)
 		}
 		return err
 	}
@@ -813,9 +814,9 @@ func lostRace(err error) bool {
 	return ok && (failed.Failure == db.UniqueViolation || failed.Code == "1020")
 }
 
-func invalidRecord() error {
+func invalidRecord(ctx context.Context) error {
 	var invalid validation.Errors
-	invalid.Add(linkedField, "The selected record is invalid.")
+	invalid.Add(linkedField, messages.Message(ctx, "validation.record"))
 
 	return &web.InputError{Fields: invalid}
 }

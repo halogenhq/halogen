@@ -642,12 +642,13 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required())
+        self.rules.rules(self.is_required(), &crate::form::Wording::english())
     }
 
     /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
     pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
-        self.rules.rules(self.is_required_on(operation))
+        self.rules
+            .rules(self.is_required_on(operation), &crate::form::Wording::english())
     }
 
     pub(crate) fn base(&self) -> FieldBase {

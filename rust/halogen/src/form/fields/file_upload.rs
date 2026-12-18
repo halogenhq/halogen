@@ -21,7 +21,7 @@ use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
-use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, field};
+use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::props::FileUrls;
@@ -356,40 +356,36 @@ enum Problem {
 }
 
 impl Problem {
-    fn message(self) -> Message {
+    // The key of core's catalog that words the problem, with the values of its places.
+    fn wording(self) -> (&'static str, Option<(&'static str, String)>) {
         match self {
-            Self::MinSize(min) => {
-                Message::new("The :attribute field must be at least :min kilobytes.").with("min", min.to_string())
-            }
-            Self::MaxSize(max) => Message::new("The :attribute field must not be greater than :max kilobytes.")
-                .with("max", max.to_string()),
-            Self::NotImage => Message::new("The :attribute field must be an image."),
-            Self::MinWidth(pixels) => Message::new("The :attribute field must be at least :pixels pixels wide.")
-                .with("pixels", pixels.to_string()),
-            Self::MaxWidth(pixels) => Message::new("The :attribute field must be at most :pixels pixels wide.")
-                .with("pixels", pixels.to_string()),
-            Self::MinHeight(pixels) => Message::new("The :attribute field must be at least :pixels pixels tall.")
-                .with("pixels", pixels.to_string()),
-            Self::MaxHeight(pixels) => Message::new("The :attribute field must be at most :pixels pixels tall.")
-                .with("pixels", pixels.to_string()),
-            Self::AspectRatio(w, h) => Message::new("The :attribute field must have an aspect ratio of :ratio.")
-                .with("ratio", format!("{w}:{h}")),
+            Self::MinSize(min) => ("validation.min.file", Some(("min", min.to_string()))),
+            Self::MaxSize(max) => ("validation.max.file", Some(("max", max.to_string()))),
+            Self::NotImage => ("validation.image", None),
+            Self::MinWidth(pixels) => ("validation.dimensions.min_width", Some(("pixels", pixels.to_string()))),
+            Self::MaxWidth(pixels) => ("validation.dimensions.max_width", Some(("pixels", pixels.to_string()))),
+            Self::MinHeight(pixels) => ("validation.dimensions.min_height", Some(("pixels", pixels.to_string()))),
+            Self::MaxHeight(pixels) => ("validation.dimensions.max_height", Some(("pixels", pixels.to_string()))),
+            Self::AspectRatio(w, h) => ("validation.dimensions.ratio", Some(("ratio", format!("{w}:{h}")))),
         }
     }
 
-    fn add(self, errors: &mut InvalidInput, key: &str, name: &str) {
-        match self {
-            Self::MinSize(min) => errors.add(key, format!("The {name} field must be at least {min} kilobytes.")),
-            Self::MaxSize(n) => errors.add(key, format!("The {name} field must not be greater than {n} kilobytes.")),
-            Self::NotImage => errors.add(key, format!("The {name} field must be an image.")),
-            Self::MinWidth(px) => errors.add(key, format!("The {name} field must be at least {px} pixels wide.")),
-            Self::MaxWidth(px) => errors.add(key, format!("The {name} field must be at most {px} pixels wide.")),
-            Self::MinHeight(px) => errors.add(key, format!("The {name} field must be at least {px} pixels tall.")),
-            Self::MaxHeight(px) => errors.add(key, format!("The {name} field must be at most {px} pixels tall.")),
-            Self::AspectRatio(w, h) => {
-                errors.add(key, format!("The {name} field must have an aspect ratio of {w}:{h}."))
-            }
-        };
+    fn message(self, wording: &Wording) -> Message {
+        let (key, place) = self.wording();
+        let message = Message::new(wording.message(key));
+        match place {
+            Some((name, value)) => message.with(name, value),
+            None => message,
+        }
+    }
+
+    fn add(self, errors: &mut InvalidInput, key: &str, name: &str, wording: &Wording) {
+        let (template, place) = self.wording();
+        let mut message = wording.message(template).replace(":attribute", name);
+        if let Some((place, value)) = place {
+            message = message.replace(&format!(":{place}"), &value);
+        }
+        errors.add(key, message);
     }
 }
 
@@ -433,7 +429,7 @@ impl ValidationRule for ImageShape {
             return Ok(());
         };
         match self.problem(&file.bytes().await?) {
-            Some(problem) => Err(field.reject(problem.message())),
+            Some(problem) => Err(field.reject(problem.message(&Wording::current().await))),
             None => Ok(()),
         }
     }
@@ -1136,11 +1132,17 @@ impl Settling<'_> {
         let Some(value) = container.get_mut(field.name()) else {
             return Ok(());
         };
+        let wording = Wording::current().await;
         let invalid = |errors: &mut InvalidInput, problem: Option<Problem>| {
             let label = field.field_rules().attribute(&field.label());
             match problem {
-                Some(problem) => problem.add(errors, error_key, &label),
-                None => _ = errors.add(error_key, format!("The selected {label} is invalid.")),
+                Some(problem) => problem.add(errors, error_key, &label, &wording),
+                None => {
+                    _ = errors.add(
+                        error_key,
+                        wording.message("validation.in").replace(":attribute", &label),
+                    )
+                }
             }
         };
         let base = upload.base().await?;
@@ -1728,9 +1730,20 @@ mod tests {
         ] {
             assert_eq!(photos[flag], json!(true), "{flag}");
         }
-        let plain = FileUpload::new(Post::TAGS).spec.field.field_rules().rules(false).len();
+        let plain = FileUpload::new(Post::TAGS)
+            .spec
+            .field
+            .field_rules()
+            .rules(false, &crate::form::Wording::english())
+            .len();
         let limited = FileUpload::new(Post::TAGS).min_files(1).max_files(10).spec.field;
-        assert_eq!(limited.field_rules().rules(false).len(), plain + 2);
+        assert_eq!(
+            limited
+                .field_rules()
+                .rules(false, &crate::form::Wording::english())
+                .len(),
+            plain + 2
+        );
     }
 
     #[test]
@@ -1808,7 +1821,7 @@ mod tests {
         assert_eq!(cover.problem(&png(800, 450)), Some(Problem::MinWidth(1200)));
         let square = cover.problem(&png(1600, 1600)).expect("not 16:9");
         let mut errors = InvalidInput::new();
-        square.add(&mut errors, "cover", "cover");
+        square.add(&mut errors, "cover", "cover", &Wording::english());
         assert_eq!(
             errors,
             InvalidInput::new().with("cover", "The cover field must have an aspect ratio of 16:9.")
