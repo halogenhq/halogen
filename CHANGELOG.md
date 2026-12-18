@@ -13,3 +13,4 @@ All notable changes to `halogen-backup` are documented in this file. The format 
 - Deleting an archive, but for the newest of its destination.
 - The number of unhealthy destinations in the sidebar.
 - Every word from one catalog, `lang/en.json`, the same in both editions, which a Go application translates with `CatalogTranslations`.
+- The same abilities under the same names in both editions, which a panel lists and its grant hooks answer: `BackupPolicy::view_any`, `create`, `view`, `update` and `delete`, `DownloadArchive::authorize` and `BackUpNow::authorize`.

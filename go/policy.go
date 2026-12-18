@@ -41,6 +41,10 @@ func Download[U User]() auth.Ability[U] {
 	return ability(func(user U) bool { return user.CanDownloadBackups() }, textCantDownload)
 }
 
+func nobody[U User]() auth.Ability[U] {
+	return func(context.Context, *U) error { return auth.Allow(false) }
+}
+
 func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
 	return func(ctx context.Context, user *U) error {
 		if !allowed(*user) {
@@ -51,12 +55,16 @@ func ability[U User](allowed func(user U) bool, denial text) auth.Ability[U] {
 	}
 }
 
-// A run makes an archive, never a form, and the newest of a destination
-// stays.
+// A run makes an archive, never a form, nobody edits one, and the newest of a
+// destination stays. The abilities go by the Rust edition's policy type, so a
+// role's grant of BackupPolicy::delete holds in both editions.
 func policy[U User]() halogen.Policy[Archive, U] {
 	return halogen.Policy[Archive, U]{
+		Owner:   "BackupPolicy",
 		ViewAny: View[U],
+		Create:  nobody[U],
 		View:    func(*Archive) auth.Ability[U] { return View[U]() },
+		Update:  func(*Archive) auth.Ability[U] { return nobody[U]() },
 		Delete: func(archive *Archive) auth.Ability[U] {
 			if archive.IsNewest {
 				return func(ctx context.Context, _ *U) error { return auth.Deny(Catalog.Message(ctx, textNewest)) }

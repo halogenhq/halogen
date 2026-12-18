@@ -25,6 +25,20 @@ The plugin draws with Halogen's own list and widgets, so it has no frontend of i
 
 A backup holds the whole database, so the page shows every backup whatever the tenant. Answer for the staff who run the application, never for a tenant's administrators.
 
+The panel lists the plugin's checks among its abilities, by the same names in both editions, so a role that a permissions editor stores holds in either. A grant hook, `authorize_with` in Rust and `AuthorizeFunc` in Go, answers them before the user's methods do:
+
+| Ability | What it decides | Who, unless a hook answers |
+|---|---|---|
+| `BackupPolicy::view_any` | Opening the page | Who sees the backups |
+| `BackupPolicy::view` | An archive in the list | Who sees the backups |
+| `BackupPolicy::create` | A form for an archive, which only a run makes | Nobody |
+| `BackupPolicy::update` | Editing an archive | Nobody |
+| `BackupPolicy::delete` | Deleting an archive | Who makes the backups, but for the newest archive of its destination |
+| `DownloadArchive::authorize` | A download | Who downloads the backups |
+| `BackUpNow::authorize` | **Back up now** | Who makes the backups |
+
+The newest archive of a destination stays even for a role granted `BackupPolicy::delete`: the delete reads the disks again and refuses it.
+
 In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who started a backup, who downloaded which archive and who deleted one. The entries of a deleted archive show to whoever may list the backups.
 
 ## Where the editions differ

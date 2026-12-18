@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -196,6 +197,38 @@ func TestThePluginConforms(t *testing.T) {
 		return func(context.Context, *backup.CheckUser) error { return nil }
 	}).Renderer(react.New()).DatabaseNotifications(halogentest.FixtureNotifications()).Plugins(backup.New[backup.CheckUser]())
 	halogentest.AssertPluginConforms(t, checked, "backup", schemas)
+}
+
+// The abilities that a role grants, by the names that the Rust edition's test
+// expects too.
+func TestThePanelListsThePluginsAbilitiesByName(t *testing.T) {
+	admin := panel(backup.New[user]())
+	// The list needs the panel booted, not the database that DATABASE_URL names.
+	laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver}, Packages: []laravel.Package{admin}},
+		laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}))
+	type listed struct {
+		name        string
+		takesRecord bool
+	}
+	var abilities []listed
+	for _, ability := range admin.Abilities(t.Context()) {
+		if ability.Subject != halogen.AbilitySubjectResource || ability.Slug != "backups" || ability.Label != "archives" {
+			t.Errorf("%s guards %+v", ability.Name, ability)
+		}
+		abilities = append(abilities, listed{ability.Name, ability.TakesRecord})
+	}
+	expected := []listed{
+		{"BackupPolicy::view_any", false},
+		{"BackupPolicy::create", false},
+		{"BackupPolicy::view", true},
+		{"BackupPolicy::update", true},
+		{"BackupPolicy::delete", true},
+		{"DownloadArchive::authorize", true},
+		{"BackUpNow::authorize", false},
+	}
+	if !slices.Equal(abilities, expected) {
+		t.Errorf("the panel lists %v, want %v", abilities, expected)
+	}
 }
 
 func TestTheListHasTheArchivesNewestFirstAndEachCardSaysWhatIsWrong(t *testing.T) {
