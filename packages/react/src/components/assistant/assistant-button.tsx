@@ -1,4 +1,4 @@
-import { SparklesIcon } from 'lucide-react';
+import { MessageSquareTextIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { usePageOffer } from '@/components/assistant/page-offer';
 import { useIsSidePanelOpen, useSidePanel } from '@/components/patterns/side-panel';
@@ -64,7 +64,7 @@ export function AssistantButton() {
             onPointerDown={() => void load()}
             onFocus={() => void load()}
         >
-            <SparklesIcon aria-hidden="true" />
+            <MessageSquareTextIcon aria-hidden="true" />
         </Button>
     );
 }

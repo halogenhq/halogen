@@ -7,6 +7,7 @@ import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Assistant } from '@/components/assistant/assistant';
+import { AssistantButton } from '@/components/assistant/assistant-button';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
@@ -355,6 +356,13 @@ function withAssistant(suggestions = ['What waits for a review?']) {
 }
 
 describe('the assistant', () => {
+    it("opens from the top bar's message icon", () => {
+        withAssistant();
+        render(<AssistantButton />);
+        const icon = screen.getByRole('button', { name: 'Open the assistant' }).querySelector('svg');
+        expect(icon?.classList.contains('lucide-message-square-text')).toBe(true);
+    });
+
     it('offers its suggestions as rows, each led by an arrow, that ask their question', () => {
         withAssistant(['What waits for a review?', 'Publish the ready ones']);
         const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
