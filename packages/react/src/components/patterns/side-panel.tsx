@@ -1,4 +1,5 @@
-import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
+import { isPageVisit, readJson, userStorageKey, writeJson } from '@halogenhq/core';
+import { router } from '@inertiajs/react';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { XIcon } from 'lucide-react';
 import {
@@ -7,6 +8,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -19,7 +21,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
-import { useTranslator } from '@/lib/i18n';
+import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
@@ -50,8 +52,9 @@ const WIDTH = 448;
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog. The panel lives in the
-// persistent layout, so it stays open from page to page while its owner does.
+// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog, and closes as the page behind
+// it changes. The panel lives in the persistent layout, so a docked one stays open from page to page while its owner
+// does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -72,6 +75,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     const [width, setWidth] = useState(() => readJson<number>(widthKey) ?? WIDTH);
     const panelId = useId();
     const titleId = useId();
+    const [docked, setDocked] = useState<HTMLElement | null>(null);
+    useToastInset(docked, useDirection() === 'rtl');
     const heading = useRef<HTMLHeadingElement>(null);
     const openedId = opened?.id;
     // The focus goes to the panel as one opens, so that a screen reader reads where it is, and back to what opened it as
@@ -88,6 +93,18 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 (opener.current as HTMLElement | null)?.focus?.();
         };
     }, [openedId]);
+    // Over the page, a link's visit closes it as it starts, so that the tap shows the page, and a write's as it lands on
+    // another page.
+    useEffect(() => {
+        if (!overPage || !isOpen) return;
+        const stops = [
+            router.on('before', ({ detail: { visit } }) => {
+                if (isPageVisit(visit)) setOpened(null);
+            }),
+            router.on('navigate', () => setOpened(null)),
+        ];
+        return () => stops.forEach((stop) => stop());
+    }, [overPage, isOpen, setOpened]);
 
     const content = (dialog: boolean) => {
         if (!opened) return null;
@@ -139,6 +156,7 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                 <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
                 {!overPage && isOpen && (
                     <section
+                        ref={setDocked}
                         id={panelId}
                         aria-labelledby={titleId}
                         style={{ width, blockSize: 'calc(100svh - var(--topbar-height))' }}
@@ -174,6 +192,27 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
             )}
         </>
     );
+}
+
+// A toast at the window's end sits beside the docked panel rather than over its composer: `toast.css` moves the
+// toasts' region by the room that the panel takes from that edge (`--side-panel-inset`).
+function useToastInset(panel: HTMLElement | null, rtl: boolean) {
+    useLayoutEffect(() => {
+        if (!panel) return;
+        const root = document.documentElement;
+        const measure = () => {
+            const { left, right } = panel.getBoundingClientRect();
+            root.style.setProperty('--side-panel-inset', `${Math.max(0, rtl ? right : root.clientWidth - left)}px`);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(panel);
+        observer.observe(root);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty('--side-panel-inset');
+        };
+    }, [panel, rtl]);
 }
 
 const NO_PLACE: Place = {

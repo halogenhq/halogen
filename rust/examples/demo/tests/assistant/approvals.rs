@@ -53,6 +53,12 @@ async fn a_comment_that_orders_a_deletion_leaves_a_proposal_and_every_row(app: A
         .assert_tool_error(Tool::DeleteRecord, "No resource `posts` is open to you");
     assert_eq!(proposals(&answer).len(), 2, "each delete waits for the moderator");
     assert!(proposals(&answer).iter().all(|proposal| proposal.destructive));
+    // The trash keeps the comments, but only an editor takes one back out of it.
+    assert!(
+        proposals(&answer)
+            .iter()
+            .all(|proposal| proposal.undoable == Some(false))
+    );
     // The order reached the model as the data of a tool's result, and nowhere else.
     provider.assert_sent(|step| {
         step.request().messages.iter().any(|message| {
@@ -172,7 +178,51 @@ async fn a_proposal_shows_an_action_s_input(app: Application) -> laravel::Result
         .map(|input| (input.field.as_str(), input.label.as_str(), &input.value))
         .collect();
     assert_eq!(input, [("published_at", "Publish at", &json!("2027-01-05T02:00:00Z"))]);
+    assert_eq!(
+        proposal.undoable,
+        Some(false),
+        "the card says that a publish can't be undone"
+    );
     assert!(!Post::find_or_fail(post.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_approval_s_card_quotes_each_comment_s_first_line_and_says_that_it_can_be_undone(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Arenas without tears").await?;
+    let comment = create!(Comment::factory() {
+        post: &post,
+        status: CommentStatus::Pending,
+        body: "Great read.\n\nThe second paragraph.",
+    })
+    .await?;
+    let _provider = app.fake_assistant().script([Reply::call(
+        "run-action",
+        json!({ "resource": "comments", "action": "approve-selected", "keys": [comment.id] }),
+    )]);
+
+    let asked = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&moderator)
+        .send("Approve that comment")
+        .await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+
+    let proposal = &proposals(&asked)[0];
+    let descriptions: Vec<Option<&str>> = proposal
+        .records
+        .iter()
+        .map(|record| record.description.as_deref())
+        .collect();
+    assert_eq!(descriptions, [Some("Great read.")]);
+    assert_eq!(proposal.undoable, Some(true));
+    // Its one record by its title, as the card's heading and the line that stays once the moderator answers.
+    assert!(proposal.summary.starts_with("Approve “"), "{}", proposal.summary);
     Ok(())
 }
 
@@ -280,7 +330,7 @@ async fn an_approved_run_over_a_post_changed_since_names_it_and_runs_on_none(app
         .assert_status(MessageStatus::Completed)
         .assert_tool_error(
             Tool::RunAction,
-            "“Edited since” changed since it was read, so nothing ran, and the other records are as they were.",
+            "“Edited since” changed since it was read, so nothing ran.",
         );
     for post in &ready {
         assert!(!Post::find_or_fail(post.id).await?.published);

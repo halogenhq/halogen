@@ -229,7 +229,7 @@ Rules of the kinds:
 - **A field** is controlled. It writes what the server decodes through `onChange`, and takes its ids, its error and its help from the props. A control that shows its own read-only state joins `showsReadOnly`. The others are disabled. The assistant's suggestion for it shows under it, drawn by the field's wrapper in `form/form-renderer.tsx`, so a field draws nothing for one.
 - **A layout** hides when all of its children are hidden. It gives them their columns and spans through core's `placement`, and moves the focus to what it opens.
 - **A column and its entry look alike,** so they share the part that draws the value. Two controls that look alike share theirs, as the toggle field and the toggle column do.
-- **A column has a place on a card too,** on a narrow screen. `card_title`, `card_description`, `card_badge` and `card_meta` claim it, and `table/cards.rs` fills what nobody claimed.
+- **A column has a place on a card too,** on a narrow screen. `card_title`, `card_description`, `card_badge` and `card_meta` claim it, an image column's `card_image` the image at its start, and `table/cards.rs` fills what nobody claimed.
 - **An editable cell** writes through `cellWrite`, takes its own clicks, and shows a value alone to a user who can't edit the record.
 - **A filter's value** becomes a query through core. A filter that the renderer doesn't know draws nothing.
 - **A widget** draws on a dashboard, on a resource's page, and in a screen's part when the panel's assistant offers it (`widget::<W>()`), with the part's data in place of its prop.

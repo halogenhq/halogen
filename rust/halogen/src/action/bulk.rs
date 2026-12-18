@@ -1099,6 +1099,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         self.destructive
     }
 
+    /// Whether a run offers to put back the fields that it changed (see [`ActionDefinition::undoable`]).
+    pub fn is_undoable(&self) -> bool {
+        self.undoable
+    }
+
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
     /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the
     /// action's input's own without a modal (see [`Input::json_schema`]).

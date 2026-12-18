@@ -2,6 +2,7 @@
 import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
+    argumentRows,
     conversationUrl,
     createConversation,
     deleteConversation,
@@ -22,7 +23,7 @@ const metadata = (status: 'running' | 'completed' | 'awaitingApproval') => ({
     createdAt: '2026-12-17T08:00:00Z',
     status,
 });
-const proposal = { label: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [] };
+const proposal = { label: 'Publish', summary: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [] };
 
 const stream = (...chunks: MessageChunk[]) =>
     new Response([...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`), 'data: [DONE]\n\n'].join(''));
@@ -197,5 +198,31 @@ describe("a user's conversations", () => {
             ],
         );
         expect(conversationUrl(url, 'c1')).toBe(`${url}/c1`);
+    });
+});
+
+describe("a call's arguments", () => {
+    it('read as rows, each named by its path, with a list of plain values in one', () => {
+        const input = {
+            title: 'Publishing this quarter',
+            parts: [
+                { type: 'chart', filters: { published: true }, last: 12, columns: ['title', 'stage'] },
+                { type: 'text', text: '', filters: {}, sort: null, keys: [] },
+            ],
+        };
+        expect(argumentRows(input)).toEqual([
+            { name: 'title', value: 'Publishing this quarter' },
+            { name: 'parts[0].type', value: 'chart' },
+            { name: 'parts[0].filters.published', value: 'true' },
+            { name: 'parts[0].last', value: '12' },
+            { name: 'parts[0].columns', value: 'title, stage' },
+            { name: 'parts[1].type', value: 'text' },
+            { name: 'parts[1].text', value: '' },
+            { name: 'parts[1].filters', value: '{}' },
+            { name: 'parts[1].sort', value: '' },
+            { name: 'parts[1].keys', value: '[]' },
+        ]);
+        expect(argumentRows({})).toEqual([]);
+        expect(argumentRows('a')).toEqual([]);
     });
 });
