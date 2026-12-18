@@ -435,7 +435,7 @@ A prompt that reaches the model can't be proven harmless ([OWASP LLM01](https://
 - **Screen readers:** the region is named. A finished answer and a waiting proposal are announced once, never each word. Each message has a heading. The focus stays where the user put it.
 - **Motion:** the text appears without animation, and the working mark rests under `prefers-reduced-motion`. The conversation follows the newest text only while the user is at its end.
 - **A phone:** the composer stays above the keyboard, targets keep the design system's size, and tables stack as cards as they do anywhere narrow.
-- **Screens:** **Screens** in the sidebar lists the user's and the team's, with the pinned ones under it. A screen's page has **Refresh**, **Share**, **Pin**, **Rename** and **Delete**.
+- **Screens:** **Screens**, in the sidebar's last group, the assistant's, after the panel's own, lists the user's and the team's, with the pinned ones under it. A screen's page has **Refresh**, **Share**, **Pin**, **Rename** and **Delete**.
 - **Weight:** the top bar's button alone loads with a page. The rest is a chunk of its own, loaded on intent, with a limit in `.size-limit.js` from its first measured build. No page's budget rises for it but by the button.
 
 ## The Forge

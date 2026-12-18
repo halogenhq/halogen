@@ -8,8 +8,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// screensNavigation adds Screens to the sidebar of whoever may open the saved screens, after the panel's own items,
-// with the pinned ones under it: the user's own, and those that others pinned and shared.
+// screensNavigation adds Screens to the sidebar of whoever may open the saved screens, in the assistant's group after
+// the panel's, with the pinned ones under it: the user's own, and those that others pinned and shared.
 func (p *panel) screensNavigation(r *web.Request, base string, groups []schema.NavigationGroup) ([]schema.NavigationGroup, error) {
 	if p.screensServe(r) != nil {
 		return groups, nil
@@ -26,11 +26,9 @@ func (p *panel) screensNavigation(r *web.Request, base string, groups []schema.N
 			item.Children = append(item.Children, schema.NavigationItem{Label: saved.Title, URL: screen, ActivePattern: screen + "*"})
 		}
 	}
-	if len(groups) == 0 || groups[0].Label != nil {
-		groups = append([]schema.NavigationGroup{{Items: []schema.NavigationItem{}}}, groups...)
-	}
-	groups[0].Items = append(groups[0].Items, item)
-	groups[0].IconNodes = icons.Of(groups[0])
+	label := p.trans(r, "assistant.title", nil)
+	group := schema.NavigationGroup{Label: &label, Items: []schema.NavigationItem{item}}
+	group.IconNodes = icons.Of(group)
 
-	return groups, nil
+	return append(groups, group), nil
 }
