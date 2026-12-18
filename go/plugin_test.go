@@ -225,7 +225,7 @@ func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
 
 	page := client.ActingAs(&manager).Get("/admin/queues").AssertOK()
 	page.AssertProp("panel.navigation.0.label", "Operations")
-	for i, label := range []string{"Queues", "Failed Jobs", "Batches", "Workflows"} {
+	for i, label := range []string{"Queues", "Failed jobs", "Batches", "Workflows"} {
 		page.AssertProp("panel.navigation.0.items."+strconv.Itoa(i)+".label", label)
 	}
 	page.ReloadOnly("navigationBadges").AssertOK().
