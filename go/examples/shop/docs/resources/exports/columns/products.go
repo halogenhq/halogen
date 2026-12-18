@@ -4,6 +4,7 @@ package admin
 
 //#region resources/exports/2
 import (
+	"context"
 	"strings"
 
 	"halogenhq.dev/halogen/export"
@@ -29,7 +30,7 @@ func Products() *Resource[models.Product] {
 				export.NewColumn(&p.SKU).Label("SKU"),
 				export.NewRelationshipColumn(&p.Category, "name").Label("Category"),
 				export.NewColumn(&p.Price).Prefix("$"),
-				export.NewColumn(&p.Status).StateFunc(func(p *models.Product) any {
+				export.NewColumn(&p.Status).StateFunc(func(_ context.Context, p *models.Product) any {
 					return strings.ToUpper(p.Status.Label())
 				}),
 				export.NewRelationshipColumn(&p.Tags, "name").Label("Tags").Separator("; "),

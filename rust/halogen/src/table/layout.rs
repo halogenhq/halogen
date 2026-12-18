@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use crate::custom::HostColumn;
 use crate::form::tuples;
+use crate::i18n::Label;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
 use crate::table::{ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
 
@@ -300,7 +301,7 @@ tuples!(tuple_parts);
 /// publication date and its expiry, which [`Table::column_group`](crate::table::Table::column_group)
 /// adds after the table's other columns.
 pub struct ColumnGroup<M> {
-    label: String,
+    label: Label,
     pub(super) columns: Vec<Box<dyn ColumnSpec>>,
     alignment: Option<Alignment>,
     wrap_header: bool,
@@ -319,7 +320,7 @@ impl<M> std::fmt::Debug for ColumnGroup<M> {
 
 impl<M: 'static> ColumnGroup<M> {
     /// A group of `columns`, a tuple of up to 32 columns, headed by `label`.
-    pub fn new(label: impl Into<String>, columns: impl IntoColumns<M>) -> Self {
+    pub fn new(label: impl Into<Label>, columns: impl IntoColumns<M>) -> Self {
         Self {
             label: label.into(),
             columns: columns.into_columns(),
@@ -343,7 +344,7 @@ impl<M: 'static> ColumnGroup<M> {
 
     pub(super) fn to_schema(&self, columns: Vec<String>) -> schema::ColumnGroup {
         schema::ColumnGroup {
-            label: self.label.clone(),
+            label: self.label.text(),
             columns,
             alignment: self.alignment,
             wrap_header: self.wrap_header,

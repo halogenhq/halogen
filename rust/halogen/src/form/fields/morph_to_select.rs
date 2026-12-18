@@ -80,7 +80,7 @@ where
         let types = types.into_types();
         let choices: Vec<_> = types
             .iter()
-            .map(|of| (of.morph, of.label.clone().unwrap_or_else(|| label_for(of.morph))))
+            .map(|of| (of.morph, of.label.clone().unwrap_or_else(|| label_for(of.morph).into())))
             .collect();
         let kind = Select::<M, T>::new(kind).options(choices);
         let options = MorphOptions {
@@ -308,7 +308,7 @@ impl FormComponentSpec for MorphToSelectSpec {
 /// they search its records.
 pub struct MorphToSelectType<R = ()> {
     morph: &'static str,
-    label: Option<String>,
+    label: Option<Label>,
     options: RecordOptions,
     model: Marker<R>,
 }
@@ -341,8 +341,9 @@ impl<R: Model> MorphToSelectType<R> {
         }
     }
 
-    /// Sets the label that the user picks the type by.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    /// Sets the label that the user picks the type by, as words or a key of the application's
+    /// [`Catalog`](crate::i18n::Catalog).
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self
     }

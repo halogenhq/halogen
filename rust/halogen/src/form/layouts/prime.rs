@@ -18,7 +18,7 @@ pub struct Text<M> {
 }
 
 struct TextSpec {
-    content: String,
+    content: Label,
     color: Option<Color>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -36,8 +36,8 @@ impl<M> std::fmt::Debug for Text<M> {
 }
 
 impl<M> Text<M> {
-    /// Text that reads `content`.
-    pub fn new(content: impl Into<String>) -> Self {
+    /// Text that reads `content`: words, or a catalog's key, which reads in the request's locale.
+    pub fn new(content: impl Into<Label>) -> Self {
         Self {
             spec: TextSpec {
                 content: content.into(),
@@ -61,7 +61,7 @@ impl<M> Text<M> {
 impl TextSpec {
     fn to_builtin(&self) -> schema::prime::Text {
         schema::prime::Text {
-            content: self.content.clone(),
+            content: self.content.text(),
             color: self.color,
             column_span: self.column_span,
             column_start: self.column_start,
@@ -163,7 +163,7 @@ pub struct Image<M> {
 
 struct ImageSpec {
     url: String,
-    alt: Option<String>,
+    alt: Option<Label>,
     width: Option<u32>,
     height: Option<u32>,
     column_span: Responsive<ColumnSpan>,
@@ -185,8 +185,9 @@ impl<M> std::fmt::Debug for Image<M> {
 }
 
 impl<M> Image<M> {
-    /// The image at `url`, which `alt` describes for those who can't see it.
-    pub fn new(url: impl Into<String>, alt: impl Into<String>) -> Self {
+    /// The image at `url`, which `alt` describes for those who can't see it: words, or a catalog's
+    /// key, which reads in the request's locale.
+    pub fn new(url: impl Into<String>, alt: impl Into<Label>) -> Self {
         Self::with_alt(url.into(), Some(alt.into()))
     }
 
@@ -195,7 +196,7 @@ impl<M> Image<M> {
         Self::with_alt(url.into(), None)
     }
 
-    fn with_alt(url: String, alt: Option<String>) -> Self {
+    fn with_alt(url: String, alt: Option<Label>) -> Self {
         Self {
             spec: ImageSpec {
                 url,
@@ -228,7 +229,7 @@ impl ImageSpec {
     fn to_builtin(&self) -> schema::prime::Image {
         schema::prime::Image {
             url: self.url.clone(),
-            alt: self.alt.clone(),
+            alt: self.alt.as_ref().map(Label::text),
             image_width: self.width,
             image_height: self.height,
             column_span: self.column_span,

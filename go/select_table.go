@@ -95,7 +95,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	return web.JSON(schema.SelectTable{
 		Resource:        declared,
 		Records:         listing.Records,
-		Options:         records.Of(listing.Rows),
+		Options:         records.Of(r, listing.Rows),
 		Query:           query,
 		RecordIconNodes: recordIconNodes(listing.CellIcons, nil),
 	})

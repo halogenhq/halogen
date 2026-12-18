@@ -1,9 +1,8 @@
 use std::fmt;
 
+use laravel::ai::ProviderTarget;
 use laravel::config::Section;
-
-use super::provider::BoxTextProvider;
-use super::providers::{Anthropic, OpenAi, OpenAiCompatible};
+use laravel::config::ai::{Anthropic, OpenAi, OpenAiCompatible};
 
 /// The provider that the environment names, under the names that Laravel's AI SDK reads. Unset, the
 /// assistant is off, even where a key is present, so an application that has a key for its own use
@@ -56,7 +55,7 @@ pub struct Settings {
 impl Settings {
     /// The provider that `AI_PROVIDER` names, `None` when it's unset, or the problem that keeps it from
     /// serving.
-    pub fn provider(&self) -> Result<Option<BoxTextProvider>, String> {
+    pub fn provider(&self) -> Result<Option<ProviderTarget>, String> {
         let set = |value: &Option<String>| value.clone().filter(|value| !value.trim().is_empty());
         let Some(provider) = set(&self.provider) else {
             return Ok(None);
@@ -72,7 +71,7 @@ impl Settings {
                 if let Some(url) = set(&self.anthropic_base_url) {
                     anthropic = anthropic.base_url(url);
                 }
-                BoxTextProvider::new(anthropic)
+                ProviderTarget::from(anthropic)
             }
             "openai" => {
                 let key = set(&self.openai_api_key).ok_or("AI_PROVIDER is openai, and OPENAI_API_KEY isn't set")?;
@@ -83,7 +82,7 @@ impl Settings {
                 if let Some(url) = set(&self.openai_base_url) {
                     openai = openai.base_url(url);
                 }
-                BoxTextProvider::new(openai)
+                ProviderTarget::from(openai)
             }
             "ollama" => {
                 let model = set(&self.ollama_model).ok_or("AI_PROVIDER is ollama, and OLLAMA_MODEL isn't set")?;
@@ -92,7 +91,7 @@ impl Settings {
                 if let Some(key) = set(&self.ollama_api_key) {
                     ollama = ollama.api_key(key);
                 }
-                BoxTextProvider::new(ollama)
+                ProviderTarget::from(ollama)
             }
             other => {
                 return Err(format!(

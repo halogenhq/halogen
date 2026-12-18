@@ -383,9 +383,9 @@ func (c *TextColumn) WithoutClick() *TextColumn {
 // TooltipFunc sets each record's tooltip to what tooltip returns for it, or
 // none for "", in place of Tooltip's. The list runs it on the server, for
 // each row.
-func (c *TextColumn) TooltipFunc[M any](tooltip func(record *M) string) *TextColumn {
+func (c *TextColumn) TooltipFunc[M any](tooltip func(ctx context.Context, record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
-	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
+	c.cells.tooltip = func(ctx context.Context, record any) string { return tooltip(ctx, rows.As[M](record)) }
 
 	return c
 }
@@ -414,9 +414,9 @@ func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColu
 // DescriptionFunc shows the text that description returns for each record
 // below its value, smaller and muted, or none for "", in place of
 // Description's column.
-func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) *TextColumn {
+func (c *TextColumn) DescriptionFunc[M any](description func(ctx context.Context, record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
-	c.cells.description = func(record any) string { return description(rows.As[M](record)) }
+	c.cells.description = func(ctx context.Context, record any) string { return description(ctx, rows.As[M](record)) }
 
 	return c
 }

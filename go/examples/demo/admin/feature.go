@@ -23,7 +23,7 @@ type Feature struct{}
 // Definition words the trigger by whether the post is featured.
 func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
 	return d.Label(newsroom.Words.Label("posts.feature")).
-		LabelFunc(func(post *models.Post) i18n.Label {
+		LabelFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			if post.Featured {
 				return newsroom.Words.Label("posts.unfeature")
 			}

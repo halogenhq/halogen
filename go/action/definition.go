@@ -234,8 +234,8 @@ func (d *Definition[M, I]) KeyBindings(bindings ...KeyBinding) *Definition[M, I]
 // ModalHeadingFunc sets the modal's heading to the one that heading gives
 // the record that the modal opens on, which the page loads as it opens:
 // words, or a catalog's label, which reads in the request's locale.
-func (d *Definition[M, I]) ModalHeadingFunc[L i18n.Words](heading func(record *M) L) *Definition[M, I] {
-	d.modalHeading = func(ctx context.Context, record *M) string { return i18n.LabelOf(heading(record)).Message(ctx) }
+func (d *Definition[M, I]) ModalHeadingFunc[L i18n.Words](heading func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.modalHeading = func(ctx context.Context, record *M) string { return i18n.LabelOf(heading(ctx, record)).Message(ctx) }
 
 	return d
 }
@@ -245,11 +245,13 @@ func (d *Definition[M, I]) ModalHeadingFunc[L i18n.Words](heading func(record *M
 // headline that readers will see: words, or a catalog's label, which reads
 // in the request's locale.
 //
-//	d.ModalDescriptionFunc(func(post *models.Post) string {
+//	d.ModalDescriptionFunc(func(_ context.Context, post *models.Post) string {
 //		return "Readers see “" + post.Title + "” on the website."
 //	})
-func (d *Definition[M, I]) ModalDescriptionFunc[L i18n.Words](description func(record *M) L) *Definition[M, I] {
-	d.modalDescription = func(ctx context.Context, record *M) string { return i18n.LabelOf(description(record)).Message(ctx) }
+func (d *Definition[M, I]) ModalDescriptionFunc[L i18n.Words](description func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.modalDescription = func(ctx context.Context, record *M) string {
+		return i18n.LabelOf(description(ctx, record)).Message(ctx)
+	}
 
 	return d
 }

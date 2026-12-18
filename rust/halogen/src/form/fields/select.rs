@@ -54,7 +54,7 @@ pub(super) struct SelectSpec {
     option_labels: CatalogLabels<String>,
     // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
     fixed: bool,
-    descriptions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, Label>,
     icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
     boolean: bool,
@@ -363,7 +363,7 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// When a value doesn't serialize to a string or a number.
     #[track_caller]
-    pub fn descriptions<O: Serialize, D: Into<String>>(
+    pub fn descriptions<O: Serialize, D: Into<Label>>(
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
@@ -764,7 +764,7 @@ impl SelectSpec {
         self.option_labels.relabel_options(&mut options);
         for option in &mut options {
             if let Some(description) = self.descriptions.get(&option.value) {
-                option.description = Some(description.clone());
+                option.description = Some(description.text());
             }
             if let Some(icon) = self.icons.get(&option.value) {
                 option.icon = Some(*icon);

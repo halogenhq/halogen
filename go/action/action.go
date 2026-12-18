@@ -222,6 +222,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
 		Denied:    bound.Denied,
+		Words:     bound.Wording(),
 		Authorize: func(ctx context.Context, record any) error {
 			typed := rows.As[M](record)
 			return a.action.Authorize(ctx, auth.User[U](ctx), typed)

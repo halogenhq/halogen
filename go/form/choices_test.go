@@ -385,13 +385,14 @@ func TestToggleButtonsOfSeveralOptionsTakeAListColumn(t *testing.T) {
 type channel string
 
 const (
-	channelEmail channel = "email"
-	channelSMS   channel = "sms"
+	channelEmail          channel = "email"
+	channelSMS            channel = "sms"
+	channelSMSDescription channel = "sms_description"
 )
 
-var channels = i18n.NewCatalog("channels", channelEmail, channelSMS).
-	Messages("en", []byte(`{"email": "Email", "sms": "Text message"}`)).
-	Messages("vi", []byte(`{"email": "Thư điện tử", "sms": "Tin nhắn"}`))
+var channels = i18n.NewCatalog("channels", channelEmail, channelSMS, channelSMSDescription).
+	Messages("en", []byte(`{"email": "Email", "sms": "Text message", "sms_description": "To a phone."}`)).
+	Messages("vi", []byte(`{"email": "Thư điện tử", "sms": "Tin nhắn", "sms_description": "Đến điện thoại."}`))
 
 func (c channel) Label() i18n.Label {
 	return channels.Label(c)
@@ -400,7 +401,7 @@ func (c channel) Label() i18n.Label {
 func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(
-			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]string{"sms": "To a phone."}),
+			form.NewSelect(&i.Status).EnumOptions(channelEmail, channelSMS).Descriptions(map[string]i18n.Label{"sms": channels.Label(channelSMSDescription)}),
 			form.NewCheckboxList(&i.Channels).Options(form.Option("email", channels.Label(channelEmail)), form.Option("sms", channels.Label(channelSMS))),
 		)
 	})
@@ -427,7 +428,7 @@ func TestOptionsFromACatalogReadInEachRequest(t *testing.T) {
 	}
 	vi := bound
 	vi.Schema = adjusted
-	if got := slices.Concat(labels(vi, 0), labels(vi, 1)); !slices.Equal(got, []string{"Thư điện tử", "Tin nhắn", "To a phone.", "Thư điện tử", "Tin nhắn"}) {
+	if got := slices.Concat(labels(vi, 0), labels(vi, 1)); !slices.Equal(got, []string{"Thư điện tử", "Tin nhắn", "Đến điện thoại.", "Thư điện tử", "Tin nhắn"}) {
 		t.Errorf("the options in vi are %q", got)
 	}
 }

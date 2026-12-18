@@ -971,15 +971,27 @@ type relationBinding struct {
 type RelationGroup struct {
 	name     string
 	label    string
+	labelKey *i18n.Label
 	icon     schema.Icon
 	managers []RelationManagerItem
 }
 
-// NewRelationGroup returns a tab that says label, named for it in kebab case
-// by the contract's naming rule, as "Writing work" is writing-work, holding
-// managers.
-func NewRelationGroup(label string, managers ...RelationManagerItem) *RelationGroup {
-	return &RelationGroup{name: names.Kebab(label), label: label, managers: managers}
+// NewRelationGroup returns a tab that says label, words or a catalog's
+// label, which reads in the request's locale, named for its words in en in
+// kebab case by the contract's naming rule, as "Writing work" is
+// writing-work, holding managers.
+func NewRelationGroup[T i18n.Words](label T, managers ...RelationManagerItem) *RelationGroup {
+	words, key := messages.WordsOf(label)
+
+	return &RelationGroup{name: names.Kebab(words), label: words, labelKey: key, managers: managers}
+}
+
+func (g *RelationGroup) labelIn(ctx context.Context) string {
+	if g.labelKey != nil {
+		return g.labelKey.Message(ctx)
+	}
+
+	return g.label
 }
 
 // Icon sets the icon before the text of the group's tab.

@@ -40,7 +40,7 @@ func (ChangeCustomer) Definition(d *action.Definition[models.Order, ChangeCustom
 		FillFunc(func(_ context.Context, order *models.Order) (ChangeCustomerInput, error) {
 			return ChangeCustomerInput{CustomerID: order.CustomerID}, nil
 		}).
-		ModalHeadingFunc(func(order *models.Order) string {
+		ModalHeadingFunc(func(_ context.Context, order *models.Order) string {
 			return "Move order #" + order.Number
 		}).
 		ModalDescription("The order, its items and its total go to this customer.").

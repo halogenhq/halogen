@@ -131,7 +131,7 @@ func LabelledCustomerFilter(o *models.Order) *table.SelectFilter {
 	//#region tables/select-filter/9
 	return table.NewRelationshipSelectFilter(&o.Customer, "name").
 		Searchable().
-		OptionLabelFunc(func(customer *models.Customer) string {
+		OptionLabelFunc(func(_ context.Context, customer *models.Customer) string {
 			return fmt.Sprintf("%s (%s)", customer.Name, customer.Email)
 		})
 	//#endregion tables/select-filter/9
