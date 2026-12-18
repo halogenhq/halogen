@@ -17,7 +17,7 @@
 //!     Active,
 //! }
 //!
-//! assert_eq!(ProductStatus::Active.label(), "For sale");
+//! assert_eq!(ProductStatus::Active.label().text(), "For sale");
 //! ```
 //!
 //! Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)

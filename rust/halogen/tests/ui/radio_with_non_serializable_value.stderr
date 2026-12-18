@@ -91,5 +91,5 @@ note: required by a bound in `halogen::form::Radio::<M, V>::options`
    |
    | impl<M, V: FormValue> Radio<M, V> {
 ...
-   |     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+   |     pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
    |                       ^^^^^^^^^ required by this bound in `Radio::<M, V>::options`
