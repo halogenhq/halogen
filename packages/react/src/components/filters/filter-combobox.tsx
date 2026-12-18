@@ -13,12 +13,12 @@ import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@
 import { useCallback, useId, useRef, useState } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
+import { PopupSearch } from '@/components/patterns/popup-search';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
     ComboboxContent,
     ComboboxEmpty,
-    ComboboxInput,
     ComboboxItem,
     ComboboxList,
     ComboboxTrigger,
@@ -116,12 +116,10 @@ export function FilterCombobox({
                 </span>
             </ComboboxTrigger>
             <ComboboxContent anchor={button} className="responsive-dialog data-[presentation=sheet]:h-dvh">
-                <ComboboxInput
+                <PopupSearch
                     autoFocus={!sheet}
-                    showTrigger={false}
+                    label={t('table.filters.search', { label: filter.label })}
                     placeholder={t('table.filters.search', { label: filter.label })}
-                    aria-label={t('table.filters.search', { label: filter.label })}
-                    className={fieldSurface}
                 />
                 <ComboboxEmpty>{empty}</ComboboxEmpty>
                 {virtual ? (
