@@ -8,8 +8,9 @@ func (p *panel) assistantRoutes(route *routing.Router) {
 	if p.ai.assistant == nil {
 		return
 	}
-	// A running answer streams for long, so its requests only read the session, and hold no lock on it.
-	reading(route).Prefix("/assistant/conversations").Name("assistant.conversations.").Group(func(route *routing.Router) {
+	// A running answer streams for long, so its requests only read the session, and hold no lock on it. A stream's request
+	// accepts text/event-stream, and its errors go back as JSON whatever it accepts.
+	reading(route).JSON().Prefix("/assistant/conversations").Name("assistant.conversations.").Group(func(route *routing.Router) {
 		route.Get("/", p.indexConversations).Name("index")
 		route.Post("/", p.storeConversation).Name("store")
 		route.Get("/{conversation}", p.showConversation).Name("show")
