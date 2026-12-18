@@ -18,6 +18,7 @@ import type {
 } from './contract.gen';
 import { describeError } from './errors';
 import type { Translator } from './i18n';
+import { isObject } from './json';
 import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
 import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
@@ -62,6 +63,32 @@ export function deleteConversation(conversationsUrl: string, id: string): Promis
 export function toolCall(conversationsUrl: string, id: string, call: string): Promise<ToolCallRecord> {
     const url = `${conversationUrl(conversationsUrl, id)}/calls/${encodeURIComponent(call)}`;
     return requestJson({ method: 'get', url });
+}
+
+type ArgumentRow = { name: string; value: string };
+
+// A call's arguments as rows of a name and a value, which a step shows before their JSON. A nested value is named by its
+// path, as the server names a fault, `parts[1].date`, and a list of plain values is one row.
+export function argumentRows(input: unknown): ArgumentRow[] {
+    const rows: ArgumentRow[] = [];
+    const add = (name: string, value: unknown) => {
+        if (Array.isArray(value) && value.some((item) => typeof item === 'object' && item !== null)) {
+            value.forEach((item, index) => add(`${name}[${index}]`, item));
+        } else if (isObject(value) && Object.keys(value).length > 0) {
+            for (const [key, item] of Object.entries(value)) add(`${name}.${key}`, item);
+        } else if (Array.isArray(value) && value.length > 0) {
+            rows.push({ name, value: value.map(plainText).join(', ') });
+        } else {
+            rows.push({ name, value: plainText(value) });
+        }
+    };
+    if (isObject(input)) for (const [key, value] of Object.entries(input)) add(key, value);
+    return rows;
+}
+
+function plainText(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 type ConversationOptions = {

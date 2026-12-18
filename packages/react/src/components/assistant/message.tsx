@@ -5,7 +5,7 @@ import {
     type ConversationPart,
     type ToolMessagePart,
 } from '@halogenhq/core';
-import { toolCall } from '@halogenhq/core/assistant';
+import { argumentRows, toolCall } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
 import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
@@ -114,7 +114,7 @@ const ICONS = {
 };
 
 // One line on what a call did, with the Undo of an action that offers one, which opens to the records that it read or
-// wrote, its arguments and what the AI provider received.
+// wrote, its arguments as rows, then as JSON, and what the AI provider received.
 function Step({
     part,
     conversation,
@@ -139,6 +139,7 @@ function Step({
         part.title ||
         part.toolName;
     const working = part.state === 'input-available' || part.state === 'approval-responded';
+    const rows = argumentRows(part.input);
     return (
         <Collapsible
             onOpenChange={(open) => {
@@ -187,6 +188,19 @@ function Step({
                 {output && 'suggestions' in output && (
                     <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
                 )}
+                {rows.length > 0 && (
+                    <dl className="flex flex-col gap-1">
+                        {rows.map((row) => (
+                            <div key={row.name} className="flex gap-3">
+                                <dt className="max-w-1/2 shrink-0 wrap-anywhere text-muted-foreground">{row.name}</dt>
+                                <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap">
+                                    {row.value || t('values.empty')}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+                <p className="font-medium">{t('assistant.step.json')}</p>
                 <pre className="overflow-x-auto rounded bg-muted p-2">{JSON.stringify(part.input, null, 2)}</pre>
                 {sent !== null && (
                     <>

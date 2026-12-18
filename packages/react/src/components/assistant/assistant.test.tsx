@@ -234,6 +234,45 @@ describe('a message', () => {
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
 
+    it('opens a step to its arguments as rows, and to their JSON after them', async () => {
+        const input = { resource: 'posts', filters: { stage: 'review' }, columns: ['title', 'stage'], search: '' };
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'list-records',
+                    input,
+                    state: 'output-available',
+                    output: { summary: 'Listed 2 posts' },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation={undefined}
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Listed 2 posts/ }));
+        const terms = await screen.findAllByRole('term');
+        expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+            ['resource', 'posts'],
+            ['filters.stage', 'review'],
+            ['columns', 'title, stage'],
+            ['search', 'Empty'],
+        ]);
+        const json = screen.getByText('The arguments as JSON');
+        expect(terms[0].compareDocumentPosition(json) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(json.nextElementSibling?.tagName).toBe('PRE');
+        expect(JSON.parse(json.nextElementSibling!.textContent!)).toEqual(input);
+    });
+
     it("says that a call showed a screen, whose own title heads the screen's card", () => {
         const message: ConversationMessage = {
             id: 'm1',

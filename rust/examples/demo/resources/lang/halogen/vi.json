@@ -1111,6 +1111,7 @@
     "assistant.state.stopped": "Đã dừng",
     "assistant.state.failed": "Trợ lý không dùng được.",
     "assistant.state.interrupted": "Câu trả lời dừng trước khi xong.",
+    "assistant.step.json": "Tham số dạng JSON",
     "assistant.step.sent": "Những gì đã gửi tới nhà cung cấp AI",
     "assistant.screen.open": "Mở thành trang",
     "assistant.suggested.other": ":count giá trị được gợi ý",

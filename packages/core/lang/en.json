@@ -1141,6 +1141,7 @@
     "assistant.state.stopped": "Stopped",
     "assistant.state.failed": "The assistant isn't available.",
     "assistant.state.interrupted": "The answer stopped before it ended.",
+    "assistant.step.json": "The arguments as JSON",
     "assistant.step.sent": "What went to the AI provider",
     "assistant.screen.open": "Open as a page",
     "assistant.suggested.one": ":count suggested value",
