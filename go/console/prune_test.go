@@ -41,7 +41,7 @@ func TestPruneReportsAStoreThatFailsAndPrunesTheRest(t *testing.T) {
 	admin := halogen.NewPanel[operator]("admin", allow).Renderer(halogentest.NewFixtureRenderer()).
 		FilesDisk("local").CollaborationDrafts(lockedDrafts{})
 	archive := halogen.NewPanel[operator]("archive", allow).Renderer(halogentest.NewFixtureRenderer()).
-		FilesDisk("public")
+		FilesDisk("public").AllowPublicFilesDisk()
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), admin, archive}},
 		laraveltest.FakeDisk("local", "public"))
 	ctx := client.Context()
