@@ -111,6 +111,9 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 		field, _ := bind.ColumnField(r.model.Type(), column)
 		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
 	}
+	if err := r.translate(ctx, record, nil, &written); err != nil {
+		return nil, err
+	}
 	if r.createRecord == nil {
 		if err := r.model.Create(ctx, record); err != nil {
 			return nil, err
@@ -290,6 +293,11 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 	}
 	before := r.model.Copy(record)
+	if hasTranslatable(&written) {
+		if err := r.translate(ctx, r.model.Copy(record), record, &written); err != nil {
+			return err
+		}
+	}
 	linkChanges, err := r.writeLinks(ctx, record, written, before, w.session)
 	if err != nil {
 		return err
@@ -567,16 +575,6 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if err := checkCurrentPasswords(ctx, form.Fields(checked.Validated), w.values); err != nil {
 		return written{}, err
 	}
-	if len(bind.Translatable(form.Inputs)) > 0 {
-		var driver TranslationDriver
-		if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
-			driver = panel.languages.translationDriver
-		}
-		if err := writeTranslations(ctx, driver, form.Inputs, checked.Written, checked.Wire, stored); err != nil {
-			return written{}, err
-		}
-	}
-
 	return r.take(form, checked)
 }
 

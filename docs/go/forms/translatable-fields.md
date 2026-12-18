@@ -62,6 +62,16 @@ The version that a save checks covers the whole map, as it covers any column. A 
 
 The [activity log](../resources/activity-log.md) keeps the whole map. Its timeline shows a change for each locale that a write changed: `summary.vi`, labelled "Summary (Vietnamese)", with that locale's values before and after. A reader who may not see the field sees none of its locales.
 
+## How a save sets each locale
+
+A save hands each changed locale to the panel's [translation driver](#write-a-driver), which sets it on the record as the translations package's own setter does. The model's mutator runs, and the package dispatches its event, such as Spatie's `TranslationHasBeenSetEvent`. The save then writes the column that the driver leaves. A locale whose value is unchanged isn't set again, so a mutator never runs on a value that it gave, and a blank locale is removed only when the record holds it.
+
+An edit sets the locales after `MutateBeforeSave` and `BeforeSave`, on a copy of the stored record. A replaced save, such as the resource's `SaveRecordFunc`, receives the column that the driver left among its values.
+
+A create sets them on its record after `MutateBeforeCreate` and `BeforeCreate`, before it inserts the record. A replaced create, such as the resource's `CreateRecordFunc`, receives the record with its translations, and the model's events see them. In Laravel for Rust, which offers no unsaved model for a driver to change, a create inserts empty maps, then sets the locales on the created record and writes them with an update in the same transaction, so its create events see the empty maps and the update's events the translations.
+
+The edit form shows the values that the column stores. A list, the View page and an export read through the driver, so the model's accessor applies to what they show.
+
 ## Read a translatable field in an expression
 
 An [expression](expressions.md) over a translatable field, such as `form.Field(&p.Summary).Filled()`, reads the panel's first locale's value, in the browser and on the server alike. A condition over the shown locale would hide or require a field as the user switches, and the server never knows which locale the browser shows.
@@ -74,7 +84,7 @@ An [expression](expressions.md) over a translatable field, such as `form.Field(&
 
 The table's schema carries `locales`, and the list shows the **Content language** switcher above its toolbar. A switch reloads the rows from the server, and the list keeps the locale in its query as `?locale=vi`. The browser remembers it for each user with the rest of the list's query, and a [saved view](../tables/saved-views.md) keeps it.
 
-Each row carries the locale's text, which the panel's translation driver reads with its fallback. When the shown locale has no value and the driver fell back to another, the row says so under `$locales`, as `{"summary": "en"}`, and the cell shows that locale beside the value. A product without any value shows the column's placeholder.
+Each row carries the locale's text, which the panel's translation driver reads from the record, through the model's accessor and with its fallback. When the shown locale has no value and the driver fell back to another, the row says so under `$locales`, as `{"summary": "en"}`, and the cell shows that locale beside the value. A product without any value shows the column's placeholder.
 
 | Option | What it reads in the shown locale |
 |---|---|
@@ -103,7 +113,7 @@ The infolist's schema carries `locales`, and the View page shows the switcher ab
 
 ## Import and export a translatable column
 
-An [export](../resources/exports.md) writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's stored value, with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `export.NewColumn` of a translatable column changes each locale's column, and the locale follows its `Label`.
+An [export](../resources/exports.md) writes a translatable column once for each of the panel's content locales. Each column is named after the table's column and the locale, as `summary_en` and `summary_vi`, and headed with the locale, as "Summary (English)". A cell holds that locale's value as the driver reads it, through the model's accessor and with no fallback, so a translator sees what is missing. The export's dialog lists each locale's column, and a choice of columns names them. An `export.NewColumn` of a translatable column changes each locale's column, and the locale follows its `Label`.
 
 An [`imports.NewColumn`](../resources/imports.md) of a translatable field reads a column of the file for each content locale, named and labelled as the export's, so a file that an export wrote imports as it is. A row gathers the cells into the field's map, which the form validates and writes as an edit's:
 
@@ -117,19 +127,18 @@ An [`imports.NewColumn`](../resources/imports.md) of a translatable field reads 
 
 ## Write a driver
 
-Halogen names no translations package. A `halogen.TranslationDriver` reads and writes the column:
+Halogen names no translations package. A `halogen.TranslationDriver` reads and writes the column on a record, a pointer to the resource's model, so that its package runs the model's own mutator, accessor and fallback:
 
-| Method | Answers |
+| Method | Does |
 |---|---|
 | `IsTranslatable` | Whether a model's column holds translations, which the boot asks of each translatable field, column, entry and filter |
-| `GetTranslation` | The value in a locale, with or without the fallback, the locale that holds it, and whether one does |
-| `SetTranslation` | Sets a locale's value |
-| `ForgetTranslation` | Removes a locale's value |
-| `FallbackLocale` | The locale that a read falls back to, which a list's search looks in beside the shown one, or `""` |
+| `GetTranslation` | The record's value of a column in a locale, through the model's accessor, with or without the fallback, the locale that holds it, and whether one does |
+| `SetTranslation`, `ForgetTranslation` | Set or remove a locale's value of a column on the record in memory |
+| `FallbackLocale` | The locale that a read falls back to in the request's application, which a list's search looks in beside the shown one, or `""` when reads don't fall back |
 
-Each method but `IsTranslatable` and `FallbackLocale` takes the request's `ctx context.Context` first and its locale, since Laravel for Go keeps no locale of its own. The panel's `TranslationDriver` takes the driver. A translations plugin gives one over its package, such as Spatie's `laravel-translatable-go`.
+Each method but `IsTranslatable` takes the request's `ctx context.Context` first. `GetTranslation`, `SetTranslation` and `ForgetTranslation` take the record, the column and the locale, since Laravel for Go keeps no locale of its own. The panel's `TranslationDriver` takes the driver. A translations plugin gives one over its package, as Translatable does over Spatie's `laravel-translatable-go`.
 
-Shop writes its own, which reads and writes the JSON map as it is and falls back to English:
+Shop writes its own, which reads and writes the product's summary map as it is and falls back to English:
 
 ::include[../../../go/examples/shop/admin/translations.go#forms/translatable-fields/driver]{meta='title="admin/translations.go"'}
 
@@ -155,7 +164,7 @@ halogen: the admin panel's products resource's summary column is Translatable, a
 
 ## Testing
 
-A test sends the whole map as the field's value, and reads the column back. `halogentest.NewFakeTranslations()` is a driver over the JSON maps, for a panel that installs no driver of its own. `Translates[M](columns...)` names each translatable column of the model `M`, and `Fallback` the locale that a read falls back to.
+A test sends the whole map as the field's value, and reads the column back. `halogentest.NewFakeTranslations()` is a driver over the records' JSON maps, for a panel that installs no driver of its own. `Translates[M](columns...)` names each translatable column of the model `M`, and `Fallback` the locale that a read falls back to. It runs no mutator, accessor or event.
 
 ## See also
 

@@ -71,6 +71,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
     let Saving {
         model_create,
         model_update,
+        model_translations,
         relate_data,
         relate_created,
         ..
@@ -99,6 +100,15 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 return ::core::result::Result::Ok(record);
             }
             #model_create
+        }
+
+        /// Writes the translations that a create set on `record`, which it created, through the
+        /// model's setters, as an update of it.
+        async fn write_translations(
+            record: &mut ResourceModel,
+            form: ::halogen::macro_support::FormInput,
+        ) -> ::laravel::Result<()> {
+            #model_translations
         }
 
         /// Writes an update's input to `record`, as `create_record` does.
