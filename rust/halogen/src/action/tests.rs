@@ -9,7 +9,7 @@ use serde_json::{Map, json};
 use super::result::Redirect;
 use super::*;
 use crate::entries::{Infolist, TextEntry};
-use crate::form::TextInput;
+use crate::form::{FileUpload, TextInput};
 use crate::resource::{ErasedRecord, RecordAbility};
 use crate::schema::{self, BuiltinActionName};
 use crate::{Badge, Color, Icon, ResourcePage};
@@ -706,6 +706,19 @@ fn an_atomic_bulk_action_keeps_its_transaction() {
 }
 
 #[test]
+#[should_panic(
+    expected = "the action `publish` runs on the queue, whose jobs have no session for the files that its modal uploads: \
+                drop its `queued()` or its file fields"
+)]
+fn a_queued_action_takes_no_upload() {
+    let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| {
+        definition
+            .queued()
+            .schema((FileUpload::new(PublishInput::NOTE).disk("local").directory("notes"),))
+    });
+}
+
+#[test]
 #[should_panic(expected = "the action `publish` can't open in a modal")]
 fn only_view_opens_in_a_modal() {
     let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| definition.in_modal());
@@ -749,6 +762,55 @@ impl BulkAction<Notes> for RenameSelected {
         note.title.clone_from(&input.title);
         Ok(())
     }
+}
+
+/// Archives the selected notes on the queue, every one or none.
+struct ArchiveSelected;
+
+impl ActionName for ArchiveSelected {
+    const NAME: &'static str = "archive-selected";
+}
+
+impl BulkAction<Notes> for ArchiveSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note, ()>) -> ActionDefinition<Note, ()> {
+        definition.atomic().queued()
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: &()) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_queued_atomic_run_is_one_job_over_the_whole_selection() {
+    let actions: BulkActionsSpec<()> = BulkActions::<Notes>::new()
+        .add::<RenameSelected>()
+        .add::<ArchiveSelected>()
+        .into();
+    let planned = |action: &str| {
+        let run: QueuedRun = serde_json::from_value(json!({
+            "id": "run", "resource": "notes", "action": action, "label": "Run", "owner": "1", "kind": "Bulk",
+            "keys": (0..250).map(|key| key.to_string()).collect::<Vec<_>>(), "versions": {}, "input": {}, "chunk": 1,
+        }))
+        .unwrap();
+        actions.find(action).unwrap().plan(run).chunks()
+    };
+    assert_eq!(
+        planned("rename-selected"),
+        3,
+        "a bulk run takes a job for each 100 records"
+    );
+    assert_eq!(
+        planned("archive-selected"),
+        1,
+        "an atomic run writes them all in one transaction"
+    );
 }
 
 fn bulk_actions() -> BulkActionsSpec<()> {
