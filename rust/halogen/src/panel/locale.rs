@@ -404,7 +404,7 @@ mod tests {
     use crate::panel::tests::User;
 
     #[test]
-    fn a_catalog_key_missing_from_a_locale_of_the_panel_fails_the_boot() {
+    fn a_catalog_key_missing_from_a_locale_that_the_catalog_holds_fails_the_boot_once() {
         use std::sync::LazyLock;
 
         use crate::i18n::{Catalog, Messages};
@@ -436,12 +436,13 @@ mod tests {
                 .catalog::<Desk>()
                 .catalog::<Desk>()
         };
-        assert!(panel().check().is_ok(), "the panel's one locale is `en`");
-        assert_eq!(
-            panel().translations("vi", "{}").check().unwrap_err().problems,
-            ["the `Desk` catalog's `vi` messages lack `newsroom`"],
-            "once, however often the catalog is registered"
-        );
+        for panel in [panel(), panel().translations("vi", "{}")] {
+            assert_eq!(
+                panel.check().unwrap_err().problems,
+                ["the `Desk` catalog's `vi` messages lack `newsroom`"],
+                "once, however often the catalog is registered, whether or not the panel shows `vi`"
+            );
+        }
     }
 
     #[derive(Clone, Copy)]
