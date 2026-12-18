@@ -22,7 +22,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// lists says which staffers may list them.
+// lists says which staffers may list them, a policy of the list's own, named after its slug.
 func lister(slug string, lists func(*staffer) bool) *halogen.Resource[tag, staffer] {
 	allowed := func(context.Context, *staffer) error { return nil }
 	all := func() auth.Ability[staffer] { return allowed }
@@ -37,7 +37,7 @@ func lister(slug string, lists func(*staffer) bool) *halogen.Resource[tag, staff
 	}
 
 	return halogen.For[staffer]().NewResource[tag]().Slug(slug).
-		Policy(halogen.Policy[tag, staffer]{ViewAny: viewAny, Create: all, Update: each, Delete: each}).
+		Policy(halogen.Policy[tag, staffer]{Owner: strings.ToUpper(slug[:1]) + slug[1:] + "Policy", ViewAny: viewAny, Create: all, Update: each, Delete: each}).
 		Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 }
 

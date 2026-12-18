@@ -41,7 +41,7 @@ func TestAGrantHookAnswersBeforeEachNamedAbility(t *testing.T) {
 		Table(func(p *post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).VisibleFor(seeTitles),
-				table.NewTextColumn(&p.Body).VisibleFor(writePosts),
+				table.NewTextColumn(&p.ID).VisibleFor(writePosts),
 			)
 		})
 	var asked []halogen.PolicyAbility
@@ -128,21 +128,21 @@ func TestAGrantHookAnswersARecordPagesOwnAbility(t *testing.T) {
 // tell apart.
 func TestAnAbilitysNameIsOneAndItsOwn(t *testing.T) {
 	allow := func(context.Context, *user) error { return nil }
-	posts := panels.NewResource[post]().Policy(open[post]()).
-		Table(func(p *post) *table.Table {
+	notes := panels.NewResource[note]().Policy(open[note]()).
+		Table(func(n *note) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.Title).VisibleFor(ability.New("PostPolicy", "ViewTitle", allow)),
-				table.NewTextColumn(&p.Body).VisibleFor(ability.New("PostPolicy", "view_body", allow)),
+				table.NewTextColumn(&n.Title).VisibleFor(ability.New("PostPolicy", "ViewTitle", allow)),
+				table.NewTextColumn(&n.Summary).VisibleFor(ability.New("PostPolicy", "view_body", allow)),
 			)
 		}).
-		Form(func(p *post) *form.Form {
-			return form.New(form.NewTextInput(&p.Body).VisibleFor(ability.New("PostPolicy", "view_body", allow)))
+		Form(func(n *note) *form.Form {
+			return form.New(form.NewTextInput(&n.Summary).VisibleFor(ability.New("PostPolicy", "view_body", allow)))
 		})
-	owned := open[post]()
+	owned := open[note]()
 	owned.Owner = "post policy"
-	drafts := panels.NewResource[post]().Slug("drafts").Policy(owned).
-		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
-	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(posts, drafts))
+	drafts := panels.NewResource[note]().Slug("drafts").Policy(owned).
+		Table(func(n *note) *table.Table { return table.New(table.NewTextColumn(&n.Title)) })
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(notes, drafts))
 
 	for _, want := range []string{
 		`its policy's Owner "post policy" names no ability, since the owner isn't an identifier`,
@@ -164,15 +164,19 @@ func TestABootNeverCallsAPlainAbility(t *testing.T) {
 			return func(context.Context, *staffer) error { return nil }
 		}
 	}
-	posts := halogen.For[staffer]().NewResource[post]().
-		Policy(halogen.Policy[post, staffer]{ViewAny: plain("ViewAny"), Create: plain("Create"), Update: editPost, Delete: editPost}).
-		Form(func(p *post) *form.Form {
-			return form.New(form.NewTextInput(&p.Title).VisibleFor(plain("field")).EditableFor(plain("editable")))
+	each := func(*note) auth.Ability[staffer] { return staffersOnly() }
+	notes := halogen.For[staffer]().NewResource[note]().
+		Policy(halogen.Policy[note, staffer]{ViewAny: plain("ViewAny"), Create: plain("Create"), Update: each, Delete: each}).
+		Form(func(n *note) *form.Form {
+			return form.New(
+				form.NewTextInput(&n.Title).Required(),
+				form.NewTextInput(&n.Summary).VisibleFor(plain("field")).EditableFor(plain("editable")),
+			)
 		}).
-		Table(func(p *post) *table.Table {
-			return table.New(table.NewTextColumn(&p.Title).VisibleFor(plain("column"))).ReadOnlyFor(plain("read-only"))
+		Table(func(n *note) *table.Table {
+			return table.New(table.NewTextColumn(&n.Title).VisibleFor(plain("column"))).ReadOnlyFor(plain("read-only"))
 		})
-	panel := halogen.NewPanel("admin", plain("access")).Renderer(halogentest.NewFixtureRenderer()).Resources(posts).
+	panel := halogen.NewPanel("admin", plain("access")).Renderer(halogentest.NewFixtureRenderer()).Resources(notes).
 		NavigationItems(navigation.NewItem("Docs").URL("https://example.com").VisibleFor(plain("navigation"))).
 		Pages(halogen.NewPage[preferences]("Preferences", plain("page")).SubmitFor(plain("submit")).
 			Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })).
@@ -180,7 +184,7 @@ func TestABootNeverCallsAPlainAbility(t *testing.T) {
 	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	if abilities := panel.Abilities(t.Context()); len(called) > 0 || len(abilities) != 4 {
-		t.Errorf("the boot called %v, and the panel lists %+v: the posts' policy alone", called, abilities)
+		t.Errorf("the boot called %v, and the panel lists %+v: the notes' policy alone", called, abilities)
 	}
 }
 
