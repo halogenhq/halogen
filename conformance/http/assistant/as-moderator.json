@@ -68,14 +68,14 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40
@@ -231,7 +231,7 @@
                             "versions": "$any"
                         },
                         "dynamic": true,
-                        "title": "Chạy Publish selected"
+                        "title": "Chạy Xuất bản bài đã chọn"
                     },
                     {
                         "type": "tool-output-error",
@@ -251,12 +251,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: You can"
+                        "delta": "Tôi không làm được việc đó: You"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " only publish your own posts."
+                        "delta": " can only publish your own posts."
                     },
                     {
                         "type": "text-end",

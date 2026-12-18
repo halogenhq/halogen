@@ -1,6 +1,7 @@
 //! The newsroom's assistant without a key: a provider of The Forge's own that answers the questions of
-//! `conformance/assistant/script.json` with real tool calls, words its answers from what the calls
-//! returned, and says that it is a script to any other question. `AI_PROVIDER` replaces it with a model.
+//! `conformance/assistant/script.json` with real tool calls, words its answers in the user's language
+//! from what the calls returned, and says that it is a script to any other question. `AI_PROVIDER`
+//! replaces it with a model.
 
 use std::future::Future;
 use std::sync::LazyLock;
@@ -9,9 +10,12 @@ use halogen::assistant::{
     BoxTextProvider, ContentPart, FinishReason, Message, Role, Settings, StepEvent, StepRequest, StepResponse,
     StepStream, TextProvider, ToolCall, ToolResult, Usage,
 };
+use halogen::i18n::Catalog;
 use laravel::stream::StreamExt;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+
+use crate::admin::newsroom::Newsroom;
 
 /// The script, which the Go Forge reads too, from its copy.
 static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
@@ -22,14 +26,15 @@ static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct Script {
     questions: Vec<Question>,
-    otherwise: String,
+    otherwise: Words,
     #[serde(rename = "otherwiseNone")]
-    otherwise_none: String,
-    failed: String,
+    otherwise_none: Words,
+    failed: Words,
 }
 
 #[derive(Deserialize)]
 struct Question {
+    key: Words,
     ask: String,
     #[serde(default)]
     roles: Vec<crate::models::Role>,
@@ -38,10 +43,24 @@ struct Question {
 
 #[derive(Deserialize)]
 struct Step {
-    #[serde(default)]
-    text: String,
+    key: Option<Words>,
     #[serde(default)]
     calls: Vec<Call>,
+}
+
+/// Words of the script, by their key in the newsroom catalog.
+#[derive(Clone, Copy)]
+struct Words(Newsroom);
+
+impl<'de> Deserialize<'de> for Words {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(deserializer)?;
+        Newsroom::KEYS
+            .iter()
+            .find(|words| words.key() == key)
+            .map(|words| Self(*words))
+            .ok_or_else(|| serde::de::Error::custom(format!("the newsroom catalog has no key `{key}`")))
+    }
 }
 
 #[derive(Deserialize)]
@@ -51,12 +70,12 @@ struct Call {
 }
 
 /// The questions of the script that an empty conversation offers `role`: those that the role may do.
-pub fn suggestions(role: crate::models::Role) -> Vec<String> {
+pub fn suggestions(role: crate::models::Role) -> Vec<Newsroom> {
     SCRIPT
         .questions
         .iter()
         .filter(|question| question.roles.contains(&role))
-        .map(|question| question.ask.clone())
+        .map(|question| question.key.0)
         .collect()
 }
 
@@ -100,16 +119,21 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
     let since = &messages[asked + 1..];
     let text = words(&messages[asked]);
     let question = text.split("\n\n<context>").next().unwrap_or_default().trim();
+    let asked_for = |words: &str| words.trim().to_lowercase() == question.to_lowercase();
     let Some(script) = SCRIPT
         .questions
         .iter()
-        .find(|known| known.ask.trim().eq_ignore_ascii_case(question))
+        .find(|known| asked_for(&known.key.0.message()) || asked_for(&known.ask))
     else {
-        let questions = suggestions(role);
+        let questions: Vec<String> = suggestions(role).into_iter().map(Newsroom::message).collect();
         let words = if questions.is_empty() {
-            SCRIPT.otherwise_none.clone()
+            SCRIPT.otherwise_none.0.message()
         } else {
-            SCRIPT.otherwise.replace("{questions}", &questions.join(", "))
+            SCRIPT
+                .otherwise
+                .0
+                .message()
+                .replace("{questions}", &questions.join(", "))
         };
         return Ok(finish(words, Vec::new()));
     };
@@ -128,7 +152,7 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             .and_then(|output| output.get("message"))
             .and_then(Value::as_str)
             .map_or_else(|| refused.output.clone(), str::to_owned);
-        return Ok(finish(SCRIPT.failed.replace("{error}", &error), Vec::new()));
+        return Ok(finish(SCRIPT.failed.0.message().replace("{error}", &error), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
@@ -151,7 +175,8 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             })
         })
         .collect::<laravel::Result<_>>()?;
-    Ok(finish(filled(&step.text, &outputs), calls))
+    let words = step.key.map(|words| words.0.message()).unwrap_or_default();
+    Ok(finish(filled(&words, &outputs), calls))
 }
 
 // The text of a message's text parts.
@@ -331,7 +356,10 @@ mod tests {
         assert!(moderator.starts_with("This assistant runs a script"));
         assert!(moderator.contains("Delete the spam comments"));
         assert!(!moderator.contains("Publish the ready ones"));
-        assert_eq!(text_of(&answer(&poem, Staff::Viewer).unwrap()), SCRIPT.otherwise_none);
+        assert_eq!(
+            text_of(&answer(&poem, Staff::Viewer).unwrap()),
+            SCRIPT.otherwise_none.0.message()
+        );
     }
 
     #[test]

@@ -24,7 +24,7 @@ test.describe.serial('a screen for the team', () => {
         await page.goto('/admin/forge');
         const panel = await openAssistant(page, en);
         const answer = await ask(panel, en, QUESTION);
-        await expect(answer).toContainText(closing(QUESTION));
+        await expect(answer).toContainText(closing(QUESTION, 'en'));
         const screen = answer.getByRole('region', { name: TITLE, exact: true });
         await expect(screen.getByText('Published', { exact: true })).toBeVisible();
         await expect(screen.getByRole('region', { name: 'Published by section', exact: true })).toBeVisible();

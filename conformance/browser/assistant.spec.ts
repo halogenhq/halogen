@@ -10,7 +10,7 @@
 // Chi read the panel in Vietnamese, whose missing messages are Halogen's English.
 import type { Locator, Page } from '@playwright/test';
 
-import { fill, words } from './backend';
+import { fill, newsroom, words } from './backend';
 import { answers, ask, audit, closing, expect, openAssistant, records, script, signIn, test, toast } from './support';
 
 const vi = words('vi');
@@ -41,7 +41,7 @@ test('an editor finds the posts in review in a table of the answer, which sorts 
     const panel = await openAssistant(page, vi);
 
     const desk = await ask(panel, vi, 'What waits for a review?');
-    await expect(desk).toContainText(closing('What waits for a review?'));
+    await expect(desk).toContainText(closing('What waits for a review?', 'vi'));
     // The step says what it did, and the screen's own title heads its card alone.
     await expect(desk.getByText(vi['assistant.did.showed'], { exact: true })).toBeVisible();
     const screen = desk.getByRole('region', { name: 'Review desk', exact: true });
@@ -113,7 +113,7 @@ test('a moderator approves the pending comments through the assistant, then undo
     const rest = new RegExp(fill(vi['assistant.proposal.more.other'], { count: '\\d+' }));
     await expect(card, 'the card counts the comments that it leaves unnamed').toContainText(rest);
     await card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true }).click();
-    await expect(proposed).toContainText(closing(question));
+    await expect(proposed).toContainText(closing(question, 'vi'));
     // The list behind takes the approval without a reload: its pending tab, which scrolls infinitely, empties.
     await expect(
         page.getByText(fill(vi['table.no_results.heading'], { label: 'bình luận' })),
@@ -166,7 +166,7 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     await expect(chip, 'the form is off until he turns it on').toHaveAttribute('aria-pressed', 'false');
     await chip.click();
     const answer = await ask(panel, vi, question);
-    await expect(answer).toContainText(closing(question));
+    await expect(answer).toContainText(closing(question, 'vi'));
 
     const excerpt = page.getByLabel('Excerpt', { exact: true });
     const suggestion = page
@@ -195,7 +195,7 @@ test('a viewer is refused with who may, and a question that the script lacks say
 
     // The script's answer to any other question lists none that the viewer may not ask.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(script.otherwiseNone);
+    await expect(other).toContainText(newsroom('en')[script.otherwiseNone]);
     for (const { ask: question } of script.questions) await expect(other).not.toContainText(question);
     await audit(page, 'the assistant after a refusal');
 });

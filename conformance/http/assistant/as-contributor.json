@@ -68,7 +68,7 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-output-error",
@@ -88,12 +88,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "Tôi không làm được việc đó:"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " Only moderators and editors moderate comments."
                     },
                     {
                         "type": "text-end",
@@ -173,12 +173,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "I couldn't do that: Only"
+                        "delta": "Tôi không làm được việc đó:"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " moderators and editors moderate comments."
+                        "delta": " Only moderators and editors moderate comments."
                     },
                     {
                         "type": "text-end",

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
+import { newsroom } from './backend';
+
 export { expect };
 
 // What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
@@ -498,24 +500,28 @@ export function smallTargets(page: Page, min: number) {
     );
 }
 
-type Question = { ask: string; steps: { text?: string }[] };
+type Question = { key: string; ask: string; steps: { key?: string }[] };
 
-/** The Forge's scripted provider: its questions, and the closing words of each. */
+/**
+ * The Forge's scripted provider: its questions, by their English, and the keys of its words in the newsroom catalog,
+ * which it answers in the user's language.
+ */
 export const script = JSON.parse(
     readFileSync(fileURLToPath(new URL('../assistant/script.json', import.meta.url)), 'utf8'),
 ) as { questions: Question[]; otherwise: string; otherwiseNone: string; failed: string };
 
-/** The closing words of the script's `question`, with each `{n/pointer}` filled from `values`. */
-export function closing(question: string, values: Record<string, string | number> = {}) {
+/** The closing words of the script's `question` in `locale`, with each `{n/pointer}` filled from `values`. */
+export function closing(question: string, locale: string, values: Record<string, string | number> = {}) {
     const asked = script.questions.find((each) => each.ask === question);
-    const words = asked?.steps.findLast((step) => step.text && !('calls' in step))?.text;
-    if (!words) throw new Error(`The script has no closing words for "${question}".`);
+    const key = asked?.steps.findLast((step) => step.key && !('calls' in step))?.key;
+    if (!key) throw new Error(`The script has no closing words for "${question}".`);
+    const words = newsroom(locale)[key];
     return words.replace(/\{(\d+\/[^}]+)\}/g, (place, pointer: string) => String(values[pointer] ?? place));
 }
 
-/** The closing words of the script's `question`, whatever the values in their places. */
-export function closingPattern(question: string) {
-    const parts = closing(question).split(/\{\d+\/[^}]+\}/);
+/** The closing words of the script's `question` in `locale`, whatever the values in their places. */
+export function closingPattern(question: string, locale: string) {
+    const parts = closing(question, locale).split(/\{\d+\/[^}]+\}/);
     return new RegExp(parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?'));
 }
 

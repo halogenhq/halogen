@@ -21,7 +21,7 @@ test('an editor publishes the ready posts through one card, once he approves', a
     expect(first, 'the card links each post that it names').not.toBeNull();
     await audit(page, 'a proposal in the assistant');
     await approve.click();
-    await expect(proposed).toContainText(closingPattern('Publish the ready ones'));
+    await expect(proposed).toContainText(closingPattern('Publish the ready ones', 'vi'));
     await expect(card, 'the answered card is gone').toHaveCount(0);
 
     // A published post's timeline tells the publish as Minh's, under the name that The Forge gives its staff, through the
