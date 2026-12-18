@@ -70,17 +70,17 @@ pub enum Visibility {
     #[label(Records::VisibilityPublic)]
     #[color(Success)]
     #[icon(Globe)]
-    #[description("Anyone on the website.")]
+    #[description(Records::VisibilityPublicDescription)]
     Public,
     #[label(Records::VisibilityMembers)]
     #[color(Info)]
     #[icon(Users)]
-    #[description("Readers who are signed in.")]
+    #[description(Records::VisibilityMembersDescription)]
     Members,
     #[label(Records::VisibilityPrivate)]
     #[color(Gray)]
     #[icon(Lock)]
-    #[description("Only the staff.")]
+    #[description(Records::VisibilityPrivateDescription)]
     Private,
 }
 

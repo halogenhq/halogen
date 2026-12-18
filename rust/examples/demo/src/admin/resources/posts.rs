@@ -274,7 +274,7 @@ impl halogen::ResourceHooks for PostResource {
             // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
             // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
             Flex::new().from(ContainerSize::Xl3).schema((
-                Section::new("Content").schema((
+                Section::new(Newsroom::PostContent).schema((
                     Select::relationship(Post::user_id, User::name)
                         .label(Newsroom::PostAuthor)
                         .hidden_on(Operation::Create)
@@ -350,7 +350,7 @@ impl halogen::ResourceHooks for PostResource {
                             ],
                             &[
                                 ToolbarButtonGroup::new(
-                                    "Heading",
+                                    Newsroom::PostHeadingTools,
                                     [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
                                 )
                                 .textual_buttons()
@@ -442,7 +442,7 @@ impl halogen::ResourceHooks for PostResource {
                 Group::new().without_grow().schema((
                     // A contributor sees whether and when the post is out, and an editor publishes it, at
                     // once from the section's header.
-                    Section::new("Publishing")
+                    Section::new(Newsroom::PostPublishing)
                         .description(Newsroom::PublishingDescription)
                         .icon(Icon::Send)
                         .compact()
@@ -478,7 +478,7 @@ impl halogen::ResourceHooks for PostResource {
                                 .helper_text(Newsroom::PostFeaturedHelp)
                                 .visible_for(PostPolicy::feature),
                         )),
-                    Section::new("Search engines")
+                    Section::new(Newsroom::PostSearchEngines)
                         .icon(Icon::Search)
                         .compact()
                         .collapsed()
@@ -578,7 +578,7 @@ impl halogen::ResourceHooks for PostResource {
                     .suffix_url_action(open_original()),
             )),
             // Only the admins who pay the writers see what a post earns, and the others never receive it.
-            Section::new("Fee")
+            Section::new(Newsroom::PostFee)
                 .description(Newsroom::FeeDescription)
                 .visible_for(PostPolicy::view_fee)
                 .schema((TextEntry::new(Post::fee)
@@ -586,7 +586,7 @@ impl halogen::ResourceHooks for PostResource {
                     .money("VND")
                     .locale("vi-VN")
                     .placeholder(Newsroom::NoFee),)),
-            Section::new("Publishing")
+            Section::new(Newsroom::PostPublishing)
                 .header_actions(InfolistActions::new().add::<Publish>())
                 .columns(3)
                 .schema((
@@ -606,25 +606,28 @@ impl halogen::ResourceHooks for PostResource {
                         .placeholder(Newsroom::NotTimed),
                 )),
             // Named apart from the activity log's card, which the View page shows under it.
-            Section::new("Dates, words and comments").lazy().collapsible().schema((
-                TextEntry::new(Post::created_at).label(Newsroom::PostCreated).since(),
-                TextEntry::new(Post::updated_at)
-                    .label(Newsroom::PostUpdated)
-                    .date_time(),
-                TextEntry::computed("word_count", word_count)
-                    .label(Newsroom::PostWords)
-                    .tooltip(Newsroom::PostWordsTooltip),
-                RepeatableEntry::relationship(Post::comments)
-                    .label(Newsroom::PostComments)
-                    .placeholder(Newsroom::NoComments)
-                    .schema((
-                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
-                        TextEntry::new(Comment::created_at)
-                            .label(Newsroom::CommentWritten)
-                            .since(),
-                    ))
-                    .column_span_full(),
-            )),
+            Section::new(Newsroom::PostDatesWordsComments)
+                .lazy()
+                .collapsible()
+                .schema((
+                    TextEntry::new(Post::created_at).label(Newsroom::PostCreated).since(),
+                    TextEntry::new(Post::updated_at)
+                        .label(Newsroom::PostUpdated)
+                        .date_time(),
+                    TextEntry::computed("word_count", word_count)
+                        .label(Newsroom::PostWords)
+                        .tooltip(Newsroom::PostWordsTooltip),
+                    RepeatableEntry::relationship(Post::comments)
+                        .label(Newsroom::PostComments)
+                        .placeholder(Newsroom::NoComments)
+                        .schema((
+                            TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                            TextEntry::new(Comment::created_at)
+                                .label(Newsroom::CommentWritten)
+                                .since(),
+                        ))
+                        .column_span_full(),
+                )),
         ))
     }
 
@@ -673,7 +676,7 @@ impl halogen::ResourceHooks for PostResource {
                     .visible_for(CategoryPolicy::view_any),
             ))
             .column_group(ColumnGroup::new(
-                "Publishing",
+                Newsroom::PostPublishing,
                 (
                     IconColumn::new(Post::published)
                         .label(Newsroom::PostPublished)
@@ -758,7 +761,7 @@ impl halogen::ResourceHooks for PostResource {
                     .label(Newsroom::PostAuthor)
                     .query_with(|query, _user: &User| query.filter(User::role.is_in([Role::Author, Role::Contributor])))
                     .option_label_with(|writer: &User| match writer.role {
-                        Role::Contributor => format!("{} (freelance)", writer.name),
+                        Role::Contributor => Newsroom::Freelance.message_with(&[("name", &writer.name)]),
                         _ => writer.name.clone(),
                     }),
                 SelectFilter::relationship(Post::category, Category::name)
@@ -809,12 +812,12 @@ impl halogen::ResourceHooks for PostResource {
                     .indicators_with(|input: &ReadingTime| {
                         let mut chips = Vec::new();
                         if let Some(min) = input.min {
-                            chips
-                                .push(Indicator::new(format!("Reads in {min} min or more")).removing(ReadingTime::min));
+                            let reads = Newsroom::ReadsAtLeast.message_with(&[("minutes", &min)]);
+                            chips.push(Indicator::new(reads).removing(ReadingTime::min));
                         }
                         if let Some(max) = input.max {
-                            chips
-                                .push(Indicator::new(format!("Reads in {max} min or less")).removing(ReadingTime::max));
+                            let reads = Newsroom::ReadsAtMost.message_with(&[("minutes", &max)]);
+                            chips.push(Indicator::new(reads).removing(ReadingTime::max));
                         }
                         chips
                     }),

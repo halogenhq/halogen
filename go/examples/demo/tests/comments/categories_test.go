@@ -156,6 +156,6 @@ func TestARenamedSectionTakesASlugOfItsNewNameInTheBrowser(t *testing.T) {
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
 
 	page.AssertProp("resource.form.components.1.hint", "Theo tên cho đến khi bạn sửa").
-		AssertProp("resource.form.components.1.hintActions.0.label", "Generate from name").
+		AssertProp("resource.form.components.1.hintActions.0.label", "Tạo từ tên").
 		AssertProp("resource.form.components.1.hintActions.0.transform", map[string]any{"type": "set", "field": "slug", "from": "name", "using": "slug"})
 }

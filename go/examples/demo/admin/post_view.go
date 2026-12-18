@@ -69,11 +69,11 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// others receive neither the section nor the fee, which reads as the
 		// writers' contracts write it, in đồng as Vietnam writes them,
 		// whatever the admin's language.
-		form.NewSection("Fee").Description(newsroom.Words.Label("posts.fee_description")).VisibleFor(policies.ViewFee).Schema(
+		form.NewSection(newsroom.Words.Label("posts.fee")).Description(newsroom.Words.Label("posts.fee_description")).VisibleFor(policies.ViewFee).Schema(
 			entries.NewTextEntry(&p.Fee).Label(newsroom.Words.Label("posts.fee")).Money("VND").Locale("vi-VN").Placeholder(newsroom.Words.Label("posts.no_fee")),
 		),
 		// The editor publishes the post from the heading of when it runs.
-		form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Publish]()).Columns(3).Schema(
+		form.NewSection(newsroom.Words.Label("posts.publishing")).HeaderActions(entries.HeaderAction[Publish]()).Columns(3).Schema(
 			entries.NewTextEntry(&p.PublishedAt).
 				Label(newsroom.Words.Label("posts.published_at")).
 				Since().
@@ -84,7 +84,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		),
 		// Named apart from the activity log's card, which the View page
 		// shows under it.
-		form.NewSection("Dates, words and comments").Lazy().Collapsible().Schema(
+		form.NewSection(newsroom.Words.Label("posts.dates_words_comments")).Lazy().Collapsible().Schema(
 			entries.NewTextEntry(&p.CreatedAt).Label(newsroom.Words.Label("posts.created")).Since(),
 			entries.NewTextEntry(&p.UpdatedAt).Label(newsroom.Words.Label("posts.updated")).DateTime(),
 			entries.NewComputedTextEntry("word_count", words).Label(newsroom.Words.Label("posts.words")).Tooltip(newsroom.Words.Label("posts.words_tooltip")),

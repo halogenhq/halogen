@@ -53,7 +53,7 @@ func Categories() *Resource[models.Category] {
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
 					Hint(newsroom.Words.Label("categories.slug_hint")).
 					// A renamed section takes a slug of its new name again.
-					HintAction(action.NewSetClientAction("Generate from name", &c.Slug, &c.Name, schema.DeriveTransformSlug)).
+					HintAction(action.NewSetClientAction(newsroom.Words.Label("categories.generate_slug"), &c.Slug, &c.Name, schema.DeriveTransformSlug)).
 					Prefix("/categories/").
 					Required().
 					MaxLength(255).

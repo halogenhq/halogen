@@ -44,7 +44,7 @@ impl halogen::ResourceHooks for CategoryResource {
                 .hint(Newsroom::CategorySlugHint)
                 // A renamed section takes a slug of its new name again.
                 .hint_client_action(ClientAction::set(
-                    "Generate from name",
+                    Newsroom::GenerateSlug,
                     Category::slug,
                     Category::name,
                     Derive::Slug,

@@ -109,8 +109,8 @@
                     },
                     "filterIndicators": {
                         "reading_time": [
-                            { "label": "Reads in 17 min or more", "removable": true, "field": "min" },
-                            { "label": "Reads in 18 min or less", "removable": true, "field": "max" }
+                            { "label": "Đọc trong 17 phút trở lên", "removable": true, "field": "min" },
+                            { "label": "Đọc trong 18 phút trở xuống", "removable": true, "field": "max" }
                         ]
                     },
                     "$etc": true

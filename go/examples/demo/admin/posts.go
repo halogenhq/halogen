@@ -142,7 +142,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 				// Side by side once the form has 48 rem: the aside's 320 px
 				// leave the writing column a readable measure.
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
-					form.NewSection("Content").Schema(
+					form.NewSection(newsroom.Words.Label("posts.content")).Schema(
 						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label(newsroom.Words.Label("posts.author")).HiddenOn(schema.OperationCreate).ReadOnly(),
 						form.NewTextInput(&p.Title).Label(newsroom.Words.Label("posts.title")).Required().MaxLength(255).Autofocus(),
 						form.NewGrid().Schema(
@@ -225,7 +225,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 						entries.NewComputedTextEntry("word_count", words).Label(newsroom.Words.Label("posts.words")).HiddenOn(schema.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
-						form.NewSection("Publishing").
+						form.NewSection(newsroom.Words.Label("posts.publishing")).
 							Description(newsroom.Words.Label("posts.publishing_description")).
 							Icon(schema.IconSend).
 							Compact().
@@ -256,7 +256,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									HelperText(newsroom.Words.Label("posts.featured_help")).
 									VisibleFor(policies.FeaturePosts),
 							),
-						form.NewSection("Search engines").
+						form.NewSection(newsroom.Words.Label("posts.search_engines")).
 							Icon(schema.IconSearch).
 							Compact().
 							Collapsed().
@@ -373,7 +373,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTextColumn(&p.Stage).Label(newsroom.Words.Label("posts.stage")).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 		table.NewRelationshipTextColumn(&p.User, "name").Label(newsroom.Words.Label("posts.author")).URLToRelated().Sortable().Searchable().CardMeta(),
 		table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label(newsroom.Words.Label("posts.category")).Placeholder(newsroom.Words.Label("search.uncategorized")).SearchableOptions().VisibleFor(policies.ViewAnyCategories),
-	).ColumnGroup(table.NewColumnGroup("Publishing",
+	).ColumnGroup(table.NewColumnGroup(newsroom.Words.Label("posts.publishing"),
 		table.NewIconColumn(&p.Published).Label(newsroom.Words.Label("posts.is_published")).Boolean().Alignment(schema.AlignmentCenter),
 		table.NewTextColumn(&p.PublishedAt).Label(newsroom.Words.Label("posts.published_at")).DateTime().SinceTooltip().Sortable().CardMeta(),
 		table.NewTextColumn(&p.ExpiresOn).Label(newsroom.Words.Label("posts.expires_on")).Date().ToggleableHiddenByDefault(),
@@ -399,9 +399,9 @@ func postsTable(p *models.Post) *table.Table {
 			QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 				return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
 			}).
-			OptionLabelFunc(func(_ context.Context, writer *models.User) string {
+			OptionLabelFunc(func(ctx context.Context, writer *models.User) string {
 				if writer.Role == models.RoleContributor {
-					return writer.Name + " (freelance)"
+					return newsroom.Words.MessageWith(ctx, "posts.freelance", map[string]string{"name": writer.Name})
 				}
 				return writer.Name
 			}),
@@ -533,13 +533,15 @@ func readingTime(_ context.Context, query *model.Builder[models.Post], _ *models
 	return query
 }
 
-func readingTimeChips(_ context.Context, input *ReadingTime) []*table.Indicator {
+func readingTimeChips(ctx context.Context, input *ReadingTime) []*table.Indicator {
 	var chips []*table.Indicator
 	if input.Min != nil {
-		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or more", *input.Min)).Removing(&input.Min))
+		reads := newsroom.Words.MessageWith(ctx, "posts.reads_at_least", map[string]string{"minutes": strconv.Itoa(int(*input.Min))})
+		chips = append(chips, table.NewIndicator(reads).Removing(&input.Min))
 	}
 	if input.Max != nil {
-		chips = append(chips, table.NewIndicator(fmt.Sprintf("Reads in %d min or less", *input.Max)).Removing(&input.Max))
+		reads := newsroom.Words.MessageWith(ctx, "posts.reads_at_most", map[string]string{"minutes": strconv.Itoa(int(*input.Max))})
+		chips = append(chips, table.NewIndicator(reads).Removing(&input.Max))
 	}
 
 	return chips
@@ -927,8 +929,8 @@ func stageIcons() map[string]schema.Icon {
 	return icons
 }
 
-func visibilityDescriptions() map[string]string {
-	descriptions := map[string]string{}
+func visibilityDescriptions() map[string]i18n.Label {
+	descriptions := map[string]i18n.Label{}
 	for _, visibility := range []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate} {
 		descriptions[string(visibility)] = visibility.Description()
 	}

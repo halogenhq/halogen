@@ -101,7 +101,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 				form.Tool(schema.RichEditorToolLink),
 			},
 			[]form.ToolbarItem{
-				form.NewToolbarButtonGroup("Heading", schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
+				form.NewToolbarButtonGroup(newsroom.Words.Label("posts.heading_tools"), schema.RichEditorToolH2, schema.RichEditorToolH3, schema.RichEditorToolH4).TextualButtons(),
 				form.Tool(schema.RichEditorToolLead),
 			},
 			[]form.ToolbarItem{

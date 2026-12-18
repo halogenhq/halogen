@@ -68,6 +68,12 @@ pub enum Records {
     VisibilityMembers,
     #[key("posts.visibilities.private")]
     VisibilityPrivate,
+    #[key("posts.visibilities.public_description")]
+    VisibilityPublicDescription,
+    #[key("posts.visibilities.members_description")]
+    VisibilityMembersDescription,
+    #[key("posts.visibilities.private_description")]
+    VisibilityPrivateDescription,
     #[key("refusals.writers_keep_drafts")]
     WritersKeepDrafts,
     #[key("refusals.admins_see_fees")]

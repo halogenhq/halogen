@@ -106,7 +106,7 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 	}
 	var lazy map[string]any
 	for _, component := range entries(t, view) {
-		if component["heading"] == "Dates, words and comments" {
+		if component["heading"] == "Ngày, số chữ và bình luận" {
 			lazy = component
 		}
 	}
@@ -208,7 +208,7 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 	// The editor publishes a draft from the heading of when it runs, and
 	// its date offers nothing of its own.
 	draft := editor.Get("/admin/forge/posts/5").AssertOK()
-	publishing := section(t, draft, "Publishing")
+	publishing := section(t, draft, "Xuất bản")
 	if actions, _ := publishing["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["action"].(map[string]any)["name"] != "publish" || actions[0].(map[string]any)["state"] == nil {
 		t.Errorf("the draft's Publishing heading offers %v", publishing["headerActions"])
 	}
@@ -228,7 +228,7 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 		t.Errorf("the original leads to %v", state["url"])
 	}
 	// A published post's Publish shows nowhere: its action has no state.
-	if actions, _ := section(t, page, "Publishing")["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["state"] != nil {
+	if actions, _ := section(t, page, "Xuất bản")["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["state"] != nil {
 		t.Errorf("a published post offers Publish in its Publishing heading: %v", actions)
 	}
 }

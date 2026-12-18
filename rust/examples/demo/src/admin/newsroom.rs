@@ -420,6 +420,20 @@ pub enum Newsroom {
     PostWordsTooltip,
     #[key("posts.publishing_description")]
     PublishingDescription,
+    #[key("posts.publishing")]
+    PostPublishing,
+    #[key("posts.search_engines")]
+    PostSearchEngines,
+    #[key("posts.dates_words_comments")]
+    PostDatesWordsComments,
+    #[key("posts.heading_tools")]
+    PostHeadingTools,
+    #[key("posts.freelance")]
+    Freelance,
+    #[key("posts.reads_at_least")]
+    ReadsAtLeast,
+    #[key("posts.reads_at_most")]
+    ReadsAtMost,
     #[key("posts.is_published")]
     PostPublished,
     #[key("posts.published_at")]
@@ -522,6 +536,8 @@ pub enum Newsroom {
     CategoryName,
     #[key("categories.slug")]
     CategorySlug,
+    #[key("categories.generate_slug")]
+    GenerateSlug,
     #[key("categories.slug_hint")]
     CategorySlugHint,
     #[key("categories.name_taken")]

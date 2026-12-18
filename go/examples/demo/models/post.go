@@ -81,15 +81,8 @@ func (v Visibility) Label() i18n.Label {
 }
 
 // Description returns who reads a post of the visibility, under its label.
-func (v Visibility) Description() string {
-	switch v {
-	case VisibilityMembers:
-		return "Readers who are signed in."
-	case VisibilityPrivate:
-		return "Only the staff."
-	}
-
-	return "Anyone on the website."
+func (v Visibility) Description() i18n.Label {
+	return Records.Label("posts.visibilities." + string(v) + "_description")
 }
 
 // Post is an article of the magazine, from pitch to publication. The slug is

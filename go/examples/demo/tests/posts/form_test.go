@@ -178,17 +178,17 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 
 	row := layout(t, page, "Flex", "")
 	children := row["children"].([]any)
-	if row["from"] != "3xl" || children[0].(map[string]any)["heading"] != "Content" || children[1].(map[string]any)["grow"] != false {
+	if row["from"] != "3xl" || children[0].(map[string]any)["heading"] != "Nội dung" || children[1].(map[string]any)["grow"] != false {
 		t.Errorf("the content doesn't sit beside an aside that keeps its width from 3xl: %v", row)
 	}
-	publishing := layout(t, page, "Section", "Publishing")
+	publishing := layout(t, page, "Section", "Xuất bản")
 	if publishing["description"] != "Khi nào và những ai đọc được bài viết." || publishing["collapsible"] != true || publishing["compact"] != true {
 		t.Errorf("the Publishing section is %v", publishing)
 	}
 	if want := []any{"published", "published_at", "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
 		t.Errorf("the Publishing section holds %v", names(publishing))
 	}
-	search := layout(t, page, "Section", "Search engines")
+	search := layout(t, page, "Section", "Công cụ tìm kiếm")
 	if search["collapsed"] != true || !slices.Equal(names(search), []any{"seo_title", "canonical_url"}) {
 		t.Errorf("the Search engines section is %v", search)
 	}
