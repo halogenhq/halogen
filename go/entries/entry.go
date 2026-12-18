@@ -178,7 +178,7 @@ func (e *entry[C]) VisibleOn(operations ...schema.Operation) C {
 // policy's function without a record. For any other user the View page
 // leaves it out, with its value. An infolist's entry alone takes it: a
 // form's entry hides with a layout's VisibleFor.
-func (e *entry[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+func (e *entry[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 	e.visibleFor = bind.AbilityOf(ability)
 
 	return e.self

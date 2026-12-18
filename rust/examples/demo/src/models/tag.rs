@@ -25,11 +25,12 @@ pub struct Tag {
 }
 
 /// Editors curate the tags; writers tag their posts with the ones that exist. Contributors list
-/// none.
-pub struct TagPolicy;
+/// none. Its abilities' names, such as `PostTagPolicy::create`, stay apart from the Tags plugin's
+/// `TagPolicy`, which decides the meetups' topics.
+pub struct PostTagPolicy;
 
 #[policy]
-impl TagPolicy {
+impl PostTagPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
             Role::Contributor => Access::deny(Records::EditorTagsPosts.message()),

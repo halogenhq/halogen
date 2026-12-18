@@ -40,7 +40,7 @@ import { DataTableScroll } from '@/components/table/data-table-scroll';
 import type { FooterSummaries } from '@/components/table/data-table-summary';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
 import { CardsLoading, ListCards } from '@/components/table/list-cards';
-import { ListFrame } from '@/components/table/list-frame';
+import { ListFrame, type HeadingLevel } from '@/components/table/list-frame';
 import { ListToolbar } from '@/components/table/list-toolbar';
 import { useListTable } from '@/components/table/use-list-table';
 import { useRowExpansion } from '@/components/table/use-row-expansion';
@@ -88,6 +88,8 @@ export type EmbeddedTable = {
     actions?: ReactNode;
     source?: TableSource;
     choosing?: ChoosingTable;
+    // Its heading's level under the embedding page's own headings.
+    headingLevel?: HeadingLevel;
 };
 
 // A table on no page, such as a select's or a screen's, whose records a request of its own loads: `visit` asks for
@@ -518,6 +520,7 @@ export function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
+            headingLevel={embedded?.headingLevel}
             savedViews={views}
             url={url}
             onLayout={setLayout}

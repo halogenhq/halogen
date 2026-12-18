@@ -103,6 +103,7 @@ impl CustomPage for CalendarPage {
     type Query = Query<CalendarQuery>;
 
     const COMPONENT: &'static str = "Calendar";
+    const OWNER: &'static str = "CalendarPage";
     // A month grid reads better the wider it is.
     const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
@@ -229,6 +230,7 @@ impl MoveMeetup {
 
 impl PageHandler<CalendarPage> for MoveMeetup {
     const NAME: &'static str = "move-meetup";
+    const OWNER: &'static str = "MoveMeetup";
     type Input = MoveMeetupInput;
     type Output = MovedMeetup;
 

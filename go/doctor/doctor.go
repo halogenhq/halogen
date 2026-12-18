@@ -1,8 +1,8 @@
 // Package doctor holds the report of a panel's checkup, as halogen:doctor
 // prints it and Panel.Checkup returns it: the panel's defaults that are
 // unsafe outside local development, its plugins, themes and icon sets, and
-// each resource's problems with the policy function that decides each of its
-// abilities.
+// each resource's problems with the name of the policy method that decides
+// each of its abilities.
 package doctor
 
 // Report is what halogen:doctor found of a panel: its own problems, its
@@ -119,8 +119,9 @@ type Resource struct {
 	Findings []string `json:"findings"`
 }
 
-// Policy is the policy's function that decides one of a resource's
-// abilities, such as view_any and policies.ViewAnyPosts.
+// Policy is one of a resource's abilities and the name of the policy's
+// ability that decides it, such as view and PostPolicy::update for a
+// policy without View.
 type Policy struct {
 	Ability string `json:"ability"`
 	Method  string `json:"method"`

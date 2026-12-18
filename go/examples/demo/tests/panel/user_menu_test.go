@@ -143,16 +143,17 @@ func TestTheUserMenuLinksWritersToTheContributorPortal(t *testing.T) {
 
 	for role, linked := range map[models.Role]bool{models.RoleAuthor: true, models.RoleContributor: true, models.RoleEditor: false, models.RoleModerator: false, models.RoleViewer: false} {
 		menu := tests.As(t, client, role).Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
-		url, shown := "", false
+		// The label is in each member's language, so the link is found by where it leads.
+		shown := false
 		for _, group := range menu.Groups {
 			for _, item := range group {
-				if item.Label == "Contributor portal" && item.URL != nil {
-					url, shown = *item.URL, true
+				if item.URL != nil && strings.HasSuffix(*item.URL, "/write") {
+					shown = true
 				}
 			}
 		}
-		if shown != linked || shown && !strings.HasSuffix(url, "/write") {
-			t.Errorf("the %s's user menu links the portal at %q: %t", role, url, shown)
+		if shown != linked {
+			t.Errorf("the %s's user menu links the portal: %t", role, shown)
 		}
 	}
 }

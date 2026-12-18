@@ -204,7 +204,7 @@ type layout[C any] struct {
 // ability allows, a policy's function without a record, as a field's
 // VisibleFor does. For any other user the pages leave it out, and the panel
 // neither validates nor writes its fields.
-func (l *layout[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+func (l *layout[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 	l.visibleFor = bind.AbilityOf(ability)
 
 	return l.self
@@ -235,7 +235,7 @@ type pane[C any] struct {
 
 // VisibleFor shows it, with the components it holds, only to the users whom
 // ability allows, as a layout's VisibleFor does.
-func (p *pane[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+func (p *pane[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 	p.visibleFor = bind.AbilityOf(ability)
 
 	return p.self

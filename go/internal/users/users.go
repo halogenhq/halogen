@@ -47,19 +47,6 @@ func HeldAll[U any](found []U) []auth.Authenticatable {
 	return held
 }
 
-// Ability is an ability over a user that the engine holds.
-type Ability func(ctx context.Context, user auth.Authenticatable) error
-
-// AbilityOf returns ability over the users that the engine holds, nil
-// without one.
-func AbilityOf[U any](ability auth.Ability[U]) Ability {
-	if ability == nil {
-		return nil
-	}
-
-	return func(ctx context.Context, user auth.Authenticatable) error { return ability(ctx, As[U](user)) }
-}
-
 // Check asks an ability of the user that ctx carries.
 type Check func(ctx context.Context) error
 
@@ -75,16 +62,6 @@ func (c Check) Allows(ctx context.Context) (bool, error) {
 	}
 
 	return err == nil, err
-}
-
-// CheckOf returns what asks ability of the request's user, nil without an
-// ability.
-func CheckOf[U any, A ~func(ctx context.Context, user *U) error](ability func() A) Check {
-	if ability == nil {
-		return nil
-	}
-
-	return func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
 }
 
 // ReadOf returns what calls read with the request's user, nil without it.

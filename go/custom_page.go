@@ -107,8 +107,8 @@ type customPage struct {
 	slug            string
 	title           func(ctx context.Context) string
 	navigationLabel func(ctx context.Context) string
+	opens           *users.Named
 	authorize       users.Check
-	ownAuthorize    users.Ability
 	props           func(r *web.Request) (any, error)
 	navigation      resourceNavigation
 	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
@@ -123,8 +123,9 @@ type customPage struct {
 }
 
 type pageHandler struct {
-	name string
-	run  func(r *web.Request) (any, error)
+	name      string
+	run       func(r *web.Request) (any, error)
+	authorize *users.Named
 }
 
 // NewCustomPage returns the custom page that page declares, which the
@@ -134,15 +135,14 @@ type pageHandler struct {
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon(schema.IconCalendar).NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
 	engine := &customPage{
-		user:         reflect.TypeFor[U](),
-		component:    page.Component(),
-		slug:         page.Slug(),
-		title:        page.Title,
-		ownAuthorize: users.AbilityOf(page.Authorize),
+		user:      reflect.TypeFor[U](),
+		component: page.Component(),
+		slug:      page.Slug(),
+		title:     page.Title,
+		opens:     users.NamedAs(bind.AuthorizeName(bind.TypeOf(page)), page.Authorize),
 	}
 	engine.authorize = func(ctx context.Context) error {
-		user := users.Held(auth.User[U](ctx))
-		return decidedOnce(ctx, engine, user, "authorize", func() error { return granted(ctx, user, engine.ability(), engine.ownAuthorize) })
+		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return engine.opens.Check(ctx) })
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
 		engine.problems = append(engine.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))
@@ -280,11 +280,13 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler %s's input, of type %s, isn't a struct that validation reads the body into: take struct{} for none", name, input))
 		return c
 	}
-	authorize, _ := any(handler).(handlerAuthorizer[U])
-	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, run: func(r *web.Request) (any, error) {
-		user := auth.User[U](r)
-		if authorize != nil {
-			if err := authorize.Authorize(r, user); err != nil {
+	var own *users.Named
+	if authorize, ok := any(handler).(handlerAuthorizer[U]); ok {
+		own = users.NamedAs(bind.AuthorizeName(bind.TypeOf(handler)), authorize.Authorize)
+	}
+	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, authorize: own, run: func(r *web.Request) (any, error) {
+		if own != nil {
+			if err := own.Check(r); err != nil {
 				return nil, err
 			}
 		}
@@ -293,7 +295,7 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 			return nil, err
 		}
 
-		return handler.Handle(r, user, input)
+		return handler.Handle(r, auth.User[U](r), input)
 	}})
 
 	return c

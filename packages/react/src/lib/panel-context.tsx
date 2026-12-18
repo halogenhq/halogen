@@ -1,12 +1,9 @@
-import { directionOf, translator, type Auth, type Panel, type Translator } from '@halogenhq/core';
-import type { Page } from '@inertiajs/core';
+import { directionOf, placeOf, translator, type Auth, type Panel, type Place, type Translator } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { createContext, use, useMemo, type Context, type ReactNode } from 'react';
 import { useKept } from '@/hooks/use-kept';
 
 type Locale = { t: Translator; timeZone: string; formattingLocale: string; direction: 'ltr' | 'rtl' };
-// The page's component and the slug of its resource, if any, which a render hook's component names its pages by.
-export type Place = { component: string; resource: string | undefined };
 
 export const PanelContext = createContext<Panel | null>(null);
 export const AuthContext = createContext<Auth | null>(null);
@@ -31,11 +28,6 @@ export function PanelProvider({ children }: { children: ReactNode }) {
             </AuthContext>
         </PanelContext>
     );
-}
-
-export function placeOf({ component, props }: Page): Place {
-    const { resource } = props as { resource?: { slug?: string } };
-    return { component, resource: resource?.slug };
 }
 
 export function useLocaleOf(panel: Panel): Locale {

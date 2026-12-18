@@ -4,6 +4,6 @@ mod portal;
 mod publication;
 
 pub use admin::AdminPolicy;
-pub use media::MediaPolicy;
+pub use media::ImagePolicy;
 pub use portal::PortalPolicy;
 pub use publication::PublicationPolicy;

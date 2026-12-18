@@ -2,7 +2,6 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use laravel::auth::Ability;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -199,7 +198,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     /// as `RedirectPolicy::create`, allows. Guests never see it.
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.hook.visible = Some(BoxAbility::new(ability));

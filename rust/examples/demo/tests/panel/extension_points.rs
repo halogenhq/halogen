@@ -26,10 +26,11 @@ async fn broken_redirect() -> laravel::Result<Redirect> {
     .await
 }
 
+// The editors' sidebar shows the broken links notice, so their pages load the plugin's module and its stylesheet.
 #[laravel::test]
 async fn the_plugins_stylesheet_follows_the_panels(app: Application) -> laravel::Result<()> {
-    let author = staff(Role::Author).await?;
-    let page = app.get("/admin/forge").acting_as_past_challenge(&author).await;
+    let editor = staff(Role::Editor).await?;
+    let page = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     let html = page.text();
     let theme = html
         .find("theme.css?id=")

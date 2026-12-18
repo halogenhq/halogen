@@ -398,20 +398,39 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
         )
     });
     let store_hooks = store.map(store_hooks);
-    let common = quote!(#data #max_content_width #has_submit #has_version #store_hooks);
+    // The page's own `authorize_submit` is named by its type, which the panel lists and its hooks answer.
+    let submit_ability = function("authorize_submit").map(|declared| {
+        let ability = policy_ability(&quote!(::core::stringify!(#page)), &quote!("authorize_submit"), record);
+        quote_spanned! {declared.sig.ident.span()=>
+            fn submit_ability() -> ::core::option::Option<::halogen::PolicyAbility> {
+                ::core::option::Option::Some(#ability)
+            }
+        }
+    });
+    let common = quote!(#data #max_content_width #has_submit #has_version #store_hooks #submit_ability);
     let items = match (record, &args.resource) {
         (true, Some(resource)) => {
             let slug = slug(args, page)?;
             let title = function("title").is_none().then(|| title(args, page));
             let navigation_label = navigation_label(args);
             let navigation_icon = navigation_icon(args);
+            // The page's own policy method, which the panel lists under the resource and its `authorize_with`
+            // hooks answer first.
             let authorize = args.policy.as_ref().map(|policy| {
+                let ability = named_policy(policy, true);
                 quote_spanned! {policy.span()=>
-                    fn authorize(
+                    #ability
+
+                    async fn authorize(
                         user: &<#resource as ::halogen::ModelResource>::User,
                         record: &<#resource as ::halogen::ModelResource>::Model,
-                    ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-                        ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), record)
+                    ) -> ::laravel::Result<::laravel::auth::Access> {
+                        ::halogen::macro_support::hooked(
+                            <Self as ::halogen::RecordPage>::ability(),
+                            ::core::option::Option::Some(user),
+                            ::std::boxed::Box::pin(::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), record)),
+                        )
+                        .await
                     }
                 }
             });
@@ -472,30 +491,21 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
         .policy
         .as_ref()
         .expect("`Args::parse` requires a schema page's policy");
-    // A policy method's path, `SettingsPolicy::view`, names the ability that the panel's
-    // `authorize_with` hooks answer for first and that `AnyPanel::abilities` lists.
-    let authorize = match ability_names(policy) {
-        Some((policy_name, method)) => quote_spanned! {policy.span()=>
-            const ABILITY: ::core::option::Option<::halogen::PolicyAbility> =
-                ::core::option::Option::Some(::halogen::PolicyAbility::new(#policy_name, #method));
+    // The policy method names the ability that the panel's `authorize_with` hooks answer first and that
+    // `AnyPanel::abilities` lists, by its path's last two segments, which a function of one segment lacks.
+    let ability = named_policy(policy, false);
+    let authorize = quote_spanned! {policy.span()=>
+        #ability
 
-            fn authorize(
-                user: &Self::User,
-            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-                ::halogen::macro_support::hooked(
-                    ::halogen::PolicyAbility::new(#policy_name, #method),
-                    ::core::option::Option::Some(user),
-                    ::std::boxed::Box::pin(::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())),
-                )
-            }
-        },
-        None => quote_spanned! {policy.span()=>
-            fn authorize(
-                user: &Self::User,
-            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-                ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())
-            }
-        },
+        fn authorize(
+            user: &Self::User,
+        ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+            ::halogen::macro_support::hooked(
+                <Self as ::halogen::Page>::ability(),
+                ::core::option::Option::Some(user),
+                ::std::boxed::Box::pin(::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())),
+            )
+        }
     };
     quote! {
         #common
@@ -503,6 +513,30 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
         #discussions
         #without_activity_log
         #authorize
+    }
+}
+
+// The page's `fn ability`, named by the last two segments of its policy method's path: none for a function of one
+// segment, which names no owner.
+fn named_policy(policy: &Path, takes_record: bool) -> Option<TokenStream> {
+    let (owner, method) = crate::ability::owner_and_method(policy)?;
+    let ability = policy_ability(
+        &quote!(::core::stringify!(#owner)),
+        &quote!(::core::stringify!(#method)),
+        takes_record,
+    );
+    Some(quote_spanned! {policy.span()=>
+        fn ability() -> ::core::option::Option<::halogen::PolicyAbility> {
+            ::core::option::Option::Some(#ability)
+        }
+    })
+}
+
+fn policy_ability(owner: &TokenStream, method: &TokenStream, takes_record: bool) -> TokenStream {
+    if takes_record {
+        quote!(::halogen::PolicyAbility::of_record(#owner, #method))
+    } else {
+        quote!(::halogen::PolicyAbility::new(#owner, #method))
     }
 }
 
@@ -524,13 +558,6 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
         },
         _ => Err(error(&argument.ty)),
     }
-}
-
-fn ability_names(policy: &Path) -> Option<(String, String)> {
-    let mut segments = policy.segments.iter().rev();
-    let method = segments.next()?.ident.to_string();
-    let policy = segments.next()?.ident.to_string();
-    Some((policy, method))
 }
 
 #[cfg(test)]
@@ -786,17 +813,59 @@ mod tests {
             .to_string();
         assert!(
             tokens.contains(
-                "const ABILITY : :: core :: option :: Option < :: halogen :: PolicyAbility > = :: core :: option :: \
-                 Option :: Some (:: halogen :: PolicyAbility :: new (\"SettingsPolicy\" , \"view\"))"
+                ":: halogen :: PolicyAbility :: new (:: core :: stringify ! (SettingsPolicy) , :: core :: stringify ! \
+                 (view))"
             ),
             "{tokens}"
         );
         assert!(tokens.contains(":: halogen :: macro_support :: hooked"), "{tokens}");
 
-        // A function of one segment names no policy, so no hook answers for it.
+        // A function of one segment names no owner, so the page names no ability and its check runs as written.
         let tokens = expand(quote!(policy = can_view_settings), page).unwrap().to_string();
-        assert!(!tokens.contains("ABILITY"), "{tokens}");
-        assert!(!tokens.contains("hooked"), "{tokens}");
+        assert!(!tokens.contains("fn ability"), "{tokens}");
+
+        let record = expand(
+            quote!(resource = StaffResource, policy = UserPolicy::view_access),
+            quote!(impl halogen::RecordPage for AccessPage { fn components(form: Form<Access>) -> Form<Access> { form } }),
+        )
+        .unwrap()
+        .to_string();
+        assert!(record.contains("fn ability ()"), "{record}");
+        assert!(record.contains(":: halogen :: macro_support :: hooked"), "{record}");
+    }
+
+    #[test]
+    fn a_page_that_declares_its_submit_check_names_it() {
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view),
+            quote!(
+                impl halogen::Page for SettingsPage {
+                    fn components(form: Form<()>) -> Form<()> {
+                        form
+                    }
+
+                    async fn authorize_submit(user: &User) -> laravel::Result<Access> {
+                        Ok(SettingsPolicy::update(user))
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains(
+                ":: halogen :: PolicyAbility :: new (:: core :: stringify ! (SettingsPage) , \"authorize_submit\")"
+            ),
+            "{tokens}"
+        );
+
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view),
+            quote!(impl halogen::Page for SettingsPage { fn components(form: Form<()>) -> Form<()> { form } }),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!tokens.contains("fn submit_ability"), "{tokens}");
     }
 
     #[test]

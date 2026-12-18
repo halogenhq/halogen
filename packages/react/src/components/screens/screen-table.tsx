@@ -45,6 +45,8 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         url: base,
         runner: NO_RUNNER,
         source,
+        // An answer's parts sit under its screen's title, as the other parts' headings do.
+        headingLevel: inAnswer ? 'h5' : 'h2',
         actions: listUrl && !inAnswer && (
             <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={listUrl} />}>
                 {t('screens.open_list')}

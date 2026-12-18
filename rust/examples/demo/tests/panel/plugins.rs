@@ -164,25 +164,29 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
             "pages": ["Halogen/Resources/Edit"],
         }]),
     );
+    // The host's module loads with every page, and each plugin's with the pages that show what it lists.
     let modules = shell
         .prop("panel.assetModules")
         .expect("the panel loads its asset modules");
-    let urls: Vec<&str> = modules
+    let listed: Vec<(&str, usize)> = modules
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(Value::as_str)
+        .map(|module| {
+            let components = module["components"].as_array().map_or(0, Vec::len);
+            (module["url"].as_str().unwrap_or_default(), components)
+        })
         .collect();
     assert!(
         matches!(
-            urls[..],
-            [extensions, redirects, tags, photos]
+            listed[..],
+            [(extensions, 0), (redirects, 2), (tags, 1..), (photos, 1..)]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
                     && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
                     && tags.starts_with("http://localhost/vendor/tags/halogen-tags.js?id=")
                     && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
         ),
-        "{urls:?}"
+        "{listed:?}"
     );
 
     // The page header's hooks are the staff's: the login page renders only the document's and the form's.

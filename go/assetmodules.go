@@ -423,19 +423,105 @@ func (p *panel) currentVersion(ctx context.Context) string {
 	return version
 }
 
-func (a *panelAssets) moduleURLs(ctx context.Context) []string {
-	urls := make([]string, 0, len(a.modules))
-	for i, module := range a.modules {
-		loaded, _ := module.load(ctx, a.stylesheetHashes[i], &assets.ImportMap{})
-		urls = append(urls, loaded[0])
-	}
-
-	return urls
+// isOnDemand reports whether the module loads only with the pages that show
+// what it lists: a plugin's that lists what it registers. A host's, which may
+// register icons and editor extensions too, and a plugin's that lists nothing
+// load with every page.
+func (m *AssetModule) isOnDemand() bool {
+	return m.plugin != "" && (len(m.components) > 0 || len(m.pages) > 0)
 }
 
-func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (modules template.HTML, stylesheets []string) {
+func (m *AssetModule) loadsOn(shown pageShown) bool {
+	return !m.isOnDemand() || slices.Contains(m.pages, shown.page) ||
+		slices.ContainsFunc(m.components, func(name string) bool { return slices.Contains(shown.components, name) })
+}
+
+// pageShown is what a page shows that an asset module registers, as the
+// renderer reads the page (modulesOf in core): its component, every component
+// that its props name, and the components of the render hooks on it. The
+// shared panel names every render hook, so only the hooks that the page shows
+// count.
+type pageShown struct {
+	page       string
+	components []string
+}
+
+func shownOn(component string, props map[string]any) pageShown {
+	shown := pageShown{page: component}
+	encoded, err := json.Marshal(props)
+	if err != nil {
+		return shown
+	}
+	var decoded any
+	var page struct {
+		Panel struct {
+			RenderHooks []schema.RenderHookComponent `json:"renderHooks"`
+		} `json:"panel"`
+		Resource struct {
+			Slug *string `json:"slug"`
+		} `json:"resource"`
+	}
+	if json.Unmarshal(encoded, &decoded) != nil || json.Unmarshal(encoded, &page) != nil {
+		return shown
+	}
+	if decoded, ok := decoded.(map[string]any); ok {
+		for name, value := range decoded {
+			if name != "panel" {
+				walkNamedComponents(value, &shown.components)
+			}
+		}
+	}
+	for _, hook := range page.Panel.RenderHooks {
+		isOnPage := len(hook.Pages) == 0 || slices.Contains(hook.Pages, schema.PageComponent(component))
+		isOnResource := len(hook.Resources) == 0 || page.Resource.Slug != nil && slices.Contains(hook.Resources, *page.Resource.Slug)
+		if isOnPage && isOnResource && !slices.Contains(shown.components, hook.Component) {
+			shown.components = append(shown.components, hook.Component)
+		}
+	}
+
+	return shown
+}
+
+// walkNamedComponents finds a field's component, a column's, a widget's and
+// the others'. A built-in's name is no module's.
+func walkNamedComponents(value any, found *[]string) {
+	switch value := value.(type) {
+	case map[string]any:
+		if component, ok := value["component"].(string); ok && !slices.Contains(*found, component) {
+			*found = append(*found, component)
+		}
+		for _, nested := range value {
+			walkNamedComponents(nested, found)
+		}
+	case []any:
+		for _, nested := range value {
+			walkNamedComponents(nested, found)
+		}
+	}
+}
+
+func (a *panelAssets) moduleSchemas(ctx context.Context) []schema.AssetModule {
+	modules := make([]schema.AssetModule, 0, len(a.modules))
+	for i, module := range a.modules {
+		loaded, stylesheets := module.load(ctx, a.stylesheetHashes[i], &assets.ImportMap{})
+		if !module.isOnDemand() {
+			modules = append(modules, schema.AssetModule{URL: loaded[0]})
+			continue
+		}
+		modules = append(modules, schema.AssetModule{URL: loaded[0], Components: module.components, Pages: module.pages, Stylesheets: stylesheets})
+	}
+
+	return modules
+}
+
+// head is the import map, which maps the chunks of every module, since a
+// module that the page doesn't preload may load with a later response, the
+// preloads of the modules that the page shows, and their stylesheets. The
+// renderer links the stylesheets of a module that a later page loads before
+// the meta that ends them, so that the panel's own still win.
+func (a *panelAssets) head(ctx context.Context, renderer RendererBundle, shown pageShown) (modules template.HTML, stylesheets []string, hasOnDemand bool) {
 	if len(a.modules) == 0 {
-		return "", nil
+		return "", nil, false
 	}
 	var imports assets.ImportMap
 	for _, shared := range renderer.modules() {
@@ -444,11 +530,14 @@ func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (module
 	var urls []string
 	for i, module := range a.modules {
 		loaded, links := module.load(ctx, a.stylesheetHashes[i], &imports)
-		urls = append(urls, loaded...)
-		stylesheets = append(stylesheets, links...)
+		hasOnDemand = hasOnDemand || module.isOnDemand()
+		if module.loadsOn(shown) {
+			urls = append(urls, loaded...)
+			stylesheets = append(stylesheets, links...)
+		}
 	}
 
-	return imports.Head(ctx, urls), stylesheets
+	return imports.Head(ctx, urls), stylesheets, hasOnDemand
 }
 
 type renderedComponent struct {

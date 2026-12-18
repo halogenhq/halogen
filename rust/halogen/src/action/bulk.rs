@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
 use super::badges::ActionBadges;
-use super::builtin::{assert_not_builtin, assert_own_transaction};
+use super::builtin::{assert_not_builtin, assert_own_transaction, own_ability};
 use super::definition::{self, ActionSpec, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
@@ -23,10 +23,12 @@ use super::{
 };
 use crate::form::FormSpec;
 use crate::i18n::Label;
+use crate::macro_support::hooked;
+use crate::panel::{AbilityList, Decider};
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, TableQuery};
 use crate::schema::{self, BuiltinActionName};
-use crate::{PanelId, PanelUser, Resource};
+use crate::{PanelId, PanelUser, PolicyAbility, Resource};
 
 /// How many selected records a bulk action loads at once.
 pub(crate) const BULK_CHUNK: usize = 100;
@@ -572,6 +574,20 @@ enum BulkEntry<U> {
 }
 
 impl<U: Send + Sync + 'static> BulkEntry<U> {
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        match self {
+            Self::RecordLess(action) => action.list_abilities(list),
+            entry => {
+                for action in entry.actions() {
+                    list.record(
+                        action.runner.ability(),
+                        Some(Decider::Type(action.runner.action_type())),
+                    );
+                }
+            }
+        }
+    }
+
     fn actions(&self) -> &[BulkRecordAction<U>] {
         match self {
             Self::Action(action) => std::slice::from_ref(&**action),
@@ -689,6 +705,13 @@ impl<R: ModelResource> BulkActions<R> {
 }
 
 impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
+    /// Lists in `list` each action's own `authorize`, in every panel.
+    pub(crate) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        for (_, entry) in &self.entries {
+            entry.list_abilities(list);
+        }
+    }
+
     fn add(&mut self, panel: Option<PanelKey>, entry: BulkEntry<U>) {
         let kind = match entry {
             BulkEntry::RecordLess(_) => "action",
@@ -1332,6 +1355,11 @@ impl<U: PanelUser> BulkRun<'_, U> {
 
 // What a bulk action's type does, on the records that the engine reads.
 trait BulkRunner<U>: Send + Sync {
+    // The action's own `authorize`, which `authorize` asks the panel's hooks about first.
+    fn ability(&self) -> Option<PolicyAbility>;
+
+    fn action_type(&self) -> TypeId;
+
     fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
     fn decode(&self, values: Map<String, Value>) -> laravel::Result<BulkHandler<U>>;
@@ -1356,9 +1384,17 @@ trait RunsTogether<U>: Send + Sync {
 struct Typed<A, R>(PhantomData<fn() -> (A, R)>);
 
 impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R::User> for Typed<A, R> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
+    }
+
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
         match record.downcast_ref() {
-            Ok(record) => Box::pin(A::authorize(user, record)),
+            Ok(record) => hooked(self.ability(), Some(user), Box::pin(A::authorize(user, record))),
             Err(error) => failed(error),
         }
     }
@@ -1389,9 +1425,17 @@ impl<A: BulkAction<R>, R: ModelResource> RunsOnEach<R::User> for Each<A, R> {
 struct Collected<A, R>(PhantomData<fn() -> (A, R)>);
 
 impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R::User> for Collected<A, R> {
+    fn ability(&self) -> Option<PolicyAbility> {
+        own_ability::<A>(true)
+    }
+
+    fn action_type(&self) -> TypeId {
+        TypeId::of::<A>()
+    }
+
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
         match record.downcast_ref() {
-            Ok(record) => Box::pin(A::authorize(user, record)),
+            Ok(record) => hooked(self.ability(), Some(user), Box::pin(A::authorize(user, record))),
             Err(error) => failed(error),
         }
     }

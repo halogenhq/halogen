@@ -8,13 +8,14 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // Assistant is the settings of a panel's assistant.
 type Assistant struct {
 	// VisibleFor allows the users who open it, everyone when nil, and User is
 	// the type of the users whom its ability takes.
-	VisibleFor func(ctx context.Context) error
+	VisibleFor *users.Named
 	User       reflect.Type
 	// Description is the line under an empty conversation's heading.
 	Description *i18n.Label
@@ -45,7 +46,7 @@ type Assistant struct {
 	// ShareScreens allows the users who share a saved screen with the
 	// panel's others, nobody when nil, and ShareScreensUser is the type of
 	// the users whom its ability takes.
-	ShareScreens     func(ctx context.Context) error
+	ShareScreens     *users.Named
 	ShareScreensUser reflect.Type
 	// Widgets are the host's widgets that a screen may show, each with the
 	// filters that it reads.

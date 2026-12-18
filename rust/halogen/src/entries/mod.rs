@@ -137,7 +137,7 @@ macro_rules! entry {
             /// a record such as `PostPolicy::view_fee`. For any other user, the View page leaves the
             /// entry out, and the server never sends its value. It applies in an infolist: a form
             /// that holds the entry fails the panel's boot.
-            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl $crate::IntoAbility<U, (), Mk>) -> Self
             where
                 U: Send + Sync + 'static,
             {

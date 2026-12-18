@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ability"
 
 	"demo/models"
 	"demo/stores"
@@ -18,6 +19,7 @@ import (
 // opens the library.
 func Media() halogen.Policy[stores.MediaFile, models.User] {
 	return halogen.Policy[stores.MediaFile, models.User]{
+		Owner:   "ImagePolicy",
 		ViewAny: ViewMedia,
 		Create:  createMedia,
 		Update:  UpdateMedia,
@@ -26,46 +28,40 @@ func Media() halogen.Policy[stores.MediaFile, models.User] {
 }
 
 // ViewMedia lets the editors and the board browse the library.
-func ViewMedia() auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if user.Role.CanEdit() || user.Role == models.RoleViewer {
-			return nil
-		}
-
-		return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
+var ViewMedia = ability.New("ImagePolicy", "view_any", func(ctx context.Context, user *models.User) error {
+	if user.Role.CanEdit() || user.Role == models.RoleViewer {
+		return nil
 	}
-}
+
+	return auth.Deny(models.Records.Message(ctx, "refusals.editors_keep_images"))
+})
 
 // Images arrive through the rich editor of the article that shows them.
-func createMedia() auth.Ability[models.User] {
-	return func(ctx context.Context, _ *models.User) error {
-		return auth.Deny(models.Records.Message(ctx, "refusals.attach_from_editor"))
-	}
-}
+var createMedia = ability.New("ImagePolicy", "create", func(ctx context.Context, _ *models.User) error {
+	return auth.Deny(models.Records.Message(ctx, "refusals.attach_from_editor"))
+})
 
 // UpdateMedia lets the editors rename an image.
-func UpdateMedia(*stores.MediaFile) auth.Ability[models.User] {
-	return keepsImages
-}
+var UpdateMedia = ability.NewRecord("ImagePolicy", "update", func(ctx context.Context, user *models.User, _ *stores.MediaFile) error {
+	return keepsImages(ctx, user)
+})
 
 // DeleteMedia lets the editors delete an image that no article shows, so
 // that no article loses a picture.
-func DeleteMedia(file *stores.MediaFile) auth.Ability[models.User] {
-	return func(ctx context.Context, user *models.User) error {
-		if err := keepsImages(ctx, user); err != nil {
-			return err
-		}
-		shown, err := file.IsShown(ctx)
-		if err != nil {
-			return err
-		}
-		if shown {
-			return auth.Deny(models.Records.Message(ctx, "refusals.image_in_use"))
-		}
-
-		return nil
+var DeleteMedia = ability.NewRecord("ImagePolicy", "delete", func(ctx context.Context, user *models.User, file *stores.MediaFile) error {
+	if err := keepsImages(ctx, user); err != nil {
+		return err
 	}
-}
+	shown, err := file.IsShown(ctx)
+	if err != nil {
+		return err
+	}
+	if shown {
+		return auth.Deny(models.Records.Message(ctx, "refusals.image_in_use"))
+	}
+
+	return nil
+})
 
 func keepsImages(ctx context.Context, user *models.User) error {
 	if user.Role.CanEdit() {

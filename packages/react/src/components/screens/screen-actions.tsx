@@ -93,7 +93,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
                     >
                         <EllipsisIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="w-auto min-w-48">
                         {assistant?.canShareScreens && (
                             <DropdownMenuCheckboxItem
                                 checked={saved.shared === true}

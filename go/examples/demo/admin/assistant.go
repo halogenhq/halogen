@@ -43,7 +43,10 @@ type script struct {
 		// Roles are those that may run the question and are offered it.
 		Roles []models.Role `json:"roles"`
 		Steps []struct {
-			Key   newsroom.Key `json:"key"`
+			Key newsroom.Key `json:"key"`
+			// Count is the {n/pointer} of the number whose plural form
+			// the words take.
+			Count string `json:"count"`
 			Calls []struct {
 				Tool  string         `json:"tool"`
 				Input jsontext.Value `json:"input"`
@@ -53,6 +56,8 @@ type script struct {
 	Otherwise     newsroom.Key `json:"otherwise"`
 	OtherwiseNone newsroom.Key `json:"otherwiseNone"`
 	Failed        newsroom.Key `json:"failed"`
+	Declined      newsroom.Key `json:"declined"`
+	DeclinedSome  newsroom.Key `json:"declinedSome"`
 }
 
 // Scripted is the demo's provider: it answers the questions of its script
@@ -87,10 +92,14 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 		case read.asked < 0:
 		case read.failure != "":
 			text = newsroom.Words.MessageWith(ctx, s.script.Failed, map[string]string{"error": read.failure})
+		case read.declined > 0 && read.declined == read.answered:
+			text = newsroom.Words.Message(ctx, s.script.Declined)
+		case read.declined > 0:
+			text = newsroom.Words.Message(ctx, s.script.DeclinedSome)
 		case read.taken < len(s.script.Questions[read.asked].Steps):
 			step := s.script.Questions[read.asked].Steps[read.taken]
 			if step.Key != "" {
-				text = fill(newsroom.Words.Message(ctx, step.Key), read.outputs)
+				text = fill(stepWords(ctx, step.Key, step.Count, read.outputs), read.outputs)
 			}
 			for i, call := range step.Calls {
 				arguments, err := resolve(ctx, call.Input, read.outputs)
@@ -123,12 +132,13 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 }
 
 // asked is what the conversation's messages tell the script: the question of the last user message, the steps that
-// its answer took, the outputs of its calls in order, the error of the first one that failed or was declined, and how
-// many user messages there are.
+// its answer took, the outputs of its calls in order, the error of the first one that failed, how many calls the last
+// step made and how many of them the user declined, and how many user messages there are.
 type asked struct {
 	asked, taken, users int
 	outputs             []jsontext.Value
 	failure             string
+	answered, declined  int
 }
 
 func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked {
@@ -158,10 +168,14 @@ func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked
 		case assistant.RoleAssistant:
 			read.taken++
 		case assistant.RoleTool:
+			read.answered, read.declined = 0, 0
 			for _, part := range message.Content {
 				if result, ok := part.(assistant.ToolResult); ok {
 					read.outputs = append(read.outputs, jsontext.Value(result.Output))
-					if (result.Failed || result.Denied) && read.failure == "" {
+					read.answered++
+					if result.Denied {
+						read.declined++
+					} else if result.Failed && read.failure == "" {
 						read.failure = errorOf(result.Output)
 					}
 				}
@@ -242,6 +256,18 @@ func (s *Scripted) questionsOf(role models.Role) []newsroom.Key {
 	}
 
 	return keys
+}
+
+// stepWords are a step's words in the language of ctx, in the plural form of
+// the number at count when it names one.
+func stepWords(ctx context.Context, key newsroom.Key, count string, outputs []jsontext.Value) string {
+	if count == "" {
+		return newsroom.Words.Message(ctx, key)
+	}
+	number, _ := lookUp(count, outputs)
+	n, _ := number.(float64)
+
+	return newsroom.Words.MessageCount(ctx, key, int(n), nil)
 }
 
 // errorOf is a failed call's message, which its JSON holds, or its text.

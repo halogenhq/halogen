@@ -54,6 +54,7 @@ impl CustomPage for DeskPage {
     type Query = ();
 
     const COMPONENT: &'static str = "Reports";
+    const OWNER: &'static str = "DeskPage";
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -126,9 +127,9 @@ async fn the_panel_lists_the_pages_ability(_app: Application) {
         panel.allows(&DECIDED_BY_POLICY, &abilities[0]).await.unwrap(),
         Some(true)
     );
-    assert_eq!(ReportPage::ABILITY, Some(PolicyAbility::new("ReportPolicy", "view")));
+    assert_eq!(ReportPage::ability(), Some(PolicyAbility::new("ReportPolicy", "view")));
 
-    // A custom page lists its own `authorize`, by its type.
+    // A custom page lists its own `authorize`, by the type that it names.
     assert_eq!(abilities[1].subject(), &AbilitySubject::Page("desk".to_owned()));
     assert_eq!(abilities[1].ability(), PolicyAbility::new("DeskPage", "authorize"));
     assert_eq!(panel.allows(&DENIED, &abilities[1]).await.unwrap(), Some(false));

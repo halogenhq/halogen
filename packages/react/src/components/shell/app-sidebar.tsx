@@ -21,6 +21,7 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/sidebar';
+import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
@@ -70,6 +71,7 @@ export const AppSidebar = memo(function AppSidebar() {
     const panel = usePanel();
     const t = useTranslator();
     const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
+    useCoversWindowBottom(overPage && openOverPage);
     // The sidebar sits at the inline start: the left edge, or the right in a right-to-left page.
     const side = useDirection() === 'rtl' ? 'right' : 'left';
     const collapsible = panel.sidebar?.collapsible ?? 'icon';

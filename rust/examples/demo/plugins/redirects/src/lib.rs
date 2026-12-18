@@ -12,7 +12,7 @@
 //! website serves and what each is titled; then it adds the plugin to its panel:
 //!
 //! ```ignore
-//! Panel::new(AdminPolicy::view_panel)
+//! Panel::new(ability!(AdminPolicy::view_panel))
 //!     .resource::<PostResource>()
 //!     .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
 //! ```
@@ -38,7 +38,7 @@ use halogen::i18n::Label;
 use halogen::schema::PageComponent;
 use halogen::{
     AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
-    PanelId, PanelUser, Placement, Plugin, RenderHook, Resource,
+    PanelId, PanelUser, Placement, Plugin, RenderHook, Resource, ability,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -185,7 +185,7 @@ where
             })
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
-            .visible_for(RedirectPolicy::create::<U>);
+            .visible_for(ability!(RedirectPolicy::create::<U>));
         let search_console = match self.placement.sidebar_group() {
             Some(group) => search_console.group(group),
             None => search_console,
@@ -214,7 +214,7 @@ where
             })
             .render_hook_with::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
                 hook.props_with(|_editor, _page| broken_links::notice::<U, R>())
-                    .visible_for(RedirectPolicy::create::<U>)
+                    .visible_for(ability!(RedirectPolicy::create::<U>))
             })
             .authenticated_routes(|route| {
                 route.get("/redirects/broken-links", download::<U, R>);

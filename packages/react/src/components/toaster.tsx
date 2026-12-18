@@ -1,6 +1,13 @@
-import { colorClass, toastPlacement, toastTranslator, type Status } from '@halogenhq/core';
+import {
+    colorClass,
+    isWindowBottomCovered,
+    subscribeToWindowBottom,
+    toastPlacement,
+    toastTranslator,
+    type Status,
+} from '@halogenhq/core';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import {
     Toast,
     ToastAction,
@@ -11,6 +18,7 @@ import {
     ToastTitle,
     createToaster,
 } from '@/components/ui/toast';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
 import type { ToastData } from '@/lib/toast';
 
@@ -26,18 +34,20 @@ const statuses: Record<Status, typeof InfoIcon> = {
 
 /*
  * The registry's region sits at the bottom end and its toasts rise from there. The region moves to the panel's place,
- * above a form's sticky actions (`--toast-offset-bottom`) and beside a docked side panel (`--side-panel-inset`), and
- * on the top edge its toasts drop from it instead.
+ * above a form's sticky actions (`--toast-offset-bottom`) and beside a side panel (`--side-panel-inset`), and on the
+ * top edge its toasts drop from it instead.
  */
 const REGION =
-    'bottom-(--toast-offset-bottom) z-(--layer-toast) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-(--toast-offset-end) sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:start-0 sm:data-[align=center]:end-(--side-panel-inset) sm:data-[align=center]:mx-auto';
+    'bottom-(--toast-offset-bottom) z-(--layer-toast) sm:max-w-(--toast-max-width) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-(--toast-offset-end) sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:start-0 sm:data-[align=center]:end-(--side-panel-inset) sm:data-[align=center]:mx-auto';
 const TOP = 'end-0 toast-top';
 
 // The notification's actions and the renderer's own button, such as Retry, share one row under the body, and the close
 // button keeps the top end, which a persistent toast needs.
 export function Toaster() {
     const t = toastTranslator();
-    const { side, align } = toastPlacement();
+    const phone = useIsBelow('sm');
+    const covered = useSyncExternalStore(subscribeToWindowBottom, isWindowBottomCovered, () => false);
+    const { side, align } = toastPlacement(undefined, { phone, covered });
     return (
         <ToastRegion
             toaster={toaster}

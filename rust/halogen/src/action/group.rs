@@ -4,6 +4,7 @@ use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{Action, Definition, RecordAction, UrlAction};
 use crate::Width;
+use crate::panel::AbilityList;
 use crate::resource::ModelResource;
 use crate::schema::{self, DropdownPlacement};
 
@@ -137,6 +138,12 @@ impl<R: ModelResource> ActionGroup<R> {
 }
 
 impl<U: Send + Sync + 'static> ActionGroupSpec<U> {
+    pub(super) fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        for entry in &self.entries {
+            entry.list_abilities(list);
+        }
+    }
+
     fn add(&mut self, entry: Entry<U>) {
         for id in entry.ids() {
             assert_new("action", self.entries.iter().flat_map(Entry::ids), id);

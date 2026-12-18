@@ -528,6 +528,7 @@ impl<U: PanelUser> panel::AnyPanel<U> {
             panel::features::problems(self),
             panel::notifications::problems(self),
             panel::locale::problems(self),
+            panel::abilities::problems(self),
         ]
         .concat();
         if problems.is_empty() {

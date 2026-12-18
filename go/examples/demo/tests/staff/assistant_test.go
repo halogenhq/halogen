@@ -260,7 +260,8 @@ func TestAnApprovedUndoableActionOffersItsUndoInItsStep(t *testing.T) {
 	}
 }
 
-// An empty conversation offers each member of staff the questions that their role may run, and a viewer none.
+// An empty conversation offers each member of staff the questions that their role may run, and a viewer the one
+// that shows a refusal.
 func TestTheAssistantSuggestsTheQuestionsThatTheUsersRoleMayRun(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -282,7 +283,7 @@ func TestTheAssistantSuggestsTheQuestionsThatTheUsersRoleMayRun(t *testing.T) {
 	if suggestions := offered(moderator); !slices.Contains(suggestions, "Dọn hàng đợi bình luận") || slices.Contains(suggestions, "Xuất bản các bài đã sẵn sàng") {
 		t.Errorf("the moderator is offered %q", suggestions)
 	}
-	if suggestions := offered(viewer); len(suggestions) > 0 {
+	if suggestions := offered(viewer); !slices.Equal(suggestions, []string{"Delete the spam comments"}) {
 		t.Errorf("the viewer is offered %q", suggestions)
 	}
 }
