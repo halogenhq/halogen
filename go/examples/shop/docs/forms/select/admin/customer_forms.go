@@ -13,11 +13,11 @@ import (
 func GroupedCountriesForm(c *models.Customer) *form.Form {
 	return form.New(
 		form.NewSelect(&c.Country).OptionGroups(
-			form.OptionGroup("North America",
+			form.NewOptionGroup("North America",
 				form.Option("Canada", "Canada"),
 				form.Option("United States", "United States"),
 			),
-			form.OptionGroup("Europe",
+			form.NewOptionGroup("Europe",
 				form.Option("France", "France"),
 				form.Option("Germany", "Germany"),
 			),

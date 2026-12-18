@@ -17,7 +17,7 @@
 //!     Active,
 //! }
 //!
-//! assert_eq!(ProductStatus::Active.label(), "For sale");
+//! assert_eq!(ProductStatus::Active.label().text(), "For sale");
 //! ```
 //!
 //! Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)
@@ -55,9 +55,9 @@ mod widget;
 use proc_macro::TokenStream;
 
 /// Labels each variant of a unit-only enum: `#[derive(halogen::HasLabel)]` implements
-/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or the message of its
-/// `#[label(Portal::InReview)]`, a key of a `halogen::i18n::Catalog`, in the request's locale, or else
-/// its name in sentence case, as "In review" for `InReview`.
+/// `halogen::HasLabel` with the variant's `#[label("In review")]`, its `#[label(Portal::InReview)]`, a
+/// key of a `halogen::i18n::Catalog`, which reads in each request's locale, or else its name in
+/// sentence case, as "In review" for `InReview`.
 #[proc_macro_derive(HasLabel, attributes(label))]
 pub fn has_label(item: TokenStream) -> TokenStream {
     options::expand_label(item.into())

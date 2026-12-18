@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::select::{as_text, labelled, options_problem};
 use crate::form::{Field, FormValue, field};
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, GridDirection, Responsive, SelectOption};
@@ -32,6 +33,7 @@ pub struct Radio<M, V> {
 struct RadioSpec {
     field: Field,
     options: Vec<SelectOption>,
+    option_labels: CatalogLabels<String>,
     // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
     descriptions: BTreeMap<String, String>,
@@ -73,6 +75,7 @@ impl<M, V: FormValue> Radio<M, V> {
             field,
             options: Vec::new(),
             fixed: false,
+            option_labels: CatalogLabels::default(),
             descriptions: BTreeMap::new(),
             boolean: false,
             inline: false,
@@ -91,13 +94,14 @@ impl<M, V: FormValue> Radio<M, V> {
     /// allows only their values. A value serializes to a string, a number or a boolean of the
     /// column's type, as in `[(Visibility::Public, "Public")]`, `[(1, "Low"), (2, "High")]` or
     /// `[(true, "Open"), (false, "Closed")]`.
+    /// A label is words or a catalog's key, which reads in the request's locale.
     ///
     /// # Panics
     ///
     /// When the radio is [`boolean`](Self::boolean), or when a value isn't one the column takes,
     /// repeats another or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
             !self.spec.is_yes_or_no(),
@@ -121,6 +125,7 @@ impl<M, V: FormValue> Radio<M, V> {
                 self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` radio has two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             self.spec.options.push(SelectOption::new(value, label));
         }
         self.spec.fixed = true;
@@ -264,7 +269,7 @@ impl RadioSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options);
+        let allowed = labelled(values, &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, false);
         self.settle_details();
     }
@@ -290,10 +295,12 @@ impl RadioSpec {
     }
 
     fn to_builtin(&self) -> schema::Radio {
+        let mut options = self.options.clone();
+        self.option_labels.relabel_options(&mut options);
         schema::Radio {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
-            options: self.options.clone(),
+            options,
             descriptions: self.descriptions.clone(),
             boolean: self.boolean,
             inline: self.inline,

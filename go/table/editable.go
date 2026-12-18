@@ -199,8 +199,10 @@ func NewSelectColumn[V any](field *V) *SelectColumn {
 
 // Options sets the options, in the order the select shows them, as
 // form.Option("draft", "Draft") gives each.
-func (c *SelectColumn) Options(options ...schema.SelectOption) *SelectColumn {
-	c.choices = append(c.choices, options...)
+func (c *SelectColumn) Options(options ...form.SelectOption) *SelectColumn {
+	for _, option := range options {
+		c.choices = append(c.choices, c.choiceKeys.Option(option.Value, option.Label))
+	}
 
 	return c
 }
@@ -209,12 +211,7 @@ func (c *SelectColumn) Options(options ...schema.SelectOption) *SelectColumn {
 // labelled by their Label method: words, or a catalog's label, which reads
 // in the request's locale.
 func (c *SelectColumn) EnumOptions[E form.Labeled[T], T i18n.Words](values ...E) *SelectColumn {
-	for _, value := range values {
-		text := fmt.Sprint(value)
-		c.choices = append(c.choices, form.Option(text, c.choiceKeys.Add(text, i18n.LabelOf(value.Label()))))
-	}
-
-	return c
+	return c.Options(enumOptions[E, T](values)...)
 }
 
 // DisabledOptionsFunc shows each option whose value disabled reports
