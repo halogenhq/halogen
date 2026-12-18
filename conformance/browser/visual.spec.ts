@@ -123,15 +123,11 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             await signIn(tab, 'admin');
             await openDashboard(tab);
             await page(tab, 'dashboard');
-            // The top bar is the `<header>` of the page's `<main>`, which is no landmark of its own, so it is found by the
-            // search button it holds, and shot as the window holds it over the scrolled page. Its own parts alone are
-            // masked: the mask of a dated part that scrolled under it would cover it.
+            // The top bar is no landmark of its own, so it is found by its CSS hook, and shot as the window holds it over
+            // the scrolled page. Its own parts alone are masked: the mask of a dated part that scrolled under it would
+            // cover it.
             await tab.evaluate(() => window.scrollTo(0, 600));
-            const header = tab
-                .getByRole('main')
-                .locator('header')
-                .filter({ has: tab.getByRole('button', { name: /^Search/ }) })
-                .first();
+            const header = tab.locator('[data-halogen-topbar]');
             const bar = (await header.boundingBox())!;
             await expect.soft(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(header) });
         });
