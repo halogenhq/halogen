@@ -22,21 +22,24 @@ func TestAUserEditorCannotGiveARoleThatHoldsAnAbilityTheyLack(t *testing.T) {
 	reader := role(t, ctx, "admin", "reader", "PostPolicy::view_any", "PostPolicy::view")
 
 	// The writer's role holds PostPolicy::export, which Bao lacks.
-	halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []string{key(writer.ID)}}).
+	halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []int64{writer.ID}}).
 		AssertInvalid("give")
-	halogentest.CallBulkAction(client.ActingAs(&bao).WithoutRedirects().Client, "/admin/users", "assign-roles-in-bulk", []any{dan.ID}, map[string]any{"give": []string{key(writer.ID)}})
+	halogentest.CallBulkAction(client.ActingAs(&bao).WithoutRedirects().Client, "/admin/users", "assign-roles-in-bulk", []any{dan.ID}, map[string]any{"give": []int64{writer.ID}})
 	if roles := rolesOf(t, ctx, "admin", dan); len(roles) != 0 {
 		t.Errorf("Dan holds %v", roles)
 	}
 	// Nor does Bao take a role that they couldn't give.
-	halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(cam.ID), "assign-roles", map[string]any{"take": []string{key(writer.ID)}}).
+	halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(cam.ID), "assign-roles", map[string]any{"take": []int64{writer.ID}}).
 		AssertInvalid("take")
 
-	halogentest.CallAction(client.ActingAs(&bao).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []string{key(reader.ID)}}).
+	halogentest.CallAction(client.ActingAs(&bao).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []int64{reader.ID}}).
 		AssertFound()
 	if roles := rolesOf(t, ctx, "admin", dan); !slices.Equal(roles, []string{"reader"}) {
 		t.Errorf("Dan holds %v", roles)
 	}
+	// The modal finds the panel's roles as Bao types.
+	client.ActingAs(&bao).GetJSON("/admin/users/"+key(dan.ID)+"/actions/assign-roles/fields/give/options?search=rea").AssertOK().
+		AssertJSON([]map[string]any{{"value": key(reader.ID), "label": "reader"}})
 }
 
 func TestTheSuperAdminRoleKeepsItsLastHolder(t *testing.T) {
@@ -47,7 +50,7 @@ func TestTheSuperAdminRoleKeepsItsLastHolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	take := map[string]any{"take": []string{key(superAdmin.ID)}}
+	take := map[string]any{"take": []int64{superAdmin.ID}}
 
 	halogentest.CallAction(client.ActingAs(&ada).Client, "/admin/users/"+key(ada.ID), "assign-roles", take).AssertInvalid("take")
 	halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users", "assign-roles-in-bulk", []any{ada.ID}, take)
@@ -55,7 +58,7 @@ func TestTheSuperAdminRoleKeepsItsLastHolder(t *testing.T) {
 		t.Fatalf("Ada holds %v", roles)
 	}
 
-	halogentest.CallAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []string{key(superAdmin.ID)}}).
+	halogentest.CallAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []int64{superAdmin.ID}}).
 		AssertFound()
 	// Of the two holders that a bulk run takes it from, the last keeps it.
 	halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users", "assign-roles-in-bulk", []any{ada.ID, dan.ID}, take)
@@ -79,7 +82,7 @@ func TestOnlyASuperAdminGivesTheSuperAdminRole(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	response := halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []string{key(superAdmin.ID)}})
+	response := halogentest.CallAction(client.ActingAs(&bao).Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []int64{superAdmin.ID}})
 	response.AssertInvalid("give")
 	if roles := rolesOf(t, ctx, "admin", dan); len(roles) != 0 {
 		t.Errorf("Dan holds %v", roles)
@@ -99,10 +102,10 @@ func TestTheRolesActionsRecordWhoGaveWhomWhichRole(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	halogentest.CallAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []string{key(writer.ID)}}).
+	halogentest.CallAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users/"+key(dan.ID), "assign-roles", map[string]any{"give": []int64{writer.ID}}).
 		AssertFound()
 	halogentest.CallBulkAction(client.ActingAs(&ada).WithoutRedirects().Client, "/admin/users", "assign-roles-in-bulk", []any{dan.ID, cam.ID},
-		map[string]any{"give": []string{key(editor.ID)}, "take": []string{key(writer.ID)}})
+		map[string]any{"give": []int64{editor.ID}, "take": []int64{writer.ID}})
 
 	changed := func(event string, before, after []string) func(halogen.StoredActivity[user]) bool {
 		return func(entry halogen.StoredActivity[user]) bool {

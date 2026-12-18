@@ -54,8 +54,8 @@ func (p *Plugin[U]) addToUsers(resource halogen.PanelResource[U], additions *hal
 // RolesInput is what the Roles actions' modal collects: the keys of the
 // roles to give, and of those to take.
 type RolesInput struct {
-	Give []string `json:"give"`
-	Take []string `json:"take"`
+	Give []int64 `json:"give"`
+	Take []int64 `json:"take"`
 }
 
 // AssignRoles gives a user roles and takes others, on each row of the users
@@ -131,17 +131,17 @@ func (p *Plugin[U]) assign(ctx context.Context, editor *U, users *halogen.Resour
 	if err != nil {
 		return nil, err
 	}
-	roles, err := p.inScope(ctx).WhereIn("id", idsOf(slices.Concat(input.Give, input.Take))).Get(ctx)
+	roles, err := p.inScope(ctx).WhereIn("id", slices.Concat(input.Give, input.Take)).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	byKey := map[string]Role{}
+	byKey := map[int64]Role{}
 	for _, role := range roles {
-		byKey[strconv.FormatInt(role.ID, 10)] = role
+		byKey[role.ID] = role
 	}
 	for _, chosen := range []struct {
 		field string
-		keys  []string
+		keys  []int64
 	}{{"give", input.Give}, {"take", input.Take}} {
 		for _, key := range chosen.keys {
 			role, ok := byKey[key]
