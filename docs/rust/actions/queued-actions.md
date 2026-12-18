@@ -20,15 +20,23 @@ Add `ActionDefinition::queued` to a record, bulk or collection action. `ArchiveS
 
 ::include[../../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/1]{meta='title="src/admin/actions/archive_selected.rs"'}
 
-The request checks access and input, counts the run against the action's rate limit, and dispatches it. A record action runs as one job. A bulk run fixes the selected route keys in groups of 100, up to 100,000 records, one job each. A collection action puts its selection in one job and keeps the resource's collection limit.
+The request checks access and input, counts the run against the action's rate limit, and dispatches it:
+
+| Action | Jobs |
+|---|---|
+| Record action | One job |
+| Bulk action | The selected route keys, frozen up to 100,000 records, in jobs of 100 records each |
+| `atomic` bulk action | One job that writes the whole selection in one transaction |
+| Collection action | One job, whose `handle` receives the whole selection |
+| Action on no record | One job |
+
+An `atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted. Its one job takes the action's [`timeout`](#queue-and-timeout), a minute unless you give it more, so give an atomic action that runs on large selections the time that the whole selection needs. A job that runs out rolls back every record, which fails as out of time.
 
 A [relation manager](../resources/relation-managers.md) queues its row and toolbar actions the same way, and so do a plugin's resources and pages that are generic over the panel's user.
 
 ## Queue an action on no record
 
 `queued` works on a `ResourceAction` in a list's header and on a `PageAction` in a page's header, such as a backup that a maintenance page starts. The run is one job, which calls the action's `handle` as the request would have. Its notification is the toast that `handle` returns, or one that says the action finished.
-
-A queued action on no record takes no upload in its modal, since a job has no session to read the files from.
 
 ## Give the runs a queue and a timeout [#queue-and-timeout]
 
@@ -64,6 +72,12 @@ the action `archive-selected` runs on the queue, after the request: it can't dow
 ```
 
 A `timeout` or `without_overlapping` without `queued` is refused, and so is `queued` on a form action or on one of the panel's own actions, which run during the request.
+
+A job has no session, so it can't take the files that a modal uploads, and the boot refuses a queued action whose modal has a file field:
+
+```text
+the action `import-prices` runs on the queue, whose jobs have no session for the files that its modal uploads: drop its `queued()` or its file fields
+```
 
 The jobs come from `#[derive(halogen::DatabaseNotificationStore)]`, beside the panel's notification model, over the application's user model, which the queue stores by its key and reads again when a job runs. Enable `database_notifications` on every panel with a queued action. The boot check names each resource, manager and page that needs it:
 
