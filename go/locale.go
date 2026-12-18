@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/internal/validate"
 )
 
 // A registeredCatalog is a catalog that the panel registered: plugin is the
@@ -435,7 +436,7 @@ func (p *panel) updateLocale(r *web.Request) *web.Response {
 	var input struct {
 		Locale string `json:"locale"`
 	}
-	if err := r.ValidateInto(&input, rule.Field(&input.Locale, rule.Required, rule.Max(35))); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Locale, rule.Required, rule.Max(35)))...); err != nil {
 		return web.Fail(err)
 	}
 	locale, ok := p.languages.offeredLocale(input.Locale)

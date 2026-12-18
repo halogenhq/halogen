@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -223,7 +224,7 @@ type notificationUpdate struct {
 
 func (p *panel) markNotification(r *web.Request) *web.Response {
 	var input notificationUpdate
-	if err := r.ValidateInto(&input, rule.Field(&input.Read, rule.Required)); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Read, rule.Required))...); err != nil {
 		return web.Fail(err)
 	}
 	mark := p.notifications.store.MarkUnread

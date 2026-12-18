@@ -574,18 +574,31 @@ func Wire(inputs []bind.Input, operation schema.Operation) reflect.Value {
 	return reflect.New(reflect.StructOf(fields))
 }
 
-// Field is a form field's validation rules, as Laravel's validator takes
-// them: the pointer to its member of the scratch value, its rules and the
-// label that its messages name it by.
+// Field is a field's validation rules, as Laravel's validator takes them:
+// the pointer to its member of the value, its rules, the label that its
+// messages name it by and the message of a value that its type doesn't take.
 type Field struct {
-	Ptr   any
-	Rules []validation.Rule
-	Label string
+	Ptr     any
+	Rules   []validation.Rule
+	Label   string
+	Invalid string
 }
 
-// FieldSpec returns the field's pointer, rules and label.
+// FieldSpec returns the field's pointer, rules, label and type's message.
 func (f Field) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
-	return f.Ptr, f.Rules, f.Label, ""
+	return f.Ptr, f.Rules, f.Label, f.Invalid
+}
+
+// Worded returns fields whose rules' failures read core's catalog in the
+// request's locale, as a form's fields' do.
+func Worded(fields ...validation.FieldRules) []validation.FieldRules {
+	worded := make([]validation.FieldRules, len(fields))
+	for i, field := range fields {
+		ptr, rules, label, invalid := field.FieldSpec()
+		worded[i] = Field{Ptr: ptr, Rules: WithMessages(rules, nil), Label: label, Invalid: invalid}
+	}
+
+	return worded
 }
 
 // WithMessages returns rules whose failures read in the request's locale:
@@ -615,9 +628,24 @@ type messageRule struct {
 	messages map[string]string
 }
 
-// Validate runs the inner rule and replaces its failure's message.
+// Validate runs the inner rule and replaces its failures' messages: a
+// password's has one for each requirement that it misses.
 func (m messageRule) Validate(ctx context.Context, field validation.Field) error {
 	err := m.inner.Validate(ctx, field)
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		failures := joined.Unwrap()
+		worded := make([]error, len(failures))
+		for i, failure := range failures {
+			worded[i] = m.word(ctx, failure, field)
+		}
+
+		return errors.Join(worded...)
+	}
+
+	return m.word(ctx, err, field)
+}
+
+func (m messageRule) word(ctx context.Context, err error, field validation.Field) error {
 	failure, ok := errors.AsType[*validation.Failure](err)
 	if !ok {
 		return err
