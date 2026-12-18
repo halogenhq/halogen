@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor, who sets a meetup's programme, walks its agenda through the list under the meetup, the create page and a slot's edit page, reschedules the panel from its edit page, which the list's search then finds, deletes the open drinks slot, whose edit page is then gone, and adds it again, which leads to the new slot's edit page; a moderator, who reads it, is refused the create page and a slot's delete.",
+    "description": "An editor, who sets a meetup's programme, walks its agenda through the list under the meetup, which shows each slot's start as a time of day, the create page and a slot's edit page, reschedules the panel from its edit page, which the list's search then finds, deletes the open drinks slot, whose edit page is then gone, and adds it again, which leads to the new slot's edit page; a moderator, who reads it, is refused the create page and a slot's delete.",
     "persona": "editor",
     "steps": [
         {
@@ -12,6 +12,13 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
+                    "resource": {
+                        "table": {
+                            "columns": { "$contains": [{ "name": "starts_at", "format": "time", "$etc": true }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

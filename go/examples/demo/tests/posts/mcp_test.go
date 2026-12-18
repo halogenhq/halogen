@@ -181,7 +181,13 @@ func TestAPostChangedSinceItsVersionWasReadPublishesNothing(t *testing.T) {
 	agentOf(t, client, models.RoleAuthor).Scopes(ai.ScopeRead, ai.ScopeWrite).
 		Tool("update-record", map[string]any{"resource": "posts", "key": post.ID, "version": read, "values": map[string]any{"title": "Pinning, in practice"}}).
 		AssertOK().AssertStructured(map[string]any{"title": "Pinning, in practice"})
-	mcp.Accept(asked).AssertToolError("stale")
+	refused := mcp.Accept(asked).AssertToolError("stale").Structured[struct {
+		Message string `json:"message"`
+	}]()
+	// The refusal names the post by its title as it is now.
+	if !strings.Contains(refused.Message, "Pinning, in practice") {
+		t.Errorf("the refusal names no changed post: %q", refused.Message)
+	}
 	if isPublished(client, post) {
 		t.Error("the stale publish ran")
 	}

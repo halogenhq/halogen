@@ -431,6 +431,9 @@ func (p *panel) sharePanel(r *web.Request, base string, member bool) inertia.Pro
 	if palette := p.paletteOptions(); member && base != "" && palette != nil {
 		panel["globalSearch"] = palette
 	}
+	if shown := p.assistantProp(r, path); member && base != "" && shown != nil {
+		panel["assistant"] = shown
+	}
 
 	return panel
 }
@@ -451,7 +454,11 @@ func (p *panel) shareNavigation(r *web.Request, panel inertia.Props, user auth.A
 	page := func(ctx context.Context) (*web.Request, error) { return p.pageOf(ctx, r, user) }
 	if !optional.Value(p.shell.brand.WithoutNavigation) {
 		panel["navigation"] = keptProp("navigation", page, func(r *web.Request) ([]schema.NavigationGroup, error) {
-			return p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.inSidebar))
+			groups, err := p.shell.navigation(r, user, p.shell.targets(base, p.resources, p.inSidebar))
+			if err != nil || user == nil {
+				return groups, err
+			}
+			return p.screensNavigation(r, base, groups)
 		})
 	}
 	panel["creatableResources"] = keptProp("creatableResources", page, func(r *web.Request) ([]schema.CreatableResource, error) {

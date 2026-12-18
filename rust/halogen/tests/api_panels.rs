@@ -7,6 +7,7 @@
 use halogen::action::{ActionDefinition, PageAction, PageActions, PanelAction};
 use halogen::ai::{Mcp, Scope};
 use halogen::api::{Api, ApiAccess};
+use halogen::assistant::Assistant;
 use halogen::events::{AuthorizationDenied, Origin};
 use halogen::form::{Form, Operation, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -345,11 +346,28 @@ fn an_action_of_no_page_fails_to_boot() {
 fn a_panel_s_action_that_nothing_opens_or_that_it_adds_twice_fails_to_boot() {
     let report = boot_report(&api_only().action::<TakeStock>());
     assert!(
-        report.contains("it adds the action `take-stock`, which neither its API nor its MCP server opens"),
+        report
+            .contains("it adds the action `take-stock`, which none of its API, its MCP server and its assistant opens"),
         "{report}"
     );
     let report = boot_report(&api_with_actions().action::<TakeStock>());
     assert!(report.contains("it adds the action `take-stock` twice"), "{report}");
+}
+
+#[test]
+fn the_assistant_opens_a_panel_s_action_and_proposes_none_that_nothing_runs() {
+    let report = boot_report(
+        &api_only()
+            .action::<TakeStock>()
+            .assistant(Assistant::new().action::<TakeStock>().action::<Reindex>()),
+    );
+    assert!(!report.contains("it adds the action `take-stock`"), "{report}");
+    assert!(
+        report.contains(
+            "its assistant proposes the action `reindex`, which no page of the panel runs and the panel doesn't add"
+        ),
+        "{report}"
+    );
 }
 
 #[test]

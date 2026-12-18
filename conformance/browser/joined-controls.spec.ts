@@ -23,15 +23,15 @@ test("a venue's amenities keep their gap, and its postal code and city share one
         'separate buttons keep the toggle group gap',
     ).toBe('8px');
 
-    // The group holds one row from 20 rem; the venue's form gives it that from 1280 px, and stacks it below.
-    for (const width of [1440, 1280]) {
+    // The group holds one row from 20 rem, which the venue's form gives it from 1024 px, and stacks on a phone.
+    for (const width of [1440, 1280, 1024]) {
         await page.setViewportSize({ width, height: 900 });
         const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
         const city = await box(page.getByRole('combobox', { name: 'City' }));
         expect(Math.round(city.y), `the city sits beside the postal code at ${width}`).toBe(Math.round(postal.y));
         expect(city.width, `the city keeps its two columns at ${width}`).toBeGreaterThan(postal.width);
     }
-    for (const width of [1024, 390]) {
+    for (const width of [390]) {
         await page.setViewportSize({ width, height: 900 });
         const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
         const city = await box(page.getByRole('combobox', { name: 'City' }));

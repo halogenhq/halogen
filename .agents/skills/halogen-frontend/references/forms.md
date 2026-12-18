@@ -9,9 +9,10 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 | Member | Use |
 |---|---|
 | `subscribe`, `getSnapshot` | The whole form: a `FormSnapshot`, the same object until something changes |
-| `getField(name)` | One field: its value, its state, its error and its patch, the same object until one of them changes |
+| `getField(name)` | One field: its value, its state, its error, its patch and the assistant's suggestion, the same object until one of them changes |
 | `item(list, index)` | One item of a repeater, or one block's data, as a `FormStore` of its own. It reads its part of the list's snapshot and writes through the list, and it gives the server its fields' paths. Its fields have no validation on blur: they validate with the save |
 | `changeField`, `leaveField` | What a control runs as the user changes it and leaves it: the write, the live update and the validation |
+| `suggest`, `acceptSuggestion`, `acceptSuggestions`, `dismissSuggestion`, `dismissSuggestions` | The assistant's suggested values, which the form shows until the user takes or drops them |
 
 Four rules keep a keystroke to the fields that it reaches:
 
@@ -29,7 +30,7 @@ In React, `useFormStore({ components, operation, record, errors, endpoint, live,
 | `form-item.ts` | The store of a list's item |
 | `form-values.ts` | The starting values, the derived ones with their `followers`, what is disabled or locked, the actions that the browser runs alone |
 | `form-patches.ts` | What the conditions and the server's patches make of each field, nested items included |
-| `form-merge.ts` | The three-way merges: a save that another overtook, a record that changed while open, a partial save, what is typed during a save |
+| `form-merge.ts` | The three-way merges: a save that another overtook, a record that changed while open, a partial save, what is typed during a save, a suggestion that a field edited since keeps out |
 | `field-text.ts` | The required mark, the count of characters, and the ids that join a control with its help and its error |
 
 ## Drafts and autosave
@@ -54,6 +55,15 @@ The session owns both timers, and a renderer passes `draftKey` and `autosave` an
 ## Live fields and form actions
 
 A live field sends the form's state on change, on blur or after its debounce, and takes back patches and values. Only the latest answer applies, and never to a field that the user edited since. A form action posts the same state to `form-actions`, and the form takes its answer the same way. A `transform` runs in the browser alone.
+
+## The assistant's suggestions
+
+A resource's form offers itself to the assistant while it shows (`useFormOffer` in `components/form/suggestions.tsx`), as a chip that is off until the user turns it on. A message that shares it carries the values of the fields that it shows, without its passwords and files (`sharedFormValues`). A locked record's form offers nothing.
+
+- **`suggest-edits`'s values** come back through the offer (`suggestEdits` in `assistant-context.ts`), once for each call, to the form of their record, into the store's `suggestions` by field, or by an item's field's path. A translatable field's suggestion is for one locale.
+- **A field** shows its own under it with Accept and Dismiss, in `FieldSuggestion`, which only a form that got one loads. The form's banner (`SuggestionsBanner`) offers both for all.
+- **A suggested Markdown or rich text** draws as the assistant's answers do, through `renderAnswer`: no image, no HTML, no link out of the panel. The field's own drawing allows images, which a host's policy may load from another site with no click.
+- **Accepting** writes the value as the user would, through the store, so the save, the draft and the validation follow. Accept all leaves out a field that the user edited since the suggestion came, which keeps the edit, by `form-merge.ts`'s rule. The record changes when the user saves.
 
 ## Drawing
 
@@ -94,7 +104,7 @@ A live field sends the form's state on change, on blur or after its debounce, an
 - **Mentions and merge tags** open UI SDK's Trigger Menu. `mentions.ts` adapts TipTap to it, and the discussions' text field uses UI SDK's adapter.
 - **A plugin's extensions** load from the registry before the editor is drawn, once for each set of plugins. One that fails is logged, and the editor works without it.
 - **A custom block** has a form in a dialog, a preview that the server renders and a frame with its buttons.
-- **The Markdown editor** is a textarea with a toolbar. Its preview goes through `marked` and then DOMPurify, and `withImageSources` gives the pending images their local URLs.
+- **The Markdown editor** is a textarea with a toolbar. Its preview, as a Markdown entry, goes through core's `renderMarkdown` (`./markdown`), `marked` and then DOMPurify, and `withImageSources` gives the pending images their local URLs.
 - **Collaboration** shares a Yjs document through `./collaboration`, over the record's channel and its `collaboration` endpoint.
 - Markdown and rich text are drawn with the pattern `rich-content`.
 

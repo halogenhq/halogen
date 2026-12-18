@@ -206,6 +206,8 @@ type Panel struct {
 	// AssetModules is the URLs of the host's ES modules that register its components and pages, which
 	// the renderer loads before the first page of the panel's layout.
 	AssetModules []string `json:"assetModules,omitzero"`
+	// Assistant is the panel's assistant, for a user who may open it while a provider serves it.
+	Assistant *AssistantPanel `json:"assistant,omitzero"`
 	// BrandLogo is the logo shown instead of the brand name, whose text alternative is the brand name.
 	BrandLogo *string `json:"brandLogo,omitzero"`
 	// BrandLogoCollapsed is the logo that the sidebar shows collapsed to its icons, such as a square

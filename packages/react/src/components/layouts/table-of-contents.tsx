@@ -1,11 +1,8 @@
-import { slug, type ContainerSize } from '@halogenhq/core';
+import type { ContainerSize } from '@halogenhq/core';
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import { sectionId } from '@/components/fields/section';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-export function sectionId(heading: string) {
-    return `section-${slug(heading)}`;
-}
 
 // Whole class names, so that Tailwind finds them: the form's container is as wide as the row of its sections.
 const hidden: Record<ContainerSize | 'default', string> = {

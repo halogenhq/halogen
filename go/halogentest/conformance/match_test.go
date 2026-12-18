@@ -3,6 +3,7 @@ package conformance
 import (
 	"encoding/json/jsontext"
 	"slices"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/contract"
@@ -48,6 +49,22 @@ func TestContainsAsksForSomeItemsOfAList(t *testing.T) {
 	}
 	if problems := problemsOf(t, want, `{}`); len(problems) != 1 {
 		t.Errorf("got %q for an object", problems)
+	}
+}
+
+func TestACaptureInContainsTakesTheItemThatMatches(t *testing.T) {
+	want, err := contract.Decode([]byte(`{"$contains": [{"id": {"$capture": "shared"}, "shared": true, "$etc": true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := contract.Decode([]byte(`[{"id": "a", "shared": false}, {"id": "b", "shared": true}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := map[string]any{}
+	capture(want, actual, captured)
+	if captured["shared"] != "b" {
+		t.Errorf("captured %v", captured)
 	}
 }
 
@@ -124,5 +141,21 @@ func TestTheFirstDifferenceIsAJSONPointer(t *testing.T) {
 	}
 	if _, differs := difference(expected, expected, ""); differs {
 		t.Error("a value differs from itself")
+	}
+}
+
+func TestAStreamIsItsChunksUntilDone(t *testing.T) {
+	chunks, err := readStream("data: {\"type\":\"start\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: [DONE]\n\n")
+	if err != nil || len(chunks) != 2 || chunks[1] != `{"type":"finish-step"}` {
+		t.Fatalf("the stream reads as %v: %v", chunks, err)
+	}
+	for body, want := range map[string]string{
+		"data: {\"type\":\"start\"}\n\n":  "[DONE]",
+		"data: [DONE]\n\ndata: {}\n\n":    "after",
+		"event: ping\n\ndata: [DONE]\n\n": "no data:",
+	} {
+		if _, err := readStream(body); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q reads with %v", body, err)
+		}
 	}
 }

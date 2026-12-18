@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
-import {
-    type Action,
-    type Records,
-    type RecordActionsPosition,
-    type Resource,
-    type ResourceRecord,
-    type TableQuery,
-} from '@halogenhq/core';
+import type { Action, Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import { contextOffers } from '@halogenhq/core/assistant-context';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -935,6 +929,11 @@ describe('pages and selection', () => {
         expect(screen.getByText('1 to 2')).toBeTruthy();
     });
 
+    it('offers no Previous and Next on the only page', () => {
+        renderTable();
+        expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+    });
+
     it('selects the rows between the last one clicked and a shift-clicked one', () => {
         const three = [...data, { id: 3, title: 'Zero-cost futures', status: 'draft' }];
         const keys = three.map((record) => String(record.id));
@@ -1232,6 +1231,41 @@ describe('the query that the browser remembers', () => {
         renderTable(undefined, {}, { savedViews });
         expect(visits()).toEqual(['/admin/posts']);
         expect(localStorage.getItem(KEY)).toBeNull();
+    });
+});
+
+describe('the selection as the assistant shares it', () => {
+    it('offers a list’s selection while it has records, which a message reads as a bulk action sends it', async () => {
+        const table = renderTable();
+        const offered = () => contextOffers().filter((offer) => offer.type === 'selection');
+        expect(offered()).toEqual([]);
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await waitFor(() => expect(offered().map((offer) => offer.label)).toEqual(['Selected posts']));
+        fireEvent.click(within(within(table).getAllByRole('row')[2]).getByRole('checkbox'));
+        expect(offered()[0].read()).toEqual({
+            type: 'selection',
+            resource: 'posts',
+            selection: { keys: ['1', '2'] },
+            query: '',
+        });
+        fireEvent.click(screen.getByRole('button', { name: t('table.selection.clear') }));
+        await waitFor(() => expect(offered()).toEqual([]));
+    });
+
+    it('offers none of a table that another page embeds', async () => {
+        const runner = { run: () => {}, running: null, modal: null };
+        const embedded = {
+            namespace: 'posts',
+            prop: 'posts',
+            recordUrl: () => '/admin/posts/1',
+            runnerFor: () => runner,
+            url: '/admin/staff/1/posts',
+            runner,
+        };
+        const table = renderTable(undefined, {}, { embedded });
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(contextOffers()).toEqual([]);
     });
 });
 

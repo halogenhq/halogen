@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, records, signIn, test, toast } from './support';
 
-const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Bình luận' }));
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
@@ -40,7 +40,7 @@ test('an editor deletes a comment and restores it from the toast', async ({ page
     await expect(page.getByRole('alertdialog'), 'a delete into the trash asks nothing').toHaveCount(0);
     const deleted = toast(page, 'Đã xóa.', 'Thông báo');
     await deleted.waitFor();
-    await expect(page.getByText('Không có comments nào khớp'), 'the deleted comment leaves the queue').toBeVisible();
+    await expect(page.getByText('Không có bình luận nào khớp'), 'the deleted comment leaves the queue').toBeVisible();
 
     await deleted.getByRole('button', { name: 'Khôi phục', exact: true }).click();
     await toast(page, 'Đã khôi phục.', 'Thông báo').waitFor();

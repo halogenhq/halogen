@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/schema"
 )
 
 type runArguments struct {
@@ -206,7 +207,7 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, unknownAction(slug, asked.Action, run.target)
 	}
-	confirmed := !confirmsRun(action)
+	confirmed := !confirmsRun(action) && !b.asksEveryWrite
 	if !confirmed {
 		if confirmed, err = approved(r); err != nil {
 			return toolReply{}, err
@@ -222,21 +223,33 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	if err != nil {
 		return toolReply{}, err
 	}
-	run.asks = !confirmed
+	run.asks, run.offersUndo = !confirmed, confirmed && b.asksEveryWrite
 	ready, err := e.ready(r, action, run, input)
 	if err != nil {
 		return toolReply{}, runRefused(run.target, err)
 	}
 	if !confirmed {
-		message, err := b.runQuestion(r, e, action, run.target, ready.keys)
+		keys := ready.keys
+		if b.asksEveryWrite && run.target != runsOnResource {
+			if keys, err = e.runnable(r, action, keys); err != nil {
+				return toolReply{}, err
+			}
+		}
+		message, err := b.runQuestion(r, e, action, run.target, keys)
 		if err != nil {
 			return toolReply{}, err
 		}
-		page, err := e.runPage(r, action, run, ready.keys)
+		page, err := e.runPage(r, action, run, keys)
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message, page}}, nil
+		input, err := proposedInput(r, action, asked.Input)
+		if err != nil {
+			return toolReply{}, err
+		}
+		return toolReply{proposal: &proposal{
+			message: message, page: page, label: b.panel.actionLabel(r, action), keys: keys, destructive: action.Destructive, input: input,
+		}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -249,6 +262,42 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 	}
 
 	return ranReply(&slug, asked.Action, ran)
+}
+
+// runnable are the keys of the records that the user may run the action on, which its proposal names. A run that the
+// policies refuse on every record is refused with the first one's reason, since nobody is asked to approve it.
+func (e exposed) runnable(r *web.Request, action *bind.Action, keys []string) ([]string, error) {
+	pg := e.pages()
+	selected, err := e.resource.selection(r, keys)
+	if err != nil {
+		return nil, err
+	}
+	var runnable []string
+	var refusal error
+	for _, key := range keys {
+		record := selected[key]
+		if record == nil || action.Visible != nil && !action.Visible(r, record) || action.Disabled != nil && action.Disabled(r, record) {
+			continue
+		}
+		err := pg.authorizeAction(r, action, record)
+		allowed, failed := isAllowed(err)
+		switch {
+		case failed != nil:
+			return nil, failed
+		case allowed:
+			runnable = append(runnable, key)
+		case refusal == nil:
+			refusal = err
+		}
+	}
+	switch {
+	case len(runnable) > 0:
+		return runnable, nil
+	case refusal != nil:
+		return nil, refusal
+	}
+
+	return nil, newToolError("not_found", "None of the records that the call names can run `%s`.", action.Schema.Name)
 }
 
 func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved approval) (toolReply, error) {
@@ -264,7 +313,7 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	if !b.caller.grant.Allows(ai.ScopeActions, "") {
 		return toolReply{}, &missingScope{ai.ResourceScope{Scope: ai.ScopeActions}}
 	}
-	confirmed := !confirmsRun(opened.action)
+	confirmed := !confirmsRun(opened.action) && !b.asksEveryWrite
 	if !confirmed {
 		var err error
 		if confirmed, err = approved(r); err != nil {
@@ -284,7 +333,13 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{b.panel.trans(r, "ai.proposals.run", map[string]string{"action": b.panel.actionLabel(r, opened.action)}), page}}, nil
+		input, err := proposedInput(r, opened.action, asked.Input)
+		if err != nil {
+			return toolReply{}, err
+		}
+		label := b.panel.actionLabel(r, opened.action)
+		message := b.panel.trans(r, "ai.proposals.run", map[string]string{"action": label})
+		return toolReply{proposal: &proposal{message: message, page: page, label: label, destructive: opened.action.Destructive, input: input}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -292,6 +347,37 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 	}
 
 	return ranReply(nil, asked.Action, ran)
+}
+
+// proposedInput is what a run's card shows of its input: each field of the modal that the call fills, in the modal's
+// order and words, with the model's value.
+func proposedInput(r *web.Request, action *bind.Action, sent map[string]jsontext.Value) ([]schema.ProposalInput, error) {
+	if len(sent) == 0 {
+		return nil, nil
+	}
+	shown, err := shownAction(r, action)
+	if err != nil {
+		return nil, err
+	}
+	access, err := bind.ResolveAccess(r, action.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	modal := activityProjection{}
+	modal.collect(shown.Schema)
+	var input []schema.ProposalInput
+	for _, field := range modal.fields {
+		name := bind.FieldOf(field)
+		value, ok := sent[name]
+		if !ok || access.IsHidden(name) {
+			continue
+		}
+		label := name
+		_ = json.Unmarshal(field.Props["label"], &label)
+		input = append(input, schema.ProposalInput{Field: name, Label: label, Value: value, Component: &field})
+	}
+
+	return input, nil
 }
 
 // readTitle is the title of a record that the caller may read, which an action's run on it asks for.
@@ -357,5 +443,8 @@ func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {
 		return toolReply{}, err
 	}
 
-	return answered(fmt.Sprintf("what the action `%s` did", name), answer)
+	reply, err := answered(fmt.Sprintf("what the action `%s` did", name), answer)
+	reply.notification = ran.toast
+
+	return reply, err
 }

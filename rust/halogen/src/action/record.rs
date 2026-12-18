@@ -308,6 +308,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         })
     }
 
+    /// Its schema as `user` sees it, with the modal's fields that they may change.
+    pub(crate) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
+        Ok(self.schema_with(&self.access(user).await?))
+    }
+
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
         if let Kind::Run(run) = &self.kind {
