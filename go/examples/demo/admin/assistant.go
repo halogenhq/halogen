@@ -204,7 +204,7 @@ func (s *Scripted) otherwise(ctx context.Context) string {
 		return newsroom.Words.Message(ctx, s.script.OtherwiseNone)
 	}
 
-	return strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Otherwise), "{questions}", strings.Join(asks, ", "))
+	return strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Otherwise), "{questions}", "- "+strings.Join(asks, "\n- "))
 }
 
 // For is the provider that answers user, whose fallback lists the questions

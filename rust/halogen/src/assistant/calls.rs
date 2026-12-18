@@ -396,12 +396,14 @@ impl<U: PanelUser> Calls<'_, U> {
             },
             proposal: schema::Proposal {
                 label: writes.label,
+                summary: writes.summary,
                 records: writes.records,
                 expires_at,
                 changes: writes.changes,
                 count,
                 destructive: writes.is_destructive,
                 input: writes.input,
+                undoable: writes.is_undoable,
             },
         }
     }
@@ -438,7 +440,11 @@ impl<U: PanelUser> Calls<'_, U> {
                 }),
                 None => None,
             };
-            records.push(ProposalRecord { title, url });
+            records.push(ProposalRecord {
+                title,
+                url,
+                ..ProposalRecord::default()
+            });
         }
         records
     }
@@ -464,10 +470,11 @@ impl<U: PanelUser> Calls<'_, U> {
             Tool::DescribeResources => panel.trans("assistant.did.described", &[]),
             Tool::ListRecords => {
                 let count = value.get("records").and_then(Value::as_array).map_or(records, Vec::len);
-                crate::i18n::replace(
-                    &panel.trans_choice("assistant.did.listed", count),
-                    &[("resource", &label())],
-                )
+                let label = match (count, arguments.get("resource").and_then(Value::as_str)) {
+                    (1, Some(slug)) => self.model_label(slug),
+                    _ => label(),
+                };
+                crate::i18n::replace(&panel.trans_choice("assistant.did.listed", count), &[("label", &label)])
             }
             Tool::SearchRecords => {
                 let query = arguments.get("query").and_then(Value::as_str).unwrap_or_default();
