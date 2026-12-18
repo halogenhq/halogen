@@ -332,9 +332,12 @@ impl<M, V> CheckboxList<M, V> {
     }
 
     /// Shows the options for which `disabled` holds, given the option's value as text and the request's
-    /// [`Offer`], its user and locale, but lets the user check none of them, which the server refuses too, as in
-    /// `disabled_options_with(|value, offer| value == "print" && offer.user::<User>().is_some_and(|user| !user.is_editor()))`.
-    /// The panel asks it on each request, for the page's schema and for the save, before the field's rules.
+    /// [`Offer`], its user and locale, but lets the user check none of them, which the server refuses too. The panel
+    /// asks it on each request, for the page's schema and for the save:
+    ///
+    /// ```ignore
+    /// .disabled_options_with(|value, offer| value == "print" && !offer.user::<User>().is_some_and(User::is_editor))
+    /// ```
     ///
     /// # Panics
     ///
