@@ -26,6 +26,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/schema"
 	"go.laravel.com/storage"
@@ -110,9 +111,12 @@ func newApp(t *testing.T) *laraveltest.Client {
 		cfg.Notifications.Channels = map[string][]string{}
 	})
 	client := laraveltest.New(t, laravel.Options{
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Migrations: append([]db.Migration{{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable}}, halogentest.FixtureMigrations...),
-		Packages:   []laravel.Package{panel(plugin)},
+		Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Migrations: append([]db.Migration{
+			{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
+			{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
+		}, halogentest.FixtureMigrations...),
+		Packages: []laravel.Package{panel(plugin)},
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.Filesystems.Disks["backups"] = config.LocalDisk{Root: t.TempDir()}
 			cfg.Filesystems.Disks["broken"] = config.LocalDisk{Root: filepath.Join(files, "notes.txt")}
@@ -273,18 +277,18 @@ func TestAnArchiveThatBecameTheNewestSinceTheListWasReadStays(t *testing.T) {
 func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 	client := newApp(t)
 	halogentest.CallResourceAction(client.ActingAs(&bao).Client, "/admin/backups", "back-up-now", nil).AssertForbidden()
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	press := func() *webtest.Response {
 		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
 	halogentest.AssertNotified(t, press(), halogenschema.StatusInfo, "Back up now is running in the background.")
 	halogentest.AssertNotified(t, press(), halogenschema.StatusWarning, "Back up now is running already.")
-	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "backups" {
+	if batches := fake.Batches(); len(batches) != 1 || batches[0].Queue != "backups" {
 		t.Fatalf("the presses queued %+v", batches)
 	}
 
-	finish(t, client, queue)
+	finish(t, client, fake)
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &ada, func(n halogenschema.Notification) bool {
 		return n.Title == "The backup is made." && n.Status == halogenschema.StatusSuccess
 	})
@@ -293,38 +297,38 @@ func TestBackUpNowMakesABackupOnItsQueueOneAtATime(t *testing.T) {
 
 // finish runs the last run's jobs, as a worker would, then its callback and
 // the job that tells the user how it went.
-func finish(t *testing.T, client *laraveltest.Client, queue *queuetest.Fake) {
+func finish(t *testing.T, client *laraveltest.Client, fake *queuetest.Fake) {
 	t.Helper()
-	batch := halogentest.QueuedRun(t, queue, "backups")
+	batch := halogentest.QueuedRun(t, fake, "backups")
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, client.Context(), batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "backups")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "backups")).AssertSucceeded()
 }
 
 func TestAUserStartsFiveBackupsAnHourAtMost(t *testing.T) {
 	client := newApp(t)
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notificationtest.New(client)
 	press := func() *webtest.Response {
 		return halogentest.CallResourceAction(client.ActingAs(&ada).From("/admin/backups").Client, "/admin/backups", "back-up-now", nil)
 	}
 	for range 5 {
 		press().AssertOK()
-		finish(t, client, queue)
+		finish(t, client, fake)
 	}
 	press().AssertTooManyRequests()
 }
 
 func TestABackupThatFindsAnotherRunningMakesNone(t *testing.T) {
 	client := newApp(t)
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
 	// The lock that backup:run --isolated takes.
 	held, err := cache.Lock("spatie.backup", time.Hour).Run(client.Context(), func(context.Context) error {
-		finish(t, client, queue)
+		finish(t, client, fake)
 
 		return nil
 	})
