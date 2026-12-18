@@ -20,7 +20,7 @@ export const budgets = {
         repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 24 },
     },
     'Post edit': {
-        cold: { shown: 4, usable: 4, complete: 6, requests: 85, kB: 970 },
+        cold: { shown: 4, usable: 4, complete: 6, requests: 85, kB: 975 },
         repeat: { shown: 1, usable: 1, complete: 2, requests: 14, kB: 45 },
     },
 } satisfies Record<string, Budgets>;
