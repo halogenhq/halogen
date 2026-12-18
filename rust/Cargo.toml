@@ -48,7 +48,10 @@ spatie-laravel-package-tools = "spatie_package_tools"
 features = ["database-sqlite"]
 
 # Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
+# its repository until it requires a release, on Laravel's 0.x as that commit builds until Laravel 0.5 is tagged, the
+# macros of its models included, which Spatie's ports name.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "83e5ba9893c9f7389965b22d448955aae26a6c58" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "83e5ba9893c9f7389965b22d448955aae26a6c58" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "b46086622474df03bcb1eed235102d469aed4a08" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
