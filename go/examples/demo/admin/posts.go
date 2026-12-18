@@ -796,7 +796,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 // allTags opens the tags' list, where an editor deletes a tag and reads how
 // many posts carry it.
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
-	return action.NewResourceURLAction("Tags").
+	return action.NewResourceURLAction("Tags").Label(newsroom.Words.Label("posts.tags")).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return widgets.NewListURL(tags).URL(ctx)
 		}).
