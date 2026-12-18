@@ -145,7 +145,7 @@
     "assistant.approve_comments": "Duyệt các bình luận đang chờ không phải thư rác",
     "assistant.approve_comments_done": "Đã duyệt các bình luận đang chờ.",
     "assistant.quarter": "Quý này xuất bản thế nào?",
-    "assistant.quarter_done": "Đây là số bài xuất bản quý này, theo chuyên mục.",
+    "assistant.quarter_done": "Đây là số bài xuất bản quý này, cùng mọi bài đã xuất bản theo chuyên mục.",
     "assistant.excerpt": "Rút gọn đoạn trích",
     "assistant.excerpt_done": "Một đoạn trích gọn hơn đang chờ cạnh ô nhập, để bạn chấp nhận hoặc bỏ qua.",
     "assistant.delete_spam": "Xóa các bình luận thư rác",
@@ -180,6 +180,6 @@
     "assistant.review_screen": "Bàn duyệt bài",
     "assistant.quarter_screen": "Xuất bản quý này",
     "assistant.quarter_published": "Đã xuất bản",
-    "assistant.quarter_by_section": "Đã xuất bản theo chuyên mục",
+    "assistant.quarter_by_section": "Mọi bài đã xuất bản, theo chuyên mục",
     "assistant.quarter_latest": "Mới nhất"
 }

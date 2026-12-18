@@ -147,7 +147,7 @@
     "assistant.approve_comments": "Approve the pending comments that aren't spam",
     "assistant.approve_comments_done": "The pending comments are approved.",
     "assistant.quarter": "How did publishing go this quarter?",
-    "assistant.quarter_done": "Here is this quarter's publishing, by section.",
+    "assistant.quarter_done": "Here is this quarter's count, and every published post by section.",
     "assistant.excerpt": "Tighten the excerpt",
     "assistant.excerpt_done": "A tighter excerpt waits beside the field, for you to accept or dismiss.",
     "assistant.delete_spam": "Delete the spam comments",
@@ -182,6 +182,6 @@
     "assistant.review_screen": "Review desk",
     "assistant.quarter_screen": "Publishing this quarter",
     "assistant.quarter_published": "Published",
-    "assistant.quarter_by_section": "Published by section",
+    "assistant.quarter_by_section": "Every published post, by section",
     "assistant.quarter_latest": "The latest"
 }
