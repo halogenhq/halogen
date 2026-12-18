@@ -183,7 +183,7 @@ func TestAGroupThatItsExpressionHidesWritesNoneOfItsFields(t *testing.T) {
 		}
 	}
 	insecure := fieldErrors(t, moderator.PostJSON("/admin/forge/meetups", input("Online", map[string]any{"online": true, "stream_url": "http://example.com/live"})))
-	if messages := insecure["stream_url"]; len(messages) == 0 || !strings.Contains(messages[0], "stream address") {
+	if messages := insecure["stream_url"]; len(messages) == 0 || !strings.Contains(messages[0], "địa chỉ phát trực tiếp") {
 		t.Errorf("an insecure stream fails with %v", messages)
 	}
 
