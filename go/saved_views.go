@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
@@ -109,10 +110,10 @@ type changedView struct {
 
 func (pg *resourcePages) storeView(r *web.Request) *web.Response {
 	var input storedView
-	if err := r.ValidateInto(&input,
+	if err := r.ValidateInto(&input, validate.Worded(
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
 		rule.Field(&input.Query, rule.Max(8000)),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	list, err := pg.viewedList(r)
@@ -142,10 +143,10 @@ func (pg *resourcePages) storeView(r *web.Request) *web.Response {
 
 func (pg *resourcePages) updateView(r *web.Request) *web.Response {
 	var input changedView
-	if err := r.ValidateInto(&input,
+	if err := r.ValidateInto(&input, validate.Worded(
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
 		rule.Field(&input.Query, rule.Max(8000)),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	list, err := pg.viewedList(r)

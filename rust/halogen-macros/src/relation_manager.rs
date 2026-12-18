@@ -773,9 +773,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     let records = self.linkable_records(user, entry, &options)?.downcast::<ResourceModel>();
                     ::core::result::Result::Ok(records.filter(model_facts().key_column().eq(key)))
                 };
+                let invalid_record = ::halogen::macro_support::invalid_record().await;
                 let invalid = || -> ::laravel::Error {
                     ::laravel::validation::InvalidInput::new()
-                        .with(::halogen::macro_support::LINKED, "The selected record is invalid.")
+                        .with(::halogen::macro_support::LINKED, invalid_record.clone())
                         .into()
                 };
                 #join_values_let
@@ -915,6 +916,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     origin,
                     action: ::std::string::String::from(action),
                     changes: related_changes(scope, &before, &record)?,
+                    action_changes: ::std::vec::Vec::new(),
                 })
                 .await
             }

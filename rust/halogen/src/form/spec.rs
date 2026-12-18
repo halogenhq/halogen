@@ -190,7 +190,16 @@ impl FormSpec {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
+        Ok(self
+            .resolve(
+                operation,
+                input,
+                record,
+                &FieldAccess::default(),
+                &[],
+                &crate::form::Wording::english(),
+            )?
+            .1)
     }
 
     /// What `user` may do with the fields, by the policy methods of their `visible_for` and

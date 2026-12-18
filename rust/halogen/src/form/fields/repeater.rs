@@ -17,6 +17,7 @@ use crate::action::{ClientAction, Input};
 use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
+use crate::form::with_attribute;
 use crate::form::{
     Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
 };
@@ -962,7 +963,8 @@ impl Items {
     ) -> laravel::Result<()> {
         let one = self.is_one();
         let items = self.entries_mut(value);
-        self.form.check_list(items, field, errors);
+        let wording = crate::form::Wording::current().await;
+        self.form.check_list(items, field, errors, &wording);
         for (index, item) in items.iter_mut().enumerate() {
             let path = if one {
                 field.name().to_owned()
@@ -980,11 +982,12 @@ impl Items {
                 Some(values) => *item = Value::Object(values),
                 None => {
                     let attribute = field.field_rules().attribute(&field.label());
-                    errors.add(path, format!("Item {} of the {attribute} field is invalid.", index + 1));
+                    let message = with_attribute(&wording.message("validation.item"), &attribute);
+                    errors.add(path, message.replace(":position", &(index + 1).to_string()));
                 }
             }
         }
-        self.check_distinct(field.name(), items, errors);
+        self.check_distinct(field.name(), items, errors, &wording);
         Ok(())
     }
 
@@ -993,7 +996,7 @@ impl Items {
         access.items(&item_key(list, block))
     }
 
-    fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput) {
+    fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput, wording: &crate::form::Wording) {
         for kind in self.kinds() {
             for field in kind.form.fields().filter(|field| field.is_distinct()) {
                 let mut seen: Vec<&Value> = Vec::new();
@@ -1013,7 +1016,7 @@ impl Items {
                     if held.iter().any(|value| seen.contains(value)) {
                         let attribute = field.field_rules().attribute(&field.label());
                         let key = format!("{}.{}", self.item_path(list, index), field.name());
-                        errors.add(key, format!("The {attribute} field has a duplicate value."));
+                        errors.add(key, with_attribute(&wording.message("validation.distinct"), &attribute));
                     }
                     seen.extend(held);
                 }
@@ -1093,8 +1096,8 @@ pub(super) trait ItemForm: Send + Sync {
 
     fn format(&self, item: Value) -> laravel::Result<Value>;
 
-    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput) {
-        let _ = (items, field, errors);
+    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput, wording: &crate::form::Wording) {
+        let _ = (items, field, errors, wording);
     }
 }
 
@@ -1142,9 +1145,10 @@ impl FormSpec {
         errors: &mut InvalidInput,
     ) -> laravel::Result<Map<String, Value>> {
         let mut item_errors = InvalidInput::new();
-        let item = match self.resolve(operation, item, None, access, &[]) {
+        let wording = crate::form::Wording::current().await;
+        let item = match self.resolve(operation, item, None, access, &[], &wording) {
             Ok((states, mut item)) => {
-                if let Err(invalid) = item_rules(self, operation, &states).validate(&item).await {
+                if let Err(invalid) = item_rules(self, operation, &states, &wording).validate(&item).await {
                     match invalid {
                         ValidationError::Invalid(invalid) => item_errors = invalid,
                         ValidationError::Failed(error) => return Err(error),
@@ -1209,8 +1213,8 @@ fn check_counts<'a>(
 }
 
 // Only the fields of a layout's related record can be `unique`, which the save checks once the form is valid.
-fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates) -> Rules {
-    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>)
+fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates, wording: &crate::form::Wording) -> Rules {
+    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>, wording)
 }
 
 pub(crate) fn format_items(field: &Field, value: Value) -> laravel::Result<Value> {

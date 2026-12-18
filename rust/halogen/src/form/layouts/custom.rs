@@ -154,6 +154,7 @@ mod tests {
                 None,
                 &FieldAccess::default(),
                 &[],
+                &crate::form::Wording::english(),
             )
             .unwrap();
         assert_eq!(

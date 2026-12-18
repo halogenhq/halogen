@@ -8,6 +8,7 @@ use super::finders::{find, find_locked};
 use super::writer::{Writer, Writing};
 use super::writes::{record_object, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
+use crate::action::changes;
 use crate::action::queued::TimeBudget;
 use crate::action::undo::keep_version;
 use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
@@ -224,7 +225,7 @@ async fn run_on_key(
     let input = replica.input(values, &record);
     let writer = run.writer();
     let write = Write::new(WriteKind::Replica, input, None);
-    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some(&record))).await?;
+    let copy = boxed(|| store_copy(engine, &*writer, edit.form, write, Some((&record, replica)))).await?;
     run.replicated(copy).await
 }
 
@@ -347,7 +348,7 @@ fn run_record<'a>(
     record: &'a mut ErasedRecord<'static>,
     input: Map<String, Value>,
 ) -> BoxFuture<'a, ActionResult> {
-    Box::pin(async move {
+    Box::pin(changes::collecting(async move {
         let edit = engine.edit_form();
         let before = edit.model.copy(record)?;
         let (result, files) = match run.delete_write() {
@@ -367,7 +368,7 @@ fn run_record<'a>(
         let ran = ran(engine, run, &before, record).await;
         files.settle(&ran).await;
         ran.map(|()| result)
-    })
+    }))
 }
 
 // Dispatches `ActionRan` with what `run` changed in `record`, which was `before`, and keeps the version that it left
@@ -389,6 +390,7 @@ async fn ran(
         origin,
         action: run.name().into(),
         changes: engine.reported_changes(before, record)?,
+        action_changes: changes::reported(),
     })
     .await
 }
@@ -469,6 +471,7 @@ impl Running<'_> {
             origin,
             action: action.to_owned(),
             changes: engine.reported_changes(before, record)?,
+            action_changes: changes::reported(),
         })
         .await
     }
@@ -493,6 +496,10 @@ impl<U: PanelUser> BulkRun<'_, U> {
     }
 
     async fn run_key(&self, running: Running<'_>, key: &str) -> laravel::Result<bool> {
+        changes::collecting(self.run_found(running, key)).await
+    }
+
+    async fn run_found(&self, running: Running<'_>, key: &str) -> laravel::Result<bool> {
         let Running { engine, trace, .. } = running;
         let Some(mut record) = find_locked(engine, key).await? else {
             return Ok(false);

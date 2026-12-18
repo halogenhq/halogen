@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -195,7 +196,7 @@ func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (
 		}
 	}
 
-	resolved = localize.WithTranslations(resolved, p.languages.translated)
+	resolved = messages.With(localize.WithTranslations(resolved, p.languages.translated), p.languages.translator)
 
 	// As the panel's middleware does, whose content locales name an export's and an import's columns of a translatable
 	// field.

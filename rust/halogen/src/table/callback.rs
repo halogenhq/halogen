@@ -2,7 +2,7 @@ use std::any::{TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
 
-use laravel::db::Direction;
+use laravel::db::{Builder, Direction};
 
 use super::FilterValue;
 use crate::resource::engine::query::{AnyQuery, ModelQuery};
@@ -123,6 +123,91 @@ impl fmt::Debug for QueryCallback {
 impl PartialEq for QueryCallback {
     fn eq(&self, other: &Self) -> bool {
         self.owner == other.owner && self.argument == other.argument
+    }
+}
+
+type Keys = dyn Fn(&str, &[String], Option<ErasedUser<'_>>) -> Option<Builder> + Send + Sync;
+
+// A filter's closure that gives a query of the keys of the records that it keeps, of no model's own.
+#[derive(Clone)]
+pub(crate) struct KeysClosure {
+    user_type: &'static str,
+    run: Arc<Keys>,
+}
+
+impl fmt::Debug for KeysClosure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("KeysClosure")
+            .field("user_type", &self.user_type)
+            .finish_non_exhaustive()
+    }
+}
+
+impl KeysClosure {
+    pub(crate) fn new<U: Send + Sync + 'static>(
+        keys: impl Fn(&str, &[String], Option<&U>) -> Builder + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            user_type: type_name::<U>(),
+            run: Arc::new(move |slug, values, user| match user {
+                Some(user) => Some(keys(slug, values, Some(user.downcast_ref::<U>()?))),
+                None => Some(keys(slug, values, None)),
+            }),
+        }
+    }
+
+    pub(crate) fn bind(&self, owner: &'static str, values: Vec<String>) -> KeysCallback {
+        KeysCallback {
+            owner,
+            values,
+            closure: self.clone(),
+        }
+    }
+}
+
+/// A filter's query of the keys of the records that it keeps, with the chosen values bound, which a list
+/// compares its model's key with, as a [`Constraint::Keys`](super::Constraint::Keys) carries it.
+#[derive(Clone)]
+pub struct KeysCallback {
+    owner: &'static str,
+    values: Vec<String>,
+    closure: KeysClosure,
+}
+
+impl KeysCallback {
+    /// The name of the filter whose query it is.
+    pub fn owner(&self) -> &'static str {
+        self.owner
+    }
+
+    // The query of the keys for the resource `slug` and the user who lists its records, none for a guest.
+    pub(crate) fn query(&self, slug: &str, user: Option<ErasedUser<'_>>) -> laravel::Result<Builder> {
+        (self.closure.run)(slug, &self.values, user).ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the `{}` filter's query takes a `{}`, not a `{}`",
+                self.owner,
+                self.closure.user_type,
+                user.map_or("guest", ErasedUser::type_name),
+            ))
+        })
+    }
+}
+
+impl fmt::Debug for KeysCallback {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("KeysCallback")
+            .field("owner", &self.owner)
+            .field("values", &self.values)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Two callbacks are alike when they are the same filter's with the same values.
+impl PartialEq for KeysCallback {
+    fn eq(&self, other: &Self) -> bool {
+        self.owner == other.owner && self.values == other.values
     }
 }
 

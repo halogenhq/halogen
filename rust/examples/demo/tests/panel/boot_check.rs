@@ -43,6 +43,14 @@ fn the_forges_panel_boots(_app: laravel::Application) {
     assert_panel_boots(&panel());
 }
 
+// The newsroom's, the records' and the portal's catalogs, and those that the plugins register: each locale that a
+// catalog holds has every key's message, and declares each key that it names.
+#[laravel::test]
+fn both_panels_boot_with_every_catalog_whole(_app: laravel::Application) {
+    assert_panel_boots(&panel());
+    assert_panel_boots(&app::write::panel());
+}
+
 #[test]
 fn a_panel_named_after_its_pages_fails_to_boot() {
     let panel = Panel::new(any_user::<User>)

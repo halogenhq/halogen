@@ -43,6 +43,13 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
                 self.0.nested(parent)
             }
+
+            fn add_filters(
+                &self,
+                filters: ::halogen::macro_support::PanelFilters,
+            ) -> ::core::option::Option<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
+                ::core::option::Option::Some(::std::sync::Arc::new(Self(self.0.add_filters(filters)?)))
+            }
         }
     });
     quote! {

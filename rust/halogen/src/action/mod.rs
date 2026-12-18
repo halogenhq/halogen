@@ -80,6 +80,7 @@ pub(crate) mod actions;
 mod badges;
 mod builtin;
 pub(crate) mod bulk;
+pub(crate) mod changes;
 mod definition;
 mod force_delete;
 pub(crate) mod form_action;
@@ -113,13 +114,17 @@ pub(crate) use self::actions::ActionsSpec;
 pub(crate) use self::actions::{assert_same_panel, overlaps, shows_in};
 pub use self::badges::ActionBadges;
 use self::builtin::assert_not_builtin;
-pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ReplicateAction, SaveSectionAction, ViewAction};
+pub use self::builtin::{
+    Attribute, DeleteAction, DeleteBulkAction, EditAction, IntoAttribute, IntoAttributes, ReplicateAction,
+    SaveSectionAction, ViewAction,
+};
 pub(crate) use self::builtin::{Replica, builtin_label_key, own_ability};
 pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCheck, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
+pub use self::changes::changed;
 pub(crate) use self::definition::RateLimit;
 pub use self::definition::{ActionDefinition, RowPatch};
 pub use self::force_delete::{ForceDeleteAction, ForceDeleteBulkAction};
@@ -244,7 +249,7 @@ pub trait ActionName {
 ///
 /// The panel runs `handle` inside the resource's write transaction, when the panel has one, and
 /// dispatches [`ActionRan`](crate::events::ActionRan) after it with the changes to the form's
-/// columns. An error from `handle` rolls the write back; a client error such as
+/// columns, and what `handle` reported with [`changed`]. An error from `handle` rolls the write back; a client error such as
 /// `laravel::abort_with(409, "..")` shows its message as a danger toast.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of `{R}`",

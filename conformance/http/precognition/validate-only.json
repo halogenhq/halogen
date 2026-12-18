@@ -13,7 +13,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true" },
-                "json": { "message": "$any", "errors": { "slug": ["The slug has already been taken."] } }
+                "json": { "message": "$any", "errors": { "slug": ["Slug đã được dùng."] } }
             }
         },
         {

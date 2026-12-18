@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
-pub use self::additions::{ColumnValues, PanelColumn, ResourceAdditions};
+pub use self::additions::{ColumnValues, PanelColumn, PanelFilter, PanelFilters, ResourceAdditions};
 pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
 #[cfg(feature = "dev-mcp")]

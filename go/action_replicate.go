@@ -66,5 +66,5 @@ func (r *resource) replicate(ctx context.Context, action *bind.Action, record an
 		}
 	}
 
-	return r.store(ctx, write{kind: writeReplica, values: values, source: record})
+	return r.store(ctx, write{kind: writeReplica, values: values, source: record, excludedRelatedValues: action.ExcludedRelatedValues})
 }

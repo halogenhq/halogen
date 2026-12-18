@@ -190,12 +190,13 @@ func Panel() *halogen.Panel[models.User] {
 		// works at the one that it asked for.
 		API(api.New()).
 		// The assistant answers the demo's script, which needs no provider's
-		// key.
+		// key. The public demo's visitors share the staff's accounts, so each
+		// spends little a day.
 		Conversations(Conversations).
 		Screens(Screens).
 		Assistant(assistant.New().ProviderFunc(func(_ context.Context, user *models.User) (assistant.TextProvider, error) {
 			return script.For(user), nil
-		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).
+		}).SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().

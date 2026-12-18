@@ -411,6 +411,7 @@ impl RelatedValue for ChildFact {
             }
             Ok(Some(FieldChange {
                 field: self.name.to_owned(),
+                label: None,
                 old,
                 new: load_children(self, write.record, field, false).await?,
             }))
@@ -452,6 +453,7 @@ impl RelatedValue for ChildFact {
             let change = if wrote {
                 Some(FieldChange {
                     field: self.name.to_owned(),
+                    label: None,
                     old,
                     new: self.item(&related, field).await?,
                 })

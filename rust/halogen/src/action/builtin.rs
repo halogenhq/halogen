@@ -1,7 +1,10 @@
 use std::any::TypeId;
+use std::fmt;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::model::Column;
 use serde_json::{Map, Value};
 
 use super::definition::{ActionSpec, ForUser};
@@ -47,23 +50,116 @@ pub struct DeleteBulkAction;
 /// takes what [`mutate_record_data_with`](ActionDefinition::mutate_record_data_with) changes. The
 /// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
 /// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
-/// `422` that writes nothing. A has-many repeater's records stay the record's own.
+/// `422` that writes nothing. A has-many repeater's records stay the record's own, and a related value that copies
+/// itself, such as a media collection's files, goes to the copy unless `excluded_attributes` names it.
 ///
 /// ```ignore
 /// actions.add_with::<ReplicateAction>(|definition| {
 ///     definition
 ///         .label("Duplicate as next month's meetup")
-///         .excluded_attributes((Meetup::slides,))
+///         .excluded_attributes((Meetup::slides, Attribute::related_value("photos")))
 ///         .mutate_record_data_with(|data, meetup: &Meetup| data.insert(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
 /// ```
 #[derive(Debug)]
 pub struct ReplicateAction;
 
+/// An attribute of `M`'s records that a [`ReplicateAction`]'s copy goes without, which
+/// [`excluded_attributes`](ActionDefinition::excluded_attributes) takes: a column of `M`, or the field of a related
+/// value, which [`related_value`](Self::related_value) names.
+pub struct Attribute<M> {
+    name: &'static str,
+    is_related_value: bool,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> Attribute<M> {
+    /// The field that [`CustomField::related`](crate::custom::CustomField::related) declares under `name`, whose
+    /// related value no column of `M` holds: `related_value("photos")`.
+    pub fn related_value(name: &'static str) -> Self {
+        Self {
+            name,
+            is_related_value: true,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> fmt::Debug for Attribute<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("Attribute").field(&self.name).finish()
+    }
+}
+
+/// An attribute of `M`'s records: a column of `M`, or an [`Attribute<M>`].
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't an attribute of `{M}`",
+    label = "expected a column of `{M}` or an `Attribute<{M}>`",
+    note = "a related value's field is `Attribute::related_value(\"photos\")`"
+)]
+pub trait IntoAttribute<M> {
+    /// The attribute.
+    fn into_attribute(self) -> Attribute<M>;
+}
+
+impl<M, T> IntoAttribute<M> for Column<M, T> {
+    fn into_attribute(self) -> Attribute<M> {
+        Attribute {
+            name: self.name(),
+            is_related_value: false,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> IntoAttribute<M> for Attribute<M> {
+    fn into_attribute(self) -> Attribute<M> {
+        self
+    }
+}
+
+/// Attributes of `M`'s records: a tuple of up to 32, or an array or `Vec` of one type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of attributes of `{M}`",
+    label = "expected a tuple, array or `Vec` of `{M}`'s columns or `Attribute<{M}>`s",
+    note = "write the attributes as a tuple to mix them: `(Meetup::slides, Attribute::related_value(\"photos\"))`"
+)]
+pub trait IntoAttributes<M> {
+    /// The attributes.
+    fn into_attributes(self) -> Vec<Attribute<M>>;
+}
+
+impl<M, A: IntoAttribute<M>, const N: usize> IntoAttributes<M> for [A; N] {
+    fn into_attributes(self) -> Vec<Attribute<M>> {
+        self.into_iter().map(IntoAttribute::into_attribute).collect()
+    }
+}
+
+impl<M, A: IntoAttribute<M>> IntoAttributes<M> for Vec<A> {
+    fn into_attributes(self) -> Vec<Attribute<M>> {
+        self.into_iter().map(IntoAttribute::into_attribute).collect()
+    }
+}
+
+macro_rules! tuple_attributes {
+    ($($a:ident),+) => {
+        impl<M, $($a: IntoAttribute<M>),+> IntoAttributes<M> for ($($a,)+) {
+            fn into_attributes(self) -> Vec<Attribute<M>> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($a,)+) = self;
+                vec![$($a.into_attribute()),+]
+            }
+        }
+    };
+}
+
+crate::form::tuples!(tuple_attributes);
+
 // What a `ReplicateAction` leaves out of a copy, and changes in it.
 #[derive(Default)]
 pub(crate) struct Replica {
-    pub(super) excluded: Vec<&'static str>,
+    excluded: Vec<&'static str>,
+    excluded_related_values: Vec<&'static str>,
     pub(super) mutate: Option<Box<Mutation>>,
 }
 
@@ -71,7 +167,20 @@ type Mutation = dyn Fn(Map<String, Value>, &ErasedRecord<'_>) -> Map<String, Val
 
 impl Replica {
     pub(super) fn is_set(&self) -> bool {
-        !self.excluded.is_empty() || self.mutate.is_some()
+        !self.excluded.is_empty() || !self.excluded_related_values.is_empty() || self.mutate.is_some()
+    }
+
+    pub(super) fn exclude<M>(&mut self, attribute: Attribute<M>) {
+        if attribute.is_related_value {
+            self.excluded_related_values.push(attribute.name);
+        } else {
+            self.excluded.push(attribute.name);
+        }
+    }
+
+    // The fields of the related values that the copy goes without.
+    pub(crate) fn excluded_related_values(&self) -> &[&'static str] {
+        &self.excluded_related_values
     }
 
     // The input of the copy of `record`, from `values`, the record's values of the form's fields.

@@ -1,10 +1,13 @@
 //! A plugin's field that keeps its value in rows of its own and searches its options. The Forge has no such field
 //! until the Tags plugin, and Shop's reorder point offers no options, so a fixture field shows that its options keep
-//! the gates of a select's: a user whom the field isn't shown to finds nothing through it.
+//! the gates of a select's: a user whom the field isn't shown to finds nothing through it. A copy that leaves out a
+//! related value names a field of the form, or the panel fails to boot.
 
+use halogen::action::{Actions, Attribute, ReplicateAction};
 use halogen::custom::CustomField;
 use halogen::form::{Change, Form, Read, RelatedValue, Save, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::assert_panel_boots;
 use halogen::{AssetModule, CustomElements, Panel, any_user};
 use laravel::model::model;
 use laravel::testing::prelude::*;
@@ -101,21 +104,44 @@ impl halogen::ResourceHooks for WorkshopResource {
     }
 }
 
+/// The workshops again, whose copy leaves out `topic`, a name that no field of the form has.
+#[halogen::resource(model = Workshop, policy = WorkshopPolicy, user = User, slug = "misnamed-workshops")]
+impl halogen::ResourceHooks for MisnamedWorkshopResource {
+    fn form(form: Form<Workshop>) -> Form<Workshop> {
+        form.components((
+            TextInput::new(Workshop::title).required(),
+            TopicsInput::related("topics", (), Topics),
+        ))
+    }
+
+    fn table(table: Table<Workshop>) -> Table<Workshop> {
+        table.columns((TextColumn::new(Workshop::title),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_with::<ReplicateAction>(|definition| {
+            definition.excluded_attributes((Attribute::related_value("topic"),))
+        })
+    }
+}
+
+fn panel() -> Panel<User> {
+    Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<WorkshopResource>()
+        .asset_module(
+            AssetModule::embedded(
+                CustomElements,
+                "elements",
+                laravel::embed!("tests/support/elements"),
+                "elements.js",
+            )
+            .components(["TopicsInput"]),
+        )
+}
+
 fn create() -> Application {
-    support::create(
-        Panel::new(any_user::<User>)
-            .renderer::<Fixture>()
-            .resource::<WorkshopResource>()
-            .asset_module(
-                AssetModule::embedded(
-                    CustomElements,
-                    "elements",
-                    laravel::embed!("tests/support/elements"),
-                    "elements.js",
-                )
-                .components(["TopicsInput"]),
-            ),
-    )
+    support::create(panel())
 }
 
 #[laravel::test(app = create)]
@@ -134,4 +160,13 @@ async fn a_related_fields_options_answer_whom_the_field_shows_to_alone(app: Appl
         .assert_exact_json(json!([{ "value": "2", "label": "Go" }]));
     options("search=Ru", &WRITER).await.assert_forbidden();
     options("values[]=2", &WRITER).await.assert_forbidden();
+}
+
+#[test]
+#[should_panic(
+    expected = "the resource `misnamed-workshops`'s `replicate` action leaves the related value `topic` out of its \
+                copies, but no field of its form keeps one under that name"
+)]
+fn a_copy_that_leaves_out_a_related_value_names_a_field_of_the_form() {
+    assert_panel_boots(&panel().resource::<MisnamedWorkshopResource>());
 }

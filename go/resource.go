@@ -1420,7 +1420,7 @@ func (r *resource) narrow(ctx context.Context, builder rows.Rows) rows.Rows {
 }
 
 func (r *resource) tableQuery(req *web.Request) schema.TableQuery {
-	return listQuery(req, &r.list)
+	return listQuery(req, r.listIn(req))
 }
 
 // The key ends the sort, so that a page holds the same records each time.

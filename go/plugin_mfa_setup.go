@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -211,10 +212,10 @@ func (p *panel) storePasskey(r *web.Request) *web.Response {
 		Name       string `json:"name"`
 		Credential string `json:"credential"`
 	}
-	if err := r.ValidateInto(&input,
+	if err := r.ValidateInto(&input, validate.Worded(
 		rule.Field(&input.Name, rule.Required, rule.Max(255)).Label(p.trans(r, "auth.multi_factor.passkey.name", nil)),
 		rule.Field(&input.Credential, rule.Required),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	user := p.users.Current(r)

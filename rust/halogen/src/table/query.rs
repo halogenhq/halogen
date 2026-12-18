@@ -144,6 +144,15 @@ impl TableSpec {
         json_schema::object(properties, Vec::new(), true)
     }
 
+    pub(crate) fn filter_names(&self) -> impl Iterator<Item = &'static str> {
+        self.filters.iter().map(|filter| filter.filter().name())
+    }
+
+    // After the table's own, as `Panel::resources_with` adds them.
+    pub(crate) fn add_filters(&mut self, filters: &[Arc<dyn FilterSpec>]) {
+        self.filters.extend(filters.iter().cloned());
+    }
+
     fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)

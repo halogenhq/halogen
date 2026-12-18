@@ -1,10 +1,13 @@
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::db::Builder;
 use schemars::Schema;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::capabilities::Sealed;
@@ -17,6 +20,7 @@ use super::{
     ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
     ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
 };
+use crate::action::changes;
 use crate::action::{
     ActionResult, AddedAction, BulkCheck, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction,
     Placement, PreparedBulk, QueuedRun, RecordOutcome, Skip,
@@ -32,7 +36,9 @@ use crate::panel::AbilityList;
 use crate::records::ExposedSchema;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
-use crate::table::spec::TableSpec;
+use crate::table::callback::KeysClosure;
+use crate::table::spec::{FilterSpec, TableSpec};
+use crate::table::{ByQuery, SelectFilter, TableFilter};
 use crate::widgets::WidgetConfiguration;
 use crate::{NotificationAction, ResourcePage};
 
@@ -163,21 +169,161 @@ impl<U: Sync + 'static> PanelColumn<U> {
     }
 }
 
+/// A select filter that [`Panel::resources_with`](crate::Panel::resources_with) adds to the lists of the
+/// resources it is given, which keeps the records whose primary key the plugin's `keys` query selects from its own
+/// tables for the chosen values, such as the users of the chosen roles:
+///
+/// ```ignore
+/// PanelFilter::new("roles", |_slug: &str, roles: &[String], _user: Option<&User>| {
+///     db::table("model_has_roles").select(["model_id"]).filter(db::col("role_id").is_in(ids(roles)))
+/// })
+/// .label("Roles")
+/// .multiple()
+/// .search_results_with(roles_matching)
+/// .option_labels_with(role_labels)
+/// ```
+///
+/// `keys` takes the resource's slug, the chosen values and the user who lists the records, or none for a guest, and
+/// returns a `db::table` query that selects one column. The panel keeps the records whose key is in it, so the plugin
+/// writes its query over its own tables alone and never the resource's.
+///
+/// It shows after the resource's own filters and works as one of them: in the filters form, its chips, the URL's
+/// `filter[name]`, the saved views, the HTTP API's and MCP's `filter`, and the exports of a filtered list. As
+/// [`SelectFilter::query`] does, it offers fixed [`options`](Self::options), or finds them as the user types with
+/// [`search_results_with`](Self::search_results_with), and a value reaches `keys` only once it is one of them.
+pub struct PanelFilter<U> {
+    select: SelectFilter<(), ByQuery>,
+    user: PhantomData<fn(&U)>,
+}
+
+impl<U> std::fmt::Debug for PanelFilter<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PanelFilter").finish_non_exhaustive()
+    }
+}
+
+impl<U: Send + Sync + 'static> PanelFilter<U> {
+    /// The filter `name`, read from `filter[name]`, that keeps the records whose key `keys` selects.
+    pub fn new<F>(name: &'static str, keys: F) -> Self
+    where
+        F: Fn(&str, &[String], Option<&U>) -> Builder + Send + Sync + 'static,
+    {
+        Self {
+            select: SelectFilter::<()>::query(name).keys_query(KeysClosure::new(keys)),
+            user: PhantomData,
+        }
+    }
+
+    /// The label, words or a catalog's key, the name in sentence case otherwise.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.select = self.select.label(label);
+        self
+    }
+
+    /// The label of the choice that doesn't filter. The renderer says "All" without one.
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.select = self.select.placeholder(placeholder);
+        self
+    }
+
+    /// Lets the user choose several values, sent as a repeated `filter[name][]`, all of which `keys` receives.
+    pub fn multiple(mut self) -> Self {
+        self.select = self.select.multiple();
+        self
+    }
+
+    /// Shows the filter whatever the user chooses, as [`SelectFilter::always_visible`] does.
+    pub fn always_visible(mut self) -> Self {
+        self.select = self.select.always_visible();
+        self
+    }
+
+    /// Sets the choices, as `(value, label)` pairs in the order they are shown, as
+    /// [`SelectFilter::options`] does.
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't text or a number, or when `search_results_with` finds the options.
+    #[track_caller]
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+        self.select = self.select.options(options);
+        self
+    }
+
+    /// Finds the options on the server as the user types, as [`SelectFilter::search_results_with`] does, which
+    /// takes [`option_labels_with`](Self::option_labels_with) beside it.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set.
+    #[track_caller]
+    pub fn search_results_with<F, Fut, I, O, L>(mut self, search: F) -> Self
+    where
+        F: Fn(String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        self.select = self.select.search_results_with(search);
+        self
+    }
+
+    /// Labels the chosen values of a filter that finds its options as the user types, as
+    /// [`SelectFilter::option_labels_with`] does: a value that it doesn't label never reaches `keys`.
+    pub fn option_labels_with<F, Fut, I, O, L>(mut self, labels: F) -> Self
+    where
+        F: Fn(Vec<String>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        self.select = self.select.option_labels_with(labels);
+        self
+    }
+
+    fn into_spec(self) -> Arc<dyn FilterSpec> {
+        Arc::from(TableFilter::into_spec(Box::new(self.select)))
+    }
+}
+
+/// The filters that [`Panel::resources_with`](crate::Panel::resources_with) adds to one resource, as
+/// [`ResourceCapabilities::add_filters`](crate::resource::ResourceCapabilities::add_filters) takes them.
+#[derive(Clone)]
+pub struct PanelFilters(pub(crate) Vec<Arc<dyn FilterSpec>>);
+
+impl std::fmt::Debug for PanelFilters {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_list().entries(self.names()).finish()
+    }
+}
+
+impl PanelFilters {
+    fn names(&self) -> impl Iterator<Item = &'static str> {
+        self.0.iter().map(|filter| filter.filter().name())
+    }
+}
+
 /// What [`Panel::resources_with`](crate::Panel::resources_with) adds to one resource, which its
 /// closure builds for each resource of the panel, from the resource's [`ResourceIdentity`]:
 ///
 /// ```ignore
 /// panel.resources_with(|resource, additions| match resource.slug() {
 ///     "settings" => additions,
-///     _ => additions.add_record_action::<Pin>().add_column(PanelColumn::new("pinned", pinned)),
+///     _ => additions
+///         .add_record_action::<Pin>()
+///         .add_column(PanelColumn::new("pinned", pinned))
+///         .add_filter(PanelFilter::new("pinned_by", pinned_by)),
 /// })
 /// ```
 ///
 /// The resource's policy decides each action, through the ability that the action names, and the
-/// boot fails on a name that the resource's own actions or columns already use.
+/// boot fails on a name that the resource's own actions, columns or filters already use.
 pub struct ResourceAdditions<U> {
     actions: Vec<Arc<AddedAction<U>>>,
     columns: Vec<PanelColumn<U>>,
+    filters: PanelFilters,
 }
 
 impl<U> std::fmt::Debug for ResourceAdditions<U> {
@@ -186,6 +332,7 @@ impl<U> std::fmt::Debug for ResourceAdditions<U> {
             .debug_struct("ResourceAdditions")
             .field("actions", &self.actions)
             .field("columns", &self.columns)
+            .field("filters", &self.filters)
             .finish()
     }
 }
@@ -195,6 +342,7 @@ impl<U> Default for ResourceAdditions<U> {
         Self {
             actions: Vec::new(),
             columns: Vec::new(),
+            filters: PanelFilters(Vec::new()),
         }
     }
 }
@@ -231,8 +379,14 @@ impl<U: Send + Sync + 'static> ResourceAdditions<U> {
         self
     }
 
+    /// Adds `filter` after the table's own, to the resource's list and its lenses'.
+    pub fn add_filter(mut self, filter: PanelFilter<U>) -> Self {
+        self.filters.0.push(filter.into_spec());
+        self
+    }
+
     fn is_empty(&self) -> bool {
-        self.actions.is_empty() && self.columns.is_empty()
+        self.actions.is_empty() && self.columns.is_empty() && self.filters.0.is_empty()
     }
 }
 
@@ -252,11 +406,30 @@ pub(crate) fn add<U: Send + Sync + 'static>(
             continue;
         }
         problems.extend(additions_problems(resource.as_ref(), &additions));
+        let ResourceAdditions {
+            actions,
+            columns,
+            filters,
+        } = additions;
+        let inner = if filters.0.is_empty() {
+            Arc::clone(resource)
+        } else if let Some(filtered) = resource.add_filters(filters.clone()) {
+            filtered
+        } else {
+            let slug = resource.identity().slug();
+            problems.extend(filters.names().map(|name| {
+                format!(
+                    "`Panel::resources_with` adds the filter `{name}` to the resource `{slug}`, whose store lists its \
+                     records itself: a filter that the panel adds narrows a model's query"
+                )
+            }));
+            Arc::clone(resource)
+        };
         *resource = Arc::new(Added {
             route_key: resource.identity().record_route_key_name(),
-            inner: Arc::clone(resource),
-            actions: additions.actions,
-            columns: additions.columns,
+            inner,
+            actions,
+            columns,
         });
     }
     problems
@@ -318,6 +491,28 @@ fn additions_problems<U: Send + Sync + 'static>(
             ));
         }
         columns.push(column.name);
+    }
+    let mut filters: Vec<&str> = declared
+        .table
+        .filters
+        .iter()
+        .map(|filter| filter.name.as_str())
+        .collect();
+    for lens in resource.navigation().lenses() {
+        for name in lens.table().filter_names() {
+            filters.push(name);
+        }
+    }
+    let owner = format!("`Panel::resources_with` on `{slug}`");
+    for filter in &additions.filters.0 {
+        let name = filter.filter().name();
+        if filters.contains(&name) {
+            problems.push(format!(
+                "`Panel::resources_with` adds the filter `{name}` to the resource `{slug}`, which has a filter of that name"
+            ));
+        }
+        filters.push(name);
+        problems.extend(filter.problems(&owner));
     }
     problems
 }
@@ -442,13 +637,13 @@ impl<U: Send + Sync + 'static> Added<U> {
             Ok(Some(result))
         };
         if !transactions {
-            return ran(false).await;
+            return changes::collecting(ran(false)).await;
         }
         let mut result = None;
         self.inner
             .actions()
             .transaction(Box::pin(async {
-                result = ran(true).await?;
+                result = changes::collecting(ran(true)).await?;
                 Ok(())
             }))
             .await?;
@@ -588,6 +783,10 @@ impl<U: Send + Sync + 'static> ResourceCapabilities<U> for Added<U> {
 
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         Ok(self.around(Arc::clone(&self.inner).nest(parent)?))
+    }
+
+    fn add_filters(&self, filters: PanelFilters) -> Option<Arc<dyn Resource<U>>> {
+        Some(self.around(self.inner.add_filters(filters)?))
     }
 }
 
