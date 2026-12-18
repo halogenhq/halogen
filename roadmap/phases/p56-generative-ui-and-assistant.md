@@ -214,8 +214,8 @@ type TextProvider interface {
 |---|---|
 | An event of a stream is held to no size | [laravel/rust-framework#1305](https://github.com/laravel/rust-framework/issues/1305) |
 | Chat Completions' deltas without an index, or two calls under one index, join into one call | [laravel/rust-framework#1304](https://github.com/laravel/rust-framework/issues/1304) |
-| A step that ends before its response counts no tokens against the day's budget, since the SDK's stream reports a step's tokens at its end alone | To file |
-| An error quotes what the provider said, a key that it echoed included | To file |
+| The SDK's stream reports a step's tokens at its end alone, and keeps those that the provider counted before in `StepFailed`. A step that the provider answered and that ends before its response counts a token for each byte that it sent and wrote, an upper bound, since the SDK offers no count of a request's tokens | To file |
+| An error quotes what the provider said, a key that it echoed included. The adapter replaces the key of the settings that a host passed, and the environment's, with `[redacted]`; a key inside a `ProviderTarget` or a host's `TextProvider` stays unknown to it | To file |
 
 **What Halogen keeps** over the SDK: the run, the approvals, the stream, the storage and the tools. The SDK asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
 

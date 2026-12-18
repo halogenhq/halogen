@@ -81,14 +81,13 @@ The SDK builds and sends each request through the framework's [HTTP client](http
 - **OpenAI** gets `store: false`, so OpenAI keeps no conversation, and gives back each step's reasoning items, which go back with its tool results. No tool is strict, since the server checks every argument against its JSON Schema.
 - **A compatible endpoint** gets the instructions as the first system message.
 
-A request that a `429`, a `5xx` or a lost connection fails before the model's first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. A stream that writes nothing for five minutes fails the step, since a model may think for minutes before it answers. The log gets the provider's own message, as the SDK words it.
+A request that a `429`, a `5xx` or a lost connection fails before the model's first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. A stream that writes nothing for five minutes fails the step, since a model may think for minutes before it answers. The log gets the provider's own message, as the SDK words it, with `[redacted]` in place of a key that the provider echoed: the key of the settings that you passed, or one of the environment's. A `ProviderTarget` or a provider of your own hides its key from Halogen, which then redacts the environment's alone.
 
 These are the SDK's limits for the assistant:
 
-- A step that ends early, because the user stopped the answer or the stream broke, counts no tokens against the user's daily budget, since the SDK reports a step's tokens when it ends.
+- The SDK reports a step's tokens when it ends. A step that ends before, because the user stopped the answer or the stream broke, counts a token for each byte that it sent and wrote against the user's daily budget, more than any tokenizer counts, so that stopping each answer spares nothing.
 - An event of a stream is held to no size.
 - An endpoint that sends a call's pieces without an index, as Gemini's does, or two calls under one index, gets its calls joined into one.
-- An error quotes what the provider said, so a key that the provider echoes reaches the log.
 
 ## See also
 
