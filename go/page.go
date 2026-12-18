@@ -113,6 +113,7 @@ func resourceOf[U User](p *Page, shared bool) *halogen.Resource[spatie.Tag, U] {
 		Slug(p.slug).
 		ModelLabel(p.modelLabel).
 		PluralModelLabel(p.pluralModelLabel).
+		NavigationLabel(p.pluralModelLabel).
 		NavigationIcon(schema.IconTags).
 		Placement(&p.placement).
 		WithoutTenantScope().
