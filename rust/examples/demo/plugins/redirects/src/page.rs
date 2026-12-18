@@ -1,12 +1,13 @@
 use halogen::entries::TextEntry;
 use halogen::form::{Form, TextInput};
+use halogen::i18n::Catalog;
 use halogen::{ActionResult, Icon, Input, Notification, Status};
 use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 
-use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
+use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsText, RedirectsUser};
 
 /// What the Check a link page shows of the website's links, with the link that its form checks.
 #[derive(Input, Serialize, Deserialize)]
@@ -25,7 +26,7 @@ pub struct LinksOverview {
 /// field for the next try. Checking changes nothing, so the activity log leaves it out.
 #[halogen::page(
     slug = "check-link",
-    title = "Check a link",
+    title = RedirectsText::CheckALink,
     policy = RedirectPolicy::view_any,
     navigation_icon = Icon::Search,
     without_activity_log
@@ -34,15 +35,15 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {
         form.components((
             TextInput::new(LinksOverview::link)
-                .label("Link")
+                .label(RedirectsText::Link)
                 .required()
                 .max_length(2048)
-                .helper_text("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
+                .helper_text(RedirectsText::LinkHelp),
             TextEntry::new(LinksOverview::answer)
-                .label("Where it leads")
-                .placeholder("Check a link to see where it leads."),
-            TextEntry::new(LinksOverview::post_links).label("Post links"),
-            TextEntry::new(LinksOverview::kept).label("Old links kept"),
+                .label(RedirectsText::Answer)
+                .placeholder(RedirectsText::AnswerPlaceholder),
+            TextEntry::new(LinksOverview::post_links).label(RedirectsText::PostLinks),
+            TextEntry::new(LinksOverview::kept).label(RedirectsText::OldLinksKept),
         ))
     }
 
@@ -69,7 +70,7 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
     }
 
     fn submit_label(_user: &U, _data: Option<&LinksOverview>) -> Option<String> {
-        Some("Check".to_owned())
+        Some(RedirectsText::Check.message())
     }
 }
 
@@ -88,17 +89,14 @@ async fn where_it_leads(link: &str) -> laravel::Result<(String, Status)> {
         .await?;
     Ok(match redirect {
         Some(redirect) => (
-            format!(
-                "{path} leads to {}, with a {}.",
-                redirect.to_path,
-                redirect.status.code()
-            ),
+            RedirectsText::LeadsToAnswer.message_with(&[
+                ("path", &path),
+                ("to", &redirect.to_path),
+                ("code", &redirect.status.code()),
+            ]),
             Status::Success,
         ),
-        None => (
-            format!("{path} has no redirect: the website serves it as it is."),
-            Status::Info,
-        ),
+        None => (RedirectsText::Served.message_with(&[("path", &path)]), Status::Info),
     })
 }
 

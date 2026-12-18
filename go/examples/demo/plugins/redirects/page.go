@@ -2,7 +2,7 @@ package redirects
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,22 +39,22 @@ const checkedFor = time.Hour
 // under the link, which stays in its field for the next try. Checking
 // changes nothing, so the activity log leaves it out.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview]("Check a link", ViewAny[U]).
+	return halogen.NewPage[LinksOverview](Text.Label("check.title"), ViewAny[U]).
 		AccessAbility("RedirectPolicy::view_any").
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).
-		SubmitLabel("Check").
+		SubmitLabel(Text.Label("check.submit")).
 		WithoutActivityLog().
 		Form(func(o *LinksOverview) *form.Form {
 			return form.New(
 				form.NewTextInput(&o.Link).
-					Label("Link").
+					Label(Text.Label("check.link")).
 					Required().
 					MaxLength(2048).
-					HelperText("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
-				entries.NewTextEntry(&o.Answer).Label("Where it leads").Placeholder("Check a link to see where it leads."),
-				entries.NewTextEntry(&o.PostLinks).Label("Post links"),
-				entries.NewTextEntry(&o.Kept).Label("Old links kept"),
+					HelperText(Text.Label("check.link_help")),
+				entries.NewTextEntry(&o.Answer).Label(Text.Label("check.answer")).Placeholder(Text.Label("check.answer_placeholder")),
+				entries.NewTextEntry(&o.PostLinks).Label(Text.Label("check.post_links")),
+				entries.NewTextEntry(&o.Kept).Label(Text.Label("check.old_links_kept")),
 			)
 		}).
 		MountFunc(func(ctx context.Context, user *U) (*LinksOverview, error) {
@@ -97,12 +97,16 @@ func whereItLeads(ctx context.Context, link string) (string, schema.Status, erro
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
 	case db.IsNotFound(err):
-		return path + " has no redirect: the website serves it as it is.", schema.StatusInfo, nil
+		return Text.MessageWith(ctx, "check.served", map[string]string{"path": path}), schema.StatusInfo, nil
 	case err != nil:
 		return "", "", err
 	}
 
-	return fmt.Sprintf("%s leads to %s, with a %d.", path, redirect.ToPath, redirect.Status.Code()), schema.StatusSuccess, nil
+	answer := Text.MessageWith(ctx, "check.leads_to", map[string]string{
+		"path": path, "to": redirect.ToPath, "code": strconv.Itoa(redirect.Status.Code()),
+	})
+
+	return answer, schema.StatusSuccess, nil
 }
 
 // PathOf returns the path of link, without its scheme and host, its query

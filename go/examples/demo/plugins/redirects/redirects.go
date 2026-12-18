@@ -191,6 +191,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	resource.Placement(&p.placement)
 	page.Placement(&p.placement)
 	panel.
+		Catalog(Text).
 		Resources(resource).
 		// Only the application reads its posts' titles, so the list gets
 		// their column here.
@@ -198,7 +199,8 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			if added != halogen.PanelResource[U](resource) {
 				return additions
 			}
-			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor").ToggleableHiddenByDefault())
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label(Text.Label("redirects.post")).Placeholder(Text.Label("redirects.added_by_an_editor")).
+				ToggleableHiddenByDefault())
 		}).
 		Pages(page).
 		NavigationItems(searchConsole).

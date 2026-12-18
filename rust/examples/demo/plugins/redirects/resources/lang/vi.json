@@ -1,0 +1,22 @@
+{
+    "redirects.model": "chuyển hướng",
+    "redirects.plural": "chuyển hướng",
+    "redirects.navigation": "Chuyển hướng",
+    "redirects.old_link": "Liên kết cũ",
+    "redirects.leads_to": "Dẫn đến",
+    "redirects.status": "Mã chuyển hướng",
+    "redirects.status_help": "301, trừ khi liên kết cũ sẽ được dùng lại.",
+    "redirects.kept": "Lưu lúc",
+    "redirects.post": "Bài viết",
+    "redirects.added_by_an_editor": "Do biên tập viên thêm",
+    "check.title": "Kiểm tra liên kết",
+    "check.link": "Liên kết",
+    "check.link_help": "Dán liên kết mà độc giả gửi, như https://theforge.example/posts/a-headline.",
+    "check.answer": "Dẫn đến đâu",
+    "check.answer_placeholder": "Kiểm tra một liên kết để biết nó dẫn đến đâu.",
+    "check.post_links": "Liên kết bài viết",
+    "check.old_links_kept": "Liên kết cũ đang giữ",
+    "check.submit": "Kiểm tra",
+    "check.leads_to": ":path dẫn đến :to, với mã :code.",
+    "check.served": ":path không có chuyển hướng: trang web phục vụ nó như vốn có."
+}

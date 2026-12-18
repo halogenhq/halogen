@@ -27,6 +27,7 @@ mod broken_links;
 mod model;
 mod page;
 mod resource;
+mod text;
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
@@ -54,6 +55,7 @@ pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_l
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
+pub use self::text::RedirectsText;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
 /// them. The application implements it for its user, as `impl RedirectsUser for User`.
@@ -192,6 +194,7 @@ where
         };
         let placement = self.placement.clone();
         panel
+            .catalog::<RedirectsText>()
             .configured_resource(RedirectResource::<U>::with_configuration(self.placement.clone()))
             // Only the application reads its posts' titles, so the list gets their column here.
             .resources_with(|resource, additions| {
@@ -200,8 +203,8 @@ where
                 }
                 additions.add_column(
                     PanelColumn::new("post", post_titles::<U, R>)
-                        .label("Post")
-                        .placeholder("Added by an editor")
+                        .label(RedirectsText::Post)
+                        .placeholder(RedirectsText::AddedByAnEditor)
                         .toggled_hidden_by_default(),
                 )
             })
