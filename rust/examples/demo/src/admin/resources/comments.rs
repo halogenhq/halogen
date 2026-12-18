@@ -14,7 +14,7 @@ use halogen::table::{
     TableDensity, TextColumn, TrashedFilter,
 };
 use halogen::widgets::ListUrl;
-use halogen::{Badge, Color, Icon};
+use halogen::{Badge, Color, Icon, ability};
 use laravel::db::Builder;
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
@@ -211,7 +211,7 @@ impl halogen::ResourceHooks for CommentResource {
             ResourceUrlAction::new("Pending")
                 .label(Newsroom::PendingQueue)
                 .url_with(|_user: &User| ListUrl::<Self>::new().tab("pending").url())
-                .visible_for(CommentPolicy::create)
+                .visible_for(ability!(CommentPolicy::create))
                 .count_badge_with(|user: User| async move { Self::pending_badge(&user).await }),
         )
     }

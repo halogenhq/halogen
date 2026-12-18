@@ -1,0 +1,23 @@
+{
+    "description": "How a backend names an ability that a panel checks, which `abilities` lists and the grant hook receives. The name is declared once, with the ability, as an owner and a method, and is `Owner::method`. The owner is an identifier: an ASCII letter, then ASCII letters, digits and underscores, such as `PostPolicy` or `policies`. The method is in snake case: a lowercase ASCII letter, then lowercase ASCII letters, digits and underscores, such as `view_fee`. Anything else names nothing, and `name` is null with the `reason`. `rust` is what `halogen::ability!` takes, a path whose last two segments' identifiers are the owner and the method, generic arguments left out; it is null where Rust's tokens can't write the declaration. `go` is the owner and the method that Go's declaration takes, as written.",
+    "cases": [
+        { "rust": "PostPolicy::view_fee", "go": { "owner": "PostPolicy", "method": "view_fee" }, "name": "PostPolicy::view_fee" },
+        { "rust": "crate::models::post::PostPolicy::update", "go": { "owner": "PostPolicy", "method": "update" }, "name": "PostPolicy::update" },
+        { "rust": "policies::view_reports", "go": { "owner": "policies", "method": "view_reports" }, "name": "policies::view_reports" },
+        { "rust": "UserPolicy::revoke_ai_access", "go": { "owner": "UserPolicy", "method": "revoke_ai_access" }, "name": "UserPolicy::revoke_ai_access" },
+        { "rust": "ApiKeyPolicy::view_api_keys", "go": { "owner": "ApiKeyPolicy", "method": "view_api_keys" }, "name": "ApiKeyPolicy::view_api_keys" },
+        { "rust": "HealthPolicy::view::<User>", "go": { "owner": "HealthPolicy", "method": "view" }, "name": "HealthPolicy::view" },
+        { "rust": "BoardPolicy::<User>::view", "go": { "owner": "BoardPolicy", "method": "view" }, "name": "BoardPolicy::view" },
+        { "rust": "Policy2026::view_any", "go": { "owner": "Policy2026", "method": "view_any" }, "name": "Policy2026::view_any" },
+        { "rust": "PostPolicy::view_v2", "go": { "owner": "PostPolicy", "method": "view_v2" }, "name": "PostPolicy::view_v2" },
+        { "rust": "view_fee", "go": { "owner": "", "method": "view_fee" }, "name": null, "reason": "no owner" },
+        { "rust": null, "go": { "owner": "PostPolicy", "method": "" }, "name": null, "reason": "no method" },
+        { "rust": "PostPolicy::viewFee", "go": { "owner": "PostPolicy", "method": "ViewFee" }, "name": null, "reason": "the method isn't in snake case" },
+        { "rust": "PostPolicy::_view", "go": { "owner": "PostPolicy", "method": "_view" }, "name": null, "reason": "the method isn't in snake case" },
+        { "rust": null, "go": { "owner": "PostPolicy", "method": "view-fee" }, "name": null, "reason": "the method isn't in snake case" },
+        { "rust": null, "go": { "owner": "posts::PostPolicy", "method": "view" }, "name": null, "reason": "the owner isn't an identifier" },
+        { "rust": null, "go": { "owner": "Post Policy", "method": "view" }, "name": null, "reason": "the owner isn't an identifier" },
+        { "rust": null, "go": { "owner": "2Policy", "method": "view" }, "name": null, "reason": "the owner isn't an identifier" },
+        { "rust": "_PostPolicy::view", "go": { "owner": "_PostPolicy", "method": "view" }, "name": null, "reason": "the owner isn't an identifier" }
+    ]
+}

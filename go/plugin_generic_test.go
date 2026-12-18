@@ -22,14 +22,15 @@ type keeper struct{ member }
 
 func (keeper) CanKeepLinks() bool { return true }
 
-func keptLinks[U linkKeeper]() *halogen.Resource[post, U] {
-	keeps := func() auth.Ability[U] {
-		return func(_ context.Context, user *U) error { return auth.Allow((*user).CanKeepLinks()) }
-	}
-	each := func(*post) auth.Ability[U] { return keeps() }
+func keepsLinks[U linkKeeper]() auth.Ability[U] {
+	return func(_ context.Context, user *U) error { return auth.Allow((*user).CanKeepLinks()) }
+}
 
+func keepsLink[U linkKeeper](*post) auth.Ability[U] { return keepsLinks[U]() }
+
+func keptLinks[U linkKeeper]() *halogen.Resource[post, U] {
 	return halogen.For[U]().NewResource[post]().Slug("kept-links").
-		Policy(halogen.Policy[post, U]{ViewAny: keeps, Create: keeps, Update: each, Delete: each}).
+		Policy(halogen.Policy[post, U]{ViewAny: keepsLinks[U], Create: keepsLinks[U], Update: keepsLink[U], Delete: keepsLink[U]}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 }
 
@@ -37,7 +38,7 @@ func TestAPluginsResourceTakesTheHostsUserType(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[keeper] { return func(context.Context, *keeper) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).Resources(keptLinks[keeper]())
 	halogentest.AssertPanelBoots(t, panel)
-	allowed, err := panel.Allows(context.Background(), &keeper{}, halogen.PanelAbility{Subject: "kept-links", PolicyAbility: halogen.PolicyAbility{Name: "postPolicy::view_any"}})
+	allowed, err := panel.Allows(context.Background(), &keeper{}, halogen.PanelAbility{Subject: halogen.AbilitySubjectResource, Slug: "kept-links", PolicyAbility: halogen.PolicyAbility{Name: "PostPolicy::view_any"}})
 	if err != nil || allowed == nil || !*allowed {
 		t.Errorf("the host's user may keep links: %v, %v", allowed, err)
 	}

@@ -66,6 +66,7 @@ func Subscribers() *Resource[models.Subscriber] {
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
 		RecordTitleAttribute(func(s *models.Subscriber) *string { return &s.Email }).
 		Policy(Policy[models.Subscriber]{
+			Owner:   "SubscriberPolicy",
 			ViewAny: policies.ManageSubscribers,
 			Create:  policies.ManageSubscribers,
 			View:    policies.ViewSubscriber,

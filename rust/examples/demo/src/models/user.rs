@@ -369,6 +369,16 @@ impl UserPolicy {
         }
     }
 
+    /// Sees what a colleague's role may do on their Access page, which the admins, who change roles,
+    /// read before they change one.
+    pub fn view_access(user: &User, _member: &User) -> Access {
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny(Records::AdminsSeeAccess.message())
+        }
+    }
+
     /// Sees and rotates the staff's API tokens, such as a departing writer's.
     pub fn manage_api_tokens(user: &User) -> Access {
         if user.is_admin() {

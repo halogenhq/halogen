@@ -16,6 +16,7 @@ func Tags() *Resource[models.Tag] {
 	return panels.NewResource[models.Tag]().
 		Simple().
 		Policy(Policy[models.Tag]{
+			Owner:   "TagPolicy",
 			ViewAny: policies.ViewAnyTags,
 			Create:  policies.CreateTag,
 			Update:  policies.UpdateTag,

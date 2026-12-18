@@ -25,7 +25,7 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	client := tests.New(t)
 	client.Command("halogen:doctor --strict").
 		AssertSuccessful().
-		AssertOutputContains("policies.ViewAnyPosts").
+		AssertOutputContains("PostPolicy::view_any").
 		AssertErrorOutputContains("No problems found.")
 	client.Get("/admin/ready").AssertNoContent()
 
@@ -60,7 +60,7 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 		t.Fatalf("the themes' report is %+v", themes)
 	}
 	posts := report.Panels[0].Resources[0]
-	if posts.Slug != "posts" || posts.Policy[0].Ability != "view_any" || posts.Policy[0].Method != "policies.ViewAnyPosts" {
+	if posts.Slug != "posts" || posts.Policy[0].Ability != "view_any" || posts.Policy[0].Method != "PostPolicy::view_any" {
 		t.Fatalf("the posts' report is %+v", posts)
 	}
 }

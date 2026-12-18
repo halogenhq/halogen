@@ -120,7 +120,8 @@ func (a *PanelResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.A
 	if own, ok := a.action.(interface {
 		Authorize(ctx context.Context, user *U, slug string) error
 	}); ok {
-		bound.Authorize = func(ctx context.Context, _ any) error { return own.Authorize(ctx, auth.User[U](ctx), resource.Slug) }
+		bound.Type = bind.TypeOf(a.action)
+		bound.Authorizes(false, func(ctx context.Context, user *U, _ any) error { return own.Authorize(ctx, user, resource.Slug) })
 	}
 	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
 		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, input.(I))

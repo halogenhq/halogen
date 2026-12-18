@@ -11,7 +11,7 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, SelectFilter, Sort, SortDirection, Table, TernaryFilter, TextColumn};
-use halogen::{Color, HasOptions, Icon, Lens, SubNavigation};
+use halogen::{Color, HasOptions, Icon, Lens, SubNavigation, ability};
 use laravel::db::{Builder, Direction, expr};
 use laravel::model::Relation;
 use laravel::time::tz;
@@ -151,7 +151,7 @@ impl halogen::ResourceHooks for StaffResource {
                         .enum_options()
                         .required()
                         .default(Role::Author)
-                        .editable_for(UserPolicy::assign_role)
+                        .editable_for(ability!(UserPolicy::assign_role))
                         .disabled_on(Operation::Edit),
                     Textarea::new(User::bio)
                         .rows(3)
@@ -209,7 +209,7 @@ impl halogen::ResourceHooks for StaffResource {
                         Section::new("API access")
                             .description("The magazine's API reads the token.")
                             .icon(Icon::Lock)
-                            .visible_for(UserPolicy::manage_api_tokens)
+                            .visible_for(ability!(UserPolicy::manage_api_tokens))
                             .schema((TextInput::new(User::api_token)
                                 .label("API token")
                                 .min_length(32)
@@ -267,7 +267,7 @@ impl halogen::ResourceHooks for StaffResource {
                     .label("Fees")
                     .money("VND")
                     .header_tooltip("What the magazine paid for their posts")
-                    .visible_for(PostPolicy::view_fee),
+                    .visible_for(ability!(PostPolicy::view_fee)),
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
                     .wrap_header()
@@ -314,7 +314,7 @@ impl halogen::ResourceHooks for StaffResource {
                             TextColumn::sum(User::posts_this_quarter, Post::fee)
                                 .label("Fees this quarter")
                                 .money("VND")
-                                .visible_for(PostPolicy::view_fee),
+                                .visible_for(ability!(PostPolicy::view_fee)),
                         ))
                         .default_sort_by([Sort::named("output", SortDirection::Desc).query_with(
                             |query: Builder<User>, direction: Direction| {
@@ -350,7 +350,7 @@ impl halogen::ResourceHooks for StaffResource {
             .add_url(
                 UrlAction::new("Activity")
                     .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
-                    .visible_for(AdminPolicy::view_activity),
+                    .visible_for(ability!(AdminPolicy::view_activity)),
             )
             .add::<EditAction>()
     }

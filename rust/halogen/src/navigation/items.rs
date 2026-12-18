@@ -4,13 +4,11 @@ use std::fmt::Display;
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::Ability;
-
 use super::build::{Found, activity_url, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::i18n::Label;
 use crate::page::PanelPage;
-use crate::panel::AnyPanel;
+use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
 use crate::{Cluster, PanelUser, Resource};
@@ -134,6 +132,12 @@ impl<U> std::fmt::Debug for NavigationItem<U> {
             .field("group", &self.group)
             .field("new_tab", &self.new_tab)
             .finish_non_exhaustive()
+    }
+}
+
+impl<U: Send + Sync + 'static> NavigationItem<U> {
+    pub(crate) fn abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        list.ability(self.visible.as_ref());
     }
 }
 
@@ -285,7 +289,7 @@ impl<U: PanelUser> NavigationItem<U> {
     /// `AdminPolicy::view_reports`, allows.
     pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
-        F: Ability<U, (), M> + 'static,
+        F: crate::IntoAbility<U, (), M>,
         M: 'static,
     {
         self.visible = Some(BoxAbility::new(ability));

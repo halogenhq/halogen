@@ -177,29 +177,39 @@ func (p *panel) finishLogin(r *web.Request, user auth.Authenticatable, remember 
 	return p.redirectIntended(r)
 }
 
-func (p *panel) factorGate(r *web.Request, user auth.Authenticatable) string {
+func (p *panel) factorGate(r *web.Request, user auth.Authenticatable) (string, error) {
 	if p.factors == nil || user == nil {
-		return ""
+		return "", nil
 	}
 	if p.factors.IsEnabled(user) {
 		if !accountflows.HasPassed(r, user) {
-			return challengePath
+			return challengePath, nil
 		}
-	} else if p.factors.IsRequired(user) {
-		return setupPath
+		return "", nil
 	}
-	return ""
+	if required, err := p.factors.IsRequired(r, user); err != nil || !required {
+		return "", err
+	}
+	return setupPath, nil
 }
 
 func (p *panel) requireChallenge(r *web.Request, next web.Next) *web.Response {
-	if p.factorGate(r, p.users.Current(r)) == challengePath {
+	gate, err := p.factorGate(r, p.users.Current(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if gate == challengePath {
 		return p.requireFactor(r, challengePath, "auth.multi_factor.challenge.required")
 	}
 	return next(r)
 }
 
 func (p *panel) requireSetup(r *web.Request, next web.Next) *web.Response {
-	if p.factorGate(r, p.users.Current(r)) == setupPath {
+	gate, err := p.factorGate(r, p.users.Current(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if gate == setupPath {
 		return p.requireFactor(r, setupPath, "auth.multi_factor.set_up.required")
 	}
 	return next(r)
@@ -253,7 +263,11 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 		if err := p.authorizeAccess(r); err != nil {
 			return web.Fail(err)
 		}
-		if p.factorGate(r, user) != challengePath {
+		gate, err := p.factorGate(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if gate != challengePath {
 			return p.redirectIntended(r)
 		}
 	} else {
@@ -270,7 +284,7 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 		if user == nil {
 			return web.Redirect(p.loginURL(r))
 		}
-		if err := p.access(p.users.With(r, user)); err != nil {
+		if err := p.access.Check(p.users.With(r, user)); err != nil {
 			return web.Fail(err)
 		}
 	}

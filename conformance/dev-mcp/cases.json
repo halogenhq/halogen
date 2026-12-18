@@ -56,20 +56,6 @@
                         }
                     ]
                 }
-            },
-            "go": {
-                "replace": {
-                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
-                        ]
-                    }
-                },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
             }
         },
         {
@@ -230,71 +216,8 @@
                 }
             },
             "go": {
-                "replace": {
-                    "/answer/resource/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
-                        ]
-                    },
-                    "/answer/abilities": {
-                        "$contains": [
-                            {
-                                "component": "field",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.ViewFee"
-                            },
-                            {
-                                "component": "field",
-                                "name": "featured",
-                                "decides": "visible",
-                                "method": "policies.FeaturePosts"
-                            },
-                            {
-                                "component": "field",
-                                "name": "published",
-                                "decides": "editable",
-                                "method": "policies.PublishPosts"
-                            },
-                            {
-                                "component": "field",
-                                "name": "category_id",
-                                "decides": "editable",
-                                "method": "policies.ViewAnyCategories"
-                            },
-                            {
-                                "component": "field",
-                                "name": "reviewer_id",
-                                "decides": "editable",
-                                "method": "policies.AssignReviewer"
-                            },
-                            {
-                                "component": "column",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.ViewFee"
-                            },
-                            {
-                                "component": "column",
-                                "name": "category_id",
-                                "decides": "visible",
-                                "method": "policies.ViewAnyCategories"
-                            },
-                            {
-                                "component": "entry",
-                                "name": "fee",
-                                "decides": "visible",
-                                "method": "policies.ViewFee"
-                            }
-                        ]
-                    },
-                    "/answer/jsonSchemas": "$absent"
-                },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name. Go has no JSON Schema of a resource's inputs until T70.64."
+                "replace": { "/answer/jsonSchemas": "$absent" },
+                "note": "Go has no JSON Schema of a resource's inputs until T70.64."
             }
         },
         {
@@ -496,20 +419,6 @@
                     ]
                 },
                 "problems": 0
-            },
-            "go": {
-                "replace": {
-                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
-                        "$contains": [
-                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
-                            { "ability": "create", "method": "policies.CreatePost" },
-                            { "ability": "view", "method": "policies.ViewPost" },
-                            { "ability": "update", "method": "policies.UpdatePost" },
-                            { "ability": "delete", "method": "policies.DeletePost" }
-                        ]
-                    }
-                },
-                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
             }
         },
         {
