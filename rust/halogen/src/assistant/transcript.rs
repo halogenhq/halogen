@@ -32,8 +32,23 @@ impl Transcript {
     /// change.
     pub(crate) fn advance(&mut self, parts: &[ConversationPart]) -> Vec<MessageChunk> {
         let mut chunks = Vec::new();
+        // A step's new calls show before what became of each, as the run gave them: the calls, then their proposals
+        // and outputs.
+        let mut called = Vec::new();
         for (index, part) in parts.iter().enumerate() {
             if index >= self.parts.len() {
+                if let ConversationPart::Tool(new) = part {
+                    chunks.extend(self.call(ToolMessagePart {
+                        tool_name: new.tool_name.clone(),
+                        tool_call_id: new.tool_call_id.clone(),
+                        input: new.input.clone(),
+                        title: new.title.clone(),
+                        ..ToolMessagePart::default()
+                    }));
+                    called.push(index);
+                    continue;
+                }
+                chunks.extend(self.settle(parts, &mut called));
                 chunks.extend(match part {
                     ConversationPart::StepStart => self.step_start(),
                     ConversationPart::Text(new) => {
@@ -43,7 +58,7 @@ impl Transcript {
                         }
                         chunks
                     }
-                    ConversationPart::Tool(new) => self.call((**new).clone()),
+                    ConversationPart::Tool(_) => Vec::new(),
                 });
                 continue;
             }
@@ -62,6 +77,19 @@ impl Transcript {
                     self.parts[index] = ConversationPart::Tool(new.clone());
                 }
                 _ => {}
+            }
+        }
+        chunks.extend(self.settle(parts, &mut called));
+        chunks
+    }
+
+    // Takes the calls at `called`, which show as called, on to their state in `parts`.
+    fn settle(&mut self, parts: &[ConversationPart], called: &mut Vec<usize>) -> Vec<MessageChunk> {
+        let mut chunks = Vec::new();
+        for index in called.drain(..) {
+            if let (ConversationPart::Tool(old), ConversationPart::Tool(new)) = (&self.parts[index], &parts[index]) {
+                chunks.extend(tool_chunks(Some(old), new));
+                self.parts[index] = ConversationPart::Tool(new.clone());
             }
         }
         chunks
@@ -507,6 +535,38 @@ mod tests {
                 assert_eq!(&transcript.parts, last, "{name}, followed after event {cut}");
             }
         }
+    }
+
+    #[test]
+    fn a_replay_of_a_step_with_two_proposals_gives_its_calls_before_its_proposals() {
+        let call = |id: &str| Event::Call {
+            tool_call_id: id.to_owned(),
+            tool_name: "run-action".to_owned(),
+            title: None,
+            input: Map::new(),
+        };
+        let proposal = |id: &str| Event::Proposal {
+            tool_call_id: id.to_owned(),
+            approval_id: format!("approval-{id}"),
+            proposal: Proposal::default(),
+        };
+        let start = Event::Start {
+            message_id: "m1".to_owned(),
+            metadata: ConversationMessageMetadata::default(),
+        };
+        let events = vec![
+            start,
+            Event::StepStart,
+            call("a"),
+            call("b"),
+            proposal("a"),
+            proposal("b"),
+            Event::StepEnd,
+        ];
+        let (chunks, states) = run(events);
+        let (mut transcript, mut replayed) = Transcript::replay(&states[5]);
+        replayed.extend(transcript.step_end());
+        assert_eq!(replayed, chunks[1..]);
     }
 
     #[test]
