@@ -19,7 +19,9 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -249,15 +251,14 @@ func (p *panel) updatePassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var form passwordUpdate
-	if err := r.ValidateInto(&form,
+	if err := r.ValidateInto(&form, validate.Worded(
 		rule.Field(&form.CurrentPassword, rule.Required),
 		rule.Field(&form.Password, rule.Required, rule.Password, rule.Confirmed),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	if !auth.CheckPassword(r, form.CurrentPassword) {
-		// Laravel for Go's wording of its own current password rule.
-		return web.Invalid("current_password", "The password is incorrect.")
+		return web.Invalid("current_password", messages.Message(r, "validation.current_password"))
 	}
 	if err := auth.UpdatePassword(r, form.Password); err != nil {
 		return web.Fail(err)

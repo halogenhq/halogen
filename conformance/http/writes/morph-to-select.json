@@ -63,7 +63,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "lead_id": ["The selected lead is invalid."] } }
+                "json": { "message": "$any", "errors": { "lead_id": ["Lead đã chọn không hợp lệ."] } }
             }
         },
         {
@@ -82,7 +82,7 @@
                 "status": 422,
                 "json": {
                     "message": "$any",
-                    "errors": { "lead_id": ["The lead field is required when lead type is present."] }
+                    "errors": { "lead_id": ["Trường lead là bắt buộc khi có lead type."] }
                 }
             }
         },
@@ -100,7 +100,7 @@
             },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "lead_type": ["The selected lead type is invalid."] } }
+                "json": { "message": "$any", "errors": { "lead_type": ["Lead type đã chọn không hợp lệ."] } }
             }
         },
         {

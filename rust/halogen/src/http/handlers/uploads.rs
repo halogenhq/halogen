@@ -8,7 +8,7 @@ use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 
 use super::relation_pages::find_record_page;
 use crate::export::{owner, owner_key};
-use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
+use crate::form::{FileRules, Operation, UploadTarget, Wording, keep_upload, pending_upload_bytes, upload_rules};
 use crate::hash::cache_key;
 use crate::http::middleware::request_user;
 use crate::page::{parse_record_page_path, record_page_path};
@@ -48,7 +48,7 @@ impl ValidatesRequest for StoreUpload {
 
     async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let file: FileRules = laravel::context::get_hidden(FILE_RULES).unwrap_or_default();
-        let rules = rules.field("file", file.rules());
+        let rules = rules.field("file", file.rules(&Wording::current().await));
         // The messages name the field by its label, as the save's do, rather than by the request's `file`.
         Ok(match file.label() {
             Some(label) => rules.label("file", label),

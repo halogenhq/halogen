@@ -125,7 +125,7 @@ Page headers and resource triggers share these options. The server checks author
 | `deselect_records_after_completion` | No argument | Clear the selection when done. |
 | `access_selected_records` | Typed input field | Fill a field with selected keys. |
 | `in_modal` | No argument | Open View over the page. |
-| `excluded_attributes` | Typed columns | Omit fields from a replica. |
+| `excluded_attributes` | Typed columns and `Attribute::related_value` names | Omit fields and related values from a replica. |
 | `mutate_record_data_with` | Data and original-record closure | Edit the values to copy. |
 
 Registration rejects queued downloads, optimistic queue runs and automatic Undo on the queue. Reserve `in_modal` for View and the copy settings for Replicate.

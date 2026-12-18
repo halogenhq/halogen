@@ -13,7 +13,7 @@ use crate::auth::{
     validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
-use crate::form::{Form, FormSpec};
+use crate::form::{Form, FormSpec, Wording};
 use crate::http::handlers::auth::throttled;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -40,12 +40,26 @@ where
 }
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(anyone, rules = Self::rules)]
 pub(crate) struct NewPassword {
-    #[validate(required)]
     token: String,
-    #[validate(required, password, confirmed)]
     password: Password,
+}
+
+impl NewPassword {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field("token", [words.rule("validation.required", Rule::required())])
+            .field(
+                "password",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    Rule::password(),
+                    words.rule("validation.confirmed", Rule::confirmed()),
+                ],
+            ))
+    }
 }
 
 pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(

@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
 	"halogenhq.dev/halogen/internal/tenant"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -510,7 +511,7 @@ type newAccessToken struct {
 // or cache ever holds it.
 func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	var asked newAccessToken
-	if err := r.ValidateInto(&asked, rule.Field(&asked.Name, rule.Required, rule.Max(255))); err != nil {
+	if err := r.ValidateInto(&asked, validate.Worded(rule.Field(&asked.Name, rule.Required, rule.Max(255)))...); err != nil {
 		return web.Fail(err)
 	}
 	tenants, err := p.tenantsOf(r, p.users.Current(r))

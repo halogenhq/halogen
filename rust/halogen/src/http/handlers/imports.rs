@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::http::{Middleware, Next, UploadedFile};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 use laravel::workflow::Status as RunStatus;
 use serde_json::{Map, Value};
 
@@ -11,6 +11,7 @@ use crate::action::queued::follow_import;
 use crate::dialog_options::choose;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
+use crate::form::Wording;
 use crate::http::handlers::exports::files::is_id;
 use crate::http::middleware::request_user;
 use crate::http::throttle;
@@ -28,13 +29,26 @@ use crate::{PanelId, PanelUser};
 const START_LIMIT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct StoreImport {
-    #[validate(required, file, extensions("csv", "txt", "xlsx"))]
     file: UploadedFile,
     mapping: Option<Map<String, Value>>,
     // As JSON, since a form's body would send each value as text.
     options: Option<String>,
+}
+
+impl StoreImport {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules.field(
+            "file",
+            [
+                words.rule("validation.required", Rule::required()),
+                words.rule("validation.file", Rule::file()),
+                words.rule("validation.extensions", Rule::extensions(["csv", "txt", "xlsx"])),
+            ],
+        ))
+    }
 }
 
 // The route's middleware, which asks the policy and counts the start before the body, so that a user whom the import

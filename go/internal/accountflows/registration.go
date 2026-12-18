@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -86,7 +87,7 @@ func (a *Accounts) register(r *web.Request) *web.Response {
 	var input struct {
 		Password string `json:"password"`
 	}
-	passwordErr := r.ValidateInto(&input, rule.Field(&input.Password, rule.Required, rule.Password, rule.Confirmed))
+	passwordErr := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Password, rule.Required, rule.Password, rule.Confirmed))...)
 	user, err := a.Registration.Register(r, input.Password, passwordErr)
 	if err != nil {
 		return web.Fail(err)
