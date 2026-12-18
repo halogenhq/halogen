@@ -203,6 +203,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: an enum's labels read in the request's locale, as Go's do. `HasLabel::label` returns a `Label`, words or a catalog's key, and `HasOptions::options` gives `(value, Label)` pairs. `labels` of a text or icon column, a group, and a text or icon entry, `options` of a select, a radio, a checkbox list, toggle buttons, a select column, a select filter and the query builder's `SelectConstraint`, toggle buttons' `tooltips` and a rich editor's `merge_tags` take an `impl Into<Label>`, which each request words. A chart filter's options and an export's cells read them in the locale too. `Label` implements `Display`.
 - `formatDate` comes from `@halogenhq/core/formatted-date`, out of the root, so that it loads with the parts that show a date rather than with every page's first visit, the login's included.
 - In Rust, `time()` and `time_style()` take a column with a time of day, a `Timestamp`, a `civil::DateTime` or a `civil::Time`, through the `TimeOfDay` bound, and a `civil::Date` column fails to compile with them. In Go, `Time` and `TimeStyle` on a `date.Date` field fail the boot.
+- **Breaking:** the translation driver works on the record, so a translations package runs the model's mutator, accessor and fallback and dispatches its events: its reads and writes take the record and the column, in place of the column's map. A save sets only the locales that it changes, after the save hooks, on a copy of the stored record, and a list, the View page and an export read through it. A create sets them on the new record before the insert in Go, and in Rust, which has no unsaved model, inserts empty maps, sets them on the created record and writes them with an update in its transaction, so `Created` sees the empty maps and the `Updated` that follows the translations. `FakeTranslations` follows, and in Rust needs its models to derive `Deserialize`. The 0.5 upgrade guides give the signatures.
 
 ### Fixed
 
@@ -265,6 +266,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
 - On PostgreSQL, a full-text search that also finds records outside its index, such as by an author's name, reads the keys that it finds in one query, and the list, its count, its export and the global search match them as one array. PostgreSQL could join the union of those keys as a nested loop and run it again for each row, when its statistics counted no row, and an export of 10,000 posts ran out its 5 minutes. MySQL, MariaDB and SQLite keep the union, which they read once.
+- Rust: a queued `atomic` bulk action runs as one job that writes the whole selection in one transaction, as in Go. It ran in jobs of 100 records, each of which rolled back its own alone.
+- Rust: a queued action whose modal has a file field fails the boot, as in Go. A queued record action failed once its job ran, as no session held the files.
+- Go: a queued run's job that outlasts its timeout fails each of its records as out of time, as in Rust. A run that took the cancelled context for one record's failure reported the rest as it went on, and its job as done.
+- Rust: the API and the MCP server refuse an action that answers with a file with a `406` before it runs, as in Go. They checked the run first, so an invalid input answered a `422`.
 
 ## [0.4.1] - 2026-12-17
 

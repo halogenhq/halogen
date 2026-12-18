@@ -17,11 +17,11 @@ Shop's warehouse runs a script that lists pending orders, ships a selection and 
 
 ## Enable the API
 
-Give the panel a token store and pass `Api::new()` to `Panel::api`. This panel keeps its pages over the orders and the customers, and serves the API beside them.
+Give the panel a token store and pass `Api::new()` to `Panel::api`. This panel keeps its React pages over the orders and the customers, and serves the API beside them.
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/http-api.rs#integrations/http-api/1]{meta='title="src/admin/mod.rs"'}
 
-The API answers at `/admin/api`, outside the panel's session, CSRF check and Inertia. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
+The API answers at `/admin/api`, outside the panel's session, CSRF and Inertia middleware. Each address may send 600 calls a minute, with bodies of up to 4 MB. An unknown path below the API answers a `404` problem, never the login page.
 
 The API takes the personal access tokens that staff create on [the account page](access.md#let-users-create-tokens). With the panel's OAuth server, it also takes the tokens issued for the API's own URL, but none of the MCP server's, since each server keeps [a consent of its own](oauth.md#keep-a-consent-per-server). A panel that takes neither kind of token fails its boot check:
 
@@ -56,11 +56,11 @@ A token needs `read` to read, `write` to create, update and link, `delete` to de
 
 ## Read lists and records
 
-`GET /admin/api/orders?read=pending` reads Shop's **Pending** tab. A list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor`. A script starts without the list's default tab, group and filters. `per_page` takes the largest of the table's page sizes that fits the request, 50 at most. A filter, sort, group, tab or lens that the list doesn't offer gets a `422` that names the parameter, and so does a search of a list that has none.
+`GET /admin/api/orders?read=pending` reads Shop's **Pending** tab. A list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor`. A script starts without the list's default tab, group and filters. `per_page` takes the largest of the table's page sizes that fits the request, 50 at most. A filter, sort, group, tab or lens that the list doesn't offer gets a `422` that names the parameter.
 
 Each item of `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds `summaries`.
 
-`GET /admin/api/orders/10263` returns the View page's fields. Its `ETag` holds the order's key and version: keep it as it comes, quotes included. Sent back in `If-None-Match`, it gets a `304` while the order hasn't changed. A key outside the user's scope gets a `404`, and a refused `view` a `403`. The policy alone decides, so a resource with `without_view_page` still answers its records.
+`GET /admin/api/orders/10263` returns the View page's fields. Its `ETag` is the order's version: keep it as it comes, quotes included. Sent back in `If-None-Match`, it gets a `304` while the order hasn't changed. A key outside the user's scope gets a `404`, and a refused `view` a `403`. The policy alone decides, so a resource with `without_view_page` still answers its records.
 
 A record leaves out what the panel hides from the user: a field that the form, the table or the View page hides, and an entry whose `visible_for` or `visible_with` refuses the record. `without_fields` also closes the ways around a kept-out column:
 
@@ -82,7 +82,7 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
   -d '{"notes": "Leave at the door"}'
 ```
 
-The write checks `update`, validates with the form's rules, and runs the resource's hooks and [write events](../concepts/writes.md) in its transaction. The response carries the record and its tag for the next edit. A save that moves the record out of what the user may read answers `204`.
+The write checks `update`, validates with the form's rules, and runs the resource's hooks and [write events](../concepts/writes.md) in its transaction. The response carries the tag for the next edit.
 
 - Without `If-Match`, the call gets a `428`. With a stale tag it gets a `412` that holds the current `record` and its `ETag`.
 - `If-Match: *` writes over any version. A resource with `without_version_check` sends no tag and asks for none.
@@ -103,13 +103,13 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
 
 | Action | `selection` |
 |---|---|
-| Bulk | `keys`, or `all` with the list's `filters`, `search` and `read`, less the keys of `except`, up to the table's `max_selectable_records`, or 100,000 records for a queued action |
+| Bulk | `keys`, or `all` with the list's `filters`, `search` and `read`, less the keys of `except`, up to the table's `max_selectable_records` |
 | Of one record | One key in `keys` |
 | Of the resource | None |
 
 Each record is authorized, the input is validated and the action's rate limit applies. The response holds the action's data and one outcome a record: `succeeded`, `rejected`, `failed` or `notAttempted`. A validation error points under `/input` or `/selection`.
 
-A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match`, with one tag for each key in bulk. `requires_confirmation` asks the panel's users alone, since the call is the confirmation. An action with `requires_password_confirmation` gets a `423` before it runs. One that returns a file gets a `406`, since only the panel's pages download it.
+A [versioned action](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match`, with one tag for each key in bulk. `requires_confirmation` asks the panel's users alone, since the call is the confirmation. An action with `requires_password_confirmation` answers `423`, and one that answers with a file `406`, before either runs.
 
 ## Follow a queued run
 
@@ -121,7 +121,7 @@ The run answers its own user, in the panel and tenant where it started, for a da
 
 `relation_manager` opens what the [relation manager](../resources/relation-managers.md) itself offers: attach or associate, and detach or dissociate. Shop's items manager has none of them, so it answers a `403` until you add one.
 
-`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It binds the manager as the order's Edit page does, checks each related record's policy, and returns a `204`. A record that the manager can't link gets a `422` at `/keys`. An attach with a [`join_row_form`](../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`. `DELETE` with `keys` unlinks the records and returns each one's outcome.
+`POST /admin/api/orders/10263/relationships/items` then links the records in `keys`. It checks the order's `update` and each related record's policy, and returns a `204`. A record that the manager can't link gets a `422` at `/keys`. An attach with a [`join_row_form`](../resources/relation-managers.md#show-the-join-rows-columns) takes the join row's values in `input`, with errors at pointers such as `/input/lead_time_days`. `DELETE` with `keys` unlinks the records and returns each one's outcome.
 
 ## Shape what scripts read and write
 
@@ -147,12 +147,12 @@ it has no UI, so no renderer draws it: drop `.renderer::<R>()`, or drop `without
 
 ## Run an action on no record
 
-`Api::action::<A>()` opens an action of the panel at `POST /admin/api/actions/{action}`, under that action's own authorization and the `actions` scope:
+`Api::action::<A>()` opens an action of the panel at `POST /admin/api/actions/{action}`, under that action's own authorization:
 
 - A page's header action, which also asks the page's `authorize`.
 - A [`PanelAction`](../actions/reference.md#the-traits), which runs for the user on no record and no page. Add it with `Panel::action::<A>()`, the one kind of action that a panel without pages can have.
 
-The boot check refuses an action that the API opens unless exactly one page, or the panel, has it. It also refuses an action that the panel adds and none of the API, the MCP server and the [assistant](assistant.md) opens.
+The boot check refuses an action that the API opens unless exactly one page, or the panel, has it. It also refuses one that the panel adds and neither the API nor the MCP server opens.
 
 ## Tenants and nested resources
 
@@ -164,7 +164,7 @@ A [nested resource](../resources/nested-resources.md) answers at `/admin/api/{pa
 
 A user makes 120 calls a minute across their tokens, of which 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a `429` with `Retry-After`.
 
-A script's writes dispatch the panel's [write events](../reference/events.md#write-events) with `Origin::Api`, which holds the name of the personal access token or of the OAuth client, and the token's ID. A policy's refusal dispatches `AuthorizationDenied` with the same origin. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
+A script's writes dispatch the panel's [write events](../reference/events.md#write-events) with `Origin::Api`, which holds the name of the personal access token or of the OAuth client, and the credential's ID. A policy's refusal dispatches `AuthorizationDenied` with the same origin. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
 
 ## Export the API description
 
@@ -189,7 +189,7 @@ With the test kit's `contract-checks` feature, the client also checks each page 
 ## See also
 
 - Reference: [HTTP API requests and responses](../../shared/http-api.md)
-- How-to: [Give clients scoped access](access.md)
+- How-to: [Give clients access](access.md)
 - Testing: [Test the HTTP API](../testing/http-api.md)
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)
 - How-to: [Serve an MCP server](mcp-server.md)

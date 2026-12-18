@@ -2,16 +2,21 @@ package halogentest
 
 import (
 	"context"
+	"encoding/json/v2"
+	"fmt"
 	"reflect"
 	"slices"
+
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
 )
 
-// FakeTranslations is a [halogen.TranslationDriver] over the JSON maps
-// themselves, for the tests of a panel with translatable fields where no
-// translations plugin is installed: a value is the one that its map holds
-// in the locale, or with the fallback in the Fallback locale:
+// FakeTranslations is a [halogen.TranslationDriver] over the records' JSON
+// maps themselves, for the tests of a panel with translatable fields where no
+// translations plugin is installed: a value is the one that the record's map
+// holds in the locale, or with the fallback in the Fallback locale. It runs no
+// mutator, accessor or event:
 //
 //	panel.ContentLocale("en", "English").ContentLocale("vi", "Vietnamese").
 //		TranslationDriver(halogentest.NewFakeTranslations().Translates[models.Meetup]("title"))
@@ -35,7 +40,7 @@ func (f *FakeTranslations) Translates[M any](columns ...string) *FakeTranslation
 	return f
 }
 
-// Fallback falls back to locale's value when a map holds none in the
+// Fallback falls back to locale's value when a record holds none in the
 // locale asked for.
 func (f *FakeTranslations) Fallback(locale string) *FakeTranslations {
 	f.fallback = locale
@@ -53,9 +58,13 @@ func (f *FakeTranslations) IsTranslatable(model any, column string) bool {
 	return slices.Contains(f.columns[t], column)
 }
 
-// GetTranslation returns translations' value in locale, or with fallback in
-// the Fallback locale, with the locale that holds it.
-func (f *FakeTranslations) GetTranslation(_ context.Context, translations map[string]any, locale string, fallback bool) (any, string, bool, error) {
+// GetTranslation returns record's value of column in locale, or with
+// fallback in the Fallback locale, with the locale that holds it.
+func (f *FakeTranslations) GetTranslation(_ context.Context, record any, column, locale string, fallback bool) (any, string, bool, error) {
+	translations, err := translationsOf(record, column)
+	if err != nil {
+		return nil, "", false, err
+	}
 	locales := []string{locale}
 	if fallback && f.fallback != "" {
 		locales = append(locales, f.fallback)
@@ -69,21 +78,81 @@ func (f *FakeTranslations) GetTranslation(_ context.Context, translations map[st
 	return nil, "", false, nil
 }
 
-// SetTranslation sets locale's value in translations.
-func (f *FakeTranslations) SetTranslation(_ context.Context, translations map[string]any, locale string, value any) error {
+// SetTranslation sets record's value of column in locale.
+func (f *FakeTranslations) SetTranslation(_ context.Context, record any, column, locale string, value any) error {
+	translations, err := translationsOf(record, column)
+	if err != nil {
+		return err
+	}
 	translations[locale] = value
 
-	return nil
+	return setTranslations(record, column, translations)
 }
 
-// ForgetTranslation removes locale from translations.
-func (f *FakeTranslations) ForgetTranslation(_ context.Context, translations map[string]any, locale string) error {
+// ForgetTranslation removes record's value of column in locale.
+func (f *FakeTranslations) ForgetTranslation(_ context.Context, record any, column, locale string) error {
+	translations, err := translationsOf(record, column)
+	if err != nil {
+		return err
+	}
 	delete(translations, locale)
 
-	return nil
+	return setTranslations(record, column, translations)
 }
 
 // FallbackLocale returns the Fallback locale, or "" without one.
-func (f *FakeTranslations) FallbackLocale() string {
+func (f *FakeTranslations) FallbackLocale(context.Context) string {
 	return f.fallback
+}
+
+func columnOf(record any, column string) (reflect.Value, error) {
+	value := reflect.ValueOf(record)
+	if value.Kind() != reflect.Pointer || value.Elem().Kind() != reflect.Struct {
+		return reflect.Value{}, fmt.Errorf("halogentest: a record is a pointer to a model, not a %T", record)
+	}
+	for _, field := range db.Fields(value.Elem().Type()) {
+		if field.Column == column {
+			return value.Elem().FieldByIndex(field.Index), nil
+		}
+	}
+
+	return reflect.Value{}, fmt.Errorf("halogentest: %T has no column %s", record, column)
+}
+
+func translationsOf(record any, column string) (map[string]any, error) {
+	field, err := columnOf(record, column)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(field.Interface())
+	if err != nil {
+		return nil, err
+	}
+	translations := map[string]any{}
+	if err := json.Unmarshal(encoded, &translations); err != nil {
+		return nil, fmt.Errorf("halogentest: %T's %s holds no map of locales: %w", record, column, err)
+	}
+	if translations == nil {
+		translations = map[string]any{}
+	}
+
+	return translations, nil
+}
+
+func setTranslations(record any, column string, translations map[string]any) error {
+	field, err := columnOf(record, column)
+	if err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(translations)
+	if err != nil {
+		return err
+	}
+	decoded := reflect.New(field.Type())
+	if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
+		return err
+	}
+	field.Set(decoded.Elem())
+
+	return nil
 }

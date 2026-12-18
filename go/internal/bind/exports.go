@@ -405,17 +405,17 @@ func (c SheetColumn) source(ctx context.Context, table *Table, aggregates []Aggr
 		return related.read
 	}
 	if c.locale != "" {
-		return func(writer *wire.Writer, record any) (jsontext.Value, error) {
-			translations, err := writer.Attribute(record, c.column)
-			if err != nil || translations.Kind() != '{' {
-				return nil, err
+		translations, _ := TranslationsOf(ctx)
+		return func(_ *wire.Writer, record any) (jsontext.Value, error) {
+			if translations == nil {
+				return nil, nil
 			}
-			var values map[string]jsontext.Value
-			if err := json.Unmarshal(translations, &values); err != nil {
+			value, _, found, err := translations.GetTranslation(ctx, record, c.column, c.locale, false)
+			if err != nil || !found {
 				return nil, err
 			}
 
-			return values[c.locale], nil
+			return json.Marshal(value)
 		}
 	}
 

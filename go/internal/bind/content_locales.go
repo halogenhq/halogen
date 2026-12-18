@@ -14,16 +14,16 @@ type (
 	translationsKey   struct{}
 )
 
-// Translations reads a translatable column's JSON map, as the panel's
+// Translations reads a translatable column of a record, as the panel's
 // translation driver does.
 type Translations interface {
-	// GetTranslation returns what translations holds in locale, or with
-	// fallback in the locale that the driver falls back to, with the locale
-	// that holds it, and false when neither holds a value.
-	GetTranslation(ctx context.Context, translations map[string]any, locale string, fallback bool) (value any, from string, ok bool, err error)
+	// GetTranslation returns record's value of column in locale, or with
+	// fallback in the locale that the driver falls back to for record, with
+	// the locale that holds it, and false when neither holds a value.
+	GetTranslation(ctx context.Context, record any, column, locale string, fallback bool) (value any, from string, ok bool, err error)
 	// FallbackLocale returns the locale that a read with the fallback falls
-	// back to, or "" when reads don't fall back.
-	FallbackLocale() string
+	// back to in ctx's application, or "" when reads don't fall back.
+	FallbackLocale(ctx context.Context) string
 }
 
 // WithShownContentLocale returns ctx with locale, one of the content
@@ -63,7 +63,7 @@ func SearchedLocales(ctx context.Context) []string {
 	}
 	locales := []string{shown}
 	if translations, ok := TranslationsOf(ctx); ok {
-		if fallback := translations.FallbackLocale(); fallback != shown && slices.Contains(ContentLocaleCodes(ctx), fallback) {
+		if fallback := translations.FallbackLocale(ctx); fallback != shown && slices.Contains(ContentLocaleCodes(ctx), fallback) {
 			locales = append(locales, fallback)
 		}
 	}
@@ -71,75 +71,44 @@ func SearchedLocales(ctx context.Context) []string {
 	return locales
 }
 
-// Translate puts in values, a row's or an infolist's, the value of each of
-// names in the request's shown content locale, as the panel's driver reads
-// it with its fallback, and under schema.RecordLocales the locale that gave
-// each value that came from the fallback.
-func Translate(ctx context.Context, values map[string]any, names []string) error {
+// TranslateRecord puts in values, a list's row or a page's entry states of
+// record, the value of each of names in the request's shown content locale,
+// as the panel's driver reads it from record with its fallback, and under
+// schema.RecordLocales the locale that gave each value that came from the
+// fallback.
+func TranslateRecord(ctx context.Context, record any, values schema.ResourceRecord, names []string) error {
 	translations, ok := TranslationsOf(ctx)
 	locale := ShownContentLocale(ctx)
 	if len(names) == 0 || !ok || locale == "" {
 		return nil
 	}
-	fallbacks := map[string]any{}
+	fallbacks := map[string]string{}
 	for _, name := range names {
-		value, present := values[name]
-		if !present {
+		if _, present := values[name]; !present {
 			continue
 		}
-		held, _ := value.(map[string]any)
-		shown, from, found, err := translations.GetTranslation(ctx, held, locale, true)
+		shown, from, found, err := translations.GetTranslation(ctx, record, name, locale, true)
 		if err != nil {
 			return err
 		}
-		switch {
-		case !found:
-			values[name] = nil
-		case from != locale:
-			values[name] = shown
+		if !found {
+			shown = nil
+		} else if from != locale {
 			fallbacks[name] = from
-		default:
-			values[name] = shown
 		}
+		encoded, err := json.Marshal(shown)
+		if err != nil {
+			return err
+		}
+		values[name] = encoded
 	}
-	if len(fallbacks) > 0 {
-		values[schema.RecordLocales] = fallbacks
-	}
-
-	return nil
-}
-
-// TranslateRecord puts in record, a list's row or a page's record, the value
-// of each of names in the request's shown content locale, as [Translate]
-// does.
-func TranslateRecord(ctx context.Context, record schema.ResourceRecord, names []string) error {
-	if _, ok := TranslationsOf(ctx); !ok || len(names) == 0 {
+	if len(fallbacks) == 0 {
 		return nil
 	}
-	values := map[string]any{}
-	for _, name := range names {
-		raw, ok := record[name]
-		if !ok {
-			continue
-		}
-		var value any
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return err
-		}
-		values[name] = value
-	}
-	if err := Translate(ctx, values, names); err != nil {
-		return err
-	}
-	for name, value := range values {
-		encoded, err := json.Marshal(value)
-		if err != nil {
-			return err
-		}
-		record[name] = encoded
-	}
+	encoded, err := json.Marshal(fallbacks)
+	values[schema.RecordLocales] = encoded
 
-	return nil
+	return err
 }
 
 // WithContentLocales returns ctx with the panel's content locales as the
