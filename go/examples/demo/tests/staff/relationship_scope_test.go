@@ -97,7 +97,7 @@ func TestAModalsRelationshipSelectChoosesWithinTheRelatedResourcesScope(t *testi
 	// The Forge's.
 	halogentest.CallAction(editor.WithoutRedirects(), "/filing/forge/posts/5", "file-under", map[string]any{"category_id": 8}).
 		AssertUnprocessable().
-		AssertInvalidMessage("category_id", "Category đã chọn không hợp lệ.")
+		AssertInvalidMessage("category_id", "The selected category is invalid.")
 	if post := client.Find[models.Post](5); post.CategoryID == nil || *post.CategoryID != 1 {
 		t.Fatalf("a run out of the categories' scope moved the post from category 1 to %v", post.CategoryID)
 	}
