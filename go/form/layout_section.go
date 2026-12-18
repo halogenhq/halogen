@@ -1,8 +1,11 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -213,7 +216,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		}
 		recordHeader = append(recordHeader, bound)
 	}
-	formActions, headerErr := bindActions(probe, "", formHeader)
+	formActions, words, headerErr := bindActions(probe, "", formHeader)
 	if headerErr != nil {
 		problems = append(problems, fmt.Errorf("%s's header actions: %w", what, headerErr))
 	}
@@ -221,7 +224,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	for _, action := range formActions {
 		headerActions = append(headerActions, schema.SectionHeaderAction{Form: &action})
 	}
-	footerActions, footerErr := s.bindFooter(probe)
+	footerActions, footerWords, footerErr := s.bindFooter(probe)
 	if footerErr != nil {
 		problems = append(problems, fmt.Errorf("%s's footer actions: %w", what, footerErr))
 	}
@@ -252,6 +255,30 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		outer.adjusting.mark(&component, bind.Adjustment{Header: recordHeader})
 	}
 	markTexts(&component, outer, s.texts)
+	if len(footerWords) > 0 && words == nil {
+		words = actionWords{}
+	}
+	maps.Copy(words, footerWords)
+	words.mark(&component, outer, map[string]func(ctx context.Context) any{
+		"headerActions": func(ctx context.Context) any {
+			worded := slices.Clone(headerActions)
+			for i, action := range worded {
+				if action.Form != nil {
+					worded[i].Form = new(words.word(ctx, *action.Form))
+				}
+			}
+			return worded
+		},
+		"footerActions": func(ctx context.Context) any {
+			worded := slices.Clone(footerActions)
+			for i, action := range worded {
+				if action.Form != nil {
+					worded[i].Form = new(words.word(ctx, *action.Form))
+				}
+			}
+			return worded
+		},
+	})
 
 	return component, inputs, err
 }
@@ -265,8 +292,9 @@ type RecordHeaderAction interface {
 	BindHeaderAction(probe *bind.Probe) (bind.HeaderAction, error)
 }
 
-func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, error) {
+func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, actionWords, error) {
 	var footer []schema.SectionFooterAction
+	var words actionWords
 	var problems []error
 	for i, action := range s.footerActions {
 		bound, err := action.BindFormAction(probe)
@@ -280,9 +308,10 @@ func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, e
 		}
 		probe.AddFormAction(bound)
 		footer = append(footer, schema.SectionFooterAction{Form: &bound.Schema})
+		words = words.add(bound)
 	}
 
-	return footer, errors.Join(problems...)
+	return footer, words, errors.Join(problems...)
 }
 
 // Fieldset is a labelled group of components in a border, laid out in its

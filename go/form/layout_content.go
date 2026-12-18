@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -88,11 +89,11 @@ func (c *Callout) FooterActions(actions ...Action) *Callout {
 func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q callout", c.heading)
 	shown, err := c.visibility(probe, outer, what)
-	controlActions, controlErr := bindActions(probe, "", c.controlActions)
+	controlActions, controlWords, controlErr := bindActions(probe, "", c.controlActions)
 	if controlErr != nil {
 		controlErr = fmt.Errorf("%s's control actions: %w", what, controlErr)
 	}
-	footerActions, footerErr := bindActions(probe, "", c.footerActions)
+	footerActions, footerWords, footerErr := bindActions(probe, "", c.footerActions)
 	if footerErr != nil {
 		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
 	}
@@ -123,6 +124,13 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 			return props, nil
 		}})
 	}
+	words := actionWords{}
+	maps.Copy(words, controlWords)
+	maps.Copy(words, footerWords)
+	words.mark(&component, outer, map[string]func(ctx context.Context) any{
+		"controlActions": func(ctx context.Context) any { return words.in(ctx, controlActions) },
+		"footerActions":  func(ctx context.Context) any { return words.in(ctx, footerActions) },
+	})
 
 	return component, inputs, err
 }

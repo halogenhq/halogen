@@ -123,7 +123,7 @@ type Select struct {
 	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
 	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
 	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	descriptions       map[string]string
+	descriptions       descriptions
 	icons              map[string]schema.Icon
 	decorators         []decorator
 	narrow             *narrowing
@@ -446,9 +446,9 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 }
 
 // Descriptions shows a line under the labels of the fixed options of their
-// values.
-func (s *Select) Descriptions(descriptions map[string]string) *Select {
-	s.descriptions = descriptions
+// values: words, or a catalog's label, which reads in the request's locale.
+func (s *Select) Descriptions[T i18n.Words](given map[string]T) *Select {
+	s.descriptions = descriptionsOf(given)
 
 	return s
 }
@@ -799,7 +799,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 
 	options := slices.Clone(s.options)
 	for i, option := range options {
-		if text, ok := s.descriptions[option.Value]; ok {
+		if text, ok := s.descriptions.words[option.Value]; ok {
 			options[i].Description = new(text)
 		}
 		if icon, ok := s.icons[option.Value]; ok {
@@ -811,7 +811,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		fixed = append(fixed, group.Options...)
 	}
 	described := choices{options: fixed}
-	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions), "icon": keysOf(s.icons)})...)
+	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions.words), "icon": keysOf(s.icons)})...)
 	disabled := slices.Clone(s.disabledOptions)
 	if s.disabledFunc != nil {
 		for _, option := range fixed {
@@ -1036,6 +1036,10 @@ func (s *Select) DistinctSiblingOptions() *Select {
 
 func (s *Select) optionLabels() messages.Labels {
 	return s.optionKeys
+}
+
+func (s *Select) optionDescriptions() messages.Labels {
+	return s.descriptions.keys
 }
 
 // The groups' headings and options in a request's locale, where a catalog

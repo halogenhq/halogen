@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- A section's heading, a tab's, a wizard step's, a fieldset's and a fused group's label, a text's content, an image's alt, a column group's label, a filters section's heading, a relation group's label and a morph-to-select type's label take a catalog's label, which reads in the request's locale, in both editions. A tab's, a step's and a relation group's key comes from its words in `en`, so a catalog keeps the query strings. In Rust a stat's, a chart series' and a filter indicator's label take one too.
+- A section's heading, a tab's, a wizard step's, a fieldset's and a fused group's label, a text's content, an image's alt, a column group's label, a filters section's heading, a relation group's label, a morph-to-select type's label, an option's description and a client action's label take a catalog's label, which reads in the request's locale, in both editions. In Go a rich editor's toolbar dropdown takes one too, as in Rust. A tab's, a step's and a relation group's key comes from its words in `en`, so a catalog keeps the query strings. In Rust a stat's, a chart series' and a filter indicator's label take one too.
 - A record's card on a phone leads with an image: `ImageColumn::card_image` in Rust and `CardImage` in Go give an image column the contract's `image` place, and without a place on any column the first image column that isn't hidden at first takes it. The image keeps its box where a record has none or it fails to load.
 - A notification reads in its recipient's language: `send_to_database` and `broadcast` (`SendToDatabase` and `Broadcast` in Go) word a title, body or action label from a catalog in the locale that the panel's `preferred_locale_with` (`PreferredLocaleFunc`) gives the user, as Laravel's `HasLocalePreference`, or else in the current one. `queue_to_database` (`QueueToDatabase`) queues it for several users, each in their own. `Notification::new` (`NewNotification`) takes a catalog's label, and a Rust job keeps the locale of the request that dispatched it.
 - Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
@@ -123,6 +123,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Rust: `HasDescription::description` returns an `Option<Label>`, and `descriptions()` pairs each value with a `Label`, so that `#[description(..)]` takes words or a catalog's key.
 - In Go, a function that gives text that the user reads takes the request's context first, to word the text in the request's language: a column's `TooltipFunc` and `DescriptionFunc`, a select's, a morph type's and a select filter's `OptionLabelFunc` and `OptionDescriptionFunc`, an action's `LabelFunc`, `BadgeFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc`, a page's `HeadingFunc`, `SubheadingFunc` and `SubmitLabelFunc`, a record page's `HeadingFunc`, a filter's `IndicatorsFunc`, and an export column's `StateFunc`, `FormatFunc`, `StateOptionsFunc` and `FormatOptionsFunc`. A function that reads nothing of the request takes `_ context.Context` first.
 - An action's key binding may not take `mod+j`, which opens the assistant, or `mod+b`, which shows or hides the sidebar, in either edition: the boot names them as it names `mod+k` and `?`.
 - A denial without a reason of its own, the frameworks' "This action is unauthorized.", reads as the catalog's `errors.descriptions.forbidden` on the error page and in a refused write's toast, which says "You don't have access to this page. Ask an admin if you need it." A policy's own message still shows.
@@ -216,6 +217,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a form action's label, tooltip and modal texts from a catalog read in the request's locale wherever the form shows the action: beside a field, in a section's header or footer, in a callout, in a row of actions and on a repeater's items. They read in English.
 - The rich editor keeps the line it types on clear of its sticky toolbar and of the form's action bar, as it scrolls the caret into view, where ProseMirror's 5 px margin left the line under either bar.
 - A select cell opens its options as wide as their labels, from its button's width to the room beside it, where they were as narrow as the button and cut each label. Its search, and a searchable filter's, opens empty with its placeholder, in a field's look, where it held the chosen label on the popup's grey slab.
 - The panel's `POST {panel}/csp-reports` takes the single report of the Reporting API's shape that Safari sends, which it answered with 400, in both editions.
