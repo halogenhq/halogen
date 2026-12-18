@@ -501,7 +501,9 @@ export function ListTable({
                     searchCapped={searchCapped}
                     label={
                         embedded
-                            ? t('table.pagination.label_of', { table: resource.table.heading ?? resource.navigationLabel })
+                            ? t('table.pagination.label_of', {
+                                  table: resource.table.heading ?? resource.navigationLabel,
+                              })
                             : t('table.pagination.label')
                     }
                     onChange={session.visit}
