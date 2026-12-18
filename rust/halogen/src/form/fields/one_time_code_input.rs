@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
+use crate::form::word;
 use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
@@ -106,7 +107,7 @@ impl ValidationRule for Digits {
         match field.value.map(InputValue::as_str) {
             None | Some(Some("")) => Ok(()),
             Some(Some(text)) if text.len() == self.0 && text.bytes().all(|byte| byte.is_ascii_digit()) => Ok(()),
-            _ => Err(field.reject(Message::new(format!("The :attribute field must be {} digits.", self.0)))),
+            _ => Err(field.reject(Message::new(word("validation.digits").await).with("digits", self.0.to_string()))),
         }
     }
 }

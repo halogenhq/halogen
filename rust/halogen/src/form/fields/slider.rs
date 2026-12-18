@@ -5,6 +5,7 @@ use laravel::validation::{self, InputValue, Message, Rule, RuleError, Validation
 use schemars::Schema;
 use serde_json::{Value, json};
 
+use crate::form::word;
 use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, SliderValue};
 use crate::schema;
@@ -174,15 +175,15 @@ impl ValidationRule for Bounds {
         };
         if values.iter().any(|value| !(min..=max).contains(value)) {
             let message = if self.range {
-                Message::new("The :attribute field must be a range within :min and :max.")
+                Message::new(word("validation.range_within").await)
             } else {
-                Message::new("The :attribute field must be between :min and :max.")
+                Message::new(word("validation.between.numeric").await)
             };
             return Err(field.reject(message.with("min", min.to_string()).with("max", max.to_string())));
         }
         match values[..] {
             [low, high] if self.range && low > high => {
-                let message = Message::new("The :attribute field's low end must not be above its high end.");
+                let message = Message::new(word("validation.range_order").await);
                 Err(field.reject(message))
             }
             _ => Ok(()),

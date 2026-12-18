@@ -163,7 +163,7 @@ func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	if got := errorNames(t, invalid); !slices.Equal(got, []string{"speakers.3.github"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"The GitHub account field has a duplicate value."}) {
+	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"Trường GitHub account có giá trị trùng lặp."}) {
 		t.Errorf("the fourth speaker's account fails %v", got)
 	}
 	if meetups(t, ctx) != 0 {

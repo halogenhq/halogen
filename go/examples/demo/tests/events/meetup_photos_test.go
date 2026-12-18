@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -66,5 +67,34 @@ func TestTheEditorsKeepThePhotosPageWhichTheCommunityTeamReads(t *testing.T) {
 	renamed, err := spatie.From(ctx).Find(ctx, 1)
 	if err != nil || renamed.Name != "Lan Phan on the stage" {
 		t.Errorf("the stage is %+v: %v", renamed, err)
+	}
+}
+
+func TestAMeetupsPhotosStayWithItWhenItsDuplicatedAsNextMonths(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	// The seed's first meetup, with its two photos.
+	march := client.Find[models.Meetup](1)
+	moderator := tests.As(t, client, models.RoleModerator).WithoutRedirects()
+
+	halogentest.CallAction(moderator, "/admin/forge/meetups/1", "replicate", nil).AssertFound()
+	april, err := model.Query[models.Meetup]().WhereEq("title", march.Title).Where("id", "!=", march.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photos := func(meetup *models.Meetup) []spatie.Media {
+		t.Helper()
+		owner, err := spatie.OwnerOf(meetup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		media, err := spatie.From(ctx).GetMedia(ctx, owner, "photos")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return media
+	}
+	if kept, taken := photos(&march), photos(&april); len(kept) != 2 || len(taken) != 0 {
+		t.Errorf("the first meetup keeps %d photos, and next month's takes %d", len(kept), len(taken))
 	}
 }

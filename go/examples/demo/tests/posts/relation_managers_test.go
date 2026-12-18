@@ -113,5 +113,5 @@ func TestAnAttachThatLosesARaceFindsTheTagAttached(t *testing.T) {
 	if err := <-theirs; err != nil {
 		t.Fatal(err)
 	}
-	mine.AssertUnprocessable().AssertInvalidMessage("records", "The selected record is invalid.")
+	mine.AssertUnprocessable().AssertInvalidMessage("records", "Bản ghi đã chọn không hợp lệ.")
 }
