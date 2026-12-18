@@ -85,7 +85,7 @@ type pagedBanner struct {
 func (pagedBanner) ID() string  { return "banner" }
 func (pagedBanner) Schema() int { return schema.VersionNumber }
 func (b pagedBanner) Register(panel *halogen.Panel[user]) {
-	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "BannerNotice").Pages(b.page))
+	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "BannerNotice").Props(map[string]string{"text": "Moved"}).Pages(b.page))
 	panel.AssetModules(b.module)
 }
 
