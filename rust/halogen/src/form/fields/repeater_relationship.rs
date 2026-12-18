@@ -7,6 +7,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::repeater::Repeater;
+use crate::form::with_attribute;
 use crate::form::{FormInput, FormSpec, FormValue, relation_name};
 use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
 use crate::resource::{BoxFuture, ErasedRecord};
@@ -652,7 +653,7 @@ impl Child {
         let input = T::decode(self.values.remove(column)?);
         if input.is_none() {
             let field = format!("{}.{column}", self.path);
-            self.errors.add(field, self.invalid.replace(":attribute", column));
+            self.errors.add(field, with_attribute(&self.invalid, column));
         }
         input
     }

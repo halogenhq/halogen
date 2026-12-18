@@ -17,6 +17,7 @@ use crate::action::{ClientAction, Input};
 use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
+use crate::form::with_attribute;
 use crate::form::{
     Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
 };
@@ -974,7 +975,7 @@ impl Items {
                 Some(values) => *item = Value::Object(values),
                 None => {
                     let attribute = field.field_rules().attribute(&field.label());
-                    let message = wording.message("validation.item").replace(":attribute", &attribute);
+                    let message = with_attribute(&wording.message("validation.item"), &attribute);
                     errors.add(path, message.replace(":position", &(index + 1).to_string()));
                 }
             }
@@ -1008,10 +1009,7 @@ impl Items {
                     if held.iter().any(|value| seen.contains(value)) {
                         let attribute = field.field_rules().attribute(&field.label());
                         let key = format!("{}.{}", self.item_path(list, index), field.name());
-                        errors.add(
-                            key,
-                            wording.message("validation.distinct").replace(":attribute", &attribute),
-                        );
+                        errors.add(key, with_attribute(&wording.message("validation.distinct"), &attribute));
                     }
                     seen.extend(held);
                 }

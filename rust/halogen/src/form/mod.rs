@@ -90,7 +90,7 @@ pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub use related::{Change, Check, Read, RelatedValue, Save, Upload};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
-pub(crate) use rules::{Wording, key_of, word};
+pub(crate) use rules::{Wording, key_of, with_attribute, word};
 pub use secret::Secret;
 pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema, format_states};
 pub use state::{FormState, StateUpdated};

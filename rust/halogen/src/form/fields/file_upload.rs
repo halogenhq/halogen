@@ -21,6 +21,7 @@ use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
+use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, Wording, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
@@ -384,7 +385,7 @@ impl Problem {
 
     fn add(self, errors: &mut InvalidInput, key: &str, name: &str, wording: &Wording) {
         let (template, place) = self.wording();
-        let mut message = wording.message(template).replace(":attribute", name);
+        let mut message = with_attribute(&wording.message(template), name);
         if let Some((place, value)) = place {
             message = message.replace(&format!(":{place}"), &value);
         }
@@ -1140,12 +1141,7 @@ impl Settling<'_> {
             let label = field.field_rules().attribute(&field.label());
             match problem {
                 Some(problem) => problem.add(errors, error_key, &label, &wording),
-                None => {
-                    _ = errors.add(
-                        error_key,
-                        wording.message("validation.in").replace(":attribute", &label),
-                    )
-                }
+                None => _ = errors.add(error_key, with_attribute(&wording.message("validation.in"), &label)),
             }
         };
         let base = upload.base().await?;

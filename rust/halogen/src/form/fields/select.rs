@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::Icon;
+use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
@@ -1141,7 +1142,7 @@ impl FormSpec {
                 .any(|value| labelled.iter().all(|option| option.value != *value))
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), word("validation.in").await.replace(":attribute", &label));
+                errors.add(field.name(), with_attribute(&word("validation.in").await, &label));
             }
         }
         let held = match (operation, record) {
@@ -1172,7 +1173,7 @@ impl FormSpec {
             {
                 let label = field.field_rules().attribute(&field.label());
                 let key = format!("{}.{}", item.item, field.name());
-                errors.add(key, word("validation.in").await.replace(":attribute", &label));
+                errors.add(key, with_attribute(&word("validation.in").await, &label));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -1242,7 +1243,7 @@ impl FormSpec {
                 .any(|value| offered.iter().all(|option| option.value != *value))
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(field.name(), word("validation.in").await.replace(":attribute", &label));
+                errors.add(field.name(), with_attribute(&word("validation.in").await, &label));
             }
         }
         let held = record
@@ -1292,7 +1293,7 @@ impl FormSpec {
             {
                 let label = field.field_rules().attribute(&field.label());
                 let key = format!("{}.{}", item.item, field.name());
-                errors.add(key, word("validation.in").await.replace(":attribute", &label));
+                errors.add(key, with_attribute(&word("validation.in").await, &label));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

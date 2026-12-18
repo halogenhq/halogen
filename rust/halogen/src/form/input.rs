@@ -23,6 +23,7 @@ use super::{Field, FormData, FormSpec, Operation, Written};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::form::Wording;
+use crate::form::with_attribute;
 use crate::form::word;
 use crate::http::precognition::Precognition;
 use crate::resource::{ErasedRecord, RecordOptions, Write};
@@ -639,7 +640,7 @@ impl FormSpec {
                 let message = wording.message("validation.too_many_items");
                 errors.add(
                     field.name(),
-                    message.replace(":attribute", &label).replace(":max", &max.to_string()),
+                    with_attribute(&message, &label).replace(":max", &max.to_string()),
                 );
             }
         }
@@ -940,7 +941,7 @@ impl FormInput {
     pub fn take<T: FormValue>(&mut self, field: &str) -> Option<T::Input> {
         let input = T::decode(self.values.remove(field)?);
         if input.is_none() {
-            self.errors.add(field, self.invalid.replace(":attribute", field));
+            self.errors.add(field, with_attribute(&self.invalid, field));
         }
         input
     }
@@ -1170,7 +1171,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
         if !can_choose(related, user, options, value).await? {
             let label = item.field.field_rules().attribute(&item.field.label());
             let key = format!("{}.{name}", item.item);
-            errors.add(key, word("validation.in").await.replace(":attribute", &label));
+            errors.add(key, with_attribute(&word("validation.in").await, &label));
         }
     }
     Precognition::asked(check, if errors.is_empty() { Ok(()) } else { Err(errors.into()) })

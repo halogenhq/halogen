@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 use super::{RuleKind, Wording};
 use crate::form::expr::FieldStates;
 use crate::form::translatable;
+use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, FormSpec, Operation};
 use crate::schema::ContentLocale;
 
@@ -178,10 +179,7 @@ impl FormSpec {
                     .find(|field| field.name() == name)
                     .map(|field| field.field_rules().attribute(&field.label()))
                     .unwrap_or_default();
-                errors.add(
-                    name,
-                    wording.message("validation.unsettled").replace(":attribute", &label),
-                );
+                errors.add(name, with_attribute(&wording.message("validation.unsettled"), &label));
             }
             laravel::Error::from(errors)
         })?;

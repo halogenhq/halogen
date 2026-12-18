@@ -6,6 +6,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::{Field, FormInput, FormSpec};
+use crate::form::with_attribute;
 use crate::i18n::{self, Label};
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::{BoxFuture, ErasedRecord};
@@ -302,7 +303,7 @@ impl FormSpec {
                 let label = field.field_rules().attribute(&field.label());
                 errors.add(
                     field.name(),
-                    wording.message("validation.invalid").replace(":attribute", &label),
+                    with_attribute(&wording.message("validation.invalid"), &label),
                 );
             }
         }

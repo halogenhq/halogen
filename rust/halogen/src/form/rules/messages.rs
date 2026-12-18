@@ -49,6 +49,20 @@ impl Wording {
     }
 }
 
+/// `message` with `attribute` in place of its `:attribute`, and of `:Attribute` and `:ATTRIBUTE` in their cases, as
+/// Laravel's validator replaces them.
+pub(crate) fn with_attribute(message: &str, attribute: &str) -> String {
+    let mut chars = attribute.chars();
+    let capitalized: String = chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default();
+    message
+        .replace(":attribute", attribute)
+        .replace(":Attribute", &capitalized)
+        .replace(":ATTRIBUTE", &attribute.to_uppercase())
+}
+
 /// The message of `key` in the request's locale, which a rule of Halogen's own words its failure
 /// with.
 pub(crate) async fn word(key: &'static str) -> String {

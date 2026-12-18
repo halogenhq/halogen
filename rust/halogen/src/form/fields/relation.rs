@@ -9,6 +9,7 @@ use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
 use crate::form::Wording;
 use crate::form::json_schema::{array_of, schema};
+use crate::form::with_attribute;
 use crate::form::{Field, Form, FormSpec, FormValue, List};
 use crate::model_column::{ChoosesOne, HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
@@ -342,10 +343,7 @@ pub(crate) fn add_invalid_choice(errors: &mut InvalidInput, form: &FormSpec, fie
         .find(|candidate| candidate.name() == field)
         .map(|field| field.field_rules().attribute(&field.label()))
         .unwrap_or_default();
-    errors.add(
-        field,
-        wording.message("validation.exists").replace(":attribute", &label),
-    );
+    errors.add(field, with_attribute(&wording.message("validation.exists"), &label));
 }
 
 pub(crate) fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {

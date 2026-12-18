@@ -233,9 +233,7 @@ impl Save<'_> {
         match self.files.take(self.field, token, self.rules).await? {
             Some(upload) => Ok(Upload(upload)),
             None => {
-                let message = crate::form::word("validation.in")
-                    .await
-                    .replace(":attribute", self.field);
+                let message = crate::form::with_attribute(&crate::form::word("validation.in").await, self.field);
                 Err(laravel::validation::InvalidInput::new()
                     .with(self.field, message)
                     .into())

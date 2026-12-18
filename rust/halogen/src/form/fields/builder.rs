@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::repeater::{ItemForm, ItemKind, Items, ItemsAre, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
+use crate::form::with_attribute;
 use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, Responsive, RuleKind, Width, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
@@ -606,11 +607,12 @@ impl ItemForm for BlockForms {
             };
             let of_type = |item: &&Value| item.get("type").and_then(Value::as_str) == Some(block.name);
             if items.iter().filter(of_type).count() > max as usize {
-                let message = wording
-                    .count_message("validation.max_blocks", u64::from(max))
-                    .replace(":attribute", &attribute)
-                    .replace(":max", &max.to_string())
-                    .replace(":label", &block.label.text());
+                let message = with_attribute(
+                    &wording.count_message("validation.max_blocks", u64::from(max)),
+                    &attribute,
+                )
+                .replace(":max", &max.to_string())
+                .replace(":label", &block.label.text());
                 errors.add(field.name(), message);
             }
         }
