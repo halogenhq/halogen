@@ -12,7 +12,7 @@ import {
 } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
 import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
-import { Form, router } from '@inertiajs/react';
+import { Form, resetLayoutProps, router, setLayoutProps } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -615,6 +615,19 @@ export function CodeField({ length, error, disabled }: { length: number; error?:
             disabled={disabled}
         />
     );
+}
+
+// Whether a challenge takes a recovery code in place of the factor's code, and its switch. While it does, the page's
+// description asks for one in place of the factor's instruction.
+export function useRecoveryCode(): [boolean, (recovery: boolean) => void] {
+    const t = useTranslator();
+    const [recovery, setRecovery] = useState(false);
+    useEffect(() => {
+        if (!recovery) return;
+        setLayoutProps({ description: t('auth.multi_factor.challenge.recovery') });
+        return () => resetLayoutProps();
+    }, [recovery, t]);
+    return [recovery, setRecovery];
 }
 
 export function RecoveryCodeField({ error, disabled }: { error?: string; disabled: boolean }) {

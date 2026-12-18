@@ -291,6 +291,11 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_halogen()
+        .equals("record.link", "/posts/rust-in-2027")
+        .equals(
+            "record.answer",
+            "/posts/rust-in-2027 has no redirect: the website serves it as it is.",
+        )
         .equals("record.post_links", "/posts/{slug}")
         .equals("record.kept", 1)
         .equals("page.submitLabel", "Check");

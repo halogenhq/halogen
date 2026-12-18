@@ -17,4 +17,12 @@ export interface BrokenLinksNoticeProps {
      * Where their list downloads, as a CSV file.
      */
     url: string;
+    /**
+     * How many lead nowhere, in the user's language.
+     */
+    lead: string;
+    /**
+     * The label of the link to their list, in the user's language.
+     */
+    download: string;
 }

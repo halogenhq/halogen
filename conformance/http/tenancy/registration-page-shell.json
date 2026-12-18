@@ -1,0 +1,18 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The page that registers a publication, outside every title, keeps the user menu, so that the admin there still reaches its logout, without the profile, which lives under a title.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/new" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "panel": { "userMenu": { "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

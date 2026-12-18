@@ -1,26 +1,32 @@
 use halogen::entries::TextEntry;
 use halogen::form::{Form, TextInput};
+use halogen::i18n::Catalog;
 use halogen::{ActionResult, Icon, Input, Notification, Status};
+use laravel::auth::Authenticatable;
+use laravel::cache;
+use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 
-use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
+use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsText, RedirectsUser};
 
 /// What the Check a link page shows of the website's links, with the link that its form checks.
 #[derive(Input, Serialize, Deserialize)]
 pub struct LinksOverview {
     /// The link as the reader sent it.
     pub link: String,
+    /// Where the link that the user checked last leads.
+    pub answer: String,
     /// Where the website serves a post, as `/posts/{slug}`.
     pub post_links: String,
     pub kept: u64,
 }
 
 /// Where a link leads, for the staff who answer a reader whose link no longer works: the form takes
-/// the link as the reader pasted it, and Check says where it leads. Checking changes nothing, so the
-/// activity log leaves it out.
+/// the link as the reader pasted it, and Check says where it leads, under the link, which stays in its
+/// field for the next try. Checking changes nothing, so the activity log leaves it out.
 #[halogen::page(
     slug = "check-link",
-    title = "Check a link",
+    title = RedirectsText::CheckALink,
     policy = RedirectPolicy::view_any,
     navigation_icon = Icon::Search,
     without_activity_log
@@ -29,52 +35,68 @@ impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {
         form.components((
             TextInput::new(LinksOverview::link)
-                .label("Link")
+                .label(RedirectsText::Link)
                 .required()
                 .max_length(2048)
-                .helper_text("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline."),
-            TextEntry::new(LinksOverview::post_links).label("Post links"),
-            TextEntry::new(LinksOverview::kept).label("Old links kept"),
+                .helper_text(RedirectsText::LinkHelp),
+            TextEntry::new(LinksOverview::answer)
+                .label(RedirectsText::Answer)
+                .placeholder(RedirectsText::AnswerPlaceholder),
+            TextEntry::new(LinksOverview::post_links).label(RedirectsText::PostLinks),
+            TextEntry::new(LinksOverview::kept).label(RedirectsText::OldLinksKept),
         ))
     }
 
-    async fn mount(_user: &U) -> laravel::Result<Option<LinksOverview>> {
+    async fn mount(user: &U) -> laravel::Result<Option<LinksOverview>> {
         let config = laravel::config();
         let post_path = &config.section::<RedirectsConfig>().post_path;
+        let link: Option<String> = cache::get(&checked_key(user)?).await?;
+        let answer = match &link {
+            Some(link) => where_it_leads(link).await?.0,
+            None => String::new(),
+        };
         Ok(Some(LinksOverview {
-            link: String::new(),
+            link: link.unwrap_or_default(),
+            answer,
             post_links: format!("{post_path}{{slug}}"),
             kept: Redirect::query().count().await?,
         }))
     }
 
-    async fn submit(_user: &U, checked: LinksOverview) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::notify(where_it_leads(&checked.link).await?))
+    async fn submit(user: &U, checked: LinksOverview) -> laravel::Result<ActionResult> {
+        cache::put(&checked_key(user)?, &checked.link, 1.hour()).await?;
+        let (answer, status) = where_it_leads(&checked.link).await?;
+        Ok(ActionResult::notify(Notification::new(answer).status(status)))
     }
 
     fn submit_label(_user: &U, _data: Option<&LinksOverview>) -> Option<String> {
-        Some("Check".to_owned())
+        Some(RedirectsText::Check.message())
     }
+}
+
+// The page keeps the link that a user checked for an hour, with its answer under it.
+fn checked_key(user: &impl Authenticatable) -> laravel::Result<String> {
+    Ok(format!("redirects.checked.{}", serde_json::to_string(&user.auth_id())?))
 }
 
 /// Where the path of `link` leads, or that the website serves it as it is, whether the reader pasted
 /// it whole, with its query string, or only its path.
-async fn where_it_leads(link: &str) -> laravel::Result<Notification> {
+async fn where_it_leads(link: &str) -> laravel::Result<(String, Status)> {
     let path = path_of(link);
     let redirect = Redirect::query()
         .filter(Redirect::from_path.eq(path.as_str()))
         .first()
         .await?;
     Ok(match redirect {
-        Some(redirect) => Notification::new(format!(
-            "{path} leads to {}, with a {}.",
-            redirect.to_path,
-            redirect.status.code()
-        ))
-        .status(Status::Success),
-        None => {
-            Notification::new(format!("{path} has no redirect: the website serves it as it is.")).status(Status::Info)
-        }
+        Some(redirect) => (
+            RedirectsText::LeadsToAnswer.message_with(&[
+                ("path", &path),
+                ("to", &redirect.to_path),
+                ("code", &redirect.status.code()),
+            ]),
+            Status::Success,
+        ),
+        None => (RedirectsText::Served.message_with(&[("path", &path)]), Status::Info),
     })
 }
 

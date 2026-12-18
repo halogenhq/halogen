@@ -14,11 +14,21 @@
                 "type": "string"
             },
             "description": "The old links of the post whose edit page it heads, oldest first, which still lead to it."
+        },
+        "kept": {
+            "type": "string",
+            "description": "That a renamed post keeps its old links, in the user's language, with `:path` for `postPath`."
+        },
+        "oldLinksLead": {
+            "type": "string",
+            "description": "That the post's old links lead to it, in the user's language, with `:links` for `oldLinks`."
         }
     },
     "required": [
         "postPath",
-        "oldLinks"
+        "oldLinks",
+        "kept",
+        "oldLinksLead"
     ],
     "additionalProperties": false
 }

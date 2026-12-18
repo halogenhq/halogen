@@ -88,15 +88,30 @@ async fn a_page_names_its_locale_and_the_module_of_its_messages(app: Application
     // A message that the Vietnamese catalog leaves out keeps its English one.
     assert_eq!(messages["table.filters.indicator"], ":label: :value");
 
+    // Linh Tran reads English, in which a tenant is a publication too.
     let linh = create!(User::factory().has(User::publications, &forge).admin() { locale: "en" }).await?;
-    app.halogen()
+    let page = app
+        .halogen()
         .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_past_challenge(&linh)
         .header("accept-language", VIETNAMESE)
         .await
-        .assert_halogen()
-        .equals("panel.locale", "en");
+        .assert_halogen();
+    page.equals("panel.locale", "en");
+    let url = page
+        .prop("panel.catalogUrl")
+        .and_then(|url| url.as_str())
+        .expect("a URL");
+    let module = app.get(url).await.assert_ok().text();
+    let messages = module
+        .strip_prefix("export default ")
+        .and_then(|rest| rest.strip_suffix(";\n"));
+    let messages: serde_json::Value = serde_json::from_str(messages.expect("a default export"))?;
+    assert_eq!(
+        messages["ai.tokens.all_tenants"],
+        "Every publication of yours, now and later"
+    );
     Ok(())
 }
 

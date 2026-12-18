@@ -53,6 +53,8 @@ pub fn panel() -> Panel<User, Write> {
         .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
         .locale("vi")
         .locales(["vi", "en"])
+        // A tenant is a publication, in English as in Vietnamese.
+        .translations("en", include_str!("../../resources/lang/halogen/en.json"))
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         // The writer's own choice, apart from the staff panel's language, or else the one this browser keeps.
         .locale_with(|request, user: Option<&User>| {

@@ -255,7 +255,8 @@ func TestAnEditorsAgentPurgesTheWebsitesCacheOnceSheConfirmsIt(t *testing.T) {
 	}
 	purge := map[string]any{"action": "purge-cache"}
 	asked := mcp.Tool("run-action", purge)
-	if message := asked.AssertInputRequired(); message != "Purge the website's cache?" {
+	// The editor reads Vietnamese, as her client's question does.
+	if message := asked.AssertInputRequired(); message != "Xóa bộ nhớ đệm của trang web?" {
 		t.Errorf("the client asks %q", message)
 	}
 	if generation() != before {

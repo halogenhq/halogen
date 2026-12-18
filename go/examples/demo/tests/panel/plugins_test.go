@@ -219,6 +219,10 @@ func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 	if props["count"] != float64(1) || !strings.HasSuffix(props["url"].(string), "/admin/redirects/broken-links") {
 		t.Errorf("the notice's props are %v", props)
 	}
+	// The editor reads Vietnamese.
+	if props["lead"] != "1 chuyển hướng không dẫn đến đâu." || props["download"] != "Tải danh sách về" {
+		t.Errorf("the notice's words are %v", props)
+	}
 
 	// A writer keeps no links, so neither the notice nor its props are
 	// theirs.

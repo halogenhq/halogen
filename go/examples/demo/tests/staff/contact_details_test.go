@@ -31,7 +31,7 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 	}
 	// The editor reads the panel in Vietnamese.
 	crumbs := page.Prop[[]schema.Breadcrumb]("breadcrumbs")
-	if len(crumbs) != 3 || crumbs[0].Title != "Nhân sự" || crumbs[1].Title != writer.Name || crumbs[2].Title != "Contact details" {
+	if len(crumbs) != 3 || crumbs[0].Title != "Nhân sự" || crumbs[1].Title != writer.Name || crumbs[2].Title != "Thông tin liên hệ" {
 		t.Errorf("the breadcrumbs are %+v", crumbs)
 	}
 	items := page.Prop[[]schema.SubNavigationItem]("subNavigation")

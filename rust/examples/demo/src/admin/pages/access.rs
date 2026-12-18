@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 
 use halogen::form::{Form, KeyValue};
+use halogen::i18n::Catalog;
 use halogen::{Icon, Input, Panel};
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::StaffResource;
 use crate::models::{User, UserPolicy};
 
@@ -22,16 +24,16 @@ pub struct MemberAccess {
 /// their own posts. Only admins open it.
 #[halogen::page(
     resource = StaffResource,
-    title = "Access",
+    title = Newsroom::StaffAccess,
     navigation_icon = Icon::ShieldCheck,
     policy = UserPolicy::view_access
 )]
 impl halogen::RecordPage for AccessPage {
     fn components(form: Form<MemberAccess>) -> Form<MemberAccess> {
         form.components((KeyValue::new(MemberAccess::abilities)
-            .label("What their role may do")
-            .key_label("Ability")
-            .value_label("Their role")
+            .label(Newsroom::StaffAccessLabel)
+            .key_label(Newsroom::StaffAbility)
+            .value_label(Newsroom::StaffTheirRole)
             .without_adding()
             .without_deleting()
             .without_editing_keys()
@@ -43,13 +45,13 @@ impl halogen::RecordPage for AccessPage {
         let mut abilities = BTreeMap::new();
         for ability in panel.abilities() {
             let answer = match panel.allows(member, &ability).await? {
-                Some(true) => "Allowed",
-                Some(false) => "Denied",
-                None => "Depends on the record",
+                Some(true) => Newsroom::StaffAllowed,
+                Some(false) => Newsroom::StaffDenied,
+                None => Newsroom::StaffDependsOnTheRecord,
             };
             abilities.insert(
                 format!("{} · {}", ability.label(), ability.ability().name()),
-                answer.to_owned(),
+                answer.message(),
             );
         }
         Ok(MemberAccess {
