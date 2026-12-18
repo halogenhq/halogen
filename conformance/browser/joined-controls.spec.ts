@@ -52,9 +52,9 @@ test("a venue's amenities keep their gap, and its postal code and city share one
 });
 
 // How a post's Stage lays its buttons out once it has settled. UI SDK's toggle group joins its buttons with no space
-// between them, and its fieldset, named by its legend, holds it.
-async function stage(page: Page) {
-    const field = page.getByRole('group', { name: 'Stage' }).first();
+// between them, and its fieldset, named by its legend in the user's language, holds it.
+async function stage(page: Page, label: string) {
+    const field = page.getByRole('group', { name: label }).first();
     const read = () =>
         field.evaluate((fieldset) => {
             const group = fieldset.querySelector('[role="group"]')!;
@@ -92,12 +92,13 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         // Minh Nguyen works in Vietnamese.
         ['editor', 'comfortable'],
     ] as const) {
+        const label = role === 'editor' ? 'Giai đoạn' : 'Stage';
         const page = await (
             await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: sessionFile(role) })
         ).newPage();
         if (density === 'compact') await compactDensity(page);
         await page.goto('/admin/forge/posts/create');
-        const selected = page.getByRole('group', { name: 'Stage' }).first().getByRole('button', { pressed: true });
+        const selected = page.getByRole('group', { name: label }).first().getByRole('button', { pressed: true });
         await expect
             .poll(
                 () => selected.evaluate((button) => getComputedStyle(button).backgroundColor),
@@ -108,7 +109,7 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         for (const width of [1440, 1280, 1024, 390]) {
             const at = `at ${width} px, ${density}, as the ${role}`;
             await page.setViewportSize({ width, height: 900 });
-            const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page);
+            const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page, label);
             if (width === 1440) expect(joined, `the stage is one joined row ${at}`).toBe(true);
             if (joined) joinedWidth = rowWidth;
             if (fieldWidth >= joinedWidth) expect(joined, `the stage rejoins when it fits ${at}`).toBe(true);
