@@ -246,9 +246,16 @@ func (pr *activityProjection) collect(components []schema.Component) {
 	}
 }
 
+// What an action changed beyond the form's fields follows the form's changes under its own label, which no field's
+// access hides.
 func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []schema.ActivityChange {
 	old, current := schema.ResourceRecord{}, schema.ResourceRecord{}
+	var reported []schema.ActivityChange
 	for _, change := range changes {
+		if change.Label != "" {
+			reported = append(reported, masking(schema.ActivityChange{Field: change.Field, Label: change.Label, Old: change.Old, New: change.New}))
+			continue
+		}
 		old[change.Field] = change.Old
 		current[change.Field] = change.New
 	}
@@ -261,7 +268,7 @@ func (pr *activityProjection) changes(changes []FieldChange, opens openPages) []
 		}
 	}
 
-	return activityChanges(fields, old, current, pr.locales)
+	return append(activityChanges(fields, old, current, pr.locales), reported...)
 }
 
 // The pages of record that the reader may open, which their policy lets them view.
@@ -348,11 +355,7 @@ func activityChanges(fields []schema.Component, old, current schema.ResourceReco
 		if json.Unmarshal(c.Props["label"], &label) != nil {
 			label = name
 		}
-		field := schema.ActivityChange{Field: name, Label: label, Old: old[name], New: current[name], Component: &c}
-		if string(field.Old) == `"[redacted]"` || string(field.New) == `"[redacted]"` {
-			field.Masked = new(true)
-			field.Old, field.New, field.Component = jsontext.Value("null"), jsontext.Value("null"), nil
-		}
+		field := masking(schema.ActivityChange{Field: name, Label: label, Old: old[name], New: current[name], Component: &c})
 		if field.Masked == nil && len(locales) > 0 && string(c.Props["translatable"]) == "true" {
 			shown = append(shown, changesInLocales(field, locales)...)
 			continue
@@ -360,6 +363,16 @@ func activityChanges(fields []schema.Component, old, current schema.ResourceReco
 		shown = append(shown, field)
 	}
 	return shown
+}
+
+// A secret's change shows that it changed, and none of its values.
+func masking(change schema.ActivityChange) schema.ActivityChange {
+	if bytes.Equal(change.Old, masked) || bytes.Equal(change.New, masked) {
+		change.Masked = new(true)
+		change.Old, change.New, change.Component = jsontext.Value("null"), jsontext.Value("null"), nil
+	}
+
+	return change
 }
 
 // A translatable field's change is one for each content locale whose value the write changed, named after the locale,

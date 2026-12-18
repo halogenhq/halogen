@@ -1000,7 +1000,7 @@ func (pg *resourcePages) runOnRecord(r *web.Request, run actionRun, key string, 
 			return err
 		}
 	default:
-		if _, err := action.Handle(r, record, run.input); err != nil {
+		if _, err := action.Handle(before.reporting(r), record, run.input); err != nil {
 			return err
 		}
 	}

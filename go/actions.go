@@ -594,10 +594,13 @@ func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) 
 
 // ActionRan is a record action's run on a record of a resource.
 type ActionRan struct {
-	Changes  []FieldChange
-	Panel    string
-	Resource string
-	Key      any
+	Changes []FieldChange
+	// ActionChanges are what the action reported with action.Changed that it
+	// changed of the record beyond the form's fields.
+	ActionChanges []ActionChange
+	Panel         string
+	Resource      string
+	Key           any
 	// Action is the action's name, such as "publish".
 	Action string
 	Actor  string
@@ -606,14 +609,17 @@ type ActionRan struct {
 
 // BulkActionRan is a bulk action's run on one of the records that it ran on.
 type BulkActionRan struct {
-	Changes  []FieldChange
-	Batch    string
-	Panel    string
-	Resource string
-	Key      any
-	Action   string
-	Actor    string
-	Origin   Origin
+	Changes []FieldChange
+	// ActionChanges are what the action reported with action.Changed that it
+	// changed of the record beyond the form's fields.
+	ActionChanges []ActionChange
+	Batch         string
+	Panel         string
+	Resource      string
+	Key           any
+	Action        string
+	Actor         string
+	Origin        Origin
 }
 
 // ResourceActionRan is the run of a resource's action on no record, such as
