@@ -242,11 +242,15 @@ function Step({
             <CollapsibleContent className="mt-2 flex flex-col gap-2 ps-6 text-xs">
                 {part.errorText && <p>{part.errorText}</p>}
                 {summary?.records && summary.records.length > 0 && (
-                    <ul className="flex flex-col gap-1">
+                    // Each line is a target's height, 44 px on a coarse pointer, since the links stack.
+                    <ul className="flex flex-col">
                         {summary.records.map((record, index) => (
-                            <li key={index}>
+                            <li key={index} className="flex min-h-(--hit) items-center">
                                 {record.url ? (
-                                    <Link className="text-primary-text link-underline" href={record.url}>
+                                    <Link
+                                        className="flex min-h-(--hit) flex-1 items-center text-primary-text link-underline"
+                                        href={record.url}
+                                    >
                                         {record.title}
                                     </Link>
                                 ) : (
