@@ -1122,9 +1122,15 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     }
 
     /// `run`, a queued run of the action, planned for it: in chunks of a hundred keys, one job
-    /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
+    /// each, or for a [`BulkCollectionAction`] and an [`atomic`](ActionDefinition::atomic) action,
+    /// which take the whole selection in one transaction, in one job, with the titles of its
+    /// notification.
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
-        let chunk = if self.is_all_records() { usize::MAX } else { BULK_CHUNK };
+        let chunk = if self.is_all_records() || self.atomic {
+            usize::MAX
+        } else {
+            BULK_CHUNK
+        };
         run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
             .options(self.run.clone())
     }

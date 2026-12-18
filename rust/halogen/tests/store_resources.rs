@@ -14,7 +14,8 @@ use std::sync::Mutex;
 use halogen::action::{
     Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction, ViewAction,
 };
-use halogen::api::ApiAccess;
+use halogen::ai::Scope;
+use halogen::api::{Api, ApiAccess};
 use halogen::auth::HasImpersonation;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::RecordUpdated;
@@ -39,6 +40,7 @@ use serde_json::json;
 
 pub mod support;
 
+use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
 use support::{EDITOR, User, WRITER, boot_report};
 
@@ -1046,4 +1048,88 @@ async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application)
     let original = original.expect("the store holds the original");
     assert!(original.starts_with("originals/"), "{original}");
     local.assert_exists(&original).await;
+}
+
+/// The library's images as prints, which a program may ask for, but whose print only the panel's pages download.
+#[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "prints", without_create_page)]
+impl halogen::StoreHooks for PrintResource {
+    fn form(form: Form<Image>) -> Form<Image> {
+        form.components((TextInput::new(Image::name).required(),))
+    }
+
+    fn table(table: Table<Image>) -> Table<Image> {
+        table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<PrintImage>()
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().action::<PrintImage>()
+    }
+}
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct PrintInput {
+    copies: String,
+}
+
+/// Prints an image as a file, and renames it after its print.
+#[derive(Action)]
+pub struct PrintImage;
+
+impl Action<PrintResource> for PrintImage {
+    type Input = PrintInput;
+
+    fn definition(definition: ActionDefinition<Image, PrintInput>) -> ActionDefinition<Image, PrintInput> {
+        definition
+            .downloads()
+            .schema((TextInput::new(PrintInput::copies).required(),))
+    }
+
+    async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(image: &mut Image, _user: &User, input: PrintInput) -> laravel::Result<ActionResult> {
+        image.name = format!("printed-{}", image.name);
+        Ok(ActionResult::download(Download::stream(
+            format!("{}.txt", image.name),
+            stream::iter([input.copies]),
+        )))
+    }
+}
+
+fn printing() -> Application {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<PrintResource>()
+        .access_tokens::<AccessTokens>()
+        .api(Api::new());
+    support::configure(panel)
+        .with_services(|app| {
+            app.instance(Library::default());
+        })
+        .create()
+}
+
+#[laravel::test(app = printing)]
+async fn the_api_refuses_an_action_that_answers_with_a_file_before_any_of_its_run(app: Application) {
+    hold(&app, &["poster.jpg"]).await;
+    let api = app.halogen::<User>().api(&EDITOR).scopes([Scope::Actions]);
+    // An input that the modal refuses is refused the same, since nothing of the run starts.
+    for input in [json!({ "copies": "2" }), json!({})] {
+        api.action::<PrintImage>(json!({ "selection": { "keys": ["poster.jpg"] }, "input": input }))
+            .await
+            .assert_problem_status(406);
+    }
+    let images = app.resolve::<Library>().await.images.lock().unwrap().clone();
+    assert_eq!(
+        images
+            .iter()
+            .map(|image| (image.name.as_str(), image.revision))
+            .collect::<Vec<_>>(),
+        [("poster.jpg", 1)]
+    );
 }
