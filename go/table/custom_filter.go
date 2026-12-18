@@ -33,7 +33,7 @@ type CustomFilter[I any] struct {
 	hostProps  any
 	query      *bind.Callback
 	scope      func(ctx context.Context, query rows.Rows, input *I) rows.Rows
-	indicators func(input *I) []*Indicator
+	indicators func(ctx context.Context, input *I) []*Indicator
 	problems   []error
 }
 
@@ -105,7 +105,7 @@ func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(ctx context.Contex
 // IndicatorsFunc gives the chips that say above the list what the filter
 // keeps, for the input that its value decodes to. Without them, the
 // filter's chip says its label.
-func (f *CustomFilter[I]) IndicatorsFunc(indicators func(input *I) []*Indicator) *CustomFilter[I] {
+func (f *CustomFilter[I]) IndicatorsFunc(indicators func(ctx context.Context, input *I) []*Indicator) *CustomFilter[I] {
 	f.indicators = indicators
 
 	return f
@@ -168,12 +168,12 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 	}
 	if f.indicators != nil {
 		name, indicators := f.name, f.indicators
-		result.Indicators = func(_ context.Context, value schema.FilterValue) ([]schema.FilterIndicator, error) {
+		result.Indicators = func(ctx context.Context, value schema.FilterValue) ([]schema.FilterIndicator, error) {
 			input, ok := f.decode(value)
 			if !ok {
 				return nil, nil
 			}
-			return chips(name, indicators(input), bind.ProbeOf(input))
+			return chips(name, indicators(ctx, input), bind.ProbeOf(input))
 		}
 	}
 

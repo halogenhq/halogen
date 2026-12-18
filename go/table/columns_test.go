@@ -55,7 +55,7 @@ func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
 				WithoutSearchFolding().
 				Tooltip("The front page's headline").
 				Description(&s.Status).
-				DescriptionFunc(func(s *story) string { return strings.ToUpper(s.Status) }),
+				DescriptionFunc(func(_ context.Context, s *story) string { return strings.ToUpper(s.Status) }),
 			table.NewCustomColumn(&s.Status, "Stage").SearchableIndividually().WithoutGlobalSearch(),
 		)
 	})
@@ -79,7 +79,7 @@ func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
 	if len(bound.Cells) != 1 {
 		t.Fatalf("%d columns give their cells a state", len(bound.Cells))
 	}
-	state := bound.Cells[0].State(&story{Status: "draft"})
+	state := bound.Cells[0].State(t.Context(), &story{Status: "draft"})
 	if state == nil || state.Description == nil || *state.Description != "DRAFT" || state.Tooltip != nil {
 		t.Errorf("a draft's cell is %+v", state)
 	}
@@ -87,7 +87,7 @@ func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
 	_, err = bindTable(t, func(s *story) *table.Table {
 		return table.New(
 			table.NewCustomColumn(&s.Words, "Length").WithoutSearchFolding(),
-			table.NewCustomColumn(&s.Status, "Stage").TooltipFunc(func(*writer) string { return "" }),
+			table.NewCustomColumn(&s.Status, "Stage").TooltipFunc(func(context.Context, *writer) string { return "" }),
 		)
 	})
 	for _, want := range []string{"the words column holds int, but WithoutSearchFolding matches text alone", "the status column's functions take a *writer, but the table lists "} {
@@ -166,7 +166,7 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		},
 		"a cell's function over another model": {
 			func(s *story) *table.Table {
-				return table.New(table.NewTextColumn(&s.Title).TooltipFunc(func(*writer) string { return "" }))
+				return table.New(table.NewTextColumn(&s.Title).TooltipFunc(func(context.Context, *writer) string { return "" }))
 			},
 			"the title column's functions take a *writer, but the table lists story",
 		},
@@ -800,7 +800,7 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 		t.Errorf("the time column's format is %s, not \"time\"", got)
 	}
 	for url, linked := range map[string]bool{"https://example.com/status": true, "/admin/posts/1": true, "javascript:alert(1)": false, "": false} {
-		state := bound.Cells[0].State(&story{Title: url})
+		state := bound.Cells[0].State(t.Context(), &story{Title: url})
 		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
 			t.Errorf("a cell links to %q: %v, not %v", url, got, linked)
 		}

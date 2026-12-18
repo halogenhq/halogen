@@ -894,7 +894,7 @@ type NamedSort struct {
 // icon.
 type Cell struct {
 	Name    string
-	State   func(record any) *schema.CellState
+	State   func(ctx context.Context, record any) *schema.CellState
 	HasIcon bool
 }
 

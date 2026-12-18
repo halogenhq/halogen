@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Adds each value, labelled by its `Label` method. |
 | [Initial value](#default) | `Default` | `...string` | Starts the create page with these boxes checked. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the checked values out for the request. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Puts a line of text under the labels of those options. |
+| [Option descriptions](#descriptions) | `Descriptions` | A map of words or catalog labels, by value | Puts a line of text under the labels of those options. |
 | [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Shows matching options disabled and refuses them. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Requires at least that many checked options when any is checked. |
 | [Maximum count](#max_items) | `MaxItems` | `int` | Refuses more checked options than the count. |

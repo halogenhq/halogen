@@ -44,6 +44,7 @@ use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 
 use crate::form::{OPTIONS_LIMIT, Operation};
+use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation};
@@ -216,7 +217,7 @@ impl<U> std::fmt::Debug for RelationManager<U> {
 #[derive(Debug)]
 pub(crate) struct Group {
     pub(crate) name: String,
-    pub(crate) label: String,
+    pub(crate) label: Label,
     pub(crate) icon: Option<Icon>,
 }
 
@@ -286,7 +287,7 @@ impl<U: 'static> RelationManager<U> {
             }
             (Some(group), _) => tabs.push(RelationManagerTab {
                 name: group.name.clone(),
-                label: group.label.clone(),
+                label: group.label.text(),
                 icon: group.icon,
                 managers: vec![tab],
             }),
@@ -415,13 +416,13 @@ impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
 }
 
 impl<R: ModelResource> RelationGroup<R> {
-    /// A group whose tab says `label`, and is named for it in kebab case by the contract's naming rule,
-    /// as "Writing work" is `writing-work`.
-    pub fn new(label: impl Into<String>) -> Self {
+    /// A group whose tab says `label`, words or a catalog's key, which reads in the request's locale, and is
+    /// named for its `en` words in kebab case by the contract's naming rule, as "Writing work" is `writing-work`.
+    pub fn new(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self {
             group: Arc::new(Group {
-                name: names::kebab(&label),
+                name: names::kebab(&label.text_in(crate::i18n::FALLBACK)),
                 label,
                 icon: None,
             }),

@@ -36,7 +36,7 @@ func ProductsTable(p *models.Product) *table.Table {
 			}).
 				Label("Price").
 				QueryFunc(price).
-				IndicatorsFunc(func(r *PriceRange) []*table.Indicator {
+				IndicatorsFunc(func(_ context.Context, r *PriceRange) []*table.Indicator {
 					var chips []*table.Indicator
 					if r.Min != nil {
 						chips = append(chips, table.NewIndicator("From $"+r.Min.String()).Removing(&r.Min))

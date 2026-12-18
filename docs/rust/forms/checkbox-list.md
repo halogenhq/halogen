@@ -48,7 +48,7 @@ error[E0277]: a list modifier can't take a column of type `String`
 | [Enum choices](#enum_options) | `enum_options` | None | Adds each value of the list's enum, labelled by `HasLabel`. |
 | [Initial value](#default) | `default` | Values of the column's items | Starts the Create page with these boxes checked. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> I` | Works the checked values out for the user. |
-| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Puts a line of text under the labels of those options. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs, the text as words or a catalog key | Puts a line of text under the labels of those options. |
 | [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows matching options disabled and refuses them. |
 | [Minimum count](#min_items) | `min_items` | `u32` | Requires at least that many checked options when any is checked. |
 | [Maximum count](#max_items) | `max_items` | `u32` | Refuses more checked options than the count. |

@@ -36,7 +36,7 @@ struct RadioSpec {
     option_labels: CatalogLabels<String>,
     // Whether `options` or `enum_options` gave the options, which a query may leave empty.
     fixed: bool,
-    descriptions: BTreeMap<String, String>,
+    descriptions: BTreeMap<String, Label>,
     boolean: bool,
     inline: bool,
     columns: Responsive<u8>,
@@ -214,7 +214,7 @@ impl<M, V> Radio<M, V> {
     ///
     /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
-    pub fn descriptions<O: Serialize, D: Into<String>>(
+    pub fn descriptions<O: Serialize, D: Into<Label>>(
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
@@ -301,7 +301,11 @@ impl RadioSpec {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options,
-            descriptions: self.descriptions.clone(),
+            descriptions: self
+                .descriptions
+                .iter()
+                .map(|(value, text)| (value.clone(), text.text()))
+                .collect(),
             boolean: self.boolean,
             inline: self.inline,
             columns: self.columns,

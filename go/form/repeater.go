@@ -444,6 +444,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		}
 	}
 	var extra []schema.FormAction
+	var extraWords actionWords
 	var actions []Action
 	if r.extraActions != nil {
 		actions = r.extraActions(itemProbe)
@@ -457,6 +458,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 			problems = append(problems, fmt.Errorf("the %s repeater's item action %s runs on the server: an item's actions run in the browser", column.Column, bound.Schema.Name))
 		default:
 			extra = append(extra, bound.Schema)
+			extraWords = extraWords.add(bound)
 		}
 	}
 	if err := errors.Join(problems...); err != nil {
@@ -504,6 +506,9 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 				}
 			}
 			props["table"] = columns
+		}
+		if len(extraWords) > 0 {
+			props["extraItemActions"] = extraWords.in(ctx, extra)
 		}
 		return props, nil
 	}

@@ -157,9 +157,9 @@ func (rp *RecordPage[D, M, U]) VisibleFor(ability func(record *M) auth.Ability[U
 
 // HeadingFunc sets the page's heading for the user, the record and the data
 // that the form shows, its title unless set, such as the record's name.
-func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(user *U, record *M, data *D) string) *RecordPage[D, M, U] {
+func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(ctx context.Context, user *U, record *M, data *D) string) *RecordPage[D, M, U] {
 	rp.engine.heading = func(ctx context.Context, data any) string {
-		return heading(auth.User[U](ctx), rows.As[M](recordOnPage(ctx)), rows.As[D](data))
+		return heading(ctx, auth.User[U](ctx), rows.As[M](recordOnPage(ctx)), rows.As[D](data))
 	}
 
 	return rp

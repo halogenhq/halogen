@@ -55,10 +55,10 @@ The items of a repeater or a builder can't hold a `MorphToSelect`, and neither c
 | [Who sees and changes it](#access) | `VisibleFor`, `EditableFor` | A policy ability | Hides or locks both selects. |
 | [Locked selects](#locked) | `ReadOnly`, `DisabledOn`, `DisabledWhen` | Nothing, operations, an expression | Keeps both columns as they are. |
 | [Place and visibility](#place) | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder`, `HiddenOn`, `VisibleWhen`, `HiddenWhen` | As on any layout | Places or hides both selects. |
-| [Type label](#type-label) | `MorphToSelectType.Label` | `string` | Names a type. |
+| [Type label](#type-label) | `MorphToSelectType.Label` | Words or a catalog's label | Names a type. |
 | [Restricted records](#type-query) | `MorphToSelectType.QueryFunc` | `func(ctx context.Context, query *model.Builder[R], user *U) *model.Builder[R]` | Narrows a type's records. |
 | [Search columns](#type-search) | `MorphToSelectType.SearchableColumns` | Column names of the type's model | Searches those columns. |
-| [Option contents](#type-options) | `MorphToSelectType.OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `func(record *R) string` | Formats each option. |
+| [Option contents](#type-options) | `MorphToSelectType.OptionLabelFunc`, `OptionDescriptionFunc`, `OptionImageFunc` | `func(ctx context.Context, record *R) string`, and `func(record *R) string` for the image | Formats each option. |
 | [Records per load](#type-limit) | `MorphToSelectType.OptionsLimit` | `int` | Sets the page size. |
 
 [Field basics](field-basics.md) explains the settings that the fields share.

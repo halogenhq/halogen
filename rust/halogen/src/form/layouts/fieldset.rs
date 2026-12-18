@@ -1,6 +1,7 @@
 use super::related::related;
 use super::{Frame, LayoutChild, LayoutSpec, layout};
 use crate::form::{Field, IntoComponents};
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// A [`Group`](crate::form::Group) with a legend, in a border: it lays out its components in as many of two columns as
@@ -19,7 +20,7 @@ pub struct Fieldset<C: LayoutChild + ?Sized> {
 }
 
 struct FieldsetFrame {
-    label: String,
+    label: Label,
     contained: bool,
     columns: Responsive<u8>,
     column_span: Responsive<ColumnSpan>,
@@ -39,8 +40,8 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Fieldset<C> {
 }
 
 impl<C: LayoutChild + ?Sized> Fieldset<C> {
-    /// A fieldset whose legend is `label`.
-    pub fn new(label: impl Into<String>) -> Self {
+    /// A fieldset whose legend is `label`: words, or a catalog's key, which reads in the request's locale.
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
             spec: LayoutSpec::new(FieldsetFrame {
                 label: label.into(),
@@ -131,7 +132,7 @@ impl Frame for FieldsetFrame {
 impl FieldsetFrame {
     // The legend is the related record's label.
     fn name(&mut self, related: &Field) {
-        self.label = related.label();
+        self.label = related.label_spec();
     }
 
     fn to_builtin(
@@ -141,7 +142,7 @@ impl FieldsetFrame {
         relationship: Option<schema::LayoutRelationship>,
     ) -> schema::Fieldset {
         schema::Fieldset {
-            label: self.label.clone(),
+            label: self.label.text(),
             columns: self.columns,
             contained: self.contained,
             column_span: self.column_span,

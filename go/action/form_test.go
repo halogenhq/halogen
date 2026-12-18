@@ -43,7 +43,7 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 			return d.Optimistic(func(n *note) *RowPatch { return NewRowPatch().Set(&n.Body, "") })
 		},
 		"the clean form action reads no record and no badge for each request": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
-			return d.LabelFunc(func(*note) string { return "Clean" })
+			return d.LabelFunc(func(context.Context, *note) string { return "Clean" })
 		},
 	} {
 		probe, _ := bind.NewProbe[note]()

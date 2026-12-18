@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -88,11 +89,11 @@ func (c *Callout) FooterActions(actions ...Action) *Callout {
 func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q callout", c.heading)
 	shown, err := c.visibility(probe, outer, what)
-	controlActions, controlErr := bindActions(probe, "", c.controlActions)
+	controlActions, controlWords, controlErr := bindActions(probe, "", c.controlActions)
 	if controlErr != nil {
 		controlErr = fmt.Errorf("%s's control actions: %w", what, controlErr)
 	}
-	footerActions, footerErr := bindActions(probe, "", c.footerActions)
+	footerActions, footerWords, footerErr := bindActions(probe, "", c.footerActions)
 	if footerErr != nil {
 		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
 	}
@@ -123,6 +124,13 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 			return props, nil
 		}})
 	}
+	words := actionWords{}
+	maps.Copy(words, controlWords)
+	maps.Copy(words, footerWords)
+	words.mark(&component, outer, map[string]func(ctx context.Context) any{
+		"controlActions": func(ctx context.Context) any { return words.in(ctx, controlActions) },
+		"footerActions":  func(ctx context.Context) any { return words.in(ctx, footerActions) },
+	})
 
 	return component, inputs, err
 }
@@ -190,12 +198,16 @@ type Text struct {
 	placed[*Text]
 
 	content string
+	texts   textKeys
 	color   schema.Color
 }
 
-// NewText returns a line of content.
-func NewText(content string) *Text {
-	t := &Text{content: content}
+// NewText returns a line of content, words or a catalog's label, which reads
+// in the request's locale.
+func NewText[T i18n.Words](content T) *Text {
+	words, key := messages.WordsOf(content)
+	t := &Text{content: words}
+	t.texts.set("content", key)
 	t.self = t
 
 	return t
@@ -210,8 +222,7 @@ func (t *Text) Color(color schema.Color) *Text {
 
 func (t *Text) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := t.visibility(probe, outer, "a text")
-
-	return builtin(schema.BuiltinComponent{Text: &schema.TextPrime{
+	component, inputs, err := builtin(schema.BuiltinComponent{Text: &schema.TextPrime{
 		Visibility:  shown.schema(),
 		Color:       t.color,
 		ColumnOrder: t.columnOrder,
@@ -219,6 +230,9 @@ func (t *Text) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 		ColumnStart: t.columnStart,
 		Content:     t.content,
 	}}, nil, err)
+	markTexts(&component, outer, t.texts)
+
+	return component, inputs, err
 }
 
 // Icon is an icon among a form's components, in the muted text's color unless
@@ -280,14 +294,17 @@ type Image struct {
 
 	url    string
 	alt    string
+	texts  textKeys
 	width  int
 	height int
 }
 
 // NewImage returns the image at url, which alt describes for those who can't
-// see it.
-func NewImage(url, alt string) *Image {
-	i := &Image{url: url, alt: alt}
+// see it: words, or a catalog's label, which reads in the request's locale.
+func NewImage[T i18n.Words](url string, alt T) *Image {
+	words, key := messages.WordsOf(alt)
+	i := &Image{url: url, alt: words}
+	i.texts.set("alt", key)
 	i.self = i
 
 	return i
@@ -339,7 +356,10 @@ func (i *Image) bindWithin(probe *bind.Probe, outer visibility) (schema.Componen
 		}
 	}
 
-	return builtin(schema.BuiltinComponent{Image: image}, nil, errors.Join(problems...))
+	component, inputs, err := builtin(schema.BuiltinComponent{Image: image}, nil, errors.Join(problems...))
+	markTexts(&component, outer, i.texts)
+
+	return component, inputs, err
 }
 
 // UnorderedList is a bulleted list of lines among a form's components.

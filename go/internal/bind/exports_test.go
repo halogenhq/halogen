@@ -125,7 +125,7 @@ func TestATranslatableColumnWritesAColumnForEachContentLocale(t *testing.T) {
 		{&product{Name: "Linen", Summary: map[string]any{"en": "Soft linen", "vi": nil}}, []ExportCell{{"Linen", false}, {"Soft linen", false}, {"", false}}},
 		{&product{Name: "Jute"}, []ExportCell{{"Jute", false}, {"", false}, {"", false}}},
 	} {
-		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+		if got, err := reader.Cells(t.Context(), c.record); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
 		}
 	}
@@ -142,7 +142,7 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 		Related:  map[string]RelatedColumn{"editor__name": {Relation: "editor", Column: "name"}},
 		Computed: []Computed{{Name: "shout", State: func(_ context.Context, record any) any { return strings.ToUpper(record.(*newsletter).Notes) }}},
 		Render:   map[string]func(string) string{"notes": func(text string) string { return "<p>" + text + "</p>" }},
-		Cells:    []Cell{{Name: "stage", State: func(any) *schema.CellState { t.Error("a file shows no icon"); return nil }}},
+		Cells:    []Cell{{Name: "stage", State: func(context.Context, any) *schema.CellState { t.Error("a file shows no icon"); return nil }}},
 	}
 	aggregates := []Aggregate{{Fn: "count", Field: Field{Column: "opens"}}, {Fn: "avg", Field: Field{Column: "clicks"}}}
 	sheet := Sheet{
@@ -187,7 +187,7 @@ func TestAnExportsCellsHoldTheValuesOfTheirColumnsAsTheFileShowsThem(t *testing.
 			},
 		},
 	} {
-		if got, err := reader.Cells(c.record); err != nil || !reflect.DeepEqual(got, c.want) {
+		if got, err := reader.Cells(t.Context(), c.record); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("the cells are %+v, %v, not %+v", got, err, c.want)
 		}
 		if key, err := reader.Key(c.record, "id"); err != nil || key != c.want[0].Text {

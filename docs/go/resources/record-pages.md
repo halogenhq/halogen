@@ -43,7 +43,7 @@ The sub-navigation leaves out the items that the user is denied. A direct visit 
 | `SubmitFunc(ctx, user, record, data)` | Write the validated values and return the toast, or `nil` for **Saved.** |
 | `SubmitFor(func(*M) auth.Ability)` | Who saves, the policy's `Update` by default |
 | `VisibleFor(func(*M) auth.Ability)` | Who opens the page, beside the record's View access |
-| `HeadingFunc(user, record, data)` | The heading, the title by default |
+| `HeadingFunc(ctx, user, record, data)` | The heading, the title by default |
 
 Without `SubmitFunc`, the page shows its form read-only and its save route answers `404`. A save that `SubmitFor` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and [live validation](../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
 
