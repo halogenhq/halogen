@@ -99,7 +99,7 @@ describe('the composer', () => {
         const working = composer({ reading: true, status: 'running' });
         fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
         expect(working.onStop).toHaveBeenCalledOnce();
-        expect(screen.getByRole('status').textContent).toBe('Working…');
+        expect(screen.getByRole('status').textContent).toBe('');
         cleanup();
 
         composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
@@ -364,6 +364,42 @@ describe('the assistant', () => {
         expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
         expect(screen.getByText('Publish the ready ones')).toBeTruthy();
         fetch.mockRestore();
+    });
+
+    it("holds the answer's place while the run works, until its text comes", async () => {
+        withAssistant();
+        let write: (chunk: object) => void = () => {};
+        const body = new ReadableStream<Uint8Array>({
+            start: (controller) => {
+                write = (chunk) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+            },
+        });
+        const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
+        render(<Assistant tools={() => null} />);
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        fireEvent.change(box, { target: { value: 'Which posts wait?' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        const [mine, pending] = within(screen.getByRole('list')).getAllByRole('listitem');
+        expect(mine.textContent).toContain('Which posts wait?');
+        expect(pending.textContent).toBe('Working…');
+        expect(document.querySelector('[data-halogen-assistant] [role="status"]')?.textContent).toBe('');
+
+        const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' };
+        await act(async () => {
+            write({ type: 'start', messageId: 'm2', messageMetadata: metadata });
+            write({ type: 'start-step' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        expect(screen.getByText('Working…')).toBeTruthy();
+        await act(async () => {
+            write({ type: 'text-start', id: 'x1' });
+            write({ type: 'text-delta', id: 'x1', delta: 'Two posts wait.' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        expect(screen.getByText('Two posts wait.')).toBeTruthy();
+        expect(screen.queryByText('Working…')).toBeNull();
+        fetch.mockRestore();
+        localStorage.clear();
     });
 
     it('opens the kept conversation again, without the suggestions of an empty one while it loads', async () => {

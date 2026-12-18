@@ -131,7 +131,8 @@ function state(
             : failure.message;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) return t('assistant.offline');
-    if (working) return t('assistant.state.working');
+    // The thread shows that the run works, at the answer's place.
+    if (working) return '';
     switch (status) {
         case 'awaitingApproval':
             return t('assistant.state.waiting');
