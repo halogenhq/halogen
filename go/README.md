@@ -81,7 +81,7 @@ tags.New[models.User]().Page(tags.NewPage("topic")).SharedType("language")
 
 ## Languages
 
-The plugin speaks English, from `lang/en.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-tags/<locale>.json`, with the same keys:
+The plugin speaks English and Vietnamese, from `lang/en.json` and `lang/vi.json`. Give it each other locale of your panel from a file that you keep as `lang/vendor/halogen-tags/<locale>.json`, with the same keys:
 
 ```go
 //go:embed lang/vendor/halogen-tags/vi.json

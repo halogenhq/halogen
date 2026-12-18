@@ -9,7 +9,7 @@ Spatie's tags in a [Halogen](https://github.com/halogenhq/halogen) panel, over [
 
 Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
 
-The field is a custom element that imports no framework, so it runs on every renderer, and the pages draw with Halogen's own list and actions. Every word that the plugin shows is a key of its catalog, `lang/en.json`, the same in both editions.
+The field is a custom element that imports no framework, so it runs on every renderer, and the pages draw with Halogen's own list and actions. Every word that the plugin shows is a key of its catalog, `lang/en.json` and `lang/vi.json`, the same in both editions.
 
 ## What it does differently from Filament's plugin
 
@@ -30,7 +30,7 @@ Spatie's tags have no tenant column, so under a tenant each type is the tenant's
 |---|---|---|
 | The assignments' table | Spatie's `Config`, from the application's configuration | `TAGS_TABLE` and `TAGS_MORPH_NAME` in the process's environment, as the port reads them, since it exports no configuration |
 | A deleted owner's tags | Spatie's listener of the model's `Deleted` event | A listener of `model.Deleted` in the delete's transaction, which calls the port's `DetachAll` |
-| Another language than English | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
+| Another language than English and Vietnamese | Waits on [laravel/rust-framework#1293](https://github.com/laravel/rust-framework/issues/1293) | The application gives the plugin's catalog each locale's messages, as the [Go README](go/README.md#languages) shows |
 
 ## What it leaves out
 
