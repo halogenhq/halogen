@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/tenancy"
 )
 
 // TenantMenuItems adds items to the tenant menu at the top of the sidebar,
@@ -86,7 +87,13 @@ func (p *panel) panelTenant(ctx context.Context, current tenant.Current) (*schem
 	if err != nil {
 		return nil, err
 	}
-	shown := &schema.PanelTenant{Name: current.Name, AvatarURL: current.AvatarURL, Label: current.Label, URL: home}
+	shown := &schema.PanelTenant{Name: current.Name, AvatarURL: current.AvatarURL, URL: home}
+	// The line reads in the request's locale, which the tenant's identification may come before.
+	if labeled, ok := current.Record.(tenancy.HasCurrentTenantLabel); ok {
+		if label := labeled.CurrentTenantLabel(ctx); label != "" {
+			shown.Label = &label
+		}
+	}
 	if p.tenantOptions.withoutMenu {
 		return shown, nil
 	}

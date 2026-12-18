@@ -1,5 +1,5 @@
 /// The words of the magazine's records that the staff read in their language: the kinds, levels and languages of
-/// meetups, the headings that group the levels, and where readers subscribed. Its English messages are the catalog's fallback.
+/// meetups, the headings that group the levels, where readers subscribed, and the line above the current publication. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/records/en.json"),
@@ -44,4 +44,6 @@ pub enum Records {
     Panel,
     #[key("subscribers.sources.import")]
     Import,
+    #[key("publications.current")]
+    CurrentPublication,
 }
