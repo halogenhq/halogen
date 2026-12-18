@@ -1,0 +1,94 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor asks The Forge's scripted assistant what it doesn't know: the stream opens the conversation with the answer's start, writes the words that say it runs a script, and the conversation keeps both messages.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": { "text": "Is the coffee machine fixed?" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": { "$capture": "conversation" },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    { "type": "start-step" },
+                    { "type": "text-start", "id": "text-1" },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments."
+                    },
+                    { "type": "text-end", "id": "text-1" },
+                    { "type": "finish-step" },
+                    {
+                        "type": "finish",
+                        "messageMetadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": { "id": "$any", "title": "Is the coffee machine fixed?", "lastMessageAt": "$any" },
+                    "messages": [
+                        {
+                            "id": "$any",
+                            "role": "user",
+                            "metadata": { "conversationId": "$any", "createdAt": "$any" },
+                            "parts": [{ "type": "text", "text": "Is the coffee machine fixed?", "state": "done" }]
+                        },
+                        {
+                            "id": "$any",
+                            "role": "assistant",
+                            "metadata": { "conversationId": "$any", "createdAt": "$any", "status": "completed" },
+                            "parts": [
+                                { "type": "step-start" },
+                                {
+                                    "type": "text",
+                                    "text": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments.",
+                                    "state": "done"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": [{ "id": "$any", "title": "Is the coffee machine fixed?", "lastMessageAt": "$any" }]
+                }
+            }
+        }
+    ]
+}

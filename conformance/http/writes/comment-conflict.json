@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator saves a comment from the version that a colleague's approval overtook: the approval raises the comment's version, so the save writes nothing over the decision and goes back to the edit page, whose `conflict` flash holds the current version.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 1, "status": "pending", "version": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/approve", "persona": "editor", "from": "/admin/forge/comments", "json": {} },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/comments/1",
+                "inertia": true,
+                "from": "/admin/forge/comments/1/edit",
+                "json": { "author_name": "Ada L.", "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/comments/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": { "conflict": { "version": 1, "$etc": true } },
+                "props": { "record": { "id": 1, "status": "approved", "version": 1, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

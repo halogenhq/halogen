@@ -1,0 +1,136 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The Forge's assistant script",
+    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. {questions} in the words stands for the questions of the script that the user's role may ask.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "questions",
+        "otherwise",
+        "otherwiseNone",
+        "failed"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "questions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/Question"
+            }
+        },
+        "otherwise": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer to any other message, which says that the assistant runs a script: {questions} stands for the questions that the user's role may ask, by their `roles`."
+        },
+        "otherwiseNone": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer to any other message from a user whose role may ask none of the questions."
+        },
+        "failed": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer, in place of the next step, once a call fails or is declined: {error} is what the call answered."
+        }
+    },
+    "$defs": {
+        "Question": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "ask",
+                "steps"
+            ],
+            "properties": {
+                "ask": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The question, as a suggestion offers it."
+                },
+                "persona": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z_]*$",
+                    "description": "The role whose access the steps are written for, as the HTTP cases name it."
+                },
+                "roles": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z_]*$"
+                    },
+                    "description": "The roles that may do what the question asks, to whom an empty conversation offers it. None offers it to nobody."
+                },
+                "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/Step"
+                    }
+                }
+            }
+        },
+        "Step": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "calls"
+                    ],
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "Words before the calls."
+                        },
+                        "calls": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "items": {
+                                "$ref": "#/$defs/Call"
+                            }
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "text"
+                    ],
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The closing words."
+                        }
+                    }
+                }
+            ]
+        },
+        "Call": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "tool",
+                "input"
+            ],
+            "properties": {
+                "tool": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]*$",
+                    "description": "The tool's wire name."
+                },
+                "input": {
+                    "type": "object",
+                    "description": "Its arguments, as the model would send them. A string that is {n/pointer} alone takes the value at that pointer of an earlier call's output, and an object { \"$each\": \"{n/pointer}\", \"key\": .., \"value\": .. } becomes an object of each item's `key` field to its `value` field, such as a list's versions by key."
+                }
+            }
+        }
+    }
+}

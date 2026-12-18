@@ -199,9 +199,8 @@ function ChoiceTable({
         runnerFor: () => NO_RUNNER,
         url: '',
         runner: NO_RUNNER,
+        source: { visit, loading },
         choosing: {
-            visit,
-            loading,
             multiple,
             held: {
                 selected,

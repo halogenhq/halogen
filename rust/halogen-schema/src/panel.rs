@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes, KeyBinding, MenuItem,
-    NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition, ThemeMode, UserMenu,
-    Width, components, props,
+    AssistantPanel, CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes, KeyBinding,
+    MenuItem, NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition, ThemeMode,
+    UserMenu, Width, components, props,
 };
 
 /// The panel shared with every page.
@@ -113,6 +113,8 @@ pub struct Panel {
     /// `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
     /// scroll prop `databaseNotifications`.
     pub database_notifications: Option<DatabaseNotifications>,
+    /// The panel's assistant, for a user who may open it while a provider serves it.
+    pub assistant: Option<AssistantPanel>,
     /// The global search, when the panel searches its resources' records: the command palette then
     /// searches them as the user types, from the top bar's search field or a key binding.
     pub global_search: Option<GlobalSearch>,

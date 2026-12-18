@@ -41,8 +41,8 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await expect(modal.getByRole('checkbox', { name: 'Ghi' })).not.toBeChecked();
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('radio', { name: 'Tài nguyên được chọn' }).check();
-    await modal.getByRole('checkbox', { name: 'Bài viết' }).check();
-    await modal.getByRole('checkbox', { name: 'Bình luận' }).check();
+    await modal.getByRole('checkbox', { name: 'Bài viết', exact: true }).check();
+    await modal.getByRole('checkbox', { name: 'Bình luận', exact: true }).check();
     await modal.getByRole('radio', { name: '30 ngày' }).check();
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
 
@@ -54,7 +54,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     // The list shows it without its plain text, which no later visit shows again.
     const item = section.getByRole('listitem').filter({ hasText: name });
-    await expect(item).toContainText('Đọc · Posts, Comments');
+    await expect(item).toContainText('Đọc · Bài viết, Bình luận');
     await expect(item).toContainText('Chưa từng dùng');
     await page.reload();
     await expect(page.getByText(/halogen_[0-9A-Za-z]{74}/)).toHaveCount(0);

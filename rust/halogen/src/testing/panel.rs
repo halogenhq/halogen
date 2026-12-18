@@ -310,6 +310,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app
     }
 
+    /// The panel's path, under the tenant when the requests go to one.
+    pub(super) fn base(&self) -> &str {
+        &self.path
+    }
+
     pub(super) fn panel_name(&self) -> &'static str {
         self.panel
     }

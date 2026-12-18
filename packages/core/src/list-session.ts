@@ -2,6 +2,7 @@ import { mergeDataIntoQueryString, router, type RequestPayload } from '@inertiaj
 import { announce } from '@ui-sdk/core';
 import type { FilterValue, Records, Resource, SortLevel, Table, TableQuery } from './contract.gen';
 import type { Translator } from './i18n';
+import { RECORD_PROPS } from './record-props';
 import { arrivalQuery, rememberedQuery, rememberQuery } from './remembered-query';
 import { groupParam } from './table-group';
 import { cappedTotal, paginationSummary, withoutCarriedTotal } from './table-pagination';
@@ -11,7 +12,6 @@ import {
     listParams,
     namespaced,
     querySearches,
-    RECORD_PROPS,
     sameSearches,
     searchParams,
     withoutNamespace,

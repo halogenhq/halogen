@@ -95,6 +95,42 @@ pub fn record_links<'a, U: PanelUser>(
     })
 }
 
+/// For each of `keys`, JSON values of the model's key, its record of the viewer's scope when the policy's `view`
+/// allows it, or `update` for a policy without `view`, as one `in (..)` query reads them.
+pub fn viewable_records<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    declares_view: bool,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+    Box::pin(async move {
+        let (model, slug) = (engine.model(), engine.slug());
+        let mut wanted = HashSet::new();
+        let wanted: Vec<Expr> = keys
+            .iter()
+            .filter(|key| model.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter_map(|key| model.decode_key(key))
+            .collect();
+        let mut viewable = HashMap::new();
+        if !wanted.is_empty() {
+            let ability = if declares_view {
+                RecordAbility::View
+            } else {
+                RecordAbility::Update
+            };
+            let records = engine.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+            for record in records.iter(slug) {
+                if !engine.allows(&record, ability).await?.allowed() {
+                    continue;
+                }
+                if let Some(key) = model.key_text(&model.key_of(&record)?) {
+                    viewable.insert(key, model.copy(&record)?);
+                }
+            }
+        }
+        Ok(keys.iter().map(|key| viewable.remove(&model.key_text(key)?)).collect())
+    })
+}
+
 /// The key of the first record of the viewer's scope whose column `name` holds `value`, or `None`
 /// for a name that isn't a column of the model's or a value that its column can't hold.
 pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
@@ -259,7 +295,7 @@ mod tests {
 
     #[test]
     fn a_create_sets_every_column_but_the_key_and_the_optional_ones() {
-        assert_eq!(required_columns::<Article>(), ["author_id", "votes"]);
+        assert_eq!(required_columns::<Article>(), ["author_id", "votes", "is_featured"]);
     }
 
     #[test]

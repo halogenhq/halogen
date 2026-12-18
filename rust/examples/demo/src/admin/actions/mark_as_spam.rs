@@ -30,7 +30,12 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
     }
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        comment.update().status(CommentStatus::Spam).await?;
+        let lock_version = comment.lock_version + 1;
+        comment
+            .update()
+            .status(CommentStatus::Spam)
+            .lock_version(lock_version)
+            .await?;
         Ok(ActionResult::success("Comment marked as spam."))
     }
 }
@@ -54,6 +59,11 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
     }
 
     async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
-        comment.update().status(CommentStatus::Spam).await
+        let lock_version = comment.lock_version + 1;
+        comment
+            .update()
+            .status(CommentStatus::Spam)
+            .lock_version(lock_version)
+            .await
     }
 }

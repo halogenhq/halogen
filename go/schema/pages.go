@@ -29,8 +29,8 @@ type ActivityChange struct {
 	Field string `json:"field"`
 	// Label is the field's label.
 	Label string `json:"label"`
-	// Masked is whether the model keeps the value secret, so that the change shows that it changed
-	// alone.
+	// Masked is whether the value is secret: the activity log shows that it changed alone, and a
+	// proposal the value that it writes, with `old` null.
 	Masked *bool `json:"masked,omitzero"`
 	// New is the value after the write, `null` for a delete.
 	New jsontext.Value `json:"new"`
@@ -1123,3 +1123,24 @@ const (
 	// An assertion of one of the user's passkeys.
 	MultiFactorChallengeInputTypePasskey MultiFactorChallengeInputType = "passkey"
 )
+
+// ScreensIndexProps is the props of the page that lists the saved screens, `Halogen/Screens/Index`.
+type ScreensIndexProps struct {
+	SharedProps
+
+	// Screens is the user's screens, then those that others share, each in title order.
+	Screens []SavedScreen `json:"screens"`
+}
+
+// ScreensShowProps is the props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a
+// conversation that nobody saved.
+type ScreensShowProps struct {
+	SharedProps
+
+	// Saved is what the panel keeps of it. Absent for a screen of a conversation.
+	Saved *SavedScreen `json:"saved,omitzero"`
+	// Source is the call that composed it, which a save names. Absent for a saved one.
+	Source *ScreenSource `json:"source,omitzero"`
+	// View is the screen, as the viewer sees it.
+	View ScreenView `json:"view"`
+}

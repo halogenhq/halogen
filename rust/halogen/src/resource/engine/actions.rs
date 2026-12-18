@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value};
 
@@ -10,7 +10,7 @@ use super::writes::{record_object, store_copy, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::queued::TimeBudget;
 use crate::action::undo::keep_version;
-use crate::action::{ActionResult, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
+use crate::action::{ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
 use crate::events::{ActionRan, BulkActionRan, Origin};
 use crate::form::{StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
@@ -654,6 +654,39 @@ pub fn run_bulk<'a, U: PanelUser>(
         action.throttle(user, engine.slug()).await?;
         let run = action.prepare(user, input).await?.versions(versions);
         run_on_keys(&*engine, &run, keys, database_transactions).await
+    })
+}
+
+/// What `action` would take of the records whose route keys are `keys`, read and checked as [`run_bulk`]
+/// reads and checks them, without running it.
+pub fn check_bulk<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    user: &'a U,
+    action: &'a BulkRecordAction<U>,
+    keys: &'a [String],
+) -> BoxFuture<'a, BulkCheck> {
+    Box::pin(async move {
+        let (slug, model) = (engine.slug(), engine.model());
+        let ability = engine.run_ability(action.name());
+        let mut accesses = HashMap::new();
+        for chunk in keys.chunks(BULK_CHUNK) {
+            let wanted = model.parse_route_keys(chunk);
+            let records = engine
+                .scoped()
+                .filter(model.route_key_column().is_in(wanted))
+                .get()
+                .await?;
+            for record in records.iter(slug) {
+                let mut access = action.record_access(user, &record).await?;
+                if let (Some(granted), Some(ability)) = (&access, ability)
+                    && granted.allowed()
+                {
+                    access = Some(engine.allows(&record, ability).await?);
+                }
+                accesses.insert(model.route_key_of(&record)?, access);
+            }
+        }
+        Ok(BulkCheck::new(keys, accesses))
     })
 }
 
