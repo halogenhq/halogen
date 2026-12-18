@@ -21,6 +21,7 @@ import { Icon } from '@/components/icon';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Section, type SectionVariant } from '@/components/patterns/section';
 import { RecoveryCodesDialog } from '@/components/recovery-codes-dialog';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { SubmitButton } from '@/components/submit-button';
 import {
     AlertDialog,
@@ -32,7 +33,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -57,9 +57,12 @@ const VISIT = { preserveScroll: true, preserveState: true } as const;
 export function MultiFactorAuthentication({
     state,
     variant,
+    aside,
 }: {
     state: MultiFactorAuthenticationState;
     variant?: SectionVariant;
+    // Beside its heading, as the profile's sections are.
+    aside?: boolean;
 }) {
     const panel = usePanel();
     const t = useTranslator();
@@ -68,6 +71,7 @@ export function MultiFactorAuthentication({
     return (
         <Section
             variant={variant}
+            aside={aside}
             title={t('auth.multi_factor.title')}
             description={
                 state.isRequired
@@ -108,9 +112,9 @@ function Factor(props: {
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{props.title}</span>
                         {props.isEnabled !== undefined && (
-                            <Badge variant={props.isEnabled ? 'default' : 'outline'}>
+                            <StatusBadge color={props.isEnabled ? 'success' : 'gray'}>
                                 {t(props.isEnabled ? 'auth.multi_factor.on' : 'auth.multi_factor.off')}
-                            </Badge>
+                            </StatusBadge>
                         )}
                     </div>
                     {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
@@ -214,7 +218,11 @@ function AppAuthentication({
                     </Button>
                 </>
             ) : (
-                <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={() => setDialog('set-up')}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    onClick={() => setDialog('set-up')}
+                >
                     {t('auth.multi_factor.app.set_up')}
                 </Button>
             )}
@@ -361,7 +369,8 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
                 </Button>
             ) : (
                 <Button
-                    className={cn('h-control', colorClass('primary', 'solid'))}
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
                     onClick={() => {
                         setDialog('enable');
                         send();
@@ -440,11 +449,7 @@ function Passkeys({ base, passkeys, confirmUrl }: { base: string; passkeys: Regi
                 )
             }
         >
-            <Button
-                variant={passkeys.length > 0 ? 'outline' : 'default'}
-                className={cn('h-control', passkeys.length > 0 ? controlSurface : colorClass('primary', 'solid'))}
-                onClick={() => setAdding(true)}
-            >
+            <Button variant="outline" className={cn('h-control', controlSurface)} onClick={() => setAdding(true)}>
                 {t('auth.multi_factor.passkey.add')}
             </Button>
             <ResponsiveDialog open={adding} onOpenChange={setAdding}>

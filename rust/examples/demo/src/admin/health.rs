@@ -10,9 +10,13 @@ use halogen_health::{Health, HealthUser};
 use crate::admin::navigation::Desk;
 use crate::models::User;
 
-/// The admins, who call the host when a check fails.
+/// The admins, who call the host when a check fails, and run the checks again once it's fixed.
 impl HealthUser for User {
     fn can_view_health(&self) -> bool {
+        self.is_admin()
+    }
+
+    fn can_run_health_checks(&self) -> bool {
         self.is_admin()
     }
 }
@@ -25,7 +29,8 @@ pub fn health() -> Health {
         health.checks([
             DatabaseCheck::new(Arc::new(LaravelDatabase)).registered(),
             CacheCheck::new().registered(),
-            UsedDiskSpaceCheck::new().registered().label("Disk space"),
+            // Its card shows the share of the disk in use, as 41%.
+            UsedDiskSpaceCheck::new().registered().label("Disk space used"),
         ])?;
         Ok(())
     })

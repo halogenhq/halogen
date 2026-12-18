@@ -179,9 +179,11 @@ export function FormRenderer({
     return (
         <FormActionsProvider value={store}>
             {tableOfContents ? (
-                <div className="flex flex-col gap-sections">
-                    <Contents store={store} />
-                    {form}
+                <div className="@container/form">
+                    <div className="flex flex-col gap-sections">
+                        <Contents store={store} />
+                        {form}
+                    </div>
                 </div>
             ) : (
                 form
@@ -190,9 +192,16 @@ export function FormRenderer({
     );
 }
 
+// A form whose sections sit beside each other in a row, from its flex's size, shows them all at once.
 function Contents({ store }: { store: FormStore }) {
     const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
-    return <TableOfContents headings={headings} />;
+    const row = useFormSelector(store, (form) =>
+        form.components.find(
+            (component): component is Extract<typeof component, { component: 'Flex' }> =>
+                component.component === 'Flex',
+        ),
+    );
+    return <TableOfContents headings={headings} hiddenFrom={row ? (row.from ?? 'default') : undefined} />;
 }
 
 // In a grid of their own columns, one column each.

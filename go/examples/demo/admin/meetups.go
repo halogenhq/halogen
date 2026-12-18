@@ -43,6 +43,9 @@ func languageOption(code string) form.SelectOption {
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
 	return panels.NewResource[models.Meetup]().
+		ModelLabel(newsroomCatalog.Label("meetups.model")).
+		PluralModelLabel(newsroomCatalog.Label("meetups.plural")).
+		NavigationLabel(newsroomCatalog.Label("meetups.navigation")).
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
@@ -71,7 +74,8 @@ func Meetups() *Resource[models.Meetup] {
 					).
 					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
 				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
-					// Venues book their rooms by the quarter hour.
+					// Venues book their rooms by the quarter hour, and the
+					// registration closes on one too.
 					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
 						Label("When").
 						Timezone(meetupZone).
@@ -79,6 +83,7 @@ func Meetups() *Resource[models.Meetup] {
 						ColumnSpanFull(),
 					form.NewDateTimePicker(&m.RegistrationClosesAt).
 						Timezone(meetupZone).
+						MinutesStep(15).
 						BeforeOrEqual(&m.StartsAt).
 						HelperText("Registration closes by the start."),
 				),

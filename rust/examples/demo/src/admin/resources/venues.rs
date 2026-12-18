@@ -16,6 +16,7 @@ use halogen::{HasIcon, HasOptions, Icon};
 use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
 use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
@@ -25,6 +26,9 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 #[halogen::resource(
     model = Venue,
     policy = VenuePolicy,
+    model_label = Newsroom::VenuesModel,
+    plural_model_label = Newsroom::VenuesPlural,
+    navigation_label = Newsroom::VenuesNavigation,
     without_tenant_scope,
     navigation_icon = Icon::MapPin,
     navigation_group = Desk::Events,
@@ -37,40 +41,46 @@ impl halogen::ResourceHooks for VenueResource {
         form.columns(2).components((
             TextInput::new(Venue::name).required().max_length(255),
             TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
-            Fieldset::new("Address").columns(2).column_span_full().schema((
-                TextInput::new(Venue::address)
-                    .required()
-                    .max_length(255)
-                    .column_span_full(),
-                // Read together on an envelope, so they share one control: the postcode, then the city.
-                FusedGroup::new("Postal code and city").columns(3).schema((
-                    // Vietnamese and Singaporean postcodes are six digits, and Thai ones five. The token lets
-                    // the browser's contact AutoFill fill the postcode itself.
-                    TextInput::new(Venue::postal_code)
-                        .integer()
-                        .min_length(5)
-                        .max_length(6)
-                        .autocomplete(Autocomplete::PostalCode),
-                    // The cities that already host meetups come first, written as the website writes them.
-                    TextInput::new(Venue::city)
+            // A heading over the address rather than a second box in the form's card.
+            Fieldset::new("Address")
+                .without_border()
+                .columns(2)
+                .column_span_full()
+                .schema((
+                    TextInput::new(Venue::address)
+                        .label("Street")
                         .required()
-                        .max_length(100)
-                        .datalist(["Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok"])
-                        .autocapitalize(Autocapitalize::Words)
-                        .autocomplete(Autocomplete::AddressLevel2)
-                        .column_span(2),
+                        .max_length(255)
+                        .column_span_full(),
+                    // Read together on an envelope, so they share one control: the postcode, then the city.
+                    FusedGroup::new("Postal code and city").columns(3).schema((
+                        // Vietnamese and Singaporean postcodes are six digits, and Thai ones five. The token lets
+                        // the browser's contact AutoFill fill the postcode itself.
+                        TextInput::new(Venue::postal_code)
+                            .integer()
+                            .min_length(5)
+                            .max_length(6)
+                            .autocomplete(Autocomplete::PostalCode),
+                        // The cities that already host meetups come first, written as the website writes them.
+                        TextInput::new(Venue::city)
+                            .required()
+                            .max_length(100)
+                            .datalist(["Hà Nội", "Hồ Chí Minh City", "Đà Nẵng", "Singapore", "Bangkok"])
+                            .autocapitalize(Autocapitalize::Words)
+                            .autocomplete(Autocomplete::AddressLevel2)
+                            .column_span(2),
+                    )),
+                    // The Forge runs meetups in three countries.
+                    TextInput::new(Venue::country_code)
+                        .label("Country")
+                        .required()
+                        .alpha()
+                        .length(2)
+                        .one_of(["VN", "SG", "TH"])
+                        .helper_text("VN, SG or TH."),
+                    // Fills the map's pin below from the address, which organisers then adjust by hand.
+                    FormActions::new().add::<LocateOnMap>(),
                 )),
-                // The Forge runs meetups in three countries.
-                TextInput::new(Venue::country_code)
-                    .label("Country")
-                    .required()
-                    .alpha()
-                    .length(2)
-                    .one_of(["VN", "SG", "TH"])
-                    .helper_text("VN, SG or TH."),
-                // Fills the map's pin below from the address, which organisers then adjust by hand.
-                FormActions::new().add::<LocateOnMap>(),
-            )),
             // Organisers paste the venue's number into their phones on the night.
             TextInput::new(Venue::phone).tel().max_length(30).copyable(),
             TextInput::new(Venue::website)

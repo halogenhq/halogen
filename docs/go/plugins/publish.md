@@ -248,6 +248,7 @@ Test the module with `halogentest`:
 - With `os.DirFS("resources/js/halogen")` as `schemas`, it checks the props that each component receives once against its `<name>.schema.json`. A mismatch names the component, its owner and the rule.
 - For another panel ID, tenants or a resource that the plugin requires, build the panel in the test, and the check takes it as you configured it.
 - `laraveltest.New` with `laravel.Options` gives the feature tests an application of their own, whose panel installs the plugin. `laraveltest.RefreshDatabase` migrates its tables.
+- A panel with a queued action shows `DatabaseNotifications(halogentest.FixtureNotifications())`, the test kit's own, whose table `halogentest.FixtureMigrations` creates. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
 
 `AssertPluginConforms` runs no `Install`. Test a configured message with `laraveltest.Env`, since the empty default hides the banner. For props that `PropsFunc` computes on each visit, `halogentest.AssertRenderHookProps` reloads them in a request and checks them against the component's schema.
 
@@ -275,7 +276,7 @@ Once the plugin is listed, the directory runs the same check each night on every
 
 ### Check a plugin that needs the application's types
 
-The check's application signs in a user of its own and has the plugin's tables, with no model or resource of a host. Its user has the three methods of `auth.Authenticatable`, so a plugin that asks nothing more names its constructor alone, as `maintenancebanner.New`.
+The check's application signs in a user of its own and has the plugin's tables and the test kit's notifications, with no model or resource of a host. Its user has the three methods of `auth.Authenticatable`, so a plugin that asks nothing more names its constructor alone, as `maintenancebanner.New`.
 
 A plugin whose interface asks more of the user exports a type that implements it, with every ability that the check opens and an `ID` field, by which the panel's queued work keeps the user:
 
@@ -292,7 +293,7 @@ with:
 
 Run your conformance test over it too, as `halogentest.AssertPluginConforms` over a panel of `announcements.New[announcements.CheckUser]()`, so a missing method or a change that breaks the check fails your own tests first.
 
-The check calls the constructor without arguments. A plugin whose `New` takes the application's resource exports a second constructor that passes a resource of the module's own, as Redirects would with `redirects.NewCheck[redirects.CheckUser]`. If such a plugin asks nothing of the user, leave the brackets out. The check's database holds the plugin's tables alone, so that resource answers the plugin with fixed values. Give every setting a default, since the check sets none. The directory's guide has [a second constructor](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
+The check calls the constructor without arguments. A plugin whose `New` takes the application's resource exports a second constructor that passes a resource of the module's own, as Redirects would with `redirects.NewCheck[redirects.CheckUser]`. If such a plugin asks nothing of the user, leave the brackets out. The check's database holds the plugin's tables and the test kit's notifications alone, so that resource answers the plugin with fixed values. Give every setting a default, since the check sets none. The directory's guide has [a second constructor](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
 
 ## Publish
 

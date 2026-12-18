@@ -52,7 +52,7 @@ use serde_json::Value;
 
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
-pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage, LinksOverview, path_of};
+pub use self::page::{CheckLinkPage, LinksOverview, path_of};
 pub use self::resource::RedirectResource;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
