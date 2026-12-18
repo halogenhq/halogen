@@ -10,6 +10,7 @@ import { serveOptions } from '@/test/combobox';
 
 afterEach(() => {
     cleanup();
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });

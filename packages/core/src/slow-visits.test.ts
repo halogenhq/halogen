@@ -70,6 +70,7 @@ describe('watchSlowVisits', () => {
 
     afterEach(() => {
         stop();
+        if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
         vi.useRealTimers();
     });
 

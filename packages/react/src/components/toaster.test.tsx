@@ -234,6 +234,7 @@ describe('Toaster', () => {
             expect(screen.queryByText('Copied')).toBeNull();
             expect(screen.getByText('Import running')).toBeTruthy();
         } finally {
+            if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
             vi.useRealTimers();
         }
     });

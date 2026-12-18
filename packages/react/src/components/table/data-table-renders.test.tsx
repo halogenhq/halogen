@@ -210,6 +210,7 @@ afterEach(() => {
     cleanup();
     takeCommits();
     takeListRenders();
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
