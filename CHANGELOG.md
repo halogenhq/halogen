@@ -264,6 +264,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `#[halogen::page]` and `#[halogen::resource]` take a type with several arguments, as `store = TenantStore<Settings, Shop>`, whose comma ended the argument.
 - Go: a schema page's save whose data can't be read toasts and goes back, as in Rust. It answered a `500`.
 - Go: an `i18n.Label` in a render hook's props encodes as its message, in the request's locale for `PropsFunc`'s, as in Rust. It encoded as `{}`.
+- On PostgreSQL, a full-text search that also finds records outside its index, such as by an author's name, reads the keys that it finds in one query, and the list, its count, its export and the global search match them as one array. PostgreSQL could join the union of those keys as a nested loop and run it again for each row, when its statistics counted no row, and an export of 10,000 posts ran out its 5 minutes. MySQL, MariaDB and SQLite keep the union, which they read once.
 
 ## [0.4.1] - 2026-12-17
 
