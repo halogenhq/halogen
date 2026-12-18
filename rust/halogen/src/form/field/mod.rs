@@ -19,6 +19,7 @@ use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
 use super::json_schema::{any, nullable};
 use super::layouts::hide_within;
+use super::related::Offer;
 use super::rules::{FieldRules, SchemaError};
 use super::state::StateHook;
 use super::text::{Slot, Text};
@@ -115,6 +116,7 @@ pub struct Field {
     locale_map: bool,
     required_locales: Vec<String>,
     option_problem: Option<SchemaError>,
+    disabled_options: Option<DisabledOptions>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,6 +203,7 @@ impl Field {
             locale_map: false,
             required_locales: Vec::new(),
             option_problem: None,
+            disabled_options: None,
         }
     }
 
@@ -1079,6 +1082,36 @@ impl Field {
         self.option_problem = problem;
     }
 
+    // A choice field's options that the request's user may not choose, as `disabled_options_with` decides for them.
+    pub(crate) fn set_disabled_options(&mut self, values: Vec<String>, disabled: Arc<DisabledFn>) {
+        self.disabled_options = Some(DisabledOptions { values, disabled });
+    }
+
+    pub(crate) fn set_disabled_values(&mut self, values: Vec<String>) {
+        if let Some(options) = &mut self.disabled_options {
+            options.values = values;
+        }
+    }
+
+    /// The values of the options that `user` may see but not choose, in the request's locale: none for a field
+    /// whose `disabled_options_with` doesn't decide them for the request.
+    pub(crate) fn disabled_options_for(&self, user: &(dyn Any + Send + Sync)) -> Option<Vec<String>> {
+        let options = self.disabled_options.as_ref()?;
+        let offer = Offer {
+            field: self.name,
+            user,
+            locale: crate::i18n::locale(),
+        };
+        Some(
+            options
+                .values
+                .iter()
+                .filter(|value| (options.disabled)(value, &offer))
+                .cloned()
+                .collect(),
+        )
+    }
+
     pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
         self.search_options.as_ref()
     }
@@ -1221,6 +1254,22 @@ fn is_blank(value: &Value) -> bool {
         Value::String(text) => text.trim().is_empty(),
         Value::Array(items) => items.is_empty(),
         _ => false,
+    }
+}
+
+pub(crate) type DisabledFn = dyn Fn(&str, &Offer<'_>) -> bool + Send + Sync;
+
+#[derive(Clone)]
+struct DisabledOptions {
+    values: Vec<String>,
+    disabled: Arc<DisabledFn>,
+}
+
+impl fmt::Debug for DisabledOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DisabledOptions")
+            .field("values", &self.values)
+            .finish_non_exhaustive()
     }
 }
 

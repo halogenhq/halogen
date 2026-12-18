@@ -15,6 +15,7 @@ use app::models::User;
 use app::policies::AdminPolicy;
 use halogen::action::Actions;
 use halogen::form::Form;
+use halogen::macro_support::FormSpec;
 use halogen::testing::prelude::*;
 use halogen::widgets::{ChartWidget, Stat, StatsOverviewWidget};
 use halogen::{ModelResource, Notification, Panel, Resource, schema};
@@ -48,6 +49,22 @@ fn built<const N: usize>(parts: [(&str, Value); N]) -> Scene {
 /// A form's or a layout's sample: its form.
 pub fn form_scene<M: 'static>(form: Form<M>) -> Scene {
     built([("form", serde_json::to_value(form.to_schema()).unwrap())])
+}
+
+/// A form's sample with a field that decides something for each request, as a checkbox
+/// list's `disabled_options_with` does: its form as a request of no panel user sees it.
+pub fn seen_form_scene<M: 'static>(form: Form<M>) -> Scene {
+    let form = FormSpec::from(form);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .expect("a runtime");
+    let access = runtime
+        .block_on(form.access(&()))
+        .expect("the form's access");
+    built([(
+        "form",
+        serde_json::to_value(form.to_schema_for(&access)).unwrap(),
+    )])
 }
 
 /// A list's sample: the resource's table.

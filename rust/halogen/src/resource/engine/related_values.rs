@@ -16,6 +16,7 @@ use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
 use crate::form::{FileRules, ItemKeys, KeptUpload, Rollback, StoredFiles, UploadTarget, kept_upload};
 use crate::resource::{BoxFuture, ErasedRecord};
+use crate::schema::CheckboxListOptions;
 
 /// What a save takes from its input for one related value, which only that value reads.
 pub(crate) type Taken = Box<dyn Any + Send>;
@@ -68,6 +69,17 @@ pub(crate) trait RelatedValue: Send + Sync {
     /// Writes `taken` as `write` says, inside the save's transaction, and returns the field's change when the value
     /// changed.
     fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>>;
+
+    /// The options that the field offers `user` for `record`, the record that the page shows or `None` on create:
+    /// `None` for a value that offers none for each record.
+    fn options<'a>(
+        &'a self,
+        record: Option<&'a ErasedRecord<'a>>,
+        user: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, Option<CheckboxListOptions>> {
+        let _ = (record, user);
+        Box::pin(async { Ok(None) })
+    }
 
     /// What the value can't work with, which the boot reports. None by default.
     fn problems(&self) -> Vec<String> {

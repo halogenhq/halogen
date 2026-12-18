@@ -87,7 +87,7 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
-pub use related::{Change, Check, Read, RelatedValue, Save, Upload};
+pub use related::{Change, Check, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save, Upload};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use rules::{Wording, key_of, with_attribute, word};
@@ -245,7 +245,8 @@ impl<M: 'static> Form<M> {
 /// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also
-/// holds the values that `default_with` starts their create page with.
+/// holds the values that `default_with` starts their create page with, and the options that
+/// `disabled_options_with` keeps them from choosing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FieldAccess {
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -254,6 +255,8 @@ pub struct FieldAccess {
     read_only: Vec<&'static str>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     defaults: BTreeMap<&'static str, Value>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    disabled_options: BTreeMap<&'static str, Vec<String>>,
     // Each with its layout's position in the form, by which a resource's `SchemaAnswer` names it.
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
     denied: Vec<(usize, FieldAbility)>,
@@ -311,6 +314,28 @@ impl FieldAccess {
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
+    }
+
+    /// The values of the options of `field` that the user may see but not choose, as its
+    /// `disabled_options_with` decides for them: none for a field that doesn't decide them for a request.
+    pub fn disabled_options_of(&self, field: &str) -> Option<&[String]> {
+        self.disabled_options.get(field).map(Vec::as_slice)
+    }
+
+    pub(crate) fn disable_options(&mut self, field: &'static str, values: Vec<String>) {
+        self.disabled_options.insert(field, values);
+    }
+
+    pub(crate) fn show_disabled_options(&self, field: &str, props: &mut Map<String, Value>) {
+        match self.disabled_options_of(field) {
+            Some([]) => {
+                props.remove("disabledOptions");
+            }
+            Some(values) => {
+                props.insert("disabledOptions".into(), values.into());
+            }
+            None => {}
+        }
     }
 
     /// The modals that the relationship select `field` opens for the user.

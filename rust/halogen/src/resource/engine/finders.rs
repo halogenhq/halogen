@@ -12,6 +12,7 @@ use crate::form::input::to_wire;
 use crate::macro_support::boxed;
 use crate::resource::attributes::attribute_of;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, parse_key};
+use crate::schema::CheckboxListOptions;
 use crate::table::option_text;
 use crate::{PanelUser, ResourcePage};
 
@@ -128,6 +129,36 @@ pub fn viewable_records<'a>(
             }
         }
         Ok(keys.iter().map(|key| viewable.remove(&model.key_text(key)?)).collect())
+    })
+}
+
+/// The options that the related value of the field `field` offers the viewer for the record of the viewer's scope
+/// whose route key is `key`, or for a new record without one: `None` when the form keeps no such value under `field`.
+/// A record outside the scope is a `404`, and one whose View and edit pages the policy keeps from the viewer a `403`.
+pub(crate) fn related_options<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    field: &'a str,
+    key: Option<&'a str>,
+) -> BoxFuture<'a, Option<CheckboxListOptions>> {
+    Box::pin(async move {
+        let user = engine.viewer().user().ok_or_else(|| laravel::abort(403))?;
+        let edit = engine.edit_form();
+        let Some(value) = edit.related_values().find(|value| value.name() == field) else {
+            return Ok(None);
+        };
+        let record = match key {
+            Some(key) => {
+                let record = find(&*engine, key).await?;
+                let opens = engine.allows(&record, RecordAbility::View).await?.allowed()
+                    || engine.allows(&record, RecordAbility::Update).await?.allowed();
+                if !opens {
+                    return Err(laravel::abort(403));
+                }
+                Some(record)
+            }
+            None => None,
+        };
+        value.options(record.as_ref(), user.as_any()).await
     })
 }
 

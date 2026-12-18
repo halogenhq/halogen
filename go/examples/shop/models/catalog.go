@@ -193,6 +193,10 @@ type Product struct {
 	// ReorderBelow is the product's own reorder point, which the Stock alerts
 	// plugin keeps in its own table, nil for the deployment's threshold.
 	ReorderBelow *int `json:"reorder_below" db:"-"`
+	// TagSlugs are the slugs of the product's tags, which its product_tag
+	// rows hold: a checkbox list over a related value reads and writes them
+	// there, beside the Tags relationship.
+	TagSlugs []string `json:"tag_slugs,omitzero" db:"-"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
