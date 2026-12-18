@@ -19,6 +19,7 @@
     "posts.subheading": "Every post of the title, from pitch to publication.",
     "posts.archived": "Archived posts",
     "posts.archived_subheading": "Posts published more than 90 days ago, for corrections and search updates.",
+    "comments.title": "Comment by :author on :post",
     "posts.model": "post",
     "posts.plural": "posts",
     "posts.navigation": "Posts",
