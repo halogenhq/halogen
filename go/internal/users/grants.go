@@ -53,7 +53,7 @@ func NamedOf[U any](ability func() auth.Ability[U]) *Named {
 		return nil
 	}
 
-	return named(ability, func(ctx context.Context, user *U) error {
+	return named(AbilityName(ability), FunctionName(ability), func(ctx context.Context, user *U) error {
 		if user == nil {
 			return auth.Allow(false)
 		}
@@ -62,18 +62,14 @@ func NamedOf[U any](ability func() auth.Ability[U]) *Named {
 	})
 }
 
-// NamedAbility returns ability, such as a custom page's Authorize, which
-// answers a guest too, as the panel asks it, nil without one.
-func NamedAbility[U any](ability auth.Ability[U]) *Named {
-	if ability == nil {
-		return nil
-	}
-
-	return named(ability, ability)
+// NamedAs returns ability, such as a custom page's Authorize, which answers
+// a guest too, as the panel asks it under name.
+func NamedAs[U any](name string, ability auth.Ability[U]) *Named {
+	return named(name, "", ability)
 }
 
-func named[U any](function any, ability auth.Ability[U]) *Named {
-	n := &Named{Name: AbilityName(function), Function: FunctionName(function)}
+func named[U any](name, function string, ability auth.Ability[U]) *Named {
+	n := &Named{Name: name, Function: function}
 	n.check = func(ctx context.Context) error {
 		user := auth.User[U](ctx)
 
