@@ -38,6 +38,7 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
+use crate::panel::AbilityList;
 use crate::records::ExposedSchema;
 use crate::records::search::FoundRecord;
 use crate::relation_manager::RelationManager;
@@ -314,6 +315,14 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
+
+    /// Lists in `list` what the resource's parts check beside its policy, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists under it: its record pages'
+    /// `policy`, its actions' own `authorize`, and the abilities of its form, table, infolist,
+    /// widgets and relation managers. None by default.
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        let _ = list;
+    }
 
     /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
     /// how the resource pages, projects and authorizes. None for a relation manager's records, which
@@ -1019,10 +1028,17 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     }
 
     /// The abilities of the resource's policy that the panel checks, which
-    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
-    /// manager's are its related resource's.
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: those that its pages, writes and
+    /// built-in actions call, and the optional methods that the policy declares. None by default, as
+    /// a relation manager's are its related resource's.
     fn abilities(&self) -> Vec<PolicyAbility> {
         Vec::new()
+    }
+
+    /// The policy's type, which tells the abilities that [`abilities`](Self::abilities) lists apart
+    /// from another policy's of the same name. None by default.
+    fn policy_type(&self) -> Option<TypeId> {
+        None
     }
 
     /// Whether the policy's `reorder` lets `user` put the records of a

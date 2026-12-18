@@ -86,6 +86,10 @@ impl std::fmt::Debug for FilterInput {
 }
 
 impl FilterInput {
+    pub(crate) fn form(&self) -> Option<&FormSpec> {
+        self.form.as_ref()
+    }
+
     pub(super) fn of<I: Input>() -> Self {
         Self {
             form: None,

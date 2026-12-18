@@ -5,7 +5,7 @@ use halogen::table::{SortDirection, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
-use crate::policies::MediaPolicy;
+use crate::policies::ImagePolicy;
 use crate::stores::{MediaFile, MediaStore};
 
 /// The Media library: the images that writers attach to their articles, which `MediaStore` reads from
@@ -15,7 +15,7 @@ use crate::stores::{MediaFile, MediaStore};
 /// nothing to show on a page of its own beyond its row.
 #[halogen::resource(
     store = MediaStore,
-    policy = MediaPolicy,
+    policy = ImagePolicy,
     slug = "media",
     model_label = Newsroom::MediaModel,
     plural_model_label = Newsroom::MediaPlural,

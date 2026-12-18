@@ -38,7 +38,19 @@ func TestAnotherQuestionListsTheQuestionsThatTheRoleMayAsk(t *testing.T) {
 	if !strings.HasSuffix(moderator, ":\n\n- Approve the pending comments that aren't spam\n- Delete the spam comments\n- Clear the comment queue") {
 		t.Errorf("a moderator reads %q", moderator)
 	}
-	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(t.Context()); viewer != newsroom.Words.Message(t.Context(), scripted.script.OtherwiseNone) {
+	if viewer := scripted.For(&models.User{Role: models.RoleViewer}).otherwise(t.Context()); !strings.HasSuffix(viewer, ":\n\n- Delete the spam comments") {
 		t.Errorf("a viewer reads %q", viewer)
+	}
+	if nobody := scripted.For(nil).otherwise(t.Context()); nobody != newsroom.Words.Message(t.Context(), scripted.script.OtherwiseNone) {
+		t.Errorf("a user without a role reads %q", nobody)
+	}
+}
+
+func TestTheWordsTakeThePluralFormOfACount(t *testing.T) {
+	for count, want := range map[string]string{"1": "Published the post that was ready.", "3": "Published the 3 posts that were ready."} {
+		outputs := []jsontext.Value{jsontext.Value(`{"count":` + count + `}`)}
+		if got := stepWords(t.Context(), "assistant.publish_ready_done", "{0/count}", outputs); got != want {
+			t.Errorf("%s posts read %q, not %q", count, got, want)
+		}
 	}
 }

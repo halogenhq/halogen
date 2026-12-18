@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/ability"
 )
 
 // Status is the HTTP status that the website answers an old link with.
@@ -72,34 +74,39 @@ type Redirect struct {
 
 const keptByEditors = "The editors keep the website's links."
 
-// ViewAny lets the users who read the links list the redirects and check
-// where a reader's link leads.
-func ViewAny[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
-		if !(*user).CanReadLinks() {
-			return auth.Deny(keptByEditors)
-		}
-		return nil
+// Who reads and keeps the website's links, by the methods of the host's user
+// type U, as RedirectPolicy's abilities. A plugin declares them once, so that
+// each is one ability wherever its panel asks it.
+type policy[U User] struct {
+	viewAny, create ability.Ability[U]
+	update, delete  ability.Record[U, Redirect]
+}
+
+func newPolicy[U User]() policy[U] {
+	keeps := func(ctx context.Context, user *U, _ *Redirect) error { return keepsLinks(ctx, user) }
+
+	return policy[U]{
+		viewAny: ability.New("RedirectPolicy", "view_any", readsLinks[U]),
+		create:  ability.New("RedirectPolicy", "create", keepsLinks[U]),
+		update:  ability.NewRecord("RedirectPolicy", "update", keeps),
+		delete:  ability.NewRecord("RedirectPolicy", "delete", keeps),
 	}
 }
 
-// Create lets the users who keep the links add a redirect, download the
-// ones that lead nowhere and open Search Console.
-func Create[U User]() auth.Ability[U] {
-	return func(_ context.Context, user *U) error {
-		if !(*user).CanKeepLinks() {
-			return auth.Deny(keptByEditors)
-		}
-		return nil
+// The users who read the links list the redirects and check where a reader's
+// link leads.
+func readsLinks[U User](_ context.Context, user *U) error {
+	if !(*user).CanReadLinks() {
+		return auth.Deny(keptByEditors)
 	}
+	return nil
 }
 
-// Update lets the users who keep the links change a redirect.
-func Update[U User](*Redirect) auth.Ability[U] {
-	return Create[U]()
-}
-
-// Delete lets the users who keep the links remove a redirect.
-func Delete[U User](*Redirect) auth.Ability[U] {
-	return Create[U]()
+// The users who keep the links add, change and remove a redirect, download
+// the ones that lead nowhere and open Search Console.
+func keepsLinks[U User](_ context.Context, user *U) error {
+	if !(*user).CanKeepLinks() {
+		return auth.Deny(keptByEditors)
+	}
+	return nil
 }

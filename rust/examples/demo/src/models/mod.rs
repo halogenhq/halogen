@@ -50,6 +50,6 @@ pub use records::Records;
 pub use saved_view::SavedView;
 pub use screen::Screen;
 pub use subscriber::{EDITIONS, Subscriber, SubscriberFactory, SubscriberPolicy, SubscriberStatus, SubscriberTag};
-pub use tag::{Tag, TagFactory, TagPolicy};
+pub use tag::{PostTagPolicy, Tag, TagFactory};
 pub use user::{Beat, Role, User, UserFactory, UserPolicy};
 pub use venue::{Amenity, Location, Venue, VenueFactory, VenuePolicy};

@@ -29,6 +29,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 	return panels.NewResource[models.Product]().
 		Slug("catalog").
 		Policy(halogen.Policy[models.Product, models.User]{
+			Owner: "CatalogPolicy",
 			GuestViewAny: func() auth.GuestAbility[models.User] {
 				return func(context.Context, *models.User) error { return nil }
 			},

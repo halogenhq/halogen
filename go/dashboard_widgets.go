@@ -201,7 +201,7 @@ func widgetProp(name string) string {
 
 func (p *panel) canViewWidget(ctx context.Context, widget bind.Widget) (bool, error) {
 	if widget.Visible != nil {
-		if visible, err := widget.Visible(ctx); !visible || err != nil {
+		if visible, err := widget.Visible.Allows(ctx); !visible || err != nil {
 			return false, err
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/schema"
+
+	"go.laravel.com/auth"
 )
 
 func TestTheEmailLeadsToThePageTheUserReachesTheDiscussionThrough(t *testing.T) {
@@ -20,7 +22,7 @@ func TestTheEmailLeadsToThePageTheUserReachesTheDiscussionThrough(t *testing.T) 
 }
 
 func TestAMessageShowsItsBodyToWhoeverMayEditItAlone(t *testing.T) {
-	p := NewPanel[discussant]("admin", nil)
+	p := NewPanel[discussant, func() auth.Ability[discussant]]("admin", nil)
 	stored := storedMessage{id: "01J", author: &discussant{id: "1"}, body: "**Cut** it?"}
 	moderated := &discussionContext{canModerate: true}
 
@@ -46,7 +48,7 @@ func TestAMessageShowsItsBodyToWhoeverMayEditItAlone(t *testing.T) {
 }
 
 func TestADiscussionShowsAUserByTheirKeyNameAndAvatarAlone(t *testing.T) {
-	p := NewPanel[discussant]("admin", nil)
+	p := NewPanel[discussant, func() auth.Ability[discussant]]("admin", nil)
 	shown, err := p.engine.discussionUser(&discussant{id: "7", Name: "An Pham", Email: "an@example.com"})
 	if err != nil {
 		t.Fatal(err)

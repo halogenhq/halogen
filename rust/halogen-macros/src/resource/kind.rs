@@ -99,9 +99,32 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
     .map(|method| optional(method, true));
     let policy_name = policy_name(policy);
     let has_trash = args.soft_deletes.is_some();
-    let declares_view = quote_spanned!(policy.span()=>
-        ::halogen::macro_support::OptionalMethod::<'_, #user, &ResourceModel, _>::is_declared(&#policy::view)
-    );
+    let declared = |method: &str, takes_record: bool| {
+        let method = format_ident!("{method}", span = policy.span());
+        let arguments = if takes_record {
+            quote!(&ResourceModel)
+        } else {
+            quote!(())
+        };
+        quote_spanned!(policy.span()=>
+            ::halogen::macro_support::OptionalMethod::<'_, #user, #arguments, _>::is_declared(&#policy::#method)
+        )
+    };
+    let declares_view = declared("view", true);
+    let declares = [
+        ("view", true),
+        ("export", false),
+        ("import", false),
+        ("share_views", false),
+        ("view_activity", true),
+        ("discuss", true),
+        ("moderate_discussion", true),
+        ("revoke_ai_access", true),
+    ]
+    .map(|(method, takes_record)| {
+        let is_declared = declared(method, takes_record);
+        quote!(#method => #is_declared)
+    });
     let delete_model_write = match context.replaced_delete {
         Some(call) => quote!(async move { #call }),
         None => delete_write,
@@ -254,7 +277,16 @@ pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream
             ::halogen::macro_support::Policy {
                 name: #policy_name,
                 resource: ::core::any::TypeId::of::<#resource>(),
+                policy: ::core::any::TypeId::of::<#policy>(),
                 declares_view: #declares_view,
+                declares: |method| {
+                    #[allow(unused_imports)]
+                    use ::halogen::macro_support::OptionalMethods as _;
+                    match method {
+                        #(#declares,)*
+                        _ => false,
+                    }
+                },
                 has_trash: #has_trash,
                 ask,
                 ask_of,
@@ -436,7 +468,7 @@ fn configured_urls(args: &Args, context: &Context) -> TokenStream {
     }
 }
 
-pub(super) fn policy_name(policy: &syn::Path) -> String {
+pub(crate) fn policy_name(policy: &syn::Path) -> String {
     policy
         .segments
         .last()

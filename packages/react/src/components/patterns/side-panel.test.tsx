@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { isWindowBottomCovered } from '@halogenhq/core';
 import type { PendingVisit } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -157,24 +158,43 @@ describe('the side panel', () => {
         expect(screen.getByRole('region', { name: 'Notes' })).toBeTruthy();
     });
 
-    it("gives the toasts the room that it takes at the window's end while it docks", async () => {
+    it("gives the toasts the room that it takes at the window's end, and on a phone sends them to the top", async () => {
         const root = document.documentElement;
         const inset = () => root.style.getPropertyValue('--side-panel-inset');
         vi.spyOn(root, 'clientWidth', 'get').mockReturnValue(1440);
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 984, right: 1432 } as DOMRect);
-        renderPage(1440);
-        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
-        await screen.findByRole('region', { name: 'Notes' });
-        expect(inset()).toBe('456px');
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-        expect(inset()).toBe('');
-        cleanup();
+        for (const [width, role] of [
+            [1440, 'region'],
+            [768, 'dialog'],
+        ] as const) {
+            renderPage(width);
+            fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+            await screen.findByRole(role, { name: 'Notes' });
+            expect(inset()).toBe('456px');
+            expect(isWindowBottomCovered()).toBe(role === 'dialog');
+            fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+            expect(inset()).toBe('');
+            cleanup();
+        }
 
         renderPage(390);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         await screen.findByRole('dialog', { name: 'Notes' });
         expect(inset()).toBe('');
+        expect(isWindowBottomCovered()).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(isWindowBottomCovered()).toBe(false);
         vi.restoreAllMocks();
+    });
+
+    it("lies over a tablet's page as a sheet of the panel's width, beside the page", async () => {
+        localStorage.clear();
+        renderPage(768);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const sheet = await screen.findByRole('dialog', { name: 'Notes' });
+        expect(sheet.style.getPropertyValue('--side-panel-width')).toBe('448px');
+        expect(sheet.className).toContain('sm:w-(--side-panel-width)');
+        expect(screen.getByRole('button', { name: 'Open Assistant' })).toBeTruthy();
     });
 
     it('closes with the page whose owner leaves', async () => {

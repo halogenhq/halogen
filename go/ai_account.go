@@ -491,7 +491,7 @@ func (r *resource) authorizeRevokeAIAccess(ctx context.Context, record any) erro
 		return auth.Allow(false)
 	}
 
-	return r.asksAlone(ctx, r.policy.revokeAIAccess, record)
+	return r.asks(ctx, "revoke_ai_access", r.policy.revokeAIAccess, record)
 }
 
 // The record of the users' resource is one of the panel's users.

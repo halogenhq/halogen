@@ -31,6 +31,9 @@ struct Script {
     #[serde(rename = "otherwiseNone")]
     otherwise_none: Words,
     failed: Words,
+    declined: Words,
+    #[serde(rename = "declinedSome")]
+    declined_some: Words,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +48,8 @@ struct Question {
 #[derive(Deserialize)]
 struct Step {
     key: Option<Words>,
+    // The `{n/pointer}` of the number whose plural form the words take.
+    count: Option<String>,
     #[serde(default)]
     calls: Vec<Call>,
 }
@@ -140,16 +145,9 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         };
         return Ok(finish(words, Vec::new()));
     };
-    let results: Vec<&ToolResult> = since
-        .iter()
-        .flat_map(|message| &message.content)
-        .filter_map(|part| match part {
-            ContentPart::ToolResult(result) => Some(result),
-            _ => None,
-        })
-        .collect();
-    if let Some(refused) = results.iter().find(|result| result.failed || result.denied) {
-        let said = refused.output.as_text();
+    let results: Vec<&ToolResult> = since.iter().flat_map(tool_results).collect();
+    if let Some(failed) = results.iter().find(|result| result.failed && !result.denied) {
+        let said = failed.output.as_text();
         let output = serde_json::from_str::<Value>(&said).ok();
         let error = output
             .as_ref()
@@ -157,6 +155,21 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             .and_then(Value::as_str)
             .map_or_else(|| said.clone(), str::to_owned);
         return Ok(finish(SCRIPT.failed.0.message_with(&[("error", &error)]), Vec::new()));
+    }
+    // The last step's results answer its proposals, which the user may decline all or some of.
+    let last: Vec<&ToolResult> = since
+        .iter()
+        .rfind(|message| message.role == Role::Tool)
+        .map(|message| tool_results(message).collect())
+        .unwrap_or_default();
+    let declined = last.iter().filter(|result| result.denied).count();
+    if declined > 0 {
+        let words = if declined == last.len() {
+            SCRIPT.declined
+        } else {
+            SCRIPT.declined_some
+        };
+        return Ok(finish(words.0.message(), Vec::new()));
     }
     let answered = since.iter().filter(|message| message.role == Role::Assistant).count();
     let Some(step) = script.steps.get(answered) else {
@@ -180,8 +193,25 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             })
         })
         .collect::<laravel::Result<_>>()?;
-    let words = step.key.map(|words| words.0.message()).unwrap_or_default();
+    let words = match (step.key, &step.count) {
+        (Some(words), Some(count)) => {
+            let count = looked_up(count, &outputs)
+                .and_then(|count| count.as_u64())
+                .unwrap_or_default();
+            words.0.message_count(count, &[])
+        }
+        (Some(words), None) => words.0.message(),
+        (None, _) => String::new(),
+    };
     Ok(finish(filled(&words, &outputs), calls))
+}
+
+// The results of a message's tool calls.
+fn tool_results(message: &Message) -> impl Iterator<Item = &ToolResult> {
+    message.content.iter().filter_map(|part| match part {
+        ContentPart::ToolResult(result) => Some(result),
+        _ => None,
+    })
 }
 
 // The text of a message's text parts.
@@ -373,10 +403,67 @@ mod tests {
             )
         );
         assert!(!moderator.contains("Publish the ready ones"));
+        let viewer = text_of(&answer(&poem, Staff::Viewer).unwrap());
+        assert!(viewer.ends_with(":\n\n- Delete the spam comments"), "{viewer}");
+    }
+
+    // A step's results, with the outputs and the user's declines that `results` gives each call.
+    fn results(results: &[(Value, bool)]) -> Message {
+        Message {
+            role: Role::Tool,
+            content: results
+                .iter()
+                .enumerate()
+                .map(|(index, (output, denied))| {
+                    ContentPart::ToolResult(ToolResult {
+                        id: format!("call_{index}"),
+                        name: "run-action".to_owned(),
+                        arguments: json!({}),
+                        output: output.to_string().into(),
+                        result_id: None,
+                        failed: false,
+                        denied: *denied,
+                    })
+                })
+                .collect(),
+            replay_blocks: Vec::new(),
+            replay_provider: None,
+        }
+    }
+
+    #[test]
+    fn a_declined_proposal_ends_the_script_with_what_ran_and_what_the_user_declined() {
+        let cleared = |declined: [bool; 2]| {
+            let step = results(&[(json!({}), declined[0]), (json!({}), declined[1])]);
+            text_of(&answer(&[Message::user("Clear the comment queue"), step], Staff::Moderator).unwrap())
+        };
+        assert_eq!(cleared([true, true]), "Nothing ran, since you declined it.");
         assert_eq!(
-            text_of(&answer(&poem, Staff::Viewer).unwrap()),
-            SCRIPT.otherwise_none.0.message()
+            cleared([false, true]),
+            "I ran what you approved, and nothing that you declined."
         );
+    }
+
+    #[test]
+    fn the_closing_words_take_the_plural_form_of_their_count() {
+        let answered = Message {
+            role: Role::Assistant,
+            content: Vec::new(),
+            replay_blocks: Vec::new(),
+            replay_provider: None,
+        };
+        let published = |count: u64| {
+            let messages = [
+                Message::user("Publish the ready ones"),
+                answered.clone(),
+                results(&[(json!({ "count": count, "records": [] }), false)]),
+                answered.clone(),
+                results(&[(json!({}), false)]),
+            ];
+            text_of(&answer(&messages, Staff::Editor).unwrap())
+        };
+        assert_eq!(published(1), "Published the post that was ready.");
+        assert_eq!(published(3), "Published the 3 posts that were ready.");
     }
 
     #[test]

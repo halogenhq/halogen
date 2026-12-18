@@ -19,6 +19,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl #impl_generics ::halogen::action::ActionName for #ident #type_generics #where_clause {
             const NAME: &'static str = #name;
+            const OWNER: &'static str = ::core::stringify!(#ident);
         }
     })
 }
@@ -69,6 +70,10 @@ mod tests {
         ));
         assert!(tokens.contains("ActionName for PublishSelected"), "{tokens}");
         assert!(tokens.contains("\"publish-selected\""), "{tokens}");
+        assert!(
+            tokens.contains("const OWNER : & 'static str = :: core :: stringify ! (PublishSelected)"),
+            "{tokens}"
+        );
         assert!(
             expanded(quote!(
                 pub struct HTTPPing;

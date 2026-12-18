@@ -40,6 +40,7 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		// confirm it, read under its meetup with a staff member's token.
 		API(func(*models.AgendaItem) *api.Access { return api.NewReadAccess() }).
 		Policy(Policy[models.AgendaItem]{
+			Owner:   "AgendaItemPolicy",
 			ViewAny: policies.ViewAnyAgendaItems,
 			Create:  policies.CreateAgendaItem,
 			Update:  policies.UpdateAgendaItem,

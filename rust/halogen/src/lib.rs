@@ -94,7 +94,7 @@ pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
     AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
     DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
-    OauthStore, Row, SavedViewStore, ScreenStore, page, relation_manager, resource,
+    OauthStore, Row, SavedViewStore, ScreenStore, ability, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -116,8 +116,8 @@ pub use page::{
     NestedResource, Page, PageOptions, PageStore, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage,
 };
 pub use panel::{
-    AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
-    ThemeColor, any_user, panel, user_name,
+    AbilitySubject, AnyPanel, AuthorizeWith, ByName, Colors, Font, HalogenServiceProvider, IntoAbility, NamedAbility,
+    Panel, PanelAbility, PolicyAbility, ThemeColor, Unnamed, any_user, panel, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;

@@ -67,6 +67,10 @@ async fn the_root_view_links_the_renderers_files(app: Application) {
     );
     assert!(fonts < stylesheet && stylesheet < script, "{html}");
     assert!(html.contains(r#"<script type="module" src="http://localhost/vendor/halogen-fixture/app.js?id="#));
+    // The safe areas' insets are 0 on iOS unless the page covers the whole screen.
+    assert!(
+        html.contains(r#"<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">"#)
+    );
 }
 
 #[laravel::test(app = create)]

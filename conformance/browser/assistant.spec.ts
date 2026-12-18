@@ -182,23 +182,29 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     await expect(title, 'the title that he typed stays').toHaveValue(`Suggested excerpt, retitled ${run}`);
 });
 
-test('a viewer is refused with who may, and a question that the script lacks says that it is a script', async ({
+test('a viewer is offered the question that shows a refusal, and one that the script lacks says that it is a script', async ({
     page,
 }) => {
+    const offered = 'Delete the spam comments';
     await signIn(page, 'viewer');
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, en);
     const suggestions = panel.getByRole('list', { name: en['assistant.suggestions'], exact: true });
-    await expect(suggestions, "the viewer may do none of the script's questions").toHaveCount(0);
+    await expect(suggestions.getByRole('button'), 'the viewer may do none of the questions, and sees one refused').toHaveText([
+        offered,
+    ]);
 
-    const refused = await ask(panel, en, 'Delete the spam comments');
+    const refused = await ask(panel, en, offered);
     await expect(refused).toContainText('Only moderators and editors moderate comments.');
     await expect(refused.getByRole('region', { name: en['assistant.proposal.heading'] })).toHaveCount(0);
 
-    // The script's answer to any other question lists none that the viewer may not ask.
+    // The script's answer to any other question lists the one that the viewer is offered alone.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(newsroom('en')[script.otherwiseNone]);
-    for (const { ask: question } of script.questions) await expect(other).not.toContainText(question);
+    await expect(other).toContainText(newsroom('en')[script.otherwise].split(':questions')[0].trim());
+    for (const { ask: question } of script.questions) {
+        if (question === offered) await expect(other).toContainText(question);
+        else await expect(other).not.toContainText(question);
+    }
     await audit(page, 'the assistant after a refusal');
 });
 

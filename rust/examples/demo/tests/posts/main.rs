@@ -1,7 +1,7 @@
 //! The newsroom's posts: the resource's list, form, View page and the related records it shows,
 //! actions, the pages beside them in its sub-navigation (Comments, Tags and the SEO preview), header
 //! widget, the notifications its writes send, its review thread, the article its writer and editor
-//! write together, and the old links that the Redirects plugin keeps.
+//! write together, the old links that the Redirects plugin keeps, and a roles plugin's grants over them.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -19,6 +19,7 @@ mod editable_cells;
 mod export;
 mod fields;
 mod form;
+mod grants;
 mod import;
 mod infolist;
 mod joined_sort;

@@ -6,16 +6,16 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/form"
 
 	"shop/models"
 )
 
-func viewPhone() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role == models.RoleAdmin)
-	}
-}
+// The staff ship to a customer's address; only an admin calls them.
+var viewPhone = ability.New("ContactDetailsPolicy", "view_phone", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role == models.RoleAdmin)
+})
 
 // ContactForm shows the customer's phone number to admins.
 func ContactForm(c *models.Customer) *form.Form {

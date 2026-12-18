@@ -34,8 +34,8 @@
                     { "type": "finish-step" },
                     { "type": "start-step" },
                     { "type": "text-start", "id": "text-1" },
-                    { "type": "text-delta", "id": "text-1", "delta": "Here is this quarter's" },
-                    { "type": "text-delta", "id": "text-1", "delta": " publishing, by section." },
+                    { "type": "text-delta", "id": "text-1", "delta": "Here is this quarter's count, and" },
+                    { "type": "text-delta", "id": "text-1", "delta": " every published post by section." },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },
                     {

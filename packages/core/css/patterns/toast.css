@@ -1,10 +1,11 @@
 /*
- * The room that a docked side panel takes at the window's end, which the panel measures, so that a region at that end
- * or in the middle sits beside it rather than over it.
+ * The room that a side panel takes at the window's end, docked or over the page, which the panel measures, so that a
+ * region at that end or in the middle sits beside it rather than over it, and narrows to the room left beside it.
  */
 :root {
     --side-panel-inset: 0px;
     --toast-offset-end: calc(var(--side-panel-inset) + --spacing(4));
+    --toast-max-width: min(--theme(--container-sm), 100% - var(--toast-offset-end) - --spacing(4));
 }
 
 /*

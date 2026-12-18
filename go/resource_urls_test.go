@@ -77,10 +77,11 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	each := func(*post) auth.Ability[staffer] { return all() }
-	// A host's function builds the resource afresh, as Shop's Orders does.
+	// A host's function builds the resource afresh, as Shop's Orders does, so its posts and its archive share their
+	// policy by its Owner.
 	build := func() *halogen.Resource[post, staffer] {
 		return halogen.For[staffer]().NewResource[post]().
-			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			Policy(halogen.Policy[post, staffer]{Owner: "PostPolicy", ViewAny: all, Create: all, Update: each, Delete: each}).
 			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 			RecordActions(action.NewRecordAction(markAsShipped{}))

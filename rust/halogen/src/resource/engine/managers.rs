@@ -12,6 +12,7 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, Operation, has_uploads, item_form_fields};
+use crate::panel::AbilityList;
 use crate::relation_manager::HeaderActions;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource, Write, WriteKind};
 use crate::schema::Icon;
@@ -58,6 +59,13 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// relationship selects choose records of. None by default.
     fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
         Vec::new()
+    }
+
+    /// Lists in `list` what the manager's parts check, which the panel lists under its owner's
+    /// resource: its actions' own `authorize` and the abilities of its form, table and modals. None by
+    /// default.
+    fn list_abilities<'p>(&'p self, list: &mut AbilityList<'p, U>) {
+        let _ = list;
     }
 
     /// The columns of the manager's table that link to their related record, each with the related

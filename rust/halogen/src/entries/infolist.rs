@@ -16,6 +16,7 @@ use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, Shown, positions, tuples};
 use crate::model_column::RelationValue;
+use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
@@ -610,18 +611,36 @@ impl InfolistSpec {
             .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
     }
 
+    /// Lists in `list` the `visible_for` of the infolist's layouts, entries and URL actions.
+    pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
+        for layout in self.all_layouts() {
+            list.field(layout.shown.visible_for.as_ref());
+            for action in layout.header.into_iter().flat_map(|(_, actions)| actions) {
+                action.list_abilities(list);
+            }
+        }
+        for shown in self.all_entries() {
+            let base = shown.entry.base();
+            list.field(base.visible_ability());
+            if let Some(action) = base.shown_suffix() {
+                action.list_abilities(list);
+            }
+        }
+    }
+
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
         let layouts = self.all_layouts().flat_map(|layout| {
-            let method = layout.shown.visible_for.as_ref().map(FieldAbility::method);
-            layout.entries.into_iter().map(move |name| (name, method))
+            let ability = layout.shown.visible_for.as_ref().and_then(FieldAbility::ability);
+            layout.entries.into_iter().map(move |name| (name, ability))
         });
-        let entries = self
-            .all_entries()
-            .map(|shown| (shown.entry.base().name(), shown.entry.base().visible_for_method()));
+        let entries = self.all_entries().map(|shown| {
+            let base = shown.entry.base();
+            (base.name(), base.visible_ability().and_then(FieldAbility::ability))
+        });
         layouts
             .chain(entries)
-            .filter_map(|(name, method)| Some(ComponentAbility::entry(name, method?)))
+            .filter_map(|(name, ability)| Some(ComponentAbility::entry(name, ability?)))
             .collect()
     }
 

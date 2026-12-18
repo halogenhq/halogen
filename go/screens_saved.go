@@ -31,7 +31,7 @@ func (p *panel) screensServe(r *web.Request) error {
 	if r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey) {
 		return notFound
 	}
-	if settings.VisibleFor != nil && settings.VisibleFor(r) != nil {
+	if settings.VisibleFor != nil && settings.VisibleFor.Check(r) != nil {
 		return notFound
 	}
 
@@ -41,7 +41,7 @@ func (p *panel) screensServe(r *web.Request) error {
 func (p *panel) canShareScreens(r *web.Request) bool {
 	share := p.ai.assistant.ShareScreens
 
-	return share != nil && share(r) == nil
+	return share != nil && share.Check(r) == nil
 }
 
 func (p *panel) screenURL(r *web.Request, id string) string {

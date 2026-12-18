@@ -56,7 +56,7 @@ func (Settings) Defaults() Settings {
 // The staff who read the settings open it, and only the editors save it. It
 // sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
-	return halogen.NewPage[Settings]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
+	return halogen.NewPage[Settings]("Settings", policies.ViewSettings).
 		NavigationIcon(schema.IconSettings).
 		// The settings lead the Website cluster's sub-navigation.
 		NavigationSort(1).

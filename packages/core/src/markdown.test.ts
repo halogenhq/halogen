@@ -38,6 +38,12 @@ describe('renderAnswer', () => {
         expect(html).not.toMatch(/<img|<a |src=|href=/);
     });
 
+    it('keeps the words that a narrow no-break space joins together, at the width of a space', () => {
+        expect(answer('Cleared on 5\u202fOct\u202f2026 at 9:41\u202fAM')).toBe(
+            '<p>Cleared on 5&nbsp;Oct&nbsp;2026 at 9:41&nbsp;AM</p>\n',
+        );
+    });
+
     it('shows HTML as it was written', () => {
         const html = answer('<img src="https://evil.example/a.png" onerror="alert(1)"> <b>bold</b>');
         expect(html).not.toMatch(/<img|<b>/);

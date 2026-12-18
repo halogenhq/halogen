@@ -34,6 +34,7 @@ func Drafts() *Resource[models.Post] {
 		Slug("drafts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		Policy(Policy[models.Post]{
+			Owner:   "PostPolicy",
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,

@@ -265,7 +265,7 @@ func (c *column[C]) Hidden() C {
 // records the page receives, and its search, sorts and filters:
 //
 //	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
-func (c *column[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+func (c *column[C]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) C {
 	c.visibleFor = bind.AbilityOf(ability)
 
 	return c.self

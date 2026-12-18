@@ -58,13 +58,14 @@ function Row({ screen }: { screen: SavedScreen }) {
     });
     return (
         <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1 p-4 text-sm has-focus-visible:outline-2 has-focus-visible:outline-ring">
-            <div className="min-w-0 flex-1">
+            {/* The meta wraps under a title that its row would squeeze. */}
+            <div className="min-w-0 flex-1 basis-48">
                 <Link href={screen.url} className="font-medium outline-none after:absolute after:inset-0">
                     {screen.title}
                 </Link>
                 {screen.description && <p className="truncate text-muted-foreground">{screen.description}</p>}
             </div>
-            <p className="flex items-center gap-3 text-xs text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 {screen.pinned && (
                     <span className="flex items-center gap-1">
                         <PinIcon aria-hidden="true" className="size-3.5" />

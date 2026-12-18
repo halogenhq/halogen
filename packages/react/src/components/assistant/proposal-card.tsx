@@ -1,5 +1,6 @@
 import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
+import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
@@ -126,22 +127,31 @@ export function ProposalCard({
     );
 }
 
-// A proposal's records, each with the first line that tells it apart, and how many more the approval writes.
+// Whether its summary already names its one record, as `Publish “Rust in production”`.
+export function namesItsRecord(proposal: Proposal): boolean {
+    return proposal.records.length === 1 && (proposal.count ?? 1) === 1;
+}
+
+// A proposal's records, each with the first line that tells it apart, and how many more the approval writes. The one
+// record that the summary names keeps its line alone.
 export function ProposalRecords({ proposal }: { proposal: Proposal }) {
     const t = useTranslator();
     const named = proposal.records.slice(0, NAMED_RECORDS);
     // The approval runs on every record that the proposal froze, so the card counts those it doesn't name.
     const unnamed = (proposal.count ?? proposal.records.length) - named.length;
     if (named.length === 0) return null;
+    if (namesItsRecord(proposal)) {
+        return named[0].description ? <p className="text-muted-foreground">{named[0].description}</p> : null;
+    }
     return (
         // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.
         <ul className="flex list-disc flex-col gap-2 ps-5">
             {named.map((record, index) => (
                 <li key={index}>
                     {record.url ? (
-                        <a className="link-underline" href={record.url}>
+                        <Link className="link-underline" href={record.url}>
                             {record.title}
-                        </a>
+                        </Link>
                     ) : (
                         record.title
                     )}

@@ -157,4 +157,6 @@ pub enum Records {
     StyleGuideWriters,
     #[key("refusals.admins_choose_role")]
     AdminsChooseRole,
+    #[key("refusals.admins_see_access")]
+    AdminsSeeAccess,
 }

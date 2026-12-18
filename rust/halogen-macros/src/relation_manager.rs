@@ -1024,6 +1024,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 self.parts.modal_forms()
             }
 
+            fn list_abilities<'p>(&'p self, list: &mut ::halogen::macro_support::AbilityList<'p, #user>) {
+                self.parts.list_abilities(list)
+            }
+
             fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
                 ::halogen::macro_support::related_links(&self.parts.table, self.parts.model)
             }

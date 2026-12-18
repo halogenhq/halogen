@@ -1,0 +1,8 @@
+/*
+ * The room that a notch, the rounded corners and the home indicator take at the window's edges, which the root view's
+ * `viewport-fit=cover` hands to the page. A layer fixed against those edges pads by it, and the page's own content
+ * keeps clear of a landscape notch through the body's padding (`tokens.css`).
+ */
+@utility safe-area-pad {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}

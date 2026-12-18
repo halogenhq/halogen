@@ -91,6 +91,21 @@ The panel's other pages are the built-in ones that a visit opens, so a login pag
 
 Both lists grow with the bundle's chunks, so cut the code by the pages that use it rather than by what any two modules share. Import a page's layout in the page's own module and set it as Inertia's persistent `layout`, so that the manifest lists it among the page's imports.
 
+A panel with asset modules writes its [import map](#the-import-map) before every module script. The map holds the shared specifiers and the chunks of every embedded module, since any module may load with a later page. A `<link rel="modulepreload">` follows for each asset module that the page needs and each chunk that the module imports statically, as the [asset module contract](asset-module-contract.md#loading-and-versions) decides.
+
+The stylesheets' links come next, in this order, and the brand's variables after them:
+
+| Order | Stylesheet |
+|---|---|
+| 1 | `fonts.css` |
+| 2 | The renderer's `app.css`, or the application's theme in its place |
+| 3 | The [theme presets](themes.md), in the order the panel adds them |
+| 4 | The stylesheets of the asset modules that the page needs |
+| 5 | `<meta name="halogen-module-stylesheets" content="">`, when any module loads on demand |
+| 6 | The panel's own stylesheets |
+
+`loadAssetModules` links the stylesheets of a module that a later page loads before that meta. The panel's own stay last, so the application's rules win over the plugins'.
+
 Keep the request's nonce on the scripts and styles that the browser creates, which core exports as `cspNonce`. Generate no code at run time, and add no second router that bypasses the panel's request handling.
 
 ## Render on the server
@@ -125,7 +140,7 @@ The server renders the dashboard, the schema pages, the resources' pages and the
 
 ## The import map
 
-Every renderer shares `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core` through the runtime entries above, and an application's module leaves these specifiers external. The same map carries the chunks of the plugins' embedded asset modules at their content hashes, as the [asset module contract](asset-module-contract.md#loading-and-versions) describes.
+Every renderer shares `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core` through the runtime entries above, and an application's module leaves these specifiers external. The same map carries the chunks of every embedded asset module at their content hashes, those of a module that the page doesn't load included, as the [asset module contract](asset-module-contract.md#loading-and-versions) describes.
 
 The rich editor of every renderer runs on `@tiptap/core`, so an extension that imports it works under each of them. An extension that draws its node with a framework's components belongs in that renderer's module.
 
@@ -168,10 +183,14 @@ Core's [`followSession`](javascript-core.md#an-ended-session) answers the `401`:
 
 ## The registry
 
-Load `panel.assetModules` through `loadAssetModules` before the first page resolves. Then use the loaders that the application registered for its components, pages, elements, icons and editor extensions. A feature's code loads on first use, behind a placeholder that stays inside the component's region.
+Resolve each page with `loadAssetModules(modulesOf(page))`, which loads the asset modules that the page needs, with their stylesheets. Then use the loaders that the application registered for its components, pages, elements, icons and editor extensions. A feature's code loads on first use, behind a placeholder that stays inside the component's region.
+
+A partial reload or a deferred prop can bring a component whose module the page didn't load. Before you show a component as unknown, suspend on `moduleLoading(name, panel.assetModules)` behind its placeholder, and look it up again once that load settles.
 
 | Function | What the renderer reads |
 |---|---|
+| `modulesOf`, `loadAssetModules` | The asset modules that a page needs, and their load |
+| `moduleLoading` | The load of the module that lists a component and hasn't loaded yet, or `undefined` |
 | `registeredComponent` | A custom field, column, entry, widget or render hook's component |
 | `registeredPage` | A custom page's component |
 | `registeredElement`, `defineHalogenElement` | A custom element's registration, and its tag once the module defines it |
@@ -207,7 +226,7 @@ A renderer provides six templates, named `component.field`, `component.column`, 
 | `extensions.vite.config` | `entry`, `out_dir`, `file_name`, `external`, `build_script`, `watch_script` | The asset module's Vite config, with the import map's specifiers external and the manifest beside the module |
 | `theme.css` | `stylesheet`, `build` | A theme that imports the renderer's stylesheet |
 
-The Vite template builds in library mode into a directory of its own, emptied on each build, with `build.manifest: 'manifest.json'` and Vite's default chunk names, which hold each chunk's content hash. The [asset module contract](asset-module-contract.md#loading-and-versions) explains how the server reads that manifest.
+The Vite template builds in library mode into a directory of its own, emptied on each build, with `build.manifest: 'manifest.json'` and Vite's default chunk names, which hold each chunk's content hash. The [asset module contract](asset-module-contract.md#vite-builds) explains how the server reads that manifest.
 
 The templates have one source, the renderer's frontend package: the React renderer keeps them in `packages/react/stubs`, where its tests fill each one as the generators do and type-check the result with TypeScript's compiler. Each edition's server package carries a copy of that directory, and its tests fail when the copy differs from the source.
 

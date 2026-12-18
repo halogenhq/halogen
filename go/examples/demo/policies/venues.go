@@ -6,41 +6,37 @@ import (
 	"go.laravel.com/auth"
 
 	"demo/models"
+
+	"halogenhq.dev/halogen/ability"
 )
 
 // ViewAnyVenues lets every staff member read the venues, where the meetups
 // they write up and attend are held.
-func ViewAnyVenues() auth.Ability[models.User] {
-	return allow
-}
+var ViewAnyVenues = ability.New("VenuePolicy", "view_any", allow)
 
 // ViewVenue lets every staff member read a venue's page.
-func ViewVenue(*models.Venue) auth.Ability[models.User] {
-	return allow
-}
+var ViewVenue = ability.NewRecord("VenuePolicy", "view", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return allow(ctx, user)
+})
 
 // CreateVenue lets the community team book a venue.
-func CreateVenue() auth.Ability[models.User] {
-	return books
-}
+var CreateVenue = ability.New("VenuePolicy", "create", books)
 
 // UpdateVenue lets the community team fix a venue's details.
-func UpdateVenue(*models.Venue) auth.Ability[models.User] {
-	return books
-}
+var UpdateVenue = ability.NewRecord("VenuePolicy", "update", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return books(ctx, user)
+})
 
 // DeleteVenue lets the community team drop a venue.
-func DeleteVenue(*models.Venue) auth.Ability[models.User] {
-	return books
-}
+var DeleteVenue = ability.NewRecord("VenuePolicy", "delete", func(ctx context.Context, user *models.User, _ *models.Venue) error {
+	return books(ctx, user)
+})
 
 // ViewVenueDetails lets the admins and the moderators, who open the venue on
 // the night, read its details: its door code, its Wi-Fi and who to call.
-func ViewVenueDetails() auth.Ability[models.User] {
-	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleModerator)
-	}
-}
+var ViewVenueDetails = ability.New("VenuePolicy", "view_details", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleModerator)
+})
 
 func books(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {

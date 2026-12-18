@@ -1,9 +1,10 @@
 //! The contract's naming rule (`contract/README.md`, "Wire IDs"): how a resource's slug and labels, an
 //! action's ID, a widget's name and a page's or a cluster's slug and title derive from the name that
 //! the host declares, and the keys of tabs, wizard steps, lazy sections, relation groups and actions
-//! from their labels, the same in every language. Halogen's macros derive a type's IDs at compile
-//! time and its builders a model's labels and a label's key at boot, all through these functions,
-//! and `conformance/vectors/names.json` holds the cases that every language passes.
+//! from their labels, the same in every language, and how an ability that a panel checks is named.
+//! Halogen's macros derive a type's IDs at compile time and its builders a model's labels and a label's
+//! key at boot, all through these functions, and `conformance/vectors/names.json` and
+//! `ability-names.json` hold the cases that every language passes.
 
 /// The words of a declared name: each run of letters and digits, split before a capital that
 /// follows a lowercase letter or a digit, and before the last capital of a run of capitals when a
@@ -85,6 +86,39 @@ pub fn is_kebab(id: &str) -> bool {
         && id
             .split('-')
             .all(|word| !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+}
+
+/// The name of the ability that `owner`'s `method` decides, `Owner::method`, as
+/// `conformance/vectors/ability-names.json` holds its cases. The owner is an identifier, an ASCII
+/// letter and then ASCII letters, digits and underscores, such as `PostPolicy` or `policies`. The
+/// method is in snake case, a lowercase ASCII letter and then lowercase ASCII letters, digits and
+/// underscores, such as `view_fee`. Anything else names nothing.
+///
+/// # Errors
+///
+/// Why `owner` and `method` name nothing, such as `the method isn't in snake case`.
+pub fn ability(owner: &str, method: &str) -> Result<String, &'static str> {
+    let is_identifier = |name: &str, first: fn(&u8) -> bool, rest: fn(&u8) -> bool| {
+        let mut bytes = name.bytes();
+        bytes.next().is_some_and(|byte| first(&byte)) && bytes.all(|byte| rest(&byte))
+    };
+    if owner.is_empty() {
+        return Err("no owner");
+    }
+    if method.is_empty() {
+        return Err("no method");
+    }
+    if !is_identifier(owner, u8::is_ascii_alphabetic, |byte| {
+        byte.is_ascii_alphanumeric() || *byte == b'_'
+    }) {
+        return Err("the owner isn't an identifier");
+    }
+    if !is_identifier(method, u8::is_ascii_lowercase, |byte| {
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_'
+    }) {
+        return Err("the method isn't in snake case");
+    }
+    Ok(format!("{owner}::{method}"))
 }
 
 #[cfg(test)]
