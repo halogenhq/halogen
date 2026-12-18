@@ -2100,7 +2100,7 @@ dependencies = [
 [[package]]
 name = "halogen-backup"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-backup?branch=main#dd7064d536beb7b50ab6817af83fea852cf81a74"
+source = "git+https://github.com/halogenhq/halogen-backup?branch=main#e368366fa3c3600fd06dfa6c70db815f529a7dbe"
 dependencies = [
  "halogen",
  "laravel-rust",
