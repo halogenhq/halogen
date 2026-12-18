@@ -535,6 +535,69 @@ describe('the assistant', () => {
         client.mockRestore();
         localStorage.clear();
     });
+
+    it('follows its end as a part grows, stops when the user scrolls up, and brings what the user sends into view', async () => {
+        withAssistant();
+        localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
+        const resized: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resized.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        let respond: (data: object) => void = () => {};
+        const request = vi.fn(
+            () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
+        );
+        const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
+        const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+        render(<Assistant tools={() => null} />);
+        const created = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z' };
+        await act(async () =>
+            respond({
+                conversation: { id: 'c1', title: 'How did publishing go?', lastMessageAt: created.createdAt },
+                messages: [
+                    { id: 'm1', role: 'user', metadata: created, parts: [{ type: 'text', text: 'How did it go?' }] },
+                    {
+                        id: 'm2',
+                        role: 'assistant',
+                        metadata: { ...created, status: 'completed' },
+                        parts: [{ type: 'text', text: 'Twelve posts went out.', state: 'done' }],
+                    },
+                ],
+            }),
+        );
+        const scroller = screen.getByText('Twelve posts went out.').closest<HTMLElement>('.overflow-y-auto')!;
+        let height = 1000;
+        Object.defineProperty(scroller, 'scrollHeight', { get: () => height });
+        Object.defineProperty(scroller, 'clientHeight', { get: () => 400 });
+        const grow = (to: number) => {
+            height = to;
+            act(() => resized.forEach((callback) => callback()));
+        };
+
+        grow(1600);
+        expect(scroller.scrollTop).toBe(1600);
+        scroller.scrollTop = 300;
+        fireEvent.scroll(scroller);
+        grow(2000);
+        expect(scroller.scrollTop).toBe(300);
+
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        fireEvent.change(box, { target: { value: 'And last quarter?' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(screen.getByText('And last quarter?')).toBeTruthy();
+        expect(scroller.scrollTop).toBe(2000);
+        client.mockRestore();
+        fetch.mockRestore();
+        vi.unstubAllGlobals();
+        localStorage.clear();
+    });
 });
 
 describe('an answered proposal', () => {
