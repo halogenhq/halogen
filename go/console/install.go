@@ -205,7 +205,7 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 		"Setters":      setters,
 	}
 	// A flag for a panel that exists writes what the flag adds alone.
-	var created error = fs.ErrExist
+	created := fs.ErrExist
 	if i.renderer != "" {
 		source, err := render(base, "panel.go.stub", data)
 		if err != nil {
