@@ -29,21 +29,18 @@ const WIDTHS = {
     third: 'col-span-full @2xl:col-span-3 @4xl:col-span-2',
 };
 
-type Props = {
-    view: View;
-    // The element of each part's heading, under the page's title or under the screen's in a message.
-    heading: 'h2' | 'h5';
-};
+// On its own page, under the page's title, or in an answer, under the screen's title in a message.
+type Place = 'page' | 'answer';
 
 // A screen's parts in the order that it gives them, each with the data that its own URL answers. A part that names
 // something gone or closed to the viewer comes as a notice, in its place.
-export function ScreenView({ view, heading }: Props) {
+export function ScreenView({ view, place }: { view: View; place: Place }) {
     return (
         <div className="@container">
             <div className="grid grid-cols-1 gap-sections @2xl:grid-cols-6">
                 {view.parts.map((part, index) => (
                     <div key={index} className={cn('min-w-0', WIDTHS[part.width ?? 'full'])}>
-                        <Part part={part} index={index} heading={heading} />
+                        <Part part={part} index={index} place={place} />
                     </div>
                 ))}
             </div>
@@ -51,7 +48,9 @@ export function ScreenView({ view, heading }: Props) {
     );
 }
 
-function Part({ part, index, heading: Heading }: { part: ScreenPartView; index: number; heading: Props['heading'] }) {
+type PartProps = { part: ScreenPartView; index: number; place: Place };
+
+function Part({ part, index, place }: PartProps) {
     switch (part.type) {
         case 'text':
             return <Text text={part.text ?? ''} />;
@@ -63,7 +62,7 @@ function Part({ part, index, heading: Heading }: { part: ScreenPartView; index: 
                 </p>
             );
         default:
-            return <DataPart part={part} index={index} heading={Heading} />;
+            return <DataPart part={part} index={index} place={place} />;
     }
 }
 
@@ -98,16 +97,9 @@ function usePartData(part: ScreenPartView, params: ListParams | undefined) {
     return { ...state, retry: () => setReads((count) => count + 1) };
 }
 
-function DataPart({
-    part,
-    index,
-    heading: Heading,
-}: {
-    part: ScreenPartView;
-    index: number;
-    heading: Props['heading'];
-}) {
+function DataPart({ part, index, place }: PartProps) {
     const t = useTranslator();
+    const Heading = place === 'page' ? 'h2' : 'h5';
     const [params, setParams] = useState<ListParams>();
     const { data, loading, failed, retry } = usePartData(part, params);
     const label = trim(t('widgets.loading', { heading: part.heading ?? '' }));
@@ -129,7 +121,15 @@ function DataPart({
         );
     } else if (data) {
         body = (
-            <Data part={part} data={data} index={index} loading={loading} visit={setParams} fallback={placeholder} />
+            <Data
+                part={part}
+                data={data}
+                index={index}
+                loading={loading}
+                visit={setParams}
+                fallback={placeholder}
+                place={place}
+            />
         );
     }
     // A table is framed as a table, under its own heading, and figures are a row of cards of their own.
@@ -165,6 +165,7 @@ function Data({
     loading,
     visit,
     fallback,
+    place,
 }: {
     part: ScreenPartView;
     data: ScreenPartData;
@@ -172,6 +173,7 @@ function Data({
     loading: boolean;
     visit: (params: ListParams) => void;
     fallback: ReactNode;
+    place: Place;
 }) {
     switch (data.type) {
         case 'stats':
@@ -179,7 +181,7 @@ function Data({
         case 'chart':
             return (
                 <BrowserSuspense fallback={fallback}>
-                    <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} />
+                    <ChartWidget data={data.chart} name={`part-${index}`} prop="" heading={part.heading} colorsGroups />
                 </BrowserSuspense>
             );
         case 'table':
@@ -191,6 +193,7 @@ function Data({
                         listUrl={part.listUrl}
                         namespace={`part-${index}`}
                         source={{ visit, loading }}
+                        inAnswer={place === 'answer'}
                     />
                 </Suspense>
             );

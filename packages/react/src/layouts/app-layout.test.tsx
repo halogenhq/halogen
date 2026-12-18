@@ -108,7 +108,13 @@ describe("a page's own props", () => {
 describe('the page heading', () => {
     it('focuses the heading once a slow visit removes the skeleton', async () => {
         const { page } = renderLayout('/admin/categories');
-        const visit = { url: new URL('/admin/categories', location.href), method: 'get', only: [] };
+        const visit = {
+            url: new URL('/admin/categories', location.href),
+            method: 'get',
+            only: [],
+            except: [],
+            reset: [],
+        };
         act(() => {
             document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
         });

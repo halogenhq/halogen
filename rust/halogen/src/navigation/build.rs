@@ -238,11 +238,12 @@ pub(super) async fn navigation<U: PanelUser>(
     if !panel.navigation.items.iter().any(NavigationItem::is_activity) {
         entries.extend(activity_entry(panel, user).await?);
     }
+    let mut groups = group(&panel.navigation.groups, entries);
     // The saved screens are closed while an admin acts as the user, as the assistant is.
     if !impersonated {
-        entries.extend(screens_entry(panel, user).await?);
+        groups.extend(screens_group(panel, user).await?);
     }
-    Ok(group(&panel.navigation.groups, entries))
+    Ok(groups)
 }
 
 pub(super) async fn creatable_resources<U: PanelUser>(
@@ -284,9 +285,12 @@ pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: O
     Ok(ability.check(user).await?.allowed())
 }
 
-// Screens, for a user who may open the saved screens, after the panel's own items, with the pinned ones under it: their
-// own, and those that others pinned and shared.
-async fn screens_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
+// Screens, for a user who may open the saved screens, in the assistant's group after the panel's, with the pinned ones
+// under it: their own, and those that others pinned and shared.
+async fn screens_group<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: Option<&U>,
+) -> laravel::Result<Option<schema::NavigationGroup>> {
     let (Some(store), Some(assistant), Some(user)) = (&panel.ai.screens, &panel.ai.assistant, user) else {
         return Ok(None);
     };
@@ -310,19 +314,20 @@ async fn screens_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> l
             }
         })
         .collect();
-    Ok(Some(Entry {
-        group: None,
-        target: None,
-        parent: None,
-        item: schema::NavigationItem {
+    let mut screens = schema::NavigationGroup {
+        label: Some(panel.trans("assistant.title", &[])),
+        items: vec![schema::NavigationItem {
             label: panel.trans("screens.title", &[]),
             active_pattern: format!("{url}*"),
             url,
             icon: Some(Icon::LayoutDashboard),
             children,
             ..schema::NavigationItem::default()
-        },
-    }))
+        }],
+        ..schema::NavigationGroup::default()
+    };
+    screens.icon_nodes = icon_nodes::of(&screens);
+    Ok(Some(screens))
 }
 
 async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {

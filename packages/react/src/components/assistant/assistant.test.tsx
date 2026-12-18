@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import type { ConversationMessage, ToolMessagePart } from '@halogenhq/core';
+import { userStorageKey, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
 import { offerContext } from '@halogenhq/core/assistant-context';
-import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { http, router, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Assistant } from '@/components/assistant/assistant';
+import { AssistantButton } from '@/components/assistant/assistant-button';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
 import { ProposalCard } from '@/components/assistant/proposal-card';
@@ -98,7 +100,7 @@ describe('the composer', () => {
         const working = composer({ reading: true, status: 'running' });
         fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
         expect(working.onStop).toHaveBeenCalledOnce();
-        expect(screen.getByRole('status').textContent).toBe('Working…');
+        expect(screen.getByRole('status').textContent).toBe('');
         cleanup();
 
         composer({ failure: { message: 'You have sent 10 messages in a minute.', retryAfter: 42 } });
@@ -114,6 +116,12 @@ describe('the composer', () => {
         expect(screen.getByText('2 characters too many')).toBeTruthy();
         fireEvent.keyDown(box, { key: 'Enter' });
         expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("sits on the panel's surface in dark mode, as the panel's fields do", () => {
+        const { box } = composer();
+        expect(box.className).toContain('dark:bg-transparent');
+        expect(box.className).not.toContain('dark:bg-input/30');
     });
 
     it('gives the focus back to the page with Escape', () => {
@@ -139,6 +147,7 @@ const proposal = (id: string, title: string): ToolMessagePart => ({
         id,
         descriptor: {
             label: 'Publish',
+            summary: `Publish “${title}”`,
             expiresAt: '2026-12-17T09:00:00Z',
             records: [{ title }],
             changes: [{ field: 'stage', label: 'Stage', old: 'ready', new: 'published' }],
@@ -147,7 +156,7 @@ const proposal = (id: string, title: string): ToolMessagePart => ({
 });
 
 describe('a proposal', () => {
-    it("shows the server's words, a field from its old value to the new one, and answers all at once or each", () => {
+    it("shows the server's words, a field from its old value to the new one, and answers all at once", () => {
         const onAnswer = vi.fn();
         render(
             <ProposalCard
@@ -156,15 +165,32 @@ describe('a proposal', () => {
             />,
         );
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
-        expect(card.textContent).toContain('Rust in production');
+        expect(screen.getByText('Publish “Rust in production”').tagName).toBe('P');
         expect(card.textContent).toContain('ready → published');
         fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
-        expect(onAnswer).toHaveBeenLastCalledWith([
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
             { id: 'a1', approved: true },
             { id: 'a2', approved: true },
         ]);
-        fireEvent.click(screen.getAllByRole('button', { name: 'Decline' })[1]);
-        expect(onAnswer).toHaveBeenLastCalledWith([{ id: 'a2', approved: false }]);
+    });
+
+    it("keeps each proposal's answer until the last one, and sends them together, as the step goes on once all are answered", () => {
+        const onAnswer = vi.fn();
+        render(
+            <ProposalCard
+                calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                onAnswer={onAnswer}
+            />,
+        );
+        const [, second] = screen.getAllByRole('button', { name: 'Decline' });
+        fireEvent.click(second);
+        expect(onAnswer).not.toHaveBeenCalled();
+        expect(second.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[0]);
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith([
+            { id: 'a1', approved: true },
+            { id: 'a2', approved: false },
+        ]);
     });
 
     it("shows what an action runs with under its fields' labels, and the value that a secret field takes", () => {
@@ -186,6 +212,35 @@ describe('a proposal', () => {
         render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
         const items = screen.getAllByRole('listitem').map((item) => item.textContent);
         expect(items).toEqual(['First pending comment', 'and 39 more records']);
+        // A save says nothing of an undo, which another save gives.
+        expect(screen.queryByText('You can undo this.')).toBeNull();
+        expect(screen.queryByText("This can't be undone.")).toBeNull();
+    });
+
+    it('names five records with the line that tells each apart, counts the rest, and says whether it can be undone', () => {
+        const call = proposal('a5', 'First pending comment');
+        call.approval!.descriptor = {
+            label: 'Approve',
+            summary: 'Approve 12 comments',
+            expiresAt: '2026-12-17T09:00:00Z',
+            records: Array.from({ length: 7 }, (_, index) => ({
+                title: `Comment by Thu Ha Nguyen ${index + 1}`,
+                description: `Line ${index + 1} of the comment`,
+            })),
+            count: 12,
+            undoable: true,
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toHaveLength(6);
+        expect(items[0]).toBe('Comment by Thu Ha Nguyen 1Line 1 of the comment');
+        expect(items[5]).toBe('and 7 more records');
+        expect(screen.getByText('You can undo this.')).toBeTruthy();
+        cleanup();
+
+        call.approval!.descriptor = { ...call.approval!.descriptor, undoable: false };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        expect(screen.getByText("This can't be undone.")).toBeTruthy();
     });
 });
 
@@ -224,6 +279,45 @@ describe('a message', () => {
         expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it('opens a step to its arguments as rows, and to their JSON after them', async () => {
+        const input = { resource: 'posts', filters: { stage: 'review' }, columns: ['title', 'stage'], search: '' };
+        const message: ConversationMessage = {
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't1',
+                    toolName: 'list-records',
+                    input,
+                    state: 'output-available',
+                    output: { summary: 'Listed 2 posts' },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation={undefined}
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Listed 2 posts/ }));
+        const terms = await screen.findAllByRole('term');
+        expect(terms.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+            ['resource', 'posts'],
+            ['filters.stage', 'review'],
+            ['columns', 'title, stage'],
+            ['search', 'Empty'],
+        ]);
+        const json = screen.getByText('The arguments as JSON');
+        expect(terms[0].compareDocumentPosition(json) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(json.nextElementSibling?.tagName).toBe('PRE');
+        expect(JSON.parse(json.nextElementSibling!.textContent!)).toEqual(input);
     });
 
     it("says that a call showed a screen, whose own title heads the screen's card", () => {
@@ -328,6 +422,163 @@ describe('a message', () => {
         expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
         expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
         post.mockRestore();
+    });
+});
+
+function withAssistant(suggestions = ['What waits for a review?']) {
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts',
+        component: 'Halogen/Resources/Index',
+        props: {
+            panel: {
+                path: '/admin',
+                locale: 'en',
+                catalogUrl: english,
+                assistant: { conversationsUrl: '/admin/assistant/conversations', suggestions },
+            },
+            auth: { user: { id: 1 } },
+        },
+    } as unknown as ReturnType<typeof usePage>);
+}
+
+describe('the assistant', () => {
+    it("opens from the top bar's message icon", () => {
+        withAssistant();
+        render(<AssistantButton />);
+        const icon = screen.getByRole('button', { name: 'Open the assistant' }).querySelector('svg');
+        expect(icon?.classList.contains('lucide-message-square-text')).toBe(true);
+    });
+
+    it('offers its suggestions as rows, each led by an arrow, that ask their question', () => {
+        withAssistant(['What waits for a review?', 'Publish the ready ones']);
+        const fetch = vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+        render(<Assistant tools={() => null} />);
+        const rows = within(screen.getByRole('list', { name: 'Questions to start with' })).getAllByRole('button');
+        expect(rows.map((row) => row.textContent)).toEqual(['What waits for a review?', 'Publish the ready ones']);
+        expect(rows[0].firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+        fireEvent.click(rows[1]);
+        expect(fetch).toHaveBeenCalledWith(
+            '/admin/assistant/conversations',
+            expect.objectContaining({ method: 'POST', body: JSON.stringify({ text: 'Publish the ready ones' }) }),
+        );
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+        expect(screen.getByText('Publish the ready ones')).toBeTruthy();
+        fetch.mockRestore();
+    });
+
+    it("holds the answer's place while the run works, until its text comes", async () => {
+        withAssistant();
+        let write: (chunk: object) => void = () => {};
+        const body = new ReadableStream<Uint8Array>({
+            start: (controller) => {
+                write = (chunk) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+            },
+        });
+        const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
+        render(<Assistant tools={() => null} />);
+        const box = screen.getByRole('textbox', { name: 'Message' });
+        fireEvent.change(box, { target: { value: 'Which posts wait?' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        const [mine, pending] = within(screen.getByRole('list')).getAllByRole('listitem');
+        expect(mine.textContent).toContain('Which posts wait?');
+        expect(pending.textContent).toBe('Working…');
+        expect(document.querySelector('[data-halogen-assistant] [role="status"]')?.textContent).toBe('');
+
+        const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' };
+        await act(async () => {
+            write({ type: 'start', messageId: 'm2', messageMetadata: metadata });
+            write({ type: 'start-step' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        expect(screen.getByText('Working…')).toBeTruthy();
+        await act(async () => {
+            write({ type: 'text-start', id: 'x1' });
+            write({ type: 'text-delta', id: 'x1', delta: 'Two posts wait.' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+        expect(screen.getByText('Two posts wait.')).toBeTruthy();
+        expect(screen.queryByText('Working…')).toBeNull();
+        fetch.mockRestore();
+        localStorage.clear();
+    });
+
+    it('opens the kept conversation again, without the suggestions of an empty one while it loads', async () => {
+        withAssistant();
+        localStorage.setItem(userStorageKey('assistant', { auth: { user: { id: 1 } } } as never, '/admin'), 'c1');
+        let respond: (data: object) => void = () => {};
+        const request = vi.fn(
+            () => new Promise((resolve) => (respond = (data) => resolve({ data: JSON.stringify(data) }))),
+        );
+        const client = vi.spyOn(http, 'getClient').mockReturnValue({ request } as never);
+        render(<Assistant tools={() => null} />);
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/assistant/conversations/c1' }));
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+
+        const created = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z' };
+        await act(async () =>
+            respond({
+                conversation: { id: 'c1', title: 'Which posts wait?', lastMessageAt: created.createdAt },
+                messages: [
+                    { id: 'm1', role: 'user', metadata: created, parts: [{ type: 'text', text: 'Which posts wait?' }] },
+                    {
+                        id: 'm2',
+                        role: 'assistant',
+                        metadata: { ...created, status: 'completed' },
+                        parts: [{ type: 'text', text: 'Two posts wait.', state: 'done' }],
+                    },
+                ],
+            }),
+        );
+        expect(screen.getByText('Which posts wait?')).toBeTruthy();
+        expect(screen.getByText('Two posts wait.')).toBeTruthy();
+        expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
+        client.mockRestore();
+        localStorage.clear();
+    });
+});
+
+describe('an answered proposal', () => {
+    const answered = (approved: boolean): ConversationMessage => ({
+        id: 'm3',
+        role: 'assistant',
+        metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+        parts: [
+            {
+                type: 'dynamic-tool',
+                toolCallId: 't3',
+                toolName: 'run-action',
+                input: { resource: 'comments', action: 'approve-selected' },
+                state: approved ? 'output-available' : 'output-denied',
+                ...(approved && { output: { summary: 'Ran Approve' } }),
+                approval: {
+                    id: 'a6',
+                    approved,
+                    descriptor: {
+                        label: 'Approve',
+                        summary: 'Approve 10 comments',
+                        expiresAt: '2026-12-17T09:00:00Z',
+                        records: [{ title: 'Comment by Thu Ha Nguyen', description: 'Great read.' }],
+                        count: 10,
+                        undoable: true,
+                    },
+                },
+            },
+        ],
+    });
+
+    it('stays as a line of what the user approved, which opens to the records that it named', () => {
+        render(<Message message={answered(true)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).toBeNull();
+        expect(screen.queryByText('Comment by Thu Ha Nguyen')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'You approved: Approve 10 comments' }));
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toEqual(['Comment by Thu Ha NguyenGreat read.', 'and 9 more records']);
+        expect(screen.getByRole('button', { name: /Ran Approve/ })).toBeTruthy();
+    });
+
+    it('says what the user declined', () => {
+        render(<Message message={answered(false)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
     });
 });
 

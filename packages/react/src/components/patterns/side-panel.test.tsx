@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { PendingVisit } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
@@ -113,6 +114,67 @@ describe('the side panel', () => {
         renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
         expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+    });
+
+    it('closes over the page as a link visits a page or a write lands on another, and stays docked beside it', async () => {
+        const visit = (options: Partial<PendingVisit> = {}) => ({
+            visit: {
+                method: 'get',
+                url: new URL('/admin/comments', window.location.href),
+                only: [],
+                except: [],
+                reset: [],
+                async: false,
+                prefetch: false,
+                component: null,
+                ...options,
+            },
+        });
+        const fire = (type: 'before' | 'navigate', detail: object) =>
+            act(() => void document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail, cancelable: true })));
+        const open = async (role: 'dialog' | 'region') => {
+            fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+            return screen.findByRole(role, { name: 'Notes' });
+        };
+
+        renderPage(390);
+        await open('dialog');
+        fire('before', visit({ async: true }));
+        fire('before', visit({ prefetch: true }));
+        fire('before', visit({ method: 'post' }));
+        expect(screen.getByRole('dialog', { name: 'Notes' })).toBeTruthy();
+        fire('before', visit());
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await open('dialog');
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        cleanup();
+
+        renderPage(1440);
+        await open('region');
+        fire('before', visit());
+        fire('navigate', { page: {}, type: 'visit' });
+        expect(screen.getByRole('region', { name: 'Notes' })).toBeTruthy();
+    });
+
+    it("gives the toasts the room that it takes at the window's end while it docks", async () => {
+        const root = document.documentElement;
+        const inset = () => root.style.getPropertyValue('--side-panel-inset');
+        vi.spyOn(root, 'clientWidth', 'get').mockReturnValue(1440);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 984, right: 1432 } as DOMRect);
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        await screen.findByRole('region', { name: 'Notes' });
+        expect(inset()).toBe('456px');
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(inset()).toBe('');
+        cleanup();
+
+        renderPage(390);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        await screen.findByRole('dialog', { name: 'Notes' });
+        expect(inset()).toBe('');
+        vi.restoreAllMocks();
     });
 
     it('closes with the page whose owner leaves', async () => {

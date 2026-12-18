@@ -3,14 +3,15 @@ import {
     type ApprovalsWrite,
     type ConversationMessage,
     type ConversationPart,
+    type ToolApproval,
     type ToolMessagePart,
 } from '@halogenhq/core';
-import { toolCall } from '@halogenhq/core/assistant';
+import { argumentRows, toolCall } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
 import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ProposalCard } from '@/components/assistant/proposal-card';
+import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -80,6 +81,7 @@ function Part({
             if (part.state === 'approval-requested') return null;
             return (
                 <>
+                    {part.approval?.approved !== undefined && <Answered approval={part.approval} />}
                     <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
                     {part.output && 'screen' in part.output && conversation && (
                         <Suspense>
@@ -104,6 +106,28 @@ function Answer({ text }: { text: string }) {
     return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+// The user's answer to a proposal, which stays as one line once its card goes, and opens to the records that it named.
+function Answered({ approval }: { approval: ToolApproval }) {
+    const t = useTranslator();
+    const proposal = approval.descriptor;
+    if (!proposal) return null;
+    const line = t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
+        proposal: proposal.summary,
+    });
+    if (proposal.records.length === 0) return <p className="text-muted-foreground">{line}</p>;
+    return (
+        <Collapsible>
+            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
+                <span className="min-w-0 flex-1">{line}</span>
+                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2 ps-6 text-xs">
+                <ProposalRecords proposal={proposal} />
+            </CollapsibleContent>
+        </Collapsible>
+    );
+}
+
 const ICONS = {
     'input-available': LoaderCircleIcon,
     'approval-requested': LoaderCircleIcon,
@@ -114,7 +138,7 @@ const ICONS = {
 };
 
 // One line on what a call did, with the Undo of an action that offers one, which opens to the records that it read or
-// wrote, its arguments and what the AI provider received.
+// wrote, its arguments as rows, then as JSON, and what the AI provider received.
 function Step({
     part,
     conversation,
@@ -132,13 +156,14 @@ function Step({
     const output = part.output;
     const summary = output && 'summary' in output ? output : undefined;
     const actions = summary?.notification?.actions ?? [];
-    // A done step says what it did, as "Read 8 records of posts", and a screen's own title heads its card below.
+    // A done step says what it did, as "Read 8 posts", and a screen's own title heads its card below.
     const line =
         (output && 'summary' in output && output.summary) ||
         (output && 'screen' in output && t('assistant.did.showed')) ||
         part.title ||
         part.toolName;
     const working = part.state === 'input-available' || part.state === 'approval-responded';
+    const rows = argumentRows(part.input);
     return (
         <Collapsible
             onOpenChange={(open) => {
@@ -187,6 +212,19 @@ function Step({
                 {output && 'suggestions' in output && (
                     <p>{t('assistant.suggested', { count: output.suggestions.length })}</p>
                 )}
+                {rows.length > 0 && (
+                    <dl className="flex flex-col gap-1">
+                        {rows.map((row) => (
+                            <div key={row.name} className="flex gap-3">
+                                <dt className="max-w-1/2 shrink-0 wrap-anywhere text-muted-foreground">{row.name}</dt>
+                                <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap">
+                                    {row.value || t('values.empty')}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+                <p className="font-medium">{t('assistant.step.json')}</p>
                 <pre className="overflow-x-auto rounded bg-muted p-2">{JSON.stringify(part.input, null, 2)}</pre>
                 {sent !== null && (
                     <>

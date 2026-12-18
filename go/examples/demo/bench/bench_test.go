@@ -53,6 +53,7 @@ import (
 
 	"demo/bootstrap"
 	"demo/models"
+	"demo/tests"
 )
 
 const (
@@ -130,7 +131,7 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 	}
 	_, file, _, _ := runtime.Caller(0)
 	queries := &queryLog{}
-	options := bootstrap.Options()
+	options := tests.WithoutImageMagick(bootstrap.Options())
 	options.Logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 	options.QueryListener = queries.listen
 	policyCalls := &atomic.Int64{}

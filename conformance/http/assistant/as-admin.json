@@ -45,7 +45,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Read 10 records of comments",
+                            "summary": "Read 10 comments",
                             "records": "$any"
                         }
                     },
@@ -76,9 +76,11 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Approve",
+                            "summary": "Approve 40 comments",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {
@@ -143,9 +145,11 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Delete",
+                            "summary": "Delete 10 comments",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "destructive": true
+                            "destructive": true,
+                            "undoable": true
                         }
                     },
                     {
@@ -210,7 +214,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Read 8 records of posts",
+                            "summary": "Read 8 posts",
                             "records": "$any"
                         }
                     },
@@ -239,8 +243,10 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Publish selected",
+                            "summary": "Publish selected 8 posts",
                             "records": "$any",
-                            "expiresAt": "$any"
+                            "expiresAt": "$any",
+                            "undoable": false
                         }
                     },
                     {

@@ -220,6 +220,14 @@ pub enum Newsroom {
     PublishAtHelp,
     #[key("posts.published")]
     Published,
+    #[key("posts.notifications.published")]
+    PublishedNotification,
+    #[key("posts.notifications.yours")]
+    PostIsYours,
+    #[key("posts.notifications.review")]
+    YouReviewAPost,
+    #[key("posts.notifications.open")]
+    OpenThePost,
     #[key("posts.view")]
     ViewPost,
     #[key("posts.publish_selected")]
@@ -300,6 +308,10 @@ pub enum Newsroom {
     AskDeleteSpam,
     #[key("assistant.delete_spam_done")]
     DeleteSpamDone,
+    #[key("assistant.clear_queue")]
+    AskClearQueue,
+    #[key("assistant.clear_queue_done")]
+    ClearQueueDone,
     #[key("assistant.otherwise")]
     AssistantOtherwise,
     #[key("assistant.otherwise_none")]

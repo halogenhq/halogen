@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use halogen::i18n::Catalog;
+use halogen_tags::spatie_tags::{HasTags, Tag};
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
@@ -139,8 +140,9 @@ pub struct Meetup {
     pub paid: bool,
     /// The entry price of a paid meetup, in VND.
     pub price: Option<i64>,
+    /// The hashtags that the meetup's announcements carry, one word each.
     #[default]
-    pub topics: Json<Vec<String>>,
+    pub hashtags: Json<Vec<String>>,
     /// The event page's meta keywords, joined by commas.
     pub keywords: Option<String>,
     /// The languages the meetup is held in, such as `vi` and `en`.
@@ -211,6 +213,23 @@ impl MeetupPolicy {
         }
         Ok(Access::allow())
     }
+}
+
+impl MeetupPolicy {
+    /// The editors name a new topic, as they keep the posts' taxonomy, and the community team chooses among those that
+    /// exist.
+    pub fn create_topics(user: &User) -> Access {
+        if user.role.can_edit() {
+            Access::allow()
+        } else {
+            Access::deny("The editors name the topics.")
+        }
+    }
+}
+
+/// A meetup's topics are Spatie's tags of the type `topic`, which the Tags plugin writes.
+impl HasTags for Meetup {
+    type Tag = Tag;
 }
 
 fn organises(user: &User) -> Access {
