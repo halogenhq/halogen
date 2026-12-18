@@ -459,7 +459,7 @@ class MediaUpload extends HTMLElement {
     #parts(entry) {
         const item = document.createElement('li');
         item.className =
-            'flex items-center gap-2 rounded-lg border border-border bg-background p-2 data-[dragging]:opacity-50 data-[drop]:outline-2 data-[drop]:outline-primary data-[failed]:border-danger';
+            'flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2 data-[dragging]:opacity-50 data-[drop]:outline-2 data-[drop]:outline-primary data-[failed]:border-danger';
 
         const grip = item.appendChild(document.createElement('span'));
         grip.className = 'flex cursor-grab text-muted-foreground';
@@ -473,7 +473,8 @@ class MediaUpload extends HTMLElement {
             'flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground';
 
         const body = item.appendChild(document.createElement('div'));
-        body.className = 'flex min-w-0 flex-1 flex-col gap-1';
+        // At least ten rems for the name, so that on a phone the buttons go under it.
+        body.className = 'flex min-w-0 flex-1 basis-40 flex-col gap-1';
         const name = body.appendChild(document.createElement('input'));
         name.type = 'text';
         name.autocomplete = 'off';
@@ -498,7 +499,7 @@ class MediaUpload extends HTMLElement {
         error.setAttribute('role', 'alert');
 
         const actions = item.appendChild(document.createElement('div'));
-        actions.className = 'flex shrink-0 items-center';
+        actions.className = 'ms-auto flex shrink-0 items-center';
         const button = (glyph, onClick) => {
             const element = actions.appendChild(document.createElement('button'));
             element.type = 'button';
