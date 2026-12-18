@@ -46,6 +46,10 @@ describe('the composer', () => {
         expect((box as HTMLTextAreaElement).value).toBe('');
     });
 
+    it("labels a phone's return key Send, since it sends", () => {
+        expect(composer().box.getAttribute('enterkeyhint')).toBe('send');
+    });
+
     it("shares the page's own reference until the user takes it off, and a selection once the user turns it on", () => {
         const withdraw = [
             offerContext({
