@@ -22,7 +22,7 @@ filament: ToggleButtons
 
 **Binds to:** a column of one value or a list column, nullable or not.
 
-**Compiles only on:** a list column for `multiple`, and a `bool` column for `boolean`. `hidden_button_labels` is a method of the `ToggleButtons<M, V, Tipped>` that `tooltips` returns, so it compiles only after `tooltips`, and before it fails with `E0599`, no method named `hidden_button_labels`.
+**Compiles only on:** a list column for `multiple`, and a `bool` column for `boolean`. `hidden_button_labels` is a method of the `ToggleButtons<M, V, Tipped>` that `tooltips` returns, so it compiles only after `tooltips`. Before it, the call fails with `E0599`, no method named `hidden_button_labels`.
 
 ## Options
 
@@ -35,7 +35,7 @@ filament: ToggleButtons
 | [Multiple selection](#multiple) | `multiple` | Nothing | States that the user chooses several. |
 | [Selected colors](#colors) | `colors` | `(value, Color)` pairs | Colors the chosen buttons. |
 | [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Marks each choice with an icon. |
-| [Button descriptions](#tooltips) | `tooltips` | `(value, text)` pairs | Explains a choice on hover and focus. |
+| [Button descriptions](#tooltips) | `tooltips` | `(value, impl Into<Label>)` pairs | Explains a choice on hover and focus. |
 | [Icon-only buttons](#hidden_button_labels) | `hidden_button_labels` | Nothing | Shows the icons alone. |
 | [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows some choices and refuses them. |
 | [Joined buttons](#grouped) | `grouped` | Nothing | Joins the buttons into one control. |
@@ -48,7 +48,7 @@ filament: ToggleButtons
 
 ## Options and values
 
-The buttons' options come from `options`, whose calls each add to the list, or from `boolean` alone. Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
+The buttons' choices come from `options`, each call adding to the list, or from `boolean` alone. Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
 
 Buttons that name no source of options have no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
 
@@ -58,15 +58,22 @@ ProductResource: `status` names no source of options: give it one with `options`
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, such as an enum's `options()`, here one button per order status, in order, after the options of an earlier call. A value serializes to a string, a number or a boolean. A value that the column can't take, a value that two options share, in one call or two, booleans mixed with other values and options beside `boolean` each stop the boot.
+`options` takes `(value, label)` pairs, such as an enum's `options()`, and adds them after the options of an earlier call. A label is words or a catalog's key, read in the request's locale. A value serializes to a string, a number or a boolean. Here each order status gets a button, in order.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
+
+Each of these panics, so that the panel fails to boot:
+
+- a value that the column can't take;
+- a value that two options share, in one call or two;
+- booleans mixed with other values;
+- options beside `boolean`.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.options)
 
 ### Boolean choices [#boolean]
 
-`boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English, and takes no other options. For other labels, pass `options([(true, "Open"), (false, "Closed")])`.
+`boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. It takes no other options, and a call after `options` panics. For other labels, pass `options([(true, "Open"), (false, "Closed")])`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
 
@@ -74,7 +81,7 @@ ProductResource: `status` names no source of options: give it one with `options`
 
 ### Initial value [#default]
 
-`default` starts the Create page on a choice, Draft in the product's form, and a create writes it when the input leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take stops the boot.
+`default` starts the Create page on a choice, Draft in the product's form, and a create writes it when the input leaves the field out. On a list column it takes a list. The Edit page shows the record's value. A default that the column can't take panics, so that the panel fails to boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
 
@@ -86,7 +93,7 @@ ProductResource: `status` names no source of options: give it one with `options`
 
 ### Multiple selection [#multiple]
 
-On a list column, such as `Customer::newsletters`, the buttons choose several values, here each subscription with its icon. `multiple` states it where the form is read, and compiles on a list column alone.
+On a list column, such as `Customer::newsletters`, the buttons choose several values, here each subscription with its icon. Toggle buttons on a list column always choose several. `multiple` states it where the form is read, and compiles on a list column alone.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/5]{meta='preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."'}
 
@@ -94,7 +101,7 @@ On a list column, such as `Customer::newsletters`, the buttons choose several va
 
 ## Look
 
-`colors`, `icons` and `tooltips` name options by value, before or after `options`. A value that no option holds stops the boot:
+`colors`, `icons` and `tooltips` name options by value, before or after `options`. A value that no option holds fails the boot:
 
 ```text
 ProductResource: `status` gives an icon to `retired`, which none of its options holds: add the option, or drop the value
@@ -102,7 +109,7 @@ ProductResource: `status` gives an icon to `retired`, which none of its options 
 
 ### Selected colors [#colors]
 
-`ProductStatus::colors` colors each chosen button by its status. A choice without a color of its own is `Color::Primary`.
+`ProductStatus::colors` colors each chosen button by its status: gray for Draft, success for Active and warning for Archived. A choice without a color of its own is `Color::Primary`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
 
@@ -118,13 +125,13 @@ ProductResource: `status` gives an icon to `retired`, which none of its options 
 
 ### Button descriptions [#tooltips]
 
-`tooltips` explains each button on hover and on keyboard focus, without changing the choice. Write text that tells the choices apart without their color.
+`tooltips` explains each button on hover and on keyboard focus, without changing the choice. A text is words or a catalog's key. Write text that tells the choices apart without their color.
 
 [`tooltips` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.tooltips)
 
 ### Icon-only buttons [#hidden_button_labels]
 
-`hidden_button_labels` shows each button's icon alone, which its tooltip explains, and a screen reader still reads its label. Here `Newsletter::descriptions` gives the tooltips. An option without an icon or a tooltip stops the boot:
+`hidden_button_labels` shows each button's icon alone, which its tooltip explains, and a screen reader still reads its label. Here `Newsletter::descriptions` gives the tooltips. An option without an icon or a tooltip fails the boot:
 
 ```text
 CustomerResource: `newsletters` hides its buttons' labels, and its option `back_in_stock` has no icon or no tooltip to show instead: give it both with `icons` and `tooltips`
@@ -156,7 +163,7 @@ The buttons sit in a row that wraps, unless these options join them or lay them 
 
 ### Option columns [#columns]
 
-The order's statuses sit in up to two columns. A number shows as many of them as the container fits at 14rem each, and a `Responsive`, such as `Responsive::new(1).from(ContainerSize::Md, 4)`, sets the count for each [container size](../layouts/grid-and-flex.md#container-sizes).
+The order's statuses sit in up to two columns. A number shows as many of them as the container fits at 14rem each. A `Responsive`, such as `Responsive::new(1).from(ContainerSize::Md, 4)`, sets the count for each [container size](../layouts/grid-and-flex.md#container-sizes).
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
 

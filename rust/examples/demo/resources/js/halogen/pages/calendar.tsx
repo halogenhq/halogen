@@ -1,6 +1,6 @@
-import type { CustomPageProps } from '@halogenhq/core';
-import { todayIn } from '@halogenhq/core/date-filter';
+import { type CustomPageProps } from '@halogenhq/core';
 import { formatDate } from '@halogenhq/core/formatted-date';
+import { todayIn } from '@halogenhq/core/date-filter';
 import {
     Button,
     EmptyState,
