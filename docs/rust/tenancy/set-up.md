@@ -57,7 +57,14 @@ To load the store in application code, import `crate::models::Store` in a helper
 
 ::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/4]{meta='title="src/models/store.rs"'}
 
-A handler can also read `request.extension::<Store>()`. Use `halogen::tenancy::key::<Store>()` after identification, including in `tenant_middleware`. It returns an error on account routes without a selected store or when the tenant type differs.
+A handler can also read `request.extension::<Store>()`. Two functions read the store's key once the panel has identified it, in `tenant_middleware`, a handler or a job that the request dispatched:
+
+| Function | Names | Without a store |
+|---|---|---|
+| `halogen::tenancy::key::<Store>()` | The tenant model, whose key type it returns | An error, as on account routes, and when the tenant isn't a `Store` |
+| `halogen::tenancy::key_as::<i64>()` | The key's type alone, for code that doesn't know the tenant model, such as a plugin's | `None`, and when the key doesn't decode as that type |
+
+Both read the same key. Use `key` in the application, where the compiler checks the model, and `key_as` where nothing names `Store`. A job carries the key as JSON, so `key_as` takes the type that it decodes into, here `i64` for the ID.
 
 ## Check registration failures
 

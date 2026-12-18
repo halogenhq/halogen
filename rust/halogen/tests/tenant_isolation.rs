@@ -1,7 +1,7 @@
 //! The tenant isolation kit, over a record store that keeps each publication's pitches to the
 //! request's tenant: `assert_tenant_isolation` passes for a pitch of The Anvil under The Forge, and
 //! fails, naming the request, once the store forgets the tenant, a hostile configuration that the
-//! reference app has no place for.
+//! reference app has no place for. The store reads the tenant's key as a plugin does, without its model.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +11,7 @@ use halogen::macro_support::{BoxFuture, HasKey, StoredRecords};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_tenant_isolation;
+use halogen::testing::prelude::*;
 use halogen::{Panel, Row, any_user};
 use laravel::testing::prelude::*;
 use serde::Serialize;
@@ -62,7 +63,7 @@ impl Pitches {
         if self.forgets_the_tenant.load(Ordering::SeqCst) {
             return Ok(pitches);
         }
-        let tenant = halogen::tenancy::key::<Publication>()?;
+        let tenant = halogen::tenancy::key_as::<i64>().ok_or_else(|| laravel::Error::msg("no tenant"))?;
         Ok(pitches
             .into_iter()
             .filter(|pitch| pitch.publication_id == tenant)
@@ -219,4 +220,22 @@ async fn a_store_that_forgets_the_tenant_fails_the_kit(app: Application) {
     assert_tenant_isolation::<PitchResource, _>(&app, &EDITOR, &FORGE, &anvil_pitch())
         .await
         .unwrap();
+}
+
+#[laravel::test(app = create)]
+async fn code_that_names_no_tenant_model_reads_the_tenants_key(app: Application) -> laravel::Result<()> {
+    assert_eq!(
+        halogen::tenancy::key_as::<i64>(),
+        None,
+        "no tenant outside a request of one"
+    );
+    app.halogen::<User>()
+        .tenant(&FORGE)
+        .scope(async || {
+            assert_eq!(halogen::tenancy::key_as::<i64>(), Some(FORGE.id));
+            assert_eq!(halogen::tenancy::key_as::<Value>(), Some(Value::from(FORGE.id)));
+            assert_eq!(halogen::tenancy::key_as::<String>(), None, "a key that isn't a `K`");
+            Ok(())
+        })
+        .await
 }

@@ -51,7 +51,9 @@ Read the primary key using its Go type, even when the address uses a slug. This 
 
 ::include[../../../go/examples/shop/models/current_store.go#tenancy/set-up/4]{meta='title="models/current_store.go"'}
 
-Call it in `TenantMiddleware` or a handler under the store. `tenancy.Key` also reads the key in a job that inherits the tenant context. Check its second result before using the key.
+Call it in `TenantMiddleware`, a handler under the store or a job that the request dispatched, which inherits the tenant context. Check `tenancy.Key`'s second result before using the key: it reports false without a store, as on account routes, and when the key doesn't decode as the type that you name.
+
+`tenancy.Key` names the key's type alone, never the tenant model, so code that doesn't know `Store`, such as a plugin's, reads the same key the same way. A job carries the key as JSON, so name the type that it decodes into, here `int64` for the ID.
 
 ## Check registration failures
 
