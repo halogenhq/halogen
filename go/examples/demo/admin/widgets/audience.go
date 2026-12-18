@@ -20,7 +20,7 @@ func subscribed(s *models.Subscriber) *time.Time { return &s.CreatedAt }
 type NewSubscribers struct{}
 
 // Heading titles the chart, whose days the dashboard's filters show.
-func (NewSubscribers) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+func (NewSubscribers) Heading(context.Context, *widgets.Context[models.User, DashboardFilters]) string {
 	return "New subscribers"
 }
 
@@ -66,7 +66,7 @@ func (p GrowthPeriod) Label() string {
 type AudienceGrowth struct{}
 
 // Heading leaves the period to the chart filter beside it.
-func (AudienceGrowth) Heading(*widgets.Context[models.User, struct{}]) string {
+func (AudienceGrowth) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Audience growth"
 }
 
@@ -95,7 +95,7 @@ type SubscribersByStatus struct {
 }
 
 // Heading titles the pie above the subscribers list.
-func (SubscribersByStatus) Heading(*widgets.Context[models.User, struct{}]) string {
+func (SubscribersByStatus) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Subscribers by status"
 }
 

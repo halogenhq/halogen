@@ -18,7 +18,7 @@ import (
 type OrdersToPack struct{}
 
 // Heading returns the table's heading.
-func (OrdersToPack) Heading(*widgets.Context[models.User, struct{}]) string {
+func (OrdersToPack) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "To pack"
 }
 

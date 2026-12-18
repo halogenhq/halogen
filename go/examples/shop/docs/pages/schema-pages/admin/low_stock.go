@@ -20,7 +20,7 @@ import (
 type LowStock struct{}
 
 // Heading returns the table's heading.
-func (LowStock) Heading(*widgets.Context[models.User, struct{}]) string {
+func (LowStock) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Products to reorder"
 }
 

@@ -18,7 +18,7 @@ import (
 type {{.Widget}} struct{}
 
 // Heading returns the chart's heading.
-func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "{{.Label}}"
 }
 
@@ -57,7 +57,7 @@ func ({{.Widget}}) Content(ctx context.Context, c *widgets.Context[models.User, 
 type {{.Widget}} struct{}
 
 // Heading returns the chart's heading.
-func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "{{.Label}}"
 }
 

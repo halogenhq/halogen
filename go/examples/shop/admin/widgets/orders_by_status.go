@@ -19,7 +19,7 @@ import (
 type OrdersByStatus struct{}
 
 // Heading titles the chart on the dashboard.
-func (OrdersByStatus) Heading(*widgets.Context[models.User, struct{}]) string {
+func (OrdersByStatus) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Orders by status"
 }
 

@@ -41,7 +41,7 @@ type NextMeetup struct {
 }
 
 // Heading titles the card, also while no meetup is planned.
-func (NextMeetup) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+func (NextMeetup) Heading(context.Context, *widgets.Context[models.User, DashboardFilters]) string {
 	return "Next meetup"
 }
 

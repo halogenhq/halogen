@@ -14,7 +14,7 @@ import (
 type {{.Widget}} struct{}
 
 // Heading returns the table's heading.
-func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+func ({{.Widget}}) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "{{.Label}}"
 }
 

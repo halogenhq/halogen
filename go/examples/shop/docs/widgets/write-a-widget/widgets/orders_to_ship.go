@@ -19,7 +19,7 @@ import (
 // link to its tab of the list.
 type OrdersToShip struct{}
 
-func (OrdersToShip) Heading(*widgets.Context[models.User, struct{}]) string {
+func (OrdersToShip) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "To ship"
 }
 

@@ -51,7 +51,7 @@ Pass `c.Scope` queries to aggregates. An aggregate doesn't infer a resource's sc
 | `Page()` | The resource page's kind, and false on a dashboard |
 | `ChartFilter(options...)` | The chart's selection, or its default |
 
-Resource widgets and dashboards without filters take `struct{}` as their filters. A `Heading` method gives the widget its heading for the request, from the context when it depends on it.
+Resource widgets and dashboards without filters take `struct{}` as their filters. A `Heading(ctx, c)` method gives the widget its heading for the request, from `c` when it depends on the user or the filters. It reads the request's locale from `ctx`, as a catalog's `Message(ctx, key)` does.
 
 ::include[../../../go/examples/shop/docs/widgets/write-a-widget/heading/orders_to_ship.go#widgets/write-a-widget/3]{meta='title="admin/widgets/orders_to_ship.go"'}
 

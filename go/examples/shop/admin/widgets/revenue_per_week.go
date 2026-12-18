@@ -19,7 +19,7 @@ import (
 type RevenuePerWeek struct{}
 
 // Heading titles the chart on the dashboard.
-func (RevenuePerWeek) Heading(*widgets.Context[models.User, struct{}]) string {
+func (RevenuePerWeek) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Revenue per week"
 }
 

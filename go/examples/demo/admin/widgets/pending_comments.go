@@ -16,7 +16,7 @@ import (
 type PendingComments struct{}
 
 // Heading titles the table, whose own heading is the comments resource's.
-func (PendingComments) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+func (PendingComments) Heading(context.Context, *widgets.Context[models.User, DashboardFilters]) string {
 	return "Pending comments"
 }
 

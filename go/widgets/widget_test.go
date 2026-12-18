@@ -93,6 +93,46 @@ func TestAWidgetsWordsReadInTheLocaleOfItsRequest(t *testing.T) {
 	}
 }
 
+var headings = i18n.NewCatalog("headings", "orders").
+	Messages("en", []byte(`{"orders": "Orders to ship"}`)).
+	Messages("vi", []byte(`{"orders": "Đơn chờ giao"}`))
+
+type headed struct{}
+
+func (headed) Heading(ctx context.Context, _ *Context[struct{}, struct{}]) string {
+	return headings.Message(ctx, "orders")
+}
+
+func (headed) Content(context.Context, *Context[struct{}, struct{}]) (*StatsOverview, error) {
+	return NewStatsOverview(), nil
+}
+
+// Its Heading has 0.4's shape, without the request's context.
+type headedWithoutContext struct{}
+
+func (headedWithoutContext) Heading(*Context[struct{}, struct{}]) string { return "Orders to ship" }
+
+func (headedWithoutContext) Content(context.Context, *Context[struct{}, struct{}]) (*StatsOverview, error) {
+	return NewStatsOverview(), nil
+}
+
+func TestAWidgetsHeadingReadsTheLocaleOfItsRequest(t *testing.T) {
+	target := bind.WidgetTarget{User: reflect.TypeFor[struct{}](), Filters: reflect.TypeFor[struct{}]()}
+	bound, err := New(headed{}).BindWidget(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string]string{"vi": "Đơn chờ giao", "en": "Orders to ship"} {
+		if got := bound.Heading(i18n.WithLocale(context.Background(), locale), bind.WidgetRun{}); got != want {
+			t.Errorf("the heading in %s is %q", locale, got)
+		}
+	}
+	_, err = New(headedWithoutContext{}).BindWidget(target)
+	if err == nil || !strings.Contains(err.Error(), "the headed-without-context widget has a Heading that its page can't call: declare it as Heading(ctx context.Context, c *widgets.Context[struct {}, struct {}]) string") {
+		t.Errorf("a Heading without the request's context binds with %v", err)
+	}
+}
+
 func TestAStatSendsAMomentASizeAndALengthOfTimeForTheBrowserToWrite(t *testing.T) {
 	at := time.Date(2026, 12, 17, 16, 30, 0, 0, time.FixedZone("ICT", 7*60*60))
 	newest := NewStat("Newest backup", Since(at)).

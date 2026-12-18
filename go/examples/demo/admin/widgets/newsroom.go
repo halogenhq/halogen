@@ -98,7 +98,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 type WriterFees struct{}
 
 // Heading says the month, which the dashboard's days don't change.
-func (WriterFees) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+func (WriterFees) Heading(context.Context, *widgets.Context[models.User, DashboardFilters]) string {
 	return "Writer fees this month"
 }
 
@@ -128,7 +128,7 @@ type PostsByCategory struct{}
 
 // Heading follows the section filter: a chosen section splits into its
 // subsections.
-func (PostsByCategory) Heading(c *widgets.Context[models.User, DashboardFilters]) string {
+func (PostsByCategory) Heading(_ context.Context, c *widgets.Context[models.User, DashboardFilters]) string {
 	if c.Filters().CategoryID != nil {
 		return "Published posts by subsection"
 	}
@@ -164,7 +164,7 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 type PostsPerWeek struct{}
 
 // Heading says what counts: a draft has no week.
-func (PostsPerWeek) Heading(*widgets.Context[models.User, struct{}]) string {
+func (PostsPerWeek) Heading(context.Context, *widgets.Context[models.User, struct{}]) string {
 	return "Published per week"
 }
 
