@@ -35,7 +35,16 @@
 }
 
 .halogen-tags-chip button {
+    position: relative;
     color: inherit;
+}
+
+/* The remove button's target reaches the panel's hit size, 24 px with a mouse and 44 px on a touch screen, in a box
+   around its middle, as the panel's own chips' do, so the chip keeps its size. */
+.halogen-tags-chip button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--hit)) / 2));
 }
 
 .halogen-tags > input {
