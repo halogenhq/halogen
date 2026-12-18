@@ -104,7 +104,7 @@ A crop is the media's own manipulation of every conversion, so the original stay
 
 The edit page's version holds each media's UUID, name and crop, in their order. It leaves out the links, which each read signs again, so only another save's change to the media makes a save from the page a conflict.
 
-The plugin's words, the field's, the Media page's and its messages, come from its catalog, which has English alone, in `lang/en.json`. A panel in another locale shows them in English.
+The plugin's words, the field's, the Media page's and its messages, come from its catalog, in English and Vietnamese: `lang/en.json` and `lang/vi.json`. A panel in another locale shows them in English.
 
 ## Previews and private files
 

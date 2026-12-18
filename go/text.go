@@ -80,6 +80,9 @@ const (
 //go:embed lang/en.json
 var english []byte
 
+//go:embed lang/vi.json
+var vietnamese []byte
+
 // catalog is the plugin's catalog, in English, which Register adds to the
 // panel.
 var catalog = i18n.NewCatalog("media-library",
@@ -93,4 +96,4 @@ var catalog = i18n.NewCatalog("media-library",
 	textRegenerateDescription, textRegenerating, textCantView, textCantManage, textNotThisRecords, textNoUpload,
 	textHoldsAtMostOne, textHoldsAtMost, textNameMissing, textNameTooLong, textCropEmpty, textInvalidName,
 	textTooLargeForLibrary,
-).Messages("en", english)
+).Messages("en", english).Messages("vi", vietnamese)

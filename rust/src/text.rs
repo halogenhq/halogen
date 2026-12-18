@@ -1,7 +1,7 @@
 /// The plugin's catalog, in English: the words of the `MediaUpload` element, under the keys of its `labels` prop,
 /// and those of the Media page and of the field's errors.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
-#[catalog(en = include_str!("../lang/en.json"))]
+#[catalog(en = include_str!("../lang/en.json"), vi = include_str!("../lang/vi.json"))]
 pub(crate) enum MediaLibraryText {
     Drop,
     #[key("dropOne")]
