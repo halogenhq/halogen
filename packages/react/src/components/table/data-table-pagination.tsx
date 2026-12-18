@@ -31,13 +31,15 @@ type Props = {
     >;
     // The search engine found more records than the list reads, so its total is approximate.
     searchCapped?: boolean;
+    // The landmark's name, unique on the page, as a table that another page embeds needs.
+    label: string;
     onChange: (changes: PaginationChanges) => void;
 };
 
 // The pager is a band of its own at the density's small control height. Its buttons keep its muted text, as its page
 // links do, so that the current page alone reads in the foreground. A page turned brings the table's top into view and
 // the focus to its caption, so that a long page doesn't open at its bottom.
-export function DataTablePagination({ records, table, searchCapped = false, onChange }: Props) {
+export function DataTablePagination({ records, table, searchCapped = false, label, onChange }: Props) {
     const t = useTranslator();
     const items = table.paginationPageOptions.map((size) => ({
         value: String(size),
@@ -123,7 +125,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                         </div>
                     )}
                     {pager && (
-                        <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
+                        <nav aria-label={label} className="flex items-center gap-1">
                             {table.extremePaginationLinks && (
                                 <Button
                                     variant="outline"

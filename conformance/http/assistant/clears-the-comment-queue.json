@@ -1,0 +1,341 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The moderator clears the comment queue, a step of two writes that wait in one card: an answer to one of them alone is refused, since the step goes on once each is answered, and both answers in one request approve the pending comments, with the run's Undo, and put the spam in the trash, from which only an editor takes it back.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Clear the comment queue"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": {
+                                "$capture": "conversation"
+                            },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Duyệt"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Xóa"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-0",
+                        "approvalId": {
+                            "$capture": "approve"
+                        },
+                        "approvalDescriptor": {
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40,
+                            "undoable": true
+                        }
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": {
+                            "$capture": "delete"
+                        },
+                        "approvalDescriptor": {
+                            "label": "Xóa",
+                            "summary": "Xóa 10 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "destructive": true,
+                            "undoable": false
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "headers": {
+                    "Accept": "application/json"
+                },
+                "json": {
+                    "answers": [
+                        {
+                            "id": "{approve}",
+                            "approved": true
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": {
+                    "answers": [
+                        {
+                            "id": "{approve}",
+                            "approved": true
+                        },
+                        {
+                            "id": "{delete}",
+                            "approved": true
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Duyệt"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Xóa"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-0",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40,
+                            "undoable": true
+                        }
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Xóa",
+                            "summary": "Xóa 10 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "destructive": true,
+                            "undoable": false
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "tool-approval-response",
+                        "approvalId": "$any",
+                        "approved": true
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã chạy Duyệt",
+                            "records": "$any",
+                            "notification": {
+                                "title": "Duyệt: đã xong 40.",
+                                "status": "success",
+                                "actions": [
+                                    {
+                                        "name": "undo",
+                                        "label": "Hoàn tác",
+                                        "requiresConfirmation": false,
+                                        "runUrl": "$any",
+                                        "close": true
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "type": "tool-approval-response",
+                        "approvalId": "$any",
+                        "approved": true
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-1",
+                        "output": {
+                            "summary": "Đã chạy Xóa",
+                            "$etc": true
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "Hàng đợi đã sạch: các bình luận đang chờ đã"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " được duyệt, còn thư rác đã vào thùng rác."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "tabCounts"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 0,
+                        "spam": 0,
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

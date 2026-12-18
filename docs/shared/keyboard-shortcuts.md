@@ -83,7 +83,7 @@ A character shortcut doesn't run while the user types in a field. A binding that
 
 Bindings on the wire write `mod`, `alt` and `shift`, then the key, as `mod+shift+p`, and several bindings sit in one string apart by spaces. Letters and digits match physical keys, and punctuation and `?` match characters.
 
-The boot checks refuse two actions of one page that share a binding, an action that takes the palette's `mod+k` or the sheet's `?`, an action of a Create or Edit page that takes `mod+s`, an unmodified `Enter`, punctuation combinations that keyboards type differently, and a bulk action's bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and the messages. A renderer never turns a refused or hidden action into a shortcut that runs.
+The boot checks refuse two actions of one page that share a binding, an action that takes the palette's `mod+k`, the sheet's `?`, the assistant's `mod+j` or the sidebar's `mod+b`, an action of a Create or Edit page that takes `mod+s`, an unmodified `Enter`, punctuation combinations that keyboards type differently, and a bulk action's bindings. [Bind action keys](../rust/actions/key-bindings.md) documents the declarations and the messages. A renderer never turns a refused or hidden action into a shortcut that runs.
 
 ## See also
 

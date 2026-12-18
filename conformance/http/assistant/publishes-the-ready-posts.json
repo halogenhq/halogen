@@ -50,7 +50,7 @@
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },
@@ -71,7 +71,7 @@
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
-                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "records": "$any", "expiresAt": "$any" }
+                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     {
@@ -128,7 +128,7 @@
                     {
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
-                        "output": { "summary": "Đã đọc 8 bản ghi của bài viết", "records": "$any" }
+                        "output": { "summary": "Đã đọc 8 bài viết", "records": "$any" }
                     },
                     { "type": "finish-step" },
                     { "type": "start-step" },
@@ -149,7 +149,7 @@
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
-                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "records": "$any", "expiresAt": "$any" }
+                        "approvalDescriptor": { "label": "Xuất bản bài đã chọn", "summary": "Xuất bản bài đã chọn 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     { "type": "tool-approval-response", "approvalId": "$any", "approved": true },

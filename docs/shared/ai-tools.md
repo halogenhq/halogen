@@ -90,7 +90,7 @@ A resource can keep fields from its clients, and then keeps back what would tell
 
 ## Results
 
-A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds. The assistant's model reads the same result as a tool's output, and its user reads a line of what the call did, such as “Read 12 records of orders”, with links to the records.
+A completed call returns `structuredContent`, and a text block that wraps the application's data in a boundary of its own. Text within it is data, whatever instructions it holds. The assistant's model reads the same result as a tool's output, and its user reads a line of what the call did, such as “Read 12 orders”, with links to the records.
 
 A date is ISO 8601, and an option may hold its `value` with its `label`. Text past 2,000 characters is cut, as `text` with `truncated: true` and the `length` of the whole.
 
@@ -141,7 +141,7 @@ The state is encrypted, lasts five minutes and serves one acceptance. It binds t
 
 With URL elicitation alone, the client opens the page of the panel that shows the action, whose modal asks the user, and the run finishes there. The URL names the record, or up to 100 of them, as [a link to an action](query.md#links-to-actions) does. Accepting that prompt runs nothing over MCP. A client without elicitation, or on a protocol before 2026-07-28, can't confirm, and no page asks about an action that the panel adds itself or about more records.
 
-The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records, each change, and the values that an action runs with under its modal's labels. A secret field's change shows the value that it takes and hides the one before. The model's arguments, keys and versions are frozen with it: a bulk run's keys are those that the card names, whether the model sent a selection or keys, and a delete runs at the version that the record had when the card showed it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
+The assistant asks its user before every write, whatever it is: `create-record`, `update-record`, `delete-record` and `run-action` answer the model that the user is asked, and the conversation shows a proposal with the records and the line that tells each apart, each change, the values that an action runs with under its modal's labels, and whether the write can be undone. A secret field's change shows the value that it takes and hides the one before. The model's arguments, keys and versions are frozen with it: a bulk run's keys are those that the card names, whether the model sent a selection or keys, and a delete runs at the version that the record had when the card showed it. An approval runs them once, under the policies, the input and the versions of that moment, and a decline sends the model the user's reason. A proposal lapses after an hour.
 
 ## Tasks
 

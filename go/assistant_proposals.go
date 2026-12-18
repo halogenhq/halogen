@@ -102,6 +102,8 @@ func (e exposed) previewValues(r *web.Request, operation schema.Operation, value
 // into a secret field and never the one that it replaces.
 func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, key string, changes []FieldChange, values map[string]jsontext.Value) (schema.Proposal, error) {
 	proposed := schema.Proposal{Label: b.panel.trans(r, label, nil), Records: []schema.ProposalRecord{}}
+	// A proposal without its record is a create's.
+	proposed.Summary = b.panel.trans(r, "assistant.proposal.summary.create", map[string]string{"action": proposed.Label, "label": e.resource.Labels().In(r).ModelLabel})
 	if record != nil {
 		title, err := e.resource.recordTitle(r.Context(), record)
 		if err != nil {
@@ -115,6 +117,7 @@ func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, 
 			}
 		}
 		proposed.Records = append(proposed.Records, shown)
+		proposed.Summary = b.panel.trans(r, "assistant.proposal.summary.record", map[string]string{"action": proposed.Label, "record": "“" + title + "”"})
 	}
 	projection, err := e.resource.activityProjection(e.within(r))
 	if err != nil {

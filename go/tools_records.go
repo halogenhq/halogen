@@ -723,6 +723,26 @@ type deletedOutput struct {
 	Deleted  bool   `json:"deleted"`
 }
 
+// restores reports whether the caller may take each record of keys out of the trash that a delete of e's resource puts
+// it in.
+func (e exposed) restores(r *web.Request, keys []string) (bool, error) {
+	if !e.resource.hasSoftDeletes() {
+		return false, nil
+	}
+	records, err := e.resource.selection(r, keys)
+	if err != nil {
+		return false, err
+	}
+	for _, record := range records {
+		// The record isn't in the trash yet, which authorizeRestore asks for.
+		if e.resource.asks(r, "restore", e.resource.policy.restore, record) != nil {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
 func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved approval) (toolReply, error) {
 	e, err := b.target(r, asked.Resource, asked.Parent, bind.OperationDelete, "")
 	if err != nil {
@@ -753,7 +773,11 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		if err != nil {
 			return toolReply{}, err
 		}
-		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, version: sent}
+		restores, err := e.restores(r, []string{key})
+		if err != nil {
+			return toolReply{}, err
+		}
+		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, undoable: restores, version: sent}
 		// An approval deletes the record as the user saw it when asked, which a change since refuses.
 		if sent == "" && !e.resource.withoutVersionCheck {
 			held, err := e.resource.formVersion(r, record)
