@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isWindowBottomCovered } from '@halogenhq/core';
 import translations from '@halogenhq/core/lang/en.json';
 import { Combobox, ComboboxContent, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { Dialog, DialogTitle } from '@/components/ui/dialog';
@@ -317,6 +318,27 @@ describe('ResponsiveDialog', () => {
             </ResponsiveDialog>,
         );
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
+    });
+
+    it("covers the window's bottom while it is open as a sheet, so that a phone's toasts leave it room", async () => {
+        const dialog = (open: boolean) => (
+            <ResponsiveDialog open={open}>
+                <ResponsiveDialogContent>
+                    <DialogTitle>Rename</DialogTitle>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+        );
+        render(dialog(true));
+        await screen.findByRole('dialog');
+        expect(isWindowBottomCovered()).toBe(false);
+        cleanup();
+
+        windowWidth(390);
+        const { rerender } = render(dialog(true));
+        await screen.findByRole('dialog');
+        expect(isWindowBottomCovered()).toBe(true);
+        rerender(dialog(false));
+        expect(isWindowBottomCovered()).toBe(false);
     });
 
     it('is a modal, whose buttons sit on its own surface rather than in a band', async () => {

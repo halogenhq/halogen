@@ -212,6 +212,14 @@ describe('tones', () => {
     });
 });
 
+describe('toasts', () => {
+    it('narrow to the room that a side panel leaves beside it', () => {
+        expect(light.get('--toast-max-width')).toBe(
+            'min(var(--container-sm), 100% - var(--toast-offset-end) - calc(var(--spacing) * 4))',
+        );
+    });
+});
+
 describe('sticky layers', () => {
     it('scrolls a focused control clear of the top bar, the section links and the action bar (UX-006, UX-019)', () => {
         expect(light.get('--sticky-offset')).toBe('var(--topbar-height)');

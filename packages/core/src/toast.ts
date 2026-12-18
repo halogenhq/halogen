@@ -57,9 +57,36 @@ export function toastPanelPath(): string | undefined {
 // The writing direction orders `align`.
 type ToastPlacement = { side: 'top' | 'bottom'; align: 'start' | 'center' | 'end' };
 
-export function toastPlacement(position: NotificationsPosition = props.panel?.notificationsPosition ?? 'bottom-end') {
+// On a phone, toasts drop from the top while a layer covers the window's bottom, whose controls they would hide.
+export function toastPlacement(
+    position: NotificationsPosition = props.panel?.notificationsPosition ?? 'bottom-end',
+    { phone = false }: { phone?: boolean } = {},
+) {
     const [side, align] = position.split('-') as [ToastPlacement['side'], ToastPlacement['align']];
-    return { side, align } satisfies ToastPlacement;
+    return { side: phone && bottomLayers.size > 0 ? 'top' : side, align } satisfies ToastPlacement;
+}
+
+// The open layers that reach the window's bottom on a phone: a sheet, a drawer or the sidebar over the page.
+const bottomLayers = new Set<symbol>();
+const bottomListeners = new Set<() => void>();
+
+// A layer that opens over the window's bottom says so, and the function that it gets back says that it closed.
+export function coverWindowBottom(): () => void {
+    const layer = Symbol('layer');
+    bottomLayers.add(layer);
+    bottomListeners.forEach((listener) => listener());
+    return () => {
+        if (bottomLayers.delete(layer)) bottomListeners.forEach((listener) => listener());
+    };
+}
+
+export function subscribeToWindowBottom(listener: () => void): () => void {
+    bottomListeners.add(listener);
+    return () => bottomListeners.delete(listener);
+}
+
+export function isWindowBottomCovered(): boolean {
+    return bottomLayers.size > 0;
 }
 
 const openRequests = new Set<() => void>();

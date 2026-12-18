@@ -12,6 +12,7 @@ import {
     useMemo,
     useRef,
     useState,
+    type CSSProperties,
     type Dispatch,
     type ReactNode,
     type SetStateAction,
@@ -20,6 +21,8 @@ import { createPortal } from 'react-dom';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useCoversWindowBottom } from '@/hooks/use-covers-window-bottom';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -52,9 +55,9 @@ const WIDTH = 448;
 // The place beside the page, at its end side, which the assistant and a record's discussion take one at a time. From
 // the sidebar's breakpoint up it docks, and the page, which follows its container, takes the rest of the width. The
 // page's element stays as it is as the panel opens and closes, so that nothing of the page mounts again. Below the
-// breakpoint it covers the page, without a backdrop, so that it stays a non-modal dialog, and closes as the page behind
-// it changes. The panel lives in the persistent layout, so a docked one stays open from page to page while its owner
-// does.
+// breakpoint it lies over the page, as a sheet at the end edge, or the whole window on a phone, without a backdrop, so
+// that it stays a non-modal dialog, and closes as the page behind it changes. The panel lives in the persistent layout,
+// so a docked one stays open from page to page while its owner does.
 export function SidePanelProvider({ children }: { children: ReactNode }) {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -76,7 +79,11 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     const panelId = useId();
     const titleId = useId();
     const [docked, setDocked] = useState<HTMLElement | null>(null);
-    useToastInset(docked, useDirection() === 'rtl');
+    const [sheet, setSheet] = useState<HTMLElement | null>(null);
+    // A phone's sheet takes the whole window, so its toasts drop from the top instead.
+    const phone = useIsBelow('sm');
+    useToastInset(docked ?? (phone ? null : sheet), useDirection() === 'rtl');
+    useCoversWindowBottom(overPage && isOpen);
     const heading = useRef<HTMLHeadingElement>(null);
     const openedId = opened?.id;
     // The focus goes to the panel as one opens, so that a screen reader reads where it is, and back to what opened it as
@@ -182,9 +189,11 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                       documented.
                     */}
                     <DialogContent
+                        ref={setSheet}
                         initialFocus="[data-side-panel-title]"
                         data-halogen-sheet=""
-                        className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg"
+                        style={{ '--side-panel-width': `${width}px` } as CSSProperties}
+                        className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:start-auto sm:w-(--side-panel-width) sm:max-w-1/2 sm:border-s"
                     >
                         {content(true)}
                     </DialogContent>
@@ -194,8 +203,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
     );
 }
 
-// A toast at the window's end sits beside the docked panel rather than over its composer: `toast.css` moves the
-// toasts' region by the room that the panel takes from that edge (`--side-panel-inset`).
+// A toast at the window's end sits beside the panel rather than over its composer: `toast.css` moves the toasts' region
+// by the room that the panel takes from that edge (`--side-panel-inset`).
 function useToastInset(panel: HTMLElement | null, rtl: boolean) {
     useLayoutEffect(() => {
         if (!panel) return;
