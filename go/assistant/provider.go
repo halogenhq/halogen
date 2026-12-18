@@ -416,6 +416,9 @@ func (e *providerError) Error() string {
 	return fmt.Sprintf("the %s provider failed: %s", e.provider, e.message)
 }
 
+// Status is the HTTP status that the provider answered, or 0.
+func (e *providerError) Status() int { return e.status }
+
 // failure is err as a step's error. The client's own errors show the
 // answer's body, so a status's message is read from it again, and every
 // message loses the key.

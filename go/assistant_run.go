@@ -649,6 +649,10 @@ func (x *run) fail(ctx context.Context, err error) error {
 	key := "assistant.errors.failed"
 	if _, ok := errors.AsType[*providerFailure](err); ok {
 		key = "assistant.errors.unavailable"
+		// A request that the provider takes as too large meets the same answer again, so the user hears why.
+		if status, ok := errors.AsType[statusError](err); ok && status.Status() == http.StatusRequestEntityTooLarge {
+			key = "assistant.errors.too_large"
+		}
 	}
 	if ended := x.failWith(ctx, x.panel.trans(x.r, key, nil)); ended != nil {
 		return errors.Join(err, ended)
@@ -1031,6 +1035,12 @@ func (p *panel) withinBudget(r *web.Request) error {
 }
 
 // providerFailure is a step that the provider failed.
+// statusError is a provider's error with the HTTP status that it answered.
+type statusError interface {
+	error
+	Status() int
+}
+
 type providerFailure struct{ err error }
 
 func (f *providerFailure) Error() string { return f.err.Error() }

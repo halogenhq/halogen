@@ -317,8 +317,14 @@ impl<U: PanelUser> Working<U> {
             Streamed::Halted => return Ok(Some(self.halted().await?)),
             Streamed::TimedOut => return Ok(Some(End::Failed(panel.trans("assistant.errors.time", &[])))),
             Streamed::Failed(error) => {
+                // A request that the provider takes as too large meets the same answer again, so the user hears why.
+                let key = if providers::statuses(&error).contains(&413) {
+                    "assistant.errors.too_large"
+                } else {
+                    "assistant.errors.unavailable"
+                };
                 report_provider(error);
-                return Ok(Some(End::Failed(panel.trans("assistant.errors.unavailable", &[]))));
+                return Ok(Some(End::Failed(panel.trans(key, &[]))));
             }
         };
         span.record("calls", response.tool_calls.len());
@@ -797,7 +803,8 @@ mod tests {
 
     #[test]
     fn the_instructions_are_the_editions_shared_ones() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/assistant/instructions.json");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/assistant/instructions.json");
         let shared: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the instructions read"))
             .expect("the instructions are JSON");
         assert_eq!(shared["instructions"], INSTRUCTIONS);

@@ -1182,6 +1182,7 @@
     "assistant.shared.screen": "Screen",
     "assistant.stopped_by_user": "The user stopped it.",
     "assistant.errors.unavailable": "The assistant isn't available right now. Try again in a moment.",
+    "assistant.errors.too_large": "The request is too large for the model. Start a new conversation, or ask about fewer records.",
     "assistant.errors.failed": "The answer failed. Try again.",
     "assistant.errors.steps.one": "The answer stopped after :count step. Ask again to go on.",
     "assistant.errors.steps.other": "The answer stopped after :count steps. Ask again to go on.",

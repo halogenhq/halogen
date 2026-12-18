@@ -182,6 +182,7 @@ pub struct Reply {
     usage: Usage,
     held: bool,
     failure: Option<String>,
+    status: Option<u16>,
 }
 
 impl Reply {
@@ -208,6 +209,7 @@ impl Reply {
             usage: Usage::default(),
             held: false,
             failure: None,
+            status: None,
         }
     }
 
@@ -216,6 +218,15 @@ impl Reply {
         Self {
             failure: Some(message.into()),
             ..Self::text("")
+        }
+    }
+
+    /// A refusal of the provider with the HTTP status that it answered, such as a 413 for a request that it takes as too
+    /// large, with its words.
+    pub fn refusal(status: u16, message: impl Into<String>) -> Self {
+        Self {
+            status: Some(status),
+            ..Self::failure(message)
         }
     }
 
@@ -251,7 +262,10 @@ impl TextProvider for Scripted {
             return Err(laravel::Error::msg("the fake assistant has no reply for this step"));
         };
         if let Some(failure) = reply.failure {
-            return Err(laravel::Error::msg(failure));
+            return Err(match reply.status {
+                Some(status) => laravel::ai::ProviderError::new("fake", Some(status), failure, false).into(),
+                None => laravel::Error::msg(failure),
+            });
         }
         // Each step numbers its calls from 0 again, as some endpoints do, so that a test never leans on the provider's IDs.
         let calls: Vec<ToolCall> = reply
@@ -688,6 +702,22 @@ impl AssistantAnswer {
             "the answer ended {:?}{}",
             self.state,
             self.failure()
+        );
+        self
+    }
+
+    /// Asserts that the answer failed, telling the user `error`.
+    ///
+    /// # Panics
+    ///
+    /// When it ended otherwise, or told something else.
+    #[track_caller]
+    pub fn assert_failed(&self, error: &str) -> &Self {
+        self.assert_status(MessageStatus::Failed);
+        assert!(
+            self.error.as_deref().is_some_and(|said| said.contains(error)),
+            "the answer failed with {:?}, not {error:?}",
+            self.error
         );
         self
     }

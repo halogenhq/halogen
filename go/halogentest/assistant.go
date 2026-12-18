@@ -31,6 +31,7 @@ type Reply struct {
 	usage   assistant.Usage
 	held    bool
 	failure string
+	status  int
 }
 
 // A Call is a call of the tool named Tool, such as run-action, whose Input
@@ -55,6 +56,22 @@ func StepReply(text string, calls ...Call) Reply { return Reply{text: text, call
 // FailureReply is a failure of the provider, such as an outage, with its
 // words.
 func FailureReply(message string) Reply { return Reply{failure: message} }
+
+// RefusalReply is a refusal of the provider with the HTTP status that it
+// answered, such as a 413 for a request that it takes as too large, with its
+// words.
+func RefusalReply(status int, message string) Reply { return Reply{failure: message, status: status} }
+
+// refusal is a provider's answer with its status, as the panel reads one.
+type refusal struct {
+	status  int
+	message string
+}
+
+func (r *refusal) Error() string { return r.message }
+
+// Status is the HTTP status that the provider answered.
+func (r *refusal) Status() int { return r.status }
 
 // Usage is the reply with the tokens that its step read and wrote, for the
 // budget.
@@ -160,6 +177,11 @@ func (f *AssistantFake) StreamStep(ctx context.Context, request assistant.StepRe
 			calls[i] = assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments}
 		}
 		f.mu.Unlock()
+		if reply.failure != "" && reply.status != 0 {
+			yield(nil, &refusal{status: reply.status, message: reply.failure})
+
+			return
+		}
 		if reply.failure != "" {
 			yield(nil, errors.New(reply.failure))
 
@@ -552,6 +574,17 @@ func (a *AssistantAnswer) AssertStatus(status schema.MessageStatus) *AssistantAn
 	a.t.Helper()
 	if a.streamed() && a.Message.Metadata.Status != status {
 		a.t.Errorf("halogentest: the answer ended %q, not %q%s", a.Message.Metadata.Status, status, a.failure())
+	}
+
+	return a
+}
+
+// AssertFailed fails the test unless the answer failed, telling the user
+// message.
+func (a *AssistantAnswer) AssertFailed(message string) *AssistantAnswer {
+	a.t.Helper()
+	if a.streamed() && (a.Message.Metadata.Status != schema.MessageStatusFailed || !strings.Contains(a.err, message)) {
+		a.t.Errorf("halogentest: the answer ended %q, not failed with %q%s", a.Message.Metadata.Status, message, a.failure())
 	}
 
 	return a

@@ -35,6 +35,16 @@ func TestAnApprovedWriteWhoseRecordChangedSinceFailsAndChangesNothing(t *testing
 	staff.Approve(asked).AssertToolError("delete-record", "")
 }
 
+// A request that the provider takes as too large meets the same answer again, so the user hears why rather than to try again.
+func TestARequestTooLargeForTheModelSaysSo(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.RefusalReply(http.StatusRequestEntityTooLarge, "Request too large for the model"))
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("How many comments wait for review?").
+		AssertFailed("The request is too large for the model.")
+}
+
 func TestAConversationIsItsPlacesAlone(t *testing.T) {
 	client := tests.New(t)
 	admin := tests.Staff(t, client.Context(), models.RoleAdmin)

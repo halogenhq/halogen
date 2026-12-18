@@ -395,3 +395,22 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
     assert!(refused.contains("not_found"), "{refused}");
     Ok(())
 }
+
+// A request that the provider takes as too large meets the same answer again, so the user hears why rather than to try
+// again.
+#[laravel::test]
+async fn a_request_too_large_for_the_model_says_so(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app
+        .fake_assistant()
+        .script([Reply::refusal(413, "Request too large for the model")]);
+
+    app.halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("How many comments wait for review?")
+        .await
+        .assert_failed("The request is too large for the model.");
+    Ok(())
+}
