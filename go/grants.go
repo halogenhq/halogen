@@ -92,7 +92,12 @@ func isSuperAdmin(role spatie.Role, name string) bool {
 	return role.Name == name && role.TeamID == ""
 }
 
+// grantsOf returns what user's roles hold, nothing for a guest.
 func (p *Plugin[U]) grantsOf(ctx context.Context, user *U) (*grants, error) {
+	if user == nil {
+		return &grants{}, nil
+	}
+
 	return held(ctx, holder{subject: p.subjectOf((*user).AuthIdentifier()), team: team(ctx), superAdmin: p.superAdmin})
 }
 
