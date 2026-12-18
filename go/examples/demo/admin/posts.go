@@ -785,7 +785,6 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 // many posts carry it.
 func allTags(tags *Resource[models.Tag]) *action.ResourceURLAction {
 	return action.NewResourceURLAction("Tags").
-		Icon(schema.IconTags).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return widgets.NewListURL(tags).URL(ctx)
 		}).

@@ -23,8 +23,9 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 	ctx := client.Context()
 	notifications := notificationtest.New(client)
 	broadcasts := broadcasttest.New(client)
+	// The editor reads the panel in Vietnamese, and the author in English.
 	editor := tests.As(t, client, models.RoleEditor)
-	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
+	post := unpublishedPostOf(t, ctx, models.RoleAuthor)
 	author := client.Find[models.User](post.UserID)
 
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
@@ -116,6 +117,21 @@ func words(author models.User) (published, openThePost string) {
 	}
 
 	return "Published", "Open the post"
+}
+
+func unpublishedPostOf(t *testing.T, ctx context.Context, role models.Role) models.Post {
+	t.Helper()
+	post, err := model.Query[models.Post]().
+		WhereEq("published", false).
+		WhereEq("publication_id", 1).
+		WhereEq("user_id", tests.Staff(t, ctx, role).ID).
+		OrderBy("id").
+		First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return post
 }
 
 func unpublishedPostOfAnother(t *testing.T, ctx context.Context, role models.Role) models.Post {
