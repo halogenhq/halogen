@@ -133,13 +133,13 @@ const lists = (module: AssetModule) => !!(module.components?.length || module.pa
 
 // Every `component` that `value` names: a field's, a column's, a widget's and the others'. A built-in's name is no
 // module's.
-function components(value: unknown, found: Set<string>) {
+function namedComponents(value: unknown, found: Set<string>) {
     if (Array.isArray(value)) {
-        for (const item of value) components(item, found);
+        for (const item of value) namedComponents(item, found);
     } else if (value !== null && typeof value === 'object') {
         const { component } = value as { component?: unknown };
         if (typeof component === 'string') found.add(component);
-        for (const item of Object.values(value)) components(item, found);
+        for (const item of Object.values(value)) namedComponents(item, found);
     }
 }
 
@@ -154,7 +154,7 @@ export function modulesOf(page: { component: string; props: object }): AssetModu
     const modules = panel?.assetModules ?? [];
     if (!modules.some(lists)) return modules;
     const shown = new Set(renderHooksAt(panel?.renderHooks, placeOf(page)).map((item) => item.component));
-    components(props, shown);
+    namedComponents(props, shown);
     return modules.filter(
         (module) =>
             !lists(module) ||
