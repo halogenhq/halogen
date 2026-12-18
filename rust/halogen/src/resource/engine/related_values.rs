@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::writer::Writer;
 use super::writes::EditForm;
+use crate::action::Replica;
 use crate::events::FieldChange;
 use crate::form::input::FormInput;
 use crate::form::spec::FormSpec;
@@ -247,9 +248,18 @@ impl<'a> TakenValues<'a> {
 }
 
 /// Gives `write.record`, the copy of `source` that a replicate created, the related values that `source` holds and
-/// that copy themselves.
-pub(crate) async fn replicate(write: RelatedWrite<'_>, source: &ErasedRecord<'_>) -> laravel::Result<()> {
-    for value in write.edit.related_values() {
+/// that copy themselves, apart from those that `replica` leaves out.
+pub(crate) async fn replicate(
+    write: RelatedWrite<'_>,
+    source: &ErasedRecord<'_>,
+    replica: &Replica,
+) -> laravel::Result<()> {
+    let excluded = replica.excluded_related_values();
+    for value in write
+        .edit
+        .related_values()
+        .filter(|value| !excluded.contains(&value.name()))
+    {
         value.replicate(write, source).await?;
     }
     Ok(())

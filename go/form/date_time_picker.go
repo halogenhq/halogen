@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -530,13 +531,13 @@ func (r relative) Validate(ctx context.Context, field validation.Field) error {
 	if (r.after && order > 0) || (!r.after && order < 0) {
 		return nil
 	}
-	name, message := RuleKindAfterDate, "The :attribute field must be a date after :date."
+	name, message := RuleKindAfterDate, messages.Message(ctx, "validation.after")
 	if !r.after {
-		name, message = RuleKindBeforeDate, "The :attribute field must be a date before :date."
+		name, message = RuleKindBeforeDate, messages.Message(ctx, "validation.before")
 	}
-	words := "today"
+	words := messages.Message(ctx, "validation.relative.today")
 	if r.date == RelativeDateNow {
-		words = "now"
+		words = messages.Message(ctx, "validation.relative.now")
 	}
 
 	return &validation.Failure{Rule: string(name), Message: message, Replace: map[string]string{"date": words}}

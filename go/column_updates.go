@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -93,7 +94,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	}
 	if column.Choice && !isChoice(column, value) {
 		var invalid validation.Errors
-		invalid.Add(name, fmt.Sprintf("The selected %s is invalid.", strings.ToLower(column.LabelIn(r))))
+		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 		return web.Fail(&web.InputError{Fields: invalid})
 	}
 	version, _, err := versionIn(cell)

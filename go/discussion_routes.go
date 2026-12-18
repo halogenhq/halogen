@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -155,10 +156,10 @@ func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error
 // A reply to a reply joins its thread, which stays one level deep.
 func (p *panel) postMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
-	if err := r.ValidateInto(&input,
+	if err := r.ValidateInto(&input, validate.Worded(
 		rule.Field(&input.Body, rule.Required, rule.Max(10000)),
 		rule.Field(&input.ParentID, rule.Max(26)),
-	); err != nil {
+	)...); err != nil {
 		return web.Fail(err)
 	}
 	discussed, err := resolve()
@@ -244,7 +245,7 @@ func (p *panel) repliedParticipants(ctx context.Context, discussed *discussionCo
 // Only a mention that the edit adds notifies, so that fixing a typo notifies nobody twice.
 func (p *panel) editMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
-	if err := r.ValidateInto(&input, rule.Field(&input.Body, rule.Required, rule.Max(10000))); err != nil {
+	if err := r.ValidateInto(&input, validate.Worded(rule.Field(&input.Body, rule.Required, rule.Max(10000)))...); err != nil {
 		return web.Fail(err)
 	}
 	discussed, err := resolve()

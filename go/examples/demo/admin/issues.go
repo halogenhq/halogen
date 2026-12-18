@@ -278,7 +278,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 
 // SendIssueEmail is one reader's copy of a sent issue. Each reader's is a
 // job of its own, so that an address that the mail server refuses fails that
-// reader's alone, which an admin retries from the Failed Jobs of the
+// reader's alone, which an admin retries from the Failed jobs of the
 // Operations plugin.
 type SendIssueEmail struct {
 	Issue  int64 `json:"issue"`

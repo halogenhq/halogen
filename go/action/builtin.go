@@ -257,10 +257,12 @@ func (a *ForceDeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, 
 // MutateRecordDataFunc changes. The create's validation, hooks and
 // RecordCreated follow, as for the create page's save, so an invalid copy,
 // such as one whose unique slug the record holds, is a 422 that writes
-// nothing:
+// nothing. A has-many repeater's records stay the record's own, and a
+// related value that copies itself, such as a media collection's files,
+// goes to the copy unless ExcludedAttributes names it:
 //
 //	action.NewReplicateAction().Label("Duplicate as next month's meetup").
-//		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides} }).
+//		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.Photos} }).
 //		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 //			data.Set(&data.Record().StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
 //		})
@@ -282,8 +284,9 @@ func NewReplicateAction() *ReplicateAction {
 }
 
 // ExcludedAttributes leaves the fields that fields returns of p, a probe of
-// the model, out of the copy, so that the create form's defaults, or
-// MutateRecordDataFunc, fill them.
+// the model, out of the copy: a column's value, which the create form's
+// defaults, or MutateRecordDataFunc, fill, and a related value that copies
+// itself, such as a media collection's files, which the copy goes without.
 func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *ReplicateAction {
 	a.excluded = fields
 
@@ -312,10 +315,15 @@ func (a *ReplicateAction) BindAction(target bind.ActionTarget) (bind.ActionItem,
 		}
 		for _, field := range fields.Call([]reflect.Value{reflect.ValueOf(target.Probe.Value())})[0].Interface().([]any) {
 			resolved, err := target.Probe.Resolve(field)
-			if err != nil {
+			if err == nil {
+				action.Excluded = append(action.Excluded, resolved.Column)
+				continue
+			}
+			related, relatedErr := target.Probe.ResolveRelated(field)
+			if relatedErr != nil {
 				return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes: %w", err)
 			}
-			action.Excluded = append(action.Excluded, resolved.Column)
+			action.ExcludedRelatedValues = append(action.ExcludedRelatedValues, related.Column)
 		}
 	}
 	if a.mutate != nil {

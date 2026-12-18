@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -126,7 +127,7 @@ func validateRelated(ctx context.Context, field bind.Input, value reflect.Value,
 	column := field.Field.Column
 	values, ok := value.Interface().(map[string]any)
 	if !ok && !value.IsNil() {
-		invalid.Add(column, fmt.Sprintf("The %s field is invalid.", field.AttributeIn(ctx)))
+		invalid.Add(column, messages.Attribute(messages.Message(ctx, "validation.invalid"), field.AttributeIn(ctx)))
 		return invalid, nil
 	}
 	access, err := itemAccess(ctx, field)
@@ -186,7 +187,7 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 			}
 		}
 		if !known {
-			invalid.Add(path, fmt.Sprintf("Item %d of the %s field is invalid.", index+1, attribute))
+			invalid.Add(path, messages.Attribute(strings.ReplaceAll(messages.Message(ctx, "validation.item"), ":position", strconv.Itoa(index+1)), attribute))
 			continue
 		}
 		counts[kind.Block]++
@@ -213,11 +214,8 @@ func validateList(ctx context.Context, field bind.Input, list []any, operation s
 	}
 	for _, kind := range items.Kinds {
 		if kind.MaxItems > 0 && counts[kind.Block] > kind.MaxItems {
-			blocks := "blocks"
-			if kind.MaxItems == 1 {
-				blocks = "block"
-			}
-			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label.Message(ctx), blocks))
+			message := strings.NewReplacer(":max", strconv.Itoa(kind.MaxItems), ":label", kind.Label.Message(ctx))
+			invalid.Add(column, messages.Attribute(message.Replace(messages.Choice(ctx, "validation.max_blocks", kind.MaxItems)), attribute))
 		}
 	}
 	for _, failure := range distinct(ctx, column, items, list) {
@@ -289,7 +287,7 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 					if items.Blocks {
 						path = fmt.Sprintf("%s.%d.data.%s", column, index, field.Field.Column)
 					}
-					invalid.Add(path, fmt.Sprintf("The %s field has a duplicate value.", field.AttributeIn(ctx)))
+					invalid.Add(path, messages.Attribute(messages.Message(ctx, "validation.distinct"), field.AttributeIn(ctx)))
 				}
 				seen = append(seen, held...)
 			}

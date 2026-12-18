@@ -1,18 +1,40 @@
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
+use laravel::validation::{Rule, Rules};
 
 use crate::auth::current_password::throttle_current_password;
+use crate::form::Wording;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::rules)]
 pub(crate) struct UpdatePassword {
-    #[validate(required, current_password)]
     current_password: Password,
-    #[validate(required, password, confirmed)]
     password: Password,
+}
+
+impl UpdatePassword {
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let words = Wording::current().await;
+        Ok(rules
+            .field(
+                "current_password",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    words.rule("validation.current_password", Rule::current_password()),
+                ],
+            )
+            .field(
+                "password",
+                [
+                    words.rule("validation.required", Rule::required()),
+                    Rule::password(),
+                    words.rule("validation.confirmed", Rule::confirmed()),
+                ],
+            ))
+    }
 }
 
 pub(crate) async fn update<U: PanelUser, I: PanelId>(

@@ -163,7 +163,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
 | `labels` | `async fn(&self, &[String], &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the labels of the keys that the form holds outside the page that it searched. |
-| `replicate` | `async fn(&self, &M, &M, &Save<'_>) -> laravel::Result<()>` | Gives the copy that a `ReplicateAction` made the source's value, in the copy's save. The copy goes without it by default. |
+| `replicate` | `async fn(&self, &M, &M, &Save<'_>) -> laravel::Result<()>` | Gives the copy that a `ReplicateAction` made the source's value, in the copy's save, unless the action's `excluded_attributes` names the field. The copy goes without it by default. |
 | `IMPORTS` | `bool`, `false` by default | Whether an import's column may write the value, which `import` reads. |
 | `import` | `async fn(&self, &str, &Check<'_>) -> laravel::Result<Self::Value>` | Returns the value that an import's cell writes, which the save then checks and writes as any other. |
 
