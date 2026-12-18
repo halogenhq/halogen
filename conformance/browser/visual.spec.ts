@@ -30,11 +30,18 @@ const VARIANTS = [
 /** The widget headed `heading` in `root`. */
 const widget = (root: Page | Locator, heading: string) => root.getByRole('region', { name: heading, exact: true });
 
-/** What shows the day of the run, or follows the calendar or the clock, in `root`. */
-const dated = (root: Page | Locator): Locator[] => [
+/**
+ * What shows the day of the run, or follows the calendar or the clock, in `root`, and the photos' thumbnails, which each
+ * edition resizes with its own image library, so that one baseline holds both.
+ */
+const masked = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),
     widget(root, 'Writer fees this month').getByRole('definition'),
+    root
+        .locator('[data-halogen-field]')
+        .filter({ has: root.getByText('Photos', { exact: true }) })
+        .getByAltText('', { exact: true }),
 ];
 
 /**
@@ -78,7 +85,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         const options = (root: Page | Locator) => ({
-            mask: dated(root),
+            mask: masked(root),
             stylePath: fileURLToPath(new URL('visual.css', import.meta.url)),
         });
 

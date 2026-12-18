@@ -33,13 +33,12 @@ test("a cover's refusal names the field by its label", async ({ page, errors }) 
 
 test("a venue's photos show as square tiles", async ({ page }) => {
     await page.goto('/admin/forge/venues/1/edit');
-    const photos = page.getByText('Photos', { exact: true });
+    // The Photos field, apart from the sidebar's Photos page that the Media library plugin adds.
+    const photos = page.locator('[data-halogen-field]').filter({ has: page.getByText('Photos', { exact: true }) });
     // The previews draw once their images load.
-    await expect
-        .poll(() => photos.evaluate((label) => label.closest('[data-slot="field"]')!.querySelectorAll('img').length))
-        .toBeGreaterThan(0);
-    const tiles = await photos.evaluate((label) =>
-        Array.from(label.closest('[data-slot="field"]')!.querySelectorAll('img'), (image) => {
+    await expect.poll(() => photos.evaluate((field) => field.querySelectorAll('img').length)).toBeGreaterThan(0);
+    const tiles = await photos.evaluate((field) =>
+        Array.from(field.querySelectorAll('img'), (image) => {
             const { width, height } = image.getBoundingClientRect();
             return { width, height };
         }),
