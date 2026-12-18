@@ -1,4 +1,5 @@
-import { formatDate, translator, type SavedScreen, type ScreensIndexProps, type SharedProps } from '@halogenhq/core';
+import { translator, type SavedScreen, type ScreensIndexProps, type SharedProps } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { Link } from '@inertiajs/react';
 import { LayoutDashboardIcon, PinIcon, UsersIcon } from 'lucide-react';
 import { EmptyState } from '@/components/patterns/empty-state';

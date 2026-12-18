@@ -1482,8 +1482,8 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err != nil {
 		return recordList{}, err
 	}
-	for _, row := range recordRows(records) {
-		if err := bind.TranslateRecord(req, row, list.Translatable); err != nil {
+	for i, row := range recordRows(records) {
+		if err := bind.TranslateRecord(req, items[i], row, list.Translatable); err != nil {
 			return recordList{}, err
 		}
 	}
