@@ -214,6 +214,9 @@ pub struct ToolApproval {
 pub struct Proposal {
     /// What it does, such as `Publish`.
     pub label: String,
+    /// What it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in practice”` or
+    /// `Create post`, which heads its card and stays in the conversation once the user answers.
+    pub summary: String,
     /// The records that it writes, up to ten of them by title.
     pub records: Vec<ProposalRecord>,
     /// When it lapses, in RFC 3339.

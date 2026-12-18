@@ -23,7 +23,7 @@ const metadata = (status: 'running' | 'completed' | 'awaitingApproval') => ({
     createdAt: '2026-12-17T08:00:00Z',
     status,
 });
-const proposal = { label: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [] };
+const proposal = { label: 'Publish', summary: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [] };
 
 const stream = (...chunks: MessageChunk[]) =>
     new Response([...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`), 'data: [DONE]\n\n'].join(''));

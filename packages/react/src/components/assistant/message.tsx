@@ -3,6 +3,7 @@ import {
     type ApprovalsWrite,
     type ConversationMessage,
     type ConversationPart,
+    type ToolApproval,
     type ToolMessagePart,
 } from '@halogenhq/core';
 import { argumentRows, toolCall } from '@halogenhq/core/assistant';
@@ -10,7 +11,7 @@ import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
 import { CheckIcon, ChevronRightIcon, CircleSlashIcon, LoaderCircleIcon, XIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ProposalCard } from '@/components/assistant/proposal-card';
+import { ProposalCard, ProposalRecords } from '@/components/assistant/proposal-card';
 import { NotificationActions } from '@/components/notification-actions';
 import { Suspense } from '@/components/suspense';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -80,6 +81,7 @@ function Part({
             if (part.state === 'approval-requested') return null;
             return (
                 <>
+                    {part.approval?.approved !== undefined && <Answered approval={part.approval} />}
                     <Step part={part} conversation={conversation} conversationsUrl={conversationsUrl} />
                     {part.output && 'screen' in part.output && conversation && (
                         <Suspense>
@@ -102,6 +104,28 @@ function Answer({ text }: { text: string }) {
     const { path } = usePanel();
     const html = useMemo(() => renderAnswer(text, path), [text, path]);
     return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// The user's answer to a proposal, which stays as one line once its card goes, and opens to the records that it named.
+function Answered({ approval }: { approval: ToolApproval }) {
+    const t = useTranslator();
+    const proposal = approval.descriptor;
+    if (!proposal) return null;
+    const line = t(approval.approved ? 'assistant.proposal.approved' : 'assistant.proposal.declined', {
+        proposal: proposal.summary,
+    });
+    if (proposal.records.length === 0) return <p className="text-muted-foreground">{line}</p>;
+    return (
+        <Collapsible>
+            <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-muted-foreground">
+                <span className="min-w-0 flex-1">{line}</span>
+                <ChevronRightIcon aria-hidden="true" className="size-4" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2 ps-6 text-xs">
+                <ProposalRecords proposal={proposal} />
+            </CollapsibleContent>
+        </Collapsible>
+    );
 }
 
 const ICONS = {

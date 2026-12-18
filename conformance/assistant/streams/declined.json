@@ -34,6 +34,7 @@
             "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
             "proposal": {
                 "label": "Publish",
+                "summary": "Publish 2 posts",
                 "records": [
                     {
                         "title": "Rust in production",
@@ -114,6 +115,7 @@
             "approvalId": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
             "approvalDescriptor": {
                 "label": "Publish",
+                "summary": "Publish 2 posts",
                 "records": [
                     {
                         "title": "Rust in production",
@@ -198,6 +200,7 @@
                     "id": "01KCV8Y4A2B3C4D5E6F7G8H9JK",
                     "descriptor": {
                         "label": "Publish",
+                        "summary": "Publish 2 posts",
                         "records": [
                             {
                                 "title": "Rust in production",

@@ -318,6 +318,7 @@ async fn panel_action<U: PanelUser>(
             deep_link: links::of_page(panel, &open, &name),
             writes: Writes {
                 label: action.label.clone(),
+                summary: action.label.clone(),
                 is_destructive: action.is_destructive,
                 is_undoable: Some(false),
                 input: proposed_input(&action.fields, &arguments.input),

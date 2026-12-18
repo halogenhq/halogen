@@ -215,6 +215,8 @@ async fn an_approval_s_card_quotes_each_comment_s_first_line_and_says_that_it_ca
         .collect();
     assert_eq!(descriptions, [Some("Great read.")]);
     assert_eq!(proposal.undoable, Some(true));
+    // Its one record by its title, as the card's heading and the line that stays once the moderator answers.
+    assert!(proposal.summary.starts_with("Approve “"), "{}", proposal.summary);
     Ok(())
 }
 

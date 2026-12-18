@@ -396,6 +396,7 @@ impl<U: PanelUser> Calls<'_, U> {
             },
             proposal: schema::Proposal {
                 label: writes.label,
+                summary: writes.summary,
                 records: writes.records,
                 expires_at,
                 changes: writes.changes,

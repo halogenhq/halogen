@@ -9,8 +9,9 @@ import { useTranslator } from '@/lib/i18n';
 const NAMED_RECORDS = 5;
 
 // The proposals of a step, which wait in the conversation, not in a modal, so that the page goes on working beside
-// them. Their words are the server's: the action, its records with the line that tells each apart, each field from its
-// old value to the proposed one, the values that an action runs with, shown as text, and whether it can be undone.
+// them. Their words are the server's: what each writes in a line, its records with the line that tells each apart, each
+// field from its old value to the proposed one, the values that an action runs with, shown as text, and whether it can
+// be undone.
 export function ProposalCard({
     calls,
     onAnswer,
@@ -31,7 +32,7 @@ export function ProposalCard({
                 return (
                     <div key={call.toolCallId} className="flex flex-col gap-2">
                         <p className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}>
-                            {proposal.label}
+                            {proposal.summary}
                         </p>
                         <ProposalRecords proposal={proposal} />
                         {proposal.changes && proposal.changes.length > 0 && (

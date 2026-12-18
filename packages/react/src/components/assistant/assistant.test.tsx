@@ -147,6 +147,7 @@ const proposal = (id: string, title: string): ToolMessagePart => ({
         id,
         descriptor: {
             label: 'Publish',
+            summary: `Publish “${title}”`,
             expiresAt: '2026-12-17T09:00:00Z',
             records: [{ title }],
             changes: [{ field: 'stage', label: 'Stage', old: 'ready', new: 'published' }],
@@ -164,7 +165,7 @@ describe('a proposal', () => {
             />,
         );
         const card = screen.getByRole('region', { name: 'Waiting for your answer' });
-        expect(card.textContent).toContain('Rust in production');
+        expect(screen.getByText('Publish “Rust in production”').tagName).toBe('P');
         expect(card.textContent).toContain('ready → published');
         fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
         expect(onAnswer).toHaveBeenLastCalledWith([
@@ -203,6 +204,7 @@ describe('a proposal', () => {
         const call = proposal('a5', 'First pending comment');
         call.approval!.descriptor = {
             label: 'Approve',
+            summary: 'Approve 12 comments',
             expiresAt: '2026-12-17T09:00:00Z',
             records: Array.from({ length: 7 }, (_, index) => ({
                 title: `Comment by Thu Ha Nguyen ${index + 1}`,
@@ -515,6 +517,51 @@ describe('the assistant', () => {
         expect(screen.queryByRole('list', { name: 'Questions to start with' })).toBeNull();
         client.mockRestore();
         localStorage.clear();
+    });
+});
+
+describe('an answered proposal', () => {
+    const answered = (approved: boolean): ConversationMessage => ({
+        id: 'm3',
+        role: 'assistant',
+        metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+        parts: [
+            {
+                type: 'dynamic-tool',
+                toolCallId: 't3',
+                toolName: 'run-action',
+                input: { resource: 'comments', action: 'approve-selected' },
+                state: approved ? 'output-available' : 'output-denied',
+                ...(approved && { output: { summary: 'Ran Approve' } }),
+                approval: {
+                    id: 'a6',
+                    approved,
+                    descriptor: {
+                        label: 'Approve',
+                        summary: 'Approve 10 comments',
+                        expiresAt: '2026-12-17T09:00:00Z',
+                        records: [{ title: 'Comment by Thu Ha Nguyen', description: 'Great read.' }],
+                        count: 10,
+                        undoable: true,
+                    },
+                },
+            },
+        ],
+    });
+
+    it('stays as a line of what the user approved, which opens to the records that it named', () => {
+        render(<Message message={answered(true)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.queryByRole('region', { name: 'Waiting for your answer' })).toBeNull();
+        expect(screen.queryByText('Comment by Thu Ha Nguyen')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'You approved: Approve 10 comments' }));
+        const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+        expect(items).toEqual(['Comment by Thu Ha NguyenGreat read.', 'and 9 more records']);
+        expect(screen.getByRole('button', { name: /Ran Approve/ })).toBeTruthy();
+    });
+
+    it('says what the user declined', () => {
+        render(<Message message={answered(false)} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />);
+        expect(screen.getByRole('button', { name: 'You declined: Approve 10 comments' })).toBeTruthy();
     });
 });
 

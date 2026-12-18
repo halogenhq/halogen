@@ -224,6 +224,10 @@ type Proposal struct {
 	Label string `json:"label"`
 	// Records is the records that it writes, up to ten of them by title.
 	Records []ProposalRecord `json:"records"`
+	// Summary is what it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in
+	// practice”` or `Create post`, which heads its card and stays in the conversation once the user
+	// answers.
+	Summary string `json:"summary"`
 	// Undoable is whether what it writes can be put back: by the Undo that its step offers, as an
 	// undoable action's, or from the trash that a delete moves the records to. Absent for a create
 	// and a save.

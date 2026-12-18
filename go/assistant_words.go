@@ -65,6 +65,19 @@ func (p *panel) recordsLabel(ctx context.Context, slug string, count int) string
 	return labels.PluralModelLabel
 }
 
+// proposalSummary is what a proposal of the resource slug writes in one line: its label alone, with the one record by
+// its title, or with how many records.
+func (p *panel) proposalSummary(ctx context.Context, slug, label string, keys []string, records []schema.ProposalRecord) string {
+	switch {
+	case len(keys) == 1 && len(records) > 0:
+		return p.trans(ctx, "assistant.proposal.summary.record", map[string]string{"action": label, "record": "“" + records[0].Title + "”"})
+	case len(keys) <= 1:
+		return label
+	}
+
+	return replaced(p.transChoice(ctx, "assistant.proposal.summary.records", len(keys)), map[string]string{"action": label, "label": p.recordsLabel(ctx, slug, len(keys))})
+}
+
 // calledAction is the label of the resource's action that a call names, or
 // its name for an action that no resource labels, as a panel's.
 func (p *panel) calledAction(ctx context.Context, slug, name string) string {

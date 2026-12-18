@@ -503,6 +503,10 @@ export interface Proposal {
      */
     records: ProposalRecord[];
     /**
+     * What it writes in one line, such as `Approve 10 comments`, `Save “Rust 1.92 in practice”` or `Create post`, which heads its card and stays in the conversation once the user answers.
+     */
+    summary: string;
+    /**
      * Whether what it writes can be put back: by the Undo that its step offers, as an undoable action's, or from the trash that a delete moves the records to. Absent for a create and a save.
      */
     undoable?: boolean;

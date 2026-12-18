@@ -71,7 +71,7 @@
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": { "$capture": "approval" },
-                        "approvalDescriptor": { "label": "Publish selected", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Publish selected", "summary": "Publish selected 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     {
@@ -149,7 +149,7 @@
                         "type": "tool-approval-request",
                         "toolCallId": "call-1-1",
                         "approvalId": "$any",
-                        "approvalDescriptor": { "label": "Publish selected", "records": "$any", "expiresAt": "$any", "undoable": false }
+                        "approvalDescriptor": { "label": "Publish selected", "summary": "Publish selected 8 bài viết", "records": "$any", "expiresAt": "$any", "undoable": false }
                     },
                     { "type": "finish-step" },
                     { "type": "tool-approval-response", "approvalId": "$any", "approved": true },

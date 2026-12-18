@@ -56,6 +56,7 @@
                         "approvalId": { "$capture": "approval" },
                         "approvalDescriptor": {
                             "label": "Approve",
+                            "summary": "Approve 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,
@@ -123,6 +124,7 @@
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Approve",
+                            "summary": "Approve 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
                             "count": 40,

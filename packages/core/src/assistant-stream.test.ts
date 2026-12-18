@@ -6,7 +6,12 @@ import type { ConversationMessage, MessageChunk } from './contract.gen';
 
 const metadata = { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' as const };
 const done = { ...metadata, status: 'completed' as const };
-const proposal = { label: 'Publish', expiresAt: '2026-12-17T09:00:00Z', records: [{ title: 'Rust in production' }] };
+const proposal = {
+    label: 'Publish',
+    summary: 'Publish “Rust in production”',
+    expiresAt: '2026-12-17T09:00:00Z',
+    records: [{ title: 'Rust in production' }],
+};
 
 // A run that lists, then asks before it publishes, and is answered, as a stream replays it.
 const run: MessageChunk[] = [

@@ -55,7 +55,7 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The card shows:
 
-- the action's label and up to five of the records that it writes, with the count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
+- what it writes in one line, such as “Approve 10 comments”, and up to five of the records, with the count of the rest, each by its title and the first line of the list's `CardDescription()` column, such as a comment's first line, when the user sees that column;
 - each change of a create or an update, from its old value to its new one;
 - the values that an action runs with, under its modal's labels and in its modal's order;
 - for an action or a delete, whether it can be undone: an `Undoable` action and a delete that the trash keeps can, any other can't.
@@ -64,6 +64,7 @@ A secret field, such as a password input, shows the value that the write puts in
 
 - **Approve** runs the call on the records that its card names, under the policies, the record's version and the action's checks of that moment. A record that changed since the card fails the call, which changes nothing, and so does a delete of a record that changed since.
 - **Decline** sends the user's reason to the model, and nothing runs.
+- Once answered, the card leaves one line in the conversation, such as “You approved: Approve 10 comments”, which opens to its records.
 - A card lapses after an hour, and a message sent in place of an answer declines it.
 
 A write's activity log entry reads “via the assistant”, with the conversation that made it.

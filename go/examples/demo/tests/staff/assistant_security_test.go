@@ -296,6 +296,10 @@ func TestAnApprovalsCardQuotesEachCommentsFirstLineAndSaysThatItCanBeUndone(t *t
 			continue
 		}
 		proposal := part.Tool.Approval.Descriptor
+		// Its one record by its title, as the card's heading and the line that stays once the moderator answers.
+		if !strings.HasPrefix(proposal.Summary, "Approve “") {
+			t.Errorf("the card is headed %q", proposal.Summary)
+		}
 		if len(proposal.Records) != 1 || proposal.Records[0].Description == nil || *proposal.Records[0].Description != "Great read." {
 			t.Errorf("the card names %+v", proposal.Records)
 		}

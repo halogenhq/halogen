@@ -292,6 +292,8 @@ pub(crate) struct Proposal {
 #[derive(Debug, Default)]
 pub(crate) struct Writes {
     pub(crate) label: String,
+    /// What it writes in one line: the label with the one record by its title, or with how many records.
+    pub(crate) summary: String,
     /// The route keys of the records, which an approval runs on in place of a selection.
     pub(crate) keys: Vec<String>,
     /// Up to [`PROPOSED_RECORDS`] of them, by title, with the page that the user may open.
@@ -598,7 +600,18 @@ impl<U: PanelUser> Toolbox<'_, U> {
                 url,
                 description,
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let summary = match (keys.len(), records.first()) {
+            (1, Some(record)) => self.panel.trans(
+                "assistant.proposal.summary.record",
+                &[("action", &label), ("record", &format!("“{}”", record.title))],
+            ),
+            (0 | 1, _) => label.clone(),
+            (count, _) => crate::i18n::replace(
+                &self.panel.trans_choice("assistant.proposal.summary.records", count),
+                &[("action", &label), ("label", &resource.identity().plural_model_label())],
+            ),
+        };
         let changes = if changes.is_empty() {
             Vec::new()
         } else {
@@ -608,6 +621,7 @@ impl<U: PanelUser> Toolbox<'_, U> {
         };
         Ok(Writes {
             label,
+            summary,
             keys,
             records,
             changes,
