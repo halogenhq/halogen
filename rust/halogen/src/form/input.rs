@@ -769,7 +769,7 @@ impl FormInput {
                     && required_on_create.contains(&field.name())
             })
             .fold(rules, |rules, field| {
-                rules.field(field.name(), [field.field_rules().required(&wording)])
+                rules.field(field.name(), [field.field_rules().required(Some(&wording))])
             });
         let asked = |result| Precognition::asked(check.as_ref(), result);
         asked(

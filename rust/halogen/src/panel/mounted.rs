@@ -185,9 +185,12 @@ pub(crate) async fn message(key: &'static str) -> laravel::Result<String> {
     Ok(translator().await?.message(&i18n::locale(), key).to_owned())
 }
 
-// The catalogs of the request's panel, whatever its users' type, or Halogen's own outside one.
+// The catalogs of the request's panel, whatever its users' type, or Halogen's own outside one, as in a unit test.
 pub(crate) async fn translator() -> laravel::Result<Arc<Translator>> {
     static HALOGEN: LazyLock<Arc<Translator>> = LazyLock::new(Arc::default);
+    if laravel::context::Context::current().is_none() {
+        return Ok(Arc::clone(&HALOGEN));
+    }
     let panels = laravel::resolve::<Panels>().await?;
     let name = current_id();
     let mounted = panels.0.read().unwrap_or_else(PoisonError::into_inner);

@@ -231,7 +231,8 @@ macro_rules! field {
                 scope: impl FnOnce(C::Exists) -> C::Exists,
             ) -> Self {
                 let rule = scope(column.exists_rule()).into();
-                self.spec.field.rules_mut().add($crate::form::RuleKind::Exists, rule);
+                // The scope may give the rule a message, which the catalog's mustn't replace.
+                self.spec.field.rules_mut().add_own($crate::form::RuleKind::Exists, rule);
                 self
             }
 

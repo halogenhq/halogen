@@ -122,15 +122,21 @@ pub(crate) async fn check_unique(
         let mut rules = Rules::new();
         let wording = crate::form::Wording::current().await;
         for unique in checked {
-            let rule: Rule = match unique.unique_in_rule(held.map(ErasedRecord::as_any)) {
-                Some(rule) => rule,
-                None => unique.modify_unique(fact.unique_rule(unique.name(), held)?).into(),
+            // The catalog's message comes before the field's scope, so that a message the scope gives wins.
+            let (rule, key): (Rule, _) = match unique.unique_in_rule(held.map(ErasedRecord::as_any)) {
+                Some(rule) => (rule, crate::form::key_of(RuleKind::Unique)),
+                None => {
+                    let rule = fact
+                        .unique_rule(unique.name(), held)?
+                        .message(wording.message("validation.unique"));
+                    (unique.modify_unique(rule).into(), None)
+                }
             };
             let checks = unique.field_rules();
             rules = rules
                 .field(
                     unique.name(),
-                    [checks.with_message(RuleKind::Unique, crate::form::key_of(RuleKind::Unique), rule, &wording)],
+                    [checks.with_message(RuleKind::Unique, key, rule, Some(&wording))],
                 )
                 .label(unique.name(), checks.attribute(&unique.label()));
             if unique.is_nullable() {

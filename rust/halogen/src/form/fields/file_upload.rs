@@ -1733,16 +1733,10 @@ mod tests {
             .spec
             .field
             .field_rules()
-            .rules(false, &crate::form::Wording::english())
+            .rules(false, None)
             .len();
         let limited = FileUpload::new(Post::TAGS).min_files(1).max_files(10).spec.field;
-        assert_eq!(
-            limited
-                .field_rules()
-                .rules(false, &crate::form::Wording::english())
-                .len(),
-            plain + 2
-        );
+        assert_eq!(limited.field_rules().rules(false, None).len(), plain + 2);
     }
 
     #[test]

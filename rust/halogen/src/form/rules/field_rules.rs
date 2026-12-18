@@ -173,15 +173,22 @@ impl FieldRules {
     }
 
     /// `rule` with the field's message for `kind`, or else with `key`'s in the request's locale.
-    pub(crate) fn with_message(&self, kind: RuleKind, key: Option<&str>, rule: Rule, wording: &Wording) -> Rule {
-        match (self.messages.iter().find(|(known, _)| *known == kind), key) {
+    // Without `wording`, a rule keeps the framework's message unless the field gives it its own.
+    pub(crate) fn with_message(
+        &self,
+        kind: RuleKind,
+        key: Option<&str>,
+        rule: Rule,
+        wording: Option<&Wording>,
+    ) -> Rule {
+        match (self.messages.iter().find(|(known, _)| *known == kind), key.zip(wording)) {
             (Some((_, message)), _) => rule.message(message.text()),
-            (None, Some(key)) => rule.message(wording.message(key)),
+            (None, Some((key, wording))) => rule.message(wording.message(key)),
             (None, None) => rule,
         }
     }
 
-    pub(crate) fn required(&self, wording: &Wording) -> Rule {
+    pub(crate) fn required(&self, wording: Option<&Wording>) -> Rule {
         self.with_message(
             RuleKind::Required,
             key_of(RuleKind::Required),
@@ -336,7 +343,7 @@ impl FieldRules {
     }
 
     // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
-    pub(crate) fn rules(&self, required: bool, wording: &Wording) -> Vec<Rule> {
+    pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>) -> Vec<Rule> {
         required
             .then(|| self.required(wording))
             .into_iter()

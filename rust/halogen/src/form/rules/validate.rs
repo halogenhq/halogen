@@ -43,7 +43,7 @@ impl FormSpec {
                     return locale_rules(rules, field, required, wording);
                 }
                 let rules = rules
-                    .field(name, field_rules.rules(required, wording))
+                    .field(name, field_rules.rules(required, Some(wording)))
                     .label(name, field_rules.attribute(&field.label()));
                 let rules = if field_rules.each.is_empty() {
                     rules
@@ -54,7 +54,10 @@ impl FormSpec {
                     Some(unique) => {
                         let unique = unique.into();
                         let key = super::key_of(RuleKind::Unique);
-                        rules.field(name, [field_rules.with_message(RuleKind::Unique, key, unique, wording)])
+                        rules.field(
+                            name,
+                            [field_rules.with_message(RuleKind::Unique, key, unique, Some(wording))],
+                        )
                     }
                     None => rules,
                 };
@@ -135,7 +138,7 @@ pub(crate) fn locale_rules_in(
         rules
             .field(
                 path.clone(),
-                field_rules.rules(required.contains(&locale.code), wording),
+                field_rules.rules(required.contains(&locale.code), Some(wording)),
             )
             .label(path.clone(), format!("{attribute} ({})", locale.label))
             .nullable(path)
