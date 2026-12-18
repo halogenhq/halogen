@@ -33,7 +33,8 @@ test("a cover's refusal names the field by its label", async ({ page, errors }) 
 
 test("a venue's photos show as square tiles", async ({ page }) => {
     await page.goto('/admin/forge/venues/1/edit');
-    const photos = page.getByText('Photos', { exact: true });
+    // The field's label, apart from the sidebar's Photos page that the Media library plugin adds.
+    const photos = page.locator('label[for="photos"]');
     // The previews draw once their images load.
     await expect
         .poll(() => photos.evaluate((label) => label.closest('[data-slot="field"]')!.querySelectorAll('img').length))
