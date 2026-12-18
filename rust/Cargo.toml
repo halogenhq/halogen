@@ -1,17 +1,17 @@
 [package]
-name = "halogen-example"
+name = "halogen-permissions"
 version = "0.1.0"
-description = "The Example plugin of Halogen panels."
+description = "Roles and permissions in a Halogen panel, over spatie-laravel-permission: a roles page whose form grants the panel's abilities, and roles given to the users."
 readme = "README.md"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-repository = "https://github.com/halogenhq/halogen-example"
-keywords = ["halogen", "halogen-plugin"]
+repository = "https://github.com/halogenhq/halogen-permissions"
+keywords = ["halogen", "halogen-plugin", "permissions", "roles"]
 categories = ["web-programming"]
-# What the crate publishes: its sources, the bundle in `dist`, which it embeds, and `resources`, with its components'
-# props schemas, and the migrations in `database` with `build.rs`, which watches them. `cargo package --list` shows them.
-include = ["/src", "/dist", "/database", "/build.rs", "/resources", "/README.md", "/LICENSE"]
+# What the crate publishes: its sources, its catalog, and the migrations in `database` with `build.rs`, which watches
+# them. `cargo package --list` shows them.
+include = ["/src", "/lang", "/database", "/build.rs", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
@@ -22,6 +22,8 @@ database-sqlite = ["laravel-rust/database-sqlite"]
 halogen = { version = "0.5.0-dev.0", default-features = false }
 laravel-rust = { version = "0.4.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+spatie-laravel-permission = "0.1.5"
 
 [dev-dependencies]
 halogen = { version = "0.5.0-dev.0", default-features = false, features = ["contract-checks"] }
@@ -32,12 +34,15 @@ laravel-rust = { version = "0.4.0", default-features = false, features = ["datab
 [package.metadata.docs.rs]
 features = ["database-sqlite"]
 
-# laravel-rust's library is `laravel`, by which cargo-machete finds it used.
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
 [package.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"
+spatie-laravel-permission = "spatie_permission"
 
-# Halogen 0.5.0-dev.0 is a commit between two releases, which crates.io doesn't have: the crate builds it from
-# its repository until it requires a release.
+# Halogen's main until 0.5.0, which every official plugin requires, at the commit that the tests ran on, and the
+# laravel-rust 0.x that it builds on until Laravel 0.5.0.
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "23faf053248de2a03f372db960ac5bf7c8de1b00" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "a9abcc21f2994d5dc3ee3060dc355d175335cf84" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "a9abcc21f2994d5dc3ee3060dc355d175335cf84" }
+laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }

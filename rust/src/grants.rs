@@ -1,0 +1,83 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use halogen::PolicyAbility;
+use spatie_permission::{GrantModel, Registrar, RoleModel, Subject};
+
+use crate::scope::Scope;
+use crate::{PanelRole, Permissions, PermissionsUser};
+
+/// What a user's roles hold in the request's scope, read once for each request.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Grants {
+    /// The names of the abilities that the user's roles hold, a user's own grants left out.
+    pub(crate) abilities: BTreeSet<String>,
+    /// Whether the user holds the super-admin role.
+    pub(crate) super_admin: bool,
+}
+
+impl Grants {
+    /// Whether the user's roles hold the ability `name`, as a super admin holds every one.
+    pub(crate) fn holds(&self, name: &str) -> bool {
+        self.super_admin || self.abilities.contains(name)
+    }
+}
+
+/// What `user`'s roles hold in the request's scope.
+pub(crate) async fn of<U: PermissionsUser, R: PanelRole>(user: &U) -> laravel::Result<Arc<Grants>> {
+    let scope = Scope::current::<U>().await?;
+    laravel::once_for(Key(scope.subject(user)), |Key(subject)| async move {
+        read::<R>(subject).await
+    })
+    .await
+}
+
+/// Answers each of the panel's checks for `user` before its policy: a super admin is allowed it, a user whose roles
+/// don't hold it is denied it, and the policy decides the rest. The roles' own records are the exception, which
+/// [`RolePolicy`](crate::RolePolicy) decides for a super admin too, since nobody deletes the super-admin role.
+pub(crate) async fn granted<U: PermissionsUser, R: PanelRole>(
+    user: &U,
+    ability: PolicyAbility,
+) -> laravel::Result<Option<bool>> {
+    let grants = of::<U, R>(user).await?;
+    if grants.super_admin {
+        let decided_by_the_role = ability.owner() == "RolePolicy" && ability.takes_record();
+        return Ok((!decided_by_the_role).then_some(true));
+    }
+    Ok((!grants.abilities.contains(&ability.name())).then_some(false))
+}
+
+async fn read<R: PanelRole>(subject: Subject) -> laravel::Result<Arc<Grants>> {
+    let super_admin = halogen::plugin::<Permissions<R>>().await?.super_admin_name().to_owned();
+    let registrar = laravel::resolve::<Registrar<R>>().await?;
+    let user = registrar.user(subject)?;
+    let roles = user.roles().await?;
+    let abilities = user.get_permissions_via_roles().await?;
+    Ok(Arc::new(Grants {
+        super_admin: roles.iter().any(|role| is_super_admin(role, &super_admin)),
+        abilities: abilities
+            .iter()
+            .map(|ability| ability.grant_name().to_owned())
+            .collect(),
+    }))
+}
+
+/// Whether `role` is the super-admin role that the plugin names: the application's, which no tenant owns.
+pub(crate) fn is_super_admin<R: RoleModel>(role: &R, name: &str) -> bool {
+    role.grant_name() == name && role.team_id().is_none()
+}
+
+// A user's grants are read once for each scope that a request checks them in.
+struct Key(Subject);
+
+impl std::hash::Hash for Key {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        let Subject {
+            model_type,
+            id,
+            guard,
+            team_id,
+        } = &self.0;
+        (model_type, id, guard, team_id).hash(state);
+    }
+}
