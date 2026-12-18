@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list and the create page, its breadcrumb in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
+    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list and the create page, its breadcrumb, all in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
     "persona": "editor",
     "steps": [
         {
@@ -15,9 +15,9 @@
                         "$etc": true
                     },
                     "subNavigation": [
-                        { "label": "Settings", "icon": "settings", "url": "/admin/forge/website/settings" },
-                        { "label": "Redirects", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
-                        { "label": "Check a link", "icon": "search", "url": "/admin/forge/website/check-link" }
+                        { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
+                        { "label": "Chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
                     ],
                     "iconNodes": {
                         "settings": [["path", {"d": "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"}], ["circle", {"cx": "12", "cy": "12", "r": "3"}]],
@@ -41,9 +41,9 @@
                         "$etc": true
                     },
                     "subNavigation": [
-                        { "label": "Settings", "icon": "settings", "url": "/admin/forge/website/settings" },
-                        { "label": "Redirects", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
-                        { "label": "Check a link", "icon": "search", "url": "/admin/forge/website/check-link" }
+                        { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
+                        { "label": "Chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
+                        { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
                     ],
                     "$etc": true
                 }
@@ -55,7 +55,7 @@
                 "status": 200,
                 "component": "Halogen/Pages/Show",
                 "props": {
-                    "page": { "slug": "website/check-link", "title": "Check a link", "$etc": true },
+                    "page": { "slug": "website/check-link", "title": "Kiểm tra liên kết", "$etc": true },
                     "$etc": true
                 }
             }

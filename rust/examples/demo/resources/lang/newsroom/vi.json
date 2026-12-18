@@ -235,5 +235,19 @@
     "agenda.model": "tiết mục",
     "agenda.plural": "tiết mục",
     "agenda.confirmed": "Đã xác nhận",
-    "agenda.confirmed_help": "Đã thống nhất với diễn giả: có thể dời giờ, nhưng không bỏ."
+    "agenda.confirmed_help": "Đã thống nhất với diễn giả: có thể dời giờ, nhưng không bỏ.",
+    "settings.title": "Cài đặt",
+    "settings.publication_description": "Tên tạp chí, và nơi độc giả gửi thư đến.",
+    "settings.site_name": "Tên trang",
+    "settings.tagline": "Khẩu hiệu",
+    "settings.contact_email": "Email liên hệ",
+    "settings.contact_email_help": "Nơi độc giả gửi thư đến, và người gửi thư của tạp chí.",
+    "settings.comments_enabled": "Mở bình luận cho bài viết mới",
+    "settings.search_engines_description": "JSON-LD của nhà xuất bản, được trang web nhúng vào mọi trang.",
+    "settings.structured_data": "Dữ liệu có cấu trúc",
+    "settings.tools": "Công cụ",
+    "settings.send_test_email": "Gửi email thử",
+    "settings.purge_cache": "Xóa bộ nhớ đệm của trang web",
+    "settings.purge_cache_description": "Mọi trang được dựng lại ở lần truy cập tới, nên trang web chậm đi một lúc.",
+    "settings.invite_staff": "Mời nhân sự"
 }

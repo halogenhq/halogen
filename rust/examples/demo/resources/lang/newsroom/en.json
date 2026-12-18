@@ -236,5 +236,19 @@
     "agenda.model": "agenda item",
     "agenda.plural": "agenda items",
     "agenda.confirmed": "Confirmed",
-    "agenda.confirmed_help": "Agreed with its speaker: it can move, but not go."
+    "agenda.confirmed_help": "Agreed with its speaker: it can move, but not go.",
+    "settings.title": "Settings",
+    "settings.publication_description": "The magazine's name, and where readers write to.",
+    "settings.site_name": "Site name",
+    "settings.tagline": "Tagline",
+    "settings.contact_email": "Contact email",
+    "settings.contact_email_help": "Where readers write to, and the sender of the magazine's mail.",
+    "settings.comments_enabled": "Open new posts for comments",
+    "settings.search_engines_description": "The publisher's JSON-LD, which the website embeds in every page.",
+    "settings.structured_data": "Structured data",
+    "settings.tools": "Tools",
+    "settings.send_test_email": "Send a test email",
+    "settings.purge_cache": "Purge the website's cache",
+    "settings.purge_cache_description": "Every page renders afresh on its next visit, which slows the website for a while.",
+    "settings.invite_staff": "Invite staff"
 }

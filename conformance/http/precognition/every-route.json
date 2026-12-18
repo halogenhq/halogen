@@ -48,7 +48,7 @@
             "response": {
                 "status": 422,
                 "headers": { "precognition": "true", "precognition-success": null },
-                "json": { "message": "$any", "errors": { "site_name": ["The site name field is required."] } }
+                "json": { "message": "$any", "errors": { "site_name": ["The tên trang field is required."] } }
             }
         },
         {

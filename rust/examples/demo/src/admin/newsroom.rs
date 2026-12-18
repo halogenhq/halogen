@@ -484,4 +484,32 @@ pub enum Newsroom {
     AgendaConfirmed,
     #[key("agenda.confirmed_help")]
     AgendaConfirmedHelp,
+    #[key("settings.title")]
+    SettingsTitle,
+    #[key("settings.publication_description")]
+    SettingsPublicationDescription,
+    #[key("settings.site_name")]
+    SettingsSiteName,
+    #[key("settings.tagline")]
+    SettingsTagline,
+    #[key("settings.contact_email")]
+    SettingsContactEmail,
+    #[key("settings.contact_email_help")]
+    SettingsContactEmailHelp,
+    #[key("settings.comments_enabled")]
+    SettingsCommentsEnabled,
+    #[key("settings.search_engines_description")]
+    SettingsSearchEnginesDescription,
+    #[key("settings.structured_data")]
+    SettingsStructuredData,
+    #[key("settings.tools")]
+    SettingsTools,
+    #[key("settings.send_test_email")]
+    SettingsSendTestEmail,
+    #[key("settings.purge_cache")]
+    SettingsPurgeCache,
+    #[key("settings.purge_cache_description")]
+    SettingsPurgeCacheDescription,
+    #[key("settings.invite_staff")]
+    SettingsInviteStaff,
 }

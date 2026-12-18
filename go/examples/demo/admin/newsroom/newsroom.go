@@ -89,4 +89,8 @@ var Words = i18n.NewCatalog[Key]("newsroom",
 	"meetups.slot", "meetups.free", "meetups.upcoming", "meetups.near", "meetups.within", "meetups.within_help",
 	"meetups.duplicate_next_month", "meetups.duplicate_next_month_description",
 	"agenda.model", "agenda.plural", "agenda.confirmed", "agenda.confirmed_help",
+	"settings.title", "settings.publication_description", "settings.site_name", "settings.tagline",
+	"settings.contact_email", "settings.contact_email_help", "settings.comments_enabled",
+	"settings.search_engines_description", "settings.structured_data", "settings.tools", "settings.send_test_email",
+	"settings.purge_cache", "settings.purge_cache_description", "settings.invite_staff",
 ).Messages("en", resources.NewsroomEn).Messages("vi", resources.NewsroomVi)
