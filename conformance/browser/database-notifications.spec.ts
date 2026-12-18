@@ -213,12 +213,15 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         0,
     );
     await expect(label, 'and the count').toHaveAttribute('aria-label', unread(0));
+    // The list drops the notification at once, and the reload follows the server's removal, not the click.
+    const removed = page.waitForResponse((response) => response.request().method() === 'DELETE' && response.ok());
     await drawer
         .getByRole('listitem')
         .first()
         .getByRole('button', { name: t('notifications.remove') })
         .click();
     await expect(drawer.getByRole('listitem'), 'removing takes the notification out').toHaveCount(2);
+    await removed;
     await page.reload();
     drawer = await openDrawer(page);
     await expect(drawer.getByRole('listitem'), 'both survive a reload').toHaveCount(2);
