@@ -38,7 +38,7 @@ func TestAUserEditorCannotGiveARoleThatHoldsAnAbilityTheyLack(t *testing.T) {
 		t.Errorf("Dan holds %v", roles)
 	}
 	// The modal finds the panel's roles as Bao types.
-	client.ActingAs(&bao).GetJSON("/admin/users/"+key(dan.ID)+"/actions/assign-roles/fields/give/options?search=rea").AssertOK().
+	client.ActingAs(&bao).GetJSON("/admin/users/" + key(dan.ID) + "/actions/assign-roles/fields/give/options?search=rea").AssertOK().
 		AssertJSON([]map[string]any{{"value": key(reader.ID), "label": "reader"}})
 }
 
