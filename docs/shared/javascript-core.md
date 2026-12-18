@@ -209,11 +209,12 @@ The renderer loads the module before your component renders, so `t` answers at o
 
 ### Numbers, dates, sizes and lengths of time [#numbers-and-dates]
 
-Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` comes from the root. `formatDate`, `formatValue` and `replaceValues` come from `@halogenhq/core/formatted-value`, which loads with the parts that show a date or a stat rather than with every page. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
+Each function takes the value and one object of options, and returns `null` for a value that it can't read. `formatNumber` comes from the root, `formatDate` from `@halogenhq/core/formatted-date`, and `formatValue` and `replaceValues`, which only a stat uses, from `@halogenhq/core/formatted-value`. The two entries load with the parts that show a date or a stat, rather than with every page. To write as the panel's columns and stats do, pass the shared props' `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
 
 ```ts {title="resources/js/halogen/order-summary.ts"}
 import { formatNumber, type Panel } from '@halogenhq/core';
-import { formatDate, formatValue } from '@halogenhq/core/formatted-value';
+import { formatDate } from '@halogenhq/core/formatted-date';
+import { formatValue } from '@halogenhq/core/formatted-value';
 
 export function orderSummary(total: string, placedAt: string, bytes: number, panel: Panel) {
     const locale = panel.formattingLocale;

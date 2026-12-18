@@ -7,7 +7,7 @@ import {
     type PanelUser,
     initials,
 } from '@halogenhq/core';
-import { formatDate } from '@halogenhq/core/formatted-value';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon } from 'lucide-react';
 import { FieldValue } from '@/components/entries/field-value';

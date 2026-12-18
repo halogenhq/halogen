@@ -10,7 +10,7 @@ import {
     type OneTimeCodeInput,
     type RegisteredPasskey,
 } from '@halogenhq/core';
-import { formatDate } from '@halogenhq/core/formatted-value';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
 import { Form, router } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
