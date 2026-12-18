@@ -1,10 +1,11 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Publication, Role, User};
+use crate::models::{Publication, Records, Role, User};
 
 /// The newsletter's editions, which a reader subscribes to.
 pub const EDITIONS: [(&str, &str); 4] = [
@@ -106,7 +107,7 @@ impl SubscriberPolicy {
     pub fn export(user: &User) -> Access {
         match user.role {
             Role::Admin | Role::Moderator => Access::allow(),
-            _ => Access::deny("Only admins and moderators export the mailing list."),
+            _ => Access::deny(Records::ExportMailingList.message()),
         }
     }
 }
@@ -115,7 +116,7 @@ fn manages(user: &User) -> Access {
     if user.role.can_moderate() {
         Access::allow()
     } else {
-        Access::deny("Readers' addresses are private.")
+        Access::deny(Records::AddressesPrivate.message())
     }
 }
 

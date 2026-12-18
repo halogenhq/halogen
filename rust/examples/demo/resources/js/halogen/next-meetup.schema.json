@@ -42,6 +42,9 @@
                 "null"
             ],
             "description": "The calendar of the meetup's month."
+        },
+        "words": {
+            "$ref": "#/$defs/NextMeetupWords"
         }
     },
     "required": [
@@ -49,7 +52,8 @@
         "startsAt",
         "venue",
         "location",
-        "calendarUrl"
+        "calendarUrl",
+        "words"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -67,6 +71,48 @@
             "required": [
                 "lat",
                 "lng"
+            ],
+            "additionalProperties": false
+        },
+        "NextMeetupWords": {
+            "description": "The card's words in the reader's language.",
+            "type": "object",
+            "properties": {
+                "none": {
+                    "type": "string",
+                    "description": "In place of the card while no meetup is planned."
+                },
+                "inPerson": {
+                    "type": "string",
+                    "description": "The badge of a meetup at a venue."
+                },
+                "online": {
+                    "type": "string",
+                    "description": "The badge, and the place, of an online meetup."
+                },
+                "when": {
+                    "type": "string"
+                },
+                "where": {
+                    "type": "string"
+                },
+                "calendar": {
+                    "type": "string",
+                    "description": "The link to the meetup's month on the Calendar."
+                },
+                "openMap": {
+                    "type": "string",
+                    "description": "The link to the venue's place on the map, whose `:place` the card fills with its coordinates."
+                }
+            },
+            "required": [
+                "none",
+                "inPerson",
+                "online",
+                "when",
+                "where",
+                "calendar",
+                "openMap"
             ],
             "additionalProperties": false
         }

@@ -30,6 +30,20 @@ func SaleForm(p *models.Product) *form.Form {
 
 //#endregion forms/date-range-picker/4
 
+//#region forms/date-range-picker/end-labels
+
+// SaleEndsForm names each end of the sale's range.
+func SaleEndsForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt).
+			Label("Sale").
+			StartLabel("Starts").
+			EndLabel("Ends"),
+	)
+}
+
+//#endregion forms/date-range-picker/end-labels
+
 //#region forms/date-range-picker/5
 
 // RequiredSaleForm requires both ends of the sale.

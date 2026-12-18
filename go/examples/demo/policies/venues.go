@@ -42,10 +42,10 @@ func ViewVenueDetails() auth.Ability[models.User] {
 	}
 }
 
-func books(_ context.Context, user *models.User) error {
+func books(ctx context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil
 	}
 
-	return auth.Deny("The community team books venues.")
+	return auth.Deny(models.Records.Message(ctx, "refusals.community_books_venues"))
 }

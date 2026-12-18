@@ -1,7 +1,9 @@
 import { colorClass, type TableTab } from '@halogenhq/core';
 import { cappedCount } from '@halogenhq/core/table';
+import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -18,12 +20,15 @@ type Props = {
 // The padding keeps the selected tab's bar, 5 px under the tab, inside the scrolling list; h-9 keeps the tab 26 px.
 export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props) {
     const t = useTranslator();
+    const [row, setRow] = useState<HTMLDivElement | null>(null);
+    useSelectedTabInView(row, active);
     const badge = (count: number) => {
         const capped = cappedCount(count, countLimit);
         return capped === null ? count : t('table.tabs.capped_count', { count: capped });
     };
     return (
         <TabsList
+            ref={setRow}
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}

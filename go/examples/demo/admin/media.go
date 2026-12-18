@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 	"demo/stores"
@@ -22,9 +23,9 @@ import (
 func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
 		Slug("media").
-		ModelLabel(newsroomCatalog.Label("media.model")).
-		PluralModelLabel(newsroomCatalog.Label("media.plural")).
-		NavigationLabel(newsroomCatalog.Label("media.navigation")).
+		ModelLabel(newsroom.Words.Label("media.model")).
+		PluralModelLabel(newsroom.Words.Label("media.plural")).
+		NavigationLabel(newsroom.Words.Label("media.navigation")).
 		NavigationIcon(schema.IconImages).
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).

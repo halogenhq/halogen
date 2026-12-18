@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A record's card on a phone leads with an image: `ImageColumn::card_image` in Rust and `CardImage` in Go give an image column the contract's `image` place, and without a place on any column the first image column that isn't hidden at first takes it. The image keeps its box where a record has none or it fails to load.
+- Go: an action's `LabelFunc`, `ModalHeadingFunc` and `ModalDescriptionFunc` may return a catalog's label, which reads in the request's locale, as Rust's `label_with` does.
+- A label for each end of a date range, in place of its column's: `start_label` and `end_label` in Rust, `StartLabel` and `EndLabel` in Go, each taking words or a catalog's key.
 - `delete-record` takes an optional `version`, as `update-record` does, and deletes nothing with `stale` when the record changed since, in both editions.
 - The test kit's database notifications, for a plugin with a queued action, which needs them: `halogen::testing::FixtureNotification` in Rust and `halogentest.FixtureNotifications()` with `halogentest.FixtureMigrations` in Go keep any user's by their key in `halogen_fixture_notifications`. `assert_plugin_conforms` shows them in its panel, and `plugin_app` migrates their table. The plugin directory's check gives its panel the same.
 - A select filter of a query, which keeps the records that a query of the application's keeps for the chosen values, with choices that a function finds as the user types: `SelectFilter::query` with `query_with`, `search_results_with` and `option_labels_with` in Rust, and `table.NewQuerySelectFilter` with `QueryFunc`, `SearchResultsFunc` and `OptionLabelsFunc` in Go. The query receives only the values that the filter offers. `SelectFilter` in the contract takes `searchResults`, which the filter-options endpoint answers.
@@ -162,6 +164,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** Go: a widget's `Heading` takes the request's `ctx` first, so a heading reads in the request's locale, as Rust's `heading` does. The boot refuses a `Heading` of another shape, which would show no heading. The 0.5 upgrade guide gives the change.
 - **Breaking:** Go: `tenancy.HasCurrentTenantLabel`'s `CurrentTenantLabel` takes the request's `ctx`, so the line above the tenant's name reads in the request's locale, as Rust's `current_tenant_label` does. The boot refuses a `CurrentTenantLabel` of another shape, which would show no line. The 0.5 upgrade guide gives the change.
 - **Breaking:** Go: `form.Option` returns a `form.SelectOption`, whose label each request reads in its locale, which the `Options` of a select, a radio, a checkbox list, toggle buttons, a select column, a select filter, a query select filter and a select constraint take in place of a `schema.SelectOption`. A function that finds options for a request, and a form state's `SetOptions`, keep `schema.SelectOption` values in words. `Select.OptionGroups` takes the `*form.OptionGroup` that `form.NewOptionGroup(label, options...)` returns. The 0.5 upgrade guide gives the changes.
 - **Breaking:** Rust: `record_heading` words the Edit and View pages, and takes the page's `Operation` and its record in place of a `ResourcePage`, as Go's `RecordHeadingFunc` does. A resource may write it beside `page_heading`, which the attribute refused.
@@ -209,6 +212,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: `halogen:prune` reports each part that fails, with its panel, prunes the rest of every panel and exits with `1`, as Rust's does, and a panel's hourly prune goes on past a failing part too. It stopped at the first error, which left the other panels and stores unpruned.
+- Go: `halogen:install` runs a flag on a panel that exists without `--renderer`, as `halogen:install --imports` and `--agents`, which `halogen:doctor` and the agent skill's warning tell the user to run and which failed with a usage error. `--renderer` names a new panel's renderer, as Rust's installer takes it from `HalogenServiceProvider`.
 - An icon column and an icon entry draw their icons at the contract's sizes, 20 px by default for `lg`, where `md`, `lg` and `xl` were each a step larger.
 - Go: a write through the MCP server or the API takes the fields as `describe-resources` gives them, with the titles and the choices in the user's language. A choice field's schema lists the options under a select's headings too, and none that the field disables, as in Rust.
 - Rust: the API's OpenAPI document, which every user shares, reads in English whoever asks for it first, as in Go. It took the language of the first user who asked.
@@ -272,6 +277,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a queued action whose modal has a file field fails the boot, as in Go. A queued record action failed once its job ran, as no session held the files.
 - Go: a queued run's job that outlasts its timeout fails each of its records as out of time, as in Rust. A run that took the cancelled context for one record's failure reported the rest as it went on, and its job as done.
 - Rust: the API and the MCP server refuse an action that answers with a file with a `406` before it runs, as in Go. They checked the run first, so an invalid input answered a `422`.
+- A tab row that scrolls opens with its selected tab in view: on a phone, a record's or a cluster's sub-navigation, a list's tabs, a form's tabs and the relation managers' tabs opened at their start after the visit that a tab near their end started.
 
 ## [0.4.1] - 2026-12-17
 

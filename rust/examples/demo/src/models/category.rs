@@ -1,9 +1,10 @@
+use halogen::i18n::Catalog;
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::Timestamp;
 
-use crate::models::{Post, Publication, Role, User};
+use crate::models::{Post, Publication, Records, Role, User};
 
 /// A section of the magazine, such as News or Releases under it, found by its slug in URLs, as in
 /// `/admin/categories/news/edit`.
@@ -38,7 +39,7 @@ pub struct CategoryPolicy;
 impl CategoryPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Contributor => Access::deny("An editor files your posts."),
+            Role::Contributor => Access::deny(Records::EditorFilesPosts.message()),
             _ => Access::allow(),
         }
     }
@@ -68,7 +69,7 @@ fn edits_taxonomy(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny("The editors keep the sections.")
+        Access::deny(Records::EditorsKeepSections.message())
     }
 }
 
