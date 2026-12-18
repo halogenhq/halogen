@@ -502,7 +502,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 - **A standard stream, and a client of our own:** the AI SDK's UI message stream, which is documented for any server and which Laravel's own SDK writes, read by a small client in `@halogenhq/core` that every renderer shares (D57). `useChat` weighs 73 kB gzipped without React itself, has a release most days, and its defaults are what a server-held conversation replaces. AG-UI was the alternative protocol; its React layer is CopilotKit's.
 - **Cost:** a rate limit, a daily token budget and a step limit for each user, with defaults that the host changes.
 
-**The provider layer is Halogen's own:** one method that streams one step of a model, in both languages, under the names of Laravel's own AI SDK ([#909](https://github.com/laravel/rust-framework/pull/909), U41), with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint. The evidence, read on 2026-12-17:
+**The provider layer is the framework's AI SDK where the edition's Laravel has one, and Halogen's own where it doesn't.** Rust answers through `laravel::ai` ([#909](https://github.com/laravel/rust-framework/pull/909), on Laravel for Rust's `0.x` since `7b2ec14`), with one adapter (P56 T56.17). Go keeps one method that streams one step of a model, under the SDK's names, with adapters for Anthropic, OpenAI and every OpenAI-compatible endpoint, until [laravel/go-framework#741](https://github.com/laravel/go-framework/pull/741) merges (U41). The evidence for Halogen's own while an edition waits, read on 2026-12-17:
 
 | | Halogen's own | rig-core, and the official SDKs in Go | Waiting for Laravel's |
 |---|---|---|---|
@@ -511,7 +511,7 @@ The panel ships an assistant in core, free, off until the host configures a prov
 | Tests | The frameworks' HTTP fakes see every request | Each library brings an HTTP client of its own | Its own fakes |
 | Cost | Three adapters a language. #909's three are about 2,500 lines of Rust | An adapter for each library all the same | None in Rust, and no Go |
 
-When a Laravel release has the SDK, one adapter over it replaces the three in that edition (P56 T56.17, D38). A host's `.env` keeps its names, and a provider named in code changes its import. The run, the approvals, the stream and the storage stay Halogen's: #909 asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The provider layer is experimental at 1.0 until then (D60).
+In Rust, one adapter over the SDK replaced the three wires for 0.5 (P56 T56.17, D38), and in Go it does when #741 merges. A host's `.env` keeps its names in both editions, and a provider named in code takes the SDK's types. The run, the approvals, the stream and the storage stay Halogen's: the SDK asks for approval without reading the database, sends the browser what it sends the model, and ends with the connection. The SDK's limits that the assistant meets are upstream asks, listed in P56. Go's provider layer is experimental at 1.0 until #741 (D60).
 
 The assistant meets the specification's "Agent interfaces" (D55) but for its part in a record's discussion, whose answer would have to hold what its least reader may see. That follows P56 in a phase of its own.
 
@@ -531,7 +531,7 @@ The maintainer chose dev-time MCP on 2026-12-05. The 1.0 compatibility promise c
 
 All of Halogen's AI is in v1, before the gate (D60): AI access (P54), the MCP server (P55), the in-panel assistant and its screens (P56) and dev-time MCP (P57). D46–D52 stand as the design: AI stays in core and free (D34), on the same access, safety and generative-UI rules, and Halogen's v1 competes on being type-safe, complete, fast and AI-forward (D46).
 
-AI access, both MCP servers, the assistant, its tools and its screens are stable at 1.0. Only the provider layer is experimental while it waits for the framework's AI SDK (#909, U41). D60 defines the release terms.
+AI access, both MCP servers, the assistant, its tools and its screens are stable at 1.0. Only Go's provider layer is experimental while it waits for Laravel for Go's AI SDK (#741, U41). D60 defines the release terms.
 
 P54 was built in wave S, ahead of the rest, and ships in the 0.x releases; its review closes in wave Y5, where P55's tools run the acceptance checks that need a tool call.
 
@@ -583,7 +583,7 @@ Why one version: a renderer's bundle and a backend must agree on the contract ex
 
 ### D16: Must-v1 set
 
-Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). Only the assistant's provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
+Every phase in the roadmap's table gates v1 (D8) apart from P21, the launch itself, and P70, Go parity. 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification whole, its agent and API interfaces included (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React, Vue and Svelte renderers (P63, P71), the plugin platform (P65) and the official plugins (P66), the multi-language foundation (P69), AI in core (P54–P57, D53) and the HTTP API (P59), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). Only the Go edition's assistant provider layer can ship experimental (D60). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
 - **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`roadmap/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
@@ -607,7 +607,7 @@ The maintainer chose the complete v1 scope on 2026-12-12. The release gate cover
   - P66, the official plugins (D61);
   - P71, the Vue and Svelte renderers, built from the roadmap's Backlog row, which leaves the Backlog (D57).
 - **Stable at 1.0.** AI access (P54), the MCP server (P55), dev-time MCP (P57) and the HTTP API (P59) fall under the compatibility promise. Both MCP servers use the official SDKs (D68).
-- **The assistant's providers.** Only P56's provider layer ships experimental if the framework's AI SDK (#909, U41) is outstanding. Its public API follows the framework's when it ships. T56.17 runs in the first Halogen minor whose Laravel has the SDK, before or after 1.0. Until then the provider layer can change in a minor release. P21 T21.6 states the exception for both editions.
+- **The assistant's providers.** Rust's provider layer is Laravel for Rust's AI SDK (P56 T56.17). Only Go's ships experimental while Laravel for Go's (#741, U41) is outstanding. Its public API follows the framework's in the first Halogen minor whose Laravel for Go has the SDK, before or after 1.0, and until then it can change in a minor release. P21 T21.6 states the exception.
 - **The order** is in the roadmap's README: waves Y2 and Y3 finish the hardening and the open v1 tasks; Y4 builds P66 and P57, Y5 P55 and P59, Y6 P56, which runs before P66 (D80), and Y7 P71; Y8 verifies what Y4 to Y7 add (CI as the gate, a security review of their surface, and accessibility and visual baselines per renderer); then wave Z, with the schema freeze last, after P56's composition schema, P59's API and P71's renderers; then the gate and P21. In Go, P70's waves G11 to G13 port the same phases, and 1.0 tags Go only if P70 is done by then (D8).
 - **Releases keep coming:** 0.3.0 as soon as the maintainer finishes the GitHub App and trusted publishing, then a 0.x minor whenever `main` is green and has something to show (D8).
 
@@ -621,7 +621,7 @@ Supersedes D56, this entry's after-1.0 list of 2026-12-09 and D61's "official pl
 - **D16:** the must-v1 set adds P54–P57, P59, P66 and P71.
 - **D34:** the AI and the official plugins are free and in v1.
 - **D46:** v1 competes on all four, the AI included.
-- **D53:** AI is in v1. Only the assistant's provider layer can ship experimental.
+- **D53:** AI is in v1. Only Go's assistant provider layer can ship experimental.
 - **D55:** its agent and API interfaces are in v1.
 - **D57:** v1 ships the React, Vue and Svelte renderers.
 
