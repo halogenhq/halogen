@@ -31,21 +31,23 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	page := halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()
 
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Published.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã xuất bản.")
 	toast := halogentest.Toasts(t, page)[0]
-	if len(toast.Actions) != 1 || toast.Actions[0].Label != "View post" || toast.Actions[0].URL == nil || !strings.HasSuffix(*toast.Actions[0].URL, at) {
+	if len(toast.Actions) != 1 || toast.Actions[0].Label != "Xem bài viết" || toast.Actions[0].URL == nil || !strings.HasSuffix(*toast.Actions[0].URL, at) {
 		t.Errorf("the toast's actions are %+v, not View post", toast.Actions)
 	}
+	// The author reads it in their own language, whichever the editor reads.
+	published, openThePost := words(author)
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, author, func(n schema.Notification) bool {
 		if len(n.Actions) == 0 {
 			return false
 		}
 		open := n.Actions[0]
-		return n.Title == "Published" && n.Status == schema.StatusSuccess && n.Body != nil && *n.Body == post.Title &&
-			open.Label == "Open the post" && open.URL != nil && strings.HasSuffix(*open.URL, at+"/edit") && open.MarkAsRead != nil && *open.MarkAsRead
+		return n.Title == published && n.Status == schema.StatusSuccess && n.Body != nil && *n.Body == post.Title &&
+			open.Label == openThePost && open.URL != nil && strings.HasSuffix(*open.URL, at+"/edit") && open.MarkAsRead != nil && *open.MarkAsRead
 	})
 	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, *tests.Staff(t, ctx, models.RoleEditor))
-	halogentest.AssertNotificationBroadcast(t, broadcasts, author, "Published")
+	halogentest.AssertNotificationBroadcast(t, broadcasts, author, published)
 }
 
 func TestPublishingYourOwnPostNotifiesNobody(t *testing.T) {
@@ -81,7 +83,7 @@ func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 		t.Fatalf("the bell counts %v unread", unread)
 	}
 	drawer := page.ReloadOnly("databaseNotifications").AssertOK().Prop[schema.DatabaseNotificationPage]("databaseNotifications")
-	if len(drawer.Data) != 1 || drawer.Data[0].Notification.Title != "Published" || drawer.Data[0].ReadAt != nil {
+	if published, _ := words(author); len(drawer.Data) != 1 || drawer.Data[0].Notification.Title != published || drawer.Data[0].ReadAt != nil {
 		t.Fatalf("the drawer holds %+v", drawer.Data)
 	}
 	id := drawer.Data[0].ID
@@ -104,6 +106,16 @@ func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 	if len(drawer.Data) != 0 {
 		t.Fatalf("clearing the drawer leaves %+v", drawer.Data)
 	}
+}
+
+// words returns the title and the action's label of the notification that
+// an author of a published post reads.
+func words(author models.User) (published, openThePost string) {
+	if author.Locale == "vi" {
+		return "Đã xuất bản", "Mở bài viết"
+	}
+
+	return "Published", "Open the post"
 }
 
 func unpublishedPostOfAnother(t *testing.T, ctx context.Context, role models.Role) models.Post {

@@ -16,13 +16,19 @@ Two admins edit the same product description and see each other's carets. Their 
 
 ## Keep the drafts
 
-`laravel halogen:install --collaboration` writes the draft store and the migration of its table, `halogen_collaboration_drafts`. It prints the line that adds the migration to `migrations.All`.
+Run the installer with the `--collaboration` flag:
+
+```shell
+laravel halogen:install --collaboration
+```
+
+It writes the draft store in `admin/collaboration_drafts.go` and the migration of its table, `halogen_collaboration_drafts`. Add the `{Name, Run}` line that it prints to `All` in `database/migrations/migrations.go`, then run `migrate`.
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/collaboration_drafts.go#realtime/collaborative-editing/1]{meta='title="admin/collaboration_drafts.go"'}
 
 The panel, the resource, the record's key and the field name a document. A draft's bytes hold the shared document, and its version orders the updates to those bytes, apart from the product's own version. `collaboration.New` reads and writes them in the table that it names, on the application's engine.
 
-Register the store with `CollaborationDrafts` on the panel that broadcasts:
+Register the store with `CollaborationDrafts` on the panel that broadcasts. When the panel's package exists, the installer prints this setter instead of adding it:
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/panel.go#realtime/collaborative-editing/2]{meta='title="admin/panel.go"'}
 
@@ -38,7 +44,7 @@ halogen: the admin panel's products resource's description editor is collaborati
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/products.go#realtime/collaborative-editing/3]{meta='title="admin/products.go"'}
 
-The participants see one document with each other's selections and carets. The carets travel as client events, so without them the carets go and the document still syncs.
+The participants see one document with each other's selections and carets. The carets travel as client events, so without them the carets go and the document still syncs. An editor inside a repeater's or a builder's item stays apart, and without broadcasting the field is an ordinary rich editor.
 
 ## Save through the normal update
 
@@ -48,13 +54,13 @@ Typing in the shared field alone starts no autosave, while an autosave that anot
 
 ## Decide who joins
 
-An editor joins with update access to the scoped product, an unlocked form and a field that the Edit operation may write, neither hidden from the user nor read-only for them. The server checks the field's conditions against the saved record on every sync and attachment upload.
+An editor joins with update access to the scoped product, an unlocked form and a field that the Edit operation may write, neither hidden from the user nor read-only for them. The server checks the field's conditions against the saved record on each subscription to the document's channel, each sync and each attachment upload.
 
-A saved **Archived** status keeps everyone out, and changing the status in the form changes nothing until it is saved. A field that isn't a collaborative editor answers `404`. A user who can't join gets `403`, and their save still meets the usual checks.
+A saved **Archived** status keeps everyone out, and changing the status in the form changes nothing until it is saved. A field that isn't a collaborative editor answers `404`. A user who can't join gets `403`, and edits the field alone in a plain editor, whose save meets the usual checks.
 
 ## Attach images in a shared document
 
-An upload belongs to the record, so a colleague may save an image that you added. Uploading an attachment for the document asks what joining asks. Each browser reads the saved attachments' URLs from its own authorized page data.
+An upload belongs to the record, so a colleague may save an image that you added. Uploading an attachment for the document asks what joining asks. When a save stores the attachment, the server replaces its upload token in each open draft with the stored path, which later saves submit. Each browser reads the saved attachments' URLs from its own authorized page data.
 
 ## Keep or prune old drafts
 
@@ -66,7 +72,7 @@ A retention that isn't positive fails the boot, and so does one without `Collabo
 
 ## Know the limits
 
-The field's collaboration route, `GET` and `POST {record}/fields/{field}/collaboration`, serves the part of the draft that the browser lacks and merges each update into it. It relays the updates on the document's private channel. An update past the relay's limit makes the browsers fetch the state they miss. **Undo** and **Redo** undo only the participant's own changes.
+The field's collaboration route, `GET` and `POST {record}/fields/{field}/collaboration`, serves the part of the draft that the browser lacks and merges each update into it. It relays the updates on the document's private channel. An update over 6,000 bytes travels without its content, and the browsers fetch the state they miss. **Undo** and **Redo** undo only the participant's own changes.
 
 The resource's check for [concurrent saves](../resources/stale-saves.md) still protects the submitted record.
 

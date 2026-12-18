@@ -1,9 +1,11 @@
 use halogen::form::Select;
+use halogen::i18n::Catalog;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Width};
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
@@ -23,14 +25,15 @@ impl Action<PostResource> for ChangeAuthor {
 
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
         definition
+            .label(Newsroom::ChangeAuthor)
             .icon(Icon::UserPen)
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
-                .label("New author")
+                .label(Newsroom::NewAuthor)
                 .required(),))
             .fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
-            .modal_heading("Hand the post over")
-            .modal_description("The new author can edit, publish and delete it.")
-            .modal_submit_action_label("Change author")
+            .modal_heading(Newsroom::ChangeAuthorHeading)
+            .modal_description(Newsroom::ChangeAuthorDescription)
+            .modal_submit_action_label(Newsroom::ChangeAuthor)
             .modal_icon(Icon::UserPen)
             .modal_width(Width::Medium)
             .rate_limit(Limit::per_minute(5))
@@ -51,11 +54,11 @@ impl Action<PostResource> for ChangeAuthor {
         post.update().user_id(author.id).await?;
         // Stored in the action's transaction, so a change that rolls back notifies nobody.
         if author.id != user.id {
-            PostResource::open_the_post(Notification::new("A post is yours"), post, [])?
+            PostResource::open_the_post(Notification::new(Newsroom::PostIsYours), post, [])?
                 .icon(Icon::UserPen)
                 .send_to_database(&author)
                 .await?;
         }
-        Ok(ActionResult::success("Author changed."))
+        Ok(ActionResult::success(Newsroom::AuthorChanged.message()))
     }
 }

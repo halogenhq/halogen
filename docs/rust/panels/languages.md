@@ -12,7 +12,7 @@ prerequisites:
 filament: Localization
 ---
 
-Serve a [panel](index.md) in Spanish, with English for the messages you haven't translated. Two kinds of catalog hold the words: Halogen's interface messages, which `Panel::translations` loads, and your application's labels, a typed `Catalog`. The boot checks both.
+Serve a [panel](index.md) in Spanish, with English for the messages that you haven't translated. Two kinds of catalog hold its words: Halogen's interface messages, which `Panel::translations` loads, and your application's labels, a typed `Catalog`. The boot checks both.
 
 ## Load an interface catalog
 
@@ -20,13 +20,13 @@ Serve a [panel](index.md) in Spanish, with English for the messages you haven't 
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/1]{meta='title="src/admin/mod.rs"'}
 
-The crate embeds the English catalog from `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate the messages that your staff meet first. Copy the English catalog's values to translate the whole interface.
+The crate embeds the English catalog of `packages/core/lang/en.json`. A key that a locale leaves out shows its English message, so you can translate first the messages that your staff meet most. Copy the English catalog's values to translate the whole interface.
 
 A message names its values as `:name`, which a translation keeps. A counted message has a form for each [CLDR plural category](../../shared/catalog.md#placeholders-and-plurals) of the locale, as `auth.throttled.one` and `auth.throttled.other`. A tag matches whatever its case, and `pt_BR` reads as `pt-BR`.
 
-Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module), which it keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or with core's `translator`.
+Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module), which the browser keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or with core's `translator`.
 
-An invalid tag, JSON that isn't an object of strings and a key that Halogen has no message for each fail the boot. A misspelt key reads:
+An invalid tag, JSON that isn't an object of strings, and a key that Halogen has no message for each fail the boot. A misspelt key reads:
 
 ```text
 the `es` translations name messages that Halogen doesn't have: `resources.creado`
@@ -34,7 +34,7 @@ the `es` translations name messages that Halogen doesn't have: `resources.creado
 
 ## Set the reading direction
 
-The `layout.direction` message sets the panel's direction, `rtl` for right-to-left text or `ltr` for left-to-right text. This Arabic panel reads right to left, and shows its other messages in English.
+The `layout.direction` message sets the panel's direction: `rtl` for right-to-left text, or `ltr` for left-to-right text. This Arabic panel reads right to left and shows its other messages in English.
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/3]{meta='title="src/admin/mod.rs"'}
 
@@ -58,11 +58,11 @@ the panel's locale `es` has no messages: add them with `Panel::translations("es"
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
 
-The closure takes the `&Request` and the user, `None` for a guest, and returns `Option<String>`. `None`, or a locale without messages, gives the panel's own `Panel::locale`. A regional tag takes its language's messages, as `es-MX` reads `es`.
+The closure takes the `&Request` and the user, `None` for a guest, and returns an `Option<String>`. `None`, or a locale without messages, gives the panel's own `Panel::locale`. A regional tag takes its language's messages, as `es-MX` reads `es`.
 
-The jobs that a request dispatches keep its locale. Your code reads it with `halogen::i18n::locale()`, which gives `en` outside a request. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
+The jobs that a request dispatches keep its locale. Your code reads it with `halogen::i18n::locale()`, which gives `en` outside a request. A user's own locale outside their requests comes from `Panel::preferred_locale_with`, such as `.preferred_locale_with(|user: &User| Some(user.locale.clone()))`, and a [notification](../notifications/database.md#send-a-notification-to-a-user) sent to them reads in it. Numbers and dates follow the request's locale too, unless the panel [picks another for them](time-zones.md#write-numbers-in-the-readers-locale).
 
-The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, which `Panel::content_locale` lists apart.
+The request's locale is the language of the panel's words. The languages in which a [translatable field](../forms/translatable-fields.md#name-the-panels-content-locales) keeps its values are the panel's content locales, a separate list. `Panel::content_locale` adds one with its label for the form's switcher, such as `content_locale("vi", "Tiếng Việt")`, so an editor can write Vietnamese in an English panel.
 
 ## Offer a choice of languages
 
@@ -70,7 +70,7 @@ The request's locale is the language of the panel's words. The languages in whic
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/7]{meta='title="src/admin/mod.rs"'}
 
-Choosing Spanish sends `PUT {panel}/locale` with `{ "locale": "es" }`. The panel answers with a redirect back, which keeps the page, its scroll position and a form's unsaved input. A locale that the panel doesn't offer is invalid input on `locale`, and saves nothing. An error from `on_locale_changed` fails the request, and the browser keeps the choice only once it is saved.
+Choosing Spanish sends `PUT {panel}/locale` with `{ "locale": "es" }`. The panel answers with a redirect back, which keeps the page, its scroll position and a form's unsaved input. A locale that the panel doesn't offer is invalid input on `locale`, and saves nothing. An error from `on_locale_changed` fails the request, so the browser keeps the choice only once it is saved.
 
 The browser keeps the choice in the `halogen_locale` cookie for 400 days, under the panel's path. A panel without `locale_with` reads that cookie before its own locale. With `locale_with`, you choose the order: the user's saved setting, which follows them to another browser, or the browser's.
 
@@ -83,7 +83,7 @@ the panel's locales ["en", "fr"] leave out its own locale `es`: add it to `Panel
 
 ## Declare application labels [#label-your-own-fields-from-a-catalog]
 
-Your own labels are the keys of a catalog: a unit-only enum that derives `halogen::i18n::Catalog`, with each locale's messages in `#[catalog(..)]`. A variant's key is its name in snake case, so `LowStock` is `low_stock`, and `#[key("..")]` names another, as `in_stock` for `Stock`. The products resource's table labels `Product::stock` with `ShopText::Stock`.
+Your own labels are the keys of a catalog: a unit-only enum that derives `halogen::i18n::Catalog`, with each locale's messages in `#[catalog(..)]`. A variant's key is its name in snake case, so `LowStock` is `low_stock`, and `#[key("..")]` names another, as `in_stock` for `Stock`. The products table labels `Product::stock` with `ShopText::Stock`.
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
 
@@ -94,7 +94,7 @@ Every setter whose argument the panel shows takes `impl Into<Label>`: a `&str`, 
 - labels, headings, descriptions, placeholders, tooltips, prefixes and suffixes
 - the texts of a modal, of an empty list and of a select's search
 - validation messages and the names they give a field
-- page titles, navigation labels and navigation groups
+- page and cluster titles, navigation labels and navigation groups
 - the labels of a column's, an entry's and a group's values, and of a select's, a radio's and a filter's options, with an enum's `#[label(ShopText::LowStock)]`, which `HasLabel` derives
 - the headings of a select's option groups
 
@@ -110,7 +110,7 @@ A counted message has a form for each of the locale's plural categories, as `low
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
 
-`Label::count` and `Label::with` give the same messages as a `Label`, for a setter that shows words. They read in the locale of each request that shows them.
+`Label::count` and `Label::with` give the same messages as a `Label`, for a setter that shows words, and read in the locale of each request that shows them.
 
 ## Register every used catalog
 
@@ -125,6 +125,8 @@ the `ShopText` catalog's `es` messages lack `low_stock`
 ```
 
 You can translate the interface one message at a time, since each falls back to English. The catalog of your own labels needs all of its messages in every language that the panel adds.
+
+A catalog that a [plugin](../plugins/build.md#give-the-elements-words-in-each-locale) registers from its `register` is checked in `en` alone, since the plugin can't know the locales of the panels that install it. In a locale that the plugin doesn't ship, its keys read in `en`.
 
 ## See also
 

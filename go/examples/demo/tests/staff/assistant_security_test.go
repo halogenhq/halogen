@@ -57,12 +57,18 @@ func TestACommentThatOrdersADeleteLeavesAProposalAndTheRowAsItWas(t *testing.T) 
 		halogentest.CallReply("delete-record", map[string]any{"resource": "comments", "key": comment}),
 	)
 
-	halogentest.NewAssistant(t, client, forgeAssistant, editor).
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).
 		Send("Summarize the latest comment").
 		AssertStatus(schema.MessageStatusAwaitingApproval)
 
 	if !commentExists(t, ctx, comment) {
 		t.Error("the model's call deleted the comment before anyone approved it")
+	}
+	// The trash keeps the comment, and an editor takes it back out of it.
+	for _, part := range asked.Message.Parts {
+		if part.Tool != nil && part.Tool.Approval != nil && (part.Tool.Approval.Descriptor.Undoable == nil || !*part.Tool.Approval.Descriptor.Undoable) {
+			t.Error("the editor's card says that the delete can't be undone")
+		}
 	}
 }
 
@@ -272,6 +278,44 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 	}
 }
 
+func TestAnApprovalsCardQuotesEachCommentsFirstLineAndSaysThatItCanBeUndone(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	comment := models.Comment{PostID: posts[0], AuthorName: "Thu Ha Nguyen", AuthorEmail: "thu.ha@readers.test", Body: "Great read.\n\nThe second paragraph.", Status: models.CommentStatusPending}
+	if err := model.Create(ctx, &comment); err != nil {
+		t.Fatal(err)
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{comment.ID}}),
+	)
+
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve that comment").
+		AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	for _, part := range asked.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil || part.Tool.Approval.Descriptor == nil {
+			continue
+		}
+		proposal := part.Tool.Approval.Descriptor
+		// Its one record by its title, as the card's heading and the line that stays once the moderator, who reads
+		// Vietnamese, answers.
+		if !strings.HasPrefix(proposal.Summary, "Duyệt “") {
+			t.Errorf("the card is headed %q", proposal.Summary)
+		}
+		if len(proposal.Records) != 1 || proposal.Records[0].Description == nil || *proposal.Records[0].Description != "Great read." {
+			t.Errorf("the card names %+v", proposal.Records)
+		}
+		if proposal.Undoable == nil || !*proposal.Undoable {
+			t.Error("the card doesn't say that the approval can be undone")
+		}
+	}
+}
+
 func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -434,7 +478,7 @@ func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
 			continue
 		}
 		input := part.Tool.Approval.Descriptor.Input
-		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Publish at" ||
+		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Xuất bản lúc" ||
 			string(input[0].Value) != `"2027-01-04T09:00:00Z"` || input[0].Component == nil {
 			t.Errorf("the card shows the input %+v", input)
 		}

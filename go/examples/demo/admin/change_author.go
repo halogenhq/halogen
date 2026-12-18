@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -35,16 +36,17 @@ type ChangeAuthor struct {
 
 // Definition asks for the new author, starting from the current one.
 func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInput]) *action.Definition[models.Post, ChangeAuthorInput] {
-	return d.Icon(schema.IconUserPen).
+	return d.Label(newsroom.Words.Label("posts.change_author")).
+		Icon(schema.IconUserPen).
 		Schema(func(in *ChangeAuthorInput) []form.Component {
-			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label("New author").Required()}
+			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label(newsroom.Words.Label("posts.new_author")).Required()}
 		}).
 		FillFunc(func(_ context.Context, post *models.Post) (ChangeAuthorInput, error) {
 			return ChangeAuthorInput{UserID: post.UserID}, nil
 		}).
-		ModalHeading("Hand the post over").
-		ModalDescription("The new author can edit, publish and delete it.").
-		ModalSubmitActionLabel("Change author").
+		ModalHeading(newsroom.Words.Label("posts.change_author_heading")).
+		ModalDescription(newsroom.Words.Label("posts.change_author_description")).
+		ModalSubmitActionLabel(newsroom.Words.Label("posts.change_author")).
 		ModalIcon(schema.IconUserPen).
 		ModalWidth(schema.WidthMD).
 		RateLimit(rate.PerMinute(5))
@@ -69,7 +71,7 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		return nil, err
 	}
 	if author.ID != user.ID {
-		yours, err := openThePost(ctx, c.posts, halogen.NewNotification("A post is yours"), post)
+		yours, err := openThePost(ctx, c.posts, halogen.NewNotification(newsroom.Words.Label("posts.notifications.yours")), post)
 		if err != nil {
 			return nil, err
 		}
@@ -78,5 +80,5 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		}
 	}
 
-	return action.Success("Author changed."), nil
+	return action.Success(newsroom.Words.Message(ctx, "posts.author_changed")), nil
 }

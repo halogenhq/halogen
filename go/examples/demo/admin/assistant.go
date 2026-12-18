@@ -13,7 +13,9 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/i18n"
 
+	"demo/admin/newsroom"
 	"demo/models"
 )
 
@@ -26,27 +28,31 @@ var Conversations = assistant.NewConversations("halogen_conversations")
 var Screens = assistant.NewScreens("halogen_screens")
 
 // The questions that the public demo's assistant answers without a model, a
-// copy of conformance/assistant/script.json, which both Forges answer alike.
+// copy of conformance/assistant/script.json, which both Forges answer alike,
+// with words that the newsroom catalog holds in each language.
 //
 //go:embed script.json
 var scriptJSON []byte
 
 type script struct {
 	Questions []struct {
+		Key newsroom.Key `json:"key"`
+		// Ask is the question in English, which a message matches in any
+		// language.
 		Ask string `json:"ask"`
 		// Roles are those that may run the question and are offered it.
 		Roles []models.Role `json:"roles"`
 		Steps []struct {
-			Text  string `json:"text"`
+			Key   newsroom.Key `json:"key"`
 			Calls []struct {
 				Tool  string         `json:"tool"`
 				Input jsontext.Value `json:"input"`
 			} `json:"calls"`
 		} `json:"steps"`
 	} `json:"questions"`
-	Otherwise     string `json:"otherwise"`
-	OtherwiseNone string `json:"otherwiseNone"`
-	Failed        string `json:"failed"`
+	Otherwise     newsroom.Key `json:"otherwise"`
+	OtherwiseNone newsroom.Key `json:"otherwiseNone"`
+	Failed        newsroom.Key `json:"failed"`
 }
 
 // Scripted is the demo's provider: it answers the questions of its script
@@ -69,23 +75,25 @@ func NewScripted() *Scripted {
 }
 
 // StreamStep answers the step that the question of the last user message is
-// at, or says what the script knows.
-func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
+// at, or says what the script knows, in the language of ctx's request.
+func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest) iter.Seq2[assistant.StepEvent, error] {
 	return func(yield func(assistant.StepEvent, error) bool) {
-		read := s.read(request.Messages)
+		read := s.read(ctx, request.Messages)
 		text := ""
 		var calls []assistant.ToolCall
 		switch {
 		case read.asked < 0 && read.users > 0:
-			text = s.otherwise()
+			text = s.otherwise(ctx)
 		case read.asked < 0:
 		case read.failure != "":
-			text = strings.ReplaceAll(s.script.Failed, "{error}", read.failure)
+			text = strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Failed), "{error}", read.failure)
 		case read.taken < len(s.script.Questions[read.asked].Steps):
 			step := s.script.Questions[read.asked].Steps[read.taken]
-			text = fill(step.Text, read.outputs)
+			if step.Key != "" {
+				text = fill(newsroom.Words.Message(ctx, step.Key), read.outputs)
+			}
 			for i, call := range step.Calls {
-				arguments, err := resolve(call.Input, read.outputs)
+				arguments, err := resolve(ctx, call.Input, read.outputs)
 				if err != nil {
 					yield(nil, err)
 					return
@@ -123,7 +131,7 @@ type asked struct {
 	failure             string
 }
 
-func (s *Scripted) read(messages []assistant.Message) asked {
+func (s *Scripted) read(ctx context.Context, messages []assistant.Message) asked {
 	read := asked{asked: -1}
 	last := -1
 	for i, message := range messages {
@@ -136,10 +144,11 @@ func (s *Scripted) read(messages []assistant.Message) asked {
 		return read
 	}
 	for i, question := range s.script.Questions {
+		words := strings.TrimSpace(newsroom.Words.Message(ctx, question.Key))
 		for _, part := range messages[last].Content {
 			text, ok := part.(assistant.TextPart)
-			question := strings.TrimSpace(question.Ask)
-			if ok && strings.EqualFold(strings.TrimSpace(strings.SplitN(text.Text, "\n\n<context>", 2)[0]), question) {
+			said := strings.TrimSpace(strings.SplitN(text.Text, "\n\n<context>", 2)[0])
+			if ok && (strings.EqualFold(said, words) || strings.EqualFold(said, strings.TrimSpace(question.Ask))) {
 				read.asked = i
 			}
 		}
@@ -163,17 +172,21 @@ func (s *Scripted) read(messages []assistant.Message) asked {
 	return read
 }
 
-// Screen is the screen that the script shows under title, as show-screen
-// takes it.
-func Screen(title string) (jsontext.Value, bool) {
+// Screen is the screen that the script shows under title in the locale of
+// ctx, as show-screen takes it.
+func Screen(ctx context.Context, title string) (jsontext.Value, bool) {
 	for _, question := range NewScripted().script.Questions {
 		for _, step := range question.Steps {
 			for _, call := range step.Calls {
+				if call.Tool != "show-screen" {
+					continue
+				}
+				input, err := resolve(ctx, call.Input, nil)
 				var shown struct {
 					Title string `json:"title"`
 				}
-				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
-					return call.Input, true
+				if err == nil && json.Unmarshal(input, &shown) == nil && shown.Title == title {
+					return input, true
 				}
 			}
 		}
@@ -182,13 +195,16 @@ func Screen(title string) (jsontext.Value, bool) {
 	return nil, false
 }
 
-func (s *Scripted) otherwise() string {
-	asks := s.questionsOf(s.role)
+func (s *Scripted) otherwise(ctx context.Context) string {
+	var asks []string
+	for _, key := range s.questionsOf(s.role) {
+		asks = append(asks, newsroom.Words.Message(ctx, key))
+	}
 	if len(asks) == 0 {
-		return s.script.OtherwiseNone
+		return newsroom.Words.Message(ctx, s.script.OtherwiseNone)
 	}
 
-	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
+	return strings.ReplaceAll(newsroom.Words.Message(ctx, s.script.Otherwise), "{questions}", "- "+strings.Join(asks, "\n- "))
 }
 
 // For is the provider that answers user, whose fallback lists the questions
@@ -204,24 +220,28 @@ func (s *Scripted) For(user *models.User) *Scripted {
 }
 
 // QuestionsFor are the questions that an empty conversation suggests to
-// user, those that their role may run.
-func (s *Scripted) QuestionsFor(user *models.User) []string {
+// user, those that their role may run, in the user's language.
+func (s *Scripted) QuestionsFor(user *models.User) []i18n.Label {
 	if user == nil {
 		return nil
 	}
+	var questions []i18n.Label
+	for _, key := range s.questionsOf(user.Role) {
+		questions = append(questions, newsroom.Words.Label(key))
+	}
 
-	return s.questionsOf(user.Role)
+	return questions
 }
 
-func (s *Scripted) questionsOf(role models.Role) []string {
-	var asks []string
+func (s *Scripted) questionsOf(role models.Role) []newsroom.Key {
+	var keys []newsroom.Key
 	for _, question := range s.script.Questions {
 		if slices.Contains(question.Roles, role) {
-			asks = append(asks, question.Ask)
+			keys = append(keys, question.Key)
 		}
 	}
 
-	return asks
+	return keys
 }
 
 // errorOf is a failed call's message, which its JSON holds, or its text.
@@ -253,12 +273,12 @@ func fill(text string, outputs []jsontext.Value) string {
 // resolve gives a call's input the values of the earlier calls' outputs that it names: a string that is {n/pointer}
 // alone becomes the value there, and { "$each": "{n/pointer}", "key": k, "value": v } an object of each listed item's
 // k field to its v field.
-func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
+func resolve(ctx context.Context, input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, error) {
 	var value any
 	if err := json.Unmarshal(input, &value); err != nil {
 		return nil, err
 	}
-	resolved, err := resolveValue(value, outputs)
+	resolved, err := resolveValue(ctx, value, outputs)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +286,7 @@ func resolve(input jsontext.Value, outputs []jsontext.Value) (jsontext.Value, er
 	return json.Marshal(resolved, json.Deterministic(true))
 }
 
-func resolveValue(value any, outputs []jsontext.Value) (any, error) {
+func resolveValue(ctx context.Context, value any, outputs []jsontext.Value) (any, error) {
 	switch current := value.(type) {
 	case string:
 		if placeholder.FindString(current) != current {
@@ -280,12 +300,15 @@ func resolveValue(value any, outputs []jsontext.Value) (any, error) {
 	case []any:
 		for i, item := range current {
 			var err error
-			if current[i], err = resolveValue(item, outputs); err != nil {
+			if current[i], err = resolveValue(ctx, item, outputs); err != nil {
 				return nil, err
 			}
 		}
 		return current, nil
 	case map[string]any:
+		if key, ok := current["$words"].(string); ok {
+			return newsroom.Words.Message(ctx, newsroom.Key(key)), nil
+		}
 		if each, ok := current["$each"].(string); ok {
 			key, _ := current["key"].(string)
 			field, _ := current["value"].(string)
@@ -304,7 +327,7 @@ func resolveValue(value any, outputs []jsontext.Value) (any, error) {
 		}
 		for name, item := range current {
 			var err error
-			if current[name], err = resolveValue(item, outputs); err != nil {
+			if current[name], err = resolveValue(ctx, item, outputs); err != nil {
 				return nil, err
 			}
 		}

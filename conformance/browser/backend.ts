@@ -37,6 +37,11 @@ export function catalog(locale: string): Record<string, string> {
     return JSON.parse(readFileSync(join(backend.catalogs, `${locale}.json`), 'utf8'));
 }
 
+// The Forge's own words in `locale`, its newsroom catalog, as its staff panel shows them.
+export function newsroom(locale: string): Record<string, string> {
+    return JSON.parse(readFileSync(join(backend.catalogs, '..', 'newsroom', `${locale}.json`), 'utf8'));
+}
+
 const english = fileURLToPath(new URL('../../packages/core/lang/en.json', import.meta.url));
 
 // Every message of Halogen's in `locale`: the Forge's translation over Halogen's English, which a message that the

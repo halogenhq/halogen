@@ -61,7 +61,7 @@ jobs:
             rust/halogen/resources/dev-mcp/docs.json
             rust/examples/demo/public/build go/react/dist go/react/stubs go/internal/lang/en.json go/internal/icons/icon-nodes.json
             go/internal/devmcp/resources/docs.json
-            go/examples/demo/resources/lang/halogen)
+            go/examples/demo/resources/lang)
           git add --all -- "${copies[@]}"
           if git diff --cached --quiet; then
             echo "The copies already match main's sources."

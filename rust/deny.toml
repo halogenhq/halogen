@@ -26,8 +26,12 @@ allow = [
     "Zlib",
 ]
 # bzip2's own BSD-style license, of the compressor under the zip crate that the Backup plugin's laravel-backup writes
-# archives with.
-exceptions = [{ crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] }]
+# archives with, and the NCSA license of libFuzzer's bindings, under the AV1 encoder of the image crate that the Media
+# library plugin's conversions resize with.
+exceptions = [
+    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]
 
 [sources]
 unknown-registry = "deny"
@@ -36,8 +40,11 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/halogenhq/halogen-backup",
     "https://github.com/halogenhq/halogen-health",
+    "https://github.com/halogenhq/halogen-media-library",
     "https://github.com/halogenhq/halogen-operations",
     "https://github.com/halogenhq/halogen-settings",
+    "https://github.com/halogenhq/halogen-tags",
+    "https://github.com/halogenhq/halogen-translatable",
 ]
 
 [bans]

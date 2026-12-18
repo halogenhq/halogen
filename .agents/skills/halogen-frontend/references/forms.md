@@ -17,11 +17,11 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 Four rules keep a keystroke to the fields that it reaches:
 
 - The session publishes and never draws. A renderer follows `subscribe` and compares what it reads by identity, so a value that stays keeps its object: the states, the fields, the lists of conflicts, the items that a write leaves alone.
-- `setOptions` publishes only when an option that the snapshot shows changed: the components, the operation, the record, the page's errors, the actions' states, the translator, or whether an endpoint is there. An endpoint written inline publishes nothing.
+- `setOptions` publishes only when an option that the snapshot shows changed: the components, the operation, the record, the page's errors, the actions' states, the content locales, the translator, or whether an endpoint is there. An endpoint written inline publishes nothing.
 - The first listener starts following the page's requests and events, and the last one stops them and every timer. A session that nobody follows sends and writes nothing.
 - What a snapshot computes goes through `keepLast`, which answers the last result while its arguments stay the same.
 
-In React, `useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave })` opens the session with the translator and the toast, passes each render's options to `setOptions` in a layout effect, and follows it for the component's life. `useFormSelector(store, select)` and `useFormField(store, name)` read it with `useSyncExternalStore`. A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
+In React, `useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave, locales, address })` opens the session with the translator and the toast, passes each render's options to `setOptions` in a layout effect, and follows it for the component's life. `useFormSelector(store, select)` and `useFormField(store, name)` read it with `useSyncExternalStore`. A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
 
 | Module | What it decides |
 |---|---|
@@ -35,7 +35,7 @@ In React, `useFormStore({ components, operation, record, errors, endpoint, live,
 
 ## Drafts and autosave
 
-The session owns both timers, and a renderer passes `draftKey` and `autosave` and draws `isDirty` and `autosave`'s status.
+The session owns both timers. A renderer passes `draftKey` and `autosave`, and draws `isDirty` and `autosave`'s status.
 
 - **A draft** is the history entry's remembered state. Each write clones and encrypts the whole page, so one goes out `DRAFT_PAUSE` after the last change, before a visit (Inertia's `before`) and when the page becomes hidden (`visibilitychange`), never per keystroke.
 - **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
@@ -58,11 +58,11 @@ A live field sends the form's state on change, on blur or after its debounce, an
 
 ## The assistant's suggestions
 
-A resource's form offers itself to the assistant while it shows (`useFormOffer` in `components/form/suggestions.tsx`), as a chip that is off until the user turns it on. A message that shares it carries the values of the fields that it shows, without its passwords and files (`sharedFormValues`). A locked record's form offers nothing.
+A resource's form offers itself to the assistant while it shows (`useFormOffer` in `components/form/suggestions.tsx`), as a chip that is off until the user turns it on. A message that shares it carries the values of the fields that it shows, without a password, a file, or a list that holds either (`sharedFormValues` in `assistant-context.ts`). A locked record's form offers nothing.
 
-- **`suggest-edits`'s values** come back through the offer (`suggestEdits` in `assistant-context.ts`), once for each call, to the form of their record, into the store's `suggestions` by field, or by an item's field's path. A translatable field's suggestion is for one locale.
+- **`suggest-edits`'s values** come back through the offer (`suggestEdits` in `assistant-context.ts`), once for each call, to the form of their record. `suggest` keeps each in the store's `suggestions`, by field or by an item's field's path, and drops one for a field that the form doesn't show or that is locked. A translatable field's suggestion is for the locale that the form shows as it comes.
 - **A field** shows its own under it with Accept and Dismiss, in `FieldSuggestion`, which only a form that got one loads. The form's banner (`SuggestionsBanner`) offers both for all.
-- **A suggested Markdown or rich text** draws as the assistant's answers do, through `renderAnswer`: no image, no HTML, no link out of the panel. The field's own drawing allows images, which a host's policy may load from another site with no click.
+- **A suggested Markdown or rich text** draws as the assistant's answers do, through core's `renderAnswer`: an image shows its text, HTML shows as written, and a link that leaves the panel shows its text alone. The field's own drawing allows images, which a host's policy may load from another site with no click.
 - **Accepting** writes the value as the user would, through the store, so the save, the draft and the validation follow. Accept all leaves out a field that the user edited since the suggestion came, which keeps the edit, by `form-merge.ts`'s rule. The record changes when the user saves.
 
 ## Drawing

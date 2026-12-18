@@ -47,7 +47,7 @@
                         "type": "tool-output-available",
                         "toolCallId": "call-1-0",
                         "output": {
-                            "summary": "Đã đọc 10 bản ghi của bình luận",
+                            "summary": "Đã đọc 10 bình luận",
                             "records": "$any"
                         }
                     },
@@ -70,7 +70,7 @@
                             }
                         },
                         "dynamic": true,
-                        "title": "Chạy Approve"
+                        "title": "Chạy Duyệt"
                     },
                     {
                         "type": "tool-approval-request",
@@ -79,10 +79,12 @@
                             "$capture": "approval"
                         },
                         "approvalDescriptor": {
-                            "label": "Approve",
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
                             "records": "$any",
                             "expiresAt": "$any",
-                            "count": 40
+                            "count": 40,
+                            "undoable": true
                         }
                     },
                     {
@@ -133,12 +135,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "This assistant runs a script, not a model, so it knows a few"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Duyệt các"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " questions alone: Approve the pending comments that aren't spam, Delete the spam comments."
+                        "delta": " bình luận đang chờ không phải thư rác\n- Xóa các bình luận thư rác\n- Dọn hàng đợi bình luận"
                     },
                     {
                         "type": "text-end",

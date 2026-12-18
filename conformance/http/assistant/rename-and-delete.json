@@ -27,12 +27,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "This assistant runs a script, not a model, so it knows a few questions alone: What waits for a review?, Publish the"
+                        "delta": "Trợ lý này chạy theo kịch bản, không phải một mô hình, nên chỉ biết vài câu hỏi:\n\n- Bài nào đang chờ duyệt?\n- Xuất bản các bài đã"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " ready ones, Approve the pending comments that aren't spam, How did publishing go this quarter?, Tighten the excerpt, Delete the spam comments."
+                        "delta": " sẵn sàng\n- Duyệt các bình luận đang chờ không phải thư rác\n- Quý này xuất bản thế nào?\n- Rút gọn đoạn trích\n- Xóa các bình luận thư rác"
                     },
                     { "type": "text-end", "id": "text-1" },
                     { "type": "finish-step" },

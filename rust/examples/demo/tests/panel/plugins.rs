@@ -87,13 +87,7 @@ impl Widget for CategoriesMeetup {
     type Content = NextMeetupData;
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<NextMeetupData> {
-        Ok(NextMeetupData {
-            title: None,
-            starts_at: None,
-            venue: None,
-            location: None,
-            calendar_url: None,
-        })
+        Ok(NextMeetupData::none())
     }
 }
 
@@ -182,9 +176,11 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
     assert!(
         matches!(
             urls[..],
-            [extensions, redirects]
+            [extensions, redirects, tags, photos]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
                     && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
+                    && tags.starts_with("http://localhost/vendor/tags/halogen-tags.js?id=")
+                    && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
         ),
         "{urls:?}"
     );

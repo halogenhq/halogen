@@ -73,6 +73,7 @@ async fn each_role_is_offered_the_questions_that_it_may_do(app: Application) -> 
             [
                 "Approve the pending comments that aren't spam",
                 "Delete the spam comments",
+                "Clear the comment queue",
             ],
         );
     app.get("/admin/forge")

@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, Writes};
 use crate::PanelUser;
 use crate::ai::Operation;
 
@@ -33,10 +33,15 @@ pub(super) async fn call<U: PanelUser>(
         let changes = records.preview_create(values.clone()).await?;
         let label = toolbox.panel.trans("actions.create", &[]);
         let message = toolbox.panel.trans("ai.proposals.run", &[("action", &label)]);
-        let writes = toolbox
-            .writes(&*resource, label, Vec::new(), &changes)
-            .await?
-            .revealing(&values);
+        let summary = toolbox.panel.trans(
+            "assistant.proposal.summary.create",
+            &[("action", &label), ("label", &resource.identity().model_label())],
+        );
+        let writes = Writes {
+            summary,
+            ..toolbox.writes(&*resource, label, Vec::new(), &changes).await?
+        }
+        .revealing(&values);
         return Ok(Reply::Proposal(Proposal {
             message,
             deep_link: None,

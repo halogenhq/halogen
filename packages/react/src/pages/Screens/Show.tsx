@@ -11,7 +11,7 @@ type Props = ScreensShowProps;
 
 // A saved screen, or one of a conversation that nobody saved, resolved for the viewer.
 export default function Show({ view }: Props) {
-    return <ScreenView view={view} heading="h2" />;
+    return <ScreenView view={view} place="page" />;
 }
 
 Show.layout = ({ view, saved, source }: Props & SharedProps): PageLayout => [

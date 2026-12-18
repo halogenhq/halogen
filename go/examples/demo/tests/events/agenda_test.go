@@ -157,7 +157,7 @@ func TestTheAgendaPageSumsUpItsMeetupsProgramme(t *testing.T) {
 	for _, stat := range halogentest.StatsOverviewData[widgets.AgendaOverview](t, page).Stats {
 		shown = append(shown, stat.Label+" "+string(stat.Value)+" "+string(stat.Color))
 	}
-	if want := []string{"Slots 2 ", "Confirmed 1 warning", `Ends at "19:15" `}; !slices.Equal(shown, want) {
+	if want := []string{"Tiết mục 2 ", "Đã xác nhận 1 warning", `Kết thúc lúc "19:15" `}; !slices.Equal(shown, want) {
 		t.Errorf("the overview shows %q, want %q", shown, want)
 	}
 }

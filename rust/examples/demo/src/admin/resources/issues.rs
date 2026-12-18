@@ -7,7 +7,7 @@ use halogen::form::{
     MorphToSelectType, Operation, Radio, RichEditor, RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons,
     Wizard, field,
 };
-use halogen::table::{Nulls, SortDirection, Table, TextColumn};
+use halogen::table::{Nulls, SortDirection, Table, TextColumn, UntranslatedFilter};
 use halogen::{Color, HasOptions, Icon, Status};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday};
@@ -106,8 +106,11 @@ impl halogen::ResourceHooks for IssueResource {
                             .disabled_on(Operation::Edit),
                         TextInput::new(Issue::subject).required().max_length(150),
                         TextInput::new(Issue::preheader)
+                            .translatable()
                             .max_length(150)
-                            .helper_text("The line that email clients show after the subject."),
+                            .helper_text(
+                                "The line that email clients show after the subject, in each reader's language.",
+                            ),
                         // The week opens with an article, or with the meetup that comes up.
                         MorphToSelect::new(
                             Issue::lead_type,
@@ -232,6 +235,11 @@ impl halogen::ResourceHooks for IssueResource {
             .columns((
                 TextColumn::new(Issue::number).prefix("#").sortable(),
                 TextColumn::new(Issue::subject).searchable().limit(60),
+                TextColumn::new(Issue::preheader)
+                    .translatable()
+                    .limit(60)
+                    .placeholder("No preheader")
+                    .toggleable_hidden_by_default(),
                 TextColumn::new(Issue::status)
                     .badge()
                     .labels(IssueStatus::options())
@@ -249,6 +257,8 @@ impl halogen::ResourceHooks for IssueResource {
                     .sort_nulls(Nulls::First),
                 TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
             ))
+            // What the desk translates before an issue is scheduled.
+            .filters((UntranslatedFilter::new(Issue::preheader).label("Preheader not translated into"),))
             .default_sort(Issue::number, SortDirection::Desc)
             .without_create_another()
     }

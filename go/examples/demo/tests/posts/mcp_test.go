@@ -150,7 +150,7 @@ func TestAnEditorsAgentPublishesAPostOnceSheConfirmsIt(t *testing.T) {
 
 	mcp.Tools().AssertListed("run-action")
 	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": versionFor(t, mcp, post)})
-	if message := asked.AssertInputRequired(); message != "Publish “Async traits, a year on”?" {
+	if message := asked.AssertInputRequired(); message != "Xuất bản “Async traits, a year on”?" {
 		t.Errorf("the client asks %q", message)
 	}
 	if isPublished(client, post) {

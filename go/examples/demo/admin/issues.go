@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	spatie "github.com/spatie/laravel-translatable-go"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -24,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
 
+	"demo/admin/newsroom"
 	"demo/models"
 	"demo/policies"
 )
@@ -38,9 +40,9 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // plan each issue in its own thread.
 func Issues() *Resource[models.Issue] {
 	return panels.NewResource[models.Issue]().
-		ModelLabel(newsroomCatalog.Label("issues.model")).
-		PluralModelLabel(newsroomCatalog.Label("issues.plural")).
-		NavigationLabel(newsroomCatalog.Label("issues.navigation")).
+		ModelLabel(newsroom.Words.Label("issues.model")).
+		PluralModelLabel(newsroom.Words.Label("issues.plural")).
+		NavigationLabel(newsroom.Words.Label("issues.navigation")).
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
@@ -72,8 +74,9 @@ func Issues() *Resource[models.Issue] {
 						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
 						form.NewTextInput(&i.Subject).Required().MaxLength(150),
 						form.NewTextInput(&i.Preheader).
+							Translatable().
 							MaxLength(150).
-							HelperText("The line that email clients show after the subject."),
+							HelperText("The line that email clients show after the subject, in each reader's language."),
 						// The week opens with an article, or with the meetup
 						// that comes up.
 						form.NewMorphToSelect(&i.Lead,
@@ -143,6 +146,7 @@ func Issues() *Resource[models.Issue] {
 			return table.New(
 				table.NewTextColumn(&i.Number).Prefix("#").Sortable(),
 				table.NewTextColumn(&i.Subject).Searchable().Limit(60),
+				table.NewTextColumn(&i.Preheader).Translatable().Limit(60).Placeholder("No preheader").ToggleableHiddenByDefault(),
 				table.NewTextColumn(&i.Status).Badge().
 					Labels(table.ValueLabel(models.IssueStatusDraft, "Draft"), table.ValueLabel(models.IssueStatusScheduled, "Scheduled"), table.ValueLabel(models.IssueStatusSent, "Sent")).
 					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
@@ -151,7 +155,10 @@ func Issues() *Resource[models.Issue] {
 				// form sets it, wherever the editor is.
 				table.NewTextColumn(&i.SendAt).Label("Sends").DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst),
 				table.NewTextColumn(&i.SentAt).Label("Sent").DateTime().Sortable(),
-			).DefaultSort(&i.Number, table.SortDirectionDesc).
+			).
+				// What the desk translates before an issue is scheduled.
+				Filters(table.NewUntranslatedFilter(&i.Preheader).Label("Preheader not translated into")).
+				DefaultSort(&i.Number, table.SortDirectionDesc).
 				// Issues take their numbers one at a time.
 				WithoutCreateAnother()
 		}).
@@ -188,7 +195,7 @@ func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *mode
 	if names := strings.Fields(user.Name); len(names) > 0 {
 		firstName = names[0]
 	}
-	email, err := issueEmail(ctx, issue, func(tag models.SubscriberTag) string {
+	email, err := issueEmail(ctx, issue, user.Locale, func(tag models.SubscriberTag) string {
 		if tag == models.SubscriberTagFirstName {
 			return firstName
 		}
@@ -245,7 +252,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	if claimed == 0 {
-		return nil, auth.Deny("The issue is already sent.")
+		return nil, auth.Deny(models.Records.Message(ctx, "refusals.issue_sent"))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
 		return nil, err
@@ -295,7 +302,7 @@ func (j SendIssueEmail) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	email, err := issueEmail(ctx, &issue, reader.MergeTag)
+	email, err := issueEmail(ctx, &issue, reader.Locale, reader.MergeTag)
 	if err != nil {
 		return err
 	}
@@ -303,14 +310,15 @@ func (j SendIssueEmail) Handle(ctx context.Context) error {
 	return mail.To(mail.Addr(reader.Email)).Send(ctx, email)
 }
 
-// IssueEmail is an issue as a reader receives it: the editor's note, its
-// merge tags filled in for the reader, then what the issue leads with and
-// each section.
+// IssueEmail is an issue as a reader receives it: the preheader in the
+// reader's language, the editor's note, its merge tags filled in for the
+// reader, then what the issue leads with and each section.
 type IssueEmail struct {
-	Issue   *models.Issue
-	Subject string
-	Intro   template.HTML
-	Lead    *IssueLead
+	Issue     *models.Issue
+	Subject   string
+	Preheader any
+	Intro     template.HTML
+	Lead      *IssueLead
 }
 
 // IssueLead is what an issue leads with, as its email shows it: a post with
@@ -327,13 +335,18 @@ func (m IssueEmail) Build() mail.Message {
 	return mail.Message{Subject: m.Subject, View: "mails.issue", Data: m}
 }
 
-// value gives each merge tag of the note for the email's reader.
-func issueEmail(ctx context.Context, issue *models.Issue, value func(models.SubscriberTag) string) (IssueEmail, error) {
+// locale is the reader's language, and value gives each merge tag of the
+// note for them.
+func issueEmail(ctx context.Context, issue *models.Issue, locale string, value func(models.SubscriberTag) string) (IssueEmail, error) {
 	lead, err := issueLead(ctx, issue)
 	if err != nil {
 		return IssueEmail{}, err
 	}
-	email := IssueEmail{Issue: issue, Subject: issue.Subject, Lead: lead}
+	preheader, err := spatie.ForModel(ctx, issue).GetTranslation(ctx, "preheader", locale, true)
+	if err != nil {
+		return IssueEmail{}, err
+	}
+	email := IssueEmail{Issue: issue, Subject: issue.Subject, Preheader: preheader, Lead: lead}
 	if issue.Intro == nil {
 		return email, nil
 	}

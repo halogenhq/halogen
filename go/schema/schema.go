@@ -324,6 +324,9 @@ const (
 	CardRoleBadge CardRole = "badge"
 	// A short value in the row of facts at the card's foot.
 	CardRoleMeta CardRole = "meta"
+	// An image at the card's start, beside its lines: a portrait, a cover or a preview that tells the record
+	// at a glance.
+	CardRoleImage CardRole = "image"
 )
 
 // Color is a color from the panel's palette, as Filament names them, or one that the panel

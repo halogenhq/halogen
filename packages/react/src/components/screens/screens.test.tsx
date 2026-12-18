@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SavedScreen, ScreenPartData, ScreenView as View, TableWidgetData } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenActions } from '@/components/screens/screen-actions';
@@ -58,12 +58,22 @@ function table(params: Record<string, unknown>): TableWidgetData {
     } as unknown as TableWidgetData;
 }
 
+// The same posts, which the model narrowed to the featured ones.
+function featured(params: Record<string, unknown>): TableWidgetData {
+    const data = table(params);
+    data.resource.table.filters = [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }];
+    data.resource.table.filtersLayout = 'dropdown';
+    data.query.filters = { featured: '1' };
+    return data;
+}
+
 const answers: Record<string, (params: Record<string, unknown>) => ScreenPartData> = {
     '/admin/screens/s1/0': () => ({
         type: 'stats',
         stats: { stats: [{ label: 'Waiting for a reviewer', value: 4 }] },
     }),
     '/admin/screens/s1/2': (params) => ({ type: 'table', table: table(params) }),
+    '/admin/screens/s1/4': (params) => ({ type: 'table', table: featured(params) }),
 };
 
 const request = vi.fn(async ({ url, params }: { url: string; method: string; params: Record<string, unknown> }) => {
@@ -102,10 +112,10 @@ const saved: SavedScreen = {
     pinned: false,
 };
 
-function onPage(component = 'Halogen/Dashboard', props: Record<string, unknown> = {}) {
+function onPage(component = 'Halogen/Dashboard', props: Record<string, unknown> = {}, url = '/admin') {
     vi.mocked(usePage).mockReturnValue({
         component,
-        url: '/admin',
+        url,
         props: {
             panel: {
                 path: '/admin',
@@ -138,7 +148,7 @@ afterEach(() => {
 
 describe('a screen', () => {
     it('draws each part by its type, at its width, with the data of its own URL', async () => {
-        render(<ScreenView view={view} heading="h2" />);
+        render(<ScreenView view={view} place="page" />);
         const desk = await screen.findByRole('region', { name: 'Desk' });
         expect(await within(desk).findByText('Waiting for a reviewer')).toBeTruthy();
         expect(within(desk).getByRole('heading', { level: 2, name: 'Desk' })).toBeTruthy();
@@ -156,7 +166,7 @@ describe('a screen', () => {
 
     it('pages a table in place, by its own URL, and opens the list with its query', async () => {
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
-        render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} heading="h2" />);
+        render(<ScreenView view={{ ...view, parts: [view.parts[2]] }} place="page" />);
         expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
         // The toolbar draws its actions in a row of their own on a narrow list, and beside the search on a wide one.
         for (const link of screen.getAllByRole('link', { name: 'Open the list' })) {
@@ -171,11 +181,25 @@ describe('a screen', () => {
         expect(screen.queryByRole('tablist')).toBeNull();
     });
 
+    it('names the pager of each table after its table, beside a page that has its own', async () => {
+        const featured = { ...view.parts[2], heading: 'Featured', dataUrl: '/admin/screens/s1/4' };
+        render(
+            <main>
+                <nav aria-label="Pagination" />
+                <ScreenView view={{ ...view, parts: [view.parts[2], featured] }} place="page" />
+            </main>,
+        );
+        expect(await screen.findByRole('navigation', { name: 'Page through To review' })).toBeTruthy();
+        expect(await screen.findByRole('navigation', { name: 'Page through Featured' })).toBeTruthy();
+        const { violations } = await axe.run(document.body, { runOnly: ['landmark-unique'] });
+        expect(violations).toEqual([]);
+    });
+
     it('shows a part that failed to load with Try again, beside the others', async () => {
         request.mockImplementationOnce(async () => {
             throw new Error('down');
         });
-        render(<ScreenView view={{ ...view, parts: [view.parts[0], view.parts[3]] }} heading="h2" />);
+        render(<ScreenView view={{ ...view, parts: [view.parts[0], view.parts[3]] }} place="page" />);
         const failed = await screen.findByRole('alert');
         expect(failed.textContent).toContain('This widget could not be loaded.');
         expect(screen.getByText("This part isn't available to you.")).toBeTruthy();
@@ -186,7 +210,7 @@ describe('a screen', () => {
     it('passes axe', async () => {
         render(
             <main>
-                <ScreenView view={view} heading="h2" />
+                <ScreenView view={view} place="page" />
             </main>,
         );
         await screen.findByRole('cell', { name: 'Rust in production' });
@@ -261,6 +285,56 @@ describe('a screen in a conversation', () => {
             { source: { conversationId: 'c1', toolCallId: 't1' } },
             expect.anything(),
         );
+    });
+
+    it("keeps an answer's table to its rows, sort and pages, and its page to the list's controls", async () => {
+        const part = { ...view.parts[2], dataUrl: '/admin/screens/s1/4' };
+        render(<ScreenOutput view={{ ...view, parts: [part] }} conversation="c1" toolCall="t1" />);
+        expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('columnheader', { name: 'Title' }).getAttribute('aria-sort')).toBe('none');
+        expect(within(screen.getByRole('columnheader', { name: 'Title' })).getByRole('button')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Next/ })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
+        expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'View' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Open the list' })).toBeNull();
+        cleanup();
+
+        render(<ScreenView view={{ ...view, parts: [part] }} place="page" />);
+        expect(await screen.findByRole('cell', { name: 'Rust in production' })).toBeTruthy();
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: 'View' }).length).toBeGreaterThan(0);
+        expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
+        expect(screen.getAllByRole('link', { name: 'Open the list' }).length).toBeGreaterThan(0);
+    });
+
+    it('keeps its title alone while the page shows its screen, opened or saved', () => {
+        onPage('Halogen/Screens/Show', { source: { conversationId: 'c1', toolCallId: 't1' }, view });
+        const { rerender } = render(<ScreenOutput view={view} conversation="c1" toolCall="t1" />);
+        const answer = screen.getByRole('region', { name: 'Review desk' });
+        expect(within(answer).getByRole('heading', { name: 'Review desk' })).toBeTruthy();
+        expect(within(answer).queryByRole('link', { name: 'Open as a page' })).toBeNull();
+        expect(within(answer).queryByRole('button', { name: 'Save' })).toBeNull();
+        expect(request).not.toHaveBeenCalled();
+        rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
+        expect(screen.getByRole('link', { name: 'Open as a page' })).toBeTruthy();
+
+        vi.spyOn(router, 'post').mockImplementation(
+            (_url, _data, options) => void options?.onSuccess?.({ url: '/admin/screens/s2' } as never),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        onPage(
+            'Halogen/Screens/Show',
+            { saved: { ...saved, id: 's2', url: '/admin/screens/s2' }, view },
+            '/admin/screens/s2',
+        );
+        rerender(<ScreenOutput view={view} conversation="c1" toolCall="t2" />);
+        expect(screen.queryByRole('link', { name: 'Open as a page' })).toBeNull();
+        expect(screen.getByRole('heading', { name: 'Review desk' })).toBeTruthy();
     });
 
     it("replaces the parts of the user's screen whose page shows", () => {

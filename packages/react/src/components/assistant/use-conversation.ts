@@ -1,16 +1,22 @@
 import { readJson, removeStorage, userStorageKey, writeJson } from '@halogenhq/core';
 import { createConversation } from '@halogenhq/core/assistant';
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
-// The user's conversation, which a reload opens again from the ID that the browser keeps, by user and panel.
+// The user's conversation, which a reload and the assistant's next opening show again from the ID that the browser
+// keeps, by user and panel. While it opens, it shows neither as empty nor with the suggestions.
 export function useConversation(conversationsUrl: string) {
     const panel = usePanel();
     const auth = useAuth();
     const t = useTranslator();
     const kept = userStorageKey('assistant', { auth, panel }, panel.path);
+    const [isKept, setIsKept] = useBrowserState(
+        () => false,
+        () => readJson(kept, 'text') !== null,
+    );
     const options = { conversationsUrl, t, onOpened: ({ id }: { id: string }) => writeJson(kept, id, 'text') };
     const [session] = useState(() => createConversation(options));
     useLayoutEffect(() => session.setOptions(options));
@@ -24,9 +30,11 @@ export function useConversation(conversationsUrl: string) {
     return {
         ...snapshot,
         session,
+        opening: isKept && !snapshot.conversation && !snapshot.failure,
         // A new conversation, whose first message opens it.
         restart: () => {
             removeStorage(kept);
+            setIsKept(false);
             session.clear();
         },
     };
