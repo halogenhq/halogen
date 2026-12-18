@@ -625,6 +625,91 @@ describe("a session's record that another user saved", () => {
     });
 });
 
+describe("a session's suggestions", () => {
+    const post = [
+        text('title'),
+        text('excerpt'),
+        text('fee', { hiddenWhen: { op: 'filled', field: 'title' } }),
+        { component: 'Repeater', name: 'chapters', label: 'Chapters', required: false, children: [text('title')] },
+    ] as Component[];
+    const record = {
+        title: 'Hello',
+        excerpt: 'Short',
+        fee: '10',
+        chapters: [{ title: 'One' }, { title: 'Two' }],
+        version: 1,
+    };
+    const edit = {
+        components: post,
+        operation: 'edit',
+        record,
+        endpoint: { method: 'patch', url: '/admin/posts/1' },
+    } as const;
+
+    it('shows a value beside its field, and writes it as the user would once accepted', () => {
+        const { session, form } = open(edit);
+        session.suggest([{ field: 'title', label: 'Title', value: 'Rust in production' }]);
+        expect(session.getField('title').suggestion).toEqual({ value: 'Rust in production', label: 'Title' });
+        expect(form().values.title).toBe('Hello');
+        session.acceptSuggestion('title');
+        expect(form().values.title).toBe('Rust in production');
+        expect(form().suggestions).toEqual({});
+        expect(form().isDirty).toBe(true);
+    });
+
+    it('keeps a field that the user edited after the suggestion, and takes the others with Accept all', () => {
+        const { session, form } = open(edit);
+        session.suggest([
+            { field: 'title', label: 'Title', value: 'Rust in production' },
+            { field: 'excerpt', label: 'Excerpt', value: 'A year of it' },
+        ]);
+        session.setValue('title', 'Mine');
+        session.acceptSuggestions();
+        expect(form().values).toMatchObject({ title: 'Mine', excerpt: 'A year of it' });
+        expect(form().suggestions).toEqual({});
+    });
+
+    it("gives an item's field its suggestion, which the item's store accepts", () => {
+        const { session, form } = open(edit);
+        session.suggest([{ field: 'chapters.1.title', label: 'Chapters', value: 'Second' }]);
+        const chapter = session.item('chapters', 1);
+        expect(chapter.getField('title').suggestion).toMatchObject({ value: 'Second' });
+        expect(session.item('chapters', 0).getField('title').suggestion).toBeUndefined();
+        chapter.acceptSuggestion('title');
+        expect(form().values.chapters).toEqual([{ title: 'One' }, { title: 'Second' }]);
+    });
+
+    it("takes no suggestion for a field that it hides, or that the form doesn't show", () => {
+        const { session, form } = open(edit);
+        session.suggest([
+            { field: 'fee', label: 'Fee', value: '0' },
+            { field: 'secret', label: 'Secret', value: 'x' },
+        ]);
+        expect(form().suggestions).toEqual({});
+    });
+
+    it("saves an accepted value at the record's version, as the user's own edit", () => {
+        const { session } = open(edit);
+        session.suggest([{ field: 'excerpt', label: 'Excerpt', value: 'A year of it' }]);
+        session.acceptSuggestion('excerpt');
+        session.submit('patch', '/admin/posts/1');
+        expect(visits[0].data).toMatchObject({ excerpt: 'A year of it', version: 1 });
+    });
+
+    it('dismisses a suggestion, and every one at once', () => {
+        const { session, form } = open(edit);
+        session.suggest([
+            { field: 'title', label: 'Title', value: 'Rust in production' },
+            { field: 'excerpt', label: 'Excerpt', value: 'A year of it' },
+        ]);
+        session.dismissSuggestion('title');
+        expect(Object.keys(form().suggestions)).toEqual(['excerpt']);
+        session.dismissSuggestions();
+        expect(form().suggestions).toEqual({});
+        expect(form().values).toMatchObject({ title: 'Hello', excerpt: 'Short' });
+    });
+});
+
 describe("a session's validation", () => {
     const capacity = [text('venue'), text('capacity', { type: 'number' })];
 

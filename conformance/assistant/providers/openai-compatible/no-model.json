@@ -1,0 +1,42 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A provider without a default model fails a request that names none, and sends nothing.",
+    "provider": {
+        "base_url": "http://localhost:11434/v1"
+    },
+    "request": {
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ],
+        "max_tokens": 1024
+    },
+    "answers": [],
+    "events": [],
+    "error": {}
+}

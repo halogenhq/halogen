@@ -1,4 +1,4 @@
-import { formatDate } from './format';
+import { formatDate } from './formatted-date';
 import type { Translator } from './i18n';
 import type { RecordGroup, SortLevel, Table, TableGroup } from './contract.gen';
 import { levelParam } from './table-sort';

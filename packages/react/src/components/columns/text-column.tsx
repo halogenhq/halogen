@@ -4,7 +4,6 @@ import {
     colorClass,
     type FontFamily,
     type FontWeight,
-    formatDate,
     formatNumber,
     limitWords,
     type Records,
@@ -13,6 +12,7 @@ import {
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
+import { formatDate } from '@halogenhq/core/formatted-date';
 import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { awaitsLazyState } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';

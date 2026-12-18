@@ -1,5 +1,6 @@
 import type { Column, ColumnSummaries, DateFormat, Summarizer, SummaryKind, TextColumn } from './contract.gen';
-import { formatDate, formatNumber } from './format';
+import { formatNumber } from './format';
+import { formatDate } from './formatted-date';
 import type { MessageKey, Translator } from './i18n';
 
 export type SummaryText = { kind: SummaryKind; label: string; value: string };

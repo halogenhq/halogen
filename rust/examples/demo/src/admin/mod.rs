@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod assistant;
 pub mod auth;
 pub mod backup;
 pub mod blocks;
@@ -17,6 +18,7 @@ pub mod widgets;
 
 use halogen::ai::Mcp;
 use halogen::api::Api;
+use halogen::assistant::Assistant;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -42,8 +44,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, Register
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
-    Publication, Records, SavedView, User,
+    AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
+    PostPolicy, Publication, Records, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -198,6 +200,21 @@ pub fn panel() -> Panel<User> {
         // staff member's personal access token. A client that a member connects with OAuth asks again for the API,
         // apart from the MCP server, and its token works at the one that it asked for.
         .api(Api::new())
+        // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
+        // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.
+        .conversations::<Conversation>()
+        // A screen that someone saves keeps its queries alone, which each viewer's own reads fill.
+        .screens::<Screen>()
+        .assistant(
+            Assistant::new()
+                .share_screens_for(AdminPolicy::share_screens)
+                .instructions(
+                    "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
+                     an editor publishes it.",
+                )
+                .suggestions_with(|user: &User| assistant::suggestions(user.role))
+                .provider_with(async |user: &User| assistant::provider(user.role).await),
+        )
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

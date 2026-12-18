@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SidePanelDock, SidePanelProvider, useSidePanel } from '@/components/patterns/side-panel';
+import { SidebarProvider } from '@/components/ui/sidebar';
+import { english } from '@/test/catalog';
+
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: vi.fn(),
+}));
+
+// An owner with its own state, which the panel keeps as it draws the owner's content.
+function Owner({ id, title }: { id: string; title: string }) {
+    const side = useSidePanel(id, { title });
+    const [count, setCount] = useState(0);
+    return (
+        <>
+            <button type="button" onClick={side.open}>
+                Open {title}
+            </button>
+            {side.portal(
+                <button type="button" onClick={() => setCount(count + 1)}>
+                    {title} counted {count}
+                </button>,
+            )}
+            {side.tools(
+                <button type="button" onClick={() => setCount(0)}>
+                    Reset {title}
+                </button>,
+            )}
+        </>
+    );
+}
+
+function renderPage(width: number, owners = ['Notes', 'Assistant']) {
+    window.innerWidth = width;
+    return render(
+        <SidebarProvider>
+            <SidePanelProvider>
+                <SidePanelDock>
+                    {owners.map((title) => (
+                        <Owner key={title} id={title.toLowerCase()} title={title} />
+                    ))}
+                </SidePanelDock>
+            </SidePanelProvider>
+        </SidebarProvider>,
+    );
+}
+
+beforeEach(() => {
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts/1/edit',
+        component: 'Halogen/Resources/Edit',
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: { id: 1 } } },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(() => {
+    cleanup();
+    window.innerWidth = 1024;
+});
+
+describe('the side panel', () => {
+    it.each([
+        ['docked beside the page', 1440, 'region'],
+        ['over the page on a phone', 390, 'dialog'],
+    ] as const)('shows one owner at a time %s, named by its heading, which takes the focus', async (_, width, role) => {
+        renderPage(width);
+        const opener = screen.getByRole('button', { name: 'Open Notes' });
+        opener.focus();
+        fireEvent.click(opener);
+        const panel = await screen.findByRole(role, { name: 'Notes' });
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Notes' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Notes counted 0' }));
+        expect(panel.textContent).toContain('Notes counted 1');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open Assistant', hidden: true }));
+        expect(await screen.findByRole(role, { name: 'Assistant' })).toBeTruthy();
+        expect(screen.queryByText(/Notes counted/)).toBeNull();
+    });
+
+    it('closes from its header, giving the focus back to what opened it', async () => {
+        renderPage(1440);
+        const opener = screen.getByRole('button', { name: 'Open Notes' });
+        opener.focus();
+        fireEvent.click(opener);
+        await screen.findByRole('region', { name: 'Notes' });
+        // The owner's own buttons sit in the header, before Close.
+        const reset = screen.getByRole('button', { name: 'Reset Notes' });
+        expect(reset.parentElement?.nextElementSibling).toBe(screen.getByRole('button', { name: 'Close' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('takes the width that the user drags or keys it to, which the browser keeps', async () => {
+        localStorage.clear();
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const panel = await screen.findByRole('region', { name: 'Notes' });
+        expect(panel.style.width).toBe('448px');
+        const handle = await screen.findByRole('separator', { name: 'Resize the panel' });
+        expect(handle.getAttribute('aria-controls')).toBe(panel.id);
+        handle.focus();
+        fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+        expect(panel.style.width).toBe('464px');
+        cleanup();
+
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+    });
+
+    it('closes with the page whose owner leaves', async () => {
+        const { rerender } = renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        await screen.findByRole('region', { name: 'Notes' });
+        act(() =>
+            rerender(
+                <SidebarProvider>
+                    <SidePanelProvider>
+                        <SidePanelDock>
+                            <Owner id="assistant" title="Assistant" />
+                        </SidePanelDock>
+                    </SidePanelProvider>
+                </SidebarProvider>,
+            ),
+        );
+        expect(screen.queryByRole('region')).toBeNull();
+    });
+});

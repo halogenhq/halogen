@@ -12,7 +12,7 @@ prerequisites:
 filament: TextColumn
 ---
 
-Use [`TextColumn`](text-column.md) to show dates, amounts, lists and rich text in a format that suits each value.
+Use [`TextColumn`](text-column.md) to show dates, times, amounts, lists and rich text in a format that suits each value.
 
 ## Usage
 
@@ -22,7 +22,7 @@ The function takes the product probe and returns the products table. Its single 
 
 **Binds to:** stored, related, aggregated or computed values, from `table.NewTextColumn`, `table.NewRelationshipTextColumn`, `table.NewComputedTextColumn`, `table.NewSumTextColumn` and the other constructors of [relationship columns](relationship-columns.md).
 
-**Checked at boot:** the value's type for each format. A stored column's type is its field's. A relationship column's is its related column's, or a list of it for a relationship to several records. A computed column's is the type that its function returns. Dates need a `time.Time` or a `date.Date`, and a time zone a `time.Time`. Bullets and list expansion need a list, and separators, Markdown and HTML need text. A pointer to any of those keeps its options. A computed column that returns `any` takes none of them. For `table.NewComputedTextColumn("contact", func(c *models.Customer) any { return c.Email }).Markdown()` as the first column of Shop's customers, `laravel.New` returns:
+**Checked at boot:** the value's type for each format. A stored column's type is its field's. A relationship column's is its related column's, or a list of it for a relationship to several records. A computed column's is the type that its function returns. Dates need a `time.Time` or a `date.Date`, and a time zone a `time.Time`. `Time` also takes a string that holds a time of day, and refuses a `date.Date`, as `TimeStyle` does. Bullets and list expansion need a list, and separators, Markdown and HTML need text. A pointer to any of those keeps its options. A computed column that returns `any` takes none of them. For `table.NewComputedTextColumn("contact", func(c *models.Customer) any { return c.Email }).Markdown()` as the first column of Shop's customers, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the contact column, whose type is interface {}, holds no text, which Markdown, HTML, Words and Separator show
@@ -36,13 +36,13 @@ Return the value's own type, `string` here. See the [rejected date example](text
 |---|---|---|---|
 | [Calendar date](#date) | `Date` | None | Shows the calendar day. |
 | [Date and time](#date_time) | `DateTime` | None | Shows the date and the clock time. |
-| [Clock time](#time) | `Time` | None | Shows the time alone. |
+| [Clock time](#time) | `Time` | None | Shows a timestamp's time, or a time of day. |
 | [Relative time](#since) | `Since` | None | Shows the time elapsed or remaining. |
 | [Date detail](#date_style) | `DateStyle` | `schema.DateStyle` | Chooses the date's level of detail. |
 | [Time detail](#time_style) | `TimeStyle` | `schema.DateStyle` | Chooses the clock's precision. |
 | [Calendar date tooltip](#date_tooltip) | `DateTooltip` | None | Shows the calendar date on hover. |
 | [Date and time tooltip](#date_time_tooltip) | `DateTimeTooltip` | None | Shows the full timestamp on hover. |
-| [Clock time tooltip](#time_tooltip) | `TimeTooltip` | None | Shows the time of day on hover. |
+| [Clock time tooltip](#time_tooltip) | `TimeTooltip` | None | Shows the timestamp's time on hover. |
 | [Relative time tooltip](#since_tooltip) | `SinceTooltip` | None | Shows the relative time on hover. |
 | [Time zone](#timezone) | `Timezone` | IANA zone | Shows an instant in a chosen zone. |
 | [Decimal places](#numeric) | `Numeric` | `int` decimals | Sets the digits after the decimal separator. |
@@ -80,9 +80,21 @@ For the placement timestamp, `DateTime` shows the day and the time. A nullable f
 
 ### Clock time [#time]
 
-When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation.
+When the day shows in a [group heading](grouping.md#group-by-day), show the clock alone on each order. The locale decides the clock's notation, and the request's time zone decides a timestamp's time.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/4]{meta='title="admin/orders.go"'}
+
+`Time` also shows a time of day: a string field, such as an order's `DeliverAfter`, that holds `HH:MM:SS`, as a [TimePicker](../forms/time-picker.md) writes it, or `HH:MM`. A time of day has no date and no time zone, so every viewer sees the time that the field holds, in their locale: `18:30:00` reads 6:30 PM in `en` and 18:30 in `vi`. Without `Time`, the cell shows the stored `18:30:00`.
+
+The boot checks the field's type, not the text in it, and a value that isn't a time, such as `soon`, shows as it's stored. `Date`, `DateTime`, `Since`, `DateStyle` and the tooltips refuse a string.
+
+A `date.Date` has no time of day, so the boot refuses `Time` on one. For `table.NewTextColumn(&c.Birthday).Time()` as the first column of Shop's customers, `laravel.New` returns:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the birthday column holds a date, which has no time of day that Time and TimeStyle show: show it with Date
+```
+
+Show it with [`Date`](#date).
 
 [`TextColumn.Time` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Time)
 
@@ -107,6 +119,8 @@ When the day shows in a [group heading](grouping.md#group-by-day), show the cloc
 `TimeStyle` takes the same `schema.DateStyle`. The short style, the default, leaves out the seconds. `schema.DateStyleMedium` adds them to the order's timestamp.
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/7]{meta='title="admin/orders.go"'}
+
+On a time of day, the medium style writes `18:30:15` as 6:30:15 PM. `schema.DateStyleLong` and `schema.DateStyleFull` write the same, since a time of day has no time zone to name. On a string, `TimeStyle` needs `Time`, and on a `date.Date` the boot refuses it with the error of [`Time`](#time).
 
 [`TextColumn.TimeStyle` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.TimeStyle)
 
@@ -148,7 +162,7 @@ Give `Timezone` an IANA zone to show the shipment times in one place for every u
 
 ::include[../../../go/examples/shop/docs/tables/text-formatting/admin/orders.go#tables/text-formatting/12]{meta='title="admin/orders.go"'}
 
-An unknown zone stops the boot. A `date.Date` has no instant to shift, so it refuses `Timezone` too. For `table.NewTextColumn(&c.Birthday).Date().Timezone("Europe/Berlin")` on Shop's customers, `laravel.New` returns:
+An unknown zone stops the boot. A `date.Date` has no instant to shift, so it refuses `Timezone` too, as a time of day does. For `table.NewTextColumn(&c.Birthday).Date().Timezone("Europe/Berlin")` on Shop's customers, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the birthday column holds a date, which no time zone shifts: drop Timezone

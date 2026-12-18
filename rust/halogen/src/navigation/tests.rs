@@ -409,7 +409,7 @@ fn calendar() -> Panel<User> {
 
 #[tokio::test]
 async fn a_page_nests_under_the_parent_that_it_declares_with_its_icon_while_active() {
-    let groups = navigation(&calendar(), Some(&User)).await.unwrap();
+    let groups = navigation(&calendar(), Some(&User), false).await.unwrap();
     assert_eq!(labels(&groups), [(Some("Blog"), vec!["Calendar"])]);
     let agenda = &groups[0].items[0].children[0];
     assert_eq!(agenda.label, "Agenda");
@@ -420,7 +420,7 @@ async fn a_page_nests_under_the_parent_that_it_declares_with_its_icon_while_acti
 #[tokio::test]
 async fn the_panels_item_keeps_what_the_page_declares_unless_it_sets_its_own() {
     let kept = calendar().navigation_item(NavigationItem::page::<Agenda>().sort(1));
-    let groups = navigation(&kept, Some(&User)).await.unwrap();
+    let groups = navigation(&kept, Some(&User), false).await.unwrap();
     assert_eq!(groups[0].items[0].children[0].label, "Agenda");
     assert_eq!(groups[0].items[0].children[0].active_icon, Some(Icon::CalendarCheck));
 
@@ -437,7 +437,7 @@ async fn the_panels_item_keeps_what_the_page_declares_unless_it_sets_its_own() {
         problems(&own)
     );
     let replaced = calendar().navigation_item(NavigationItem::page::<Agenda>().active_icon(Icon::Calendar));
-    let groups = navigation(&replaced, Some(&User)).await.unwrap();
+    let groups = navigation(&replaced, Some(&User), false).await.unwrap();
     assert_eq!(groups[0].items[0].children[0].active_icon, Some(Icon::Calendar));
 }
 

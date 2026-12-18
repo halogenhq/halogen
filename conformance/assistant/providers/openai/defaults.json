@@ -1,0 +1,207 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A request that names no model and no limit gets the wire's default model, and leaves the limit to the model.",
+    "provider": {
+        "api_key": "sk-proj-conformance-3a4b5c"
+    },
+    "request": {
+        "instructions": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions.",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "How many posts wait for review?"
+                    }
+                ]
+            }
+        ],
+        "tools": [
+            {
+                "name": "list-records",
+                "description": "Lists the records of a resource that the user may see.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "resource": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "resource"
+                    ]
+                }
+            }
+        ]
+    },
+    "sends": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "headers": {
+            "authorization": "Bearer sk-proj-conformance-3a4b5c"
+        },
+        "body": {
+            "model": "gpt-6.2-sol",
+            "store": false,
+            "stream": true,
+            "input": [
+                {
+                    "role": "developer",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "You act for a member of The Forge's staff, through the panel's own reads, writes and actions."
+                        }
+                    ]
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": "How many posts wait for review?"
+                        }
+                    ]
+                }
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "name": "list-records",
+                    "description": "Lists the records of a resource that the user may see.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "resource": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resource"
+                        ]
+                    },
+                    "strict": false
+                }
+            ]
+        }
+    },
+    "answers": [
+        {
+            "status": 200,
+            "events": [
+                {
+                    "event": "response.created",
+                    "data": {
+                        "type": "response.created",
+                        "sequence_number": 0,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "in_progress",
+                            "output": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_item.added",
+                    "data": {
+                        "type": "response.output_item.added",
+                        "output_index": 0,
+                        "item": {
+                            "type": "message",
+                            "id": "msg_01",
+                            "status": "in_progress",
+                            "role": "assistant",
+                            "content": []
+                        }
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": {
+                        "type": "response.output_text.delta",
+                        "item_id": "msg_01",
+                        "output_index": 0,
+                        "content_index": 0,
+                        "delta": "Four posts "
+                    }
+                },
+                {
+                    "event": "response.output_text.delta",
+                    "data": {
+                        "type": "response.output_text.delta",
+                        "item_id": "msg_01",
+                        "output_index": 0,
+                        "content_index": 0,
+                        "delta": "wait for review."
+                    }
+                },
+                {
+                    "event": "response.output_text.done",
+                    "data": {
+                        "type": "response.output_text.done",
+                        "item_id": "msg_01",
+                        "output_index": 0,
+                        "content_index": 0,
+                        "text": "Four posts wait for review."
+                    }
+                },
+                {
+                    "event": "response.completed",
+                    "data": {
+                        "type": "response.completed",
+                        "sequence_number": 99,
+                        "response": {
+                            "id": "resp_01",
+                            "object": "response",
+                            "model": "gpt-6.2-sol",
+                            "status": "completed",
+                            "output": [],
+                            "usage": {
+                                "input_tokens": 1200,
+                                "input_tokens_details": {
+                                    "cached_tokens": 1000
+                                },
+                                "output_tokens": 12,
+                                "output_tokens_details": {
+                                    "reasoning_tokens": 0
+                                },
+                                "total_tokens": 1212
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "events": [
+        {
+            "type": "text_delta",
+            "delta": "Four posts "
+        },
+        {
+            "type": "text_delta",
+            "delta": "wait for review."
+        },
+        {
+            "type": "usage",
+            "input_tokens": 1200,
+            "output_tokens": 12,
+            "cache_read_input_tokens": 1000
+        },
+        {
+            "type": "finish",
+            "text": "Four posts wait for review.",
+            "tool_calls": [],
+            "finish_reason": "stop",
+            "usage": {
+                "input_tokens": 1200,
+                "output_tokens": 12,
+                "cache_read_input_tokens": 1000
+            },
+            "replay_blocks": []
+        }
+    ]
+}

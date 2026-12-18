@@ -151,6 +151,19 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             .as_ref()
             .filter(|_| !outside_tenant)
             .and_then(|_| self.0.global_search_schema());
+        // A user the panel lets in opens the assistant, under a tenant in a panel with tenants, and never while an
+        // admin acts as them, so that nobody reads a colleague's conversations.
+        let is_impersonating = request
+            .session()
+            .is_ok_and(crate::auth::impersonation::is_impersonating);
+        let assistant = match (member.as_ref(), &self.0.ai.assistant) {
+            (Some(user), Some(assistant)) if !outside_tenant && !is_impersonating => {
+                assistant
+                    .prop(user, &channels_path, self.0.ai.screens.is_some())
+                    .await?
+            }
+            _ => None,
+        };
         // The browser writes the cookie, `false` once the user collapses the sidebar.
         let is_collapsed = request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false");
         let mut panel = self
@@ -182,6 +195,9 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         if let Some(global_search) = global_search {
             panel = panel.with("globalSearch", global_search);
         }
+        if let Some(assistant) = assistant {
+            panel = panel.with("assistant", assistant);
+        }
         if user.is_none() && !held {
             panel = panel.with("loginUrl", self.0.login_url());
         }
@@ -196,7 +212,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         };
         // A full visit gets these from `ShareNavigation`, once the request's tenant is known.
         if let Some(viewer) = &viewer {
-            panel.extend(navigation::props(&self.0.erased(), viewer.member()));
+            panel.extend(navigation::props(&self.0.erased(), viewer.member(), is_impersonating));
         }
         if self.0.home_url.is_some() && !held {
             // The home follows the tenant, which `IdentifyTenant` identifies after this runs.

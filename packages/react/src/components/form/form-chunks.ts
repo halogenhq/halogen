@@ -9,12 +9,12 @@ import {
     type Operation,
 } from '@halogenhq/core';
 
-// A text input, a textarea, a checkbox and a toggle, the light layouts and the content render with the form. Every
-// other control, the tabs and the wizard load on first use, each from a chunk of its own, as do the entries and the
-// View page's values, so that a form loads only what its schema draws: the login form, a text input and a checkbox,
-// loads none of them. `preload` starts every chunk that a form draws as it mounts, nested ones included, so that a
+// A text input, a checkbox and a toggle, the light layouts and the content render with the form. Every other control,
+// the tabs and the wizard load on first use, each from a chunk of its own, as do the entries and the View page's values,
+// so that a form loads only what its schema draws: the login form, a text input and a checkbox, loads none of them. `preload` starts every chunk that a form draws as it mounts, nested ones included, so that a
 // field inside a lazy layout doesn't wait for the layout's chunk first.
 export const chunks = {
+    Textarea: () => import('@/components/fields/textarea'),
     Select: () => import('@/components/fields/select'),
     TreeSelect: () => import('@/components/fields/tree-select'),
     DateTimePicker: () => import('@/components/fields/date-time-picker'),

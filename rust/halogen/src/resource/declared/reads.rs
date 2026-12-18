@@ -5,7 +5,8 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
-use crate::resource::engine::finders::{find_key, record_links, tree_node};
+use crate::resource::engine::aggregates::{Aggregated, Aggregation, aggregate};
+use crate::resource::engine::finders::{find_key, record_links, tree_node, viewable_records};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::{
@@ -39,6 +40,16 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         withheld: Vec<&'static str>,
     ) -> BoxFuture<'a, Option<ColumnSummaries>> {
         summaries(self.engine(user), query, withheld)
+    }
+
+    fn aggregate<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        aggregation: Aggregation,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Aggregated> {
+        aggregate(self.engine(Some(user)), query, aggregation, withheld)
     }
 
     fn matching_keys<'a>(
@@ -225,6 +236,17 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         Box::pin(async move {
             let declares_view = self.policy()?.declares_view;
             record_links::<U>(self.engine(Some(user)), declares_view, self.parts.facts.is_simple, keys).await
+        })
+    }
+
+    fn viewable_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<ErasedRecord<'static>>>> {
+        Box::pin(async move {
+            let declares_view = self.policy()?.declares_view;
+            viewable_records(self.engine(Some(user)), declares_view, keys).await
         })
     }
 
