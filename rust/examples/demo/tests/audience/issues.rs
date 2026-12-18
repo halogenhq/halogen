@@ -85,7 +85,7 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     assert_invalid(&response, &["number", "subject"]);
     assert_eq!(
         response.json()["errors"]["subject"],
-        json!(["Trường subject là bắt buộc."])
+        json!(["The subject field is required."])
     );
 
     // The sections, which a later step asks for, aren't validated yet.
@@ -116,7 +116,7 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     assert_invalid(&response, &["track_opens"]);
     assert_eq!(
         response.json()["errors"]["track_opens"],
-        json!(["Trường track opens là bắt buộc."])
+        json!(["The track opens field is required."])
     );
     // A send time that no timestamp decodes from fills the field, but the save would refuse it.
     let mut someday = scheduled;
@@ -373,7 +373,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
     assert_eq!(error_names(&twice), ["sections"]);
     assert_eq!(
         twice.json()["errors"]["sections"],
-        json!(["Trường sections chỉ chứa tối đa 1 khối Sponsor."])
+        json!(["The sections field holds at most 1 Sponsor block."])
     );
 
     let uploaded = app

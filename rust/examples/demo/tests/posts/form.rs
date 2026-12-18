@@ -655,7 +655,7 @@ async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app:
     store("Elsewhere", Some(news.id), Some(databases.id))
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("subcategory_id", "Subcategory đã chọn không hợp lệ.")]);
+        .assert_invalid_messages(&[("subcategory_id", "The selected subcategory is invalid.")]);
     store("Orphan", None, Some(releases.id))
         .await
         .assert_unprocessable()
@@ -762,7 +762,7 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
         .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("subcategory_id", "Subcategory đã chọn không hợp lệ.")]);
+        .assert_invalid_messages(&[("subcategory_id", "The selected subcategory is invalid.")]);
     Ok(())
 }
 
@@ -891,7 +891,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     }
     update(renamed().set_relationship(Post::tags, [999_999]))
         .await
-        .assert_invalid_messages(&[("tags", "Tags đã chọn không hợp lệ.")]);
+        .assert_invalid_messages(&[("tags", "The selected tags is invalid.")]);
     assert!(tag_names(&post).await?.is_empty());
     app.assert_database_count("post_tag", 0).await;
     Ok(())
@@ -975,7 +975,7 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
     update(json!(keys))
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("tags", "Trường tags có hơn 500 mục.")]);
+        .assert_invalid_messages(&[("tags", "The tags field has more than 500 items.")]);
     assert!(widest.load(Ordering::SeqCst) < 500);
 
     // Up to the cap, repeated keys count as one, and every new tag is checked in one query.
